@@ -1,3 +1,4 @@
+import { AdminTable } from '@/components/admin-table'
 import { scrollableModalBodyStyle, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
@@ -37,7 +38,6 @@ import {
   Select,
   Space,
   Switch,
-  Table,
   Tooltip,
   Typography,
 } from 'antd'
@@ -281,12 +281,12 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
               ]}
               size="small"
             />
-            <Table<SystemIntegration>
+            <AdminTable
               columns={[
                 {
                   title: '存储实例',
                   key: 'name',
-                  render: (_, item) => (
+                  render: (_: unknown, item: SystemIntegration) => (
                     <Space size={8}>
                       <StorageHealthIndicator
                         enabled={item.enabled}
@@ -302,7 +302,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                 {
                   title: 'Endpoint / Bucket',
                   key: 'endpoint',
-                  render: (_, item) => (
+                  render: (_: unknown, item: SystemIntegration) => (
                     <Space orientation="vertical" size={0}>
                       <Text>{configurationValue(item, 'endpoint') || 'AWS 默认 Endpoint'}</Text>
                       <Text type="secondary">{configurationValue(item, 'bucket') || '-'}</Text>
@@ -313,21 +313,23 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                   title: '地域',
                   key: 'region',
                   width: 88,
-                  render: (_, item) => configurationValue(item, 'region') || '-',
+                  render: (_: unknown, item: SystemIntegration) =>
+                    configurationValue(item, 'region') || '-',
                 },
                 {
                   title: '文件数',
                   key: 'objectCount',
                   align: 'right',
                   width: 72,
-                  render: (_, item) => integrationStorage.get(item.id)?.objectCount ?? '-',
+                  render: (_: unknown, item: SystemIntegration) =>
+                    integrationStorage.get(item.id)?.objectCount ?? '-',
                 },
                 {
                   title: '已用空间',
                   key: 'totalBytes',
                   align: 'right',
                   width: 88,
-                  render: (_, item) => {
+                  render: (_: unknown, item: SystemIntegration) => {
                     const totalBytes = integrationStorage.get(item.id)?.totalBytes
                     return totalBytes === undefined ? '-' : formatBytes(totalBytes)
                   },
@@ -336,7 +338,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                   title: '状态',
                   key: 'enabled',
                   width: 76,
-                  render: (_, item) => (
+                  render: (_: unknown, item: SystemIntegration) => (
                     <StatusTag
                       label={item.enabled ? '已启用' : '已停用'}
                       value={item.enabled ? 'enabled' : 'disabled'}
@@ -347,7 +349,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                   title: '操作',
                   key: 'actions',
                   width: 108,
-                  render: (_, item) => (
+                  render: (_: unknown, item: SystemIntegration) => (
                     <Space size={0}>
                       <Button
                         aria-label={`测试 ${item.name} 连接`}
@@ -394,11 +396,12 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                 },
               ]}
               dataSource={integrations}
-              locale={{ emptyText: '尚未配置对象存储' }}
+              empty="尚未配置对象存储"
+              enableColumnSelection={false}
               pagination={false}
               rowKey="id"
               scroll={{ x: 760 }}
-              size="small"
+              tableSize="small"
             />
           </div>
         )}

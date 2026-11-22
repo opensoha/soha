@@ -140,12 +140,12 @@ test('checkRepository enforces ratchet across disk files and detects deleted all
   }
 })
 
-test('actual web repository matches FROZEN_RAW_TABLE_ALLOWLIST with zero unexpected or stale entries', () => {
-  assert.equal(FROZEN_RAW_TABLE_ALLOWLIST.size, 7)
+test('actual web repository has zero raw Table violations and an empty ratchet allowlist', () => {
+  assert.equal(FROZEN_RAW_TABLE_ALLOWLIST.size, 0)
   const report = checkRepository(projectRoot)
   assert.equal(report.unexpectedViolations.length, 0)
   assert.equal(report.staleAllowlistEntries.length, 0)
-  assert.equal(report.totalViolations, 7)
+  assert.equal(report.totalViolations, 0)
 
   const legacyFlagRun = spawnSync(process.execPath, [scriptPath, '--base', 'HEAD~1'], {
     cwd: projectRoot,

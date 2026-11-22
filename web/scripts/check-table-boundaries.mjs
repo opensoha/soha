@@ -9,17 +9,9 @@ const antdBarrel = /^antd(?:\/(?:es|lib)(?:\/index(?:\.js)?)?)?$/
 
 export const TABLE_IMPLEMENTATION = 'src/components/admin-table.tsx'
 
-// Explicit downward-only ratchet: new raw Table imports are forbidden, and
-// removing raw Table from a listed file requires deleting its entry here.
-export const FROZEN_RAW_TABLE_ALLOWLIST = new Map([
-  ['src/features/delivery/manifests/operations-panel.tsx', 1],
-  ['src/features/identity/software/components/object-storage-config.tsx', 1],
-  ['src/features/identity/software/page.tsx', 1],
-  ['src/features/observability/dashboards/detail-page.tsx', 1],
-  ['src/features/platform/configuration/shared/detail-tables.tsx', 1],
-  ['src/features/platform/resource-creation/components/preflight-table.tsx', 1],
-  ['src/features/platform/resource-creation/components/result-table.tsx', 1],
-])
+// Explicit downward-only ratchet: all historical raw Table imports have been
+// migrated to AdminTable, locking the repository at zero exemptions.
+export const FROZEN_RAW_TABLE_ALLOWLIST = new Map()
 
 export function isProductionSource(file) {
   return (

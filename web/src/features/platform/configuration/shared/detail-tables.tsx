@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Card, Table } from 'antd'
+import { Card } from 'antd'
+import { AdminTable } from '@/components/admin-table'
 import { StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { useI18n } from '@/i18n'
@@ -39,14 +40,16 @@ export function ConfigurationConditions({ conditions }: { conditions?: WorkloadC
   ]
   return (
     <Card className="soha-detail-card" title={localeCode === 'zh_CN' ? '条件' : 'Conditions'}>
-      <Table
+      <AdminTable
         className="soha-platform-table"
         columns={columns}
         dataSource={conditions ?? []}
+        enableColumnSelection={false}
         pagination={false}
         rowKey="type"
-        size="small"
+        scroll={{ x: '100%' }}
         tableLayout="fixed"
+        tableSize="small"
       />
     </Card>
   )

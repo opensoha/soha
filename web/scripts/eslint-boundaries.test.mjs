@@ -85,34 +85,21 @@ export const Action = Button
     ).toEqual([])
   })
 
-  it('catches raw Table imports and stale ratchet entries on single-file lint', async () => {
-    const newPageMessages = await lintSnippet(
+  it('catches raw Table imports everywhere including formerly allowlisted pages', async () => {
+    for (const targetPath of [
       'src/features/orders/list-page.tsx',
-      `import { Table } from 'antd'
+      'src/features/identity/software/page.tsx',
+    ]) {
+      const messages = await lintSnippet(
+        targetPath,
+        `import { Table } from 'antd'
 export const Grid = Table
 `,
-    )
-    expect(newPageMessages).toHaveLength(1)
-    expect(newPageMessages[0].ruleId).toBe('soha-boundaries/raw-antd-table')
-    expect(newPageMessages[0].message).toContain('AdminTable')
-
-    const frozenFileAllowed = await lintSnippet(
-      'src/features/identity/software/page.tsx',
-      `import { Table } from 'antd'
-export const LegacyGrid = Table
-`,
-    )
-    expect(frozenFileAllowed).toEqual([])
-
-    const frozenFileStale = await lintSnippet(
-      'src/features/identity/software/page.tsx',
-      `import { AdminTable } from '@/components/admin-table'
-export const MigratedGrid = AdminTable
-`,
-    )
-    expect(frozenFileStale).toHaveLength(1)
-    expect(frozenFileStale[0].ruleId).toBe('soha-boundaries/raw-antd-table')
-    expect(frozenFileStale[0].message).toContain('FROZEN_RAW_TABLE_ALLOWLIST')
+      )
+      expect(messages).toHaveLength(1)
+      expect(messages[0].ruleId).toBe('soha-boundaries/raw-antd-table')
+      expect(messages[0].message).toContain('AdminTable')
+    }
   })
 
   it('catches architecture boundaries, compute leaf exceptions, barrel fallback, and non-UI CSS imports', async () => {

@@ -1,3 +1,4 @@
+import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementDataPage } from '@/components/management-data-page'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
@@ -28,7 +29,7 @@ import type {
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery } from '@tanstack/react-query'
 import { LineChart } from '@visactor/react-vchart'
-import { Card, Flex, Select, Space, Table, Typography } from 'antd'
+import { Card, Flex, Select, Space, Typography } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -404,7 +405,7 @@ export function DashboardMetricSeries({
   const [dataVisible, setDataVisible] = useState(false)
   if (panelType === 'table') {
     return (
-      <Table
+      <AdminTable
         columns={[
           { title: '序列', dataIndex: 'label' },
           { title: '当前值', dataIndex: 'value' },
@@ -414,8 +415,11 @@ export function DashboardMetricSeries({
           label: item.label,
           value: formatMetricValue(item.latest, item.unit ?? ''),
         }))}
+        enableColumnSelection={false}
         pagination={false}
-        size="small"
+        rowKey="key"
+        scroll={{ x: 'max-content' }}
+        tableSize="small"
       />
     )
   }

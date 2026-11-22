@@ -45,31 +45,36 @@ vi.mock('@/components/admin-table', () => ({
   }: {
     columns?: Array<{
       dataIndex?: string
+      key?: string
       render?: (value: unknown, record: Record<string, unknown>, index: number) => unknown
     }>
     dataSource?: Array<Record<string, unknown>>
     empty?: React.ReactNode
     headerExtra?: React.ReactNode
-  }) => {
-    const firstColumn = columns[0]
-    return (
-      <div data-testid="admin-table">
-        {headerExtra}
-        {dataSource.map((record, index) => (
-          <div key={String(record.id ?? index)}>
-            {
-              (firstColumn?.render?.(
-                firstColumn.dataIndex ? record[firstColumn.dataIndex] : undefined,
-                record,
-                index,
-              ) ?? null) as ReactNode
-            }
-          </div>
-        ))}
-        {dataSource.length === 0 ? empty : null}
-      </div>
-    )
-  },
+  }) => (
+    <div data-testid="admin-table">
+      {headerExtra}
+      {dataSource.length === 0 ? (
+        empty
+      ) : (
+        <table>
+          <tbody>
+            {dataSource.map((record, rowIndex) => (
+              <tr key={String(record.id ?? rowIndex)}>
+                {columns.map((column, colIndex) => {
+                  const rawValue = column.dataIndex ? record[column.dataIndex] : undefined
+                  const rendered = column.render
+                    ? column.render(rawValue, record, rowIndex)
+                    : rawValue
+                  return <td key={String(column.key ?? column.dataIndex ?? colIndex)}>{rendered as ReactNode}</td>
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  ),
 }))
 
 const roots: Root[] = []
