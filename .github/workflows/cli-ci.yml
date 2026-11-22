@@ -45,7 +45,9 @@ jobs:
           python3 scripts/source-workspace.py check-go
           python3 scripts/source-workspace.py tidy
       - name: Test CLI and runtime source layout contracts
-        run: python3 cli/scripts/test_source_layout.py
+        run: |
+          python3 cli/scripts/test_source_layout.py
+          python3 cli/scripts/test_smoke_local_cli.py
       - name: Verify Go module checksums
         working-directory: cli
         run: go mod verify

@@ -110,6 +110,29 @@ class GuidanceTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("description", result.stderr)
 
+    def test_cross_file_markdown_heading_anchors_validated(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write(
+                root,
+                "cli/AGENTS.md",
+                "# CLI Rules\n\n## Change-To-Validation Matrix\n\n## 1. 阶段验收\n\n## Repeat\n\n## Repeat\n",
+            )
+            self.write(
+                root,
+                "AGENTS.md",
+                "\n".join([
+                    "[matrix](cli/AGENTS.md#change-to-validation-matrix)",
+                    "[stage](cli/AGENTS.md#1-阶段验收)",
+                    "[dup](cli/AGENTS.md#repeat-1)",
+                ]),
+            )
+            guidance.check_guidance(root)
+
+            self.write(root, "AGENTS.md", "[stale](cli/AGENTS.md#deleted-section)")
+            with self.assertRaisesRegex(ValueError, r"missing heading anchor #deleted-section"):
+                guidance.check_guidance(root)
+
 
 if __name__ == "__main__":
     unittest.main()

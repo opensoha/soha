@@ -326,6 +326,7 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("npm test --workspace cli/npm/cli", self.workflow("cli"))
         self.assertIn("npm pack --dry-run --workspace cli/npm/cli", self.workflow("cli"))
         self.assertIn("python3 cli/scripts/test_source_layout.py", self.workflow("cli"))
+        self.assertIn("python3 cli/scripts/test_smoke_local_cli.py", self.workflow("cli"))
 
     def test_agent_keeps_node24_lock_schema_hermes_outpost_and_startup_gates(self):
         workflow = self.workflow("agent")
