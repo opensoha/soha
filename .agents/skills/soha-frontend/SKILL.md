@@ -42,19 +42,17 @@ from Root with its shared lockfile, or invoke scripts with `--workspace web`.
   actual reuse, not file hierarchy symmetry.
 - Feature manifests and the central registry own routes. Keep `src/routes/index.tsx` limited to
   shells; load heavy editors, charts, graphs, and terminals from their visible leaf.
-- `src/services/api-client.ts` owns transport; feature API/query/mutation modules own wire calls,
-  keys, caching, and invalidation. Pages must not bypass them or deep-import another feature's
-  private implementation. TanStack Query owns server state; Zustand owns persistent UI context.
-- Keep one app-level `ConfigProvider` in `src/main.tsx`; `src/theme/app-theme.ts` owns tokens.
-  Shared components own reusable conventions. Explicitly scoped product pilots may compose their own layouts and select scene tokens from that same source.
-- Import generic reading/request feedback from `components/request-feedback` and cache/write
-  helpers from `utils/query-feedback`. Reuse `components/use-operation-mutation` for ordinary
-  request fences and receipts; domain adapters retain task receipts and evidence routes.
-  Reuse shared error presentation ownership instead of adding a second notification policy.
-- Separate page composition, query behavior and table behavior. Reuse `AdminTable` over Ant Design
-  `Table`; choose `ManagementDataPage` only when its management-list composition fits the task.
-  Use `StatusTag` for states, `MetadataTag` for categories and `BooleanTag` for boolean labels;
-  ordinary specifications, addresses and IDs use text. Do not build another universal table API.
+- `src/services/api-client.ts` owns transport; feature `api.ts`/`keys.ts`/`queries.ts`/`mutations.ts`
+  own wire calls, normalized keys, caching, and invalidation; `src/theme/app-theme.ts` owns tokens
+  (single-file ESLint enforces root-only `ConfigProvider`, feature/API/CSS boundaries, and
+  `Alert`/`message`/`notification` restrictions). TanStack Query owns server state; Zustand owns
+  persistent UI context. Explicitly scoped product pilots may compose layouts from `app-theme.ts`.
+- Reuse `components/request-feedback`, `utils/query-feedback`, and `components/use-operation-mutation`
+  for request fences and receipts; domain adapters retain task receipts and evidence routes.
+- Separate page composition, query behavior and table behavior. Reuse `AdminTable` (choose
+  `ManagementDataPage` only when its management-list composition fits); use `StatusTag` for states,
+  `MetadataTag` for categories and `BooleanTag` for boolean labels; ordinary specifications,
+  addresses and IDs use text. Do not build another universal table API.
 - Preserve authorization, mutation confirmations, loading/error/no-permission states, keyboard
   access, and labels alongside color. Never put provider credentials in browser configuration.
 - Preserve API/DTO, Query/mutation ownership, business state, path/route ID/menuId/iconKey and
@@ -75,12 +73,10 @@ from Root with its shared lockfile, or invoke scripts with `--workspace web`.
 - Check shared table and column APIs, then verify the actual page integration: permission gates,
   query reset, pagination/sort requests, actions, loading, empty and persistent error feedback.
   Shared theme tests do not establish that a new page is wired correctly.
-- Use the [table import guard](../../../web/scripts/check-table-boundaries.mjs) and its
-  [positive and negative examples](../../../web/scripts/check-table-boundaries.test.mjs).
-  Type-only imports remain valid; a necessary new exception needs a reviewed scope, reason and test.
-  Do not evade the guard with another wrapper or reset its baseline to make CI green.
-- This import guard does not prove CSS, accessibility, pagination or visual compliance. Keep
-  targeted component/page tests and actual visual review; preserve current accepted layouts.
+- Raw `Table` runtime imports are gated by `eslint.config.js` and the downward ratchet in
+  [check-table-boundaries.mjs](../../../web/scripts/check-table-boundaries.mjs)
+  ([examples](../../../web/scripts/check-table-boundaries.test.mjs)). Passing import guards does
+  not prove CSS, accessibility, pagination or visual compliance—keep targeted page tests and visual review.
 
 K8s full-array resource lists compose `features/platform/shared/kubernetes-resource-table` over
 AdminTable. Supply a stable resource key, display label, full unfiltered rows and a filter reset

@@ -91,7 +91,7 @@ change. Add route-manifest and deep-link tests near the affected feature.
 ### Transport
 
 `src/services/api-client.ts` owns shared request mechanics, authentication headers, envelope
-handling, and common errors. Ordinary pages must not import it.
+handling, and common errors (ESLint blocks direct route/page imports).
 
 ### API
 
@@ -101,7 +101,7 @@ to change endpoints or payloads.
 
 ### Query Keys
 
-Build hierarchical factories in `keys.ts`:
+Build hierarchical factories in `keys.ts` (ESLint blocks inline `queryKey` arrays outside key modules):
 
 ```ts
 export const exampleKeys = {
@@ -114,8 +114,6 @@ export const exampleKeys = {
 ```
 
 - Normalize whitespace, optional filters, scopes, and IDs before adding them to a key.
-- Do not create query keys inline in pages.
-- Do not use unrelated bare array keys.
 - Make prefix keys available for invalidation.
 
 ### Queries
@@ -168,12 +166,9 @@ Co-locate tests with their ownership:
 
 ## 7. CSS And Theme Ownership
 
-- Import capability CSS from its page or capability entry.
-- Do not import CSS from API, key, query, mutation, type, model, or utility modules.
+- Import capability CSS from its leaf page or UI component entry (ESLint blocks `.css` imports in API, key, query, mutation, type, model, and utility modules).
 - Keep selectors scoped to the capability root class.
-- Put shared structural surfaces in existing global/shared component styles.
-- Put business-specific states and scene layout in capability CSS.
-- Split large domain CSS when independent capabilities can load without it.
+- Put shared structural surfaces in existing global/shared component styles, and business-specific states or scene layout in capability CSS; split large domain CSS when independent capabilities can load without it.
 - Use Soha tokens and Ant Design semantic APIs; read [theme-system.md](./theme-system.md) for
   styling ownership and [product-experience.md](./product-experience.md) for product composition.
 
@@ -195,16 +190,11 @@ document evidence for an accepted exception instead of raising thresholds silent
 
 ## 9. Automated Boundaries
 
-`npm run check:frontend-boundaries` must remain at zero for:
-
-- ordinary pages importing `api-client` directly;
-- bare query keys;
-- cross-feature private deep imports;
-- aggregate route modules;
-- route loaders importing page barrels;
-- shared modules depending on capability route pages.
-
-Do not weaken the checker or rewrite its baseline to conceal new debt.
+Single-file `eslint` (`web/eslint.config.js`) and zero-tolerance `npm run check:frontend-boundaries`
+enforce ownership boundaries (`page-direct-api-client`, `bare-query-key`, `cross-feature-deep-import`,
+`aggregate-route-module`, `route-page-barrel`, `shared-capability-page-dependency`, non-UI CSS imports,
+and restricted Ant Design primitives); `scripts/check-table-boundaries.mjs` enforces the downward
+`AdminTable` ratchet without Git baseline waivers.
 
 ## 10. Graphify
 
