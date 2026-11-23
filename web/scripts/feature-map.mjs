@@ -7,10 +7,39 @@ import { fileURLToPath } from 'node:url'
 import { format, resolveConfig } from 'prettier'
 import ts from 'typescript'
 
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
 export const defaultWebRoot = resolve(scriptDirectory, '..')
 export const defaultBaselinePath = resolve(scriptDirectory, 'baselines/feature-map.json')
+export const defaultPlaybooksPath = resolve(defaultWebRoot, 'docs/feature-playbooks.json')
+
+const VALID_PROBE_STEP_TYPES = new Set([
+  'goto',
+  'expectText',
+  'expectSelector',
+  'clickRole',
+  'clickSelector',
+  'fillSelector',
+])
+
+export function loadFeaturePlaybooks(webRoot = defaultWebRoot, playbooksPath) {
+  const resolvedPath = playbooksPath ?? resolve(webRoot, 'docs/feature-playbooks.json')
+  if (!existsSync(resolvedPath)) {
+    return { schemaVersion: 1, landmarks: [], flows: [] }
+  }
+  const raw = JSON.parse(readFileSync(resolvedPath, 'utf8'))
+  const landmarks = Array.isArray(raw?.landmarks)
+    ? [...raw.landmarks].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+    : []
+  const flows = Array.isArray(raw?.flows)
+    ? [...raw.flows].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+    : []
+  return {
+    schemaVersion: raw?.schemaVersion ?? 1,
+    landmarks,
+    flows,
+  }
+}
 
 export const DOMAIN_CLI_HINTS = {
   access: [
@@ -530,7 +559,7 @@ function matchCandidatesToRoutes(candidates, routesWithMatchers) {
   return [...matchedRouteIds].sort()
 }
 
-export function buildFeatureMap(webRoot = defaultWebRoot) {
+export function buildFeatureMap(webRoot = defaultWebRoot, { playbooksPath } = {}) {
   const manifestFiles = [
     ...collectFiles(resolve(webRoot, 'src/features'), (fp) =>
       /^routes\.tsx?$/.test(posix.basename(toPosixPath(webRoot, fp))),
@@ -629,6 +658,8 @@ export function buildFeatureMap(webRoot = defaultWebRoot) {
   }
   specs.sort((a, b) => a.spec.localeCompare(b.spec))
 
+  const playbooks = loadFeaturePlaybooks(webRoot, playbooksPath)
+
   const domainNames = [
     ...new Set(routes.map((r) => r.domain).filter((d) => d !== 'fallback')),
   ].sort()
@@ -649,6 +680,8 @@ export function buildFeatureMap(webRoot = defaultWebRoot) {
     const sampleTitles = [
       ...new Set(domainRoutes.filter((r) => r.navVisible).map((r) => r.title)),
     ].slice(0, 8)
+    const landmarkIds = playbooks.landmarks.filter((l) => l.domain === domain).map((l) => l.id)
+    const flowIds = playbooks.flows.filter((f) => f.domain === domain).map((f) => f.id)
 
     return {
       domain,
@@ -658,6 +691,8 @@ export function buildFeatureMap(webRoot = defaultWebRoot) {
       unitTestCount: unitTests.length,
       uiMockSpecs,
       realSpecs,
+      landmarkIds,
+      flowIds,
       cliHints: DOMAIN_CLI_HINTS[domain] ?? ['soha diagnose --profile local'],
     }
   })
@@ -673,14 +708,210 @@ export function buildFeatureMap(webRoot = defaultWebRoot) {
         .length,
       realSpecCount: specs.filter((s) => s.mode === 'real-flow' || s.mode === 'real-api').length,
       vitestFeatureSpecCount: vitestFiles.length,
+      playbookLandmarkCount: playbooks.landmarks.length,
+      playbookFlowCount: playbooks.flows.length,
     },
     domains,
     routes,
     specs,
+    playbooks,
   }
 }
 
-export function validateFeatureMapIntegrity(featureMap, webRoot = defaultWebRoot) {
+function pathMatchesAnyRoute(rawUrlPath, targetRoutes) {
+  const pathname = String(rawUrlPath || '').split(/[?#]/)[0] || '/'
+  for (const route of targetRoutes) {
+    for (const pattern of [route.path, ...(route.aliases ?? [])]) {
+      const matcher = compileRouteMatcher(pattern)
+      if (matcher && matcher.exactRegex.test(pathname)) return true
+    }
+  }
+  return false
+}
+
+export function validateFeaturePlaybooks(
+  playbooks,
+  featureMap,
+  webRoot = defaultWebRoot,
+  { enforceDomainCoverage = true } = {},
+) {
+  const issues = []
+  const landmarks = Array.isArray(playbooks?.landmarks) ? playbooks.landmarks : []
+  const flows = Array.isArray(playbooks?.flows) ? playbooks.flows : []
+  const validDomains = new Set(featureMap.domains.map((d) => d.domain))
+  const routeById = new Map(featureMap.routes.map((r) => [r.id, r]))
+  const landmarkById = new Map()
+  const sourceCache = new Map()
+
+  for (const landmark of landmarks) {
+    if (!landmark?.id || typeof landmark.id !== 'string') {
+      issues.push('Playbook landmark is missing a string id.')
+      continue
+    }
+    if (landmarkById.has(landmark.id)) {
+      issues.push(`Duplicate playbook landmark id: ${landmark.id}.`)
+    }
+    landmarkById.set(landmark.id, landmark)
+
+    if (landmark.domain !== 'shell' && !validDomains.has(landmark.domain)) {
+      issues.push(
+        `Playbook landmark '${landmark.id}' has unknown domain '${landmark.domain}' (expected 'shell' or one of ${[...validDomains].join(', ')}).`,
+      )
+    }
+    if (!landmark.label || typeof landmark.label !== 'string') {
+      issues.push(`Playbook landmark '${landmark.id}' is missing a label.`)
+    }
+    if (!Array.isArray(landmark.aliases) || landmark.aliases.length === 0) {
+      issues.push(`Playbook landmark '${landmark.id}' must declare at least one colloquial alias.`)
+    }
+    if (!landmark.locator || typeof landmark.locator !== 'string') {
+      issues.push(`Playbook landmark '${landmark.id}' is missing a DOM/Playwright locator.`)
+    }
+    if (
+      !landmark.componentFile ||
+      typeof landmark.componentFile !== 'string' ||
+      !landmark.componentFile.startsWith('src/')
+    ) {
+      issues.push(
+        `Playbook landmark '${landmark.id}' must reference a src/ componentFile (got '${landmark.componentFile}').`,
+      )
+    } else {
+      const absComp = resolve(webRoot, landmark.componentFile)
+      if (!existsSync(absComp) || !statSync(absComp).isFile()) {
+        issues.push(
+          `Playbook landmark '${landmark.id}' points to missing componentFile ${landmark.componentFile}.`,
+        )
+      } else {
+        let sourceText = sourceCache.get(landmark.componentFile)
+        if (sourceText === undefined) {
+          sourceText = readFileSync(absComp, 'utf8')
+          sourceCache.set(landmark.componentFile, sourceText)
+        }
+        if (!Array.isArray(landmark.sourceAnchors) || landmark.sourceAnchors.length === 0) {
+          issues.push(
+            `Playbook landmark '${landmark.id}' must declare non-empty sourceAnchors verified against ${landmark.componentFile}.`,
+          )
+        } else {
+          for (const anchor of landmark.sourceAnchors) {
+            if (!anchor || typeof anchor !== 'string' || !sourceText.includes(anchor)) {
+              issues.push(
+                `Playbook landmark '${landmark.id}' anchor '${anchor}' not found in ${landmark.componentFile} (update docs/feature-playbooks.json and run 'npm run update:feature-map').`,
+              )
+            }
+          }
+        }
+      }
+    }
+    for (const routeId of landmark.routeIds ?? []) {
+      if (!routeById.has(routeId)) {
+        issues.push(`Playbook landmark '${landmark.id}' references unknown routeId '${routeId}'.`)
+      }
+    }
+  }
+
+  const flowIds = new Set()
+  for (const flow of flows) {
+    if (!flow?.id || typeof flow.id !== 'string') {
+      issues.push('Playbook flow is missing a string id.')
+      continue
+    }
+    if (flowIds.has(flow.id)) {
+      issues.push(`Duplicate playbook flow id: ${flow.id}.`)
+    }
+    flowIds.add(flow.id)
+
+    if (!validDomains.has(flow.domain)) {
+      issues.push(`Playbook flow '${flow.id}' has unknown domain '${flow.domain}'.`)
+    }
+    if (!flow.title || typeof flow.title !== 'string') {
+      issues.push(`Playbook flow '${flow.id}' is missing a title.`)
+    }
+    const flowRoutes = []
+    if (!Array.isArray(flow.routeIds) || flow.routeIds.length === 0) {
+      issues.push(`Playbook flow '${flow.id}' must reference at least one routeId.`)
+    } else {
+      for (const routeId of flow.routeIds) {
+        const route = routeById.get(routeId)
+        if (!route) {
+          issues.push(`Playbook flow '${flow.id}' references unknown routeId '${routeId}'.`)
+        } else {
+          flowRoutes.push(route)
+        }
+      }
+    }
+    if (!flow.entryPath || !pathMatchesAnyRoute(flow.entryPath, flowRoutes)) {
+      issues.push(
+        `Playbook flow '${flow.id}' entryPath '${flow.entryPath}' does not match any route in [${(flow.routeIds ?? []).join(', ')}].`,
+      )
+    }
+    if (!Array.isArray(flow.landmarkIds) || flow.landmarkIds.length === 0) {
+      issues.push(`Playbook flow '${flow.id}' must reference at least one landmarkId.`)
+    } else {
+      for (const lmId of flow.landmarkIds) {
+        if (!landmarkById.has(lmId)) {
+          issues.push(`Playbook flow '${flow.id}' references unknown landmarkId '${lmId}'.`)
+        }
+      }
+    }
+    if (!Array.isArray(flow.steps) || flow.steps.length === 0) {
+      issues.push(`Playbook flow '${flow.id}' must define at least one user operation step.`)
+    } else {
+      for (const step of flow.steps) {
+        if (!step?.action || !step?.target || !step?.expected) {
+          issues.push(
+            `Playbook flow '${flow.id}' has an incomplete step (requires action, target, expected).`,
+          )
+        }
+      }
+    }
+    if (flow.probe) {
+      if (!flow.probe.entryPath || !pathMatchesAnyRoute(flow.probe.entryPath, featureMap.routes)) {
+        issues.push(
+          `Playbook flow '${flow.id}' probe.entryPath '${flow.probe.entryPath}' does not match any registered Web route.`,
+        )
+      }
+      if (!Array.isArray(flow.probe.steps) || flow.probe.steps.length === 0) {
+        issues.push(`Playbook flow '${flow.id}' probe must define at least one step.`)
+      } else {
+        for (const pStep of flow.probe.steps) {
+          if (!VALID_PROBE_STEP_TYPES.has(pStep?.type) || !pStep?.value) {
+            issues.push(
+              `Playbook flow '${flow.id}' probe has invalid step '${JSON.stringify(pStep)}'.`,
+            )
+          }
+          if (pStep?.type === 'goto' && !pathMatchesAnyRoute(pStep.value, featureMap.routes)) {
+            issues.push(
+              `Playbook flow '${flow.id}' probe goto '${pStep.value}' does not match any registered Web route.`,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  if (enforceDomainCoverage) {
+    for (const domainEntry of featureMap.domains) {
+      const hasLandmark = landmarks.some((l) => l.domain === domainEntry.domain)
+      const hasFlow = flows.some((f) => f.domain === domainEntry.domain)
+      if (!hasLandmark) {
+        issues.push(
+          `Domain '${domainEntry.domain}' has zero landmarks in docs/feature-playbooks.json.`,
+        )
+      }
+      if (!hasFlow) {
+        issues.push(`Domain '${domainEntry.domain}' has zero flows in docs/feature-playbooks.json.`)
+      }
+    }
+  }
+
+  return issues
+}
+
+export function validateFeatureMapIntegrity(
+  featureMap,
+  webRoot = defaultWebRoot,
+  { playbooksPath, requirePlaybooks } = {},
+) {
   const issues = []
   const routeBaselinePath = resolve(webRoot, 'scripts/baselines/route-baseline.json')
   if (existsSync(routeBaselinePath)) {
@@ -739,12 +970,62 @@ export function validateFeatureMapIntegrity(featureMap, webRoot = defaultWebRoot
     }
   }
 
+  const resolvedPlaybooksPath = playbooksPath ?? resolve(webRoot, 'docs/feature-playbooks.json')
+  const mustHavePlaybooks = requirePlaybooks ?? resolve(webRoot) === defaultWebRoot
+  const hasPlaybooksOnDisk = existsSync(resolvedPlaybooksPath)
+  const hasEmbeddedPlaybooks =
+    (featureMap.playbooks?.landmarks?.length ?? 0) > 0 ||
+    (featureMap.playbooks?.flows?.length ?? 0) > 0
+
+  if (mustHavePlaybooks && !hasPlaybooksOnDisk) {
+    issues.push(
+      `Missing product interaction playbooks: ${toPosixPath(webRoot, resolvedPlaybooksPath)}.`,
+    )
+  } else if (hasPlaybooksOnDisk || hasEmbeddedPlaybooks) {
+    const activePlaybooks = hasEmbeddedPlaybooks
+      ? featureMap.playbooks
+      : loadFeaturePlaybooks(webRoot, resolvedPlaybooksPath)
+    issues.push(
+      ...validateFeaturePlaybooks(activePlaybooks, featureMap, webRoot, {
+        enforceDomainCoverage: mustHavePlaybooks || hasPlaybooksOnDisk,
+      }),
+    )
+  }
+
   return issues
+}
+
+function landmarkMatchesQuery(landmark, query) {
+  return (
+    landmark.id.toLowerCase().includes(query) ||
+    landmark.label.toLowerCase().includes(query) ||
+    landmark.domain.toLowerCase().includes(query) ||
+    landmark.locator.toLowerCase().includes(query) ||
+    landmark.componentFile.toLowerCase().includes(query) ||
+    landmark.description?.toLowerCase().includes(query) ||
+    (landmark.aliases ?? []).some((alias) => alias.toLowerCase().includes(query))
+  )
+}
+
+function flowMatchesQuery(flow, query) {
+  return (
+    flow.id.toLowerCase().includes(query) ||
+    flow.title.toLowerCase().includes(query) ||
+    flow.domain.toLowerCase().includes(query) ||
+    flow.entryPath.toLowerCase().includes(query) ||
+    (flow.aliases ?? []).some((alias) => alias.toLowerCase().includes(query)) ||
+    (flow.steps ?? []).some(
+      (step) =>
+        step.action.toLowerCase().includes(query) ||
+        step.target.toLowerCase().includes(query) ||
+        step.expected.toLowerCase().includes(query),
+    )
+  )
 }
 
 export function queryFeatureMap(featureMap, rawQuery, webRoot = defaultWebRoot) {
   const query = rawQuery.trim().toLowerCase()
-  const matchedRoutes = featureMap.routes.filter(
+  const directRoutes = featureMap.routes.filter(
     (route) =>
       route.id.toLowerCase().includes(query) ||
       route.path.toLowerCase().includes(query) ||
@@ -754,6 +1035,36 @@ export function queryFeatureMap(featureMap, rawQuery, webRoot = defaultWebRoot) 
       route.aliases.some((a) => a.toLowerCase().includes(query)) ||
       route.permissions.some((p) => p.toLowerCase().includes(query)),
   )
+  const directRouteIds = new Set(directRoutes.map((r) => r.id))
+
+  const allLandmarks = featureMap.playbooks?.landmarks ?? []
+  const allFlows = featureMap.playbooks?.flows ?? []
+  const directLandmarks = allLandmarks.filter((landmark) => landmarkMatchesQuery(landmark, query))
+  const directLandmarkIds = new Set(directLandmarks.map((l) => l.id))
+
+  const matchedFlows = allFlows.filter(
+    (flow) =>
+      flowMatchesQuery(flow, query) ||
+      flow.routeIds.some((id) => directRouteIds.has(id)) ||
+      flow.landmarkIds.some((id) => directLandmarkIds.has(id)),
+  )
+  const flowLandmarkIds = new Set(matchedFlows.flatMap((f) => f.landmarkIds))
+  const matchedLandmarks = allLandmarks.filter(
+    (landmark) =>
+      directLandmarkIds.has(landmark.id) ||
+      flowLandmarkIds.has(landmark.id) ||
+      landmark.routeIds.some((id) => directRouteIds.has(id)),
+  )
+
+  let matchedRoutes = directRoutes
+  if (matchedRoutes.length === 0 && (matchedLandmarks.length > 0 || matchedFlows.length > 0)) {
+    const playbookRouteIds = new Set([
+      ...matchedLandmarks.flatMap((l) => l.routeIds ?? []),
+      ...matchedFlows.flatMap((f) => f.routeIds ?? []),
+    ])
+    matchedRoutes = featureMap.routes.filter((r) => playbookRouteIds.has(r.id))
+  }
+
   const routeIdSet = new Set(matchedRoutes.map((r) => r.id))
   const domainSet = new Set(matchedRoutes.map((r) => r.domain).filter((d) => d !== 'fallback'))
   for (const d of featureMap.domains) {
@@ -764,6 +1075,16 @@ export function queryFeatureMap(featureMap, rawQuery, webRoot = defaultWebRoot) 
       domainSet.add(d.domain)
     }
   }
+  if (domainSet.size === 0) {
+    for (const lm of matchedLandmarks) {
+      if (lm.domain !== 'shell') domainSet.add(lm.domain)
+    }
+    for (const fl of matchedFlows) {
+      if (fl.domain !== 'shell') domainSet.add(fl.domain)
+    }
+  }
+
+  const shellLandmarkMatched = matchedLandmarks.some((lm) => lm.domain === 'shell')
 
   const candidateSpecs = new Set(
     featureMap.specs
@@ -788,7 +1109,10 @@ export function queryFeatureMap(featureMap, rawQuery, webRoot = defaultWebRoot) 
     }
   }
 
-  if (candidateSpecs.size === 0 && (matchedRoutes.length > 0 || domainSet.size > 0)) {
+  if (
+    candidateSpecs.size === 0 &&
+    (matchedRoutes.length > 0 || domainSet.size > 0 || shellLandmarkMatched)
+  ) {
     for (const fallbackSpec of SHARED_UI_FALLBACK_SPECS) {
       if (existsSync(resolve(webRoot, fallbackSpec))) candidateSpecs.add(fallbackSpec)
     }
@@ -804,6 +1128,8 @@ export function queryFeatureMap(featureMap, rawQuery, webRoot = defaultWebRoot) 
     query: rawQuery,
     domains: [...domainSet].sort(),
     routes: matchedRoutes,
+    landmarks: matchedLandmarks,
+    flows: matchedFlows,
     playwrightSpecs: [...candidateSpecs].sort(),
     cliHints,
   }
@@ -932,6 +1258,21 @@ export function selectImpactForChangedFiles(featureMap, rawPaths, webRoot = defa
     }
   }
 
+  const normalizedSet = new Set(normalized)
+  const allLandmarks = featureMap.playbooks?.landmarks ?? []
+  const allFlows = featureMap.playbooks?.flows ?? []
+  const matchedLandmarks = allLandmarks.filter(
+    (lm) =>
+      normalizedSet.has(lm.componentFile) ||
+      (lm.routeIds ?? []).some((id) => matchedRouteIds.has(id)),
+  )
+  const matchedLandmarkIds = new Set(matchedLandmarks.map((lm) => lm.id))
+  const matchedFlows = allFlows.filter(
+    (fl) =>
+      fl.routeIds.some((id) => matchedRouteIds.has(id)) ||
+      fl.landmarkIds.some((id) => matchedLandmarkIds.has(id)),
+  )
+
   const cliHints = [
     ...new Set(
       featureMap.domains.filter((d) => matchedDomains.has(d.domain)).flatMap((d) => d.cliHints),
@@ -943,6 +1284,8 @@ export function selectImpactForChangedFiles(featureMap, rawPaths, webRoot = defa
     domains: [...matchedDomains].sort(),
     featureDirs: [...matchedFeatureDirs].sort(),
     routeIds: [...matchedRouteIds].sort(),
+    landmarks: matchedLandmarks,
+    flows: matchedFlows,
     vitestSpecs: [...directVitests].sort(),
     playwrightSpecs: [...candidateSpecs].sort(),
     cliHints,
@@ -1059,7 +1402,7 @@ async function runCli() {
     })
     writeFileSync(options.baseline, formatted, 'utf8')
     console.log(
-      `Wrote ${toPosixPath(defaultWebRoot, options.baseline)} (${featureMap.summary.domainCount} domains, ${featureMap.summary.runtimePathCount} runtime paths, ${featureMap.summary.uiMockAndVisualSpecCount} browser specs).`,
+      `Wrote ${toPosixPath(defaultWebRoot, options.baseline)} (${featureMap.summary.domainCount} domains, ${featureMap.summary.runtimePathCount} runtime paths, ${featureMap.summary.playbookLandmarkCount} landmarks, ${featureMap.summary.playbookFlowCount} flows, ${featureMap.summary.uiMockAndVisualSpecCount} browser specs).`,
     )
     return
   }
@@ -1074,12 +1417,12 @@ async function runCli() {
     const saved = JSON.parse(readFileSync(options.baseline, 'utf8'))
     if (JSON.stringify(saved) !== JSON.stringify(featureMap)) {
       console.error(
-        `Feature map is out of sync with current routes/specs: ${toPosixPath(defaultWebRoot, options.baseline)}. Run 'npm run update:feature-map' in web/.`,
+        `Feature map is out of sync with current routes/specs/playbooks: ${toPosixPath(defaultWebRoot, options.baseline)}. Run 'npm run update:feature-map' in web/.`,
       )
       process.exit(1)
     }
     console.log(
-      `Feature map verified: ${featureMap.summary.domainCount} domains, ${featureMap.summary.runtimePathCount} runtime paths, ${featureMap.summary.uiMockAndVisualSpecCount} ui-mock/visual specs, ${featureMap.summary.realSpecCount} real specs.`,
+      `Feature map verified: ${featureMap.summary.domainCount} domains, ${featureMap.summary.runtimePathCount} runtime paths, ${featureMap.summary.playbookLandmarkCount} landmarks, ${featureMap.summary.playbookFlowCount} flows, ${featureMap.summary.uiMockAndVisualSpecCount} ui-mock/visual specs, ${featureMap.summary.realSpecCount} real specs.`,
     )
     return
   }
@@ -1091,6 +1434,24 @@ async function runCli() {
     } else {
       console.log(`Query: ${result.query}`)
       console.log(`Domains (${result.domains.length}): ${result.domains.join(', ') || 'none'}`)
+      if (result.landmarks.length > 0) {
+        console.log(`UI Landmarks (${result.landmarks.length}):`)
+        for (const lm of result.landmarks.slice(0, 10)) {
+          console.log(
+            `  - [${lm.id}] ${lm.label} (locator: ${lm.locator}, file: ${lm.componentFile})`,
+          )
+          console.log(`    aliases: ${(lm.aliases ?? []).join(' / ')}`)
+        }
+      }
+      if (result.flows.length > 0) {
+        console.log(`Product User Flows (${result.flows.length}):`)
+        for (const fl of result.flows.slice(0, 8)) {
+          console.log(`  - [${fl.id}] ${fl.title} (entry: ${fl.entryPath})`)
+          for (const st of fl.steps) {
+            console.log(`    ${st.step}. ${st.action} [${st.target}] => ${st.expected}`)
+          }
+        }
+      }
       console.log(`Routes (${result.routes.length}):`)
       for (const r of result.routes.slice(0, 15)) {
         console.log(
@@ -1115,6 +1476,12 @@ async function runCli() {
     } else {
       console.log(`Changed files: ${result.changedFiles.length}`)
       console.log(`Domains: ${result.domains.join(', ') || 'none'}`)
+      if (result.landmarks.length > 0) {
+        console.log(`Affected UI landmarks: ${result.landmarks.map((l) => l.id).join(', ')}`)
+      }
+      if (result.flows.length > 0) {
+        console.log(`Affected product flows: ${result.flows.map((f) => f.id).join(', ')}`)
+      }
       console.log(
         `Targeted Vitest specs (${result.vitestSpecs.length}): ${result.vitestSpecs.join(' ') || 'none'}`,
       )

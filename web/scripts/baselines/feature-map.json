@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "summary": {
     "domainCount": 15,
     "routeCount": 299,
@@ -7,7 +7,9 @@
     "playwrightSpecCount": 83,
     "uiMockAndVisualSpecCount": 79,
     "realSpecCount": 4,
-    "vitestFeatureSpecCount": 548
+    "vitestFeatureSpecCount": 548,
+    "playbookLandmarkCount": 28,
+    "playbookFlowCount": 17
   },
   "domains": [
     {
@@ -22,6 +24,8 @@
         "e2e/ui-mock/task52-observation-response.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["access.directory-and-users"],
+      "flowIds": ["access.directory-sync-preview"],
       "cliHints": [
         "soha token list --profile local",
         "soha service-account list --profile local",
@@ -45,6 +49,8 @@
         "e2e/flows/delete-crd.spec.ts",
         "e2e/flows/task114-real.spec.ts"
       ],
+      "landmarkIds": ["auth.login-and-handoff"],
+      "flowIds": ["auth.session-login-and-profile"],
       "cliHints": ["soha auth status --profile local --json", "soha whoami --profile local --json"]
     },
     {
@@ -55,6 +61,8 @@
       "unitTestCount": 8,
       "uiMockSpecs": [],
       "realSpecs": [],
+      "landmarkIds": ["companion.desktop-pet-window"],
+      "flowIds": ["companion.configure-and-preview"],
       "cliHints": [
         "soha ai assistant access get --profile local",
         "soha ai assistant runtime get --profile local"
@@ -81,6 +89,8 @@
         "e2e/ui-mock/task52-vm.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["compute.overview-and-hosts"],
+      "flowIds": ["compute.host-and-task-inspection"],
       "cliHints": [
         "soha compute overview --profile local",
         "soha compute vms list --profile local",
@@ -114,6 +124,8 @@
         "e2e/ui-mock/task52-ai-and-final.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["copilot.heya-main-chat"],
+      "flowIds": ["copilot.heya-chat-and-floating-handoff"],
       "cliHints": [
         "soha ai chat sessions list --profile local",
         "soha ai assistant sessions list --profile local",
@@ -159,6 +171,12 @@
         "e2e/ui-mock/task52-delivery-config.spec.ts"
       ],
       "realSpecs": ["e2e/flows/task114-real.spec.ts"],
+      "landmarkIds": [
+        "delivery.application-header-switcher",
+        "delivery.blueprints-workbench",
+        "delivery.workflow-designer-canvas"
+      ],
+      "flowIds": ["delivery.application-to-workflow-design", "delivery.blueprint-unsaved-guard"],
       "cliHints": [
         "soha delivery applications list --profile local",
         "soha delivery environments list --profile local",
@@ -185,6 +203,8 @@
         "e2e/ui-mock/task52-intranet-alignment.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["identity.providers-and-software"],
+      "flowIds": ["identity.provider-and-software-library"],
       "cliHints": ["soha whoami --profile local --json", "soha directory runs list --profile local"]
     },
     {
@@ -209,6 +229,8 @@
         "e2e/ui-mock/task53-content-mfa.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["network-access.vpn-and-proxy-monitor"],
+      "flowIds": ["network-access.vpn-telemetry-review"],
       "cliHints": [
         "soha network-access telemetry get --profile local",
         "soha network-access policy snapshot --profile local"
@@ -234,6 +256,8 @@
         "e2e/ui-mock/task52-observation-response.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["observability.alerts-workbench", "observability.log-explorer"],
+      "flowIds": ["observability.alert-to-log-investigation"],
       "cliHints": [
         "soha observe summary --profile local",
         "soha observe alerts list --profile local",
@@ -314,6 +338,12 @@
         "e2e/flows/delete-crd.spec.ts",
         "e2e/flows/task114-real.spec.ts"
       ],
+      "landmarkIds": [
+        "platform.clusters-table",
+        "platform.crd-catalog",
+        "platform.deployments-resource-table"
+      ],
+      "flowIds": ["platform.cluster-to-deployment-inspect", "platform.crd-catalog-governance"],
       "cliHints": [
         "soha k8s clusters list --profile local",
         "soha k8s namespaces list --cluster-id local --profile local",
@@ -331,6 +361,8 @@
         "e2e/ui-mock/task52-admin-scenes.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["plugins.marketplace-catalog"],
+      "flowIds": ["plugins.marketplace-browse-and-detail"],
       "cliHints": ["soha plugin list --profile local", "soha plugin search --profile local"]
     },
     {
@@ -344,6 +376,8 @@
         "e2e/ui-mock/task53-content-mfa.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["provider-portal.application-catalog"],
+      "flowIds": ["provider-portal.catalog-and-security"],
       "cliHints": ["soha cloud fleet diagnostics --help"]
     },
     {
@@ -357,6 +391,8 @@
         "e2e/ui-mock/task52-identity-secrets-network.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["secrets.store-console"],
+      "flowIds": ["secrets.lifecycle-and-references"],
       "cliHints": ["soha secret list --profile local"]
     },
     {
@@ -367,6 +403,8 @@
       "unitTestCount": 22,
       "uiMockSpecs": ["e2e/ui-mock/task52-admin-scenes.spec.ts"],
       "realSpecs": [],
+      "landmarkIds": ["settings.runtime-and-branding"],
+      "flowIds": ["settings.runtime-modules-and-branding"],
       "cliHints": ["soha governance status --profile local --json", "soha diagnose --profile local"]
     },
     {
@@ -381,6 +419,8 @@
         "e2e/ui-mock/task52-b3-chain.spec.ts"
       ],
       "realSpecs": [],
+      "landmarkIds": ["system.operations-and-menus"],
+      "flowIds": ["system.operation-logs-and-announcements"],
       "cliHints": [
         "soha governance status --profile local --json",
         "soha capabilities --profile local --output names"
@@ -6625,5 +6665,848 @@
         "workloads-deployment-detail"
       ]
     }
-  ]
+  ],
+  "playbooks": {
+    "schemaVersion": 1,
+    "landmarks": [
+      {
+        "id": "access.directory-and-users",
+        "domain": "access",
+        "label": "用户权限与目录同步控制台",
+        "aliases": ["目录同步预览按钮", "用户授权范围表格", "RBAC 角色策略表"],
+        "componentFile": "src/features/access/directory-sync/page.tsx",
+        "locator": "[aria-label='预览变更']",
+        "sourceAnchors": ["预览变更", "立即同步", "验证连接"],
+        "routeIds": ["access-directory-sync", "access-users", "access-roles"],
+        "description": "管理用户/组织/角色 RBAC 授权范围，并提供外部身份目录连接验证与变更预览。"
+      },
+      {
+        "id": "auth.login-and-handoff",
+        "domain": "auth",
+        "label": "统一登录与 CLI 设备授权确认卡",
+        "aliases": ["登录表单框", "CLI 设备码确认页", "浏览器登录移交卡片"],
+        "componentFile": "src/features/auth/login-page.tsx",
+        "locator": ".soha-auth-brand",
+        "sourceAnchors": ["soha-auth-brand", "soha-auth-background", "登录"],
+        "routeIds": ["login", "cli-device", "account-profile"],
+        "description": "处理本地密码/OIDC 登录、MFA 校验、CLI 设备码绑定与个人访问凭据轮换。"
+      },
+      {
+        "id": "companion.desktop-pet-window",
+        "domain": "companion",
+        "label": "桌面助手伴侣视窗与设置",
+        "aliases": ["桌面宠物窗口", "Companion 设置页"],
+        "componentFile": "src/features/companion/window-page.tsx",
+        "locator": ".soha-companion-window-root",
+        "sourceAnchors": ["soha-companion-window-root", "Soha 桌面宠物"],
+        "routeIds": ["companion-window", "ai-workbench-companion"],
+        "description": "独立渲染客户端桌面伴侣交互动画，并在 AI 工作台中配置访问开关与运行时参数。"
+      },
+      {
+        "id": "compute.overview-and-hosts",
+        "domain": "compute",
+        "label": "计算资源总览与运行时主机面板",
+        "aliases": ["算力关注事项面板", "Docker 主机列表", "虚拟机与容器概览"],
+        "componentFile": "src/features/compute/overview/page.tsx",
+        "locator": ".soha-compute-attention-panel",
+        "sourceAnchors": [
+          "soha-compute-attention-panel",
+          "soha-compute-access-counts",
+          "soha-compute-access-list"
+        ],
+        "routeIds": ["compute-workbench-overview", "docker-workbench-hosts"],
+        "description": "聚合虚拟机与容器运行时主机容量、异常关注项及任务执行入口。"
+      },
+      {
+        "id": "copilot.heya-main-chat",
+        "domain": "copilot",
+        "label": "Heya 主对话流与侧栏会话区",
+        "aliases": ["AI 聊天主区域", "左边历史会话栏", "Heya 输入框与产物栏"],
+        "componentFile": "src/features/copilot/workbench/controller.tsx",
+        "locator": ".soha-ai-main-chat",
+        "sourceAnchors": ["soha-ai-main-chat", "soha-ai-workbench-sidebar", "主要聊天"],
+        "routeIds": ["heya", "ai-workbench-chat", "ai-workbench-overview"],
+        "description": "承载多会话切换、流式消息与思考链渲染、工具调用审批确认以及右侧产物上下文面板。"
+      },
+      {
+        "id": "delivery.application-header-switcher",
+        "domain": "delivery",
+        "label": "应用工作区顶部切换与环境栏",
+        "aliases": ["应用顶部切换器", "左边应用返回按钮", "应用环境标签栏"],
+        "componentFile": "src/features/delivery/navigation.tsx",
+        "locator": ".soha-application-identity",
+        "sourceAnchors": [
+          "soha-application-identity",
+          "soha-application-switch-panel",
+          "soha-application-environments"
+        ],
+        "routeIds": ["applications", "application-detail"],
+        "description": "进入单应用沉浸式工作区后替代常规面包屑，提供快速切换应用与环境视图的导航头。"
+      },
+      {
+        "id": "delivery.blueprints-workbench",
+        "domain": "delivery",
+        "label": "应用接入模板编辑器",
+        "aliases": ["交付蓝图编辑页", "接入模板双栏面板", "左边模板列表栏"],
+        "componentFile": "src/features/delivery/blueprints/page.tsx",
+        "locator": "[aria-label='当前接入模板操作']",
+        "sourceAnchors": ["当前接入模板操作", "soha-delivery-blueprint-advanced", "新建模板"],
+        "routeIds": ["delivery-blueprints"],
+        "description": "左侧切换标准接入模板、右侧编辑参数与高级配置，带未保存离开保护与被引用模板保存确认。"
+      },
+      {
+        "id": "delivery.workflow-designer-canvas",
+        "domain": "delivery",
+        "label": "应用工作流编排画布",
+        "aliases": ["工作流画布", "流水线编排图", "阶段节点编辑器"],
+        "componentFile": "src/features/delivery/applications/workflow-designer-page.tsx",
+        "locator": ".soha-application-workflow-designer__canvas",
+        "sourceAnchors": [
+          "soha-application-workflow-designer",
+          "soha-application-workflow-designer__canvas",
+          "soha-application-workflow-designer__workspace"
+        ],
+        "routeIds": ["application-workflow-designer", "release-board"],
+        "description": "可视化编辑构建、部署、审批与验证阶段拓扑，并在离开未保存草稿时拦截确认。"
+      },
+      {
+        "id": "identity.providers-and-software",
+        "domain": "identity",
+        "label": "身份源接入工作区与软件分发库",
+        "aliases": ["认证接入配置栏", "内部工作台软件库", "身份审计概览"],
+        "componentFile": "src/features/identity/providers/list-page.tsx",
+        "locator": "[aria-label='认证接入配置工作区']",
+        "sourceAnchors": ["认证接入配置工作区", "soha-identity-provider-detail", "认证接入详情"],
+        "routeIds": [
+          "identity-providers",
+          "internal-workbench-overview",
+          "internal-workbench-software"
+        ],
+        "description": "配置企业认证身份源与 Outpost 代理，并管理内部终端软件分发批次与对象存储。"
+      },
+      {
+        "id": "network-access.vpn-and-proxy-monitor",
+        "domain": "network-access",
+        "label": "VPN 遥测看板与代理实例监控",
+        "aliases": ["零信任 VPN 看板", "代理流量图表", "网络接入状态面板"],
+        "componentFile": "src/features/network-access/vpn-dashboard-page.tsx",
+        "locator": ".soha-network-monitor",
+        "sourceAnchors": [
+          "soha-network-monitor",
+          "soha-network-metrics",
+          "soha-network-chart-grid"
+        ],
+        "routeIds": ["network-access-vpn-dashboard", "network-access-proxy-overview"],
+        "description": "展示零信任接入连接指标、采样时间窗与代理实例流量趋势。"
+      },
+      {
+        "id": "observability.alerts-workbench",
+        "domain": "observability",
+        "label": "活跃告警列表与事件详情抽屉",
+        "aliases": ["告警处理表", "告警事件抽屉", "一键 AI 调查告警按钮"],
+        "componentFile": "src/features/observability/alerts/detail-page.tsx",
+        "locator": "[data-testid='alert-event-drawer']",
+        "sourceAnchors": ["alert-event-drawer", "刷新告警详情", "soha-observability-modal"],
+        "routeIds": [
+          "monitoring-workbench-alerting",
+          "monitoring-workbench-alerts",
+          "alert-event-detail"
+        ],
+        "description": "汇总活跃告警列表、确认/恢复/自愈操作，并支持打开告警事件抽屉或发起 AI 根因调查。"
+      },
+      {
+        "id": "observability.log-explorer",
+        "domain": "observability",
+        "label": "聚合日志检索与流式观察面板",
+        "aliases": ["日志查询框", "SohaQL 搜索栏", "实时日志流窗口"],
+        "componentFile": "src/features/observability/logs/log-explorer.tsx",
+        "locator": ".soha-log-explorer",
+        "sourceAnchors": ["soha-log-explorer", "SohaQL 高级查询语句", "soha-aggregate-log-shell"],
+        "routeIds": ["monitoring-workbench-logs", "monitoring-workbench-log-data-sources"],
+        "description": "按数据源、集群、Pod 与 SohaQL 语句检索日志并维护帧缓冲实时流连接状态。"
+      },
+      {
+        "id": "platform.clusters-table",
+        "domain": "platform",
+        "label": "集群目录与接入入口",
+        "aliases": ["集群列表表格", "新建集群按钮", "K8s 集群管理表"],
+        "componentFile": "src/features/platform/clusters/list-page.tsx",
+        "locator": ".soha-clusters-page",
+        "sourceAnchors": [
+          "soha-clusters-page",
+          "soha-clusters-create-button",
+          "soha-cluster-name-link"
+        ],
+        "routeIds": ["clusters", "cluster-detail"],
+        "description": "展示纳管 Kubernetes 集群状态、版本与健康检查结果，支持下钻集群详情与发起接入。"
+      },
+      {
+        "id": "platform.crd-catalog",
+        "domain": "platform",
+        "label": "CRD 自定义资源定义目录",
+        "aliases": ["CRD 列表", "自定义资源目录", "API Group 扩展列表"],
+        "componentFile": "src/features/platform/extensions/crds/list-page.tsx",
+        "locator": ".soha-kubernetes-resource-table",
+        "sourceAnchors": [
+          "KubernetesResourceTable",
+          "DeleteCRDDefinitionModal",
+          "platform.extensions.crds.delete"
+        ],
+        "routeIds": ["extensions", "extensions-group-detail"],
+        "description": "按 API Group 浏览、检索并管理集群内 CustomResourceDefinition 及其下属实例。"
+      },
+      {
+        "id": "platform.deployments-resource-table",
+        "domain": "platform",
+        "label": "Deployment 连续虚拟资源表",
+        "aliases": ["无状态工作负载列表", "Deployment 表格", "副本与发布详情页"],
+        "componentFile": "src/features/platform/workloads/deployments/list-page.tsx",
+        "locator": ".soha-deployments-table",
+        "sourceAnchors": [
+          "soha-deployments-table",
+          "soha-kubernetes-action-menu-label",
+          "soha-kubernetes-action-menu-reason"
+        ],
+        "routeIds": ["workloads-deployments", "workloads-deployment-detail"],
+        "description": "基于 KubernetesResourceTable 承载全量工作负载筛选、权限原因提示与命名空间深链跳转。"
+      },
+      {
+        "id": "plugins.marketplace-catalog",
+        "domain": "plugins",
+        "label": "插件市场卡片与详情安装栏",
+        "aliases": ["扩展市场列表", "插件卡片操作区", "已安装插件详情"],
+        "componentFile": "src/features/plugins/marketplace/list-page.tsx",
+        "locator": ".soha-plugin-market-card",
+        "sourceAnchors": ["soha-plugin-market-card", "插件列表视图", "刷新插件列表"],
+        "routeIds": ["plugins-marketplace", "plugins-installed-detail"],
+        "description": "浏览官方与仓库扩展插件、核验制品摘要并执行受控安装或版本升级。"
+      },
+      {
+        "id": "provider-portal.application-catalog",
+        "domain": "provider-portal",
+        "label": "员工门户应用目录与公告栏",
+        "aliases": ["门户首页卡片", "门户公告面板", "门户安全记录"],
+        "componentFile": "src/features/provider-portal/catalog/page.tsx",
+        "locator": ".soha-portal-announcement-heading",
+        "sourceAnchors": [
+          "刷新门户",
+          "soha-portal-announcement-heading",
+          "soha-portal-announcement-item"
+        ],
+        "routeIds": ["provider-portal", "provider-portal-security"],
+        "description": "面向终端用户汇聚已授权企业应用入口、系统置顶公告与个人安全访问记录。"
+      },
+      {
+        "id": "secrets.store-console",
+        "domain": "secrets",
+        "label": "平台凭据库与版本引用表",
+        "aliases": ["Secret 列表页", "密钥版本吊销操作"],
+        "componentFile": "src/features/secrets/page.tsx",
+        "locator": "[aria-label='刷新 Secret']",
+        "sourceAnchors": ["刷新 Secret", "复制版本引用", "撤销 Secret 版本"],
+        "routeIds": ["settings-secrets"],
+        "description": "集中托管跨模块密钥版本、查看绑定使用位置并支持只读引用复制与版本吊销。"
+      },
+      {
+        "id": "settings.runtime-and-branding",
+        "domain": "settings",
+        "label": "系统运行时配置与品牌定制栏",
+        "aliases": ["运行时开关操作栏", "品牌 Logo 上传区", "代码源连接配置"],
+        "componentFile": "src/features/settings/runtime-configuration/page.tsx",
+        "locator": ".soha-runtime-config-actionbar",
+        "sourceAnchors": ["soha-runtime-config-actionbar", "AI 工作台", "计算资源工作台"],
+        "routeIds": [
+          "settings-runtime-configuration",
+          "settings-branding",
+          "settings-source-control"
+        ],
+        "description": "控制系统工作台模块启用状态、登录源、代码源连接及全局品牌标识。"
+      },
+      {
+        "id": "shell.floating-ai-assistant",
+        "domain": "shell",
+        "label": "全局悬浮 AI 助手面板",
+        "aliases": ["右下角 AI 助手", "悬浮 Heya 窗口", "全局副驾浮窗", "floating AI panel"],
+        "componentFile": "src/features/copilot/global-assistant/ai-floating-assistant-panel.tsx",
+        "locator": "[data-testid='soha-ai-panel']",
+        "sourceAnchors": ["soha-ai-panel", "soha-ai-panel__sender", "打开完整 AI Workbench"],
+        "routeIds": [],
+        "description": "携带当前页面资源上下文的全局可拖拽 AI 诊断浮窗，支持一键升级至完整 Heya 工作台。"
+      },
+      {
+        "id": "shell.global-resource-create",
+        "domain": "shell",
+        "label": "顶部全局创建资源入口",
+        "aliases": [
+          "右上角创建资源",
+          "全局 YAML 创建按钮",
+          "新建 K8s 资源弹窗",
+          "create resource button"
+        ],
+        "componentFile": "src/layouts/app-layout.tsx",
+        "locator": ".soha-header-resource-create",
+        "sourceAnchors": [
+          "soha-header-resource-create",
+          "platform.resourceCreation.createResource",
+          "GlobalResourceCreateModal"
+        ],
+        "routeIds": [],
+        "description": "在集群作用域页面唤起全局 Kubernetes YAML / 表单预检与创建弹窗。"
+      },
+      {
+        "id": "shell.platform-scope-selector",
+        "domain": "shell",
+        "label": "顶部集群与命名空间选择器",
+        "aliases": [
+          "顶部集群切换器",
+          "顶部作用域栏",
+          "命名空间下拉框",
+          "集群下拉框",
+          "cluster namespace selector"
+        ],
+        "componentFile": "src/components/platform-scope-toolbar.tsx",
+        "locator": ".soha-platform-scope-inline",
+        "sourceAnchors": [
+          "soha-platform-scope-inline",
+          "platformScope.clusterPlaceholder",
+          "platformScope.allNamespaces"
+        ],
+        "routeIds": [],
+        "description": "根据当前路由 scopeMode（cluster / namespace）展示并同步全局集群与命名空间上下文。"
+      },
+      {
+        "id": "shell.realtime-session-dock",
+        "domain": "shell",
+        "label": "顶部实时终端与日志会话坞",
+        "aliases": ["实时会话抽屉", "顶部终端托盘", "后台保活终端坞", "session dock"],
+        "componentFile": "src/features/platform/session-dock/session-dock-panel.tsx",
+        "locator": ".soha-realtime-session-dock",
+        "sourceAnchors": [
+          "soha-realtime-session-dock",
+          "soha-realtime-session-dock__header",
+          "soha-realtime-session-dock__body"
+        ],
+        "routeIds": [],
+        "description": "跨页面保活 Pod Shell 与实时日志会话的可缩放底部/侧边停靠面板。"
+      },
+      {
+        "id": "shell.sidebar-collapse-toggle",
+        "domain": "shell",
+        "label": "顶部侧边栏折叠按钮",
+        "aliases": ["收起侧边栏按钮", "展开侧边栏按钮", "左上角折叠图标", "collapse sidebar"],
+        "componentFile": "src/layouts/app-layout.tsx",
+        "locator": ".soha-header-sider-toggle",
+        "sourceAnchors": ["soha-header-sider-toggle", "layout.collapse", "layout.expand"],
+        "routeIds": [],
+        "description": "Header 左侧控制导航栏宽窄态（200px / 55px）切换的无障碍按钮。"
+      },
+      {
+        "id": "shell.sidebar-menu",
+        "domain": "shell",
+        "label": "左侧业务导航菜单栏",
+        "aliases": ["左边菜单栏", "左侧菜单", "侧边导航栏", "左边那列菜单", "sidebar menu"],
+        "componentFile": "src/layouts/app-layout.tsx",
+        "locator": ".soha-nav-business .soha-nav-menu",
+        "sourceAnchors": ["soha-nav-business", "soha-nav-menu", "primaryMenuItems"],
+        "routeIds": [],
+        "description": "当前工作台下的左侧分级路由菜单，随工作台与用户权限快照动态过滤。"
+      },
+      {
+        "id": "shell.user-account-menu",
+        "domain": "shell",
+        "label": "右上角个人账号与退出菜单",
+        "aliases": ["右上角头像菜单", "退出登录下拉", "个人设置入口", "user avatar dropdown"],
+        "componentFile": "src/layouts/app-layout.tsx",
+        "locator": ".soha-user-trigger",
+        "sourceAnchors": ["soha-user-trigger", "layout.accountSettings", "layout.logout"],
+        "routeIds": [],
+        "description": "展示当前登录身份，提供门户首页、个人设置、修改密码与退出登录操作。"
+      },
+      {
+        "id": "shell.workbench-switcher",
+        "domain": "shell",
+        "label": "左上角工作台切换器",
+        "aliases": ["左边顶部切换器", "工作台下拉菜单", "切换工作台", "workbench switcher"],
+        "componentFile": "src/layouts/app-layout.tsx",
+        "locator": ".soha-workbench-switcher-shell",
+        "sourceAnchors": [
+          "soha-workbench-switcher-shell",
+          "WorkbenchSwitcher",
+          "findFirstAccessiblePathForWorkbench"
+        ],
+        "routeIds": [],
+        "description": "侧栏顶部工作台入口，负责在基础设施、持续交付、计算、监控、AI、安全与系统设置工作台间切换。"
+      },
+      {
+        "id": "system.operations-and-menus",
+        "domain": "system",
+        "label": "系统操作审计表与菜单管理台",
+        "aliases": ["操作日志表格", "系统公告发布页", "菜单树管理"],
+        "componentFile": "src/features/system/operation-logs/page.tsx",
+        "locator": "[aria-label='刷新操作日志']",
+        "sourceAnchors": ["刷新操作日志", "查看操作详情", "soha-log-event-cell"],
+        "routeIds": ["operations", "system-announcements", "system-menus"],
+        "description": "检索平台级写操作审计记录、在线会话与系统公告，并维护导航菜单可见性。"
+      }
+    ],
+    "flows": [
+      {
+        "id": "access.directory-sync-preview",
+        "domain": "access",
+        "title": "验证外部目录连接并预览用户/组织同步变更",
+        "aliases": ["LDAP/OIDC 目录同步验证", "RBAC 授权核查"],
+        "entryPath": "/access/directory-sync",
+        "routeIds": ["access-directory-sync", "access-users"],
+        "landmarkIds": ["access.directory-and-users"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /access/directory-sync 点击验证连接或预览变更",
+            "target": "[aria-label='预览变更']",
+            "expected": "展示待新增/更新/停用成员差异表，未确认前不直接改写线上用户。"
+          },
+          {
+            "step": 2,
+            "action": "切换至 /access/users 核对用户状态与授权范围",
+            "target": "[aria-label='刷新用户']",
+            "expected": "用户列表正常分页/刷新并按权限展示重置 MFA 与授权范围入口。"
+          }
+        ],
+        "errorStates": ["目录凭据失效时在抽屉/页面内展示连接诊断原因，不泄露明文密钥。"]
+      },
+      {
+        "id": "auth.session-login-and-profile",
+        "domain": "auth",
+        "title": "完成控制台登录校验并查看个人中心凭据",
+        "aliases": ["登录流与个人资料", "CLI 设备登录授权"],
+        "entryPath": "/login",
+        "routeIds": ["login", "account-profile"],
+        "landmarkIds": ["auth.login-and-handoff", "shell.user-account-menu"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "未登录态访问受保护路由自动跳转 /login 并提交认证",
+            "target": ".soha-auth-brand",
+            "expected": "认证成功后恢复原目标路由并加载 permission-snapshot。"
+          },
+          {
+            "step": 2,
+            "action": "从右上角头像菜单进入 /account/profile 查看个人凭据",
+            "target": "[aria-label='个人访问凭据说明']",
+            "expected": "展示账号资料、修改密码入口与 Gateway Key 轮换/吊销控制。"
+          }
+        ],
+        "errorStates": ["401 凭据错误展示脱敏提示，日志与错误快照严禁回显密码原文。"]
+      },
+      {
+        "id": "companion.configure-and-preview",
+        "domain": "companion",
+        "title": "配置桌面伴侣开关并核验独立伴侣视窗",
+        "aliases": ["桌面宠物联调"],
+        "entryPath": "/ai-workbench/companion",
+        "routeIds": ["ai-workbench-companion", "companion-window"],
+        "landmarkIds": ["companion.desktop-pet-window"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "进入 /ai-workbench/companion 检查伴侣访问与运行时配置",
+            "target": "#root",
+            "expected": "加载当前伴侣启用状态与交互配置表单。"
+          },
+          {
+            "step": 2,
+            "action": "访问 /companion 核验独立桌面宠物视窗挂载",
+            "target": ".soha-companion-window-root",
+            "expected": "无壳层透明视窗正常渲染伴侣根节点且无控制台致命错误。"
+          }
+        ],
+        "errorStates": ["桌面桥接不可用时降级为浏览器预览态提示。"]
+      },
+      {
+        "id": "compute.host-and-task-inspection",
+        "domain": "compute",
+        "title": "查看计算资源总览并下钻容器运行时主机",
+        "aliases": ["算力总览检查", "Docker 运行时主机巡检"],
+        "entryPath": "/compute/overview",
+        "routeIds": ["compute-workbench-overview", "docker-workbench-hosts"],
+        "landmarkIds": ["compute.overview-and-hosts"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /compute/overview 检查算力汇总与关注事项",
+            "target": ".soha-compute-attention-panel",
+            "expected": "展示主机/虚拟机接入计数与异常提醒列表。"
+          },
+          {
+            "step": 2,
+            "action": "进入 /compute/runtimes/hosts 查看运行时主机表格",
+            "target": ".soha-docker-page",
+            "expected": "AdminTable 渲染主机连接状态、版本与行级操作按钮。"
+          }
+        ],
+        "errorStates": ["主机离线时以 StatusTag 标注异常并在详情页提示 Agent 诊断命令。"]
+      },
+      {
+        "id": "copilot.heya-chat-and-floating-handoff",
+        "domain": "copilot",
+        "title": "在悬浮 AI 助手发起上下文提问并切换至完整 Heya 工作台",
+        "aliases": ["Heya 对话流验证", "AI 副驾工具审批"],
+        "entryPath": "/heya",
+        "routeIds": ["heya", "ai-workbench-chat", "ai-workbench-overview"],
+        "landmarkIds": ["shell.floating-ai-assistant", "copilot.heya-main-chat"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "在业务页唤起悬浮 AI 助手或直接进入 /heya",
+            "target": ".soha-ai-main-chat",
+            "expected": "左侧会话列表与主聊天区正常挂载（未开通时渲染 .soha-heya-access 引导）。"
+          },
+          {
+            "step": 2,
+            "action": "输入问题观察流式回复、思考链与工具调用审批卡片",
+            "target": "[aria-label='主要聊天']",
+            "expected": "消息经同源后端代理流式追加，涉及写操作工具时停在审批确认态等待用户决策。"
+          }
+        ],
+        "errorStates": [
+          "模型网关未配置或流中断时保留已生成片段并提供重试/恢复入口，不在前端暴露模型私钥。"
+        ]
+      },
+      {
+        "id": "delivery.application-to-workflow-design",
+        "domain": "delivery",
+        "title": "从应用中心进入单应用工作流编排画布",
+        "aliases": ["修改应用流水线", "工作流阶段编排", "交付画布自检"],
+        "entryPath": "/applications",
+        "routeIds": ["applications", "application-detail", "application-workflow-designer"],
+        "landmarkIds": [
+          "delivery.application-header-switcher",
+          "delivery.workflow-designer-canvas"
+        ],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /applications 应用中心并筛选目标应用",
+            "target": "[aria-label='搜索应用或服务类型']",
+            "expected": "展示应用卡片/表格及环境健康度摘要。"
+          },
+          {
+            "step": 2,
+            "action": "进入应用详情并切换到工作流设计页",
+            "target": ".soha-application-workflow-designer__canvas",
+            "expected": "顶部切换为单应用工作区导航头，画布加载阶段节点并守护未保存变更。"
+          }
+        ],
+        "errorStates": [
+          "存在未保存草稿切换路由或关闭时弹出非阻塞 Ant Design 确认框，取消后完整保留画布编辑态。",
+          "并发保存版本冲突（409）时通过 OperationFeedback 提示刷新合并。"
+        ]
+      },
+      {
+        "id": "delivery.blueprint-unsaved-guard",
+        "domain": "delivery",
+        "title": "编辑应用接入模板并验证未保存离开与引用确认",
+        "aliases": ["交付蓝图表单修改", "接入模板放弃修改确认"],
+        "entryPath": "/delivery/blueprints",
+        "routeIds": ["delivery-blueprints"],
+        "landmarkIds": ["delivery.blueprints-workbench"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "进入 /delivery/blueprints 选择左侧接入模板",
+            "target": "[aria-label='当前接入模板操作']",
+            "expected": "右侧表单同步填充所选模板基础信息与参数项，isDirty 保持为 false。"
+          },
+          {
+            "step": 2,
+            "action": "修改模板字段后尝试切换模板或保存已被应用引用的模板",
+            "target": ".soha-delivery-blueprint-advanced",
+            "expected": "弹出 Ant Design 模态确认框核实是否放弃未保存更改或更新下游引用。"
+          }
+        ],
+        "errorStates": ["表单必填校验未通过时聚焦首个错误字段，不发出写请求。"]
+      },
+      {
+        "id": "identity.provider-and-software-library",
+        "domain": "identity",
+        "title": "巡检认证身份源配置与内部软件分发库",
+        "aliases": ["身份接入与软件库检查"],
+        "entryPath": "/identity/providers",
+        "routeIds": ["identity-providers", "internal-workbench-software"],
+        "landmarkIds": ["identity.providers-and-software"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /identity/providers 选择认证源查看接入详情",
+            "target": "[aria-label='认证接入配置工作区']",
+            "expected": "左右分栏展示身份源列表与协议配置详情。"
+          },
+          {
+            "step": 2,
+            "action": "切换至 /internal-workbench/software 查看软件批次与存储配置",
+            "target": ".soha-software-batch-package-grid",
+            "expected": "AdminTable 与软件包面板正确展示平台安装包版本及校验信息。"
+          }
+        ],
+        "errorStates": ["对象存储未就绪时在配置区明确提示连接状态。"]
+      },
+      {
+        "id": "network-access.vpn-telemetry-review",
+        "domain": "network-access",
+        "title": "核查零信任 VPN 看板连接指标与代理流量概览",
+        "aliases": ["网络访问遥测巡检", "代理连接监控"],
+        "entryPath": "/network-access/vpn/dashboard",
+        "routeIds": ["network-access-vpn-dashboard", "network-access-proxy-overview"],
+        "landmarkIds": ["network-access.vpn-and-proxy-monitor"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "进入 /network-access/vpn/dashboard 查看在线隧道与指标卡片",
+            "target": ".soha-network-monitor",
+            "expected": "渲染连接指标、采样时间与趋势图网格。"
+          },
+          {
+            "step": 2,
+            "action": "切换至 /network-access/proxy-overview 查看代理实例吞吐",
+            "target": ".soha-server-proxy-page",
+            "expected": "展示受管代理实例健康状态与活动连接统计。"
+          }
+        ],
+        "errorStates": ["遥测接口暂无样本时显示空态说明而非空白图表容器。"]
+      },
+      {
+        "id": "observability.alert-to-log-investigation",
+        "domain": "observability",
+        "title": "从告警总览排查活跃告警并联动日志检索",
+        "aliases": ["告警转日志排查", "观测工作台联调"],
+        "entryPath": "/monitoring-workbench/alerting",
+        "routeIds": [
+          "monitoring-workbench-alerting",
+          "monitoring-workbench-alerts",
+          "monitoring-workbench-logs"
+        ],
+        "landmarkIds": ["observability.alerts-workbench", "observability.log-explorer"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /monitoring-workbench/alerting 查看告警总览与活跃列表",
+            "target": "[aria-label='进入告警处理']",
+            "expected": "展示当前告警统计与待处理告警行，支持点开事件详情抽屉。"
+          },
+          {
+            "step": 2,
+            "action": "跳转 /monitoring-workbench/logs 输入 SohaQL 或关键字检索",
+            "target": ".soha-log-explorer",
+            "expected": "日志列表按时间序渲染匹配行，顶部显示流式连接状态与导出快照入口。"
+          }
+        ],
+        "errorStates": [
+          "日志数据源未配置或查询语法错误时展示明确诊断信息，实时流断线自动指数退避重连。"
+        ]
+      },
+      {
+        "id": "platform.cluster-to-deployment-inspect",
+        "domain": "platform",
+        "title": "从集群列表核对健康度并下钻命名空间 Deployment 详情",
+        "aliases": ["查看集群和工作负载", "Deployment 详情巡检", "集群作用域跳转"],
+        "entryPath": "/clusters",
+        "routeIds": ["clusters", "workloads-deployments", "workloads-deployment-detail"],
+        "landmarkIds": [
+          "shell.platform-scope-selector",
+          "platform.clusters-table",
+          "platform.deployments-resource-table"
+        ],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /clusters 集群目录",
+            "target": ".soha-clusters-page",
+            "expected": "渲染已纳管集群名称、Kubernetes 版本与健康状态，无空 #root 或未捕获异常。"
+          },
+          {
+            "step": 2,
+            "action": "携带 clusterId 与 namespace 参数进入 Deployment 详情页",
+            "target": "/workloads/deployments/api?clusterId=cluster-a&namespace=monitoring",
+            "expected": "顶部作用域栏同步显示目标集群与命名空间，详情区展示副本与发布状态并请求对应 detail API。"
+          }
+        ],
+        "errorStates": [
+          "无权限动作在菜单内保留禁用原因（.soha-kubernetes-action-menu-reason）而非静默隐藏。",
+          "集群或命名空间查询失败时通过 ReadFeedback 呈现可重试错误提示。"
+        ],
+        "probe": {
+          "entryPath": "/clusters",
+          "steps": [
+            {
+              "type": "expectText",
+              "value": "prod-cluster"
+            },
+            {
+              "type": "goto",
+              "value": "/workloads/deployments/api?clusterId=cluster-a&namespace=monitoring"
+            },
+            {
+              "type": "expectText",
+              "value": "副本与发布"
+            }
+          ]
+        }
+      },
+      {
+        "id": "platform.crd-catalog-governance",
+        "domain": "platform",
+        "title": "浏览 CRD 目录并核验分组检索与删除确认保护",
+        "aliases": ["检查 CRD 表格", "自定义资源删除确认"],
+        "entryPath": "/extensions",
+        "routeIds": ["extensions", "extensions-group-detail"],
+        "landmarkIds": ["platform.crd-catalog"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "进入 /extensions CRD 列表页",
+            "target": ".soha-page",
+            "expected": "AdminTable 正常加载 API Group 与 CRD 行，筛选框可按关键字过滤。"
+          },
+          {
+            "step": 2,
+            "action": "点击 API Group 链接或行级操作",
+            "target": "/extensions",
+            "expected": "进入分组详情查看版本 schema，高危删除须经显式确认弹窗且防重复提交。"
+          }
+        ],
+        "errorStates": [
+          "只读角色禁用删除入口；接口返回冲突或超时时保留当前筛选上下文并展示错误反馈。"
+        ],
+        "probe": {
+          "entryPath": "/extensions",
+          "steps": [
+            {
+              "type": "expectSelector",
+              "value": "#root"
+            }
+          ]
+        }
+      },
+      {
+        "id": "plugins.marketplace-browse-and-detail",
+        "domain": "plugins",
+        "title": "在插件市场检索扩展并核查插件详情摘要",
+        "aliases": ["插件市场浏览安装"],
+        "entryPath": "/plugins/marketplace",
+        "routeIds": ["plugins-marketplace", "plugins-installed-detail"],
+        "landmarkIds": ["plugins.marketplace-catalog"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "进入 /plugins/marketplace 切换视图或刷新插件列表",
+            "target": ".soha-plugin-market-card",
+            "expected": "展示可用插件卡片、版本标签与安装状态。"
+          },
+          {
+            "step": 2,
+            "action": "点开插件详情查看权限声明与制品 digest",
+            "target": ".soha-plugin-detail-heading",
+            "expected": "完整呈现插件能力边界、来源仓库及安装/升级操作。"
+          }
+        ],
+        "errorStates": ["安装审批或会话过期时自动更新状态提示并阻断未授权提交。"]
+      },
+      {
+        "id": "provider-portal.catalog-and-security",
+        "domain": "provider-portal",
+        "title": "浏览门户首页授权应用与个人安全访问记录",
+        "aliases": ["门户目录与安全检查"],
+        "entryPath": "/portal",
+        "routeIds": ["provider-portal", "provider-portal-security"],
+        "landmarkIds": ["provider-portal.application-catalog"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /portal 查看已授权应用目录与系统公告栏",
+            "target": ".soha-portal-announcement-heading",
+            "expected": "按分类展示可访问应用卡片及最新有效公告（无公告时显示空态）。"
+          },
+          {
+            "step": 2,
+            "action": "进入 /portal/security 刷新个人安全访问记录",
+            "target": "[aria-label='刷新安全记录']",
+            "expected": "展示最近登录设备与安全事件时间线。"
+          }
+        ],
+        "errorStates": ["账号尚无已分配门户应用时展示清晰的申请或联系管理员引导。"]
+      },
+      {
+        "id": "secrets.lifecycle-and-references",
+        "domain": "secrets",
+        "title": "核查平台 Secret 版本状态与下游引用位置",
+        "aliases": ["密钥管理巡检"],
+        "entryPath": "/settings/secrets",
+        "routeIds": ["settings-secrets"],
+        "landmarkIds": ["secrets.store-console"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /settings/secrets 刷新凭据列表",
+            "target": "[aria-label='刷新 Secret']",
+            "expected": "仅展示 Secret 元数据、版本号与绑定引用计数，绝不明文回显密钥值。"
+          },
+          {
+            "step": 2,
+            "action": "复制版本引用或查看使用位置",
+            "target": "[aria-label='复制版本引用']",
+            "expected": "生成标准版本引用字符串，仍在被使用的 Secret 删除/停用前给出引用保护提示。"
+          }
+        ],
+        "errorStates": ["被下游资源引用的版本执行撤销时提示冲突原因。"]
+      },
+      {
+        "id": "settings.runtime-modules-and-branding",
+        "domain": "settings",
+        "title": "调整运行时工作台模块开关与品牌配置",
+        "aliases": ["系统设置与品牌定制"],
+        "entryPath": "/settings/runtime-configuration",
+        "routeIds": ["settings-runtime-configuration", "settings-branding"],
+        "landmarkIds": ["settings.runtime-and-branding"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "进入 /settings/runtime-configuration 检查各工作台启用开关",
+            "target": ".soha-runtime-config-actionbar",
+            "expected": "变更模块开关后底部/顶部保存栏激活，保存后同步刷新导航可见性。"
+          },
+          {
+            "step": 2,
+            "action": "切换至 /settings/branding 核对侧栏标题与深浅色 Logo",
+            "target": ".soha-branding-upload-grid",
+            "expected": "预览区实时反映品牌文案与图标设置。"
+          }
+        ],
+        "errorStates": ["上传超限或格式非法图片时就地拦截并保留原品牌配置。"]
+      },
+      {
+        "id": "system.operation-logs-and-announcements",
+        "domain": "system",
+        "title": "检索平台操作审计日志并核验系统公告管理",
+        "aliases": ["审计操作日志查询", "系统公告发布撤回"],
+        "entryPath": "/system/operations",
+        "routeIds": ["operations", "system-announcements"],
+        "landmarkIds": ["system.operations-and-menus"],
+        "steps": [
+          {
+            "step": 1,
+            "action": "打开 /system/operations 按事件或操作者筛选日志并点开详情",
+            "target": "[aria-label='刷新操作日志']",
+            "expected": "表格展示操作主体、事件类型与状态，详情抽屉完整呈现请求摘要。"
+          },
+          {
+            "step": 2,
+            "action": "进入 /system/announcements 查看公告发布状态与阅读统计",
+            "target": "[aria-label='发布公告']",
+            "expected": "支持创建定时/快捷时长公告并随时撤回生效公告。"
+          }
+        ],
+        "errorStates": ["审计查询时间跨度或过滤参数非法时返回明确校验提示。"]
+      }
+    ]
+  }
 }

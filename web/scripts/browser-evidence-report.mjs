@@ -287,6 +287,21 @@ export function renderEvidenceSummary(manifest, featureMap, stampCheck) {
         : '_(public/shell)_'
       lines.push(`| \`${r.id}\` | ${r.title} | \`${r.path}\` | \`${r.domain}\` | ${perms} |`)
     }
+    const matchedRouteIdSet = new Set(matchedRoutes.map((r) => r.id))
+    const matchedFlows = (featureMap?.playbooks?.flows ?? []).filter((f) =>
+      (f.routeIds ?? []).some((id) => matchedRouteIdSet.has(id)),
+    )
+    if (matchedFlows.length > 0) {
+      lines.push('')
+      lines.push('### Matched Product Playbook Flows')
+      lines.push('')
+      lines.push('| Flow ID | User Journey | Entry Path | Key UI Landmarks |')
+      lines.push('| --- | --- | --- | --- |')
+      for (const fl of matchedFlows) {
+        const lms = (fl.landmarkIds ?? []).map((id) => `\`${id}\``).join(', ')
+        lines.push(`| \`${fl.id}\` | ${fl.title} | \`${fl.entryPath}\` | ${lms} |`)
+      }
+    }
   }
   lines.push('')
 
