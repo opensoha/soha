@@ -31,7 +31,7 @@ REMOTE_DEV_SOHA_REF ?= main
 ROOT_COMPOSE = $(COMPOSE) -f $(ROOT_COMPOSE_FILE)
 IMAGE_BUILD_TAGS = -t $(IMAGE_REPOSITORY):$(IMAGE_TAG)
 
-.PHONY: help init init-config init-go init-db dev dev-local dev-remote dev-api dev-web remote-dev-check remote-dev-up remote-dev-down remote-dev-status remote-dev-logs build build-web clean deploy-image test lint check-boundaries complexity-check complexity-report
+.PHONY: help init init-config init-go init-db dev dev-local dev-remote dev-api dev-web remote-dev-check remote-dev-up remote-dev-down remote-dev-status remote-dev-logs build build-web clean deploy-image test lint check-boundaries check-api-map probe-routes complexity-check complexity-report
 
 help: ## Show available make targets.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make <target>\n\nTargets:\n"} /^[a-zA-Z0-9_.-]+:.*##/ {printf "  %-28s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -126,6 +126,12 @@ lint: ## Run the configured Go quality and security linters.
 
 check-boundaries: ## Enforce Go module, 4-layer architecture, and runtime API guardrails.
 	$(LOCAL_VERIFY) go run ./scripts/check-go-boundaries --root .
+
+check-api-map: ## Verify Backend API & Permission Map parity against live Gin routes and OpenAPI.
+	$(LOCAL_VERIFY) go run ./scripts/backend-api-map --root . --check
+
+probe-routes: ## Run zero-DB Gin middleware and RBAC security smoke probe.
+	$(LOCAL_VERIFY) go run ./scripts/backend-api-map --root . --probe
 
 complexity-check: ## Reject production functions with cyclomatic complexity above 20.
 	@output="$$(GOWORK=off $(LOCAL_VERIFY) go run github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0 -over 20 internal 2>/dev/null)"; status=$$?; \

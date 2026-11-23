@@ -17,7 +17,7 @@ Implement backend changes through Soha Core's layered Go architecture. Keep hand
 4. For external or long-running work (Delivery, Docker, virtualization, Agent Runtime), reuse existing durable claim, heartbeat, callback, cancel, retry, timeout, and backfill state machines rather than creating parallel execution paths.
 5. When public behavior changes, update `contracts/` first, then affected consumers, docs, permissions, menus, config, and tests.
 6. Use `graphify-out/graph.json` for broad ownership questions; refresh only after structural changes settle per `AGENTS.md` without defaulting to `--force`.
-7. During inner-loop edits, run `go run ./scripts/check-go-boundaries --git-changed` plus focused package tests; run `make check-boundaries` and `make complexity-check` before handoff.
+7. During inner-loop edits, run `go run ./scripts/check-go-boundaries --git-changed` (and `go run ./scripts/backend-api-map --query|--changed|--probe` when touching routes/handlers/permissions) plus focused package tests; run `make check-boundaries`, `make check-api-map`, and `make complexity-check` before handoff.
 
 ## Non-Negotiables
 
@@ -54,7 +54,7 @@ Implement backend changes through Soha Core's layered Go architecture. Keep hand
 
 ## Verification entry points
 
-Run `go run ./scripts/check-go-boundaries --git-changed` for inner-loop boundary/footgun checks, `make check-boundaries` and [check-module-boundaries.go](../../../scripts/check-module-boundaries.go) for full boundary verification, and `make complexity-check` for touched Go files. [Core CI](../../../.github/workflows/ci.yml) and [release verification](../../../.github/workflows/release.yml) run full race, vet, lint, `govulncheck`, and image gates.
+Run `go run ./scripts/check-go-boundaries --git-changed` for inner-loop boundary/footgun checks, [backend-api-map](../../../scripts/backend-api-map/main.go) (`make check-api-map` / `make probe-routes`) for route, permission-catalog, OpenAPI, and Gin/RBAC smoke verification, `make check-boundaries` and [check-module-boundaries.go](../../../scripts/check-module-boundaries.go) for full boundary verification, and `make complexity-check` for touched Go files. [Core CI](../../../.github/workflows/ci.yml) and [release verification](../../../.github/workflows/release.yml) run full race, vet, lint, `govulncheck`, and image gates.
 
 ### Plugin runtime version
 

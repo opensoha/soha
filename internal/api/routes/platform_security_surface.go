@@ -48,22 +48,42 @@ func platformMutationSecuritySurface(method, path string) (platformMutationSecur
 	}, true
 }
 
+var readOnlyPOSTExactPaths = map[string]struct{}{
+	"/api/v1/ai-gateway/plans/validate":   {},
+	"/api/v1/ai/context/inspect":          {},
+	"/api/v1/ai/knowledge/search":         {},
+	"/api/v1/ai/knowledge/agentic-search": {},
+	"/api/v1/plugins/repository/preview":  {},
+	"/api/v1/plugins/repository/refs":     {},
+}
+
+var readOnlyPOSTSuffixes = []string{
+	"/resource-creation/scope-decision",
+	"/resource-creation/workload-snapshot",
+	"/resource-creation/preflight",
+	"/resources/update-plan",
+	"/conditional/yaml/preflight",
+	"/rollback/plan",
+	"/access-control/access-reviews",
+	"/observability/logging/preflight",
+	"/graph-revisions/:revisionID/query",
+	"/logs/query",
+	"/logs/stream-ticket",
+}
+
 func isReadOnlyPOST(method, path string) bool {
-	return method == "POST" && (strings.HasSuffix(path, "/resource-creation/scope-decision") ||
-		strings.HasSuffix(path, "/resource-creation/workload-snapshot") ||
-		strings.HasSuffix(path, "/resource-creation/preflight") ||
-		strings.HasSuffix(path, "/resources/update-plan") ||
-		strings.HasSuffix(path, "/conditional/yaml/preflight") ||
-		strings.HasSuffix(path, "/rollback/plan") ||
-		strings.HasSuffix(path, "/access-control/access-reviews") ||
-		isNetworkSecurityReadOnlyPOST(path) ||
-		strings.HasSuffix(path, "/observability/logging/preflight") ||
-		path == "/api/v1/ai-gateway/plans/validate" ||
-		path == "/api/v1/plugins/repository/preview" ||
-		path == "/api/v1/plugins/repository/refs" ||
-		strings.HasSuffix(path, "/logs/query") ||
-		strings.HasSuffix(path, "/logs/stream-ticket") ||
-		(strings.Contains(path, "/observability/dashboards/") && strings.HasSuffix(path, "/query")))
+	if method != "POST" {
+		return false
+	}
+	if _, ok := readOnlyPOSTExactPaths[path]; ok || isNetworkSecurityReadOnlyPOST(path) {
+		return true
+	}
+	for _, suffix := range readOnlyPOSTSuffixes {
+		if strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
+	return strings.Contains(path, "/observability/dashboards/") && strings.HasSuffix(path, "/query")
 }
 
 func isPlatformReadOnlyPOST(method, path string) bool {
@@ -92,7 +112,7 @@ type nonPlatformMutationSecuritySurfaceEntry struct {
 func nonPlatformMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
 	method = strings.ToUpper(strings.TrimSpace(method))
 	path = strings.TrimSpace(path)
-	if !isMutationMethod(method) || isReadOnlyPOST(method, path) || strings.HasPrefix(path, "/api/v1/clusters") || strings.HasPrefix(path, "/api/v1/auth/") {
+	if !isMutationMethod(method) || isReadOnlyPOST(method, path) || strings.HasPrefix(path, "/api/v1/clusters") || strings.HasPrefix(path, "/api/v1/auth/") || strings.HasPrefix(path, "/api/v1/identity/mfa/") {
 		return nonPlatformMutationSecuritySurfaceEntry{}, false
 	}
 
@@ -112,6 +132,7 @@ var nonPlatformMutationSecurityClassifiers = []func(string, string) (nonPlatform
 	monitoringMutationSecuritySurface,
 	runtimeMutationSecuritySurface,
 	copilotMutationSecuritySurface,
+	aiWorkbenchMutationSecuritySurface,
 	companionMutationSecuritySurface,
 	systemMutationSecuritySurface,
 	accessMutationSecuritySurface,
@@ -446,7 +467,7 @@ func runtimeMutationSecuritySurface(method, path string) (nonPlatformMutationSec
 		return nonPlatformMutationEntry("VirtualMachinePlan", "plan", appaccess.PermVirtualizationVMsView, false), true
 	case path == "/api/v1/virtualization/vms":
 		return nonPlatformMutationEntry("VirtualMachine", "create", appaccess.PermVirtualizationVMsCreate, false), true
-	case strings.HasSuffix(path, "/power"):
+	case strings.HasPrefix(path, "/api/v1/virtualization/vms/") && strings.HasSuffix(path, "/power"):
 		return nonPlatformMutationEntry("VirtualMachine", "power", appaccess.PermVirtualizationVMsPower, false), true
 	case strings.HasPrefix(path, "/api/v1/virtualization/vms"):
 		entry := nonPlatformMutationEntry("VirtualMachine", nonPlatformMutationAction(method, path), appaccess.PermVirtualizationVMsManage, false)
@@ -587,6 +608,80 @@ func copilotInspectionMutationSecuritySurface(method, path string) (nonPlatformM
 	return nonPlatformMutationSecuritySurfaceEntry{}, false
 }
 
+func aiWorkbenchMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	if !strings.HasPrefix(path, "/api/v1/ai/") {
+		return nonPlatformMutationSecuritySurfaceEntry{}, false
+	}
+	action := nonPlatformMutationAction(method, path)
+	switch {
+	case path == "/api/v1/ai/agent-providers/conformance-runs":
+		return nonPlatformMutationEntry("AIAgentConformanceRun", action, appaccess.ManagedActionPermission(appaccess.PermAIAgentFleetManage, "create"), false), true
+	case strings.HasPrefix(path, "/api/v1/ai/agent-providers/rollouts/"):
+		return nonPlatformMutationEntry("AIAgentRollout", action, appaccess.ManagedActionPermission(appaccess.PermAIAgentFleetManage, "update"), false), true
+	case path == "/api/v1/ai/agent-providers/rollouts":
+		return nonPlatformMutationEntry("AIAgentRollout", action, appaccess.ManagedActionPermission(appaccess.PermAIAgentFleetManage, "create"), false), true
+	case strings.HasPrefix(path, "/api/v1/ai/agent-runs/multi-agent"):
+		return nonPlatformMutationEntry("AIMultiAgentPlan", action, appaccess.PermAIMultiAgentRun, false), true
+	case path == "/api/v1/ai/environments/templates":
+		return nonPlatformMutationEntry("AIEnvironmentTemplate", action, appaccess.ManagedActionPermission(appaccess.PermAIEnvironmentsManage, "create"), false), true
+	case strings.HasPrefix(path, "/api/v1/ai/environments/"):
+		return nonPlatformMutationEntry("AIEnvironmentLease", action, appaccess.ManagedActionPermission(appaccess.PermAIEnvironmentsManage, "delete"), false), true
+	case strings.HasPrefix(path, "/api/v1/ai/evaluations/"):
+		return aiEvaluationsMutationSurface(action, path)
+	case strings.HasPrefix(path, "/api/v1/ai/knowledge"):
+		return aiKnowledgeMutationSurface(method, action, path)
+	case strings.HasPrefix(path, "/api/v1/ai/memory"):
+		return nonPlatformMutationEntry("AIMemory", action, appaccess.ManagedActionPermission(appaccess.PermAIMemoryManage, "update"), false), true
+	case path == "/api/v1/ai/operations":
+		return nonPlatformMutationEntry("AIOperation", action, appaccess.ManagedActionPermission(appaccess.PermAIOperationsManage, "create"), false), true
+	default:
+		return nonPlatformMutationSecuritySurfaceEntry{}, false
+	}
+}
+
+func aiEvaluationsMutationSurface(action, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	if strings.HasSuffix(path, "/complete") {
+		return nonPlatformMutationEntry("AIEvaluationRun", "complete", appaccess.ManagedActionPermission(appaccess.PermAIEvaluationsManage, "complete"), false), true
+	}
+	switch path {
+	case "/api/v1/ai/evaluations/feedback":
+		return nonPlatformMutationEntry("AIEvaluationFeedback", action, appaccess.PermAIEvaluationsFeedbackCurate, false), true
+	case "/api/v1/ai/evaluations/gate-policies":
+		return nonPlatformMutationEntry("AIEvaluationGate", action, appaccess.ManagedActionPermission(appaccess.PermAIEvaluationsGatesManage, "update"), false), true
+	case "/api/v1/ai/evaluations/gates/evaluate":
+		return nonPlatformMutationEntry("AIEvaluationGate", "evaluate", appaccess.ManagedActionPermission(appaccess.PermAIEvaluationsGatesManage, "evaluate"), false), true
+	case "/api/v1/ai/evaluations/datasets":
+		return nonPlatformMutationEntry("AIEvaluationAsset", action, appaccess.ManagedActionPermission(appaccess.PermAIEvaluationsManage, "create"), false), true
+	case "/api/v1/ai/evaluations/executor-profiles":
+		return nonPlatformMutationEntry("AIEvaluationExecutorProfile", action, appaccess.PermAIEvaluationsExecute, false), true
+	default:
+		return nonPlatformMutationEntry("AIEvaluationRun", action, appaccess.PermAIEvaluationsExecute, false), true
+	}
+}
+
+func aiKnowledgeMutationSurface(method, action, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	switch {
+	case strings.HasSuffix(path, "/rebuild"):
+		return nonPlatformMutationEntry("AIKnowledgeBase", action, appaccess.PermAIKnowledgeRebuild, false), true
+	case strings.Contains(path, "/graph-revisions"):
+		return nonPlatformMutationEntry("AIKnowledgeGraphRevision", action, appaccess.ManagedActionPermission(appaccess.PermAIKnowledgeGraphManage, "update"), false), true
+	case strings.Contains(path, "/sync-jobs") || (method == "POST" && strings.HasSuffix(path, "/sync")):
+		return nonPlatformMutationEntry("AIKnowledgeIngestionJob", action, appaccess.PermAIKnowledgeIngestionOperate, false), true
+	case strings.HasPrefix(path, "/api/v1/ai/knowledge/connectors/") && strings.HasSuffix(path, "/validate"):
+		return nonPlatformMutationEntry("AIKnowledgeConnector", "validate", appaccess.ManagedActionPermission(appaccess.PermAIKnowledgeConnectorsManage, "validate"), false), true
+	case path == "/api/v1/ai/knowledge/connectors":
+		entry := nonPlatformMutationEntry("AIKnowledgeConnector", action, appaccess.ManagedActionPermission(appaccess.PermAIKnowledgeConnectorsManage, "validate"), false)
+		entry.DynamicPermission = true
+		return entry, true
+	case strings.HasPrefix(path, "/api/v1/ai/knowledge/connectors"):
+		return nonPlatformMutationEntry("AIKnowledgeConnector", action, appaccess.ManagedActionPermission(appaccess.PermAIKnowledgeConnectorsManage, action), false), true
+	case method == "POST" && strings.HasSuffix(path, "/sources"):
+		return nonPlatformMutationEntry("AIKnowledgeSource", action, appaccess.ManagedActionPermission(appaccess.PermAIKnowledgeManage, "update"), false), true
+	default:
+		return nonPlatformMutationEntry("AIKnowledgeBase", action, appaccess.ManagedActionPermission(appaccess.PermAIKnowledgeManage, action), false), true
+	}
+}
+
 func systemMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
 	switch {
 	case strings.HasPrefix(path, "/api/v1/menus"):
@@ -605,7 +700,7 @@ func accessMutationSecuritySurface(method, path string) (nonPlatformMutationSecu
 		return nonPlatformMutationEntry("IdentityLink", "unlink", appaccess.ManagedActionPermission(appaccess.PermAccessIdentityLinkManage, "unlink"), false), true
 	case strings.HasPrefix(path, "/api/v1/access/directory-conflicts"):
 		return nonPlatformMutationEntry("DirectoryConflict", "resolve", appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryPeopleManage, "resolve"), false), true
-	case strings.HasPrefix(path, "/api/v1/access/directory-connections") && (strings.Contains(path, "/sync") || strings.HasSuffix(path, "/validate") || strings.Contains(path, "/runs/")):
+	case strings.HasPrefix(path, "/api/v1/access/directory-connections") && (strings.Contains(path, "/sync") || strings.Contains(path, "/runs/") || strings.Contains(path, "/events/")):
 		return nonPlatformMutationEntry("DirectorySyncRun", nonPlatformMutationAction(method, path), appaccess.PermAccessDirectorySync, false), true
 	case strings.HasPrefix(path, "/api/v1/access/directory-connections"):
 		return nonPlatformMutationEntry("DirectoryConnection", nonPlatformMutationAction(method, path), appaccess.PermAccessDirectoryManage, false), true
@@ -683,6 +778,9 @@ func pluginMutationSecuritySurface(method, path string) (nonPlatformMutationSecu
 }
 
 func secretMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	if !strings.HasPrefix(path, "/api/v1/secrets") {
+		return nonPlatformMutationSecuritySurfaceEntry{}, false
+	}
 	switch {
 	case method == "POST" && strings.HasSuffix(path, "/revoke"):
 		return nonPlatformMutationEntry("SecretVersion", "revoke", appaccess.PermSecretRevoke, true), true
@@ -713,7 +811,7 @@ func identityMutationSecuritySurface(method, path string) (nonPlatformMutationSe
 		}
 		return nonPlatformMutationEntry("SAMLIdentity", nonPlatformMutationAction(method, path), permission, false), true
 	case strings.HasPrefix(path, "/api/v1/identity/users/") && strings.Contains(path, "/mfa/"):
-		return nonPlatformMutationEntry("MFACredential", nonPlatformMutationAction(method, path), appaccess.PermAccessUsersManage, false), true
+		return nonPlatformMutationEntry("MFACredential", nonPlatformMutationAction(method, path), appaccess.ManagedActionPermission(appaccess.PermAccessUsersManage, "update"), false), true
 	case strings.HasPrefix(path, "/api/v1/identity/outposts"):
 		return nonPlatformMutationEntry("IdentityOutpost", identityOutpostMutationAction(method, path), appaccess.PermIdentityOutpostsManage, false), true
 	case strings.HasPrefix(path, "/api/v1/identity/providers") && strings.Contains(path, "/oidc-clients"):
@@ -731,7 +829,16 @@ func settingsMutationSecuritySurface(method, path string) (nonPlatformMutationSe
 	case strings.HasPrefix(path, "/api/v1/system-integrations"):
 		return nonPlatformMutationEntry("SystemIntegration", nonPlatformMutationAction(method, path), appaccess.PermSettingsSystemIntegrationsManage, false), true
 	case strings.HasPrefix(path, "/api/v1/settings/runtime-config"):
-		return nonPlatformMutationEntry("RuntimeConfigRevision", nonPlatformMutationAction(method, path), appaccess.PermSettingsRuntimeConfigManage, false), true
+		action := nonPlatformMutationAction(method, path)
+		switch {
+		case strings.HasSuffix(path, "/apply"):
+			action = "apply"
+		case strings.HasSuffix(path, "/rollback"):
+			action = "rollback"
+		case strings.HasSuffix(path, "/validate"):
+			action = "validate"
+		}
+		return nonPlatformMutationEntry("RuntimeConfigRevision", action, appaccess.ManagedActionPermission(appaccess.PermSettingsRuntimeConfigManage, action), false), true
 	case strings.HasPrefix(path, "/api/v1/settings/identity"):
 		return nonPlatformMutationEntry("IdentitySettings", "update", appaccess.PermSettingsIdentityManage, false), true
 	case strings.HasPrefix(path, "/api/v1/settings/ai/skills"):
