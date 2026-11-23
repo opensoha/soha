@@ -13,6 +13,7 @@
     "feature-map": "node scripts/feature-map.mjs",
     "update:feature-map": "node scripts/feature-map.mjs --write",
     "verify:browser": "node scripts/verify-browser-loop.mjs",
+    "probe:browser": "node scripts/probe-browser.mjs",
     "check:release-workflow": "node scripts/check-release-workflow.mjs",
     "check:routes": "node scripts/analyze-route-baseline.mjs --check && node scripts/check-route-registry.mjs",
     "browser:baseline": "node scripts/run-e2e.mjs mock e2e/ui-mock/baseline.spec.ts",

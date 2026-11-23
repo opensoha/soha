@@ -770,7 +770,9 @@ export function validateFeaturePlaybooks(
     if (
       !landmark.componentFile ||
       typeof landmark.componentFile !== 'string' ||
-      !landmark.componentFile.startsWith('src/')
+      !landmark.componentFile.startsWith('src/') ||
+      landmark.componentFile.split('/').includes('..') ||
+      !resolve(webRoot, landmark.componentFile).startsWith(resolve(webRoot, 'src') + sep)
     ) {
       issues.push(
         `Playbook landmark '${landmark.id}' must reference a src/ componentFile (got '${landmark.componentFile}').`,

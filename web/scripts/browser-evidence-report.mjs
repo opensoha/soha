@@ -195,7 +195,7 @@ function compilePatternRegex(routePattern) {
   return new RegExp(`^/${parts.join('/')}/?$`)
 }
 
-function matchVisitedRoutes(visitedUrls, routes = []) {
+export function matchVisitedRoutes(visitedUrls, routes = []) {
   const matchers = routes
     .filter((r) => r.path !== '*')
     .map((route) => ({
