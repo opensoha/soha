@@ -1,5 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
+import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import { readableQueryData } from '@/utils/query-feedback'
 import { useEffect, useRef } from 'react'
 import {
@@ -72,6 +73,7 @@ export function BuildSourceFields({
   )
   const variablesPath = JSON.stringify([...prefix, 'config', 'variables'])
   const initializedTemplate = useRef('')
+  const confirmDialog = useConfirmDialog()
   useEffect(() => {
     if (!selectedBuildTemplate) return
     const selection = `${variablesPath}:${selectedBuildTemplate.id}:${selectedBuildTemplate.publishedVersion}`
@@ -403,14 +405,17 @@ export function BuildSourceFields({
                       const next = readableQueryData(versionsQuery)?.find(
                         (item) => item.publishedVersion === version,
                       )
-                      if (
-                        selectedBuildTemplate &&
-                        next &&
-                        !window.confirm(
-                          `确认将构建模板从 v${templateVersion} 改为 v${version}？\n当前版本：\n${JSON.stringify({ commands: selectedBuildTemplate.buildCommands, dockerfile: selectedBuildTemplate.dockerfileTemplate, variables: selectedBuildTemplate.variableSchema, defaults: selectedBuildTemplate.defaultVariables }, null, 2)}\n新版本：\n${JSON.stringify({ commands: next.buildCommands, dockerfile: next.dockerfileTemplate, variables: next.variableSchema, defaults: next.defaultVariables }, null, 2)}`,
-                        )
-                      )
+                      if (selectedBuildTemplate && next) {
+                        void confirmDialog({
+                          title: `确认将构建模板从 v${templateVersion} 改为 v${version}？`,
+                          content: `当前版本：\n${JSON.stringify({ commands: selectedBuildTemplate.buildCommands, dockerfile: selectedBuildTemplate.dockerfileTemplate, variables: selectedBuildTemplate.variableSchema, defaults: selectedBuildTemplate.defaultVariables }, null, 2)}\n新版本：\n${JSON.stringify({ commands: next.buildCommands, dockerfile: next.dockerfileTemplate, variables: next.variableSchema, defaults: next.defaultVariables }, null, 2)}`,
+                        }).then((ok) => {
+                          if (ok) {
+                            form.setFieldValue(fieldName('config', 'buildTemplateVersion'), version)
+                          }
+                        })
                         return
+                      }
                       form.setFieldValue(fieldName('config', 'buildTemplateVersion'), version)
                     }}
                   />

@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "check:bundle-budget": "node scripts/check-bundle-budget.mjs --baseline scripts/baselines/bundle-baseline.json --mode p0 --scope initial",
     "check:frontend-boundaries": "node scripts/check-frontend-boundaries.mjs --enforce",
+    "check:tag-boundaries": "node scripts/check-tag-boundaries.mjs",
     "check:feature-map": "node scripts/feature-map.mjs --check",
     "feature-map": "node scripts/feature-map.mjs",
     "update:feature-map": "node scripts/feature-map.mjs --write",

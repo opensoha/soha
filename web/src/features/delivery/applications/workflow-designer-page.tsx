@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import './styles.css'
-import { App, Button, Input, Space, Tag, Typography } from 'antd'
+import { App, Button, Input, Space, Typography } from 'antd'
 import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ManagementState, TemplateDesignerShell } from '@/components/management-list'
 import { OperationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { MetadataTag } from '@/components/status-tag'
+import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { localeText, useI18n } from '@/i18n'
 import {
@@ -62,6 +64,7 @@ function ApplicationWorkflowCanvas({
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
+  const confirmDialog = useConfirmDialog()
   const [name, setName] = useState(initialName)
   const [originalName] = useState(initialName)
   const [draftSource] = useState(initialDraftSource)
@@ -91,23 +94,21 @@ function ApplicationWorkflowCanvas({
 
   const returnToApplication = () => {
     if (saveMutation.isPending) return
-    if (
-      (dirty || uncertain) &&
-      !window.confirm(
-        uncertain
-          ? localeText(
-              localeCode,
-              '保存结果尚未确认，请先核对环境记录。确认离开？',
-              'The save outcome is unknown. Check the environment record before leaving. Leave now?',
-            )
-          : t(
-              'page.applicationWorkflowDesigner.unsavedConfirm',
-              '当前工作流有未保存更改，确认离开？',
-            ),
-      )
-    )
+    const dest = `/applications/${encodeURIComponent(applicationId)}?tab=delivery`
+    if (!(dirty || uncertain)) {
+      navigate(dest)
       return
-    navigate(`/applications/${encodeURIComponent(applicationId)}?tab=delivery`)
+    }
+    const promptTitle = uncertain
+      ? localeText(
+          localeCode,
+          '保存结果尚未确认，请先核对环境记录。确认离开？',
+          'The save outcome is unknown. Check the environment record before leaving. Leave now?',
+        )
+      : t('page.applicationWorkflowDesigner.unsavedConfirm', '当前工作流有未保存更改，确认离开？')
+    void confirmDialog({ title: promptTitle, danger: true }).then((ok) => {
+      if (ok) navigate(dest)
+    })
   }
 
   const save = async () => {
@@ -247,11 +248,14 @@ function ApplicationWorkflowCanvas({
               disabled={saveMutation.isPending}
               onChange={(event) => setName(event.target.value)}
             />
-            <Tag color={dirty ? 'gold' : undefined}>
-              {dirty
-                ? t('page.applicationWorkflowDesigner.unsaved', '未保存')
-                : t('page.applicationWorkflowDesigner.synced', '已同步')}
-            </Tag>
+            <MetadataTag
+              tone={dirty ? 'gold' : 'default'}
+              label={
+                dirty
+                  ? t('page.applicationWorkflowDesigner.unsaved', '未保存')
+                  : t('page.applicationWorkflowDesigner.synced', '已同步')
+              }
+            />
             <Button
               type="primary"
               aria-label={t('page.applicationWorkflowDesigner.save', '保存工作流')}

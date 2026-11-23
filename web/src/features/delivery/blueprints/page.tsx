@@ -12,7 +12,6 @@ import {
   Space,
   Switch,
   Tabs,
-  Tag,
   Typography,
 } from 'antd'
 import {
@@ -32,7 +31,8 @@ import {
   TemplateDesignerShell,
 } from '@/components/management-list'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
-import { StatusTag } from '@/components/status-tag'
+import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import {
   TemplateUsageImpactPanel,
   shouldConfirmTemplateUsageSave,
@@ -629,6 +629,7 @@ function createListItemFromBlueprint(
 export function DeliveryBlueprintsPage() {
   const navigate = useNavigate()
   const { message } = App.useApp()
+  const confirmDialog = useConfirmDialog()
   const queryClient = useQueryClient()
   const permissionSnapshotQuery = usePermissionSnapshot()
   const canManage = hasPermission(permissionSnapshotQuery.data?.data, 'delivery.application.update')
@@ -643,7 +644,6 @@ export function DeliveryBlueprintsPage() {
   const [formSnapshot, setFormSnapshot] = useState<BlueprintFormValues>({})
   const [specModalVisible, setSpecModalVisible] = useState(false)
   const [renderedSpec, setRenderedSpec] = useState<RenderedDeliverySpec | null>(null)
-  const suppressFormChangeRef = useRef(false)
   const loadedQueryIdRef = useRef<string | null>(null)
 
   const blueprintsQuery = useQuery(deliveryQueries.blueprints.list())
@@ -688,20 +688,16 @@ export function DeliveryBlueprintsPage() {
     [setSearchParams],
   )
 
-  const confirmDiscardChanges = useCallback(() => {
+  const confirmDiscardChanges = useCallback(async () => {
     if (!isDirty) return true
-    return window.confirm('当前接入模板有未保存更改，确认放弃？')
-  }, [isDirty])
+    return confirmDialog({ title: '当前接入模板有未保存更改，确认放弃？', danger: true })
+  }, [confirmDialog, isDirty])
 
   const applyFormValues = useCallback(
     (values: BlueprintFormValues, dirtyAfterApply: boolean) => {
-      suppressFormChangeRef.current = true
       setFormSnapshot(values)
       form.setFieldsValue(values)
-      window.setTimeout(() => {
-        suppressFormChangeRef.current = false
-        setIsDirty(dirtyAfterApply)
-      }, 0)
+      setIsDirty(dirtyAfterApply)
     },
     [form],
   )
@@ -808,8 +804,8 @@ export function DeliveryBlueprintsPage() {
     )
   }, [listItems, searchText])
 
-  const handleNewBlueprint = () => {
-    if (!confirmDiscardChanges()) return
+  const handleNewBlueprint = async () => {
+    if (!(await confirmDiscardChanges())) return
     const values = createBlueprintDraftValues()
     setSelectedBlueprintId('new')
     setActiveTabKey('basic')
@@ -817,16 +813,17 @@ export function DeliveryBlueprintsPage() {
     updateSearchParam()
   }
 
-  const handleSelectListItem = (item: BlueprintListItem) => {
-    if (item.id === selectedBlueprintId) return
-    if (!confirmDiscardChanges()) return
+  const handleSelectListItem = async (item: BlueprintListItem) => {
+    if (item.id === selectedBlueprintId) return true
+    if (!(await confirmDiscardChanges())) return false
     if (item.isDraft) {
       setSelectedBlueprintId('new')
-      return
+      return true
     }
     if (item.blueprint) {
       loadBlueprint(item.blueprint)
     }
+    return true
   }
 
   const handleCancelChanges = () => {
@@ -855,7 +852,10 @@ export function DeliveryBlueprintsPage() {
           selectedBlueprintUsage ?? (await selectedBlueprintUsageQuery.refetch()).data
         if (
           shouldConfirmTemplateUsageSave(usageForSave) &&
-          !window.confirm(templateUsageConfirmText(selectedBlueprint.name, usageForSave))
+          !(await confirmDialog({
+            title: '确认更新被应用引用的接入模板？',
+            content: templateUsageConfirmText(selectedBlueprint.name, usageForSave),
+          }))
         ) {
           return
         }
@@ -880,9 +880,9 @@ export function DeliveryBlueprintsPage() {
     }
   }
 
-  const handleBlueprintEnabledChange = (item: BlueprintListItem, enabled: boolean) => {
+  const handleBlueprintEnabledChange = async (item: BlueprintListItem, enabled: boolean) => {
     if (item.id !== selectedBlueprintId) {
-      if (!confirmDiscardChanges()) return
+      if (!(await confirmDiscardChanges())) return
       if (item.blueprint) {
         loadBlueprint(item.blueprint, {
           dirtyAfterLoad: true,
@@ -1638,7 +1638,13 @@ export function DeliveryBlueprintsPage() {
 
   const blueprintToolbar = (
     <header className="soha-delivery-blueprint-toolbar" aria-label="当前接入模板操作">
-      {hasSelection ? isDirty ? <Tag color="gold">未保存</Tag> : <Tag>已同步</Tag> : null}
+      {hasSelection ? (
+        isDirty ? (
+          <MetadataTag tone="gold" label="未保存" />
+        ) : (
+          <MetadataTag label="已同步" />
+        )
+      ) : null}
       <Space wrap>
         <Button
           icon={<SaveOutlined />}
@@ -1686,7 +1692,7 @@ export function DeliveryBlueprintsPage() {
             color="primary"
             variant="solid"
             disabled={!canManage}
-            onClick={handleNewBlueprint}
+            onClick={() => void handleNewBlueprint()}
           />
 
           <ManagementRefreshButton
@@ -1694,12 +1700,14 @@ export function DeliveryBlueprintsPage() {
             aria-label="刷新"
             loading={blueprintsQuery.isFetching}
             onClick={() => {
-              if (confirmDiscardChanges()) void blueprintsQuery.refetch()
+              void confirmDiscardChanges().then((ok) => {
+                if (ok) void blueprintsQuery.refetch()
+              })
             }}
           />
         </>
       }
-      onItemSelect={handleSelectListItem}
+      onItemSelect={(item) => void handleSelectListItem(item)}
       onRetry={() => blueprintsQuery.refetch()}
       onSearchChange={setSearchText}
       renderItemActions={(item) => (
@@ -1708,7 +1716,7 @@ export function DeliveryBlueprintsPage() {
             checked={item.enabled}
             disabled={!canManage}
             size="small"
-            onChange={(checked) => handleBlueprintEnabledChange(item, checked)}
+            onChange={(checked) => void handleBlueprintEnabledChange(item, checked)}
           />
           <ManagementIconButton
             aria-label="编辑模板"
@@ -1716,8 +1724,9 @@ export function DeliveryBlueprintsPage() {
             size="small"
             tooltip="编辑"
             onClick={() => {
-              handleSelectListItem(item)
-              setActiveTabKey('basic')
+              void handleSelectListItem(item).then((selected) => {
+                if (selected) setActiveTabKey('basic')
+              })
             }}
           />
         </span>
@@ -1732,10 +1741,10 @@ export function DeliveryBlueprintsPage() {
           </span>
           <span className="soha-delivery-blueprint-list__item-meta">
             <StatusTag value={item.enabled ? 'enabled' : 'disabled'} />
-            <Tag>{`构建 ${item.buildSourceCount}`}</Tag>
-            <Tag>{`计划 ${item.bindingCount}`}</Tag>
-            <Tag>{`模板 ${item.fileCount}`}</Tag>
-            {item.isDraft ? <Tag color="gold">草稿</Tag> : null}
+            <MetadataTag label={`构建 ${item.buildSourceCount}`} />
+            <MetadataTag label={`计划 ${item.bindingCount}`} />
+            <MetadataTag label={`模板 ${item.fileCount}`} />
+            {item.isDraft ? <MetadataTag tone="gold" label="草稿" /> : null}
           </span>
           <Text type="secondary" className="text-xs">
             {item.applicationName}
@@ -1755,7 +1764,6 @@ export function DeliveryBlueprintsPage() {
       form={form}
       layout="vertical"
       onValuesChange={(_changedValues, allValues) => {
-        if (suppressFormChangeRef.current) return
         setFormSnapshot(allValues)
         setIsDirty(true)
       }}

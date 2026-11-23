@@ -7,6 +7,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 import { scanSingleSourceFile } from './scripts/check-frontend-boundaries.mjs'
 import { lintFileTableBoundaries } from './scripts/check-table-boundaries.mjs'
+import { lintFileTagBoundaries } from './scripts/check-tag-boundaries.mjs'
 
 const defaultConfigDir = dirname(fileURLToPath(import.meta.url))
 const defaultWebRoot = realpathSync(defaultConfigDir)
@@ -20,6 +21,57 @@ const antdEntryPaths = [
   'antd/lib/index',
   'antd/lib/index.js',
 ]
+const antdModalStaticSubpathPattern =
+  /^antd\/(?:es|lib)\/modal\/(confirm|info|success|error|warning)(?:$|\/|\.)/
+const antdModalComponentSubpathPattern =
+  /^antd\/(?:es|lib)\/modal(?:\/(?:index(?:\.js)?|Modal(?:\.js)?))?$/
+const BLOCKING_DIALOG_NAMES = new Set(['confirm', 'alert', 'prompt'])
+const GLOBAL_OBJECT_NAMES = new Set(['window', 'globalThis', 'self'])
+const STATIC_MODAL_METHODS = new Set(['confirm', 'info', 'success', 'error', 'warning'])
+const RAW_FETCH_TRANSPORT_OWNERS = new Set([
+  'src/services/api-client.ts',
+  'src/features/auth/auth-api.ts',
+  'src/features/companion/api.ts',
+  'src/features/copilot/workbench/stream.ts',
+])
+
+function isUnshadowedGlobalIdentifier(sourceCode, node, name) {
+  let scope = sourceCode.getScope(node)
+  while (scope) {
+    const variable = scope.set?.get(name)
+    if (variable && variable.defs.length > 0) {
+      return false
+    }
+    scope = scope.upper
+  }
+  return true
+}
+
+function isModuleLevelBinding(sourceCode, node, name) {
+  let scope = sourceCode.getScope(node)
+  while (scope) {
+    const variable = scope.set?.get(name)
+    if (variable && variable.defs.length > 0) {
+      return variable.defs.every((def) => def.type === 'ImportBinding')
+    }
+    scope = scope.upper
+  }
+  return false
+}
+
+function getMemberPropertyName(memberExpr) {
+  if (!memberExpr.computed && memberExpr.property.type === 'Identifier') {
+    return memberExpr.property.name
+  }
+  if (memberExpr.computed && memberExpr.property.type === 'Literal') {
+    return String(memberExpr.property.value)
+  }
+  return null
+}
+
+function unwrapChain(expr) {
+  return expr?.type === 'ChainExpression' ? expr.expression : expr
+}
 
 function canonicalizePath(targetPath) {
   let current = resolve(targetPath)
@@ -239,6 +291,228 @@ const sohaBoundariesPlugin = {
         }
       },
     },
+    'raw-antd-tag': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Require StatusTag, MetadataTag, or BooleanTag instead of raw Ant Design Tag runtime imports, enforcing the downward ratchet.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const relPath = normalizeWebRelativePath(context.filename)
+        if (!relPath.startsWith('src/')) return {}
+        return {
+          Program(programNode) {
+            const { unexpectedViolations, staleEntry } = lintFileTagBoundaries(
+              context.sourceCode.text,
+              relPath,
+            )
+            for (const violation of unexpectedViolations) {
+              context.report({
+                loc: {
+                  start: { line: violation.line, column: violation.column - 1 },
+                  end: { line: violation.endLine, column: violation.endColumn - 1 },
+                },
+                message: violation.message,
+              })
+            }
+            if (staleEntry) {
+              context.report({
+                node: programNode,
+                message: staleEntry.message,
+              })
+            }
+          },
+        }
+      },
+    },
+    'no-blocking-or-static-dialogs': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Disallow blocking browser confirm/alert/prompt dialogs and static Ant Design Modal.confirm/info/success/error/warning calls.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const relPath = normalizeWebRelativePath(context.filename)
+        if (!relPath.startsWith('src/')) return {}
+        const modalLocals = new Set()
+        const antdNamespaces = new Set()
+
+        function isStaticModalObject(rawObj) {
+          const obj = unwrapChain(rawObj)
+          if (!obj) return false
+          if (
+            obj.type === 'Identifier' &&
+            modalLocals.has(obj.name) &&
+            isModuleLevelBinding(context.sourceCode, obj, obj.name)
+          ) {
+            return true
+          }
+          if (obj.type === 'MemberExpression' && getMemberPropertyName(obj) === 'Modal') {
+            const ns = unwrapChain(obj.object)
+            return Boolean(
+              ns?.type === 'Identifier' &&
+              antdNamespaces.has(ns.name) &&
+              isModuleLevelBinding(context.sourceCode, ns, ns.name),
+            )
+          }
+          return false
+        }
+
+        return {
+          ImportDeclaration(node) {
+            if (node.importKind === 'type') return
+            const sourceVal = String(node.source?.value ?? '')
+            const staticSubpathMatch = sourceVal.match(antdModalStaticSubpathPattern)
+            if (staticSubpathMatch) {
+              context.report({
+                node,
+                message: `Do not import static Modal.${staticSubpathMatch[1]} helper from "${sourceVal}" because it renders outside the root ConfigProvider theme and router context. Use useConfirmDialog() from "@/components/use-confirm-dialog" or const { modal } = App.useApp() instead.`,
+              })
+              return
+            }
+            if (antdEntryPaths.includes(sourceVal)) {
+              for (const spec of node.specifiers) {
+                if (spec.type === 'ImportNamespaceSpecifier') {
+                  antdNamespaces.add(spec.local.name)
+                } else if (
+                  spec.type === 'ImportSpecifier' &&
+                  spec.importKind !== 'type' &&
+                  (spec.imported.type === 'Identifier'
+                    ? spec.imported.name
+                    : spec.imported.value) === 'Modal'
+                ) {
+                  modalLocals.add(spec.local.name)
+                }
+              }
+            } else if (antdModalComponentSubpathPattern.test(sourceVal)) {
+              for (const spec of node.specifiers) {
+                if (spec.type === 'ImportDefaultSpecifier') {
+                  modalLocals.add(spec.local.name)
+                }
+              }
+            }
+          },
+          VariableDeclarator(node) {
+            const init = unwrapChain(node.init)
+            if (!init) return
+            if (node.id.type === 'ObjectPattern' && isStaticModalObject(init)) {
+              for (const prop of node.id.properties) {
+                if (prop.type !== 'Property') continue
+                const keyName =
+                  !prop.computed && prop.key.type === 'Identifier'
+                    ? prop.key.name
+                    : prop.key.type === 'Literal'
+                      ? String(prop.key.value)
+                      : null
+                if (keyName && STATIC_MODAL_METHODS.has(keyName)) {
+                  context.report({
+                    node: prop,
+                    message: `Do not destructure static Modal.${keyName} directly because it renders outside the root ConfigProvider theme and router context. Use useConfirmDialog() from "@/components/use-confirm-dialog" or const { modal } = App.useApp() instead.`,
+                  })
+                }
+              }
+              return
+            }
+            if (init.type === 'MemberExpression') {
+              const propName = getMemberPropertyName(init)
+              if (
+                propName &&
+                STATIC_MODAL_METHODS.has(propName) &&
+                isStaticModalObject(init.object)
+              ) {
+                context.report({
+                  node: init,
+                  message: `Do not reference static Modal.${propName} directly because it renders outside the root ConfigProvider theme and router context. Use useConfirmDialog() from "@/components/use-confirm-dialog" or const { modal } = App.useApp() instead.`,
+                })
+              }
+            }
+          },
+          CallExpression(node) {
+            const callee = unwrapChain(node.callee)
+            if (!callee) return
+
+            if (
+              callee.type === 'Identifier' &&
+              BLOCKING_DIALOG_NAMES.has(callee.name) &&
+              isUnshadowedGlobalIdentifier(context.sourceCode, callee, callee.name)
+            ) {
+              context.report({
+                node,
+                message: `Do not call blocking browser dialog "${callee.name}()"; it freezes the main thread, bypasses Ant Design theme tokens, and breaks desktop WebViews. Use useConfirmDialog() from "@/components/use-confirm-dialog" or App.useApp().modal instead.`,
+              })
+              return
+            }
+
+            if (callee.type !== 'MemberExpression') return
+            const propName = getMemberPropertyName(callee)
+            if (!propName) return
+            const obj = unwrapChain(callee.object)
+
+            if (
+              obj?.type === 'Identifier' &&
+              GLOBAL_OBJECT_NAMES.has(obj.name) &&
+              BLOCKING_DIALOG_NAMES.has(propName) &&
+              isUnshadowedGlobalIdentifier(context.sourceCode, obj, obj.name)
+            ) {
+              context.report({
+                node,
+                message: `Do not call blocking browser dialog "${obj.name}.${propName}()"; it freezes the main thread, bypasses Ant Design theme tokens, and breaks desktop WebViews. Use useConfirmDialog() from "@/components/use-confirm-dialog" or App.useApp().modal instead.`,
+              })
+              return
+            }
+
+            if (STATIC_MODAL_METHODS.has(propName) && isStaticModalObject(obj)) {
+              context.report({
+                node,
+                message: `Do not call static Modal.${propName}() directly because it renders outside the root ConfigProvider theme and router context. Use useConfirmDialog() from "@/components/use-confirm-dialog" or const { modal } = App.useApp() instead.`,
+              })
+            }
+          },
+        }
+      },
+    },
+    'no-raw-fetch': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Require @/services/api-client instead of raw fetch() outside dedicated low-level transport owners.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const relPath = normalizeWebRelativePath(context.filename)
+        if (!relPath.startsWith('src/') || RAW_FETCH_TRANSPORT_OWNERS.has(relPath)) return {}
+        return {
+          CallExpression(node) {
+            const callee = unwrapChain(node.callee)
+            if (!callee) return
+            const isBareFetch =
+              callee.type === 'Identifier' &&
+              callee.name === 'fetch' &&
+              isUnshadowedGlobalIdentifier(context.sourceCode, callee, 'fetch')
+            const obj = callee.type === 'MemberExpression' ? unwrapChain(callee.object) : null
+            const isGlobalFetch =
+              obj?.type === 'Identifier' &&
+              GLOBAL_OBJECT_NAMES.has(obj.name) &&
+              getMemberPropertyName(callee) === 'fetch' &&
+              isUnshadowedGlobalIdentifier(context.sourceCode, obj, obj.name)
+            if (isBareFetch || isGlobalFetch) {
+              context.report({
+                node,
+                message: `Do not call raw fetch() in "${relPath}"; it bypasses automatic 401 token refresh, base-path prefixing, and ApiError normalization. Use apiClient from "@/services/api-client" in feature api.ts modules (or XRequest via same-origin proxy for AI streaming).`,
+              })
+            }
+          },
+        }
+      },
+    },
   },
 }
 
@@ -319,6 +593,33 @@ export default tseslint.config(
     },
     rules: {
       'soha-boundaries/raw-antd-table': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [
+      'src/components/status-tag.tsx',
+      '**/*.test.*',
+      '**/*.spec.*',
+      '**/*.stories.*',
+      '**/*.d.ts',
+    ],
+    plugins: {
+      'soha-boundaries': sohaBoundariesPlugin,
+    },
+    rules: {
+      'soha-boundaries/raw-antd-tag': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.*', '**/*.spec.*', '**/*.stories.*', '**/*.d.ts'],
+    plugins: {
+      'soha-boundaries': sohaBoundariesPlugin,
+    },
+    rules: {
+      'soha-boundaries/no-blocking-or-static-dialogs': 'error',
+      'soha-boundaries/no-raw-fetch': 'error',
     },
   },
   {

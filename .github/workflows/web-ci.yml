@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Install source workspace
@@ -56,6 +56,9 @@ jobs:
       - name: Shared table import guard
         working-directory: web
         run: node scripts/check-table-boundaries.mjs
+      - name: Shared tag import guard
+        working-directory: web
+        run: node scripts/check-tag-boundaries.mjs
       - name: Lint
         working-directory: web
         run: npm run lint

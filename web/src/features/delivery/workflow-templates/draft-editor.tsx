@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import { TemplateMigrationFields, migrationPolicyInput } from '../template-migration'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { isApiError } from '@/services/api-error'
@@ -82,6 +83,7 @@ export function WorkflowTemplateDraftEditor({
     ),
   )
   const [dirty, setDirty] = useState(!template?.id)
+  const confirmDialog = useConfirmDialog()
   useUnsavedDocument(dirty || sourceDirty)
   const [initialDag, setInitialDag] = useState(() =>
     normalizeReleaseDagDefinition(template?.definition),
@@ -173,8 +175,14 @@ export function WorkflowTemplateDraftEditor({
       cancelButtonProps={{ disabled: busy }}
       onOk={() => void save()}
       onCancel={() => {
-        if (!busy && (!(dirty || sourceDirty) || window.confirm('放弃未保存的模板修改？')))
+        if (busy) return
+        if (!(dirty || sourceDirty)) {
           onClose()
+          return
+        }
+        void confirmDialog({ title: '放弃未保存的模板修改？', danger: true }).then((ok) => {
+          if (ok) onClose()
+        })
       }}
     >
       <ReadFeedback query={reload} label="当前模板草稿" />
@@ -190,7 +198,13 @@ export function WorkflowTemplateDraftEditor({
             <Button
               loading={reload.isFetching}
               onClick={async () => {
-                if (!window.confirm('放弃本次修改，重新加载当前模板草稿？')) return
+                if (
+                  !(await confirmDialog({
+                    title: '放弃本次修改，重新加载当前模板草稿？',
+                    danger: true,
+                  }))
+                )
+                  return
                 const result = await reload.refetch()
                 if (!result.error && result.data) onReload(result.data)
               }}

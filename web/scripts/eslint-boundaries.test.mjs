@@ -165,6 +165,74 @@ export const Page = () => null
     ).toEqual([])
   })
 
+  it('catches blocking window/global dialogs, static Modal.*, raw fetch(), and raw Tag while allowing shadowed locals and transport owners', async () => {
+    const footgunMessages = await lintSnippet(
+      'src/features/orders/api.ts',
+      `import { Modal, Tag } from 'antd'
+export async function badOrderCall() {
+  if (!window.confirm('proceed?') || !confirm('really?')) return null
+  Modal.confirm({ title: 'static modal' })
+  const res = await fetch('/api/v1/orders')
+  return [Tag, res]
+}
+`,
+    )
+    expect(footgunMessages.map((m) => m.ruleId)).toEqual([
+      'soha-boundaries/raw-antd-tag',
+      'soha-boundaries/no-blocking-or-static-dialogs',
+      'soha-boundaries/no-blocking-or-static-dialogs',
+      'soha-boundaries/no-blocking-or-static-dialogs',
+      'soha-boundaries/no-raw-fetch',
+    ])
+    expect(footgunMessages.some((m) => m.message.includes('useConfirmDialog'))).toBe(true)
+    expect(footgunMessages.some((m) => m.message.includes('@/services/api-client'))).toBe(true)
+    expect(footgunMessages.some((m) => m.message.includes('StatusTag'))).toBe(true)
+
+    // Destructured const { confirm } = Modal and deep antd/{es,lib}/modal/confirm imports are also caught
+    const destructuredAndSubpathMessages = await lintSnippet(
+      'src/features/orders/drawer.tsx',
+      `import { Modal } from 'antd'
+import subpathConfirm from 'antd/es/modal/confirm'
+const { confirm, warning: warnModal } = Modal
+export const runStatic = () => [confirm({ title: 'x' }), warnModal({ title: 'y' }), subpathConfirm]
+`,
+    )
+    expect(destructuredAndSubpathMessages.map((m) => m.ruleId)).toEqual([
+      'soha-boundaries/no-blocking-or-static-dialogs',
+      'soha-boundaries/no-blocking-or-static-dialogs',
+      'soha-boundaries/no-blocking-or-static-dialogs',
+    ])
+
+    // Positive cases: local confirm parameter/function, status-tag.tsx owner, and api-client.ts transport owner
+    expect(
+      await lintSnippet(
+        'src/features/orders/drawer.tsx',
+        `export function runLocalConfirm(confirm: () => void, fetch: () => void) {
+  confirm()
+  fetch()
+}
+`,
+      ),
+    ).toEqual([])
+
+    expect(
+      await lintSnippet(
+        'src/components/status-tag.tsx',
+        `import { Tag } from 'antd'
+export const SharedTag = Tag
+`,
+      ),
+    ).toEqual([])
+
+    expect(
+      await lintSnippet(
+        'src/services/api-client.ts',
+        `export const runTransport = (url: string) => fetch(url)
+`,
+      ),
+    ).toEqual([])
+  })
+
   it('normalizes symlinked worktree paths accurately and ignores synthetic or outside-web paths', async () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'soha-eslint-symlink-'))
     const symlinkWeb = join(tempDir, 'web-link')

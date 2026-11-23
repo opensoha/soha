@@ -1,5 +1,6 @@
-import { App, Button, Input, Tabs, Tag, Typography } from 'antd'
+import { App, Button, Input, Tabs, Typography } from 'antd'
 import { CopyOutlined } from '@ant-design/icons'
+import { MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import type { IdentityProvider, IdentityProviderSetup } from '../types'
 import {
@@ -57,7 +58,7 @@ export function ProxySetupPanel({
             ) : null}
           </Paragraph>
         </div>
-        <Tag color="blue">forward-auth</Tag>
+        <MetadataTag tone="blue" label="forward-auth" />
       </div>
       <div className="soha-proxy-endpoint-row">
         <Input readOnly value={endpoint} />

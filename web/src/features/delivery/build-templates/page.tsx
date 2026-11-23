@@ -34,6 +34,7 @@ import {
   TemplateDesignerShell,
 } from '@/components/management-list'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { isApiError } from '@/services/api-error'
 import { BooleanTag } from '@/components/status-tag'
@@ -315,6 +316,7 @@ export function buildBuildTemplatePayload(values: BuildTemplateFormValues): Buil
 
 export function BuildTemplatesPage() {
   const { message } = App.useApp()
+  const confirmDialog = useConfirmDialog()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const permissionSnapshotQuery = usePermissionSnapshot()
@@ -454,10 +456,10 @@ export function BuildTemplatesPage() {
     [setSearchParams],
   )
 
-  const confirmDiscardChanges = useCallback(() => {
+  const confirmDiscardChanges = useCallback(async () => {
     if (!isDirty && !sourceDirty) return true
-    return window.confirm('当前构建模板有未保存更改，确认放弃？')
-  }, [isDirty, sourceDirty])
+    return confirmDialog({ title: '当前构建模板有未保存更改，确认放弃？', danger: true })
+  }, [confirmDialog, isDirty, sourceDirty])
 
   const applyFormValues = useCallback(
     (values: BuildTemplateFormValues, dirtyAfterApply: boolean) => {
@@ -594,8 +596,8 @@ export function BuildTemplatesPage() {
     }
   }, [formSnapshot, hasSelection])
 
-  const handleNewTemplate = () => {
-    if (!confirmDiscardChanges()) return
+  const handleNewTemplate = async () => {
+    if (!(await confirmDiscardChanges())) return
     copiedFromRef.current = undefined
     const values = defaultBuildTemplateValues()
     setSelectedTemplateId('new')
@@ -604,16 +606,17 @@ export function BuildTemplatesPage() {
     updateTemplateSearchParam()
   }
 
-  const handleSelectListItem = (item: BuildTemplateListItem) => {
-    if (item.id === selectedTemplateId) return
-    if (!confirmDiscardChanges()) return
+  const handleSelectListItem = async (item: BuildTemplateListItem) => {
+    if (item.id === selectedTemplateId) return true
+    if (!(await confirmDiscardChanges())) return false
     if (item.isDraft) {
       setSelectedTemplateId('new')
-      return
+      return true
     }
     if (item.template) {
       loadTemplate(item.template)
     }
+    return true
   }
 
   const handleCancelChanges = () => {
@@ -672,10 +675,10 @@ export function BuildTemplatesPage() {
     }
   }
 
-  const handleTemplateEnabledChange = (item: BuildTemplateListItem, enabled: boolean) => {
+  const handleTemplateEnabledChange = async (item: BuildTemplateListItem, enabled: boolean) => {
     if (!item.isDraft && (item.id !== selectedTemplateId || !sourceWritable)) return
     if (item.id !== selectedTemplateId) {
-      if (!confirmDiscardChanges()) return
+      if (!(await confirmDiscardChanges())) return
       if (item.template) {
         loadTemplate(item.template, {
           dirtyAfterLoad: true,
@@ -936,23 +939,26 @@ export function BuildTemplatesPage() {
           tooltip="复制模板"
           disabled={!selectedTemplate || !canCreate}
           onClick={() => {
-            if (!selectedTemplate || !confirmDiscardChanges()) return
-            const values = buildTemplateToFormValues(selectedTemplate)
-            copiedFromRef.current = {
-              id: selectedTemplate.id,
-              revision: selectedTemplate.revision!,
-            }
-            setSelectedTemplateId('new')
-            setActiveTabKey('basic')
-            applyFormValues(
-              {
-                ...values,
-                key: `${selectedTemplate.key}-copy`,
-                name: `${selectedTemplate.name} 副本`,
-              },
-              true,
-            )
-            updateTemplateSearchParam()
+            if (!selectedTemplate) return
+            void confirmDiscardChanges().then((ok) => {
+              if (!ok) return
+              const values = buildTemplateToFormValues(selectedTemplate)
+              copiedFromRef.current = {
+                id: selectedTemplate.id,
+                revision: selectedTemplate.revision!,
+              }
+              setSelectedTemplateId('new')
+              setActiveTabKey('basic')
+              applyFormValues(
+                {
+                  ...values,
+                  key: `${selectedTemplate.key}-copy`,
+                  name: `${selectedTemplate.name} 副本`,
+                },
+                true,
+              )
+              updateTemplateSearchParam()
+            })
           }}
         />
         <Button
@@ -1053,7 +1059,7 @@ export function BuildTemplatesPage() {
             color="primary"
             variant="solid"
             disabled={!canCreate}
-            onClick={handleNewTemplate}
+            onClick={() => void handleNewTemplate()}
           />
           <ManagementIconButton
             aria-label="导入文件"
@@ -1061,7 +1067,9 @@ export function BuildTemplatesPage() {
             icon={<UploadOutlined />}
             disabled={!canCreate && !canUpdate}
             onClick={() => {
-              if (confirmDiscardChanges()) setImporting(true)
+              void confirmDiscardChanges().then((ok) => {
+                if (ok) setImporting(true)
+              })
             }}
           />
           <TemplateSourcesButton iconOnly />
@@ -1071,7 +1079,8 @@ export function BuildTemplatesPage() {
             aria-label="刷新"
             loading={templatesQuery.isFetching}
             onClick={() => {
-              if (confirmDiscardChanges())
+              void confirmDiscardChanges().then((ok) => {
+                if (!ok) return
                 void templatesQuery.refetch().then(({ data, error }) => {
                   if (error) return
                   const createdMatches = writeOutcomeUnknown(createMutation.error)
@@ -1103,11 +1112,12 @@ export function BuildTemplatesPage() {
                       deleteMutation.reset()
                   }
                 })
+              })
             }}
           />
         </>
       }
-      onItemSelect={handleSelectListItem}
+      onItemSelect={(item) => void handleSelectListItem(item)}
       onRetry={() => templatesQuery.refetch()}
       onSearchChange={setSearchText}
       renderItemActions={(item) => (
@@ -1120,7 +1130,7 @@ export function BuildTemplatesPage() {
               item.template?.publicationState === 'deprecated'
             }
             size="small"
-            onChange={(checked) => handleTemplateEnabledChange(item, checked)}
+            onChange={(checked) => void handleTemplateEnabledChange(item, checked)}
           />
           <ManagementIconButton
             aria-label="编辑构建模板"
@@ -1128,8 +1138,9 @@ export function BuildTemplatesPage() {
             size="small"
             tooltip="编辑"
             onClick={() => {
-              handleSelectListItem(item)
-              setActiveTabKey('basic')
+              void handleSelectListItem(item).then((selected) => {
+                if (selected) setActiveTabKey('basic')
+              })
             }}
           />
         </span>

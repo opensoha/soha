@@ -44,14 +44,14 @@ from Root with its shared lockfile, or invoke scripts with `--workspace web`.
   shells; load heavy editors, charts, graphs, and terminals from their visible leaf.
 - `src/services/api-client.ts` owns transport; feature `api.ts`/`keys.ts`/`queries.ts`/`mutations.ts`
   own wire calls, normalized keys, caching, and invalidation; `src/theme/app-theme.ts` owns tokens
-  (single-file ESLint enforces root-only `ConfigProvider`, feature/API/CSS boundaries, and
-  `Alert`/`message`/`notification` restrictions). TanStack Query owns server state; Zustand owns
-  persistent UI context. Explicitly scoped product pilots may compose layouts from `app-theme.ts`.
-- Reuse `components/request-feedback`, `utils/query-feedback`, and `components/use-operation-mutation`
-  for request fences and receipts; domain adapters retain task receipts and evidence routes.
+  (single-file ESLint enforces root-only `ConfigProvider`, feature/API/CSS boundaries, `no-raw-fetch`,
+  `no-blocking-or-static-dialogs` via `useConfirmDialog`, and `Alert`/`message`/`notification` restrictions).
+  TanStack Query owns server state; Zustand owns persistent UI context. Explicitly scoped product pilots may compose layouts from `app-theme.ts`.
+- Reuse `components/request-feedback`, `utils/query-feedback`, `components/use-operation-mutation`, and `components/use-confirm-dialog`
+  for request fences, receipts, and confirmations; domain adapters retain task receipts and evidence routes.
 - Separate page composition, query behavior and table behavior. Reuse `AdminTable` (choose
   `ManagementDataPage` only when its management-list composition fits); use `StatusTag` for states,
-  `MetadataTag` for categories and `BooleanTag` for boolean labels; ordinary specifications,
+  `MetadataTag` for categories and `BooleanTag` for boolean labels (raw `Tag` imports are downward-ratcheted by [check-tag-boundaries.mjs](../../../web/scripts/check-tag-boundaries.mjs)); ordinary specifications,
   addresses and IDs use text. Do not build another universal table API.
 - Preserve authorization, mutation confirmations, loading/error/no-permission states, keyboard
   access, and labels alongside color. Never put provider credentials in browser configuration.

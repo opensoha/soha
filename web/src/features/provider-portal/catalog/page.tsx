@@ -1,6 +1,6 @@
 import { ManagementDensityButton } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
-import { StatusTag } from '@/components/status-tag'
+import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useAnnouncementInbox, type AnnouncementInboxItem } from '@/features/announcements'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -37,7 +37,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, Dropdown, Empty, Input, Menu, Spin, Tag, Typography } from 'antd'
+import { Badge, Button, Dropdown, Empty, Input, Menu, Spin, Typography } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { providerPortalMutations } from '../mutations'
@@ -168,7 +168,7 @@ function ApplicationCard({
         <div className="soha-portal-app-meta">
           {!isEnabled ? <StatusTag value={application.status} label={statusLabel} /> : null}
           {application.featured ? (
-            <Tag color="blue">{t('providerPortal.home.featured', 'Featured')}</Tag>
+            <MetadataTag tone="blue" label={t('providerPortal.home.featured', 'Featured')} />
           ) : null}
         </div>
       ) : null}
