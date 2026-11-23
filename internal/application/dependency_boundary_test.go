@@ -110,7 +110,10 @@ func forbiddenApplicationImport(path string) bool {
 			return true
 		}
 	}
-	return strings.HasPrefix(path, "gorm.io/") || strings.HasPrefix(path, "k8s.io/") ||
+	return path == "database/sql" || strings.HasPrefix(path, "database/sql/") ||
+		path == "os/exec" || strings.HasPrefix(path, "os/exec/") ||
+		path == "github.com/gin-gonic/gin" || strings.HasPrefix(path, "github.com/gin-gonic/gin/") ||
+		strings.HasPrefix(path, "gorm.io/") || strings.HasPrefix(path, "k8s.io/") ||
 		strings.HasPrefix(path, "helm.sh/") || strings.HasPrefix(path, "sigs.k8s.io/kustomize/") ||
 		path == "sigs.k8s.io/controller-runtime" || strings.HasPrefix(path, "sigs.k8s.io/controller-runtime/")
 }

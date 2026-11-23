@@ -51,6 +51,7 @@ type Service struct {
 	builds             BuildRecordRepository
 	releases           ReleaseRecordRepository
 	clusters           ClusterRuntime
+	httpClient         *http.Client
 	jobConfigMu        sync.RWMutex
 	jobConfig          JobRuntimeOptions
 	runnerToken        string
@@ -107,7 +108,10 @@ type ExecutionTaskSink interface {
 	RecordExecutionTaskResult(context.Context, domaindelivery.ExecutionTask) error
 }
 
-const executionMonitorInterval = 15 * time.Second
+const (
+	executionMonitorInterval = 15 * time.Second
+	runtimeCancelHTTPTimeout = 10 * time.Second
+)
 
 func New(repo Repository, builds BuildRecordRepository, releases ReleaseRecordRepository, clusters ClusterRuntime, jobClusterID, jobNamespace, jobImage, jobGitImage string, jobTTLSeconds int, runnerToken string, permissions *appaccess.PermissionResolver) *Service {
 	if strings.TrimSpace(jobNamespace) == "" {
@@ -127,11 +131,19 @@ func New(repo Repository, builds BuildRecordRepository, releases ReleaseRecordRe
 		builds:      builds,
 		releases:    releases,
 		clusters:    clusters,
+		httpClient:  &http.Client{Timeout: runtimeCancelHTTPTimeout},
 		runnerToken: strings.TrimSpace(runnerToken),
 		permissions: permissions,
 	}
 	service.SetJobRuntimeOptions(JobRuntimeOptions{ClusterID: jobClusterID, Namespace: jobNamespace, Image: jobImage, GitImage: jobGitImage, TTLSeconds: jobTTLSeconds})
 	return service
+}
+
+func (s *Service) runtimeHTTPClient() *http.Client {
+	if s != nil && s.httpClient != nil {
+		return s.httpClient
+	}
+	return &http.Client{Timeout: runtimeCancelHTTPTimeout}
 }
 
 func (s *Service) SetJobRuntimeOptions(options JobRuntimeOptions) {
@@ -1119,7 +1131,7 @@ func (s *Service) stopRemoteRuntimeTask(ctx context.Context, taskID string, resu
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+s.runnerToken)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.runtimeHTTPClient().Do(req)
 	if err != nil {
 		return err
 	}

@@ -7,109 +7,55 @@ description: Implement or review Soha Core Go backend behavior, authorization, d
 
 ## Overview
 
-Implement backend changes through the repository's layered Go architecture. Keep handlers thin, put behavior in application services, and expose aggregated platform-facing contracts instead of leaking raw infrastructure details.
+Implement backend changes through Soha Core's layered Go architecture. Keep handlers thin, place business orchestration and policy in application services, and expose normalized platform DTOs rather than vendor schemas.
 
 ## Workflow
 
-1. Identify the change boundary first: transport, orchestration, policy, infrastructure, repository, or bootstrap.
-2. Read `references/go-engineering-standards.md` for every production Go change, then inspect the existing handler, service, port, adapter, and route wiring before editing. Follow the current module rather than creating a parallel path.
-3. Keep authorization, scope semantics, audit, and operation logging aligned with the behavior change.
-4. For capability-facing work, identify the unique owner and capability declaration, plus the durable approval/receipt path where required by the operation; make unsupported or degraded paths explicit. Ordinary reads retain authorization, scope, and applicable audit without adding an execution workflow. For Kubernetes work, preserve the intended informer/cache, live fallback, and agent routing.
-5. For external or long-running work, identify the existing durable task, operation, session, run, lease, or callback state machine before adding another execution path.
-6. When public behavior changes, update `contracts/` first, then the affected consumer, docs, permissions, menus, config, and tests.
-7. Use `graphify-out/graph.json` for broad ownership or dependency questions. Refresh it only after structural changes are stable and the worktree contents are understood; follow the Graphify workflow in the repository AGENTS.md and run diagnostics. Do not bypass shrink guards with `--force` by default.
-8. Run focused tests while iterating, then apply the verification tier from `references/go-engineering-standards.md`; architecture, dependency, security, module, or release changes require the full gate.
+1. Identify the change boundary first (`api`, `application`, `domain`, `infrastructure`, `repository`, or `bootstrap`), read `references/go-engineering-standards.md`, and inspect the existing handler, service, port, adapter, and route wiring before editing.
+2. Keep authorization, scope semantics, audit, and operation logging aligned with the behavior change.
+3. For capability-facing work, preserve unique capability ownership and durable approval/receipt paths where required; surface unsupported or degraded paths explicitly. For Kubernetes work, preserve informer/cache, live fallback, and agent routing.
+4. For external or long-running work (Delivery, Docker, virtualization, Agent Runtime), reuse existing durable claim, heartbeat, callback, cancel, retry, timeout, and backfill state machines rather than creating parallel execution paths.
+5. When public behavior changes, update `contracts/` first, then affected consumers, docs, permissions, menus, config, and tests.
+6. Use `graphify-out/graph.json` for broad ownership questions; refresh only after structural changes settle per `AGENTS.md` without defaulting to `--force`.
+7. During inner-loop edits, run `go run ./scripts/check-go-boundaries --git-changed` plus focused package tests; run `make check-boundaries` and `make complexity-check` before handoff.
 
 ## Non-Negotiables
 
-- `internal/api` parses requests, maps errors, and returns HTTP responses. It must not own Kubernetes traversal or policy decisions.
-- `internal/application` owns orchestration, scope handling, authorization checks, audit recording, and view-model shaping.
-- `internal/repository` owns durable persistence details. Keep SQL and GORM concerns out of handlers and orchestration code.
-- `internal/infrastructure` owns external clients and vendor-specific wiring such as Kubernetes managers, informer startup, agent HTTP clients, config loading, DB, Swagger, and MCP registries.
-- `internal/bootstrap` wires dependencies and startup lifecycle. Do not hide new cross-module dependencies in ad hoc globals.
-- Keep manual constructor injection and `internal/bootstrap` as the composition root. Complete two-phase assembly only when every required port and typed-nil check is resolved before `Start`; never defer required dependency discovery to runtime assertions. Do not introduce a DI container or service locator without an explicit architecture decision.
-- Prefer domain or platform view models for API output. Do not return raw Kubernetes schema objects unless the route is explicitly a YAML or passthrough surface.
-- Runtime shell work does not belong in handlers. Build, release, Docker Compose, Docker Engine, and VM-control execution must go through application services plus durable task/operation records and runner callbacks.
-
-## Modularity Ground Rules
-
-- Keep Core a single-`go.mod` modular monolith within the Root repository's four-module Go workspace. `cmd/server` is the management control-plane server. Agent and frontend runtime code has separate component ownership in `agent/` and `web/`; do not move it into Core's module.
-- Keep `internal/api/routes/router.go` thin. It should assemble the Gin engine, global middleware, compatibility paths, static assets, and top-level groups only. Add or change business routes in same-package route files such as `routes_platform.go`, `routes_delivery.go`, `routes_monitoring.go`, `routes_runtime.go`, or `routes_governance.go`.
-- Public, runner, and callback routes belong in `routes_public.go` unless they require user-session authentication. Authenticated routes should be connected from `registerProtectedRoutes`; module-gated domains should keep their `cfg.Modules.*.Enabled` checks inside their domain registration function.
-- Keep `internal/bootstrap/app.go` focused on dependency graph assembly. Put lifecycle methods in `lifecycle.go`, narrow cross-module adapters in dedicated files, and seed concerns in focused files such as `database_menus.go` instead of growing `database.go`.
-- When adding menus or permissions, update the domain seed file, role permission keys, visible-menu behavior, and public docs together. Frontend route metadata lives in `web/`.
-- Do not create routes, entrypoints, integrations, or abstractions for planned products that do not have a current executable owner.
+- Module isolation, 4-layer dependency direction (`domain`, `application`, `api`, `repository`), bounded HTTP clients, `exec.CommandContext`, and repository dynamic-SQL ratchets are deterministically enforced by [check-go-boundaries](../../../scripts/check-go-boundaries/main.go) (`make check-boundaries`). Fix root causes behind ports/adapters rather than bypassing checks.
+- Keep manual constructor injection with `internal/bootstrap` as the sole composition root. Complete two-phase assembly and typed-nil checks before `Start`; never defer required dependency discovery to runtime assertions, globals, or DI containers.
+- Keep `internal/api/routes/router.go` limited to Gin engine setup, global middleware, static assets, and top-level groups. Register domain routes in `routes_<domain>.go`, public/runner/callback routes in `routes_public.go`, and `cfg.Modules.*.Enabled` gates inside each domain registration function.
+- Keep `internal/bootstrap/app.go` focused on graph assembly, `lifecycle.go` on startup/shutdown, and seed concerns in focused files (`database_menus.go`, etc.).
+- When adding menus, modules, or permissions, update `internal/application/module/service.go` (if module-scoped), domain menu seeds, role permission keys, visible-menu behavior, public docs, and frontend metadata together.
+- Do not add routes, entrypoints, or abstractions for unscheduled products without an executable owner.
 
 ## Go Hotspot Refactor Rules
 
-- When a refactor is needed for the requested change, split by stable behavior domains and prefer same-package moves. Do not require file splitting before an unrelated small fix.
-- Platform handler REST methods are split by resource domain: `platform_inventory.go`, `platform_workloads.go`, `platform_configuration.go`, `platform_network.go`, `platform_storage.go`, `platform_rbac.go`, `platform_crd_helm.go`, `platform_generic.go`, and `platform_observability.go`. WebSocket stream behavior belongs in `platform_streams.go`; keep the shared `websocketStreamSession` lifecycle helper there.
-- Platform resource application methods are split by resource family: `pods.go`/`pods_helpers.go`, `workloads.go`, `configuration.go`, `rbac.go`, `network.go`, `storage.go`, `crd.go`, `events.go`, and `resource_yaml.go`. Keep authorization, audit, capability orchestration, typed connection routing, and platform DTO contracts in application code. Keep direct Kubernetes/Helm clients, cache/live fallback, SPDY transport, and provider-object mapping in `internal/infrastructure/resourcebackend`.
-- Application production code must not import Kubernetes/Helm SDKs or `internal/infrastructure`. Preserve the zero-tolerance dependency boundary tests; do not recreate `DirectClients`, an application `ResourceCache`, or connection-mode branch clones.
-- When changing resource behavior, keep the existing family boundaries and run at least `go test ./internal/application/resource ./internal/infrastructure/resourcebackend`. Avoid mixing semantic changes with mechanical file moves unless tests prove the contract is unchanged.
-- AI Gateway is split by behavior domain: `manifest.go`, `tools.go`, `policies.go`, `rate_limit_budget.go`, `redaction.go`, `approval.go`, `tokens.go`, `audit.go`, and `governance.go`; keep `service.go` for wiring, interfaces, and constructor/setter methods.
-- Execution-plane changes must include focused tests around status transitions, callback tokens, late callbacks, retry, cancel, timeout, artifact persistence, and build/release backfill. The execution service started with explicit state-machine coverage; do not let it regress to untested callback behavior.
-- New transport behavior requires handler tests. Pure file moves may rely on package compile plus route-registration comparison, but stream behavior changes need websocket or writer lifecycle tests.
+- Split large files by stable behavior domains via same-package moves; do not force unrelated file splits before small fixes or mix semantic changes with mechanical moves without contract tests.
+- Platform handler REST files stay split by resource domain (`platform_inventory.go`, `platform_workloads.go`, `platform_configuration.go`, `platform_network.go`, `platform_storage.go`, `platform_rbac.go`, `platform_crd_helm.go`, `platform_generic.go`, `platform_observability.go`), with `websocketStreamSession` in `platform_streams.go`.
+- Platform resource application files stay split by resource family (`pods.go`, `workloads.go`, `configuration.go`, `rbac.go`, `network.go`, `storage.go`, `crd.go`, `events.go`, `resource_yaml.go`), keeping direct Kubernetes/Helm clients, cache/live fallback, and SPDY transport in `internal/infrastructure/resourcebackend`. Run `go test ./internal/application/resource ./internal/infrastructure/resourcebackend` when touching resource behavior.
+- AI Gateway stays split by behavior domain (`manifest.go`, `tools.go`, `policies.go`, `rate_limit_budget.go`, `redaction.go`, `approval.go`, `tokens.go`, `audit.go`, `governance.go`), keeping `service.go` for wiring and constructors.
+- Execution-plane changes require focused tests on status transitions, callback token rotation, late-callback rejection, retry, cancel, timeout, artifact persistence, and build/release backfill.
+- New transport behavior requires handler tests; stream changes require WebSocket/writer lifecycle tests.
 
-## Platform and Authorization Rules
+## Platform, Authorization, and Runtime Rules
 
-- List endpoints must respect cluster scope and namespace scope. Empty namespace means all namespaces for namespaced resources.
-- Cluster-scoped resources must ignore namespace filters instead of pretending to support them.
-- Agent-mode gaps must surface as unsupported or degraded behavior, never as silent parity.
-- Important reads, writes, and operational actions should record audit logs. Mutations should also record operation logs where the existing module already does so.
-- Backend permission checks, route visibility, and menu visibility are related but separate. Keep permission keys aligned with frontend expectations.
-- Module status from `modules.*.enabled`, visible menus, and permission keys are separate gates. Disabling a module is not a substitute for service-level authorization.
-- Prefer backend aggregation over frontend joins and namespace fan-out, especially for platform pages.
-
-## Execution And Runtime Rules
-
-- Delivery, Docker, virtualization, and Agent Runtime work must use their existing durable claim, heartbeat, callback, cancel, retry, timeout, and backfill flows.
-- Preserve workspace roots, operation allowlists, callback token rotation, terminal-state idempotency, and stale-callback rejection.
-- Keep provider and runtime adapters in infrastructure packages. Application services own authorization, orchestration, audit, normalized Soha DTOs, and business-record state.
-- Treat optional runners and agent capabilities as supported, degraded, or unsupported from real configuration and capability evidence; never imply parity.
-- Keep Agent Runtime provider-agnostic at the application boundary and normalize provider-native output before it reaches public contracts.
-- High-risk AI or automation writes still pass through the owning module's approval, permission, audit, and durable-operation flow.
-- Resolve shared operational context such as on-call routing and cross-namespace aggregation in the backend rather than duplicating joins in the frontend.
-
-## Common Pitfalls
-
-- Adding a route without a permission key, seed menu, and permission catalog update creates a visible-but-forbidden or hidden-but-callable feature.
-- Returning raw Kubernetes, KubeVirt, Docker, or PVE objects leaks vendor schemas into the console contract; map them to soha DTOs.
-- Treating `admin` as a hard-coded backend bypass breaks custom role `permissionKeys`. Use the permission resolver.
-- Leaving related records in `queued`, `running`, or provider-native statuses after callbacks causes split-brain status. Callback paths must backfill bundle, build, deploy, Docker, or virtualization records as appropriate.
-- Accepting late callbacks after cancel, timeout, or retry can overwrite a newer attempt. Retry paths must rotate callback tokens and terminal tasks must reject stale updates.
-- Running unbounded live cluster reads or namespace loops in application services will regress large-cluster behavior.
-- Storing secrets in logs, operation payloads, AI artifacts, or audit details is unsafe. Persist references or redacted summaries instead.
+- List endpoints must honor cluster and namespace scope (`""` means all namespaces for namespaced resources; cluster-scoped resources ignore namespace filters). Prefer backend aggregation over frontend namespace fan-out.
+- Agent-mode or optional-runner gaps must report `supported` / `degraded` / `unsupported` from real capability evidence, never silent parity. Normalize Agent Runtime output before public contracts, and route high-risk AI/automation writes through owning approval, permission, audit, and durable-operation flows.
+- Module flags (`modules.*.enabled`), visible menus, and permission keys are distinct gates; never hard-code `admin` bypasses instead of using `PermissionResolver`.
+- Important reads, writes, and operational actions must record audit logs (and operation logs where established). Never store raw secrets, tokens, kubeconfigs, or unredacted provider payloads in logs, artifacts, or audit details.
+- Preserve workspace roots, operation allowlists, callback token rotation on retry, terminal-state idempotency, and child-record backfill (`bundle`, `build`, `deploy`, Docker, virtualization) so records never strand in `queued`/`running`.
+- Keep legacy `auth.oidc.*` compatibility intact alongside multi-provider login settings; add new PostgreSQL migrations incrementally under `migrations/postgres/`.
 
 ## Read These References When Needed
 
-- `references/go-engineering-standards.md`: mandatory Go construction, package-boundary, complexity, security, testing, and CI gates for production backend changes.
-- `references/architecture.md`: module responsibilities, bootstrap wiring, and where common backend changes should land.
-- `references/platform-rules.md`: cluster-access behavior, scope semantics, performance expectations, and backend verification prompts.
-
-## Repo-specific reminders
-
-- When changing identity or login flows, update the matching public docs under `../soha-docs/content/{en,zh}/**` when that repository is in scope.
-- Treat legacy `auth.oidc.*` config as a compatibility layer when multi-provider login settings exist; do not silently break old OIDC runtime paths.
-- If a provider type is only configuration-visible and not runtime-complete, make that explicit in API behavior and docs rather than implying parity.
-- When adding a module or workbench, update `internal/application/module/service.go`, route metadata/menu seeds, permission keys, bootstrap defaults, and frontend visibility tests together.
-- When adding a migration after the consolidated baseline, add an incremental file under `migrations/postgres/` and keep bootstrap tests aligned; do not recreate removed root-level legacy migration mirrors.
-- Keep generated frontend artifacts out of hand-written source changes unless the task explicitly asks to publish built output.
+- `references/go-engineering-standards.md`: mandatory Go construction, DI, transaction, stream, complexity, and test gates.
+- `references/architecture.md`: module responsibilities and bootstrap wiring.
+- `references/platform-rules.md`: cluster-access behavior, scope semantics, and performance rules.
 
 ## Verification entry points
 
-Use the committed Root `go.work` for focused package tests and the [module boundary check](../../../scripts/check-module-boundaries.go) for ownership changes. The [Core workflow](../../../.github/workflows/ci.yml) runs the full suite, vulnerability scan, complexity, lint and real image checks. Public dependency and [release verification](../../../.github/workflows/release.yml) use their declared inputs. Record `git diff --check` locally before committing.
-
-## Done Criteria
-
-- Layer boundaries remain intact.
-- Scope semantics and authorization behavior are explicit.
-- New platform reads avoid unnecessary live-query or frontend fan-out regressions.
-- Long-running or external execution is task/operation-backed and callback-safe.
-- Menus, module status, route visibility, and permission keys are aligned when API surface changes affect navigation.
-- Production complexity stays at or below 20, consumer capability interfaces stay small, and dependency boundary tests remain green.
-- Affected packages are tested, the applicable full Go gate passes, and contracts or public docs are updated when behavior changed.
+Run `go run ./scripts/check-go-boundaries --git-changed` for inner-loop boundary/footgun checks, `make check-boundaries` and [check-module-boundaries.go](../../../scripts/check-module-boundaries.go) for full boundary verification, and `make complexity-check` for touched Go files. [Core CI](../../../.github/workflows/ci.yml) and [release verification](../../../.github/workflows/release.yml) run full race, vet, lint, `govulncheck`, and image gates.
 
 ### Plugin runtime version
 
-`make dev-api`, `make build`, and the release workflow inject the Git release version into plugin compatibility checks. Standalone Docker builds must pass `--build-arg SOHA_BUILD_VERSION=<semver>`; direct Go builds use `-ldflags="-X github.com/opensoha/soha/internal/application/plugin.currentSohaVersion=<semver>"`. Unversioned builds keep the original 0.1.0 compatibility baseline.
+`make dev-api`, `make build`, and release workflows inject `SOHA_BUILD_VERSION` via `-ldflags="-X github.com/opensoha/soha/internal/application/plugin.currentSohaVersion=<semver>"` (unversioned builds default to `0.1.0`).
