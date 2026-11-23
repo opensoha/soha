@@ -25,6 +25,12 @@ func TestFullRepositoryBoundaryCheckPasses(t *testing.T) {
 	if report.CheckedFiles < 1500 {
 		t.Fatalf("expected full check to inspect >= 1500 Go files, got %d", report.CheckedFiles)
 	}
+	if len(defaultApplicationLegacy()) != 0 {
+		t.Fatalf("expected zero application-layer exemptions, got %v", defaultApplicationLegacy())
+	}
+	if len(defaultUnboundedHTTPLegacy()) != 0 {
+		t.Fatalf("expected zero unbounded-HTTP exemptions, got %v", defaultUnboundedHTTPLegacy())
+	}
 }
 
 func TestScopedSingleSubpackageCheckDoesNotTripStaleRatchets(t *testing.T) {

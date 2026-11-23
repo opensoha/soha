@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	resourceruntime "github.com/opensoha/soha/contracts/resource/runtime"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
+	"github.com/opensoha/soha/internal/platform/apperrors"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/dynamic"
 )
 
@@ -33,6 +36,9 @@ func executeRolloutDocuments(ctx context.Context, client dynamic.Interface, payl
 		return domainmanifest.TaskResult{}, err
 	}
 	result, err := resourceruntime.ExecuteRolloutTask(ctx, client, wire)
+	if apierrors.IsConflict(err) {
+		err = fmt.Errorf("%w: %v", apperrors.ErrConflict, err)
+	}
 	var value domainmanifest.TaskResult
 	encoded, encodeErr := json.Marshal(result)
 	if encodeErr == nil {

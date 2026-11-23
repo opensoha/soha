@@ -13,7 +13,6 @@ import (
 	domainvirtualization "github.com/opensoha/soha/internal/domain/virtualization"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/runtimeobs"
-	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 func (s *Service) runWorker(ctx context.Context) {
@@ -813,28 +812,20 @@ func metadataInt(values map[string]string, key string) int {
 }
 
 func metadataMemoryMiB(values map[string]string, key string) int {
-	raw := strings.TrimSpace(values[key])
-	if raw == "" {
+	bytesVal, ok := parseQuantityBytes(strings.TrimSpace(values[key]))
+	if !ok {
 		return 0
 	}
-	quantity, err := resource.ParseQuantity(raw)
-	if err != nil {
-		return 0
-	}
-	return int(quantity.Value() / (1024 * 1024))
+	return int(bytesVal / (1024 * 1024))
 }
 
 func metadataStorageGiB(values map[string]string, key string) int {
-	raw := strings.TrimSpace(values[key])
-	if raw == "" {
-		return 0
-	}
-	quantity, err := resource.ParseQuantity(raw)
-	if err != nil || quantity.Value() <= 0 {
+	bytesVal, ok := parseQuantityBytes(strings.TrimSpace(values[key]))
+	if !ok || bytesVal <= 0 {
 		return 0
 	}
 	const gib = int64(1024 * 1024 * 1024)
-	return int((quantity.Value() + gib - 1) / gib)
+	return int((bytesVal + gib - 1) / gib)
 }
 
 func memoryString(memoryMiB int) string {

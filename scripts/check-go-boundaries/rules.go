@@ -41,27 +41,7 @@ func newRuleState(fullMode bool) *ruleState {
 }
 
 func defaultApplicationLegacy() map[string]map[string]string {
-	return map[string]map[string]string{
-		"internal/application/delivery/batch_access.go": {
-			"k8s.io/api/core/v1":                "Delivery decodes Service access candidates",
-			"k8s.io/api/networking/v1":          "Delivery decodes Ingress access candidates",
-			"k8s.io/apimachinery/pkg/util/yaml": "Delivery reads multi-document workload inputs",
-		},
-		"internal/application/manifest/delivery_gitops.go": {
-			"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured": "Manifest reads GitOps document projections",
-		},
-		"internal/application/manifest/rollout.go": {
-			"k8s.io/apimachinery/pkg/api/errors": "Manifest recognizes rollout conflicts",
-		},
-		"internal/application/virtualization/worker.go": {
-			"k8s.io/apimachinery/pkg/api/resource": "Virtualization converts KubeVirt CPU and memory quantities",
-		},
-		"internal/application/aigateway/connector_runtime_provider.go": {
-			"net/http.Client":                "Gateway connector manifest and action client",
-			"net/http.DefaultClient":         "Gateway connector client fallback",
-			"net/http.NewRequestWithContext": "Gateway connector manifest and action requests",
-		},
-	}
+	return map[string]map[string]string{}
 }
 
 func defaultAPILegacy() map[string]map[string]string {
@@ -81,11 +61,7 @@ func defaultAPILegacy() map[string]map[string]string {
 }
 
 func defaultUnboundedHTTPLegacy() map[string]map[string]string {
-	return map[string]map[string]string{
-		"internal/application/aigateway/connector_runtime_provider.go": {
-			"net/http.DefaultClient": "Gateway connector client fallback",
-		},
-	}
+	return map[string]map[string]string{}
 }
 
 func defaultExecSupervisorAllowlist() map[string]string {

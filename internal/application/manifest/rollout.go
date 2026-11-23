@@ -18,7 +18,6 @@ import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 	"github.com/opensoha/soha/internal/platform/apperrors"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
 func (s *DeclarativeService) GetTaskRollout(ctx context.Context, principal domainidentity.Principal, taskID string) (sohaapi.ProgressiveRolloutStatus, error) {
@@ -145,7 +144,7 @@ func (s *DeclarativeService) executeTaskRollout(ctx context.Context, payload dom
 	query, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	result, err := runtime.Execute(query, payload)
-	if apierrors.IsConflict(err) || errors.Is(err, resourceruntime.ErrResourceOwnership) {
+	if errors.Is(err, apperrors.ErrConflict) || errors.Is(err, resourceruntime.ErrResourceOwnership) {
 		err = fmt.Errorf("%w: rollout changed; refresh before controlling it", apperrors.ErrConflict)
 	}
 	if err != nil {

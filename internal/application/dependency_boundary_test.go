@@ -15,28 +15,6 @@ import (
 func TestProductionPackagesDoNotImportAdapters(t *testing.T) {
 	t.Parallel()
 
-	// Freeze existing exceptions at the file and dependency, so they cannot spread.
-	legacy := map[string]map[string]string{
-		"delivery/batch_access.go": {
-			"k8s.io/api/core/v1":                "Delivery decodes Service access candidates",
-			"k8s.io/api/networking/v1":          "Delivery decodes Ingress access candidates",
-			"k8s.io/apimachinery/pkg/util/yaml": "Delivery reads multi-document workload inputs",
-		},
-		"manifest/delivery_gitops.go": {
-			"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured": "Manifest reads GitOps document projections",
-		},
-		"manifest/rollout.go": {
-			"k8s.io/apimachinery/pkg/api/errors": "Manifest recognizes rollout conflicts",
-		},
-		"virtualization/worker.go": {
-			"k8s.io/apimachinery/pkg/api/resource": "Virtualization converts KubeVirt CPU and memory quantities",
-		},
-		"aigateway/connector_runtime_provider.go": {
-			"net/http.Client":                "Gateway connector manifest and action client",
-			"net/http.DefaultClient":         "Gateway connector client fallback",
-			"net/http.NewRequestWithContext": "Gateway connector manifest and action requests",
-		},
-	}
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -50,21 +28,12 @@ func TestProductionPackagesDoNotImportAdapters(t *testing.T) {
 			return err
 		}
 		for _, dependency := range dependencies {
-			if _, ok := legacy[path][dependency]; ok {
-				delete(legacy[path], dependency)
-			} else {
-				t.Errorf("%s uses forbidden application dependency %q", path, dependency)
-			}
+			t.Errorf("%s uses forbidden application dependency %q", path, dependency)
 		}
 		return nil
 	})
 	if err != nil {
 		t.Fatalf("walk application packages: %v", err)
-	}
-	for path, entries := range legacy {
-		for dependency, reason := range entries {
-			t.Errorf("remove stale application exception %s: %q (%s)", path, dependency, reason)
-		}
 	}
 }
 

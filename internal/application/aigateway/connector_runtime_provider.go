@@ -1,30 +1,34 @@
 package aigateway
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"time"
 
 	appaccess "github.com/opensoha/soha/internal/application/access"
+	"github.com/opensoha/soha/internal/application/aigateway/connectorport"
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
-const connectorRuntimeRequestTimeout = 10 * time.Second
+const (
+	connectorRuntimeRequestTimeout = 10 * time.Second
+	connectorActionMaxBytes        = 1 << 20
+	connectorManifestMaxBytes      = 1 << 20
+	connectorErrorSnippetMaxBytes  = 4096
+)
 
 type ConnectorRuntimeOption func(*connectorRuntimeProvider)
 
 type connectorRuntimeProvider struct {
 	endpoint     string
-	httpClient   *http.Client
+	transport    connectorport.Transport
 	runtimeToken string
 	pluginID     string
 	connectorID  string
@@ -70,13 +74,13 @@ func WithConnectorRuntimeConnectorID(connectorID string) ConnectorRuntimeOption 
 	}
 }
 
-func DiscoverConnectorRuntime(ctx context.Context, endpoint string, client *http.Client, options ...ConnectorRuntimeOption) (CapabilityProvider, error) {
-	provider := &connectorRuntimeProvider{
-		endpoint:   strings.TrimRight(strings.TrimSpace(endpoint), "/"),
-		httpClient: client,
+func DiscoverConnectorRuntime(ctx context.Context, endpoint string, transport connectorport.Transport, options ...ConnectorRuntimeOption) (CapabilityProvider, error) {
+	if isNilConnectorTransport(transport) {
+		return nil, fmt.Errorf("%w: connector runtime transport is required", apperrors.ErrInvalidArgument)
 	}
-	if provider.httpClient == nil {
-		provider.httpClient = http.DefaultClient
+	provider := &connectorRuntimeProvider{
+		endpoint:  strings.TrimRight(strings.TrimSpace(endpoint), "/"),
+		transport: transport,
 	}
 	for _, option := range options {
 		if option != nil {
@@ -92,30 +96,32 @@ func DiscoverConnectorRuntime(ctx context.Context, endpoint string, client *http
 
 	requestContext, cancel := context.WithTimeout(ctx, connectorRuntimeRequestTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(requestContext, http.MethodGet, provider.endpoint+"/manifest", nil)
-	if err != nil {
-		return nil, err
-	}
+	headers := http.Header{}
 	if provider.runtimeToken != "" {
-		req.Header.Set("Authorization", "Bearer "+provider.runtimeToken)
+		headers.Set("Authorization", "Bearer "+provider.runtimeToken)
 	}
-	resp, err := provider.httpClient.Do(req)
+	resp, err := provider.transport.Execute(requestContext, connectorport.Request{
+		Method:           http.MethodGet,
+		URL:              provider.endpoint + "/manifest",
+		Headers:          headers,
+		MaxResponseBytes: connectorManifestMaxBytes,
+	})
 	if err != nil {
 		return nil, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		if closeErr := resp.Body.Close(); closeErr != nil {
-			return nil, fmt.Errorf("close connector runtime manifest response: %w", closeErr)
+		snippet := resp.Body
+		if len(snippet) > connectorErrorSnippetMaxBytes {
+			snippet = snippet[:connectorErrorSnippetMaxBytes]
 		}
-		return nil, fmt.Errorf("%w: connector runtime manifest returned %d: %s", apperrors.ErrInvalidArgument, resp.StatusCode, strings.TrimSpace(string(body)))
+		return nil, fmt.Errorf("%w: connector runtime manifest returned %d: %s", apperrors.ErrInvalidArgument, resp.StatusCode, strings.TrimSpace(string(snippet)))
+	}
+	if resp.Truncated {
+		return nil, fmt.Errorf("%w: connector runtime manifest exceeds 1 MiB", apperrors.ErrInvalidArgument)
 	}
 	var manifest connectorRuntimeManifest
-	if err := json.NewDecoder(resp.Body).Decode(&manifest); err != nil {
-		return nil, fmt.Errorf("%w: invalid connector runtime manifest: %v", apperrors.ErrInvalidArgument, errors.Join(err, resp.Body.Close()))
-	}
-	if err := resp.Body.Close(); err != nil {
-		return nil, fmt.Errorf("close connector runtime manifest response: %w", err)
+	if err := json.Unmarshal(resp.Body, &manifest); err != nil {
+		return nil, fmt.Errorf("%w: invalid connector runtime manifest: %v", apperrors.ErrInvalidArgument, err)
 	}
 	provider.connectorID = firstNonEmpty(provider.connectorID, manifest.ID)
 	if provider.pluginID == "" && provider.connectorID != "" {
@@ -177,28 +183,30 @@ func (p *connectorRuntimeProvider) InvokeTool(ctx context.Context, principal dom
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: invalid connector action input", apperrors.ErrInvalidArgument)
 	}
-	if len(needles) > 0 && len(body) > 1<<20 {
+	if len(needles) > 0 && len(body) > connectorActionMaxBytes {
 		return nil, nil, fmt.Errorf("%w: credential connector envelope exceeds 1 MiB", apperrors.ErrInvalidArgument)
 	}
-	req, err := http.NewRequestWithContext(requestContext, http.MethodPost, p.endpoint+"/actions/"+url.PathEscape(tool.Name), bytes.NewReader(body))
-	if err != nil {
-		return nil, nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
+	headers := http.Header{"Content-Type": []string{"application/json"}}
 	if p.runtimeToken != "" {
-		req.Header.Set("Authorization", "Bearer "+p.runtimeToken)
+		headers.Set("Authorization", "Bearer "+p.runtimeToken)
 	}
-	client := *p.httpClient
 	related := p.relatedIDs(tool.Name)
-	if len(needles) > 0 {
-		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	disableRedirects := len(needles) > 0
+	if disableRedirects {
 		masked, ok := redactConnectorCredentialOutput(related, needles).(map[string]any)
 		if !ok {
 			return nil, nil, fmt.Errorf("%w: invalid protected connector metadata", apperrors.ErrInvalidArgument)
 		}
 		related = masked
 	}
-	resp, err := client.Do(req)
+	resp, err := p.transport.Execute(requestContext, connectorport.Request{
+		Method:           http.MethodPost,
+		URL:              p.endpoint + "/actions/" + url.PathEscape(tool.Name),
+		Headers:          headers,
+		Body:             body,
+		DisableRedirects: disableRedirects,
+		MaxResponseBytes: connectorActionMaxBytes,
+	})
 	if err != nil {
 		return nil, related, connectorActionTransportError(requestContext, err, needles)
 	}
@@ -206,25 +214,18 @@ func (p *connectorRuntimeProvider) InvokeTool(ctx context.Context, principal dom
 	return output, related, err
 }
 
-func connectorRuntimeActionOutput(ctx context.Context, resp *http.Response, needles []string) (any, error) {
-	payload, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
-	if err != nil {
-		return nil, connectorActionTransportError(ctx, errors.Join(err, resp.Body.Close()), needles)
-	}
-	if err := resp.Body.Close(); err != nil {
-		return nil, connectorActionTransportError(ctx, fmt.Errorf("close connector action response: %w", err), needles)
-	}
-	if len(payload) > 1<<20 {
+func connectorRuntimeActionOutput(ctx context.Context, resp connectorport.Response, needles []string) (any, error) {
+	if resp.Truncated {
 		return nil, fmt.Errorf("%w: connector action response exceeds 1 MiB", apperrors.ErrInvalidArgument)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if len(needles) > 0 {
 			return nil, fmt.Errorf("%w: credential connector action returned %d", apperrors.ErrInvalidArgument, resp.StatusCode)
 		}
-		return nil, fmt.Errorf("%w: connector action returned %d: %s", apperrors.ErrInvalidArgument, resp.StatusCode, strings.TrimSpace(string(payload)))
+		return nil, fmt.Errorf("%w: connector action returned %d: %s", apperrors.ErrInvalidArgument, resp.StatusCode, strings.TrimSpace(string(resp.Body)))
 	}
 	var actionResponse connectorRuntimeActionResponse
-	if err := json.Unmarshal(payload, &actionResponse); err != nil {
+	if err := json.Unmarshal(resp.Body, &actionResponse); err != nil {
 		return nil, connectorActionTransportError(ctx, fmt.Errorf("%w: invalid connector action response: %v", apperrors.ErrInvalidArgument, err), needles)
 	}
 	if !actionResponse.OK {
@@ -265,6 +266,19 @@ func connectorRuntimeErrorText(value any) string {
 			return fmt.Sprint(typed)
 		}
 		return string(raw)
+	}
+}
+
+func isNilConnectorTransport(transport connectorport.Transport) bool {
+	if transport == nil {
+		return true
+	}
+	rv := reflect.ValueOf(transport)
+	switch rv.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return rv.IsNil()
+	default:
+		return false
 	}
 }
 

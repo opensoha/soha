@@ -139,4 +139,11 @@ spec:
 	if !reflect.DeepEqual(children, snapshot.GitOpsDocuments) {
 		t.Fatal("plain Kustomize override changed frozen child output")
 	}
+
+	var typedNilRenderer *manifestruntime.Renderer
+	s.renderer = typedNilRenderer
+	s.gitOps = typedNilRenderer
+	if _, err := s.freezeGitOpsDocuments(t.Context(), domainapp.App{RepositoryIDs: []string{"repo-1"}}, repo.binding, documents); !errors.Is(err, apperrors.ErrUnsupportedOperation) {
+		t.Fatalf("expected typed-nil GitOps validator to fail closed with ErrUnsupportedOperation, got %v", err)
+	}
 }
