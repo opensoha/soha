@@ -47,6 +47,9 @@ jobs:
       - name: Route architecture guard
         working-directory: web
         run: npm run check:routes
+      - name: Feature map guard
+        working-directory: web
+        run: npm run check:feature-map
       - name: Frontend boundary guard
         working-directory: web
         run: npm run check:frontend-boundaries
