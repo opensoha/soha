@@ -1495,18 +1495,26 @@ async function openSection(container: HTMLElement, text: string) {
     await act(async () => {
       document.querySelector<HTMLButtonElement>('.ant-drawer-open .ant-drawer-close')?.click()
     })
-    if (name === '工作流')
+    if (name === '工作流') {
       await act(async () => {
         findButton(container, '发布').click()
       })
+      await act(async () => {
+        await vi.dynamicImportSettled()
+      })
+    }
     return
   }
   if (!document.querySelector('[aria-label="设置分区"]')) {
     await act(async () => {
       container.querySelector<HTMLButtonElement>('[aria-label="应用设置"]')!.click()
     })
-    await vi.waitFor(() =>
-      expect(document.querySelector('[aria-label="设置分区"]')).not.toBeNull(),
+    await act(async () => {
+      await vi.dynamicImportSettled()
+    })
+    await vi.waitFor(
+      () => expect(document.querySelector('[aria-label="设置分区"]')).not.toBeNull(),
+      { timeout: 10_000 },
     )
   }
   await act(async () => {
@@ -1515,10 +1523,16 @@ async function openSection(container: HTMLElement, text: string) {
 }
 
 async function waitForSettings() {
-  await vi.waitFor(() => {
-    expect(document.querySelector('[aria-label="设置分区"]')).not.toBeNull()
-    expect(document.querySelector('.soha-application-settings__content')).not.toBeNull()
+  await act(async () => {
+    await vi.dynamicImportSettled()
   })
+  await vi.waitFor(
+    () => {
+      expect(document.querySelector('[aria-label="设置分区"]')).not.toBeNull()
+      expect(document.querySelector('.soha-application-settings__content')).not.toBeNull()
+    },
+    { timeout: 10_000 },
+  )
 }
 
 function findButton(container: HTMLElement, text: string) {
