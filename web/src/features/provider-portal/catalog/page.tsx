@@ -350,7 +350,7 @@ export function SohaProviderPortalPage() {
         </section>
       ) : null}
 
-      <PortalOnboardingChecklistCard />
+      {!queryAccessDenied(bootstrapQuery) ? <PortalOnboardingChecklistCard /> : null}
 
       <section className="soha-portal-apps">
         <div
