@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	domainrelease "github.com/opensoha/soha/internal/domain/release"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -64,6 +65,57 @@ func (r *Repository) List(ctx context.Context, filter domainrelease.Filter) ([]d
 		items = append(items, item)
 	}
 	return items, rows.Err()
+}
+
+// ListLatestForApplications returns the newest release for every application
+// target partition across the requested applications in one query.
+func (r *Repository) ListLatestForApplications(ctx context.Context, applicationIDs []string) ([]domainrelease.Record, error) {
+	applicationIDs = uniqueReleaseApplicationIDs(applicationIDs)
+	if len(applicationIDs) == 0 {
+		return []domainrelease.Record{}, nil
+	}
+	rows, err := r.db.WithContext(ctx).Raw(`
+		SELECT id, project_id, cluster_id, namespace, release_name, status, metadata, deployed_at, created_at
+		FROM (
+			SELECT id, project_id, cluster_id, namespace, release_name, status, metadata, deployed_at, created_at,
+			       ROW_NUMBER() OVER (PARTITION BY project_id, cluster_id, namespace, release_name ORDER BY created_at DESC, id DESC) AS rn
+			FROM deploy_records
+			WHERE project_id IN ?
+		) latest
+		WHERE rn = 1
+		ORDER BY project_id, created_at DESC, id DESC
+	`, applicationIDs).Rows()
+	if err != nil {
+		return nil, fmt.Errorf("query latest release records: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	items := make([]domainrelease.Record, 0, len(applicationIDs)*2)
+	for rows.Next() {
+		item, scanErr := scanRecord(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func uniqueReleaseApplicationIDs(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 func (r *Repository) Create(ctx context.Context, record domainrelease.Record) (domainrelease.Record, error) {

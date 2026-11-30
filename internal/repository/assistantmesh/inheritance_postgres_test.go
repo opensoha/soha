@@ -164,7 +164,7 @@ func TestUpgradeHeyaAssetDispositionPermissionWithPostgres(t *testing.T) {
 		VALUES ('admin','admin','["system.audit.view"]'), ('editor','editor','["access.users.manage"]')`); err != nil {
 		t.Fatal(err)
 	}
-	sql := readMigrationFixture(t, "0161_assistant_mesh_disposition_permission.sql")
+	sql := readMigrationFixture(t, "0176_assistant_mesh_disposition_permission.sql")
 	for range 2 {
 		if err := store.Exec(ctx, string(sql)); err != nil {
 			t.Fatal(err)

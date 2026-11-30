@@ -113,7 +113,7 @@ func (fixture profileDefaultsFixture) checkUpgradedProfileDefaults(t *testing.T)
 	if err := fixture.store.Exec(fixture.ctx, `INSERT INTO ai_personal_agent_access (user_id, status, version, requested_at) VALUES ($1, 'pending', 3, now())`, retry); err != nil {
 		t.Fatal(err)
 	}
-	sql := readMigrationFixture(t, "0163_assistant_mesh_profile_defaults.sql")
+	sql := readMigrationFixture(t, "0177_assistant_mesh_profile_defaults.sql")
 	if err := fixture.store.Exec(fixture.ctx, string(sql)); err != nil {
 		t.Fatal(err)
 	}

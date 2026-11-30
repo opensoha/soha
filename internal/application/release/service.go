@@ -116,7 +116,58 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 	if err != nil {
 		return nil, err
 	}
+	return s.authorizeListedRecords(ctx, principal, items), nil
+}
 
+// ListLatestForApplications returns the newest release per target slice for
+// many applications in one repository read, then applies the same per-record
+// authorization used by List.
+func (s *Service) ListLatestForApplications(ctx context.Context, principal domainidentity.Principal, applicationIDs []string) ([]domainrelease.Record, error) {
+	return s.listLatestForApplications(ctx, principal, nil, applicationIDs)
+}
+
+// ListLatestForApplicationsWithScope reuses already-loaded applications for
+// authorization so a batch read does not re-fetch every application row.
+func (s *Service) ListLatestForApplicationsWithScope(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string) ([]domainrelease.Record, error) {
+	return s.listLatestForApplications(ctx, principal, apps, applicationIDs)
+}
+
+func (s *Service) listLatestForApplications(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string) ([]domainrelease.Record, error) {
+	if err := s.authorizePermission(ctx, principal, appaccess.PermDeliveryReleasesView); err != nil {
+		return nil, err
+	}
+	applicationIDs = uniqueStrings(applicationIDs)
+	if len(applicationIDs) == 0 {
+		return []domainrelease.Record{}, nil
+	}
+	items := s.latestReleasesForApplications(ctx, applicationIDs)
+	authorizer := appaccess.SnapshotForRead(ctx, s.authorizer)
+	return s.authorizeListedRecordsWithScope(ctx, principal, items, authorizer, apps), nil
+}
+
+func (s *Service) latestReleasesForApplications(ctx context.Context, applicationIDs []string) []domainrelease.Record {
+	if reader, ok := s.repo.(interface {
+		ListLatestForApplications(context.Context, []string) ([]domainrelease.Record, error)
+	}); ok {
+		items, _ := reader.ListLatestForApplications(ctx, applicationIDs)
+		return items
+	}
+	items := make([]domainrelease.Record, 0, len(applicationIDs))
+	for _, applicationID := range applicationIDs {
+		rows, err := s.repo.List(ctx, domainrelease.Filter{ApplicationID: applicationID, Limit: 20})
+		if err != nil {
+			continue
+		}
+		items = append(items, rows...)
+	}
+	return items
+}
+
+func (s *Service) authorizeListedRecords(ctx context.Context, principal domainidentity.Principal, items []domainrelease.Record) []domainrelease.Record {
+	return s.authorizeListedRecordsWithScope(ctx, principal, items, s.authorizer, nil)
+}
+
+func (s *Service) authorizeListedRecordsWithScope(ctx context.Context, principal domainidentity.Principal, items []domainrelease.Record, authorizer domainaccess.Authorizer, apps map[string]domainapp.App) []domainrelease.Record {
 	type appLookup struct {
 		app domainapp.App
 		err error
@@ -137,7 +188,11 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 		}
 		cachedApp, ok := appCache[item.ApplicationID]
 		if !ok {
-			app, appErr := s.apps.Get(ctx, item.ApplicationID)
+			app, found := apps[item.ApplicationID]
+			appErr := error(nil)
+			if !found {
+				app, appErr = s.apps.Get(ctx, item.ApplicationID)
+			}
 			cachedApp = appLookup{app: app, err: normalizeApplicationError(appErr)}
 			appCache[item.ApplicationID] = cachedApp
 		}
@@ -159,13 +214,13 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 			}
 			continue
 		}
-		if err := s.authorizeWithConnection(ctx, principal, cachedConn.conn, item.Namespace, "Release", item.DeploymentName, cachedApp.app.BusinessLineID, cachedApp.app.Group, item.ApplicationID, domainaccess.ActionList); err != nil {
+		if err := s.authorizeWithConnectionUsing(ctx, authorizer, principal, cachedConn.conn, item.Namespace, "Release", item.DeploymentName, cachedApp.app.BusinessLineID, cachedApp.app.Group, item.ApplicationID, domainaccess.ActionList); err != nil {
 			continue
 		}
 		allowed = append(allowed, item)
 	}
 	s.pruneReleaseRecords(ctx, staleIDs)
-	return allowed, nil
+	return allowed
 }
 
 func (s *Service) Get(ctx context.Context, principal domainidentity.Principal, releaseID string) (domainrelease.Record, error) {
@@ -938,14 +993,18 @@ func (s *Service) authorize(ctx context.Context, principal domainidentity.Princi
 }
 
 func (s *Service) authorizeWithConnection(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, namespace, kind, name, businessLineID, applicationGroup, applicationID string, action domainaccess.Action) error {
-	if s.authorizer == nil {
+	return s.authorizeWithConnectionUsing(ctx, s.authorizer, principal, connection, namespace, kind, name, businessLineID, applicationGroup, applicationID, action)
+}
+
+func (s *Service) authorizeWithConnectionUsing(ctx context.Context, authorizer domainaccess.Authorizer, principal domainidentity.Principal, connection domaincluster.Connection, namespace, kind, name, businessLineID, applicationGroup, applicationID string, action domainaccess.Action) error {
+	if authorizer == nil {
 		return nil
 	}
 	permissionKey := ""
 	if kind == "Release" && (action == domainaccess.ActionView || action == domainaccess.ActionList || action == domainaccess.ActionWatch) {
 		permissionKey = appaccess.PermDeliveryReleasesView
 	}
-	decision, err := s.authorizer.Authorize(ctx, domainaccess.Request{
+	decision, err := authorizer.Authorize(ctx, domainaccess.Request{
 		PermissionKey: permissionKey,
 		Principal:     principal,
 		Action:        action,

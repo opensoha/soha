@@ -129,12 +129,22 @@ export function DeliveryAnalysisPage() {
   const canViewReleases = hasPermission(snapshot, 'delivery.releases.view')
   const canViewHistory = canViewApplications || canViewWorkflows
   const tasksQuery = useQuery(
-    deliveryQueries.executionTasks.list({ enabled: canViewTasks, refetchInterval: 5000 }),
+    deliveryQueries.executionTasks.list({
+      enabled: canViewTasks,
+      refetchInterval: 5000,
+      limit: 100,
+    }),
   )
   const boardQuery = useQuery(
-    deliveryQueries.releaseBoard.list({ enabled: canViewBoard, refetchInterval: 5000 }),
+    deliveryQueries.releaseBoard.list({
+      enabled: canViewBoard,
+      refetchInterval: 5000,
+      limit: 100,
+    }),
   )
-  const bundlesQuery = useQuery(deliveryQueries.releaseBundles.list({ enabled: canViewBundles }))
+  const bundlesQuery = useQuery(
+    deliveryQueries.releaseBundles.list({ enabled: canViewBundles, limit: 50 }),
+  )
 
   const taskData = canViewTasks ? readableQueryData(tasksQuery) : undefined
   const boardData = canViewBoard ? readableQueryData(boardQuery) : undefined

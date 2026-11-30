@@ -55,6 +55,9 @@ func TestGetApplicationRuntimeDetailKeepsUnavailableEnvironment(t *testing.T) {
 	t.Run("forbidden", func(t *testing.T) {
 		verifyUnavailableEnvironment(t, apperrors.ErrAccessDenied)
 	})
+	t.Run("typed 403 business error", func(t *testing.T) {
+		verifyUnavailableEnvironment(t, apperrors.NewBusiness(apperrors.ErrAccessDenied, "forbidden", "source environment access denied", "无权访问源环境"))
+	})
 }
 
 func verifyUnavailableEnvironment(t *testing.T, observationErr error) {

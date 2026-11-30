@@ -231,7 +231,66 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 	if err != nil {
 		return nil, err
 	}
+	return s.authorizeListedRuns(ctx, principal, items), nil
+}
 
+// ListLatestForApplications returns the newest run per binding/target slice for
+// many applications in one repository read, then applies the same per-run
+// authorization used by List.
+func (s *Service) ListLatestForApplications(ctx context.Context, principal domainidentity.Principal, applicationIDs []string) ([]domainworkflow.Run, error) {
+	return s.listLatestForApplications(ctx, principal, nil, nil, applicationIDs)
+}
+
+// ListLatestForApplicationsWithScope reuses already-loaded applications and
+// bindings for authorization so a batch read does not re-fetch them per row.
+func (s *Service) ListLatestForApplicationsWithScope(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, bindings map[string]domaincatalog.ApplicationEnvironment, applicationIDs []string) ([]domainworkflow.Run, error) {
+	return s.listLatestForApplications(ctx, principal, apps, bindings, applicationIDs)
+}
+
+func (s *Service) listLatestForApplications(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, bindings map[string]domaincatalog.ApplicationEnvironment, applicationIDs []string) ([]domainworkflow.Run, error) {
+	if err := s.authorizePermission(ctx, principal, appaccess.PermDeliveryWorkflowsView); err != nil {
+		return nil, err
+	}
+	applicationIDs = uniqueIDs(applicationIDs)
+	if len(applicationIDs) == 0 {
+		return []domainworkflow.Run{}, nil
+	}
+	items := s.latestRunsForApplications(ctx, applicationIDs)
+	authorizer := appaccess.SnapshotForRead(ctx, s.authorizer)
+	return s.authorizeListedRunsWithScope(ctx, principal, items, authorizer, apps, bindings), nil
+}
+
+func (s *Service) latestRunsForApplications(ctx context.Context, applicationIDs []string) []domainworkflow.Run {
+	if reader, ok := s.repo.(interface {
+		ListLatestForApplications(context.Context, []string) ([]domainworkflow.Run, error)
+	}); ok {
+		items, _ := reader.ListLatestForApplications(ctx, applicationIDs)
+		return items
+	}
+	items := make([]domainworkflow.Run, 0, len(applicationIDs))
+	for _, applicationID := range applicationIDs {
+		rows, err := s.repo.List(ctx, applicationID, "", 20)
+		if err != nil {
+			continue
+		}
+		items = append(items, rows...)
+	}
+	return items
+}
+
+func (s *Service) authorizeListedRuns(ctx context.Context, principal domainidentity.Principal, items []domainworkflow.Run) []domainworkflow.Run {
+	return s.authorizeListedRunsWithScope(ctx, principal, items, s.authorizer, nil, nil)
+}
+
+type workflowScopeCache struct {
+	apps     map[string]domainapp.App
+	bindings map[string]domaincatalog.ApplicationEnvironment
+	appErrs  map[string]error
+	bindErrs map[string]error
+}
+
+func (s *Service) authorizeListedRunsWithScope(ctx context.Context, principal domainidentity.Principal, items []domainworkflow.Run, authorizer domainaccess.Authorizer, apps map[string]domainapp.App, bindings map[string]domaincatalog.ApplicationEnvironment) []domainworkflow.Run {
+	cache := workflowScopeCache{apps: apps, bindings: bindings, appErrs: make(map[string]error), bindErrs: make(map[string]error)}
 	allowed := make([]domainworkflow.Run, 0, len(items))
 	staleIDs := make([]string, 0)
 	for _, item := range items {
@@ -239,14 +298,15 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 			staleIDs = append(staleIDs, item.ID)
 			continue
 		}
-		app, err := s.apps.Get(ctx, item.ApplicationID)
+		app, err := s.scopedApplication(ctx, cache, item.ApplicationID)
 		if err != nil {
 			if isApplicationMissing(err) {
 				staleIDs = append(staleIDs, item.ID)
 			}
 			continue
 		}
-		if err := s.authorize(ctx, principal, domainaccess.ActionList, app, item.ApplicationID, configString(item.Metadata, "bindingId"), appaccess.PermDeliveryWorkflowsView); err != nil {
+		bindingID := configString(item.Metadata, "bindingId")
+		if err := s.authorizeWithScope(ctx, authorizer, principal, domainaccess.ActionList, app, item.ApplicationID, bindingID, appaccess.PermDeliveryWorkflowsView, cache); err != nil {
 			continue
 		}
 		allowed = append(allowed, item)
@@ -257,7 +317,37 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 			_ = pruner.DeleteByIDs(ctx, uniqueIDs(staleIDs))
 		}
 	}
-	return allowed, nil
+	return allowed
+}
+
+func (s *Service) scopedApplication(ctx context.Context, cache workflowScopeCache, applicationID string) (domainapp.App, error) {
+	if app, ok := cache.apps[applicationID]; ok {
+		return app, nil
+	}
+	if err, ok := cache.appErrs[applicationID]; ok {
+		return domainapp.App{}, err
+	}
+	app, err := s.apps.Get(ctx, applicationID)
+	cache.appErrs[applicationID] = err
+	return app, err
+}
+
+func (s *Service) scopedBinding(ctx context.Context, cache workflowScopeCache, bindingID string) (domaincatalog.ApplicationEnvironment, error) {
+	bindingID = strings.TrimSpace(bindingID)
+	if binding, ok := cache.bindings[bindingID]; ok {
+		return binding, nil
+	}
+	if err, ok := cache.bindErrs[bindingID]; ok {
+		return domaincatalog.ApplicationEnvironment{}, err
+	}
+	if s.catalog == nil {
+		err := fmt.Errorf("%w: application environment scope unavailable", apperrors.ErrAccessDenied)
+		cache.bindErrs[bindingID] = err
+		return domaincatalog.ApplicationEnvironment{}, err
+	}
+	binding, err := s.catalog.GetApplicationEnvironment(ctx, bindingID)
+	cache.bindErrs[bindingID] = err
+	return binding, err
 }
 
 func (s *Service) Get(ctx context.Context, principal domainidentity.Principal, workflowRunID string) (domainworkflow.Run, error) {
@@ -890,17 +980,47 @@ func (s *Service) authorize(ctx context.Context, principal domainidentity.Princi
 	if s.authorizer == nil {
 		return nil
 	}
+	bindingID = strings.TrimSpace(bindingID)
+	binding, err := s.resolveAuthorizationBinding(ctx, bindingID)
+	if err != nil {
+		return err
+	}
+	return s.authorizeResolved(ctx, s.authorizer, principal, action, app, resourceName, bindingID, binding, permissionKey)
+}
+
+func (s *Service) resolveAuthorizationBinding(ctx context.Context, bindingID string) (domaincatalog.ApplicationEnvironment, error) {
+	if strings.TrimSpace(bindingID) == "" {
+		return domaincatalog.ApplicationEnvironment{}, nil
+	}
+	if s.catalog == nil {
+		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("%w: application environment scope unavailable", apperrors.ErrAccessDenied)
+	}
+	return s.catalog.GetApplicationEnvironment(ctx, strings.TrimSpace(bindingID))
+}
+
+func (s *Service) authorizeWithScope(ctx context.Context, authorizer domainaccess.Authorizer, principal domainidentity.Principal, action domainaccess.Action, app domainapp.App, resourceName, bindingID, permissionKey string, cache workflowScopeCache) error {
+	if authorizer == nil {
+		return nil
+	}
+	bindingID = strings.TrimSpace(bindingID)
+	if bindingID == "" {
+		return s.authorizeResolved(ctx, authorizer, principal, action, app, resourceName, bindingID, domaincatalog.ApplicationEnvironment{}, permissionKey)
+	}
+	binding, err := s.scopedBinding(ctx, cache, bindingID)
+	if err != nil {
+		return err
+	}
+	return s.authorizeResolved(ctx, authorizer, principal, action, app, resourceName, bindingID, binding, permissionKey)
+}
+
+func (s *Service) authorizeResolved(ctx context.Context, authorizer domainaccess.Authorizer, principal domainidentity.Principal, action domainaccess.Action, app domainapp.App, resourceName, bindingID string, binding domaincatalog.ApplicationEnvironment, permissionKey string) error {
+	if authorizer == nil {
+		return nil
+	}
 	businessLineID := app.BusinessLineID
 	applicationGroup := app.Group
 	environmentKey := ""
-	if bindingID = strings.TrimSpace(bindingID); bindingID != "" {
-		if s.catalog == nil {
-			return fmt.Errorf("%w: application environment scope unavailable", apperrors.ErrAccessDenied)
-		}
-		binding, err := s.catalog.GetApplicationEnvironment(ctx, bindingID)
-		if err != nil {
-			return err
-		}
+	if bindingID != "" {
 		if strings.TrimSpace(binding.ApplicationID) != strings.TrimSpace(app.ID) {
 			return fmt.Errorf("%w: application environment does not belong to application", apperrors.ErrAccessDenied)
 		}
@@ -908,7 +1028,7 @@ func (s *Service) authorize(ctx context.Context, principal domainidentity.Princi
 		applicationGroup = firstNonEmpty(binding.ApplicationGroup, applicationGroup)
 		environmentKey = firstNonEmpty(binding.EnvironmentKey, binding.EnvironmentID)
 	}
-	decision, err := s.authorizer.Authorize(ctx, domainaccess.Request{
+	decision, err := authorizer.Authorize(ctx, domainaccess.Request{
 		Principal:     principal,
 		PermissionKey: strings.TrimSpace(permissionKey),
 		Action:        action,

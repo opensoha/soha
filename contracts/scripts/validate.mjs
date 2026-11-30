@@ -238,6 +238,7 @@ const requiredOpenapiFixtureSchemas = [
   "DesktopAuthAttemptCreateRequest",
   "DesktopAuthAttemptEnvelope",
   "DesktopAuthAttemptExchangeRequest",
+  "Application",
   "ApplicationInput",
   "ApplicationWorkflowInput",
   "BuildTemplateInput",

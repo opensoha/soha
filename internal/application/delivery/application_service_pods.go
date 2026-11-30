@@ -49,7 +49,7 @@ func (s *Service) GetApplicationServicePods(ctx context.Context, principal di.Pr
 		}
 	}
 	if len(targets) == 0 {
-		return s.unconfiguredDeliveryServicePods(ctx, binding, service.ID, result), nil
+		return s.unconfiguredDeliveryServicePods(ctx, principal, binding, service.ID, result), nil
 	}
 	reader, ok := s.targets.(deliveryWorkloadPodReader)
 	if !ok {
@@ -84,7 +84,7 @@ func assignedDeliveryPodTarget(target dc.ReleaseTarget, bindingID string, servic
 	return service.Key != "" && strings.TrimSpace(target.WorkloadName) == service.Key
 }
 
-func (s *Service) unconfiguredDeliveryServicePods(ctx context.Context, binding dc.ApplicationEnvironment, serviceID string, result dd.ApplicationServicePods) dd.ApplicationServicePods {
+func (s *Service) unconfiguredDeliveryServicePods(ctx context.Context, principal di.Principal, binding dc.ApplicationEnvironment, serviceID string, result dd.ApplicationServicePods) dd.ApplicationServicePods {
 	store, err := s.referenceActiveStore()
 	if err != nil {
 		return result
@@ -95,12 +95,74 @@ func (s *Service) unconfiguredDeliveryServicePods(ctx context.Context, binding d
 		return result
 	case err != nil:
 		result.Status, result.Reason = "unavailable", "source_unavailable"
-	case reference.ConsumerBindingID == binding.ID && reference.ServiceID == serviceID && reference.ApplicationID == binding.ApplicationID:
-		result.Status, result.Reason = "relation_only", "ownership_unverified"
-	default:
+		return result
+	case reference.ConsumerBindingID != binding.ID || reference.ServiceID != serviceID || reference.ApplicationID != binding.ApplicationID:
 		result.Status, result.Reason = "unavailable", "identity_mismatch"
+		return result
 	}
+	return s.observeReferencedServicePods(ctx, principal, reference, result)
+}
+
+// observeReferencedServicePods reads the referenced source binding under the
+// caller's own authorization and only projects pods whose ownership the source
+// target can verify. Denied source access never yields pod data.
+func (s *Service) observeReferencedServicePods(ctx context.Context, principal di.Principal, reference dd.ServiceReferenceRecord, result dd.ApplicationServicePods) dd.ApplicationServicePods {
+	sourceBindingID := strings.TrimSpace(reference.SourceBindingID)
+	if sourceBindingID == "" {
+		result.Status, result.Reason = "unavailable", "identity_mismatch"
+		return result
+	}
+	source, err := s.catalog.GetApplicationEnvironment(ctx, principal, sourceBindingID)
+	if err != nil {
+		result.Status, result.Reason = "unavailable", deliveryPodObservationReason(err)
+		return result
+	}
+	if source.ID != sourceBindingID || source.ApplicationID != reference.ApplicationID {
+		result.Status, result.Reason = "unavailable", "identity_mismatch"
+		return result
+	}
+	targets := referencedServiceTargets(source, reference)
+	if len(targets) == 0 {
+		result.Status, result.Reason = "unavailable", "identity_mismatch"
+		return result
+	}
+	reader, ok := s.targets.(deliveryWorkloadPodReader)
+	if !ok {
+		result.Status, result.Reason = "unavailable", "provider_unsupported"
+		return result
+	}
+	observeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	observeCtx = s.withDeliveryObservation(observeCtx)
+	items, observed, observationErr := s.observeDeliveryServicePods(observeCtx, principal, source, targets, reader)
+	if err := ctx.Err(); err != nil {
+		result.Status, result.Reason = "unavailable", "source_unavailable"
+		return result
+	}
+	result.Items = items
+	result.Status, result.Reason = deliveryServicePodStatus(observed, len(items), observationErr)
 	return result
+}
+
+func referencedServiceTargets(source dc.ApplicationEnvironment, reference dd.ServiceReferenceRecord) []dc.ReleaseTarget {
+	selected := make(map[string]struct{}, len(reference.SourceTargetIDs))
+	for _, targetID := range reference.SourceTargetIDs {
+		if targetID = strings.TrimSpace(targetID); targetID != "" {
+			selected[targetID] = struct{}{}
+		}
+	}
+	targets := make([]dc.ReleaseTarget, 0, len(source.Targets))
+	for _, target := range source.Targets {
+		if len(selected) > 0 {
+			if _, ok := selected[target.ID]; !ok {
+				continue
+			}
+		} else if target.ResolvedServiceID() != reference.ServiceID {
+			continue
+		}
+		targets = append(targets, target)
+	}
+	return targets
 }
 
 type deliveryPodObservation struct {

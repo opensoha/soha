@@ -3532,6 +3532,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/delivery/release-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Authorized release-board entries with their latest observed delivery records. Filters are optional and remain bounded by the caller's visible application and environment scopes. */
+        get: operations["listDeliveryReleaseBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/delivery/release-bundles": {
         parameters: {
             query?: never;
@@ -23283,6 +23300,10 @@ export interface components {
             };
             buildSources?: components["schemas"]["BuildSource"][];
             environmentCount?: number;
+            /** @description Count of services in this application when the caller has service read permission. */
+            serviceCount?: number;
+            /** @description Deduplicated serviceKind values in this application when the caller has service read permission. */
+            serviceKinds?: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -25325,6 +25346,28 @@ export interface components {
             latestWorkflow?: components["schemas"]["WorkflowRun"];
             latestRelease?: components["schemas"]["ReleaseRecord"];
         };
+        ReleaseBoardEntry: {
+            applicationEnvironmentId: string;
+            applicationId: string;
+            applicationName: string;
+            businessLineId?: string;
+            environmentId: string;
+            environmentName?: string;
+            environmentKey?: string;
+            actionKind?: string;
+            requiresApproval: boolean;
+            workflowTemplateId?: string;
+            workflowTemplateName?: string;
+            buildSourceId?: string;
+            buildSource?: components["schemas"]["BuildSource"];
+            buildPolicy?: components["schemas"]["BuildPolicy"];
+            latestBundle?: components["schemas"]["ReleaseBundle"];
+            latestExecutionTask?: components["schemas"]["ExecutionTask"];
+            targets?: components["schemas"]["ReleaseTarget"][];
+            latestBuild?: components["schemas"]["BuildRecord"];
+            latestWorkflow?: components["schemas"]["WorkflowRun"];
+            latestRelease?: components["schemas"]["ReleaseRecord"];
+        };
         ApplicationDeliveryDetail: {
             application: components["schemas"]["Application"];
             bindings?: components["schemas"]["ApplicationBindingSummary"][];
@@ -26649,6 +26692,9 @@ export interface components {
         };
         ReleaseBundleListEnvelope: {
             data: components["schemas"]["ReleaseBundle"][];
+        };
+        ReleaseBoardListEnvelope: {
+            items: components["schemas"]["ReleaseBoardEntry"][];
         };
         /** @description Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients. */
         ExecutionArtifactListEnvelope: {
@@ -39509,6 +39555,7 @@ export type ExecutionArtifact = components['schemas']['ExecutionArtifact'];
 export type ReleaseBundle = components['schemas']['ReleaseBundle'];
 export type OperationState = components['schemas']['OperationState'];
 export type ApplicationBindingSummary = components['schemas']['ApplicationBindingSummary'];
+export type ReleaseBoardEntry = components['schemas']['ReleaseBoardEntry'];
 export type ApplicationDeliveryDetail = components['schemas']['ApplicationDeliveryDetail'];
 export type ApplicationRuntimeWorkload = components['schemas']['ApplicationRuntimeWorkload'];
 export type ApplicationEnvironmentNavigation = components['schemas']['ApplicationEnvironmentNavigation'];
@@ -39653,6 +39700,7 @@ export type DeliveryPlanEnvelope = components['schemas']['DeliveryPlanEnvelope']
 export type DeliveryPlanConfirmResultEnvelope = components['schemas']['DeliveryPlanConfirmResultEnvelope'];
 export type ReleaseBundleEnvelope = components['schemas']['ReleaseBundleEnvelope'];
 export type ReleaseBundleListEnvelope = components['schemas']['ReleaseBundleListEnvelope'];
+export type ReleaseBoardListEnvelope = components['schemas']['ReleaseBoardListEnvelope'];
 export type ExecutionArtifactListEnvelope = components['schemas']['ExecutionArtifactListEnvelope'];
 export type ExecutionTaskListEnvelope = components['schemas']['ExecutionTaskListEnvelope'];
 export type ExecutionTaskControlInput = components['schemas']['ExecutionTaskControlInput'];
@@ -48876,11 +48924,39 @@ export interface operations {
             400: components["responses"]["Error"];
         };
     };
+    listDeliveryReleaseBoard: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                environmentId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized release-board entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseBoardListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     listReleaseBundles: {
         parameters: {
             query?: {
                 applicationId?: string;
                 applicationEnvironmentId?: string;
+                offset?: number;
+                status?: string;
                 limit?: number;
             };
             header?: never;
@@ -48953,6 +49029,7 @@ export interface operations {
                 releaseBundleId?: string;
                 status?: string;
                 providerKind?: string;
+                offset?: number;
                 limit?: number;
             };
             header?: never;

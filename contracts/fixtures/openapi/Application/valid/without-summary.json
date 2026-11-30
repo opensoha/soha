@@ -1,0 +1,10 @@
+{
+  "id": "app-legacy",
+  "name": "Legacy",
+  "key": "legacy",
+  "group": "Commerce",
+  "language": "go",
+  "enabled": true,
+  "createdAt": "2026-11-29T00:00:00Z",
+  "updatedAt": "2026-11-29T01:00:00Z"
+}

@@ -90,7 +90,55 @@ func TestDeliveryApplicationServicePodsScopeBeforeReference(t *testing.T) {
 		}
 	}
 	got, err := s.GetApplicationServicePods(t.Context(), di.Principal{}, "app", "local", "svc")
-	if err != nil || got.Status != "relation_only" || len(got.Items) != 0 || len(reader.sources) != 0 {
-		t.Fatalf("shared reference started a provider read: %+v, %v, sources=%v", got, err, reader.sources)
+	if err != nil || got.Status != "unavailable" || got.Reason != "identity_mismatch" || len(got.Items) != 0 || len(reader.sources) != 0 {
+		t.Fatalf("mismatched source reference did not degrade safely: %+v, %v, sources=%v", got, err, reader.sources)
+	}
+}
+
+type applicationPodsActiveReferenceStub struct {
+	stubRepository
+	ServiceReferenceActiveRepository
+	reference dd.ServiceReferenceRecord
+	err       error
+}
+
+func (s applicationPodsActiveReferenceStub) GetServiceReference(context.Context, string, string) (dd.ServiceReferenceRecord, error) {
+	return s.reference, s.err
+}
+
+func TestDeliveryApplicationServicePodsObservesAuthorizedReferenceTargets(t *testing.T) {
+	reader := &applicationPodTargetsStub{}
+	apps := stubApplicationReader{app: da.App{ID: "app"}, services: []da.Service{{ID: "svc", ApplicationID: "app", Key: "api"}}}
+	catalog := stubCatalogReader{bindings: []dc.ApplicationEnvironment{
+		{ID: "local", ApplicationID: "app"},
+		{ID: "origin", ApplicationID: "app", Targets: []dc.ReleaseTarget{{
+			ID: "target-1", ServiceID: "svc", ApplicationEnvironmentID: "origin", Enabled: true,
+			ClusterID: "cluster", Namespace: "team", WorkloadKind: "Deployment", WorkloadName: "api",
+		}}},
+	}}
+	reference := dd.ServiceReferenceRecord{
+		ApplicationID: "app", ConsumerBindingID: "local", ServiceID: "svc", SourceBindingID: "origin", SourceTargetIDs: []string{"target-1"},
+	}
+	s := &Service{applications: apps, catalog: catalog, targets: reader, repository: applicationPodsActiveReferenceStub{reference: reference}}
+	got, err := s.GetApplicationServicePods(t.Context(), di.Principal{}, "app", "local", "svc")
+	if err != nil || got.Status != "available" || len(got.Items) != 1 || got.Items[0].TargetID != "target-1" || got.Items[0].Pod.UID != "current-pod" {
+		t.Fatalf("authorized reference projection = %+v, %v", got, err)
+	}
+}
+
+func TestDeliveryApplicationServicePodsDeniedSourceNeverLeaksPods(t *testing.T) {
+	reader := &applicationPodTargetsStub{}
+	apps := stubApplicationReader{app: da.App{ID: "app"}, services: []da.Service{{ID: "svc", ApplicationID: "app", Key: "api"}}}
+	catalog := stubCatalogReader{
+		bindings:          []dc.ApplicationEnvironment{{ID: "local", ApplicationID: "app"}},
+		getErrByBindingID: map[string]error{"origin": apperrors.ErrAccessDenied},
+	}
+	reference := dd.ServiceReferenceRecord{
+		ApplicationID: "app", ConsumerBindingID: "local", ServiceID: "svc", SourceBindingID: "origin", SourceTargetIDs: []string{"target-1"},
+	}
+	s := &Service{applications: apps, catalog: catalog, targets: reader, repository: applicationPodsActiveReferenceStub{reference: reference}}
+	got, err := s.GetApplicationServicePods(t.Context(), di.Principal{}, "app", "local", "svc")
+	if err != nil || got.Status != "unavailable" || got.Reason != "forbidden" || len(got.Items) != 0 || len(reader.sources) != 0 {
+		t.Fatalf("denied source reference leaked pods: %+v, %v, sources=%v", got, err, reader.sources)
 	}
 }

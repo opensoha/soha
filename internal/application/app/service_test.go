@@ -17,6 +17,9 @@ import (
 type captureAppRepository struct {
 	items                    map[string]domainapp.App
 	serviceIdentityReadAppID string
+	serviceSummaries         map[string]domainapp.ServiceSummary
+	summaryCalls             int
+	summaryApplicationIDs    []string
 }
 
 func (r *captureAppRepository) List(context.Context, domainapp.Filter) ([]domainapp.App, error) {
@@ -32,6 +35,12 @@ func (r *captureAppRepository) Get(_ context.Context, id string) (domainapp.App,
 		return domainapp.App{}, nil
 	}
 	return r.items[id], nil
+}
+
+func (r *captureAppRepository) SummarizeServicesByApplicationIDs(_ context.Context, applicationIDs []string) (map[string]domainapp.ServiceSummary, error) {
+	r.summaryCalls++
+	r.summaryApplicationIDs = append([]string(nil), applicationIDs...)
+	return r.serviceSummaries, nil
 }
 
 func (r *captureAppRepository) Create(_ context.Context, input domainapp.UpsertInput) (domainapp.App, error) {

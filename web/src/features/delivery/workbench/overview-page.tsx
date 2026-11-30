@@ -7,7 +7,7 @@ import {
   DeploymentUnitOutlined,
   RocketOutlined,
 } from '@ant-design/icons'
-import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { Button, Card } from 'antd'
 import { ManagementState } from '@/components/management-list'
 import { OverviewHeroCard } from '@/components/overview-visuals'
@@ -235,12 +235,6 @@ export function DeliveryOverviewPage() {
 
   const applications = useQuery(deliveryQueries.applications.list(canViewApplications))
   const visibleApps = canViewApplications ? (readableQueryData(applications) ?? []) : []
-  const services = useQueries({
-    queries:
-      canViewServices && !applications.isError
-        ? visibleApps.map((app) => deliveryQueries.applications.services(app.id))
-        : [],
-  })
   const environments = useQuery(
     deliveryQueries.environments.list(canViewEnvironments && !canViewBoard),
   )
@@ -320,14 +314,14 @@ export function DeliveryOverviewPage() {
     metrics.push({ label: '应用', value: applications.isSuccess ? visibleApps.length : undefined })
     metricQueries.push(applications)
     if (canViewServices) {
+      const serviceCounts = visibleApps.map((app) => app.serviceCount)
       metrics.push({
         label: '服务',
         value:
-          applications.isSuccess && services.every((query) => query.isSuccess)
-            ? services.reduce((count, query) => count + (readableQueryData(query)?.length ?? 0), 0)
+          applications.isSuccess && serviceCounts.every((count) => typeof count === 'number')
+            ? serviceCounts.reduce((total, count) => total + (count ?? 0), 0)
             : undefined,
       })
-      metricQueries.push(...services)
     }
   }
   if (canViewBoard) {

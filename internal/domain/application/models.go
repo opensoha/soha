@@ -156,8 +156,15 @@ type App struct {
 	Metadata            map[string]any `json:"metadata,omitempty"`
 	BuildSources        []BuildSource  `json:"buildSources,omitempty"`
 	EnvironmentCount    int            `json:"environmentCount,omitempty"`
+	ServiceCount        *int           `json:"serviceCount,omitempty"`
+	ServiceKinds        []string       `json:"serviceKinds,omitempty"`
 	CreatedAt           time.Time      `json:"createdAt"`
 	UpdatedAt           time.Time      `json:"updatedAt"`
+}
+
+type ServiceSummary struct {
+	Count int
+	Kinds []string
 }
 
 type UpsertInput struct {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	domainbuild "github.com/opensoha/soha/internal/domain/build"
@@ -59,6 +60,60 @@ func (r *Repository) List(ctx context.Context, filter domainbuild.Filter) ([]dom
 		items = append(items, item)
 	}
 	return items, rows.Err()
+}
+
+// ListLatestForApplications returns the newest build per application
+// environment plus the newest application-level build for each requested
+// application in one query.
+func (r *Repository) ListLatestForApplications(ctx context.Context, applicationIDs []string) ([]domainbuild.Record, error) {
+	applicationIDs = uniqueBuildApplicationIDs(applicationIDs)
+	if len(applicationIDs) == 0 {
+		return []domainbuild.Record{}, nil
+	}
+	query := `
+		SELECT id, project_id, source_system, status, metadata, started_at, finished_at, created_at
+		FROM (
+			SELECT id, project_id, source_system, status, metadata, started_at, finished_at, created_at,
+			       ROW_NUMBER() OVER (PARTITION BY project_id, COALESCE(NULLIF(BTRIM(metadata->>'applicationEnvironmentId'), ''), '__app__') ORDER BY created_at DESC, id DESC) AS rn_binding,
+			       ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY created_at DESC, id DESC) AS rn_app
+			FROM build_records
+			WHERE project_id IN ?
+		) latest
+		WHERE rn_binding = 1 OR rn_app = 1
+		ORDER BY project_id, created_at DESC, id DESC
+	`
+	rows, err := r.db.WithContext(ctx).Raw(query, applicationIDs).Rows()
+	if err != nil {
+		return nil, fmt.Errorf("query latest build records: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	items := make([]domainbuild.Record, 0, len(applicationIDs)*2)
+	for rows.Next() {
+		item, scanErr := scanRecord(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func uniqueBuildApplicationIDs(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 func (r *Repository) Create(ctx context.Context, input domainbuild.TriggerInput, metadata map[string]any) (domainbuild.Record, error) {

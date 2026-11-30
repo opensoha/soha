@@ -6071,6 +6071,19 @@
           "repositoryProvider": {
             "type": "string"
           },
+          "serviceCount": {
+            "description": "Count of services in this application when the caller has service read permission.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "serviceKinds": {
+            "description": "Deduplicated serviceKind values in this application when the caller has service read permission.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -72935,6 +72948,97 @@
         ],
         "type": "object"
       },
+      "ReleaseBoardEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "actionKind": {
+            "type": "string"
+          },
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "applicationName": {
+            "type": "string"
+          },
+          "buildPolicy": {
+            "$ref": "#/components/schemas/BuildPolicy"
+          },
+          "buildSource": {
+            "$ref": "#/components/schemas/BuildSource"
+          },
+          "buildSourceId": {
+            "type": "string"
+          },
+          "businessLineId": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "environmentKey": {
+            "type": "string"
+          },
+          "environmentName": {
+            "type": "string"
+          },
+          "latestBuild": {
+            "$ref": "#/components/schemas/BuildRecord"
+          },
+          "latestBundle": {
+            "$ref": "#/components/schemas/ReleaseBundle"
+          },
+          "latestExecutionTask": {
+            "$ref": "#/components/schemas/ExecutionTask"
+          },
+          "latestRelease": {
+            "$ref": "#/components/schemas/ReleaseRecord"
+          },
+          "latestWorkflow": {
+            "$ref": "#/components/schemas/WorkflowRun"
+          },
+          "requiresApproval": {
+            "type": "boolean"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseTarget"
+            },
+            "type": "array"
+          },
+          "workflowTemplateId": {
+            "type": "string"
+          },
+          "workflowTemplateName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationEnvironmentId",
+          "applicationId",
+          "applicationName",
+          "environmentId",
+          "requiresApproval"
+        ],
+        "type": "object"
+      },
+      "ReleaseBoardListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseBoardEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ReleaseBundle": {
         "additionalProperties": false,
         "properties": {
@@ -120300,6 +120404,15 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -122216,6 +122329,60 @@
         ]
       }
     },
+    "/delivery/release-board": {
+      "get": {
+        "description": "Authorized release-board entries with their latest observed delivery records. Filters are optional and remain bounded by the caller's visible application and environment scopes.",
+        "operationId": "listDeliveryReleaseBoard",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseBoardListEnvelope"
+                }
+              }
+            },
+            "description": "Authorized release-board entries."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ]
+      }
+    },
     "/delivery/release-bundles": {
       "get": {
         "operationId": "listReleaseBundles",
@@ -122231,6 +122398,23 @@
           {
             "in": "query",
             "name": "applicationEnvironmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
             "required": false,
             "schema": {
               "type": "string"

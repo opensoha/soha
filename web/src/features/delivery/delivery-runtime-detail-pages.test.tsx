@@ -1084,8 +1084,23 @@ describe('delivery runtime detail pages', () => {
   })
   it('uses real metric values and series in the compact monitor preview', async () => {
     testState.configuredMetrics = true
-    const container = await renderPods()
-    expect(container.querySelector('.soha-pod-card-metrics')?.textContent).toContain('120 mCPU')
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private readonly callback: IntersectionObserverCallback) {}
+        observe(target: Element) {
+          this.callback(
+            [{ target, isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          )
+        }
+        disconnect() {}
+      },
+    )
+    const container = await renderPods().finally(() => vi.unstubAllGlobals())
+    await vi.waitFor(() =>
+      expect(container.querySelector('.soha-pod-card-metrics')?.textContent).toContain('120 mCPU'),
+    )
     expect(container.querySelector('.soha-pod-card-metrics')?.textContent).toContain('1.0 MB')
     expect(container.querySelectorAll('[data-testid="pod-trend"]')).toHaveLength(2)
     expect(container.querySelector('[data-testid="pod-trend"]')?.textContent).toBe('0.1,0.12')

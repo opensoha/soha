@@ -179,11 +179,9 @@ describe('DeliveryOverviewPage', () => {
       }
       const data: Record<string, unknown[]> = {
         '/applications': [
-          { id: 'app-1', name: 'Payments' },
-          { id: 'app-2', name: 'Storefront' },
+          { id: 'app-1', name: 'Payments', serviceCount: 2 },
+          { id: 'app-2', name: 'Storefront', serviceCount: 1 },
         ],
-        '/applications/app-1/services': [{ id: 'api' }, { id: 'worker' }],
-        '/applications/app-2/services': [{ id: 'web' }],
         '/delivery/release-board': [
           {
             applicationEnvironmentId: 'blocked',
@@ -221,7 +219,39 @@ describe('DeliveryOverviewPage', () => {
         `${pod.querySelector('.soha-overview-spatial-pod__label')?.textContent ?? ''}${pod.querySelector('.soha-overview-spatial-pod__value')?.textContent ?? ''}`,
     )
     expect(podTexts.join('')).toBe('应用2服务3发布目标涉及集群2')
+    expect(
+      apiGetMock.mock.calls.some(([requestPath]) =>
+        /^\/applications\/[^/]+\/services$/.test(requestPath),
+      ),
+    ).toBe(false)
     expect(container.querySelector('[role="combobox"]')).toBeNull()
+  })
+
+  it('summarizes service counts for 100 applications without per-application service reads', async () => {
+    const applications = Array.from({ length: 100 }, (_, index) => ({
+      id: `app-${index}`,
+      name: `Application ${index}`,
+      serviceCount: index % 3,
+    }))
+    apiGetMock.mockImplementation((path: string) => {
+      if (path === '/applications') return Promise.resolve({ data: applications })
+      if (path.startsWith('/delivery/execution-history?'))
+        return Promise.resolve({ data: { items: [] } })
+      return Promise.resolve({ data: [] })
+    })
+
+    const container = await renderOverview()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+
+    expect(container.textContent).toContain('应用100')
+    expect(container.textContent).toContain('服务99')
+    expect(
+      apiGetMock.mock.calls.some(([requestPath]) =>
+        /^\/applications\/[^/]+\/services$/.test(requestPath),
+      ),
+    ).toBe(false)
   })
 
   it('keeps restricted collections out of requests and navigation', async () => {

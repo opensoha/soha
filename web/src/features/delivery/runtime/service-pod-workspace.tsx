@@ -81,14 +81,16 @@ function useText() {
   return (zh: string, en: string) => localeText(localeCode, zh, en)
 }
 
-function usePodMetricPreviews(candidates: PodRow[]) {
+function usePodMetricPreviews(candidates: PodRow[], observationScope: string) {
   const listRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState<{ scope: string; keys: Set<string> }>()
-  const scope = JSON.stringify(candidates.map(rowKey))
+  const scope = JSON.stringify([observationScope, candidates.map(rowKey)])
   const observe = typeof IntersectionObserver !== 'undefined'
   useEffect(() => {
     if (!observe || !listRef.current) return
+    let observing = true
     const observer = new IntersectionObserver((entries) => {
+      if (!observing) return
       setVisible((previous) => {
         const keys = new Set(previous?.scope === scope ? previous.keys : undefined)
         for (const entry of entries) {
@@ -102,13 +104,13 @@ function usePodMetricPreviews(candidates: PodRow[]) {
     })
     for (const target of listRef.current.querySelectorAll('[data-pod-metric-key]'))
       observer.observe(target)
-    return () => observer.disconnect()
+    return () => {
+      observing = false
+      observer.disconnect()
+    }
   }, [observe, scope])
   const active = candidates
-    .filter(
-      (row) =>
-        row.pod.uid && (!observe || (visible?.scope === scope && visible.keys.has(rowKey(row)))),
-    )
+    .filter((row) => row.pod.uid && visible?.scope === scope && visible.keys.has(rowKey(row)))
     .slice(0, maxPodMetricPreviews)
   const queries = useQueries({
     queries: active.map(({ pod, workload }) => {
@@ -121,7 +123,11 @@ function usePodMetricPreviews(candidates: PodRow[]) {
       return {
         ...options,
         // Preview observers own transport cancellation independently of full metric views.
-        queryKey: podKeys.deliveryPreview(options.queryKey),
+        queryKey: deliveryKeys.workloads.podMetricPreview(
+          podKeys.deliveryPreview(options.queryKey),
+          observationScope,
+        ),
+        placeholderData: undefined,
         queryFn: ({ signal }: { signal: AbortSignal }) =>
           runPodMetricPreview(signal, () =>
             deliveryApi.workloads.podMetricsPreview(
@@ -132,7 +138,9 @@ function usePodMetricPreviews(candidates: PodRow[]) {
               signal,
             ),
           ),
-        refetchInterval: 30_000,
+        retry: false,
+        refetchInterval: ({ state }: { state: { status: string } }) =>
+          state.status === 'success' ? 30_000 : false,
         refetchIntervalInBackground: false,
       }
     }),
@@ -345,7 +353,7 @@ export function ServiceRuntimeActions({
     localeCode,
     scaleTarget?.clusterId,
   )
-  const permissions = usePermissionSnapshot().data?.data
+  const permissions = readableQueryData(usePermissionSnapshot())?.data
   const canReadRuntime = hasPermission(permissions, 'delivery.applications.view')
   const canRestart = hasPermission(permissions, 'delivery.application.update')
   const client = useQueryClient()
@@ -748,9 +756,15 @@ export function ServicePodWorkspace({
     return snapshot ? [snapshot] : []
   })
   const projectionData =
-    projection && !projection.isError ? readableQueryData(projection) : undefined
+    projection?.isEnabled && projection.isSuccess && !projection.isPlaceholderData
+      ? projection.data
+      : undefined
+  const projectedPods =
+    projectionData?.status === 'available' || projectionData?.status === 'partial'
+      ? projectionData.items
+      : []
   const rows = projection
-    ? (projectionData?.items ?? []).map(({ pod, ...workload }) => ({ pod, workload }))
+    ? projectedPods.map(({ pod, ...workload }) => ({ pod, workload }))
     : [
         ...new Map(
           snapshots
@@ -771,6 +785,16 @@ export function ServicePodWorkspace({
     view === 'pods' && canReadRuntime && canView && (!projection || projection.isEnabled)
       ? filtered.filter((row) => row.pod.uid)
       : [],
+    podScope ??
+      JSON.stringify([
+        applicationId,
+        workloads.map(({ applicationEnvironmentId, clusterId, namespace, workloadName }) => [
+          applicationEnvironmentId,
+          clusterId,
+          namespace,
+          workloadName,
+        ]),
+      ]),
   )
   const readyCount = rows.filter(({ pod }) => {
     const [ready, total] = (pod.readyContainers || '').split('/').map(Number)
@@ -918,7 +942,13 @@ export function ServicePodWorkspace({
       <ManagementState
         compact
         bordered={false}
-        kind={projectionStatus === 'unavailable' ? 'error' : 'not-configured'}
+        kind={
+          projectionStatus === 'unavailable'
+            ? projectionData?.reason === 'forbidden'
+              ? 'no-permission'
+              : 'error'
+            : 'not-configured'
+        }
         description={observationReason[projectionData?.reason || '']}
         title={
           {
@@ -936,7 +966,8 @@ export function ServicePodWorkspace({
         }
         actions={
           <Space wrap>
-            {projectionStatus === 'unavailable' || projectionStatus === 'partial' ? (
+            {projectionStatus === 'partial' ||
+            (projectionStatus === 'unavailable' && projectionData?.reason !== 'forbidden') ? (
               <Button onClick={retry}>{text('重试', 'Retry')}</Button>
             ) : null}
             {onOpenRelations ? (
@@ -1141,7 +1172,7 @@ export function ServicePodWorkspace({
             aria-label={text('Pod 筛选', 'Pod filters')}
           >
             <div className="soha-pod-list-filter__summary">
-              {deploymentPodsOnly ? <Text type="secondary">Deployment</Text> : null}
+              {!projection && deploymentPodsOnly ? <Text type="secondary">Deployment</Text> : null}
               {podCount !== undefined || (!projection && rows.length > 0) ? (
                 <Text type="secondary">
                   {podCount === undefined ? text('已读取 ', 'Loaded ') : ''}

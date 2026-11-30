@@ -41,7 +41,7 @@ type DeliveryApplicationPodsService interface {
 }
 
 type DeliveryReleaseService interface {
-	ListReleaseBoard(context.Context, domainidentity.Principal) ([]domaindelivery.ReleaseBoardEntry, error)
+	ListReleaseBoard(context.Context, domainidentity.Principal, domaindelivery.ReleaseBoardFilter) ([]domaindelivery.ReleaseBoardEntry, error)
 	ListReleaseBundles(context.Context, domainidentity.Principal, domaindelivery.ReleaseBundleFilter) ([]domaindelivery.ReleaseBundle, error)
 	GetReleaseBundle(context.Context, domainidentity.Principal, string) (domaindelivery.ReleaseBundle, error)
 }
@@ -302,13 +302,34 @@ func (h *DeliveryHandler) TriggerApplicationDeliveryAction(c *gin.Context) {
 }
 
 func (h *DeliveryHandler) ListReleaseBoard(c *gin.Context) {
+	limit, ok := parseNonNegativeDeliveryQuery(c, "limit", 0)
+	if !ok {
+		return
+	}
 	principal := apiMiddleware.PrincipalFromContext(c)
-	items, err := h.releases.ListReleaseBoard(c.Request.Context(), principal)
+	items, err := h.releases.ListReleaseBoard(c.Request.Context(), principal, domaindelivery.ReleaseBoardFilter{
+		ApplicationID: c.Query("applicationId"),
+		EnvironmentID: c.Query("environmentId"),
+		Limit:         limit,
+	})
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	apiresponse.Items(c, http.StatusOK, items)
+}
+
+func parseNonNegativeDeliveryQuery(c *gin.Context, name string, fallback int) (int, bool) {
+	raw := strings.TrimSpace(c.Query(name))
+	if raw == "" {
+		return fallback, true
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 0 {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", name+" must be a non-negative integer")
+		return 0, false
+	}
+	return value, true
 }
 
 func (h *DeliveryHandler) ListTargetCandidates(c *gin.Context) {
@@ -401,11 +422,21 @@ func (h *DeliveryHandler) importHelmReleases(c *gin.Context, mapped bool) {
 }
 
 func (h *DeliveryHandler) ListReleaseBundles(c *gin.Context) {
+	limit, ok := parseNonNegativeDeliveryQuery(c, "limit", 50)
+	if !ok {
+		return
+	}
+	offset, ok := parseNonNegativeDeliveryQuery(c, "offset", 0)
+	if !ok {
+		return
+	}
 	principal := apiMiddleware.PrincipalFromContext(c)
 	items, err := h.releases.ListReleaseBundles(c.Request.Context(), principal, domaindelivery.ReleaseBundleFilter{
 		ApplicationID:            c.Query("applicationId"),
 		ApplicationEnvironmentID: c.Query("applicationEnvironmentId"),
-		Limit:                    parseLimit(c.Query("limit"), 50),
+		Status:                   c.Query("status"),
+		Limit:                    limit,
+		Offset:                   offset,
 	})
 	if err != nil {
 		writeError(c, err)
@@ -425,6 +456,14 @@ func (h *DeliveryHandler) GetReleaseBundle(c *gin.Context) {
 }
 
 func (h *DeliveryHandler) ListExecutionTasks(c *gin.Context) {
+	limit, ok := parseNonNegativeDeliveryQuery(c, "limit", 50)
+	if !ok {
+		return
+	}
+	offset, ok := parseNonNegativeDeliveryQuery(c, "offset", 0)
+	if !ok {
+		return
+	}
 	principal := apiMiddleware.PrincipalFromContext(c)
 	items, err := h.executions.ListExecutionTasks(c.Request.Context(), principal, domaindelivery.ExecutionTaskFilter{
 		ApplicationID:            c.Query("applicationId"),
@@ -432,7 +471,8 @@ func (h *DeliveryHandler) ListExecutionTasks(c *gin.Context) {
 		ReleaseBundleID:          c.Query("releaseBundleId"),
 		Status:                   c.Query("status"),
 		ProviderKind:             c.Query("providerKind"),
-		Limit:                    parseLimit(c.Query("limit"), 50),
+		Limit:                    limit,
+		Offset:                   offset,
 	})
 	if err != nil {
 		writeError(c, err)

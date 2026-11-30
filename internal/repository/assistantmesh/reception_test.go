@@ -523,13 +523,13 @@ func receptionPostgres(t *testing.T) *dbstore.Store {
 	migrateFixtures(t, store,
 		"0001_init.sql",
 		"0113_heya_access.sql",
-		"0154_assistant_mesh_assets.sql",
-		"0155_assistant_mesh_reception.sql",
-		"0157_assistant_mesh_delegations.sql",
-		"0158_assistant_mesh_feishu.sql",
-		"0159_assistant_mesh_inquiry_retention.sql",
-		"0160_assistant_mesh_inheritance_delete_guard.sql",
-		"0163_assistant_mesh_profile_defaults.sql",
+		"0169_assistant_mesh_assets.sql",
+		"0170_assistant_mesh_reception.sql",
+		"0172_assistant_mesh_delegations.sql",
+		"0173_assistant_mesh_feishu.sql",
+		"0174_assistant_mesh_inquiry_retention.sql",
+		"0175_assistant_mesh_inheritance_delete_guard.sql",
+		"0177_assistant_mesh_profile_defaults.sql",
 	)
 	return store
 }

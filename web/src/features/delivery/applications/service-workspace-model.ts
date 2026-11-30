@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import type { ApplicationEnvironmentRuntimeSummary } from '@opensoha/contracts/gen/ts/sohaapi'
 import { deliveryQueries } from '../queries'
@@ -27,6 +28,14 @@ export const OBSERVATION_LABELS: Record<
   identity_mismatch: '资源身份已变化',
   unconfigured: '当前环境未配置',
   unavailable: '运行状态读取失败',
+}
+
+function observationErrorStatus(error: Error | null) {
+  if (isApiError(error)) {
+    if (error.code === 'cluster_unavailable') return 'cluster_unready'
+    if (error.status === 408 || error.status === 504) return 'timeout'
+  }
+  return 'unavailable'
 }
 
 export function useApplicationEntryData(applicationId: string, searchParams: URLSearchParams) {
@@ -66,14 +75,16 @@ export function useApplicationEntryData(applicationId: string, searchParams: URL
     ? environments.find((item) => item.applicationEnvironmentId === requestedEnvironmentId)
     : environments[0]
   const activeEnvironmentId = activeNavigation?.applicationEnvironmentId ?? ''
-  const runtimeQuery = useQuery(
-    deliveryQueries.applications.environmentRuntimeSummary(
+  const runtimeQuery = useQuery({
+    ...deliveryQueries.applications.environmentRuntimeSummary(
       applicationId ?? '',
       activeEnvironmentId,
       Boolean(application),
     ),
-  )
-  const runtimeData = readableQueryData(runtimeQuery)
+    placeholderData: undefined,
+  })
+  const runtimeData =
+    runtimeQuery.isError || runtimeQuery.isPlaceholderData ? undefined : runtimeQuery.data
   const runtimeSummary =
     runtimeData?.environment.applicationEnvironmentId === activeEnvironmentId
       ? runtimeData
@@ -81,12 +92,16 @@ export function useApplicationEntryData(applicationId: string, searchParams: URL
   const observationStatus = queryAccessDenied(runtimeQuery)
     ? 'forbidden'
     : (runtimeSummary?.observationStatus ??
-      (runtimeQuery.isError || runtimeData ? 'unavailable' : undefined))
+      (runtimeQuery.isError || runtimeData
+        ? observationErrorStatus(runtimeQuery.error)
+        : environmentData?.length === 0 && !requestedEnvironmentId
+          ? 'unconfigured'
+          : undefined))
   const activeEnvironment =
     observationStatus === 'available' || observationStatus === 'partial'
       ? runtimeSummary?.environment
       : undefined
-  const runtimePending = Boolean(activeEnvironmentId && runtimeQuery.isPending)
+  const runtimePending = runtimeQuery.isEnabled && runtimeQuery.isPending
   const invalidEnvironment = Boolean(requestedEnvironmentId && environmentData && !activeNavigation)
   const servicesQuery = useQuery(
     deliveryQueries.applications.serviceDirectory(applicationId, canReadServices),
@@ -106,14 +121,15 @@ export function useApplicationEntryData(applicationId: string, searchParams: URL
   const verifiedService = Boolean(focusedService && !requestedWorkload)
   const projectPods =
     verifiedService && (serviceTab === 'pods' || (serviceTab === 'metrics' && !metricRoot))
-  const servicePodsQuery = useQuery(
-    deliveryQueries.workloads.servicePods(
+  const servicePodsQuery = useQuery({
+    ...deliveryQueries.workloads.servicePods(
       applicationId ?? '',
       activeEnvironmentId,
-      focusedService?.id ?? '',
-      Boolean(application) && projectPods && canReadPodSummary,
+      canReadPodSummary && observationStatus !== 'forbidden' ? (focusedService?.id ?? '') : '',
+      Boolean(application) && projectPods && canReadPodSummary && observationStatus !== 'forbidden',
     ),
-  )
+    placeholderData: undefined,
+  })
   return {
     permissionSnapshotQuery,
     canReadApplication,
@@ -222,12 +238,13 @@ export function useApplicationServiceWorkspace(applicationId: string) {
           (focusedService &&
             (item.serviceId === focusedService.id || item.serviceKey === focusedService.key))),
     )
-  const activeBindingQuery = useQuery(
-    deliveryQueries.environments.detail(activeEnvironmentId, importedSourceVisible),
-  )
-  const activeRuntimeBinding = importedSourceVisible
-    ? readableQueryData(activeBindingQuery)?.binding
-    : undefined
+  const activeBindingQuery = useQuery({
+    ...deliveryQueries.environments.detail(activeEnvironmentId, importedSourceVisible),
+    placeholderData: undefined,
+  })
+  const binding = activeBindingQuery.isSuccess ? activeBindingQuery.data.binding : undefined
+  const activeRuntimeBinding =
+    importedSourceVisible && binding?.id === activeEnvironmentId ? binding : undefined
   const activeRuntimeClusterId =
     activeNavigation?.clusterId ||
     runtimeWorkloads[0]?.clusterId ||
@@ -391,4 +408,14 @@ export function useApplicationServiceWorkspace(applicationId: string) {
     selectedWorkloads,
     activeRuntimeBinding,
   }
+}
+
+export function refreshWorkspaceRuntime(
+  workspace: ReturnType<typeof useApplicationServiceWorkspace>,
+  refreshEnvironmentReferences?: () => void,
+) {
+  if (workspace.runtimeQuery.isEnabled) void workspace.runtimeQuery.refetch()
+  refreshEnvironmentReferences?.()
+  if (workspace.servicePodsQuery.isEnabled) void workspace.servicePodsQuery.refetch()
+  if (workspace.activeBindingQuery.isEnabled) void workspace.activeBindingQuery.refetch()
 }
