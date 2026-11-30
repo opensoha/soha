@@ -6849,6 +6849,39 @@ paths:
                 $ref: "#/components/schemas/DeliveryPlanConfirmResultEnvelope"
         "400":
           $ref: "#/components/responses/Error"
+  /delivery/release-board:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryReleaseBoard
+      description: Authorized release-board entries with their latest observed delivery records. Filters are optional and remain bounded by the caller's visible application and environment scopes.
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: environmentId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Authorized release-board entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseBoardListEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
   /delivery/release-bundles:
     get:
       tags: [ Delivery ]
@@ -6860,6 +6893,17 @@ paths:
           schema:
             type: string
         - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+        - name: status
           in: query
           required: false
           schema:
@@ -6935,6 +6979,12 @@ paths:
           required: false
           schema:
             type: string
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
         - name: limit
           in: query
           required: false
@@ -44866,6 +44916,16 @@ components:
             $ref: "#/components/schemas/BuildSource"
         environmentCount:
           type: integer
+        serviceCount:
+          type: integer
+          minimum: 0
+          description: Count of services in this application when the caller has service read permission.
+        serviceKinds:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+          description: Deduplicated serviceKind values in this application when the caller has service read permission.
         createdAt:
           type: string
           format: date-time
@@ -48159,6 +48219,53 @@ components:
         latestRelease:
           $ref: "#/components/schemas/ReleaseRecord"
       additionalProperties: false
+    ReleaseBoardEntry:
+      type: object
+      required: [ applicationEnvironmentId, applicationId, applicationName, environmentId, requiresApproval ]
+      properties:
+        applicationEnvironmentId:
+          type: string
+        applicationId:
+          type: string
+        applicationName:
+          type: string
+        businessLineId:
+          type: string
+        environmentId:
+          type: string
+        environmentName:
+          type: string
+        environmentKey:
+          type: string
+        actionKind:
+          type: string
+        requiresApproval:
+          type: boolean
+        workflowTemplateId:
+          type: string
+        workflowTemplateName:
+          type: string
+        buildSourceId:
+          type: string
+        buildSource:
+          $ref: "#/components/schemas/BuildSource"
+        buildPolicy:
+          $ref: "#/components/schemas/BuildPolicy"
+        latestBundle:
+          $ref: "#/components/schemas/ReleaseBundle"
+        latestExecutionTask:
+          $ref: "#/components/schemas/ExecutionTask"
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseTarget"
+        latestBuild:
+          $ref: "#/components/schemas/BuildRecord"
+        latestWorkflow:
+          $ref: "#/components/schemas/WorkflowRun"
+        latestRelease:
+          $ref: "#/components/schemas/ReleaseRecord"
+      additionalProperties: false
     ApplicationDeliveryDetail:
       type: object
       required: [ application ]
@@ -50323,6 +50430,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReleaseBundle"
+      additionalProperties: false
+    ReleaseBoardListEnvelope:
+      type: object
+      required: [ items ]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseBoardEntry"
       additionalProperties: false
     ExecutionArtifactListEnvelope:
       type: object

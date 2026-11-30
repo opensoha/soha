@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -48,5 +49,32 @@ func TestRepositoryQueriesWrapErrNotFound(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("sql expectations: %v", err)
+	}
+}
+
+func TestListLatestForApplicationsUsesOneWindowQuery(t *testing.T) {
+	sqlDB, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sqlDB.Close() }()
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB, PreferSimpleProtocol: true}), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	mock.ExpectQuery(`(?s)SELECT id, project_id, cluster_id, namespace, release_name, status, metadata, deployed_at, created_at\s+FROM \(.*ROW_NUMBER\(\) OVER \(PARTITION BY project_id, cluster_id, namespace, release_name.*project_id IN \(\$1,\$2\)`).
+		WithArgs("app-1", "app-2").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "project_id", "cluster_id", "namespace", "release_name", "status", "metadata", "deployed_at", "created_at"}).
+			AddRow("release-1", "app-1", "cluster", "ns", "api", "succeeded", []byte(`{}`), nil, now))
+	items, err := New(db).ListLatestForApplications(context.Background(), []string{"app-1", "app-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].ID != "release-1" || items[0].DeploymentName != "api" {
+		t.Fatalf("batch releases = %+v", items)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
 	}
 }

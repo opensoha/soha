@@ -106,6 +106,30 @@ export interface DeliveryListParams {
   limit?: number
 }
 
+export interface ReleaseBoardListParams {
+  applicationId?: string
+  environmentId?: string
+  limit?: number
+}
+
+export interface ReleaseBundleListParams {
+  applicationId?: string
+  applicationEnvironmentId?: string
+  offset?: number
+  status?: string
+  limit?: number
+}
+
+export interface ExecutionTaskListParams {
+  applicationId?: string
+  applicationEnvironmentId?: string
+  releaseBundleId?: string
+  status?: string
+  providerKind?: string
+  offset?: number
+  limit?: number
+}
+
 export interface RepositoryListParams {
   applicationId?: string
   search?: string

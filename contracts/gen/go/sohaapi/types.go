@@ -19050,7 +19050,13 @@ type Application struct {
 	RepositoryPath      string         `json:"repositoryPath,omitempty"`
 	RepositoryProjectID string         `json:"repositoryProjectId,omitempty"`
 	RepositoryProvider  string         `json:"repositoryProvider,omitempty"`
-	UpdatedAt           time.Time      `json:"updatedAt"`
+
+	// ServiceCount Count of services in this application when the caller has service read permission.
+	ServiceCount int `json:"serviceCount,omitempty"`
+
+	// ServiceKinds Deduplicated serviceKind values in this application when the caller has service read permission.
+	ServiceKinds []string  `json:"serviceKinds,omitempty"`
+	UpdatedAt    time.Time `json:"updatedAt"`
 
 	// Version Server-maintained configuration version. Read together with repositories and buildSources; use as expectedVersion when updating.
 	Version int64 `json:"version,omitempty"`
@@ -38145,6 +38151,35 @@ type RejectHostedAppVisibilityRequest struct {
 	Comment string `json:"comment"`
 }
 
+// ReleaseBoardEntry defines model for ReleaseBoardEntry.
+type ReleaseBoardEntry struct {
+	ActionKind               string          `json:"actionKind,omitempty"`
+	ApplicationEnvironmentID string          `json:"applicationEnvironmentId"`
+	ApplicationID            string          `json:"applicationId"`
+	ApplicationName          string          `json:"applicationName"`
+	BuildPolicy              *BuildPolicy    `json:"buildPolicy,omitempty"`
+	BuildSource              *BuildSource    `json:"buildSource,omitempty"`
+	BuildSourceID            string          `json:"buildSourceId,omitempty"`
+	BusinessLineID           string          `json:"businessLineId,omitempty"`
+	EnvironmentID            string          `json:"environmentId"`
+	EnvironmentKey           string          `json:"environmentKey,omitempty"`
+	EnvironmentName          string          `json:"environmentName,omitempty"`
+	LatestBuild              *BuildRecord    `json:"latestBuild,omitempty"`
+	LatestBundle             *ReleaseBundle  `json:"latestBundle,omitempty"`
+	LatestExecutionTask      *ExecutionTask  `json:"latestExecutionTask,omitempty"`
+	LatestRelease            *ReleaseRecord  `json:"latestRelease,omitempty"`
+	LatestWorkflow           *WorkflowRun    `json:"latestWorkflow,omitempty"`
+	RequiresApproval         bool            `json:"requiresApproval"`
+	Targets                  []ReleaseTarget `json:"targets,omitempty"`
+	WorkflowTemplateID       string          `json:"workflowTemplateId,omitempty"`
+	WorkflowTemplateName     string          `json:"workflowTemplateName,omitempty"`
+}
+
+// ReleaseBoardListEnvelope defines model for ReleaseBoardListEnvelope.
+type ReleaseBoardListEnvelope struct {
+	Items []ReleaseBoardEntry `json:"items"`
+}
+
 // ReleaseBundle defines model for ReleaseBundle.
 type ReleaseBundle struct {
 	ApplicationEnvironmentID string              `json:"applicationEnvironmentId,omitempty"`
@@ -45247,6 +45282,7 @@ type ListDeliveryExecutionTasksParams struct {
 	ReleaseBundleID          string `form:"releaseBundleId,omitempty" json:"releaseBundleId,omitempty"`
 	Status                   string `form:"status,omitempty" json:"status,omitempty"`
 	ProviderKind             string `form:"providerKind,omitempty" json:"providerKind,omitempty"`
+	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -45303,10 +45339,19 @@ type GetDeliveryPlanServiceReferenceImpactParams struct {
 	Cursor string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListDeliveryReleaseBoardParams defines parameters for ListDeliveryReleaseBoard.
+type ListDeliveryReleaseBoardParams struct {
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	EnvironmentID string `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListReleaseBundlesParams defines parameters for ListReleaseBundles.
 type ListReleaseBundlesParams struct {
 	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
 	ApplicationEnvironmentID string `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
+	Status                   string `form:"status,omitempty" json:"status,omitempty"`
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 

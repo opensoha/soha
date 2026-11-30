@@ -77,7 +77,7 @@ func (h *ApplicationHandler) ListApplications(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	writeDeliveryList(c, items)
+	writeDeliveryList(c, applicationResponses(items))
 }
 
 func (h *ApplicationHandler) GetApplication(c *gin.Context) {
@@ -87,7 +87,32 @@ func (h *ApplicationHandler) GetApplication(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	apiresponse.Item(c, http.StatusOK, item)
+	apiresponse.Item(c, http.StatusOK, applicationResponseFor(item))
+}
+
+type applicationResponse struct {
+	domainapp.App
+	ServiceKinds *[]string `json:"serviceKinds,omitempty"`
+}
+
+func applicationResponses(items []domainapp.App) []applicationResponse {
+	itemsPayload := make([]applicationResponse, 0, len(items))
+	for _, item := range items {
+		itemsPayload = append(itemsPayload, applicationResponseFor(item))
+	}
+	return itemsPayload
+}
+
+func applicationResponseFor(item domainapp.App) applicationResponse {
+	response := applicationResponse{App: item}
+	if item.ServiceCount != nil {
+		kinds := item.ServiceKinds
+		if kinds == nil {
+			kinds = []string{}
+		}
+		response.ServiceKinds = &kinds
+	}
+	return response
 }
 
 func (h *ApplicationHandler) CreateApplication(c *gin.Context) {

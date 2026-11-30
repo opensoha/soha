@@ -106,10 +106,10 @@ func TestPostgresDynamicRevisionLifecycle(t *testing.T) {
 	}
 	applyMigration("0156_app_hosting_b3.sql")
 	applyMigration("0157_app_hosting_runtime_controls.sql")
-	applyMigration("0158_app_hosting_publication_visibility.sql")
-	applyMigration("0159_app_hosting_static_artifact_cleanup.sql")
-	applyMigration("0160_app_hosting_managed_images.sql")
-	applyMigration("0161_app_hosting_governance.sql")
+	applyMigration("0159_app_hosting_publication_visibility.sql")
+	applyMigration("0160_app_hosting_static_artifact_cleanup.sql")
+	applyMigration("0161_app_hosting_managed_images.sql")
+	applyMigration("0162_app_hosting_governance.sql")
 	repo, err := NewPostgresRepository(db)
 	if err != nil {
 		t.Fatal(err)

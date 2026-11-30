@@ -220,7 +220,9 @@ type DeliveryDraftConfirmResult struct {
 type ReleaseBundleFilter struct {
 	ApplicationID            string
 	ApplicationEnvironmentID string
+	Status                   string
 	Limit                    int
+	Offset                   int
 }
 
 type ExecutionTask struct {
@@ -299,6 +301,7 @@ type ExecutionTaskFilter struct {
 	Status                   string
 	ProviderKind             string
 	Limit                    int
+	Offset                   int
 }
 
 type ArtifactFilter struct {
@@ -821,6 +824,12 @@ type RuntimeObjectDetail struct {
 	Artifacts        []ExecutionArtifact                   `json:"artifacts,omitempty"`
 	Links            RuntimeObjectLinks                    `json:"links"`
 	Permissions      RuntimeObjectPermissions              `json:"permissions"`
+}
+
+type ReleaseBoardFilter struct {
+	ApplicationID string
+	EnvironmentID string
+	Limit         int
 }
 
 type ReleaseBoardEntry struct {

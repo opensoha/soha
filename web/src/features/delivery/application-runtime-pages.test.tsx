@@ -1505,9 +1505,19 @@ async function openSection(container: HTMLElement, text: string) {
     await act(async () => {
       container.querySelector<HTMLButtonElement>('[aria-label="应用设置"]')!.click()
     })
+    await vi.waitFor(() =>
+      expect(document.querySelector('[aria-label="设置分区"]')).not.toBeNull(),
+    )
   }
   await act(async () => {
     findButton(document.querySelector('[aria-label="设置分区"]') as HTMLElement, name).click()
+  })
+}
+
+async function waitForSettings() {
+  await vi.waitFor(() => {
+    expect(document.querySelector('[aria-label="设置分区"]')).not.toBeNull()
+    expect(document.querySelector('.soha-application-settings__content')).not.toBeNull()
   })
 }
 
@@ -1608,7 +1618,7 @@ describe('ApplicationDetailPage workbench', () => {
     const container = await renderWithProviders(<ApplicationWorkspaceRoute Detail={Detail} />)
     const input = container.querySelector<HTMLInputElement>('input[aria-label="搜索服务"]')!
     expect(input).toBeTruthy()
-    expect(container.textContent).toContain('正在加载服务详情')
+    expect(container.textContent).not.toContain('正在加载服务详情')
     const setSearch = async (value: string) => {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
@@ -1710,7 +1720,9 @@ describe('ApplicationDetailPage workbench', () => {
     expect(serviceActions?.querySelector('[aria-label="更多服务操作"]')).not.toBeNull()
     expect(serviceActions?.textContent).not.toContain('编辑服务')
     expect(container.querySelector('.soha-pod-card')).toBeNull()
-    expect(container.querySelector('[aria-label="工作负载运行关系"]')).not.toBeNull()
+    await vi.waitFor(() =>
+      expect(container.querySelector('[aria-label="工作负载运行关系"]')).not.toBeNull(),
+    )
     expect(header.querySelector('.soha-service-pod-count')).toBeNull()
     await act(async () => {
       container
@@ -1759,6 +1771,11 @@ describe('ApplicationDetailPage workbench', () => {
     await act(async () => {
       selector.querySelector<HTMLButtonElement>('[aria-label="应用设置"]')!.click()
     })
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('.ant-drawer-open [aria-label="编辑服务 Checkout API"]'),
+      ).not.toBeNull(),
+    )
     const settingsURL = new URL(
       container.querySelector('[data-testid="location"]')!.textContent!,
       'http://localhost',
@@ -1954,10 +1971,12 @@ describe('ApplicationDetailPage workbench', () => {
         <ApplicationDetailPage />,
         '/applications/app-1?tab=services',
       )
-      expect(container.textContent).toContain(
-        status === 'pending' ? '正在加载服务档案' : '服务档案加载失败',
+      await vi.waitFor(() =>
+        expect(container.textContent).toContain(
+          status === 'pending' ? '正在加载服务档案' : '服务档案加载失败',
+        ),
       )
-      expect(container.textContent).toContain('checkout-api')
+      await vi.waitFor(() => expect(container.textContent).toContain('checkout-api'))
       expect(container.textContent).not.toContain('尚未接入服务')
       if (status === 'error') expect(findButton(container, '重试服务档案')).not.toBeNull()
     },
@@ -2757,6 +2776,10 @@ describe('ApplicationDetailPage workbench', () => {
       <ApplicationDetailPage />,
       '/applications/app-1?tab=application',
     )
+    await waitForSettings()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[aria-label="服务配置列表"]')).not.toBeNull(),
+    )
 
     expect(
       document.querySelector('[aria-label="设置分区"] [aria-current="page"]')?.textContent,
@@ -3059,6 +3082,10 @@ describe('ApplicationDetailPage workbench', () => {
       <ApplicationDetailPage />,
       '/applications/app-1?tab=application',
     )
+    await waitForSettings()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[aria-label="编辑服务 Checkout API"]')).not.toBeNull(),
+    )
     await act(async () => {
       document.querySelector<HTMLButtonElement>('[aria-label="编辑服务 Checkout API"]')!.click()
     })
@@ -3121,6 +3148,10 @@ describe('ApplicationDetailPage workbench', () => {
 
   it('clears build associations when an existing service switches to configuration only', async () => {
     await renderWithProviders(<ApplicationDetailPage />, '/applications/app-1?tab=application')
+    await waitForSettings()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[aria-label="编辑服务 Checkout API"]')).not.toBeNull(),
+    )
     await act(async () => {
       document.querySelector<HTMLButtonElement>('[aria-label="编辑服务 Checkout API"]')!.click()
     })
@@ -3153,6 +3184,10 @@ describe('ApplicationDetailPage workbench', () => {
   it('preserves legacy repository links when editing a service without a build definition', async () => {
     testState.serviceLegacyRepository = true
     await renderWithProviders(<ApplicationDetailPage />, '/applications/app-1?tab=application')
+    await waitForSettings()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[aria-label="编辑服务 Checkout API"]')).not.toBeNull(),
+    )
     await act(async () => {
       document.querySelector<HTMLButtonElement>('[aria-label="编辑服务 Checkout API"]')!.click()
     })
@@ -3400,7 +3435,9 @@ describe('ApplicationDetailPage workbench', () => {
     expect(testState.apiGet).not.toHaveBeenCalledWith('/builds?applicationId=app-1')
     expect(container.querySelector('.soha-page > .ant-alert')).toBeNull()
     expect(container.textContent).not.toContain('交付证据定位')
-    expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('构建与更新')
+    await vi.waitFor(() =>
+      expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('构建与更新'),
+    )
     expect(document.body.textContent).toContain('Release DAG')
     expect(container.textContent).not.toContain('构建 / 发布记录')
   })
@@ -3446,6 +3483,7 @@ describe('ApplicationDetailPage workbench', () => {
         '/applications/app-1?serviceId=svc-api&applicationEnvironmentId=binding-test',
       )
       expect(container.textContent).not.toContain('配置与资源状态')
+      await vi.waitFor(() => expect(findButton(container, '查看状态')).toBeTruthy())
       await act(async () => {
         findButton(container, '查看状态')!.click()
         await vi.dynamicImportSettled()
@@ -3509,9 +3547,13 @@ describe('ApplicationDetailPage workbench', () => {
         <ApplicationDetailPage />,
         '/applications/app-1?serviceId=svc-api&applicationEnvironmentId=binding-test',
       )
+      await vi.waitFor(() =>
+        expect(container.querySelector('.soha-service-detail-identity')?.textContent).toContain(
+          '运行正常',
+        ),
+      )
       const menu = container.querySelector('[aria-label="更多发布方式"]')
       expect(Boolean(menu)).toBe(allowed)
-      expect(container.querySelector('.soha-service-actions')?.textContent).toContain('发布')
     },
   )
   it.each(['completed', 'failed'])(
@@ -3536,6 +3578,9 @@ describe('ApplicationDetailPage workbench', () => {
         '/applications/app-1?serviceId=svc-api&applicationEnvironmentId=binding-test',
       )
       if (status === 'completed') {
+        await vi.waitFor(() =>
+          expect(container.querySelector('[aria-label="更多发布方式"]')).not.toBeNull(),
+        )
         await act(async () => {
           container.querySelector<HTMLButtonElement>('[aria-label="更多发布方式"]')!.click()
           await new Promise((resolve) => setTimeout(resolve, 0))
@@ -3545,10 +3590,19 @@ describe('ApplicationDetailPage workbench', () => {
             .find((item) => item.textContent === '发布清单')!
             .click()
         })
-      } else
+      } else {
+        await vi.waitFor(() => expect(findButton(container, '发布清单')).toBeTruthy())
         await act(async () => {
           findButton(container, '发布清单').click()
         })
+      }
+      await vi.waitFor(() => {
+        const pendingModal = findModal('发布清单')
+        expect(pendingModal.textContent).not.toContain('正在加载发布配置')
+        const revisionInput = pendingModal.querySelector<HTMLInputElement>('#manifestRevision')
+        expect(revisionInput).not.toBeNull()
+        expect(revisionInput!.disabled).toBe(false)
+      })
       expect(api.post).not.toHaveBeenCalledWith('/delivery/plans', expect.anything())
       const modal = findModal('发布清单')
       expect(modal.textContent).not.toContain('构建定义')
@@ -3694,7 +3748,7 @@ describe('ApplicationDetailPage workbench', () => {
       )
 
       expect(container.querySelector('.soha-service-console')).not.toBeNull()
-      expect(container.textContent).toContain('状态读取失败')
+      await vi.waitFor(() => expect(container.textContent).toContain('状态读取失败'))
       expect(container.textContent).toContain('Checkout API')
       expect(findButton(container, '重试当前环境')).not.toBeNull()
       expect(container.textContent).not.toContain('应用不存在')

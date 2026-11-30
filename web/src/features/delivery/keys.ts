@@ -5,6 +5,9 @@ import type {
   DeliveryDeploymentRef,
   DeliveryGatewayReadinessParams,
   DeliveryListParams,
+  ReleaseBoardListParams,
+  ReleaseBundleListParams,
+  ExecutionTaskListParams,
   DeliveryBatchListParams,
   DeliveryRuntimeKind,
   DeliveryTargetCandidateParams,
@@ -55,6 +58,69 @@ export function normalizeDeliveryListParams(params: DeliveryListParams = {}): De
     ...(params.applicationEnvironmentId?.trim()
       ? { applicationEnvironmentId: params.applicationEnvironmentId.trim() }
       : {}),
+  }
+}
+
+function positiveInteger(value: number | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : undefined
+}
+
+function nonNegativeInteger(value: number | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : undefined
+}
+
+export function normalizeReleaseBoardListParams(
+  params: ReleaseBoardListParams = {},
+): ReleaseBoardListParams {
+  const applicationId = params.applicationId?.trim()
+  const environmentId = params.environmentId?.trim()
+  const limit = positiveInteger(params.limit)
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(environmentId ? { environmentId } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+  }
+}
+
+export function normalizeReleaseBundleListParams(
+  params: ReleaseBundleListParams = {},
+): ReleaseBundleListParams {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const status = params.status?.trim()
+  const offset = nonNegativeInteger(params.offset)
+  const limit = positiveInteger(params.limit)
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+    ...(status ? { status } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+  }
+}
+
+export function normalizeExecutionTaskListParams(
+  params: ExecutionTaskListParams = {},
+): ExecutionTaskListParams {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const releaseBundleId = params.releaseBundleId?.trim()
+  const status = params.status?.trim()
+  const providerKind = params.providerKind?.trim()
+  const offset = nonNegativeInteger(params.offset)
+  const limit = positiveInteger(params.limit)
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(releaseBundleId ? { releaseBundleId } : {}),
+    ...(status ? { status } : {}),
+    ...(providerKind ? { providerKind } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+    ...(limit !== undefined ? { limit } : {}),
   }
 }
 
@@ -348,11 +414,21 @@ export const deliveryKeys = {
   },
   releaseBoard: {
     all: RELEASE_BOARD,
-    list: () => [...RELEASE_BOARD, 'list'] as const,
+    list: (params: ReleaseBoardListParams = {}) => {
+      const normalized = normalizeReleaseBoardListParams(params)
+      return Object.keys(normalized).length
+        ? ([...RELEASE_BOARD, 'list', normalized] as const)
+        : ([...RELEASE_BOARD, 'list'] as const)
+    },
   },
   releaseBundles: {
     all: RELEASE_BUNDLES,
-    list: () => [...RELEASE_BUNDLES, 'list'] as const,
+    list: (params: ReleaseBundleListParams = {}) => {
+      const normalized = normalizeReleaseBundleListParams(params)
+      return Object.keys(normalized).length
+        ? ([...RELEASE_BUNDLES, 'list', normalized] as const)
+        : ([...RELEASE_BUNDLES, 'list'] as const)
+    },
     detail: (id: string) => [...RELEASE_BUNDLES, 'detail', normalizeDeliveryId(id)] as const,
     artifacts: (id: string) =>
       [...RELEASE_BUNDLES, 'detail', normalizeDeliveryId(id), 'artifacts'] as const,
@@ -361,7 +437,12 @@ export const deliveryKeys = {
     all: EXECUTION_TASKS,
     rollout: (id: string) =>
       [...EXECUTION_TASKS, 'detail', normalizeDeliveryId(id), 'rollout'] as const,
-    list: () => [...EXECUTION_TASKS, 'list'] as const,
+    list: (params: ExecutionTaskListParams = {}) => {
+      const normalized = normalizeExecutionTaskListParams(params)
+      return Object.keys(normalized).length
+        ? ([...EXECUTION_TASKS, 'list', normalized] as const)
+        : ([...EXECUTION_TASKS, 'list'] as const)
+    },
     detail: (id: string) => [...EXECUTION_TASKS, 'detail', normalizeDeliveryId(id)] as const,
     logs: (id: string) => [...EXECUTION_TASKS, 'detail', normalizeDeliveryId(id), 'logs'] as const,
     artifacts: (id: string) =>
@@ -386,6 +467,8 @@ export const deliveryKeys = {
       [...WORKLOADS, 'runtime', normalizeWorkloadRef(ref)] as const,
     metrics: (ref: DeliveryWorkloadMetricsRef) =>
       [...WORKLOADS, 'metrics', normalizeWorkloadMetricsRef(ref)] as const,
+    podMetricPreview: (baseKey: readonly unknown[], observationScope: string) =>
+      [...baseKey, observationScope] as const,
   },
   deployments: {
     all: DEPLOYMENTS,

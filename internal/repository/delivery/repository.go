@@ -455,12 +455,13 @@ func (r *Repository) ListReleaseBundles(ctx context.Context, filter domaindelive
 	if limit <= 0 {
 		limit = 50
 	}
+	offset := max(filter.Offset, 0)
 	query := `
 		SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at
 		FROM release_bundles
 	`
 	args := []any{}
-	clauses := make([]string, 0, 2)
+	clauses := make([]string, 0, 3)
 	if value := strings.TrimSpace(filter.ApplicationID); value != "" {
 		clauses = append(clauses, "application_id = ?")
 		args = append(args, value)
@@ -469,11 +470,15 @@ func (r *Repository) ListReleaseBundles(ctx context.Context, filter domaindelive
 		clauses = append(clauses, "application_environment_id = ?")
 		args = append(args, value)
 	}
+	if value := strings.TrimSpace(filter.Status); value != "" {
+		clauses = append(clauses, "status = ?")
+		args = append(args, value)
+	}
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
-	query += ` ORDER BY created_at DESC LIMIT ?`
-	args = append(args, limit)
+	query += ` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+	args = append(args, limit, offset)
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
 	if err != nil {
 		return nil, fmt.Errorf("query release bundles: %w", err)
@@ -481,6 +486,43 @@ func (r *Repository) ListReleaseBundles(ctx context.Context, filter domaindelive
 	defer func() { _ = rows.Close() }()
 
 	items := make([]domaindelivery.ReleaseBundle, 0, limit)
+	for rows.Next() {
+		item, scanErr := scanReleaseBundle(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+// ListLatestReleaseBundlesForApplications returns the newest bundle per
+// application environment and the newest application-level bundle for every
+// requested application in one bounded query. Callers select the value that
+// matches a binding, falling back to the application row exactly like
+// latestBundleForBinding.
+func (r *Repository) ListLatestReleaseBundlesForApplications(ctx context.Context, applicationIDs []string) ([]domaindelivery.ReleaseBundle, error) {
+	applicationIDs = uniqueApplicationIDs(applicationIDs)
+	if len(applicationIDs) == 0 {
+		return []domaindelivery.ReleaseBundle{}, nil
+	}
+	rows, err := dbtx.DB(ctx, r.db).Raw(`
+		SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at
+		FROM (
+			SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at,
+			       ROW_NUMBER() OVER (PARTITION BY application_id, COALESCE(NULLIF(BTRIM(application_environment_id), ''), '__app__') ORDER BY created_at DESC, id DESC) AS rn_binding,
+			       ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC, id DESC) AS rn_app
+			FROM release_bundles
+			WHERE application_id IN ?
+		) latest
+		WHERE rn_binding = 1 OR rn_app = 1
+		ORDER BY application_id, created_at DESC, id DESC
+	`, applicationIDs).Rows()
+	if err != nil {
+		return nil, fmt.Errorf("query latest release bundles: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	items := make([]domaindelivery.ReleaseBundle, 0, len(applicationIDs)*2)
 	for rows.Next() {
 		item, scanErr := scanReleaseBundle(rows)
 		if scanErr != nil {
@@ -598,8 +640,8 @@ func (r *Repository) ListExecutionTasks(ctx context.Context, filter domaindelive
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
-	query += ` ORDER BY created_at DESC LIMIT ?`
-	args = append(args, limit)
+	query += ` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+	args = append(args, limit, max(filter.Offset, 0))
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
 	if err != nil {
 		return nil, fmt.Errorf("query execution tasks: %w", err)
@@ -615,6 +657,60 @@ func (r *Repository) ListExecutionTasks(ctx context.Context, filter domaindelive
 		items = append(items, item)
 	}
 	return items, rows.Err()
+}
+
+// ListLatestExecutionTasksForApplications mirrors
+// latestExecutionTaskForBinding with one windowed query: the newest task per
+// application environment plus the newest application-level task per app.
+func (r *Repository) ListLatestExecutionTasksForApplications(ctx context.Context, applicationIDs []string) ([]domaindelivery.ExecutionTask, error) {
+	applicationIDs = uniqueApplicationIDs(applicationIDs)
+	if len(applicationIDs) == 0 {
+		return []domaindelivery.ExecutionTask{}, nil
+	}
+	rows, err := dbtx.DB(ctx, r.db).Raw(`
+		SELECT id, release_bundle_id, COALESCE(application_id,''), application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key,
+		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at
+		FROM (
+			SELECT id, release_bundle_id, COALESCE(application_id,'') AS application_id, application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key,
+			       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at,
+			       ROW_NUMBER() OVER (PARTITION BY application_id, COALESCE(NULLIF(BTRIM(application_environment_id), ''), '__app__') ORDER BY created_at DESC, id DESC) AS rn_binding,
+			       ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC, id DESC) AS rn_app
+			FROM execution_tasks
+			WHERE application_id IN ?
+		) latest
+		WHERE rn_binding = 1 OR rn_app = 1
+		ORDER BY application_id, created_at DESC, id DESC
+	`, applicationIDs).Rows()
+	if err != nil {
+		return nil, fmt.Errorf("query latest execution tasks: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	items := make([]domaindelivery.ExecutionTask, 0, len(applicationIDs)*2)
+	for rows.Next() {
+		item, scanErr := scanExecutionTask(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func uniqueApplicationIDs(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 func (r *Repository) GetExecutionTask(ctx context.Context, id string) (domaindelivery.ExecutionTask, error) {

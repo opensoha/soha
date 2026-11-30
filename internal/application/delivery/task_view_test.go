@@ -58,7 +58,7 @@ func TestPublicTaskAndAggregateViewsHideCallbackCapability(t *testing.T) {
 	check("application runtime", runtime, err)
 	environment, err := service.GetApplicationEnvironmentDetail(t.Context(), p, "binding")
 	check("environment detail", environment, err)
-	board, err := service.ListReleaseBoard(t.Context(), p)
+	board, err := service.ListReleaseBoard(t.Context(), p, domaindelivery.ReleaseBoardFilter{})
 	check("release board", board, err)
 	detail, err := service.GetExecutionTaskRuntimeDetail(t.Context(), p, task.ID)
 	check("task runtime detail", detail, err)

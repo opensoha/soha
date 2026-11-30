@@ -15,7 +15,6 @@ import {
   StarOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons'
-import { useQueries } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ManagementIconButton,
@@ -35,12 +34,11 @@ import {
   splitApplicationGroups,
   useApplicationCenterState,
 } from '../application-center-model'
-import { deliveryQueries } from '../queries'
 import type { ApplicationServiceKind, DeliveryApplication } from '../types'
 
 const { Text } = Typography
 const DEFAULT_FILTERS: ApplicationListFilters = { group: 'all', search: '', scope: 'all' }
-const SERVICE_KIND_LABELS: Record<ApplicationServiceKind, string> = {
+const SERVICE_KIND_LABELS: Record<ApplicationServiceKind | string, string> = {
   kubernetes_workload: 'Kubernetes 工作负载',
   helm_release: 'Helm Release',
   external_service: '外部服务',
@@ -105,15 +103,8 @@ export function ApplicationsPage() {
       : rows
   }, [applications, filters.group, filters.scope, shortcuts])
 
-  const servicesQueries = useQueries({
-    queries: canViewServices
-      ? scopedRows.map((app) => deliveryQueries.applications.services(app.id))
-      : [],
-  })
-  const visibleRows = scopedRows.flatMap((app, index) => {
-    const serviceQuery = servicesQueries[index]
-    const services = serviceQuery ? readableQueryData(serviceQuery) : undefined
-    const kinds = [...new Set(services?.map((service) => service.serviceKind))]
+  const visibleRows = scopedRows.flatMap((app) => {
+    const kinds = canViewServices ? [...new Set(app.serviceKinds ?? [])] : []
     const groups = splitApplicationGroups(app.group)
     const searchValues = [
       app.name,
@@ -123,13 +114,9 @@ export function ApplicationsPage() {
       ...kinds.flatMap((kind) => [kind, SERVICE_KIND_LABELS[kind] ?? kind]),
     ]
     return searchValues.some((value) => value.toLowerCase().includes(keyword))
-      ? [{ app, groups, kinds, services, serviceQuery }]
+      ? [{ app, groups, kinds }]
       : []
   })
-  const searchingServiceTypes = Boolean(keyword && servicesQueries.some((query) => query.isPending))
-  const partialServiceSearch = Boolean(
-    keyword && servicesQueries.some((query) => query.isError && !readableQueryData(query)),
-  )
 
   const openCreateApplication = () => {
     const next = new URLSearchParams(searchParams)
@@ -239,14 +226,8 @@ export function ApplicationsPage() {
                   <ManagementRefreshButton
                     tooltip="刷新"
                     aria-label="刷新应用"
-                    loading={
-                      applicationsQuery.isFetching ||
-                      servicesQueries.some((query) => query.isRefetching)
-                    }
-                    onClick={() => {
-                      void applicationsQuery.refetch()
-                      for (const query of servicesQueries) void query.refetch()
-                    }}
+                    loading={applicationsQuery.isFetching}
+                    onClick={() => void applicationsQuery.refetch()}
                   />
                   {canImport ? (
                     <Button
@@ -269,13 +250,6 @@ export function ApplicationsPage() {
               </div>
             </Card>
 
-            {searchingServiceTypes || partialServiceSearch ? (
-              <Text type="secondary" role="status">
-                {searchingServiceTypes
-                  ? '正在匹配服务类型…'
-                  : '部分服务类型暂不可搜索，可刷新后重试。'}
-              </Text>
-            ) : null}
             {applicationsQuery.isLoading ? (
               <ManagementState compact bordered={false} kind="loading" title="正在加载应用" />
             ) : applicationsQuery.isError ? (
@@ -295,8 +269,6 @@ export function ApplicationsPage() {
                   </Button>
                 }
               />
-            ) : searchingServiceTypes && visibleRows.length === 0 ? (
-              <ManagementState compact bordered={false} kind="loading" title="正在匹配应用" />
             ) : visibleRows.length === 0 ? (
               <ManagementState
                 bordered={false}
@@ -338,7 +310,7 @@ export function ApplicationsPage() {
                 }
                 role="list"
               >
-                {visibleRows.map(({ app, groups, kinds, services, serviceQuery }) => {
+                {visibleRows.map(({ app, groups, kinds }) => {
                   const applicationPath = `/applications/${encodeURIComponent(app.id)}`
                   const isFavorite = favorites.includes(app.id)
                   return (
@@ -419,13 +391,11 @@ export function ApplicationsPage() {
                       </div>
                       <div className="soha-application-card__status">
                         <BooleanTag value={app.enabled} trueLabel="已启用" falseLabel="已停用" />
-                        {serviceQuery ? (
+                        {canViewServices ? (
                           <Text type="secondary">
-                            {services
-                              ? `${services.length} 个服务`
-                              : serviceQuery.isPending
-                                ? '正在读取服务'
-                                : '服务档案不可用'}
+                            {app.serviceCount !== undefined
+                              ? `${app.serviceCount} 个服务`
+                              : '服务数量不可用'}
                           </Text>
                         ) : null}
                       </div>

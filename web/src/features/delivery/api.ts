@@ -70,6 +70,9 @@ import type {
   DeliveryGatewayManifest,
   DeliveryGatewayReadinessParams,
   DeliveryListParams,
+  ReleaseBoardListParams,
+  ReleaseBundleListParams,
+  ExecutionTaskListParams,
   RepositoryListParams,
   GitReferenceParams,
   GitCommitParams,
@@ -146,7 +149,7 @@ function segment(value: string) {
   return encodeURIComponent(value.trim())
 }
 
-function withQuery(path: string, params: Record<string, unknown> = {}) {
+function withQuery(path: string, params: object = {}) {
   const search = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') {
@@ -435,7 +438,13 @@ export const deliveryApi = {
           input,
         ),
       ),
-    list: () => unwrap(api.get<ApiResponse<DeliveryApplication[]>>('/applications')),
+    list: (signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryApplication[]>>(
+          '/applications',
+          signal ? { signal } : undefined,
+        ),
+      ),
     get: (id: string, signal?: AbortSignal) =>
       unwrap(
         api.get<ApiResponse<DeliveryApplication>>(
@@ -728,20 +737,35 @@ export const deliveryApi = {
   builds: {
     trigger: (payload: BuildTriggerRequest) =>
       unwrap(api.post<ApiResponse<BuildRecord>>('/builds/trigger', payload)),
-    list: (params: DeliveryListParams = {}) =>
-      unwrap(api.get<ApiResponse<BuildRecord[]>>(applicationListPath('/builds', params))),
+    list: (params: DeliveryListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<BuildRecord[]>>(
+          applicationListPath('/builds', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
   },
   workflows: {
-    list: (params: DeliveryListParams = {}) =>
-      unwrap(api.get<ApiResponse<WorkflowRun[]>>(applicationListPath('/workflows', params))),
+    list: (params: DeliveryListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<WorkflowRun[]>>(
+          applicationListPath('/workflows', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
     approve: ({ id, comment }: WorkflowDecisionInput) =>
       discard(api.post(`/workflows/${segment(id)}/approve`, { comment })),
     reject: ({ id, comment }: WorkflowDecisionInput) =>
       discard(api.post(`/workflows/${segment(id)}/reject`, { comment })),
   },
   releases: {
-    list: (params: DeliveryListParams = {}) =>
-      unwrap(api.get<ApiResponse<ReleaseRecord[]>>(applicationListPath('/releases', params))),
+    list: (params: DeliveryListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<ReleaseRecord[]>>(
+          applicationListPath('/releases', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
   },
   registries: {
     list: async () => (await api.getEnvelope<RegistryConnectionListEnvelope>('/registries')).items,
@@ -751,13 +775,20 @@ export const deliveryApi = {
     delete: (id: string) => discard(api.delete(`/registries/${segment(id)}`)),
   },
   releaseBoard: {
-    list: () => unwrap(api.get<ApiResponse<ReleaseBoardEntry[]>>('/delivery/release-board')),
+    list: (params: ReleaseBoardListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<ReleaseBoardEntry[]>>(
+          withQuery('/delivery/release-board', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
   },
   executionHistory: {
-    list: (params: DeliveryExecutionHistoryParams = {}) =>
+    list: (params: DeliveryExecutionHistoryParams = {}, signal?: AbortSignal) =>
       unwrap(
         api.get<ApiResponse<DeliveryExecutionHistoryPage>>(
           withQuery('/delivery/execution-history', params),
+          signal ? { signal } : undefined,
         ),
       ),
   },
@@ -768,7 +799,13 @@ export const deliveryApi = {
       ),
   },
   releaseBundles: {
-    list: () => unwrap(api.get<ApiResponse<ReleaseBundle[]>>('/delivery/release-bundles')),
+    list: (params: ReleaseBundleListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<ReleaseBundle[]>>(
+          withQuery('/delivery/release-bundles', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
     artifacts: (id: string) =>
       unwrap(
         api.get<ApiResponse<ExecutionArtifact[]>>(
@@ -792,7 +829,13 @@ export const deliveryApi = {
       ),
     get: (id: string) =>
       unwrap(api.get<ApiResponse<ExecutionTask>>(`/delivery/execution-tasks/${segment(id)}`)),
-    list: () => unwrap(api.get<ApiResponse<ExecutionTask[]>>('/delivery/execution-tasks')),
+    list: (params: ExecutionTaskListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<ExecutionTask[]>>(
+          withQuery('/delivery/execution-tasks', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
     logs: (id: string) =>
       unwrap(
         api.get<ApiResponse<DeliveryExecutionLog[]>>(

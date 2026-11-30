@@ -76,9 +76,15 @@ export function DeliveryTestingPage() {
   const canViewWorkflow = hasPermission(snapshot, 'delivery.workflows.view')
   const canViewWorkflowCenter =
     canViewWorkflow || hasPermission(snapshot, 'delivery.applications.view')
-  const bundlesQuery = useQuery(deliveryQueries.releaseBundles.list({ enabled: canViewBundles }))
-  const tasksQuery = useQuery(deliveryQueries.executionTasks.list({ enabled: canViewTasks }))
-  const boardQuery = useQuery(deliveryQueries.releaseBoard.list({ enabled: canViewReleaseBoard }))
+  const bundlesQuery = useQuery(
+    deliveryQueries.releaseBundles.list({ enabled: canViewBundles, limit: 50 }),
+  )
+  const tasksQuery = useQuery(
+    deliveryQueries.executionTasks.list({ enabled: canViewTasks, limit: 100 }),
+  )
+  const boardQuery = useQuery(
+    deliveryQueries.releaseBoard.list({ enabled: canViewReleaseBoard, limit: 100 }),
+  )
 
   const bundleData = canViewBundles ? readableQueryData(bundlesQuery) : undefined
   const taskData = canViewTasks ? readableQueryData(tasksQuery) : undefined

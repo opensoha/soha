@@ -34,6 +34,10 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_check_dev_guidance.py'
       - name: Development guidance local links and skill metadata
         run: python3 scripts/check_dev_guidance.py
+      - name: PostgreSQL migration numbering guard
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_check_postgres_migrations.py'
+          python3 scripts/check_postgres_migrations.py
       - name: Route actual source changes
         id: impact
         run: python3 scripts/ci-impact.py route

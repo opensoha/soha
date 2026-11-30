@@ -100,6 +100,9 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 		}
 		allowed = append(allowed, item)
 	}
+	if err := reader.attachServiceSummaries(ctx, principal, allowed); err != nil {
+		return nil, err
+	}
 	return allowed, nil
 }
 
@@ -111,6 +114,11 @@ func (s *Service) Get(ctx context.Context, principal domainidentity.Principal, a
 	if err := s.authorize(ctx, principal, domainaccess.ActionView, "Application", item.Name, item.Key, item.BusinessLineID, item.Group, item.ID); err != nil {
 		return domainapp.App{}, err
 	}
+	items := []domainapp.App{item}
+	if err := s.attachServiceSummaries(ctx, principal, items); err != nil {
+		return domainapp.App{}, err
+	}
+	item = items[0]
 	_ = s.recordAudit(ctx, principal, "", "Application", item.Name, string(domainaccess.ActionView), "success", "viewed application")
 	return item, nil
 }

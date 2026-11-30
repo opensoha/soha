@@ -37,9 +37,13 @@ describe('deliveryQueries', () => {
     expect(options.queryKey).toEqual(
       deliveryKeys.workflows.list({ applicationId: 'app-1', limit: 200 }),
     )
-    expect(options.refetchInterval).toBe(5000)
+    const interval = options.refetchInterval
+    if (typeof interval !== 'function') throw new Error('Expected state-aware polling')
+    expect(interval({ state: { status: 'success' } } as never)).toBe(5000)
+    expect(interval({ state: { status: 'error' } } as never)).toBe(false)
+    expect(options.refetchIntervalInBackground).toBe(false)
     await executeQuery(options)
-    expect(workflows).toHaveBeenCalledWith({ applicationId: 'app-1', limit: 200 })
+    expect(workflows).toHaveBeenCalledWith({ applicationId: 'app-1', limit: 200 }, undefined)
   })
 
   it('exposes a distinct platform environment catalog query', async () => {

@@ -1,12 +1,13 @@
-import { Suspense, useRef, useState, type ComponentType, type RefObject } from 'react'
+import { Suspense, useEffect, useRef, useState, type ComponentType, type RefObject } from 'react'
 import { Button, Input, Select, Typography } from 'antd'
 import { DeploymentUnitOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { EnvironmentServiceReferenceSummary } from '@opensoha/contracts/gen/ts/sohaapi'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
 import { MetadataTag } from '@/components/status-tag'
 import { hasPermission } from '@/features/auth'
+import { useAIPageContext } from '@/features/copilot'
 import { localeText, useI18n } from '@/i18n'
 import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
@@ -15,7 +16,13 @@ import { ApplicationEnvironmentNavigation } from '../navigation'
 import type { DeliveryApplication } from '../types'
 import { environmentReferenceQuery } from './service-reference-api'
 import { computeServiceSlots, type ServiceSlot } from './service-slot-projection'
-import { OBSERVATION_LABELS, useApplicationServiceWorkspace } from './service-workspace-model'
+import {
+  OBSERVATION_LABELS,
+  refreshWorkspaceRuntime,
+  useApplicationServiceWorkspace,
+} from './service-workspace-model'
+import { ServiceOverviewPanel } from './service-overview-panel'
+import { APPLICATION_SETTINGS_KEYS, applicationWorkspacePath } from './workspace-navigation'
 import './workspace.css'
 
 const { Text } = Typography
@@ -54,6 +61,23 @@ export type ApplicationWorkspaceDetailProps = {
   onActionsReady: (ready: boolean) => void
 }
 
+export function readWorkspaceRoute(search: URLSearchParams) {
+  const tab = search.get('tab') || ''
+  const requestedSettings =
+    search.get('settings') ||
+    (['overview', 'capabilities', ...APPLICATION_SETTINGS_KEYS].includes(tab) ? tab : '')
+  return {
+    activeTab: tab === 'delivery' ? ('delivery' as const) : ('services' as const),
+    settingsKey: requestedSettings
+      ? APPLICATION_SETTINGS_KEYS.includes(requestedSettings)
+        ? requestedSettings
+        : 'application'
+      : '',
+    launch: search.get('launch'),
+    serviceEditor: search.get('serviceEditor'),
+  }
+}
+
 type WorkspaceMountProps = {
   applicationId: string
   Detail: ComponentType<ApplicationWorkspaceDetailProps>
@@ -61,10 +85,13 @@ type WorkspaceMountProps = {
 
 function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const route = readWorkspaceRoute(searchParams)
   const { localeCode } = useI18n()
   const settingsLabel = localeText(localeCode, '应用设置', 'Application settings')
   const actions = useRef<ApplicationWorkspaceActions>(null)
   const [actionsReady, setActionsReady] = useState(false)
+  const [pendingAction, setPendingAction] = useState<'createService' | 'createEnvironment'>()
   const workspace = useApplicationServiceWorkspace(applicationId)
   const {
     application,
@@ -73,6 +100,7 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
     environmentQuery,
     runtimeSummary,
     runtimeQuery,
+    runtimePending,
     observationStatus,
     environments,
     activeEnvironmentId,
@@ -104,13 +132,55 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
       Boolean(application) && canReadEnvironmentReferences,
     ),
   )
-  const environmentReferences = referenceSummaries.isEnabled
-    ? readableQueryData(referenceSummaries)
-    : undefined
+  const environmentReferences =
+    referenceSummaries.isEnabled && !referenceSummaries.isPlaceholderData
+      ? readableQueryData(referenceSummaries)
+      : undefined
   const { slots: serviceSlots, counts: slotCounts } = computeServiceSlots(
     activeEnvironmentId ? services.map(({ id }) => id) : [],
-    runtimeSummary ? (runtimeSummary.environment.targets ?? []) : undefined,
+    runtimeSummary && (workspace.activeEnvironment || observationStatus === 'unconfigured')
+      ? (runtimeSummary.environment.targets ?? [])
+      : undefined,
     environmentReferences,
+  )
+
+  useEffect(() => {
+    if (!pendingAction || !actionsReady) return
+    setPendingAction(undefined)
+    actions.current?.[pendingAction]()
+  }, [actionsReady, pendingAction])
+  const openAction = (kind: 'createService' | 'createEnvironment') => {
+    if (actions.current) actions.current[kind]()
+    else setPendingAction(kind)
+  }
+  const refreshEnvironmentReferences = referenceSummaries.isEnabled
+    ? () => void referenceSummaries.refetch()
+    : undefined
+  const refreshRuntime = () => {
+    if (actions.current) actions.current.refreshRuntime()
+    else refreshWorkspaceRuntime(workspace, refreshEnvironmentReferences)
+  }
+  const showOverview = serviceOverview && !invalidEnvironment
+  const mountDetail =
+    actionsReady ||
+    pendingAction ||
+    (!invalidEnvironment && !serviceOverview) ||
+    route.activeTab === 'delivery' ||
+    route.settingsKey ||
+    route.launch ||
+    route.serviceEditor
+
+  useAIPageContext(
+    {
+      sourceWorkbench: 'delivery',
+      sourceTitle: application?.name ? `应用 ${application.name}` : '应用详情',
+      entityKind: 'delivery.application',
+      entityName: application?.name ?? application?.key ?? applicationId,
+      applicationId,
+      visibleFilters: { tab: route.activeTab, activeEnvironmentId, focusedServiceId },
+      pinnedData: { environmentCount: environments.length, serviceCount: services.length },
+    },
+    Boolean(application),
   )
 
   if (!application && applicationQuery.isPending && workspace.canReadApplication) {
@@ -165,9 +235,7 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
             </span>
           ) : undefined
         }
-        onCreate={
-          canCreateBinding && actionsReady ? () => actions.current?.createEnvironment() : undefined
-        }
+        onCreate={canCreateBinding ? () => openAction('createEnvironment') : undefined}
       />
       {!environmentData ? (
         <ManagementState
@@ -209,32 +277,26 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
           description={
             observationStatus === 'partial' && runtimeSummary
               ? `最近观测 ${formatDateTime(runtimeSummary.observedAt)}`
-              : undefined
+              : observationStatus === 'unconfigured'
+                ? '配置应用环境和服务目标后可查看运行实例。'
+                : undefined
           }
           actions={
             observationStatus !== 'forbidden' &&
             observationStatus !== 'unconfigured' &&
             runtimeQuery.isEnabled ? (
-              <Button
-                loading={runtimeQuery.isFetching}
-                onClick={() => {
-                  if (actions.current) actions.current.refreshRuntime()
-                  else {
-                    void runtimeQuery.refetch()
-                    if (workspace.servicePodsQuery.isEnabled)
-                      void workspace.servicePodsQuery.refetch()
-                    if (workspace.activeBindingQuery.isEnabled)
-                      void workspace.activeBindingQuery.refetch()
-                  }
-                }}
-              >
+              <Button loading={runtimeQuery.isFetching} onClick={refreshRuntime}>
                 重试当前环境
               </Button>
             ) : undefined
           }
         />
       ) : observationStatus === 'available' && runtimeSummary ? (
-        <Text type="secondary">最近观测 {formatDateTime(runtimeSummary.observedAt)}</Text>
+        <Text type="secondary">
+          {OBSERVATION_LABELS.available} · 最近观测 {formatDateTime(runtimeSummary.observedAt)}
+        </Text>
+      ) : runtimePending ? (
+        <ManagementState compact bordered={false} kind="loading" title="待观测" />
       ) : null}
       {invalidEnvironment ? (
         <ManagementState
@@ -359,32 +421,53 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
                 .concat([{ value: 'all', label: '服务总览' }])}
               onChange={selectService}
             />
-            {canCreateService && actionsReady ? (
-              <Button
-                block
-                icon={<PlusOutlined />}
-                onClick={() => actions.current?.createService()}
-              >
+            {canCreateService ? (
+              <Button block icon={<PlusOutlined />} onClick={() => openAction('createService')}>
                 添加服务
               </Button>
             ) : null}
           </aside>
         ) : null}
         <div className="soha-service-console__body">
-          <Suspense fallback={<ManagementState compact kind="loading" title="正在加载服务详情" />}>
-            <Detail
-              applicationId={applicationId}
-              application={application}
-              workspace={workspace}
-              focusedSlot={serviceSlots.get(focusedServiceId)}
-              environmentReferences={environmentReferences}
-              refreshEnvironmentReferences={
-                referenceSummaries.isEnabled ? () => void referenceSummaries.refetch() : undefined
-              }
-              actions={actions}
-              onActionsReady={setActionsReady}
-            />
-          </Suspense>
+          <div className="soha-application-pane">
+            {showOverview ? (
+              <ServiceOverviewPanel
+                workspace={workspace}
+                canConfigure={
+                  observationStatus !== 'forbidden' &&
+                  (hasPermission(permissionSnapshot, 'delivery.workflows.view') ||
+                    hasPermission(permissionSnapshot, 'delivery.applications.view'))
+                }
+                onConfigure={(serviceId) =>
+                  navigate(
+                    applicationWorkspacePath(
+                      application.id,
+                      'delivery',
+                      activeEnvironmentId,
+                      serviceId,
+                    ),
+                  )
+                }
+                onRefreshRuntime={refreshRuntime}
+              />
+            ) : null}
+            {mountDetail ? (
+              <Suspense
+                fallback={<ManagementState compact kind="loading" title="正在加载服务详情" />}
+              >
+                <Detail
+                  applicationId={applicationId}
+                  application={application}
+                  workspace={workspace}
+                  focusedSlot={serviceSlots.get(focusedServiceId)}
+                  environmentReferences={environmentReferences}
+                  refreshEnvironmentReferences={refreshEnvironmentReferences}
+                  actions={actions}
+                  onActionsReady={setActionsReady}
+                />
+              </Suspense>
+            ) : null}
+          </div>
         </div>
       </section>
     </div>

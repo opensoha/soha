@@ -434,6 +434,8 @@ const testState = vi.hoisted(() => ({
             repositoryPath: 'erp/front/main',
             defaultBranch: 'main',
             enabled: true,
+            serviceCount: 1,
+            serviceKinds: ['helm_release'],
             buildSources: [
               {
                 id: 'source-1',
@@ -458,6 +460,8 @@ const testState = vi.hoisted(() => ({
             repositoryPath: 'mall/api',
             defaultBranch: 'main',
             enabled: false,
+            serviceCount: 0,
+            serviceKinds: [],
             buildSources: [
               {
                 id: 'source-2',
@@ -664,7 +668,7 @@ const testState = vi.hoisted(() => ({
     if (path === '/clusters') {
       return { data: [] }
     }
-    if (path === '/delivery/release-board') {
+    if (path === '/delivery/release-board' || path.startsWith('/delivery/release-board?')) {
       if (testState.releaseBoardError) {
         throw new Error('release board unavailable')
       }
@@ -873,7 +877,7 @@ const testState = vi.hoisted(() => ({
         },
       }
     }
-    if (path === '/delivery/release-bundles') {
+    if (path === '/delivery/release-bundles' || path.startsWith('/delivery/release-bundles?')) {
       return {
         data: [
           {
@@ -901,7 +905,7 @@ const testState = vi.hoisted(() => ({
         ],
       }
     }
-    if (path === '/delivery/execution-tasks') {
+    if (path === '/delivery/execution-tasks' || path.startsWith('/delivery/execution-tasks?')) {
       return {
         data: [
           {
@@ -2789,9 +2793,9 @@ describe('ApplicationsPage workspace layout', () => {
       '/delivery/testing?releaseBundleId=bundle-2',
     )
 
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-bundles')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/execution-tasks')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-board')
+    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-bundles?limit=50')
+    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/execution-tasks?limit=100')
+    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-board?limit=100')
     expect(container.querySelector('[aria-label="按验证判断筛选"]')).not.toBeNull()
     const judgment = container.querySelector('[aria-label="晋级判断"]')
     expect(judgment?.textContent).toContain('2.0.0-rc1')
@@ -2824,9 +2828,9 @@ describe('ApplicationsPage workspace layout', () => {
       '/delivery/analysis?status=investigate&executionTaskId=task-failed',
     )
 
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/execution-tasks')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-board')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-bundles')
+    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/execution-tasks?limit=100')
+    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-board?limit=100')
+    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-bundles?limit=50')
     expect(container.querySelector('[aria-label="按问题状态筛选"]')).not.toBeNull()
     const queue = container.querySelector('[aria-label="待处理线索"]')
     const evidence = container.querySelector('[aria-label="问题证据"]')
@@ -2848,9 +2852,13 @@ describe('ApplicationsPage workspace layout', () => {
       '/delivery/testing?judgment=passed',
     )
 
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-bundles')
-    expect(testState.apiGet).not.toHaveBeenCalledWith('/delivery/execution-tasks')
-    expect(testState.apiGet).not.toHaveBeenCalledWith('/delivery/release-board')
+    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-bundles?limit=50')
+    expect(testState.apiGet).not.toHaveBeenCalledWith(
+      expect.stringContaining('/delivery/execution-tasks'),
+    )
+    expect(testState.apiGet).not.toHaveBeenCalledWith(
+      expect.stringContaining('/delivery/release-board'),
+    )
     expect(container.textContent).toContain('没有符合当前判断的候选版本')
     await clickButton(findButton(container, '清除筛选'))
     expect(container.textContent).toContain('证据待核对')
