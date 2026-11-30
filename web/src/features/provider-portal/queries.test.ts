@@ -11,6 +11,20 @@ async function executeQuery(options: { queryFn?: unknown }) {
 describe('providerPortalQueries', () => {
   afterEach(() => vi.restoreAllMocks())
 
+  it('requests the normalized inbox filters and takes one item for the shared count', async () => {
+    const listInbox = vi.spyOn(providerPortalApi, 'listPortalInbox').mockResolvedValue({} as never)
+    const options = providerPortalQueries.inbox({ view: 'submitted', query: ' prod ' }, false)
+
+    expect(options.enabled).toBe(false)
+    await executeQuery(options)
+    expect(listInbox).toHaveBeenLastCalledWith({ view: 'submitted', query: 'prod' })
+
+    const summary = providerPortalQueries.inboxSummary()
+    expect(summary.queryKey).toEqual(providerPortalKeys.inbox({ limit: 1 }))
+    await executeQuery(summary)
+    expect(listInbox).toHaveBeenLastCalledWith({ view: 'actionable', limit: 1 })
+  })
+
   it('returns unwrapped domain values from all query factories', async () => {
     const bootstrap = { applications: [] }
     const applications = [{ id: 'app-1' }]

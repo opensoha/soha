@@ -17,4 +17,14 @@ describe('providerPortalKeys', () => {
       'app-1',
     ])
   })
+
+  it('shares an invalidation prefix while keying each inbox view, source, and result limit', () => {
+    const filters = { view: 'submitted', category: 'heya', query: ' release ', limit: 20 } as const
+    expect(providerPortalKeys.inbox(filters)).toEqual([
+      ...providerPortalKeys.inboxAll(),
+      { ...filters, query: 'release' },
+    ])
+    expect(providerPortalKeys.inbox({ query: '  ' })).toEqual(providerPortalKeys.inbox())
+    expect(providerPortalKeys.inbox({ limit: 1 })).not.toEqual(providerPortalKeys.inbox())
+  })
 })

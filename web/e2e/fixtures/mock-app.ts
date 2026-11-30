@@ -26,6 +26,37 @@ function defaultHeyaReads(url: URL, method: string): MockResponse {
   const location = url.pathname + url.search
   if (location === '/api/v1/announcements/inbox?limit=10')
     return { body: { data: { items: [], unreadCount: 0 } } }
+  if (url.pathname === '/api/v1/portal/inbox')
+    return {
+      body: {
+        data: {
+          items: [],
+          counts: {
+            totalActionable: 0,
+            submittedPending: 0,
+            delivery: 0,
+            appHosting: 0,
+            networkAccess: 0,
+            heya: 0,
+            aiGateway: 0,
+          },
+          degradedSources: [],
+        },
+      },
+    }
+  if (url.pathname === '/api/v1/portal/onboarding')
+    return {
+      body: {
+        data: {
+          dismissed: true,
+          completedCount: 5,
+          totalCount: 5,
+          allCompleted: true,
+          steps: [],
+          updatedAt: '2026-10-16T01:00:00Z',
+        },
+      },
+    }
   if (
     location === '/api/v1/copilot/assistant-mesh/assets?view=mine&offset=0' ||
     location === '/api/v1/copilot/assistant-mesh/profile'

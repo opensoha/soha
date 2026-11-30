@@ -711,6 +711,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		},
 	}})
 
+	deliveryCore.providerPortal.SetMFACredentialReader(identityMFAService)
 	contentSecurity, err := newContentSecurityServices(ctx, cfg.Database, infra, repos, accessService, permissionResolver, systemIntegrationService, secretService, auditService, identityMFAService, cfg.Security.CredentialEncryptionKeys.Active().Secret())
 	if err != nil {
 		infra.cancel()
@@ -1560,11 +1561,15 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 	if cfg.AIGateway.FeishuMesh.Enabled && (!cfg.Modules.AI.Enabled || !cfg.Modules.AIGateway.Enabled) {
 		return apiRoutes.Dependencies{}, errors.New("the Heya Feishu channel requires AI and AI Gateway modules")
 	}
+	var heya *portalHeyaSource
 	if cfg.Modules.AI.Enabled {
-		if err := wireAssistantMeshRoutes(cfg, &dependencies, infra, repos, core, delivery, gateway); err != nil {
+		heya, err = wireAssistantMeshRoutes(cfg, &dependencies, infra, repos, core, delivery, gateway)
+		if err != nil {
 			return apiRoutes.Dependencies{}, err
 		}
 	}
+	wirePortalInbox(&dependencies, cfg.Modules, repos, core, delivery, gateway, heya)
+	wirePortalOnboarding(&dependencies, infra.databaseStore.DB(), cfg.Modules, core, heya)
 	wirePlatformRouteHandlers(&dependencies, cfg, infra, core, delivery, platform)
 	return dependencies, nil
 }

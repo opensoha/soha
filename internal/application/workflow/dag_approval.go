@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -28,6 +29,10 @@ func (s *Service) loadDAGApprovalState(ctx context.Context, principal domainiden
 	if err != nil {
 		return dagApprovalState{}, err
 	}
+	return s.authorizeDAGApproval(ctx, principal, run)
+}
+
+func (s *Service) authorizeDAGApproval(ctx context.Context, principal domainidentity.Principal, run domainworkflow.Run) (dagApprovalState, error) {
 	if run.Scope != "" && run.Scope != "application" {
 		return dagApprovalState{}, fmt.Errorf("%w: approve the delivery target and its final plan", apperrors.ErrInvalidArgument)
 	}
@@ -53,6 +58,32 @@ func (s *Service) loadDAGApprovalState(ctx context.Context, principal domainiden
 		return dagApprovalState{}, fmt.Errorf("%w: approval node not found", apperrors.ErrInvalidArgument)
 	}
 	return dagApprovalState{run: run, app: app, definition: definition, nodeID: nodeID}, nil
+}
+
+type PendingRunApprovalReader interface {
+	ListPendingApprovalRuns(context.Context, int) ([]domainworkflow.Run, error)
+}
+
+func (s *Service) ListPendingRunApprovals(ctx context.Context, principal domainidentity.Principal, reader PendingRunApprovalReader, limit int) ([]domainworkflow.Run, error) {
+	if err := s.authorizePermission(ctx, principal, appaccess.PermDeliveryApplicationEnvApprove); err != nil {
+		return nil, err
+	}
+	runs, err := reader.ListPendingApprovalRuns(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	visible := make([]domainworkflow.Run, 0, len(runs))
+	for _, run := range runs {
+		_, err := s.authorizeDAGApproval(ctx, principal, run)
+		switch {
+		case err == nil:
+			visible = append(visible, run)
+		case errors.Is(err, apperrors.ErrAccessDenied), errors.Is(err, apperrors.ErrNotFound), errors.Is(err, apperrors.ErrInvalidArgument):
+		default:
+			return nil, err
+		}
+	}
+	return visible, nil
 }
 
 func pendingDAGApprovalNodeID(nodeRuns []domainworkflow.NodeRun) string {

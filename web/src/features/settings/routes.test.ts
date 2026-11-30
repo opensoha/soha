@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { settingsRoutes } from './routes'
 
 const routePages = vi.hoisted(() => ({
+  backup: () => null,
   branding: () => null,
   legacySourceConnectionDetail: () => null,
   login: () => null,
@@ -11,6 +12,7 @@ const routePages = vi.hoisted(() => ({
   sourceConnectionDetail: () => null,
 }))
 
+vi.mock('./backup/page', () => ({ ControlPlaneBackupSettingsPage: routePages.backup }))
 vi.mock('./branding/page', () => ({ BrandingSettingsPage: routePages.branding }))
 vi.mock('./identity/page', () => ({ LoginSettingsPage: routePages.login }))
 vi.mock('./overview/page', () => ({ SettingsOverviewPage: routePages.overview }))
@@ -34,6 +36,7 @@ describe('Settings route manifest', () => {
 
     expect(permissionKeys).toEqual(
       expect.arrayContaining([
+        'settings.backup.view',
         'system.online-users.view',
         'system.audit.view',
         'system.operations.view',
@@ -50,10 +53,15 @@ describe('Settings route manifest', () => {
       loaded.set(route.meta.path, (await route.load()).default)
     }
 
-    expect(pageRoutes).toHaveLength(8)
+    expect(pageRoutes).toHaveLength(9)
     expect(loaded.get('/settings/overview')).toBe(routePages.overview)
     expect(loaded.get('/settings/login')).toBe(routePages.login)
     expect(loaded.get('/settings/branding')).toBe(routePages.branding)
+    expect(loaded.get('/settings/backup')).toBe(routePages.backup)
+    expect(settingsRoutes.find((route) => route.meta.id === 'settings-backup')?.meta).toMatchObject({
+      menuId: 'settings-backup',
+      permissionKey: 'settings.backup.view',
+    })
     expect(loaded.get('/settings/runtime-configuration')).toBe(routePages.runtimeConfiguration)
     expect(loaded.get('/settings/source-control')).toBe(routePages.sourceConnections)
     expect(loaded.get('/settings/source-control/new')).toBe(routePages.sourceConnectionDetail)

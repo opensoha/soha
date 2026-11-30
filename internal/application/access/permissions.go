@@ -297,6 +297,8 @@ const (
 	PermSettingsBrandingManage             = "settings.branding.manage"
 	PermSettingsRuntimeConfigView          = "settings.runtime-config.view"
 	PermSettingsRuntimeConfigManage        = "settings.runtime-config.manage"
+	PermSettingsBackupView                 = "settings.backup.view"
+	PermSettingsBackupManage               = "settings.backup.manage"
 	PermSettingsSystemIntegrationsView     = "settings.system-integrations.view"
 	PermSettingsSystemIntegrationsManage   = "settings.system-integrations.manage"
 	PermSoftwarePackageCreate              = "software.package.create"
@@ -576,6 +578,8 @@ var allPermissionKeySet = []string{
 	PermSettingsBrandingManage,
 	PermSettingsRuntimeConfigView,
 	PermSettingsRuntimeConfigManage,
+	PermSettingsBackupView,
+	PermSettingsBackupManage,
 	PermSettingsSystemIntegrationsView,
 	PermSettingsSystemIntegrationsManage,
 	PermSoftwarePackageCreate,
@@ -845,6 +849,8 @@ var opsRolePermissionKeys = []string{
 	PermSettingsBrandingView,
 	PermSettingsBrandingManage,
 	PermSettingsRuntimeConfigView,
+	PermSettingsBackupView,
+	PermSettingsBackupManage,
 	PermAppHostingAdminView,
 	PermAppHostingAdminManage,
 	PermAppHostingAppsView,

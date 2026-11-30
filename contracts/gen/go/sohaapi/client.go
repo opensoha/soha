@@ -92,6 +92,73 @@ func (c *Client) GetReadyz(ctx context.Context) (GenericObject, error) {
 	return out, nil
 }
 
+func (c *Client) GetControlPlaneBackupConfig(ctx context.Context) (ControlPlaneBackupConfig, error) {
+	var out ControlPlaneBackupConfigEnvelope
+	if err := c.doJSON(ctx, http.MethodGet, "/settings/backups/config", true, nil, &out); err != nil {
+		return ControlPlaneBackupConfig{}, err
+	}
+	return out.Data, nil
+}
+
+func (c *Client) UpdateControlPlaneBackupConfig(ctx context.Context, req ControlPlaneBackupConfigInput) (ControlPlaneBackupConfig, error) {
+	var out ControlPlaneBackupConfigEnvelope
+	if err := c.doJSON(ctx, http.MethodPut, "/settings/backups/config", true, req, &out); err != nil {
+		return ControlPlaneBackupConfig{}, err
+	}
+	return out.Data, nil
+}
+
+func (c *Client) TestControlPlaneBackupConfig(ctx context.Context, req ControlPlaneBackupConfigTestInput) (ControlPlaneBackupConnectionTestResult, error) {
+	var out ControlPlaneBackupConnectionTestEnvelope
+	if err := c.doJSON(ctx, http.MethodPost, "/settings/backups/config/test", true, req, &out); err != nil {
+		return ControlPlaneBackupConnectionTestResult{}, err
+	}
+	return out.Data, nil
+}
+
+func (c *Client) ListControlPlaneBackups(ctx context.Context, limit int) ([]ControlPlaneBackupRecord, error) {
+	var out ControlPlaneBackupListEnvelope
+	path := "/settings/backups"
+	if limit > 0 {
+		path += "?limit=" + strconv.Itoa(limit)
+	}
+	if err := c.doJSON(ctx, http.MethodGet, path, true, nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Items, nil
+}
+
+func (c *Client) CreateControlPlaneBackup(ctx context.Context, req ControlPlaneBackupCreateInput) (ControlPlaneBackupRecord, error) {
+	var out ControlPlaneBackupEnvelope
+	if err := c.doJSON(ctx, http.MethodPost, "/settings/backups", true, req, &out); err != nil {
+		return ControlPlaneBackupRecord{}, err
+	}
+	return out.Data, nil
+}
+
+func (c *Client) GetControlPlaneBackup(ctx context.Context, backupID string) (ControlPlaneBackupRecord, error) {
+	var out ControlPlaneBackupEnvelope
+	path := "/settings/backups/" + url.PathEscape(strings.TrimSpace(backupID))
+	if err := c.doJSON(ctx, http.MethodGet, path, true, nil, &out); err != nil {
+		return ControlPlaneBackupRecord{}, err
+	}
+	return out.Data, nil
+}
+
+func (c *Client) RestoreControlPlaneBackup(ctx context.Context, backupID string, req ControlPlaneBackupRestoreInput) (ControlPlaneBackupRestoreResult, error) {
+	var out ControlPlaneBackupRestoreEnvelope
+	path := "/settings/backups/" + url.PathEscape(strings.TrimSpace(backupID)) + "/restore"
+	if err := c.doJSON(ctx, http.MethodPost, path, true, req, &out); err != nil {
+		return ControlPlaneBackupRestoreResult{}, err
+	}
+	return out.Data, nil
+}
+
+func (c *Client) DeleteControlPlaneBackup(ctx context.Context, backupID string) error {
+	path := "/settings/backups/" + url.PathEscape(strings.TrimSpace(backupID))
+	return c.doJSON(ctx, http.MethodDelete, path, true, nil, nil)
+}
+
 func (c *Client) GetAgentProviderCatalog(ctx context.Context) (AgentProviderCatalog, error) {
 	var out AgentProviderCatalogEnvelope
 	if err := c.doJSON(ctx, http.MethodGet, "/ai/agent-providers/catalog", true, nil, &out); err != nil {

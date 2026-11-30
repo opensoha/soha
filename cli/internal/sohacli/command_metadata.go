@@ -23,6 +23,7 @@ var topLevelCommandSpecs = []commandSpec{
 	observeCommandSpec(),
 	directoryCommandSpec(),
 	networkAccessCommandSpec(),
+	backupCommandSpec(),
 	{Name: "tui", Usage: "soha tui [--profile NAME] [--cluster-id ID] [--namespace NAME]", Summary: "Browse workbenches, chat and review explicit task or approval actions in an interactive terminal", Examples: []string{"soha tui --profile local --cluster-id cluster-1 --namespace default"}, Handler: runTUI},
 	{
 		Name:     "version",

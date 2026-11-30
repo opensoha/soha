@@ -2675,6 +2675,66 @@ func (e ComputeTaskVerificationStatus) Valid() bool {
 	}
 }
 
+// Defines values for ControlPlaneBackupEncryptionAlgorithm.
+const (
+	ControlPlaneBackupEncryptionAlgorithmAES256GCM ControlPlaneBackupEncryptionAlgorithm = "AES-256-GCM"
+)
+
+// Valid indicates whether the value is a known member of the ControlPlaneBackupEncryptionAlgorithm enum.
+func (e ControlPlaneBackupEncryptionAlgorithm) Valid() bool {
+	switch e {
+	case ControlPlaneBackupEncryptionAlgorithmAES256GCM:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControlPlaneBackupStatus.
+const (
+	ControlPlaneBackupStatusFailed    ControlPlaneBackupStatus = "failed"
+	ControlPlaneBackupStatusRestored  ControlPlaneBackupStatus = "restored"
+	ControlPlaneBackupStatusRunning   ControlPlaneBackupStatus = "running"
+	ControlPlaneBackupStatusSucceeded ControlPlaneBackupStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ControlPlaneBackupStatus enum.
+func (e ControlPlaneBackupStatus) Valid() bool {
+	switch e {
+	case ControlPlaneBackupStatusFailed:
+		return true
+	case ControlPlaneBackupStatusRestored:
+		return true
+	case ControlPlaneBackupStatusRunning:
+		return true
+	case ControlPlaneBackupStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControlPlaneBackupTriggerType.
+const (
+	ControlPlaneBackupTriggerTypeManual     ControlPlaneBackupTriggerType = "manual"
+	ControlPlaneBackupTriggerTypePreRestore ControlPlaneBackupTriggerType = "pre_restore"
+	ControlPlaneBackupTriggerTypeScheduled  ControlPlaneBackupTriggerType = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the ControlPlaneBackupTriggerType enum.
+func (e ControlPlaneBackupTriggerType) Valid() bool {
+	switch e {
+	case ControlPlaneBackupTriggerTypeManual:
+		return true
+	case ControlPlaneBackupTriggerTypePreRestore:
+		return true
+	case ControlPlaneBackupTriggerTypeScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DLPDataLevel.
 const (
 	DLPDataLevelConfidential DLPDataLevel = "confidential"
@@ -13376,6 +13436,150 @@ func (e PluginSourceInfoKind) Valid() bool {
 	}
 }
 
+// Defines values for PortalInboxCategory.
+const (
+	PortalInboxCategoryAIGateway     PortalInboxCategory = "ai_gateway"
+	PortalInboxCategoryAppHosting    PortalInboxCategory = "app_hosting"
+	PortalInboxCategoryDelivery      PortalInboxCategory = "delivery"
+	PortalInboxCategoryHeya          PortalInboxCategory = "heya"
+	PortalInboxCategoryNetworkAccess PortalInboxCategory = "network_access"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxCategory enum.
+func (e PortalInboxCategory) Valid() bool {
+	switch e {
+	case PortalInboxCategoryAIGateway:
+		return true
+	case PortalInboxCategoryAppHosting:
+		return true
+	case PortalInboxCategoryDelivery:
+		return true
+	case PortalInboxCategoryHeya:
+		return true
+	case PortalInboxCategoryNetworkAccess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxDecisionAction.
+const (
+	PortalInboxDecisionActionApprove PortalInboxDecisionAction = "approve"
+	PortalInboxDecisionActionReject  PortalInboxDecisionAction = "reject"
+	PortalInboxDecisionActionReply   PortalInboxDecisionAction = "reply"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxDecisionAction enum.
+func (e PortalInboxDecisionAction) Valid() bool {
+	switch e {
+	case PortalInboxDecisionActionApprove:
+		return true
+	case PortalInboxDecisionActionReject:
+		return true
+	case PortalInboxDecisionActionReply:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxItemPriority.
+const (
+	PortalInboxItemPriorityHigh   PortalInboxItemPriority = "high"
+	PortalInboxItemPriorityNormal PortalInboxItemPriority = "normal"
+	PortalInboxItemPriorityUrgent PortalInboxItemPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxItemPriority enum.
+func (e PortalInboxItemPriority) Valid() bool {
+	switch e {
+	case PortalInboxItemPriorityHigh:
+		return true
+	case PortalInboxItemPriorityNormal:
+		return true
+	case PortalInboxItemPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxItemRiskLevel.
+const (
+	PortalInboxItemRiskLevelCritical PortalInboxItemRiskLevel = "critical"
+	PortalInboxItemRiskLevelHigh     PortalInboxItemRiskLevel = "high"
+	PortalInboxItemRiskLevelLow      PortalInboxItemRiskLevel = "low"
+	PortalInboxItemRiskLevelMedium   PortalInboxItemRiskLevel = "medium"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxItemRiskLevel enum.
+func (e PortalInboxItemRiskLevel) Valid() bool {
+	switch e {
+	case PortalInboxItemRiskLevelCritical:
+		return true
+	case PortalInboxItemRiskLevelHigh:
+		return true
+	case PortalInboxItemRiskLevelLow:
+		return true
+	case PortalInboxItemRiskLevelMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxItemStatus.
+const (
+	PortalInboxItemStatusApproved    PortalInboxItemStatus = "approved"
+	PortalInboxItemStatusExpired     PortalInboxItemStatus = "expired"
+	PortalInboxItemStatusInvalidated PortalInboxItemStatus = "invalidated"
+	PortalInboxItemStatusPending     PortalInboxItemStatus = "pending"
+	PortalInboxItemStatusRejected    PortalInboxItemStatus = "rejected"
+	PortalInboxItemStatusReplied     PortalInboxItemStatus = "replied"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxItemStatus enum.
+func (e PortalInboxItemStatus) Valid() bool {
+	switch e {
+	case PortalInboxItemStatusApproved:
+		return true
+	case PortalInboxItemStatusExpired:
+		return true
+	case PortalInboxItemStatusInvalidated:
+		return true
+	case PortalInboxItemStatusPending:
+		return true
+	case PortalInboxItemStatusRejected:
+		return true
+	case PortalInboxItemStatusReplied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxView.
+const (
+	PortalInboxViewActionable PortalInboxView = "actionable"
+	PortalInboxViewAll        PortalInboxView = "all"
+	PortalInboxViewSubmitted  PortalInboxView = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxView enum.
+func (e PortalInboxView) Valid() bool {
+	switch e {
+	case PortalInboxViewActionable:
+		return true
+	case PortalInboxViewAll:
+		return true
+	case PortalInboxViewSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PortalLaunchDecisionDecision.
 const (
 	PortalLaunchDecisionDecisionAllow PortalLaunchDecisionDecision = "allow"
@@ -13403,6 +13607,51 @@ func (e PortalLaunchRequestSurface) Valid() bool {
 	case Desktop:
 		return true
 	case Web:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalOnboardingStepKey.
+const (
+	PortalOnboardingStepKeyAccountMFA       PortalOnboardingStepKey = "account_mfa"
+	PortalOnboardingStepKeyDesktopClient    PortalOnboardingStepKey = "desktop_client"
+	PortalOnboardingStepKeyLaunchFirstApp   PortalOnboardingStepKey = "launch_first_app"
+	PortalOnboardingStepKeyMeetHeya         PortalOnboardingStepKey = "meet_heya"
+	PortalOnboardingStepKeyWorkspaceHosting PortalOnboardingStepKey = "workspace_hosting"
+)
+
+// Valid indicates whether the value is a known member of the PortalOnboardingStepKey enum.
+func (e PortalOnboardingStepKey) Valid() bool {
+	switch e {
+	case PortalOnboardingStepKeyAccountMFA:
+		return true
+	case PortalOnboardingStepKeyDesktopClient:
+		return true
+	case PortalOnboardingStepKeyLaunchFirstApp:
+		return true
+	case PortalOnboardingStepKeyMeetHeya:
+		return true
+	case PortalOnboardingStepKeyWorkspaceHosting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalOnboardingVerificationSource.
+const (
+	PortalOnboardingVerificationSourceManual PortalOnboardingVerificationSource = "manual"
+	PortalOnboardingVerificationSourceSystem PortalOnboardingVerificationSource = "system"
+)
+
+// Valid indicates whether the value is a known member of the PortalOnboardingVerificationSource enum.
+func (e PortalOnboardingVerificationSource) Valid() bool {
+	switch e {
+	case PortalOnboardingVerificationSourceManual:
+		return true
+	case PortalOnboardingVerificationSourceSystem:
 		return true
 	default:
 		return false
@@ -21888,6 +22137,150 @@ type ConnectionCheckResultEnvelope struct {
 	// Data Current connection health from a synchronous probe. This result is not a task and has no task identifier or lifecycle actions.
 	Data ConnectionCheckResult `json:"data"`
 }
+
+// ControlPlaneBackupConfig defines model for ControlPlaneBackupConfig.
+type ControlPlaneBackupConfig struct {
+	AccessKeyPreview    string                                `json:"accessKeyPreview,omitempty"`
+	Bucket              string                                `json:"bucket"`
+	Enabled             bool                                  `json:"enabled"`
+	EncryptionAlgorithm ControlPlaneBackupEncryptionAlgorithm `json:"encryptionAlgorithm"`
+	Endpoint            string                                `json:"endpoint"`
+	ForcePathStyle      bool                                  `json:"forcePathStyle"`
+	HasCredentials      bool                                  `json:"hasCredentials"`
+	HasEncryptionKey    bool                                  `json:"hasEncryptionKey"`
+	IntervalHours       int                                   `json:"intervalHours"`
+	KeyFingerprint      string                                `json:"keyFingerprint,omitempty"`
+	LastError           string                                `json:"lastError,omitempty"`
+	LastScheduledRunAt  *time.Time                            `json:"lastScheduledRunAt,omitempty"`
+	NextScheduledRunAt  *time.Time                            `json:"nextScheduledRunAt,omitempty"`
+	Prefix              string                                `json:"prefix"`
+	Region              string                                `json:"region"`
+	RetentionCount      int                                   `json:"retentionCount"`
+	ScheduleEnabled     bool                                  `json:"scheduleEnabled"`
+	UpdatedAt           time.Time                             `json:"updatedAt"`
+	UpdatedBy           string                                `json:"updatedBy,omitempty"`
+}
+
+// ControlPlaneBackupConfigEnvelope defines model for ControlPlaneBackupConfigEnvelope.
+type ControlPlaneBackupConfigEnvelope struct {
+	Data ControlPlaneBackupConfig `json:"data"`
+}
+
+// ControlPlaneBackupConfigInput defines model for ControlPlaneBackupConfigInput.
+type ControlPlaneBackupConfigInput struct {
+	AccessKeyID          string `json:"accessKeyId,omitempty"`
+	Bucket               string `json:"bucket"`
+	Enabled              bool   `json:"enabled"`
+	EncryptionPassphrase string `json:"encryptionPassphrase,omitempty"`
+	Endpoint             string `json:"endpoint"`
+	ForcePathStyle       bool   `json:"forcePathStyle"`
+	IntervalHours        int    `json:"intervalHours"`
+	Prefix               string `json:"prefix"`
+	Region               string `json:"region"`
+	RetentionCount       int    `json:"retentionCount"`
+	ScheduleEnabled      bool   `json:"scheduleEnabled"`
+	SecretAccessKey      string `json:"secretAccessKey,omitempty"`
+}
+
+// ControlPlaneBackupConfigTestInput defines model for ControlPlaneBackupConfigTestInput.
+type ControlPlaneBackupConfigTestInput struct {
+	AccessKeyID          string `json:"accessKeyId,omitempty"`
+	Bucket               string `json:"bucket,omitempty"`
+	EncryptionPassphrase string `json:"encryptionPassphrase,omitempty"`
+	Endpoint             string `json:"endpoint,omitempty"`
+	ForcePathStyle       bool   `json:"forcePathStyle,omitempty"`
+	Prefix               string `json:"prefix,omitempty"`
+	Region               string `json:"region,omitempty"`
+	SecretAccessKey      string `json:"secretAccessKey,omitempty"`
+}
+
+// ControlPlaneBackupConnectionTestEnvelope defines model for ControlPlaneBackupConnectionTestEnvelope.
+type ControlPlaneBackupConnectionTestEnvelope struct {
+	Data ControlPlaneBackupConnectionTestResult `json:"data"`
+}
+
+// ControlPlaneBackupConnectionTestResult defines model for ControlPlaneBackupConnectionTestResult.
+type ControlPlaneBackupConnectionTestResult struct {
+	BucketAccessible bool      `json:"bucketAccessible"`
+	CheckedAt        time.Time `json:"checkedAt"`
+	EncryptionReady  bool      `json:"encryptionReady"`
+	Message          string    `json:"message,omitempty"`
+	Reachable        bool      `json:"reachable"`
+	WriteVerified    bool      `json:"writeVerified"`
+}
+
+// ControlPlaneBackupCreateInput defines model for ControlPlaneBackupCreateInput.
+type ControlPlaneBackupCreateInput struct {
+	Note string `json:"note,omitempty"`
+}
+
+// ControlPlaneBackupEncryptionAlgorithm defines model for ControlPlaneBackupEncryptionAlgorithm.
+type ControlPlaneBackupEncryptionAlgorithm string
+
+// ControlPlaneBackupEnvelope defines model for ControlPlaneBackupEnvelope.
+type ControlPlaneBackupEnvelope struct {
+	Data ControlPlaneBackupRecord `json:"data"`
+}
+
+// ControlPlaneBackupListEnvelope defines model for ControlPlaneBackupListEnvelope.
+type ControlPlaneBackupListEnvelope struct {
+	Items []ControlPlaneBackupRecord `json:"items"`
+}
+
+// ControlPlaneBackupRecord defines model for ControlPlaneBackupRecord.
+type ControlPlaneBackupRecord struct {
+	CompletedAt            *time.Time                            `json:"completedAt,omitempty"`
+	CreatedBy              string                                `json:"createdBy,omitempty"`
+	EncryptionAlgorithm    ControlPlaneBackupEncryptionAlgorithm `json:"encryptionAlgorithm"`
+	ErrorMessage           string                                `json:"errorMessage,omitempty"`
+	ID                     string                                `json:"id"`
+	KeyFingerprint         string                                `json:"keyFingerprint,omitempty"`
+	Note                   string                                `json:"note,omitempty"`
+	ObjectKey              string                                `json:"objectKey"`
+	RestoredAt             *time.Time                            `json:"restoredAt,omitempty"`
+	SchemaMigrationVersion int                                   `json:"schemaMigrationVersion"`
+	Sha256Digest           string                                `json:"sha256Digest"`
+	SizeBytes              int64                                 `json:"sizeBytes"`
+	StartedAt              time.Time                             `json:"startedAt"`
+	Status                 ControlPlaneBackupStatus              `json:"status"`
+	TableCounts            []ControlPlaneBackupTableCount        `json:"tableCounts"`
+	TriggerType            ControlPlaneBackupTriggerType         `json:"triggerType"`
+}
+
+// ControlPlaneBackupRestoreEnvelope defines model for ControlPlaneBackupRestoreEnvelope.
+type ControlPlaneBackupRestoreEnvelope struct {
+	Data ControlPlaneBackupRestoreResult `json:"data"`
+}
+
+// ControlPlaneBackupRestoreInput defines model for ControlPlaneBackupRestoreInput.
+type ControlPlaneBackupRestoreInput struct {
+	ConfirmBackupID string `json:"confirmBackupId"`
+	DryRun          bool   `json:"dryRun"`
+}
+
+// ControlPlaneBackupRestoreResult defines model for ControlPlaneBackupRestoreResult.
+type ControlPlaneBackupRestoreResult struct {
+	BackupID               string    `json:"backupId"`
+	CompletedAt            time.Time `json:"completedAt"`
+	DryRun                 bool      `json:"dryRun"`
+	Message                string    `json:"message,omitempty"`
+	PreRestoreBackupID     string    `json:"preRestoreBackupId,omitempty"`
+	RestoredTables         []string  `json:"restoredTables"`
+	SchemaMigrationVersion int       `json:"schemaMigrationVersion"`
+	VerifiedIntegrity      bool      `json:"verifiedIntegrity"`
+}
+
+// ControlPlaneBackupStatus defines model for ControlPlaneBackupStatus.
+type ControlPlaneBackupStatus string
+
+// ControlPlaneBackupTableCount defines model for ControlPlaneBackupTableCount.
+type ControlPlaneBackupTableCount struct {
+	Rows  int    `json:"rows"`
+	Table string `json:"table"`
+}
+
+// ControlPlaneBackupTriggerType defines model for ControlPlaneBackupTriggerType.
+type ControlPlaneBackupTriggerType string
 
 // CreateHostedAppRequest defines model for CreateHostedAppRequest.
 type CreateHostedAppRequest struct {
@@ -37922,6 +38315,110 @@ type PortalHostedAppItem struct {
 	URL         string               `json:"url"`
 }
 
+// PortalInboxCategory defines model for PortalInboxCategory.
+type PortalInboxCategory string
+
+// PortalInboxCounts defines model for PortalInboxCounts.
+type PortalInboxCounts struct {
+	AIGateway        int `json:"aiGateway"`
+	AppHosting       int `json:"appHosting"`
+	Delivery         int `json:"delivery"`
+	Heya             int `json:"heya"`
+	NetworkAccess    int `json:"networkAccess"`
+	SubmittedPending int `json:"submittedPending"`
+	TotalActionable  int `json:"totalActionable"`
+}
+
+// PortalInboxDecisionAction defines model for PortalInboxDecisionAction.
+type PortalInboxDecisionAction string
+
+// PortalInboxDecisionEnvelope defines model for PortalInboxDecisionEnvelope.
+type PortalInboxDecisionEnvelope struct {
+	Data PortalInboxDecisionResult `json:"data"`
+}
+
+// PortalInboxDecisionInput defines model for PortalInboxDecisionInput.
+type PortalInboxDecisionInput struct {
+	Decision       PortalInboxDecisionAction `json:"decision"`
+	ExpectedDigest string                    `json:"expectedDigest,omitempty"`
+	Reason         string                    `json:"reason,omitempty"`
+	ReplyContent   string                    `json:"replyContent,omitempty"`
+}
+
+// PortalInboxDecisionResult defines model for PortalInboxDecisionResult.
+type PortalInboxDecisionResult struct {
+	Category  PortalInboxCategory       `json:"category"`
+	DecidedAt time.Time                 `json:"decidedAt"`
+	Decision  PortalInboxDecisionAction `json:"decision"`
+	ID        string                    `json:"id"`
+	Message   string                    `json:"message,omitempty"`
+	Status    PortalInboxItemStatus     `json:"status"`
+}
+
+// PortalInboxDegradedSource defines model for PortalInboxDegradedSource.
+type PortalInboxDegradedSource struct {
+	Category PortalInboxCategory `json:"category"`
+	Reason   string              `json:"reason"`
+}
+
+// PortalInboxItem defines model for PortalInboxItem.
+type PortalInboxItem struct {
+	CanApprove             bool                       `json:"canApprove"`
+	CanReject              bool                       `json:"canReject"`
+	CanReply               bool                       `json:"canReply,omitempty"`
+	Category               PortalInboxCategory        `json:"category"`
+	CreatedAt              time.Time                  `json:"createdAt"`
+	EnvironmentOrScope     string                     `json:"environmentOrScope,omitempty"`
+	ExpectedDigest         string                     `json:"expectedDigest,omitempty"`
+	ExpiresAt              *time.Time                 `json:"expiresAt,omitempty"`
+	ID                     string                     `json:"id"`
+	Metadata               []PortalInboxMetadataEntry `json:"metadata,omitempty"`
+	Priority               PortalInboxItemPriority    `json:"priority"`
+	RequesterDepartment    string                     `json:"requesterDepartment,omitempty"`
+	RequesterID            string                     `json:"requesterId,omitempty"`
+	RequesterName          string                     `json:"requesterName,omitempty"`
+	RequiresReasonOnReject bool                       `json:"requiresReasonOnReject"`
+	ResourceName           string                     `json:"resourceName,omitempty"`
+	RiskLevel              PortalInboxItemRiskLevel   `json:"riskLevel,omitempty"`
+	SourceID               string                     `json:"sourceId"`
+	Status                 PortalInboxItemStatus      `json:"status"`
+	SubKind                string                     `json:"subKind"`
+	Summary                string                     `json:"summary"`
+	TargetPath             string                     `json:"targetPath"`
+	Title                  string                     `json:"title"`
+}
+
+// PortalInboxItemPriority defines model for PortalInboxItemPriority.
+type PortalInboxItemPriority string
+
+// PortalInboxItemRiskLevel defines model for PortalInboxItemRiskLevel.
+type PortalInboxItemRiskLevel string
+
+// PortalInboxItemStatus defines model for PortalInboxItemStatus.
+type PortalInboxItemStatus string
+
+// PortalInboxList defines model for PortalInboxList.
+type PortalInboxList struct {
+	Counts          PortalInboxCounts           `json:"counts"`
+	DegradedSources []PortalInboxDegradedSource `json:"degradedSources"`
+	Items           []PortalInboxItem           `json:"items"`
+}
+
+// PortalInboxListEnvelope defines model for PortalInboxListEnvelope.
+type PortalInboxListEnvelope struct {
+	Data PortalInboxList `json:"data"`
+}
+
+// PortalInboxMetadataEntry defines model for PortalInboxMetadataEntry.
+type PortalInboxMetadataEntry struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// PortalInboxView defines model for PortalInboxView.
+type PortalInboxView string
+
 // PortalLaunchDecision defines model for PortalLaunchDecision.
 type PortalLaunchDecision struct {
 	Application      IdentityApplication             `json:"application"`
@@ -37946,6 +38443,47 @@ type PortalLaunchRequest struct {
 
 // PortalLaunchRequestSurface defines model for PortalLaunchRequest.Surface.
 type PortalLaunchRequestSurface string
+
+// PortalOnboardingChecklist defines model for PortalOnboardingChecklist.
+type PortalOnboardingChecklist struct {
+	AllCompleted   bool                   `json:"allCompleted"`
+	CompletedCount int                    `json:"completedCount"`
+	Dismissed      bool                   `json:"dismissed"`
+	Steps          []PortalOnboardingStep `json:"steps"`
+	TotalCount     int                    `json:"totalCount"`
+	UpdatedAt      time.Time              `json:"updatedAt"`
+}
+
+// PortalOnboardingEnvelope defines model for PortalOnboardingEnvelope.
+type PortalOnboardingEnvelope struct {
+	Data PortalOnboardingChecklist `json:"data"`
+}
+
+// PortalOnboardingStateInput defines model for PortalOnboardingStateInput.
+type PortalOnboardingStateInput struct {
+	Dismissed         bool                    `json:"dismissed,omitempty"`
+	MarkStepCompleted PortalOnboardingStepKey `json:"markStepCompleted,omitempty"`
+	ResetDismissed    bool                    `json:"resetDismissed,omitempty"`
+}
+
+// PortalOnboardingStep defines model for PortalOnboardingStep.
+type PortalOnboardingStep struct {
+	ActionLabel        string                             `json:"actionLabel"`
+	ActionPath         string                             `json:"actionPath"`
+	Completed          bool                               `json:"completed"`
+	CompletedAt        *time.Time                         `json:"completedAt,omitempty"`
+	Description        string                             `json:"description"`
+	Key                PortalOnboardingStepKey            `json:"key"`
+	Optional           bool                               `json:"optional"`
+	Title              string                             `json:"title"`
+	VerificationSource PortalOnboardingVerificationSource `json:"verificationSource"`
+}
+
+// PortalOnboardingStepKey defines model for PortalOnboardingStepKey.
+type PortalOnboardingStepKey string
+
+// PortalOnboardingVerificationSource defines model for PortalOnboardingVerificationSource.
+type PortalOnboardingVerificationSource string
 
 // PortalSecuritySummary defines model for PortalSecuritySummary.
 type PortalSecuritySummary struct {
@@ -42893,6 +43431,9 @@ type ComputeResourceID = string
 // ComputeTaskID defines model for ComputeTaskID.
 type ComputeTaskID = string
 
+// ControlPlaneBackupID defines model for ControlPlaneBackupID.
+type ControlPlaneBackupID = string
+
 // CopilotRunID defines model for CopilotRunID.
 type CopilotRunID = string
 
@@ -43135,6 +43676,9 @@ type PluginID = string
 
 // PortalApplicationID defines model for PortalApplicationID.
 type PortalApplicationID = string
+
+// PortalInboxItemID defines model for PortalInboxItemID.
+type PortalInboxItemID = string
 
 // ProviderID defines model for ProviderID.
 type ProviderID = string
@@ -45934,6 +46478,14 @@ type RollbackInstalledPluginParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ListPortalInboxItemsParams defines parameters for ListPortalInboxItems.
+type ListPortalInboxItemsParams struct {
+	Category PortalInboxCategory `form:"category,omitempty" json:"category,omitempty"`
+	View     PortalInboxView     `form:"view,omitempty" json:"view,omitempty"`
+	Query    string              `form:"query,omitempty" json:"query,omitempty"`
+	Limit    int                 `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListPortalRecentLaunchesParams defines parameters for ListPortalRecentLaunches.
 type ListPortalRecentLaunchesParams struct {
 	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -45974,6 +46526,11 @@ type ListSecretsParams struct {
 
 // SetWorkbenchRuntimeAssetEnabledParamsKind defines parameters for SetWorkbenchRuntimeAssetEnabled.
 type SetWorkbenchRuntimeAssetEnabledParamsKind string
+
+// ListControlPlaneBackupsParams defines parameters for ListControlPlaneBackups.
+type ListControlPlaneBackupsParams struct {
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // ListSoftwarePackagesParams defines parameters for ListSoftwarePackages.
 type ListSoftwarePackagesParams struct {
@@ -47573,6 +48130,12 @@ type UpgradeInstalledPluginJSONRequestBody = PluginInstallRequest
 // LaunchPortalApplicationJSONRequestBody defines body for LaunchPortalApplication for application/json ContentType.
 type LaunchPortalApplicationJSONRequestBody = PortalLaunchRequest
 
+// DecidePortalInboxItemJSONRequestBody defines body for DecidePortalInboxItem for application/json ContentType.
+type DecidePortalInboxItemJSONRequestBody = PortalInboxDecisionInput
+
+// UpdatePortalOnboardingStateJSONRequestBody defines body for UpdatePortalOnboardingState for application/json ContentType.
+type UpdatePortalOnboardingStateJSONRequestBody = PortalOnboardingStateInput
+
 // CreateRegistryConnectionJSONRequestBody defines body for CreateRegistryConnection for application/json ContentType.
 type CreateRegistryConnectionJSONRequestBody = RegistryConnectionInput
 
@@ -47620,6 +48183,18 @@ type SetWorkbenchRuntimeAssetEnabledJSONRequestBody = WorkbenchRuntimeAssetEnabl
 
 // PublishWorkbenchRuntimeProfileJSONRequestBody defines body for PublishWorkbenchRuntimeProfile for application/json ContentType.
 type PublishWorkbenchRuntimeProfileJSONRequestBody = WorkbenchRuntimeProfileUpdate
+
+// CreateControlPlaneBackupJSONRequestBody defines body for CreateControlPlaneBackup for application/json ContentType.
+type CreateControlPlaneBackupJSONRequestBody = ControlPlaneBackupCreateInput
+
+// UpdateControlPlaneBackupConfigJSONRequestBody defines body for UpdateControlPlaneBackupConfig for application/json ContentType.
+type UpdateControlPlaneBackupConfigJSONRequestBody = ControlPlaneBackupConfigInput
+
+// TestControlPlaneBackupConfigJSONRequestBody defines body for TestControlPlaneBackupConfig for application/json ContentType.
+type TestControlPlaneBackupConfigJSONRequestBody = ControlPlaneBackupConfigTestInput
+
+// RestoreControlPlaneBackupJSONRequestBody defines body for RestoreControlPlaneBackup for application/json ContentType.
+type RestoreControlPlaneBackupJSONRequestBody = ControlPlaneBackupRestoreInput
 
 // UpdateBrandingSettingsJSONRequestBody defines body for UpdateBrandingSettings for application/json ContentType.
 type UpdateBrandingSettingsJSONRequestBody = UpdateBrandingSettingsRequest

@@ -1,8 +1,27 @@
 import { queryOptions } from '@tanstack/react-query'
 import { providerPortalApi } from './api'
 import { providerPortalKeys } from './keys'
+import type { PortalInboxParams } from './shared/types'
 
 export const providerPortalQueries = {
+  inbox: (params: PortalInboxParams = {}, enabled = true) => {
+    const queryKey = providerPortalKeys.inbox(params)
+    return queryOptions({
+      queryKey,
+      queryFn: () => providerPortalApi.listPortalInbox(queryKey[2]),
+      enabled,
+    })
+  },
+  inboxSummary: (enabled = true) =>
+    queryOptions({
+      queryKey: providerPortalKeys.inbox({ limit: 1 }),
+      queryFn: () => providerPortalApi.listPortalInbox({ view: 'actionable', limit: 1 }),
+      enabled,
+      retry: false,
+      staleTime: 30_000,
+      refetchInterval: (query) =>
+        query.state.status === 'success' && query.state.data?.counts ? 60_000 : false,
+    }),
   bootstrap: (enabled = true) =>
     queryOptions({
       queryKey: providerPortalKeys.bootstrap(),

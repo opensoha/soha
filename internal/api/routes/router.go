@@ -14,8 +14,11 @@ import (
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	accesshandler "github.com/opensoha/soha/internal/api/handlers/access"
 	apphostinghandler "github.com/opensoha/soha/internal/api/handlers/apphosting"
+	backuphandler "github.com/opensoha/soha/internal/api/handlers/backup"
 	directorysynchandler "github.com/opensoha/soha/internal/api/handlers/directorysync"
 	outpostruntimehandler "github.com/opensoha/soha/internal/api/handlers/outpostruntime"
+	portalinboxhandler "github.com/opensoha/soha/internal/api/handlers/portalinbox"
+	portalonboardinghandler "github.com/opensoha/soha/internal/api/handlers/portalonboarding"
 	providerportalhandler "github.com/opensoha/soha/internal/api/handlers/providerportal"
 	radiushandler "github.com/opensoha/soha/internal/api/handlers/radiusdeployment"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
@@ -108,6 +111,9 @@ type Dependencies struct {
 	ModuleState                apiMiddleware.ModuleState
 	Auth                       *apiHandlers.AuthHandler
 	MFA                        *apiHandlers.MFAHandler
+	PortalInbox                *portalinboxhandler.Handler
+	PortalOnboarding           *portalonboardinghandler.Handler
+	ControlPlaneBackup         *backuphandler.Handler
 	ProviderPortal             *providerportalhandler.Handler
 	Authn                      apiMiddleware.AccessTokenParser
 }

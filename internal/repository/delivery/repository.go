@@ -1361,9 +1361,11 @@ func (r *Repository) CreateDeliveryPlan(ctx context.Context, input domaindeliver
 	return item, nil
 }
 
+const deliveryPlanColumns = `id, source, status, application_id, application_name, application_environment_id, environment_key, action, target_id, target_ids, target_summary, build_source_id, release_bundle_id, ref_type, ref_name, image_tag, release_name, container_name, reason, risk_level, requires_approval, impact, rollback_strategy, variables, build_args, manifest_snapshots, helm_snapshots, helm_prepared_ciphertext, docker_snapshots, docker_prepared, created_by, confirmed_at, created_at, updated_at, template_candidate_id`
+
 func (r *Repository) GetDeliveryPlan(ctx context.Context, id string) (domaindelivery.DeliveryPlan, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, source, status, application_id, application_name, application_environment_id, environment_key, action, target_id, target_ids, target_summary, build_source_id, release_bundle_id, ref_type, ref_name, image_tag, release_name, container_name, reason, risk_level, requires_approval, impact, rollback_strategy, variables, build_args, manifest_snapshots, helm_snapshots, helm_prepared_ciphertext, docker_snapshots, docker_prepared, created_by, confirmed_at, created_at, updated_at, template_candidate_id
+		SELECT `+deliveryPlanColumns+`
 		FROM delivery_plans
 		WHERE id = ?
 		LIMIT 1
@@ -1775,72 +1777,95 @@ func scanDeliveryDraftRow(row *sql.Row) (domaindelivery.DeliveryDraft, error) {
 	return item, nil
 }
 
-func scanDeliveryPlanRow(row *sql.Row) (domaindelivery.DeliveryPlan, error) {
+type deliveryPlanScanFields struct {
+	applicationName  sql.NullString
+	environmentKey   sql.NullString
+	targetID         sql.NullString
+	targetIDs        []byte
+	targetSummary    sql.NullString
+	buildSourceID    sql.NullString
+	releaseBundleID  sql.NullString
+	refType          sql.NullString
+	refName          sql.NullString
+	imageTag         sql.NullString
+	releaseName      sql.NullString
+	containerName    sql.NullString
+	reason           sql.NullString
+	riskLevel        sql.NullString
+	rollbackStrategy sql.NullString
+	impact           []byte
+	variables        []byte
+	buildArgs        []byte
+	snapshots        []byte
+	dockerSnapshots  []byte
+	dockerPrepared   []byte
+	helmSnapshots    []byte
+	createdBy        sql.NullString
+	confirmedAt      sql.NullTime
+}
+
+func scanDeliveryPlanRow(row interface{ Scan(...any) error }) (domaindelivery.DeliveryPlan, error) {
 	var item domaindelivery.DeliveryPlan
-	var applicationName sql.NullString
-	var environmentKey sql.NullString
-	var targetID sql.NullString
-	var targetIDs []byte
-	var targetSummary sql.NullString
-	var buildSourceID sql.NullString
-	var releaseBundleID sql.NullString
-	var refType sql.NullString
-	var refName sql.NullString
-	var imageTag sql.NullString
-	var releaseName sql.NullString
-	var containerName sql.NullString
-	var reason sql.NullString
-	var riskLevel sql.NullString
-	var rollbackStrategy sql.NullString
-	var impact []byte
-	var variables []byte
-	var buildArgs []byte
-	var snapshots []byte
-	var dockerSnapshots, dockerPrepared []byte
-	var helmSnapshots []byte
-	var createdBy sql.NullString
-	var confirmedAt sql.NullTime
-	if err := row.Scan(&item.ID, &item.Source, &item.Status, &item.ApplicationID, &applicationName, &item.ApplicationEnvironmentID, &environmentKey, &item.Action, &targetID, &targetIDs, &targetSummary, &buildSourceID, &releaseBundleID, &refType, &refName, &imageTag, &releaseName, &containerName, &reason, &riskLevel, &item.RequiresApproval, &impact, &rollbackStrategy, &variables, &buildArgs, &snapshots, &helmSnapshots, &item.HelmPreparedCiphertext, &dockerSnapshots, &dockerPrepared, &createdBy, &confirmedAt, &item.CreatedAt, &item.UpdatedAt, &item.TemplateCandidateID); err != nil {
+	var fields deliveryPlanScanFields
+	if err := row.Scan(&item.ID, &item.Source, &item.Status, &item.ApplicationID, &fields.applicationName, &item.ApplicationEnvironmentID, &fields.environmentKey, &item.Action, &fields.targetID, &fields.targetIDs, &fields.targetSummary, &fields.buildSourceID, &fields.releaseBundleID, &fields.refType, &fields.refName, &fields.imageTag, &fields.releaseName, &fields.containerName, &fields.reason, &fields.riskLevel, &item.RequiresApproval, &fields.impact, &fields.rollbackStrategy, &fields.variables, &fields.buildArgs, &fields.snapshots, &fields.helmSnapshots, &item.HelmPreparedCiphertext, &fields.dockerSnapshots, &fields.dockerPrepared, &fields.createdBy, &fields.confirmedAt, &item.CreatedAt, &item.UpdatedAt, &item.TemplateCandidateID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return domaindelivery.DeliveryPlan{}, ErrNotFound
 		}
 		return domaindelivery.DeliveryPlan{}, fmt.Errorf("scan delivery plan row: %w", err)
 	}
-	item.ApplicationName = applicationName.String
-	item.EnvironmentKey = environmentKey.String
-	item.TargetID = targetID.String
-	_ = json.Unmarshal(targetIDs, &item.TargetIDs)
-	item.TargetSummary = targetSummary.String
-	item.BuildSourceID = buildSourceID.String
-	item.ReleaseBundleID = releaseBundleID.String
-	item.RefType = refType.String
-	item.RefName = refName.String
-	item.ImageTag = imageTag.String
-	item.ReleaseName = releaseName.String
-	item.ContainerName = containerName.String
-	item.Reason = reason.String
-	item.RiskLevel = riskLevel.String
-	item.RollbackStrategy = rollbackStrategy.String
-	item.CreatedBy = createdBy.String
-	if confirmedAt.Valid {
-		value := confirmedAt.Time
+	applyDeliveryPlanScanFields(&item, &fields)
+	decoded, err := decodeDeliveryPlanSnapshots(&item, &fields)
+	if err != nil {
+		return decoded, err
+	}
+	item = decoded
+	normalizeDeliveryPlanJSONMaps(&item)
+	return item, nil
+}
+
+func applyDeliveryPlanScanFields(item *domaindelivery.DeliveryPlan, fields *deliveryPlanScanFields) {
+	item.ApplicationName = fields.applicationName.String
+	item.EnvironmentKey = fields.environmentKey.String
+	item.TargetID = fields.targetID.String
+	_ = json.Unmarshal(fields.targetIDs, &item.TargetIDs)
+	item.TargetSummary = fields.targetSummary.String
+	item.BuildSourceID = fields.buildSourceID.String
+	item.ReleaseBundleID = fields.releaseBundleID.String
+	item.RefType = fields.refType.String
+	item.RefName = fields.refName.String
+	item.ImageTag = fields.imageTag.String
+	item.ReleaseName = fields.releaseName.String
+	item.ContainerName = fields.containerName.String
+	item.Reason = fields.reason.String
+	item.RiskLevel = fields.riskLevel.String
+	item.RollbackStrategy = fields.rollbackStrategy.String
+	item.CreatedBy = fields.createdBy.String
+	if fields.confirmedAt.Valid {
+		value := fields.confirmedAt.Time
 		item.ConfirmedAt = &value
 	}
-	_ = json.Unmarshal(impact, &item.Impact)
-	_ = json.Unmarshal(variables, &item.Variables)
-	_ = json.Unmarshal(buildArgs, &item.BuildArgs)
-	if err := json.Unmarshal(snapshots, &item.ManifestSnapshots); err != nil {
+	_ = json.Unmarshal(fields.impact, &item.Impact)
+	_ = json.Unmarshal(fields.variables, &item.Variables)
+	_ = json.Unmarshal(fields.buildArgs, &item.BuildArgs)
+}
+
+func decodeDeliveryPlanSnapshots(item *domaindelivery.DeliveryPlan, fields *deliveryPlanScanFields) (domaindelivery.DeliveryPlan, error) {
+	if err := json.Unmarshal(fields.snapshots, &item.ManifestSnapshots); err != nil {
 		return domaindelivery.DeliveryPlan{}, fmt.Errorf("decode delivery snapshots: %w", err)
 	}
-	if err := json.Unmarshal(dockerSnapshots, &item.DockerSnapshots); err != nil {
-		return item, err
+	if err := json.Unmarshal(fields.dockerSnapshots, &item.DockerSnapshots); err != nil {
+		return *item, err
 	}
-	if err := json.Unmarshal(dockerPrepared, &item.DockerPrepared); err != nil {
-		return item, err
+	if err := json.Unmarshal(fields.dockerPrepared, &item.DockerPrepared); err != nil {
+		return *item, err
 	}
-	if err := json.Unmarshal(helmSnapshots, &item.HelmSnapshots); err != nil {
+	if err := json.Unmarshal(fields.helmSnapshots, &item.HelmSnapshots); err != nil {
 		return domaindelivery.DeliveryPlan{}, fmt.Errorf("decode Helm delivery snapshots: %w", err)
 	}
+	return *item, nil
+}
+
+func normalizeDeliveryPlanJSONMaps(item *domaindelivery.DeliveryPlan) {
 	if item.Impact == nil {
 		item.Impact = map[string]any{}
 	}
@@ -1850,7 +1875,6 @@ func scanDeliveryPlanRow(row *sql.Row) (domaindelivery.DeliveryPlan, error) {
 	if item.BuildArgs == nil {
 		item.BuildArgs = map[string]any{}
 	}
-	return item, nil
 }
 
 func normalizeDeliveryBlueprintInput(input domaindelivery.DeliveryBlueprintInput) domaindelivery.DeliveryBlueprint {

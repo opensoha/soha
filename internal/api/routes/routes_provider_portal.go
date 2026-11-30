@@ -9,6 +9,14 @@ import (
 
 func registerProviderPortalRoutes(protected gin.IRoutes, deps Dependencies) {
 	registerOutpostLifecycleRoutes(protected, deps)
+	if deps.PortalInbox != nil {
+		protected.GET("/portal/inbox", deps.PortalInbox.List)
+		protected.POST("/portal/inbox/:itemId/decide", deps.PortalInbox.Decide)
+	}
+	if deps.PortalOnboarding != nil {
+		protected.GET("/portal/onboarding", deps.PortalOnboarding.GetPortalOnboarding)
+		protected.PUT("/portal/onboarding/state", deps.PortalOnboarding.UpdatePortalOnboardingState)
+	}
 	if deps.ProviderPortal == nil {
 		return
 	}

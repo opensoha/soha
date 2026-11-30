@@ -208,6 +208,64 @@ async function openApplicationMenu(container: HTMLElement, name = application.na
 }
 
 describe('Provider Portal catalog page (unified AppLayout stage)', () => {
+  it('shows onboarding before the application sections when a checklist is available', async () => {
+    apiMocks.get.mockImplementation(async (path: string) => ({
+      data:
+        path === '/portal/onboarding'
+          ? { steps: [], completedCount: 0, totalCount: 5, dismissed: false, allCompleted: false }
+          : bootstrap,
+    }))
+
+    const container = await renderPage()
+    await vi.waitFor(() => {
+      const card = container.querySelector('[data-testid="portal-onboarding-card"]')
+      const apps = container.querySelector('.soha-portal-apps')
+      expect(card?.textContent).toContain('Onboarding Guide')
+      expect(apps).not.toBeNull()
+      expect(card!.compareDocumentPosition(apps!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+  })
+
+  it.each([0, 3])(
+    'displays the inbox strip only for a positive actionable count (%i)',
+    async (count) => {
+      apiMocks.get.mockImplementation(async (path: string) => ({
+        data: path.startsWith('/portal/inbox?')
+          ? {
+              counts: {
+                totalActionable: count,
+                delivery: count,
+                submittedPending: 0,
+                appHosting: 0,
+                networkAccess: 0,
+                heya: 0,
+                aiGateway: 0,
+              },
+              items: [],
+              degradedSources: [],
+            }
+          : bootstrap,
+      }))
+
+      const container = await renderPage()
+      const inboxLink = container.querySelector('nav a[href="/portal/inbox"]')
+      const strip = container.querySelector('.soha-portal-inbox-strip')
+      expect(inboxLink?.textContent).toContain('Inbox')
+      expect(apiMocks.get.mock.calls.filter(([path]) => path.startsWith('/portal/inbox?'))).toEqual(
+        [['/portal/inbox?view=actionable&limit=1']],
+      )
+      if (count) {
+        expect(inboxLink?.querySelector('.ant-badge-count')?.textContent).toBe(String(count))
+        expect(strip?.textContent).toContain('3 to review')
+        expect(strip?.textContent).toContain('Releases 3')
+        expect(strip?.querySelector('a')?.getAttribute('href')).toBe('/portal/inbox')
+      } else {
+        expect(inboxLink?.querySelector('.ant-badge-count')).toBeNull()
+        expect(strip).toBeNull()
+      }
+    },
+  )
+
   it('renders unified compact 3D application cards without inline announcement or legacy portal chrome', async () => {
     const container = await renderPage()
 

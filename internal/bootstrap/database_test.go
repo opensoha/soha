@@ -659,6 +659,7 @@ func TestDefaultMenuSeedsGroupSettingsCenterMenus(t *testing.T) {
 		"audit":                          {section: "operations", sortOrder: 60},
 		"settings-branding":              {section: "extensions", sortOrder: 10},
 		"settings-runtime-configuration": {section: "operations", sortOrder: 80},
+		"settings-backup":                {section: "operations", sortOrder: 90},
 	}
 
 	for _, item := range items {
@@ -687,6 +688,18 @@ func TestRuntimeConfigurationMenuSeedMatchesFrontendRoute(t *testing.T) {
 		return
 	}
 	t.Fatal("default menu seeds missing settings-runtime-configuration")
+}
+
+func TestBackupMenuSeedMatchesFrontendRoute(t *testing.T) {
+	for _, item := range defaultMenuSeeds() {
+		if item.ID == "settings-backup" {
+			if item.ParentID != "settings" || item.Path != "/settings/backup" || item.LabelZH != "备份与恢复" {
+				t.Fatalf("backup menu = %#v", item)
+			}
+			return
+		}
+	}
+	t.Fatal("default menu seeds missing settings-backup")
 }
 
 func TestSourceControlMenuSeedMatchesFrontendRoute(t *testing.T) {

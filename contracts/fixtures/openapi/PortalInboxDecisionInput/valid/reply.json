@@ -1,0 +1,6 @@
+{
+  "decision": "reply",
+  "reason": "Need more context",
+  "replyContent": "Please attach the deployment diff.",
+  "expectedDigest": "sha256:abc"
+}

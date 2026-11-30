@@ -88,6 +88,8 @@ func New(ctx context.Context) (*App, error) {
 		return nil, err
 	}
 	handlers.deps.PersonalGuestPreparation = apiHandlers.NewPersonalGuestPreparationHandler(guestPreparation)
+	backupService := newControlPlaneBackup(cfg, infra.databaseStore.DB(), core)
+	wireControlPlaneBackup(&handlers.deps, backupService)
 	httpServer := newHTTPServer(cfg, infra.logger, handlers)
 	startPrivateExecutionMonitors(infra.lifecycleCtx, cfg.Runtime, core.executionService)
 	core.runtimeConfigService.Start(infra.lifecycleCtx, 0)
@@ -110,6 +112,7 @@ func New(ctx context.Context) (*App, error) {
 		delivery.copilotService.Start(infra.lifecycleCtx)
 	}
 	optionalRuntimes.Start(infra.lifecycleCtx, infra.logger)
+	backupDone := startBackupScheduler(infra.lifecycleCtx, backupService, infra.logger)
 	hostingDone := startHostedDynamicWorker(infra.lifecycleCtx, core.appHostingService, core.monitoringService, infra.logger)
 	initialized = true
 	app := &App{
@@ -128,6 +131,7 @@ func New(ctx context.Context) (*App, error) {
 		PersonalGuest:         guestServer,
 		cancel:                infra.cancel,
 		appHostingDone:        hostingDone,
+		backupDone:            backupDone,
 	}
 	if storageDrivers != nil {
 		app.StorageDrivers = storageDrivers

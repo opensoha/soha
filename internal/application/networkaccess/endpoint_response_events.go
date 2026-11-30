@@ -77,6 +77,13 @@ func (s *EndpointResponseService) Event(ctx context.Context, principal identity.
 	return item.EndpointResponseEvent, s.authorizeEvent(ctx, principal, key, item.EndpointResponseEvent)
 }
 
+// CanRestoreEvent checks whether the caller can attempt recovery for this event.
+func (s *EndpointResponseService) CanRestoreEvent(ctx context.Context, principal identity.Principal, event domain.EndpointResponseEvent) bool {
+	key := responseEventPermission("restore")
+	return event.RestoredAt == nil && s.base.authorize(ctx, principal, key) == nil &&
+		s.authorizeEvent(ctx, principal, key, event) == nil
+}
+
 func (s *EndpointResponseService) Restore(ctx context.Context, principal identity.Principal, id string, input sohaapi.NetworkEndpointResponseRestoreInput) (domain.EndpointResponseEvent, error) {
 	key := responseEventPermission("restore")
 	input.Reason = strings.TrimSpace(input.Reason)

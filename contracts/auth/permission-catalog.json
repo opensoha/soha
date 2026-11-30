@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:833d71204e5135f6b21dda08214b4ff1226c5d2fee04d017c837935e970f4542",
+  "contentHash": "sha256:a19104b6b29ddfd972da7fdb98d2fe63ac19c42997c7552d1cdea3ffab79c7c1",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -11586,6 +11586,36 @@
         "tenant",
         "workspace",
         "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "settings.backup.manage",
+      "domain": "settings",
+      "resource": "backup",
+      "action": "manage",
+      "displayName": "管理控制面备份与恢复",
+      "riskLevel": "high",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "eligible",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "settings.backup.view",
+      "domain": "settings",
+      "resource": "backup",
+      "action": "view",
+      "displayName": "查看控制面备份与恢复",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
       ],
       "approvalPolicy": "never",
       "status": "active",

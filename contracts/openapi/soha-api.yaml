@@ -36,6 +36,7 @@ tags:
   - name: Access
   - name: Identity
   - name: Portal
+  - name: ProviderPortal
   - name: Directory
   - name: Network Access
   - name: AppHosting
@@ -2790,6 +2791,137 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+  /settings/backups/config:
+    get:
+      tags: [ Settings ]
+      operationId: getControlPlaneBackupConfig
+      responses:
+        "200":
+          description: Control-plane backup configuration with credentials and encryption material redacted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPlaneBackupConfigEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [ Settings ]
+      operationId: updateControlPlaneBackupConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ControlPlaneBackupConfigInput" }
+      responses:
+        "200":
+          description: Updated control-plane backup configuration with credentials and encryption material redacted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPlaneBackupConfigEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /settings/backups/config/test:
+    post:
+      tags: [ Settings ]
+      operationId: testControlPlaneBackupConfig
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ControlPlaneBackupConfigTestInput" }
+      responses:
+        "200":
+          description: Control-plane backup destination and encryption connectivity check.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPlaneBackupConnectionTestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /settings/backups:
+    get:
+      tags: [ Settings ]
+      operationId: listControlPlaneBackups
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        "200":
+          description: Control-plane backups newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPlaneBackupListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Settings ]
+      operationId: createControlPlaneBackup
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ControlPlaneBackupCreateInput" }
+      responses:
+        "201":
+          description: Control-plane backup accepted or completed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPlaneBackupEnvelope" }
+        "200":
+          description: Control-plane backup completed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPlaneBackupEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /settings/backups/{backupId}:
+    parameters:
+      - $ref: "#/components/parameters/ControlPlaneBackupID"
+    get:
+      tags: [ Settings ]
+      operationId: getControlPlaneBackup
+      responses:
+        "200":
+          description: Control-plane backup record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPlaneBackupEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [ Settings ]
+      operationId: deleteControlPlaneBackup
+      responses:
+        "204": { description: Control-plane backup deleted. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /settings/backups/{backupId}/restore:
+    parameters:
+      - $ref: "#/components/parameters/ControlPlaneBackupID"
+    post:
+      tags: [ Settings ]
+      operationId: restoreControlPlaneBackup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ControlPlaneBackupRestoreInput" }
+      responses:
+        "200":
+          description: Control-plane restore verification or execution result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPlaneBackupRestoreEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /system-integrations:
     get:
       tags: [ System Integrations ]
@@ -20600,6 +20732,87 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PortalSecuritySummaryEnvelope" }
         "401": { $ref: "#/components/responses/Error" }
+  /portal/inbox:
+    get:
+      tags: [ ProviderPortal ]
+      operationId: listPortalInboxItems
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/PortalInboxCategory" }
+        - name: view
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/PortalInboxView" }
+        - name: query
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        "200":
+          description: Unified provider portal inbox with per-source counts and degraded-source indicators.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalInboxListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /portal/inbox/{itemId}/decide:
+    parameters:
+      - $ref: "#/components/parameters/PortalInboxItemID"
+    post:
+      tags: [ ProviderPortal ]
+      operationId: decidePortalInboxItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortalInboxDecisionInput" }
+      responses:
+        "200":
+          description: Decision applied to the provider portal inbox item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalInboxDecisionEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /portal/onboarding:
+    get:
+      tags: [ ProviderPortal ]
+      operationId: getPortalOnboarding
+      responses:
+        "200":
+          description: New-employee onboarding checklist progress and next actions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalOnboardingEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /portal/onboarding/state:
+    put:
+      tags: [ ProviderPortal ]
+      operationId: updatePortalOnboardingState
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortalOnboardingStateInput" }
+      responses:
+        "200":
+          description: Updated new-employee onboarding checklist progress.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalOnboardingEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /identity/applications:
     get:
       tags: [ Identity ]
@@ -31948,6 +32161,16 @@ components:
       schema: { type: string, minLength: 1, maxLength: 128 }
     PortalApplicationID:
       name: applicationID
+      in: path
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 128 }
+    PortalInboxItemID:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 128 }
+    ControlPlaneBackupID:
+      name: backupId
       in: path
       required: true
       schema: { type: string, minLength: 1, maxLength: 128 }
@@ -57759,6 +57982,383 @@ components:
       properties:
         data: { $ref: "#/components/schemas/KubernetesHelmChartDetail" }
       additionalProperties: false
+    PortalInboxCategory:
+      type: string
+      enum: [ delivery, app_hosting, network_access, heya, ai_gateway ]
+      x-enum-varnames:
+        - PortalInboxCategoryDelivery
+        - PortalInboxCategoryAppHosting
+        - PortalInboxCategoryNetworkAccess
+        - PortalInboxCategoryHeya
+        - PortalInboxCategoryAIGateway
+    PortalInboxView:
+      type: string
+      enum: [ actionable, submitted, all ]
+      x-enum-varnames:
+        - PortalInboxViewActionable
+        - PortalInboxViewSubmitted
+        - PortalInboxViewAll
+    PortalInboxItemStatus:
+      type: string
+      enum: [ pending, approved, rejected, replied, invalidated, expired ]
+      x-enum-varnames:
+        - PortalInboxItemStatusPending
+        - PortalInboxItemStatusApproved
+        - PortalInboxItemStatusRejected
+        - PortalInboxItemStatusReplied
+        - PortalInboxItemStatusInvalidated
+        - PortalInboxItemStatusExpired
+    PortalInboxItemPriority:
+      type: string
+      enum: [ normal, high, urgent ]
+      x-enum-varnames:
+        - PortalInboxItemPriorityNormal
+        - PortalInboxItemPriorityHigh
+        - PortalInboxItemPriorityUrgent
+    PortalInboxItemRiskLevel:
+      type: string
+      enum: [ low, medium, high, critical ]
+      x-enum-varnames:
+        - PortalInboxItemRiskLevelLow
+        - PortalInboxItemRiskLevelMedium
+        - PortalInboxItemRiskLevelHigh
+        - PortalInboxItemRiskLevelCritical
+    PortalInboxDecisionAction:
+      type: string
+      enum: [ approve, reject, reply ]
+      x-enum-varnames:
+        - PortalInboxDecisionActionApprove
+        - PortalInboxDecisionActionReject
+        - PortalInboxDecisionActionReply
+    PortalInboxMetadataEntry:
+      type: object
+      additionalProperties: false
+      required: [ key, label, value ]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        value: { type: string }
+    PortalInboxItem:
+      type: object
+      additionalProperties: false
+      required: [ id, sourceId, category, subKind, title, summary, status, priority, canApprove, canReject, requiresReasonOnReject, targetPath, createdAt ]
+      properties:
+        id: { type: string }
+        sourceId: { type: string }
+        category: { $ref: "#/components/schemas/PortalInboxCategory" }
+        subKind: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        status: { $ref: "#/components/schemas/PortalInboxItemStatus" }
+        priority: { $ref: "#/components/schemas/PortalInboxItemPriority" }
+        canApprove: { type: boolean }
+        canReject: { type: boolean }
+        requiresReasonOnReject: { type: boolean }
+        targetPath: { type: string }
+        createdAt: { type: string, format: date-time }
+        requesterId: { type: string }
+        requesterName: { type: string }
+        requesterDepartment: { type: string }
+        resourceName: { type: string }
+        environmentOrScope: { type: string }
+        riskLevel: { $ref: "#/components/schemas/PortalInboxItemRiskLevel" }
+        canReply: { type: boolean }
+        expectedDigest: { type: string }
+        metadata:
+          type: array
+          items: { $ref: "#/components/schemas/PortalInboxMetadataEntry" }
+        expiresAt: { type: string, format: date-time }
+    PortalInboxCounts:
+      type: object
+      additionalProperties: false
+      required: [ totalActionable, submittedPending, delivery, appHosting, networkAccess, heya, aiGateway ]
+      properties:
+        totalActionable: { type: integer, minimum: 0 }
+        submittedPending: { type: integer, minimum: 0 }
+        delivery: { type: integer, minimum: 0 }
+        appHosting: { type: integer, minimum: 0 }
+        networkAccess: { type: integer, minimum: 0 }
+        heya: { type: integer, minimum: 0 }
+        aiGateway: { type: integer, minimum: 0 }
+    PortalInboxDegradedSource:
+      type: object
+      additionalProperties: false
+      required: [ category, reason ]
+      properties:
+        category: { $ref: "#/components/schemas/PortalInboxCategory" }
+        reason: { type: string }
+    PortalInboxList:
+      type: object
+      additionalProperties: false
+      required: [ items, counts, degradedSources ]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PortalInboxItem" }
+        counts: { $ref: "#/components/schemas/PortalInboxCounts" }
+        degradedSources:
+          type: array
+          items: { $ref: "#/components/schemas/PortalInboxDegradedSource" }
+    PortalInboxListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/PortalInboxList" }
+    PortalInboxDecisionInput:
+      type: object
+      additionalProperties: false
+      required: [ decision ]
+      properties:
+        decision: { $ref: "#/components/schemas/PortalInboxDecisionAction" }
+        reason: { type: string, maxLength: 2000 }
+        replyContent: { type: string, maxLength: 4000 }
+        expectedDigest: { type: string }
+    PortalInboxDecisionResult:
+      type: object
+      additionalProperties: false
+      required: [ id, category, decision, status, decidedAt ]
+      properties:
+        id: { type: string }
+        category: { $ref: "#/components/schemas/PortalInboxCategory" }
+        decision: { $ref: "#/components/schemas/PortalInboxDecisionAction" }
+        status: { $ref: "#/components/schemas/PortalInboxItemStatus" }
+        decidedAt: { type: string, format: date-time }
+        message: { type: string }
+    PortalInboxDecisionEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/PortalInboxDecisionResult" }
+    PortalOnboardingStepKey:
+      type: string
+      enum: [ account_mfa, desktop_client, launch_first_app, meet_heya, workspace_hosting ]
+      x-enum-varnames:
+        - PortalOnboardingStepKeyAccountMFA
+        - PortalOnboardingStepKeyDesktopClient
+        - PortalOnboardingStepKeyLaunchFirstApp
+        - PortalOnboardingStepKeyMeetHeya
+        - PortalOnboardingStepKeyWorkspaceHosting
+    PortalOnboardingVerificationSource:
+      type: string
+      enum: [ system, manual ]
+      x-enum-varnames:
+        - PortalOnboardingVerificationSourceSystem
+        - PortalOnboardingVerificationSourceManual
+    PortalOnboardingStep:
+      type: object
+      additionalProperties: false
+      required: [ key, title, description, completed, verificationSource, actionLabel, actionPath, optional ]
+      properties:
+        key: { $ref: "#/components/schemas/PortalOnboardingStepKey" }
+        title: { type: string }
+        description: { type: string }
+        completed: { type: boolean }
+        verificationSource: { $ref: "#/components/schemas/PortalOnboardingVerificationSource" }
+        actionLabel: { type: string }
+        actionPath: { type: string }
+        optional: { type: boolean }
+        completedAt: { type: string, format: date-time }
+    PortalOnboardingChecklist:
+      type: object
+      additionalProperties: false
+      required: [ dismissed, completedCount, totalCount, allCompleted, steps, updatedAt ]
+      properties:
+        dismissed: { type: boolean }
+        completedCount: { type: integer, minimum: 0 }
+        totalCount: { type: integer, minimum: 0 }
+        allCompleted: { type: boolean }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/PortalOnboardingStep" }
+        updatedAt: { type: string, format: date-time }
+    PortalOnboardingEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/PortalOnboardingChecklist" }
+    PortalOnboardingStateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        dismissed: { type: boolean }
+        markStepCompleted: { $ref: "#/components/schemas/PortalOnboardingStepKey" }
+        resetDismissed: { type: boolean }
+    ControlPlaneBackupEncryptionAlgorithm:
+      type: string
+      enum: [ AES-256-GCM ]
+      x-enum-varnames:
+        - ControlPlaneBackupEncryptionAlgorithmAES256GCM
+    ControlPlaneBackupTriggerType:
+      type: string
+      enum: [ manual, scheduled, pre_restore ]
+      x-enum-varnames:
+        - ControlPlaneBackupTriggerTypeManual
+        - ControlPlaneBackupTriggerTypeScheduled
+        - ControlPlaneBackupTriggerTypePreRestore
+    ControlPlaneBackupStatus:
+      type: string
+      enum: [ running, succeeded, failed, restored ]
+      x-enum-varnames:
+        - ControlPlaneBackupStatusRunning
+        - ControlPlaneBackupStatusSucceeded
+        - ControlPlaneBackupStatusFailed
+        - ControlPlaneBackupStatusRestored
+    ControlPlaneBackupConfig:
+      type: object
+      additionalProperties: false
+      required: [ enabled, scheduleEnabled, intervalHours, retentionCount, endpoint, bucket, prefix, region, forcePathStyle, hasCredentials, hasEncryptionKey, encryptionAlgorithm, updatedAt ]
+      properties:
+        enabled: { type: boolean }
+        scheduleEnabled: { type: boolean }
+        intervalHours: { type: integer, minimum: 1 }
+        retentionCount: { type: integer, minimum: 1 }
+        endpoint: { type: string }
+        bucket: { type: string }
+        prefix: { type: string }
+        region: { type: string }
+        forcePathStyle: { type: boolean }
+        hasCredentials: { type: boolean }
+        hasEncryptionKey: { type: boolean }
+        encryptionAlgorithm: { $ref: "#/components/schemas/ControlPlaneBackupEncryptionAlgorithm" }
+        updatedAt: { type: string, format: date-time }
+        accessKeyPreview: { type: string }
+        keyFingerprint: { type: string }
+        lastScheduledRunAt: { type: string, format: date-time }
+        nextScheduledRunAt: { type: string, format: date-time }
+        lastError: { type: string }
+        updatedBy: { type: string }
+    ControlPlaneBackupConfigEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/ControlPlaneBackupConfig" }
+    ControlPlaneBackupConfigInput:
+      type: object
+      additionalProperties: false
+      required: [ enabled, scheduleEnabled, intervalHours, retentionCount, endpoint, bucket, prefix, region, forcePathStyle ]
+      properties:
+        enabled: { type: boolean }
+        scheduleEnabled: { type: boolean }
+        intervalHours: { type: integer, minimum: 1 }
+        retentionCount: { type: integer, minimum: 1 }
+        endpoint: { type: string }
+        bucket: { type: string }
+        prefix: { type: string }
+        region: { type: string }
+        forcePathStyle: { type: boolean }
+        accessKeyId: { type: string }
+        secretAccessKey: { type: string }
+        encryptionPassphrase: { type: string }
+    ControlPlaneBackupConfigTestInput:
+      type: object
+      additionalProperties: false
+      properties:
+        endpoint: { type: string }
+        bucket: { type: string }
+        prefix: { type: string }
+        region: { type: string }
+        forcePathStyle: { type: boolean }
+        accessKeyId: { type: string }
+        secretAccessKey: { type: string }
+        encryptionPassphrase: { type: string }
+    ControlPlaneBackupConnectionTestResult:
+      type: object
+      additionalProperties: false
+      required: [ reachable, bucketAccessible, writeVerified, encryptionReady, checkedAt ]
+      properties:
+        reachable: { type: boolean }
+        bucketAccessible: { type: boolean }
+        writeVerified: { type: boolean }
+        encryptionReady: { type: boolean }
+        checkedAt: { type: string, format: date-time }
+        message: { type: string }
+    ControlPlaneBackupConnectionTestEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/ControlPlaneBackupConnectionTestResult" }
+    ControlPlaneBackupTableCount:
+      type: object
+      additionalProperties: false
+      required: [ table, rows ]
+      properties:
+        table: { type: string }
+        rows: { type: integer, minimum: 0 }
+    ControlPlaneBackupRecord:
+      type: object
+      additionalProperties: false
+      required: [ id, triggerType, status, objectKey, sizeBytes, sha256Digest, encryptionAlgorithm, schemaMigrationVersion, tableCounts, startedAt ]
+      properties:
+        id: { type: string }
+        triggerType: { $ref: "#/components/schemas/ControlPlaneBackupTriggerType" }
+        status: { $ref: "#/components/schemas/ControlPlaneBackupStatus" }
+        objectKey: { type: string }
+        sizeBytes: { type: integer, format: int64, minimum: 0 }
+        sha256Digest: { type: string }
+        encryptionAlgorithm: { $ref: "#/components/schemas/ControlPlaneBackupEncryptionAlgorithm" }
+        schemaMigrationVersion: { type: integer, minimum: 0 }
+        tableCounts:
+          type: array
+          items: { $ref: "#/components/schemas/ControlPlaneBackupTableCount" }
+        startedAt: { type: string, format: date-time }
+        note: { type: string }
+        keyFingerprint: { type: string }
+        errorMessage: { type: string }
+        createdBy: { type: string }
+        completedAt: { type: string, format: date-time }
+        restoredAt: { type: string, format: date-time }
+    ControlPlaneBackupListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ControlPlaneBackupRecord" }
+    ControlPlaneBackupCreateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        note: { type: string }
+    ControlPlaneBackupEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/ControlPlaneBackupRecord" }
+    ControlPlaneBackupRestoreInput:
+      type: object
+      additionalProperties: false
+      required: [ dryRun, confirmBackupId ]
+      properties:
+        dryRun: { type: boolean }
+        confirmBackupId: { type: string }
+    ControlPlaneBackupRestoreResult:
+      type: object
+      additionalProperties: false
+      required: [ backupId, dryRun, verifiedIntegrity, schemaMigrationVersion, restoredTables, completedAt ]
+      properties:
+        backupId: { type: string }
+        dryRun: { type: boolean }
+        verifiedIntegrity: { type: boolean }
+        schemaMigrationVersion: { type: integer, minimum: 0 }
+        restoredTables:
+          type: array
+          items: { type: string }
+        completedAt: { type: string, format: date-time }
+        preRestoreBackupId: { type: string }
+        message: { type: string }
+    ControlPlaneBackupRestoreEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/ControlPlaneBackupRestoreResult" }
     RiskLevel:
       type: string
       enum: [ read, analyze, mutate, execute, high ]

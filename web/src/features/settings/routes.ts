@@ -45,6 +45,7 @@ export const settingsRoutes = defineRoutes([
         'settings.branding.view',
         'settings.system-integrations.view',
         'settings.runtime-config.view',
+        'settings.backup.view',
         'system.menus.view',
         'system.online-users.view',
         'system.audit.view',
@@ -249,6 +250,28 @@ export const settingsRoutes = defineRoutes([
     load: async () => {
       const module = await import('./runtime-configuration/page')
       return { default: module.RuntimeConfigurationPage }
+    },
+  },
+  {
+    meta: {
+      id: 'settings-backup',
+      path: '/settings/backup',
+      title: '备份与恢复',
+      description: '配置和恢复控制平面备份',
+      icon: 'IconAdjustments',
+      group: 'settings',
+      requiresAuth: true,
+      tabbar: true,
+      navVisible: true,
+      parentId: 'settings',
+      menuId: 'settings-backup',
+      permissionKey: 'settings.backup.view',
+      scopeMode: 'passive',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./backup/page')
+      return { default: module.ControlPlaneBackupSettingsPage }
     },
   },
 ] as const)

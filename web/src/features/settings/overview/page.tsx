@@ -33,6 +33,7 @@ export function SettingsOverviewPage() {
   const canViewOnlineUsers = hasPermission(permissions, 'system.online-users.view')
   const canViewAudit = hasPermission(permissions, 'system.audit.view')
   const canViewOperations = hasPermission(permissions, 'system.operations.view')
+  const canViewBackups = hasPermission(permissions, 'settings.backup.view')
   const usersQuery = useQuery(accessQueries.users(canViewUsers))
   const rolesQuery = useQuery(accessQueries.roles(canViewRoles))
   const teamsQuery = useQuery(accessQueries.teams(canViewTeams))
@@ -489,6 +490,19 @@ export function SettingsOverviewPage() {
             <ManagementState compact bordered={false} kind="no-permission" />
           )}
         </Card>
+        {canViewBackups ? (
+          <Card
+            className="soha-overview-panel-card"
+            title="备份与恢复"
+            extra={
+              <Link to="/settings/backup">
+                查看备份 <ArrowRightOutlined />
+              </Link>
+            }
+          >
+            查看控制平面备份记录与恢复配置。
+          </Card>
+        ) : null}
       </div>
     </div>
   )

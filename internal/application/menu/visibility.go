@@ -474,6 +474,7 @@ func identitySystemMenuRule(id string) (visibilityRule, bool) {
 			appaccess.PermSettingsBrandingView,
 			appaccess.PermSettingsSystemIntegrationsView,
 			appaccess.PermSettingsRuntimeConfigView,
+			appaccess.PermSettingsBackupView,
 			appaccess.PermSystemMenusView,
 			appaccess.PermSystemOnlineUsersView,
 			appaccess.PermSystemAuditView,
@@ -488,6 +489,8 @@ func identitySystemMenuRule(id string) (visibilityRule, bool) {
 		return visibilityRule{permissions: []string{appaccess.PermSettingsSystemIntegrationsView}}, true
 	case "settings-secrets":
 		return visibilityRule{permissions: []string{appaccess.PermSecretView}}, true
+	case "settings-backup":
+		return visibilityRule{permissions: []string{appaccess.PermSettingsBackupView}}, true
 	case "settings-runtime-configuration":
 		return visibilityRule{permissions: []string{appaccess.PermSettingsRuntimeConfigView}}, true
 	default:

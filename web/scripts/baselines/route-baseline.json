@@ -55,14 +55,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 303,
-    "metadataPaths": 303,
-    "overlappingPaths": 303,
+    "runtimePaths": 305,
+    "metadataPaths": 305,
+    "overlappingPaths": 305,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 250,
-    "lazySourceModules": 236
+    "lazyRouteLoads": 252,
+    "lazySourceModules": 238
   },
   "paths": {
     "runtime": [
@@ -309,6 +309,7 @@
       "/portal/applications/:applicationId",
       "/portal/colleague-works",
       "/portal/colleague-works/authors/:authorId",
+      "/portal/inbox",
       "/portal/my-apps",
       "/portal/security",
       "/registries",
@@ -324,6 +325,7 @@
       "/resource-monitoring/pods",
       "/settings",
       "/settings/about",
+      "/settings/backup",
       "/settings/branding",
       "/settings/extensions",
       "/settings/login",
@@ -614,6 +616,7 @@
       "/portal/applications/:applicationId",
       "/portal/colleague-works",
       "/portal/colleague-works/authors/:authorId",
+      "/portal/inbox",
       "/portal/my-apps",
       "/portal/security",
       "/registries",
@@ -629,6 +632,7 @@
       "/resource-monitoring/pods",
       "/settings",
       "/settings/about",
+      "/settings/backup",
       "/settings/branding",
       "/settings/extensions",
       "/settings/login",
@@ -919,6 +923,7 @@
       "/portal/applications/:applicationId",
       "/portal/colleague-works",
       "/portal/colleague-works/authors/:authorId",
+      "/portal/inbox",
       "/portal/my-apps",
       "/portal/security",
       "/registries",
@@ -934,6 +939,7 @@
       "/resource-monitoring/pods",
       "/settings",
       "/settings/about",
+      "/settings/backup",
       "/settings/branding",
       "/settings/extensions",
       "/settings/login",
@@ -1142,11 +1148,6 @@
         "source": "@/features/delivery/applications/legacy-redirect"
       },
       {
-        "exportName": "ApplicationDetailPage",
-        "moduleExport": "ApplicationDetailPage",
-        "source": "@/features/delivery/applications/detail-page"
-      },
-      {
         "exportName": "ApplicationEnvironmentsPage",
         "moduleExport": "ApplicationEnvironmentsPage",
         "source": "@/features/delivery/environments/list-page"
@@ -1165,6 +1166,11 @@
         "exportName": "ApplicationWorkloadDetailPage",
         "moduleExport": "ApplicationWorkloadDetailPage",
         "source": "@/features/delivery/runtime/workload-detail-page"
+      },
+      {
+        "exportName": "ApplicationWorkspacePage",
+        "moduleExport": "ApplicationWorkspacePage",
+        "source": "@/features/delivery/applications/workspace-page"
       },
       {
         "exportName": "BackendTLSPolicyDetailPage",
@@ -1360,6 +1366,11 @@
         "exportName": "ContextInspectorPage",
         "moduleExport": "ContextInspectorPage",
         "source": "@/features/copilot/context/page"
+      },
+      {
+        "exportName": "ControlPlaneBackupSettingsPage",
+        "moduleExport": "ControlPlaneBackupSettingsPage",
+        "source": "@/features/settings/backup/page"
       },
       {
         "exportName": "CRDApiGroupDetailPage",
@@ -1967,6 +1978,11 @@
         "source": "@/features/provider-portal/colleague-works/list-page"
       },
       {
+        "exportName": "PortalInboxPage",
+        "moduleExport": "PortalInboxPage",
+        "source": "@/features/provider-portal/inbox/page"
+      },
+      {
         "exportName": "PortalMyHostedAppsPage",
         "moduleExport": "PortalMyHostedAppsPage",
         "source": "@/features/provider-portal/my-apps/page"
@@ -2284,10 +2300,10 @@
       "@/features/copilot/workbench/pages/heya-page",
       "@/features/copilot/workbench/pages/performance-page",
       "@/features/copilot/workbench/pages/root-cause-page",
-      "@/features/delivery/applications/detail-page",
       "@/features/delivery/applications/legacy-redirect",
       "@/features/delivery/applications/list-page",
       "@/features/delivery/applications/workflow-designer-page",
+      "@/features/delivery/applications/workspace-page",
       "@/features/delivery/batches/detail-page",
       "@/features/delivery/batches/list-page",
       "@/features/delivery/blueprints/page",
@@ -2455,9 +2471,11 @@
       "@/features/provider-portal/catalog/page",
       "@/features/provider-portal/colleague-works/author-page",
       "@/features/provider-portal/colleague-works/list-page",
+      "@/features/provider-portal/inbox/page",
       "@/features/provider-portal/my-apps/page",
       "@/features/provider-portal/security/page",
       "@/features/secrets/page",
+      "@/features/settings/backup/page",
       "@/features/settings/branding/page",
       "@/features/settings/identity/page",
       "@/features/settings/overview/page",
@@ -2522,12 +2540,12 @@
       "@/features/copilot/workbench/pages/heya-page": ["HeyaPage", "HeyaPage"],
       "@/features/copilot/workbench/pages/performance-page": ["AIWorkbenchPerformancePage"],
       "@/features/copilot/workbench/pages/root-cause-page": ["AIWorkbenchRootCausePage"],
-      "@/features/delivery/applications/detail-page": ["ApplicationDetailPage"],
       "@/features/delivery/applications/legacy-redirect": ["ApplicationCreateRedirect"],
       "@/features/delivery/applications/list-page": ["ApplicationsPage"],
       "@/features/delivery/applications/workflow-designer-page": [
         "ApplicationWorkflowDesignerPage"
       ],
+      "@/features/delivery/applications/workspace-page": ["ApplicationWorkspacePage"],
       "@/features/delivery/batches/detail-page": ["DeliveryBatchDetailPage"],
       "@/features/delivery/batches/list-page": ["DeliveryBatchesPage"],
       "@/features/delivery/blueprints/page": ["DeliveryBlueprintsPage"],
@@ -2796,9 +2814,11 @@
       "@/features/provider-portal/catalog/page": ["SohaProviderPortalPage"],
       "@/features/provider-portal/colleague-works/author-page": ["PortalColleagueAuthorPage"],
       "@/features/provider-portal/colleague-works/list-page": ["PortalColleagueWorksPage"],
+      "@/features/provider-portal/inbox/page": ["PortalInboxPage"],
       "@/features/provider-portal/my-apps/page": ["PortalMyHostedAppsPage"],
       "@/features/provider-portal/security/page": ["PortalSecurityPage"],
       "@/features/secrets/page": ["SecretsPage"],
+      "@/features/settings/backup/page": ["ControlPlaneBackupSettingsPage"],
       "@/features/settings/branding/page": ["BrandingSettingsPage"],
       "@/features/settings/identity/page": ["LoginSettingsPage"],
       "@/features/settings/overview/page": ["SettingsOverviewPage"],
@@ -2822,5 +2842,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-11-21T05:50:10.585Z"
+  "generatedAt": "2026-11-30T13:36:18.358Z"
 }

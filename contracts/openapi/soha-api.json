@@ -352,6 +352,16 @@
           "type": "string"
         }
       },
+      "ControlPlaneBackupID": {
+        "in": "path",
+        "name": "backupId",
+        "required": true,
+        "schema": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
       "CopilotRunID": {
         "in": "path",
         "name": "runID",
@@ -1127,6 +1137,16 @@
       "PortalApplicationID": {
         "in": "path",
         "name": "applicationID",
+        "required": true,
+        "schema": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "PortalInboxItemID": {
+        "in": "path",
+        "name": "itemId",
         "required": true,
         "schema": {
           "maxLength": 128,
@@ -14946,6 +14966,466 @@
           "data"
         ],
         "type": "object"
+      },
+      "ControlPlaneBackupConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "accessKeyPreview": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "encryptionAlgorithm": {
+            "$ref": "#/components/schemas/ControlPlaneBackupEncryptionAlgorithm"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "forcePathStyle": {
+            "type": "boolean"
+          },
+          "hasCredentials": {
+            "type": "boolean"
+          },
+          "hasEncryptionKey": {
+            "type": "boolean"
+          },
+          "intervalHours": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "keyFingerprint": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "lastScheduledRunAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "nextScheduledRunAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "retentionCount": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scheduleEnabled": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "scheduleEnabled",
+          "intervalHours",
+          "retentionCount",
+          "endpoint",
+          "bucket",
+          "prefix",
+          "region",
+          "forcePathStyle",
+          "hasCredentials",
+          "hasEncryptionKey",
+          "encryptionAlgorithm",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupConfigEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ControlPlaneBackupConfig"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupConfigInput": {
+        "additionalProperties": false,
+        "properties": {
+          "accessKeyId": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "encryptionPassphrase": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "forcePathStyle": {
+            "type": "boolean"
+          },
+          "intervalHours": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "retentionCount": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scheduleEnabled": {
+            "type": "boolean"
+          },
+          "secretAccessKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "scheduleEnabled",
+          "intervalHours",
+          "retentionCount",
+          "endpoint",
+          "bucket",
+          "prefix",
+          "region",
+          "forcePathStyle"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupConfigTestInput": {
+        "additionalProperties": false,
+        "properties": {
+          "accessKeyId": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "encryptionPassphrase": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "forcePathStyle": {
+            "type": "boolean"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "secretAccessKey": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ControlPlaneBackupConnectionTestEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ControlPlaneBackupConnectionTestResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupConnectionTestResult": {
+        "additionalProperties": false,
+        "properties": {
+          "bucketAccessible": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "encryptionReady": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "writeVerified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reachable",
+          "bucketAccessible",
+          "writeVerified",
+          "encryptionReady",
+          "checkedAt"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupCreateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ControlPlaneBackupEncryptionAlgorithm": {
+        "enum": [
+          "AES-256-GCM"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "ControlPlaneBackupEncryptionAlgorithmAES256GCM"
+        ]
+      },
+      "ControlPlaneBackupEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ControlPlaneBackupRecord"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ControlPlaneBackupRecord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "encryptionAlgorithm": {
+            "$ref": "#/components/schemas/ControlPlaneBackupEncryptionAlgorithm"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "keyFingerprint": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "objectKey": {
+            "type": "string"
+          },
+          "restoredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "schemaMigrationVersion": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sha256Digest": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ControlPlaneBackupStatus"
+          },
+          "tableCounts": {
+            "items": {
+              "$ref": "#/components/schemas/ControlPlaneBackupTableCount"
+            },
+            "type": "array"
+          },
+          "triggerType": {
+            "$ref": "#/components/schemas/ControlPlaneBackupTriggerType"
+          }
+        },
+        "required": [
+          "id",
+          "triggerType",
+          "status",
+          "objectKey",
+          "sizeBytes",
+          "sha256Digest",
+          "encryptionAlgorithm",
+          "schemaMigrationVersion",
+          "tableCounts",
+          "startedAt"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupRestoreEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ControlPlaneBackupRestoreResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupRestoreInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmBackupId": {
+            "type": "string"
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dryRun",
+          "confirmBackupId"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupRestoreResult": {
+        "additionalProperties": false,
+        "properties": {
+          "backupId": {
+            "type": "string"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "preRestoreBackupId": {
+            "type": "string"
+          },
+          "restoredTables": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "schemaMigrationVersion": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "verifiedIntegrity": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "backupId",
+          "dryRun",
+          "verifiedIntegrity",
+          "schemaMigrationVersion",
+          "restoredTables",
+          "completedAt"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupStatus": {
+        "enum": [
+          "running",
+          "succeeded",
+          "failed",
+          "restored"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "ControlPlaneBackupStatusRunning",
+          "ControlPlaneBackupStatusSucceeded",
+          "ControlPlaneBackupStatusFailed",
+          "ControlPlaneBackupStatusRestored"
+        ]
+      },
+      "ControlPlaneBackupTableCount": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "table": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "ControlPlaneBackupTriggerType": {
+        "enum": [
+          "manual",
+          "scheduled",
+          "pre_restore"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "ControlPlaneBackupTriggerTypeManual",
+          "ControlPlaneBackupTriggerTypeScheduled",
+          "ControlPlaneBackupTriggerTypePreRestore"
+        ]
       },
       "CreatedPersonalAccessToken": {
         "additionalProperties": false,
@@ -72243,6 +72723,375 @@
         ],
         "type": "object"
       },
+      "PortalInboxCategory": {
+        "enum": [
+          "delivery",
+          "app_hosting",
+          "network_access",
+          "heya",
+          "ai_gateway"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PortalInboxCategoryDelivery",
+          "PortalInboxCategoryAppHosting",
+          "PortalInboxCategoryNetworkAccess",
+          "PortalInboxCategoryHeya",
+          "PortalInboxCategoryAIGateway"
+        ]
+      },
+      "PortalInboxCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "aiGateway": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "appHosting": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "delivery": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "heya": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "networkAccess": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "submittedPending": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "totalActionable": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "totalActionable",
+          "submittedPending",
+          "delivery",
+          "appHosting",
+          "networkAccess",
+          "heya",
+          "aiGateway"
+        ],
+        "type": "object"
+      },
+      "PortalInboxDecisionAction": {
+        "enum": [
+          "approve",
+          "reject",
+          "reply"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PortalInboxDecisionActionApprove",
+          "PortalInboxDecisionActionReject",
+          "PortalInboxDecisionActionReply"
+        ]
+      },
+      "PortalInboxDecisionEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PortalInboxDecisionResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PortalInboxDecisionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/PortalInboxDecisionAction"
+          },
+          "expectedDigest": {
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "replyContent": {
+            "maxLength": 4000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "type": "object"
+      },
+      "PortalInboxDecisionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/PortalInboxCategory"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/PortalInboxDecisionAction"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PortalInboxItemStatus"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "decision",
+          "status",
+          "decidedAt"
+        ],
+        "type": "object"
+      },
+      "PortalInboxDegradedSource": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/PortalInboxCategory"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "PortalInboxItem": {
+        "additionalProperties": false,
+        "properties": {
+          "canApprove": {
+            "type": "boolean"
+          },
+          "canReject": {
+            "type": "boolean"
+          },
+          "canReply": {
+            "type": "boolean"
+          },
+          "category": {
+            "$ref": "#/components/schemas/PortalInboxCategory"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "environmentOrScope": {
+            "type": "string"
+          },
+          "expectedDigest": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "metadata": {
+            "items": {
+              "$ref": "#/components/schemas/PortalInboxMetadataEntry"
+            },
+            "type": "array"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/PortalInboxItemPriority"
+          },
+          "requesterDepartment": {
+            "type": "string"
+          },
+          "requesterId": {
+            "type": "string"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "requiresReasonOnReject": {
+            "type": "boolean"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "riskLevel": {
+            "$ref": "#/components/schemas/PortalInboxItemRiskLevel"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PortalInboxItemStatus"
+          },
+          "subKind": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "targetPath": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sourceId",
+          "category",
+          "subKind",
+          "title",
+          "summary",
+          "status",
+          "priority",
+          "canApprove",
+          "canReject",
+          "requiresReasonOnReject",
+          "targetPath",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "PortalInboxItemPriority": {
+        "enum": [
+          "normal",
+          "high",
+          "urgent"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PortalInboxItemPriorityNormal",
+          "PortalInboxItemPriorityHigh",
+          "PortalInboxItemPriorityUrgent"
+        ]
+      },
+      "PortalInboxItemRiskLevel": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "critical"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PortalInboxItemRiskLevelLow",
+          "PortalInboxItemRiskLevelMedium",
+          "PortalInboxItemRiskLevelHigh",
+          "PortalInboxItemRiskLevelCritical"
+        ]
+      },
+      "PortalInboxItemStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "replied",
+          "invalidated",
+          "expired"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PortalInboxItemStatusPending",
+          "PortalInboxItemStatusApproved",
+          "PortalInboxItemStatusRejected",
+          "PortalInboxItemStatusReplied",
+          "PortalInboxItemStatusInvalidated",
+          "PortalInboxItemStatusExpired"
+        ]
+      },
+      "PortalInboxList": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/PortalInboxCounts"
+          },
+          "degradedSources": {
+            "items": {
+              "$ref": "#/components/schemas/PortalInboxDegradedSource"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalInboxItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "counts",
+          "degradedSources"
+        ],
+        "type": "object"
+      },
+      "PortalInboxListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PortalInboxList"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PortalInboxMetadataEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value"
+        ],
+        "type": "object"
+      },
+      "PortalInboxView": {
+        "enum": [
+          "actionable",
+          "submitted",
+          "all"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PortalInboxViewActionable",
+          "PortalInboxViewSubmitted",
+          "PortalInboxViewAll"
+        ]
+      },
       "PortalLaunchDecision": {
         "additionalProperties": false,
         "properties": {
@@ -72299,6 +73148,143 @@
           }
         },
         "type": "object"
+      },
+      "PortalOnboardingChecklist": {
+        "additionalProperties": false,
+        "properties": {
+          "allCompleted": {
+            "type": "boolean"
+          },
+          "completedCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dismissed": {
+            "type": "boolean"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PortalOnboardingStep"
+            },
+            "type": "array"
+          },
+          "totalCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dismissed",
+          "completedCount",
+          "totalCount",
+          "allCompleted",
+          "steps",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "PortalOnboardingEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PortalOnboardingChecklist"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PortalOnboardingStateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          },
+          "markStepCompleted": {
+            "$ref": "#/components/schemas/PortalOnboardingStepKey"
+          },
+          "resetDismissed": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "PortalOnboardingStep": {
+        "additionalProperties": false,
+        "properties": {
+          "actionLabel": {
+            "type": "string"
+          },
+          "actionPath": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/PortalOnboardingStepKey"
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "verificationSource": {
+            "$ref": "#/components/schemas/PortalOnboardingVerificationSource"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "description",
+          "completed",
+          "verificationSource",
+          "actionLabel",
+          "actionPath",
+          "optional"
+        ],
+        "type": "object"
+      },
+      "PortalOnboardingStepKey": {
+        "enum": [
+          "account_mfa",
+          "desktop_client",
+          "launch_first_app",
+          "meet_heya",
+          "workspace_hosting"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PortalOnboardingStepKeyAccountMFA",
+          "PortalOnboardingStepKeyDesktopClient",
+          "PortalOnboardingStepKeyLaunchFirstApp",
+          "PortalOnboardingStepKeyMeetHeya",
+          "PortalOnboardingStepKeyWorkspaceHosting"
+        ]
+      },
+      "PortalOnboardingVerificationSource": {
+        "enum": [
+          "system",
+          "manual"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PortalOnboardingVerificationSourceSystem",
+          "PortalOnboardingVerificationSourceManual"
+        ]
       },
       "PortalSecuritySummary": {
         "additionalProperties": false,
@@ -143803,6 +144789,183 @@
         ]
       }
     },
+    "/portal/inbox": {
+      "get": {
+        "operationId": "listPortalInboxItems",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PortalInboxCategory"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PortalInboxView"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInboxListEnvelope"
+                }
+              }
+            },
+            "description": "Unified provider portal inbox with per-source counts and degraded-source indicators."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "ProviderPortal"
+        ]
+      }
+    },
+    "/portal/inbox/{itemId}/decide": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PortalInboxItemID"
+        }
+      ],
+      "post": {
+        "operationId": "decidePortalInboxItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalInboxDecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInboxDecisionEnvelope"
+                }
+              }
+            },
+            "description": "Decision applied to the provider portal inbox item."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "ProviderPortal"
+        ]
+      }
+    },
+    "/portal/onboarding": {
+      "get": {
+        "operationId": "getPortalOnboarding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalOnboardingEnvelope"
+                }
+              }
+            },
+            "description": "New-employee onboarding checklist progress and next actions."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "ProviderPortal"
+        ]
+      }
+    },
+    "/portal/onboarding/state": {
+      "put": {
+        "operationId": "updatePortalOnboardingState",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalOnboardingStateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalOnboardingEnvelope"
+                }
+              }
+            },
+            "description": "Updated new-employee onboarding checklist progress."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "ProviderPortal"
+        ]
+      }
+    },
     "/portal/recent": {
       "get": {
         "operationId": "listPortalRecentLaunches",
@@ -145207,6 +146370,297 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/settings/backups": {
+      "get": {
+        "operationId": "listControlPlaneBackups",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlPlaneBackupListEnvelope"
+                }
+              }
+            },
+            "description": "Control-plane backups newest first."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Settings"
+        ]
+      },
+      "post": {
+        "operationId": "createControlPlaneBackup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlPlaneBackupCreateInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlPlaneBackupEnvelope"
+                }
+              }
+            },
+            "description": "Control-plane backup completed."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlPlaneBackupEnvelope"
+                }
+              }
+            },
+            "description": "Control-plane backup accepted or completed."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/settings/backups/{backupId}": {
+      "delete": {
+        "operationId": "deleteControlPlaneBackup",
+        "responses": {
+          "204": {
+            "description": "Control-plane backup deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Settings"
+        ]
+      },
+      "get": {
+        "operationId": "getControlPlaneBackup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlPlaneBackupEnvelope"
+                }
+              }
+            },
+            "description": "Control-plane backup record."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Settings"
+        ]
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ControlPlaneBackupID"
+        }
+      ]
+    },
+    "/settings/backups/{backupId}/restore": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ControlPlaneBackupID"
+        }
+      ],
+      "post": {
+        "operationId": "restoreControlPlaneBackup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlPlaneBackupRestoreInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlPlaneBackupRestoreEnvelope"
+                }
+              }
+            },
+            "description": "Control-plane restore verification or execution result."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/settings/backups/config": {
+      "get": {
+        "operationId": "getControlPlaneBackupConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlPlaneBackupConfigEnvelope"
+                }
+              }
+            },
+            "description": "Control-plane backup configuration with credentials and encryption material redacted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Settings"
+        ]
+      },
+      "put": {
+        "operationId": "updateControlPlaneBackupConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlPlaneBackupConfigInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlPlaneBackupConfigEnvelope"
+                }
+              }
+            },
+            "description": "Updated control-plane backup configuration with credentials and encryption material redacted."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/settings/backups/config/test": {
+      "post": {
+        "operationId": "testControlPlaneBackupConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlPlaneBackupConfigTestInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlPlaneBackupConnectionTestEnvelope"
+                }
+              }
+            },
+            "description": "Control-plane backup destination and encryption connectivity check."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -150002,6 +151456,9 @@
     },
     {
       "name": "Portal"
+    },
+    {
+      "name": "ProviderPortal"
     },
     {
       "name": "Directory"
