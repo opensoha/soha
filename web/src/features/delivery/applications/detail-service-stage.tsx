@@ -847,7 +847,7 @@ export function ApplicationServiceStage({
                     kind="no-permission"
                     title="无运行态查看权限"
                   />
-                ) : focusedReference && runtimeTab ? (
+                ) : focusedReference && podView === 'pods' ? (
                   source ? (
                     <ReferencedPodSessions
                       key={`${source.id}/${source.revision}`}
