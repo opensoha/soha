@@ -1288,6 +1288,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/backups/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getControlPlaneBackupConfig"];
+        put: operations["updateControlPlaneBackupConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups/config/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testControlPlaneBackupConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listControlPlaneBackups"];
+        put?: never;
+        post: operations["createControlPlaneBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups/{backupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        get: operations["getControlPlaneBackup"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteControlPlaneBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups/{backupId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restoreControlPlaneBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system-integrations": {
         parameters: {
             query?: never;
@@ -11958,6 +12042,72 @@ export interface paths {
         };
         get: operations["getPortalSecuritySummary"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPortalInboxItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/inbox/{itemId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["PortalInboxItemID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decidePortalInboxItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPortalOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/onboarding/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePortalOnboardingState"];
         post?: never;
         delete?: never;
         options?: never;
@@ -30949,6 +31099,244 @@ export interface components {
             data: components["schemas"]["KubernetesHelmChartDetail"];
         };
         /** @enum {string} */
+        PortalInboxCategory: "delivery" | "app_hosting" | "network_access" | "heya" | "ai_gateway";
+        /** @enum {string} */
+        PortalInboxView: "actionable" | "submitted" | "all";
+        /** @enum {string} */
+        PortalInboxItemStatus: "pending" | "approved" | "rejected" | "replied" | "invalidated" | "expired";
+        /** @enum {string} */
+        PortalInboxItemPriority: "normal" | "high" | "urgent";
+        /** @enum {string} */
+        PortalInboxItemRiskLevel: "low" | "medium" | "high" | "critical";
+        /** @enum {string} */
+        PortalInboxDecisionAction: "approve" | "reject" | "reply";
+        PortalInboxMetadataEntry: {
+            key: string;
+            label: string;
+            value: string;
+        };
+        PortalInboxItem: {
+            id: string;
+            sourceId: string;
+            category: components["schemas"]["PortalInboxCategory"];
+            subKind: string;
+            title: string;
+            summary: string;
+            status: components["schemas"]["PortalInboxItemStatus"];
+            priority: components["schemas"]["PortalInboxItemPriority"];
+            canApprove: boolean;
+            canReject: boolean;
+            requiresReasonOnReject: boolean;
+            targetPath: string;
+            /** Format: date-time */
+            createdAt: string;
+            requesterId?: string;
+            requesterName?: string;
+            requesterDepartment?: string;
+            resourceName?: string;
+            environmentOrScope?: string;
+            riskLevel?: components["schemas"]["PortalInboxItemRiskLevel"];
+            canReply?: boolean;
+            expectedDigest?: string;
+            metadata?: components["schemas"]["PortalInboxMetadataEntry"][];
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        PortalInboxCounts: {
+            totalActionable: number;
+            submittedPending: number;
+            delivery: number;
+            appHosting: number;
+            networkAccess: number;
+            heya: number;
+            aiGateway: number;
+        };
+        PortalInboxDegradedSource: {
+            category: components["schemas"]["PortalInboxCategory"];
+            reason: string;
+        };
+        PortalInboxList: {
+            items: components["schemas"]["PortalInboxItem"][];
+            counts: components["schemas"]["PortalInboxCounts"];
+            degradedSources: components["schemas"]["PortalInboxDegradedSource"][];
+        };
+        PortalInboxListEnvelope: {
+            data: components["schemas"]["PortalInboxList"];
+        };
+        PortalInboxDecisionInput: {
+            decision: components["schemas"]["PortalInboxDecisionAction"];
+            reason?: string;
+            replyContent?: string;
+            expectedDigest?: string;
+        };
+        PortalInboxDecisionResult: {
+            id: string;
+            category: components["schemas"]["PortalInboxCategory"];
+            decision: components["schemas"]["PortalInboxDecisionAction"];
+            status: components["schemas"]["PortalInboxItemStatus"];
+            /** Format: date-time */
+            decidedAt: string;
+            message?: string;
+        };
+        PortalInboxDecisionEnvelope: {
+            data: components["schemas"]["PortalInboxDecisionResult"];
+        };
+        /** @enum {string} */
+        PortalOnboardingStepKey: "account_mfa" | "desktop_client" | "launch_first_app" | "meet_heya" | "workspace_hosting";
+        /** @enum {string} */
+        PortalOnboardingVerificationSource: "system" | "manual";
+        PortalOnboardingStep: {
+            key: components["schemas"]["PortalOnboardingStepKey"];
+            title: string;
+            description: string;
+            completed: boolean;
+            verificationSource: components["schemas"]["PortalOnboardingVerificationSource"];
+            actionLabel: string;
+            actionPath: string;
+            optional: boolean;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        PortalOnboardingChecklist: {
+            dismissed: boolean;
+            completedCount: number;
+            totalCount: number;
+            allCompleted: boolean;
+            steps: components["schemas"]["PortalOnboardingStep"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PortalOnboardingEnvelope: {
+            data: components["schemas"]["PortalOnboardingChecklist"];
+        };
+        PortalOnboardingStateInput: {
+            dismissed?: boolean;
+            markStepCompleted?: components["schemas"]["PortalOnboardingStepKey"];
+            resetDismissed?: boolean;
+        };
+        /** @enum {string} */
+        ControlPlaneBackupEncryptionAlgorithm: "AES-256-GCM";
+        /** @enum {string} */
+        ControlPlaneBackupTriggerType: "manual" | "scheduled" | "pre_restore";
+        /** @enum {string} */
+        ControlPlaneBackupStatus: "running" | "succeeded" | "failed" | "restored";
+        ControlPlaneBackupConfig: {
+            enabled: boolean;
+            scheduleEnabled: boolean;
+            intervalHours: number;
+            retentionCount: number;
+            endpoint: string;
+            bucket: string;
+            prefix: string;
+            region: string;
+            forcePathStyle: boolean;
+            hasCredentials: boolean;
+            hasEncryptionKey: boolean;
+            encryptionAlgorithm: components["schemas"]["ControlPlaneBackupEncryptionAlgorithm"];
+            /** Format: date-time */
+            updatedAt: string;
+            accessKeyPreview?: string;
+            keyFingerprint?: string;
+            /** Format: date-time */
+            lastScheduledRunAt?: string;
+            /** Format: date-time */
+            nextScheduledRunAt?: string;
+            lastError?: string;
+            updatedBy?: string;
+        };
+        ControlPlaneBackupConfigEnvelope: {
+            data: components["schemas"]["ControlPlaneBackupConfig"];
+        };
+        ControlPlaneBackupConfigInput: {
+            enabled: boolean;
+            scheduleEnabled: boolean;
+            intervalHours: number;
+            retentionCount: number;
+            endpoint: string;
+            bucket: string;
+            prefix: string;
+            region: string;
+            forcePathStyle: boolean;
+            accessKeyId?: string;
+            secretAccessKey?: string;
+            encryptionPassphrase?: string;
+        };
+        ControlPlaneBackupConfigTestInput: {
+            endpoint?: string;
+            bucket?: string;
+            prefix?: string;
+            region?: string;
+            forcePathStyle?: boolean;
+            accessKeyId?: string;
+            secretAccessKey?: string;
+            encryptionPassphrase?: string;
+        };
+        ControlPlaneBackupConnectionTestResult: {
+            reachable: boolean;
+            bucketAccessible: boolean;
+            writeVerified: boolean;
+            encryptionReady: boolean;
+            /** Format: date-time */
+            checkedAt: string;
+            message?: string;
+        };
+        ControlPlaneBackupConnectionTestEnvelope: {
+            data: components["schemas"]["ControlPlaneBackupConnectionTestResult"];
+        };
+        ControlPlaneBackupTableCount: {
+            table: string;
+            rows: number;
+        };
+        ControlPlaneBackupRecord: {
+            id: string;
+            triggerType: components["schemas"]["ControlPlaneBackupTriggerType"];
+            status: components["schemas"]["ControlPlaneBackupStatus"];
+            objectKey: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            sha256Digest: string;
+            encryptionAlgorithm: components["schemas"]["ControlPlaneBackupEncryptionAlgorithm"];
+            schemaMigrationVersion: number;
+            tableCounts: components["schemas"]["ControlPlaneBackupTableCount"][];
+            /** Format: date-time */
+            startedAt: string;
+            note?: string;
+            keyFingerprint?: string;
+            errorMessage?: string;
+            createdBy?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            restoredAt?: string;
+        };
+        ControlPlaneBackupListEnvelope: {
+            items: components["schemas"]["ControlPlaneBackupRecord"][];
+        };
+        ControlPlaneBackupCreateInput: {
+            note?: string;
+        };
+        ControlPlaneBackupEnvelope: {
+            data: components["schemas"]["ControlPlaneBackupRecord"];
+        };
+        ControlPlaneBackupRestoreInput: {
+            dryRun: boolean;
+            confirmBackupId: string;
+        };
+        ControlPlaneBackupRestoreResult: {
+            backupId: string;
+            dryRun: boolean;
+            verifiedIntegrity: boolean;
+            schemaMigrationVersion: number;
+            restoredTables: string[];
+            /** Format: date-time */
+            completedAt: string;
+            preRestoreBackupId?: string;
+            message?: string;
+        };
+        ControlPlaneBackupRestoreEnvelope: {
+            data: components["schemas"]["ControlPlaneBackupRestoreResult"];
+        };
+        /** @enum {string} */
         RiskLevel: "read" | "analyze" | "mutate" | "execute" | "high";
         /** @enum {string} */
         ClusterCapabilityStatus: "available" | "partial" | "unsupported";
@@ -38366,6 +38754,8 @@ export interface components {
         ScopeGrantID: string;
         IdentityApplicationID: string;
         PortalApplicationID: string;
+        PortalInboxItemID: string;
+        ControlPlaneBackupID: string;
         BrowserHandoffID: string;
         IdentityProviderID: string;
         IdentityPolicyID: string;
@@ -40169,6 +40559,44 @@ export type KubernetesHelmChartLink = components['schemas']['KubernetesHelmChart
 export type KubernetesHelmChartVersion = components['schemas']['KubernetesHelmChartVersion'];
 export type KubernetesHelmChartDetail = components['schemas']['KubernetesHelmChartDetail'];
 export type KubernetesHelmChartDetailEnvelope = components['schemas']['KubernetesHelmChartDetailEnvelope'];
+export type PortalInboxCategory = components['schemas']['PortalInboxCategory'];
+export type PortalInboxView = components['schemas']['PortalInboxView'];
+export type PortalInboxItemStatus = components['schemas']['PortalInboxItemStatus'];
+export type PortalInboxItemPriority = components['schemas']['PortalInboxItemPriority'];
+export type PortalInboxItemRiskLevel = components['schemas']['PortalInboxItemRiskLevel'];
+export type PortalInboxDecisionAction = components['schemas']['PortalInboxDecisionAction'];
+export type PortalInboxMetadataEntry = components['schemas']['PortalInboxMetadataEntry'];
+export type PortalInboxItem = components['schemas']['PortalInboxItem'];
+export type PortalInboxCounts = components['schemas']['PortalInboxCounts'];
+export type PortalInboxDegradedSource = components['schemas']['PortalInboxDegradedSource'];
+export type PortalInboxList = components['schemas']['PortalInboxList'];
+export type PortalInboxListEnvelope = components['schemas']['PortalInboxListEnvelope'];
+export type PortalInboxDecisionInput = components['schemas']['PortalInboxDecisionInput'];
+export type PortalInboxDecisionResult = components['schemas']['PortalInboxDecisionResult'];
+export type PortalInboxDecisionEnvelope = components['schemas']['PortalInboxDecisionEnvelope'];
+export type PortalOnboardingStepKey = components['schemas']['PortalOnboardingStepKey'];
+export type PortalOnboardingVerificationSource = components['schemas']['PortalOnboardingVerificationSource'];
+export type PortalOnboardingStep = components['schemas']['PortalOnboardingStep'];
+export type PortalOnboardingChecklist = components['schemas']['PortalOnboardingChecklist'];
+export type PortalOnboardingEnvelope = components['schemas']['PortalOnboardingEnvelope'];
+export type PortalOnboardingStateInput = components['schemas']['PortalOnboardingStateInput'];
+export type ControlPlaneBackupEncryptionAlgorithm = components['schemas']['ControlPlaneBackupEncryptionAlgorithm'];
+export type ControlPlaneBackupTriggerType = components['schemas']['ControlPlaneBackupTriggerType'];
+export type ControlPlaneBackupStatus = components['schemas']['ControlPlaneBackupStatus'];
+export type ControlPlaneBackupConfig = components['schemas']['ControlPlaneBackupConfig'];
+export type ControlPlaneBackupConfigEnvelope = components['schemas']['ControlPlaneBackupConfigEnvelope'];
+export type ControlPlaneBackupConfigInput = components['schemas']['ControlPlaneBackupConfigInput'];
+export type ControlPlaneBackupConfigTestInput = components['schemas']['ControlPlaneBackupConfigTestInput'];
+export type ControlPlaneBackupConnectionTestResult = components['schemas']['ControlPlaneBackupConnectionTestResult'];
+export type ControlPlaneBackupConnectionTestEnvelope = components['schemas']['ControlPlaneBackupConnectionTestEnvelope'];
+export type ControlPlaneBackupTableCount = components['schemas']['ControlPlaneBackupTableCount'];
+export type ControlPlaneBackupRecord = components['schemas']['ControlPlaneBackupRecord'];
+export type ControlPlaneBackupListEnvelope = components['schemas']['ControlPlaneBackupListEnvelope'];
+export type ControlPlaneBackupCreateInput = components['schemas']['ControlPlaneBackupCreateInput'];
+export type ControlPlaneBackupEnvelope = components['schemas']['ControlPlaneBackupEnvelope'];
+export type ControlPlaneBackupRestoreInput = components['schemas']['ControlPlaneBackupRestoreInput'];
+export type ControlPlaneBackupRestoreResult = components['schemas']['ControlPlaneBackupRestoreResult'];
+export type ControlPlaneBackupRestoreEnvelope = components['schemas']['ControlPlaneBackupRestoreEnvelope'];
 export type RiskLevel = components['schemas']['RiskLevel'];
 export type ClusterCapabilityStatus = components['schemas']['ClusterCapabilityStatus'];
 export type ClusterCapabilityModeSupport = components['schemas']['ClusterCapabilityModeSupport'];
@@ -41088,6 +41516,8 @@ export type ParameterTeamId = components['parameters']['TeamID'];
 export type ParameterScopeGrantId = components['parameters']['ScopeGrantID'];
 export type ParameterIdentityApplicationId = components['parameters']['IdentityApplicationID'];
 export type ParameterPortalApplicationId = components['parameters']['PortalApplicationID'];
+export type ParameterPortalInboxItemId = components['parameters']['PortalInboxItemID'];
+export type ParameterControlPlaneBackupId = components['parameters']['ControlPlaneBackupID'];
 export type ParameterBrowserHandoffId = components['parameters']['BrowserHandoffID'];
 export type ParameterIdentityProviderId = components['parameters']['IdentityProviderID'];
 export type ParameterIdentityPolicyId = components['parameters']['IdentityPolicyID'];
@@ -43937,6 +44367,221 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getControlPlaneBackupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Control-plane backup configuration with credentials and encryption material redacted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupConfigEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateControlPlaneBackupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlPlaneBackupConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Updated control-plane backup configuration with credentials and encryption material redacted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupConfigEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    testControlPlaneBackupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ControlPlaneBackupConfigTestInput"];
+            };
+        };
+        responses: {
+            /** @description Control-plane backup destination and encryption connectivity check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupConnectionTestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listControlPlaneBackups: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Control-plane backups newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ControlPlaneBackupCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Control-plane backup completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupEnvelope"];
+                };
+            };
+            /** @description Control-plane backup accepted or completed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Control-plane backup record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Control-plane backup deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    restoreControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlPlaneBackupRestoreInput"];
+            };
+        };
+        responses: {
+            /** @description Control-plane restore verification or execution result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupRestoreEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listSystemIntegrations: {
@@ -65725,6 +66370,113 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    listPortalInboxItems: {
+        parameters: {
+            query?: {
+                category?: components["schemas"]["PortalInboxCategory"];
+                view?: components["schemas"]["PortalInboxView"];
+                query?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unified provider portal inbox with per-source counts and degraded-source indicators. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInboxListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    decidePortalInboxItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["PortalInboxItemID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalInboxDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Decision applied to the provider portal inbox item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInboxDecisionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getPortalOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description New-employee onboarding checklist progress and next actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOnboardingEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updatePortalOnboardingState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalOnboardingStateInput"];
+            };
+        };
+        responses: {
+            /** @description Updated new-employee onboarding checklist progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOnboardingEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     listIdentityApplications: {

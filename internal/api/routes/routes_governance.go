@@ -257,6 +257,16 @@ func registerPluginRoutes(protected gin.IRoutes, deps Dependencies) {
 }
 
 func registerSettingsRoutes(protected gin.IRoutes, deps Dependencies) {
+	if h := deps.ControlPlaneBackup; h != nil {
+		protected.GET("/settings/backups/config", h.GetConfig)
+		protected.PUT("/settings/backups/config", h.UpdateConfig)
+		protected.POST("/settings/backups/config/test", h.TestConfig)
+		protected.GET("/settings/backups", h.ListBackups)
+		protected.POST("/settings/backups", h.CreateBackup)
+		protected.GET("/settings/backups/:backupId", h.GetBackup)
+		protected.POST("/settings/backups/:backupId/restore", h.RestoreBackup)
+		protected.DELETE("/settings/backups/:backupId", h.DeleteBackup)
+	}
 	protected.GET("/settings/identity", deps.Settings.GetIdentitySettings)
 	protected.GET("/identity/saml/login-sources", deps.Settings.ListSAMLLoginSources)
 	protected.POST("/identity/saml/login-sources", deps.Settings.CreateSAMLLoginSource)

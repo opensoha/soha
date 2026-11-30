@@ -216,6 +216,7 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "settings-source-control", ParentID: "settings", Path: "/settings/source-control", LabelZH: "代码源", LabelEN: "Source Control", IconKey: "code", Section: "integrations", SortOrder: 10, Enabled: true},
 	{ID: "settings-secrets", ParentID: "settings", Path: "/settings/secrets", LabelZH: "Secret Store", LabelEN: "Secret Store", IconKey: "key", Section: "integrations", SortOrder: 20, Enabled: true},
 	{ID: "settings-branding", ParentID: "settings", Path: "/settings/branding", LabelZH: "品牌设置", LabelEN: "Branding Settings", IconKey: "palette", Section: "extensions", SortOrder: 10, Enabled: true},
+	{ID: "settings-backup", ParentID: "settings", Path: "/settings/backup", LabelZH: "备份与恢复", LabelEN: "Backup and Restore", IconKey: "settings", Section: "operations", SortOrder: 90, Enabled: true},
 	{ID: "settings-runtime-configuration", ParentID: "settings", Path: "/settings/runtime-configuration", LabelZH: "运行时配置", LabelEN: "Runtime Configuration", IconKey: "settings", Section: "operations", SortOrder: 80, Enabled: true},
 }
 
@@ -686,6 +687,7 @@ func syncAccessMenuSeedUpgrades(ctx context.Context, db *gorm.DB, now time.Time)
 		{id: "audit", section: "operations", sortOrder: 60},
 		{id: "settings-branding", section: "extensions", sortOrder: 10},
 		{id: "settings-runtime-configuration", section: "operations", sortOrder: 80},
+		{id: "settings-backup", section: "operations", sortOrder: 90},
 	}
 	for _, item := range settingsItems {
 		if err := db.WithContext(ctx).Exec(`

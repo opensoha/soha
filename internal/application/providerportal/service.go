@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -46,7 +47,12 @@ type ProfileReader interface {
 	CurrentProfile(context.Context, domainidentity.Principal) (domainidentity.UserProfile, error)
 }
 
+type MFACredentialReader interface {
+	ListCredentials(context.Context, domainidentity.Principal) ([]sohaapi.MFACredential, error)
+}
+
 type Service struct {
+	mfaCredentials          MFACredentialReader
 	repo                    domainportal.Repository
 	permissions             *appaccess.PermissionResolver
 	audit                   AuditRecorder
@@ -66,6 +72,10 @@ func New(repo domainportal.Repository, permissions *appaccess.PermissionResolver
 
 func (s *Service) SetProfileReader(reader ProfileReader) {
 	s.profileReader = reader
+}
+
+func (s *Service) SetMFACredentialReader(reader MFACredentialReader) {
+	s.mfaCredentials = reader
 }
 
 func (s *Service) PortalBootstrap(ctx context.Context, principal domainidentity.Principal) (domainportal.PortalBootstrap, error) {
@@ -185,11 +195,16 @@ func (s *Service) SecuritySummary(ctx context.Context, principal domainidentity.
 	if principal.UserID != "" {
 		activeSession = 1
 	}
+	mfaEnabled := false
+	if s.mfaCredentials != nil && principal.UserID != "" {
+		credentials, err := s.mfaCredentials.ListCredentials(ctx, principal)
+		mfaEnabled = err == nil && len(credentials) > 0
+	}
 	if s.profileReader != nil && principal.UserID != "" {
 		if profile, err := s.profileReader.CurrentProfile(ctx, principal); err == nil {
 			return domainportal.PortalSecuritySummary{
 				Principal:     principalForProfile(principal, profile),
-				MFAEnabled:    false,
+				MFAEnabled:    mfaEnabled,
 				LinkedSources: linkedSourcesForProfile(profile),
 				ActiveSession: len(profile.Sessions),
 				RecentLoginAt: profile.LastLoginAt,
@@ -198,7 +213,7 @@ func (s *Service) SecuritySummary(ctx context.Context, principal domainidentity.
 	}
 	return domainportal.PortalSecuritySummary{
 		Principal:     principal,
-		MFAEnabled:    false,
+		MFAEnabled:    mfaEnabled,
 		LinkedSources: []string{},
 		ActiveSession: activeSession,
 	}

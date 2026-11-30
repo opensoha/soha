@@ -49,6 +49,17 @@ func (r *Repository) List(ctx context.Context, applicationID, applicationEnviron
 	}
 	query += ` ORDER BY created_at DESC, id DESC LIMIT ?`
 	args = append(args, limit)
+	return r.listWorkflowRuns(ctx, query, limit, args...)
+}
+
+func (r *Repository) ListPendingApprovalRuns(ctx context.Context, limit int) ([]domainworkflow.Run, error) {
+	const query = `SELECT ` + workflowColumns + ` FROM workflow_runs
+		WHERE scope = 'application' AND status = 'waiting_approval'
+		ORDER BY updated_at DESC, id DESC LIMIT ?`
+	return r.listWorkflowRuns(ctx, query, limit, limit)
+}
+
+func (r *Repository) listWorkflowRuns(ctx context.Context, query string, limit int, args ...any) ([]domainworkflow.Run, error) {
 	rows, err := r.db.WithContext(ctx).Raw(query, args...).Rows()
 	if err != nil {
 		return nil, fmt.Errorf("query workflow runs: %w", err)

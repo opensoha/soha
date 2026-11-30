@@ -11,6 +11,9 @@ import (
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	accesshandler "github.com/opensoha/soha/internal/api/handlers/access"
 	apphostinghandler "github.com/opensoha/soha/internal/api/handlers/apphosting"
+	backuphandler "github.com/opensoha/soha/internal/api/handlers/backup"
+	portalinboxhandler "github.com/opensoha/soha/internal/api/handlers/portalinbox"
+	portalonboardinghandler "github.com/opensoha/soha/internal/api/handlers/portalonboarding"
 	providerportalhandler "github.com/opensoha/soha/internal/api/handlers/providerportal"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
@@ -42,6 +45,27 @@ func TestRegisterSettingsRoutesDoesNotExposeGlobalPrometheusSettings(t *testing.
 	} {
 		if slices.Contains(registered, removed) {
 			t.Fatalf("global Prometheus settings route remains registered: %s", removed)
+		}
+	}
+}
+
+func TestRegisterSettingsRoutesExposeControlPlaneBackup(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	registerSettingsRoutes(router.Group("/api/v1"), routeTestDependencies())
+	registered := routeMethodPaths(router.Routes())
+	for _, route := range []string{
+		"GET /api/v1/settings/backups/config",
+		"PUT /api/v1/settings/backups/config",
+		"POST /api/v1/settings/backups/config/test",
+		"GET /api/v1/settings/backups",
+		"POST /api/v1/settings/backups",
+		"GET /api/v1/settings/backups/:backupId",
+		"POST /api/v1/settings/backups/:backupId/restore",
+		"DELETE /api/v1/settings/backups/:backupId",
+	} {
+		if !slices.Contains(registered, route) {
+			t.Errorf("missing backup route %s", route)
 		}
 	}
 }
@@ -576,6 +600,10 @@ func TestRegisterProviderPortalRoutesExposeIdentityProviderWorkbenchAndOIDCProto
 		registered[route.Method+" "+route.Path] = struct{}{}
 	}
 	for _, route := range []string{
+		"GET /api/v1/portal/inbox",
+		"POST /api/v1/portal/inbox/:itemId/decide",
+		"GET /api/v1/portal/onboarding",
+		"PUT /api/v1/portal/onboarding/state",
 		"GET /api/v1/identity/providers",
 		"POST /api/v1/identity/providers",
 		"PATCH /api/v1/identity/providers/:providerID",
@@ -859,6 +887,13 @@ func TestNonPlatformMutationSecuritySurfaceClassifiesScopedRoutes(t *testing.T) 
 		{name: "legacy scope grant update", method: "PUT", path: "/api/v1/access/scope-grants/:scopeGrantID", resourceKind: "ScopeGrant", action: "update", permission: "access.scope-grants.update"},
 		{name: "access user scope grant update", method: "PUT", path: "/api/v1/access/users/:userID/scope-grants/:scopeGrantID", resourceKind: "ScopeGrant", action: "update", permission: "access.scope-grants.update"},
 		{name: "access team scope grant delete", method: "DELETE", path: "/api/v1/access/teams/:teamID/scope-grants/:scopeGrantID", resourceKind: "ScopeGrant", action: "delete", permission: "access.scope-grants.delete"},
+		{name: "portal inbox decision", method: "POST", path: "/api/v1/portal/inbox/:itemId/decide", resourceKind: "PortalInboxItem", action: "decide", permission: appaccess.PermIdentityPortalView, scoped: true},
+		{name: "portal onboarding state", method: "PUT", path: "/api/v1/portal/onboarding/state", resourceKind: "PortalOnboardingState", action: "update", permission: appaccess.PermIdentityPortalView},
+		{name: "backup config update", method: "PUT", path: "/api/v1/settings/backups/config", resourceKind: "ControlPlaneBackupConfig", action: "update", permission: appaccess.PermSettingsBackupManage},
+		{name: "backup config test", method: "POST", path: "/api/v1/settings/backups/config/test", resourceKind: "ControlPlaneBackupConfig", action: "test", permission: appaccess.PermSettingsBackupManage},
+		{name: "backup create", method: "POST", path: "/api/v1/settings/backups", resourceKind: "ControlPlaneBackup", action: "create", permission: appaccess.PermSettingsBackupManage},
+		{name: "backup restore", method: "POST", path: "/api/v1/settings/backups/:backupId/restore", resourceKind: "ControlPlaneBackup", action: "restore", permission: appaccess.PermSettingsBackupManage},
+		{name: "backup delete", method: "DELETE", path: "/api/v1/settings/backups/:backupId", resourceKind: "ControlPlaneBackup", action: "delete", permission: appaccess.PermSettingsBackupManage},
 		{name: "identity policy update", method: "PATCH", path: "/api/v1/identity/policies/:applicationID", resourceKind: "IdentityPolicy", action: "update", permission: "identity.policies.update"},
 		{name: "identity outpost update", method: "PATCH", path: "/api/v1/identity/outposts/:outpostID", resourceKind: "IdentityOutpost", action: "update", permission: "identity.outposts.update"},
 		{name: "identity outpost runtime binding", method: "PUT", path: "/api/v1/identity/outposts/:outpostID/runtime", resourceKind: "IdentityOutpost", action: "update", permission: "identity.outposts.update"},
@@ -1123,6 +1158,9 @@ func routeTestDependencies() Dependencies {
 		Settings:                   &apiHandlers.SettingsHandler{},
 		SystemIntegrations:         &apiHandlers.SystemIntegrationHandler{},
 		Auth:                       &apiHandlers.AuthHandler{},
+		PortalInbox:                &portalinboxhandler.Handler{},
+		PortalOnboarding:           &portalonboardinghandler.Handler{},
+		ControlPlaneBackup:         &backuphandler.Handler{},
 		ProviderPortal:             &providerportalhandler.Handler{},
 	}
 }

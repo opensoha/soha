@@ -144,4 +144,28 @@ export const providerPortalRoutes = defineRoutes([
       return { default: module.PortalSecurityPage }
     },
   },
+  {
+    meta: {
+      id: 'provider-portal-inbox',
+      path: '/portal/inbox',
+      title: '待办收件箱',
+      description: '全站统一待办与审批收件箱',
+      icon: 'IconInbox',
+      group: 'identity',
+      workbenchId: 'home',
+      requiresAuth: true,
+      tabbar: false,
+      navVisible: false,
+      parentId: 'provider-portal',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./inbox/page')
+      return { default: module.PortalInboxPage }
+    },
+  },
 ] as const)

@@ -1,5 +1,6 @@
 import { MutationObserver, QueryClient } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { appHostingKeys } from '@/features/app-hosting'
 import type { IdentityApplication } from '@/features/identity'
 import { providerPortalApi } from './api'
 import { providerPortalKeys } from './keys'
@@ -15,6 +16,29 @@ function queryClientWithInvalidationSpy() {
 
 describe('providerPortalMutations', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('refreshes inbox counts and hosted-app state even when a sharing decision fails', async () => {
+    const error = new Error('Approval changed')
+    const decide = vi.spyOn(providerPortalApi, 'decidePortalInboxItem').mockRejectedValue(error)
+    const { invalidateQueries, queryClient } = queryClientWithInvalidationSpy()
+    const observer = new MutationObserver(
+      queryClient,
+      providerPortalMutations.decideInboxItem(queryClient),
+    )
+    const input = { decision: 'approve' } as const
+
+    await expect(
+      observer.mutate({
+        itemId: 'hosting/app-1',
+        category: 'app_hosting',
+        title: 'Sharing request',
+        input,
+      }),
+    ).rejects.toBe(error)
+    expect(decide).toHaveBeenCalledWith('hosting/app-1', input)
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: providerPortalKeys.inboxAll() })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: appHostingKeys.all })
+  })
 
   it('invalidates through the stable domain root', async () => {
     const { invalidateQueries, queryClient } = queryClientWithInvalidationSpy()

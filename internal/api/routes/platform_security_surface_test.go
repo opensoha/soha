@@ -770,6 +770,10 @@ func secretMutationSecuritySurface(method, path string) (nonPlatformMutationSecu
 
 func identityMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
 	switch {
+	case method == "POST" && path == "/api/v1/portal/inbox/:itemId/decide":
+		return nonPlatformMutationEntry("PortalInboxItem", "decide", appaccess.PermIdentityPortalView, true), true
+	case method == "PUT" && path == "/api/v1/portal/onboarding/state":
+		return nonPlatformMutationEntry("PortalOnboardingState", "update", appaccess.PermIdentityPortalView, false), true
 	case strings.HasPrefix(path, "/api/v1/portal/applications/") && strings.HasSuffix(path, "/launch"):
 		return nonPlatformMutationEntry("IdentityApplicationLaunch", "launch", appaccess.PermIdentityPortalView, false), true
 	case strings.HasPrefix(path, "/api/v1/portal/applications/") && strings.HasSuffix(path, "/favorite"):
@@ -802,6 +806,16 @@ func settingsMutationSecuritySurface(method, path string) (nonPlatformMutationSe
 	switch {
 	case strings.HasPrefix(path, "/api/v1/system-integrations"):
 		return nonPlatformMutationEntry("SystemIntegration", nonPlatformMutationAction(method, path), appaccess.PermSettingsSystemIntegrationsManage, false), true
+	case method == "PUT" && path == "/api/v1/settings/backups/config":
+		return nonPlatformMutationEntry("ControlPlaneBackupConfig", "update", appaccess.PermSettingsBackupManage, false), true
+	case method == "POST" && path == "/api/v1/settings/backups/config/test":
+		return nonPlatformMutationEntry("ControlPlaneBackupConfig", "test", appaccess.PermSettingsBackupManage, false), true
+	case method == "POST" && path == "/api/v1/settings/backups":
+		return nonPlatformMutationEntry("ControlPlaneBackup", "create", appaccess.PermSettingsBackupManage, false), true
+	case method == "POST" && path == "/api/v1/settings/backups/:backupId/restore":
+		return nonPlatformMutationEntry("ControlPlaneBackup", "restore", appaccess.PermSettingsBackupManage, false), true
+	case method == "DELETE" && path == "/api/v1/settings/backups/:backupId":
+		return nonPlatformMutationEntry("ControlPlaneBackup", "delete", appaccess.PermSettingsBackupManage, false), true
 	case strings.HasPrefix(path, "/api/v1/settings/runtime-config"):
 		return nonPlatformMutationEntry("RuntimeConfigRevision", nonPlatformMutationAction(method, path), appaccess.PermSettingsRuntimeConfigManage, false), true
 	case strings.HasPrefix(path, "/api/v1/settings/identity"):

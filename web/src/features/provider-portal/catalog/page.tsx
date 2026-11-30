@@ -3,10 +3,12 @@ import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import type { IdentityApplication } from '@/features/identity'
-import { useI18n } from '@/i18n'
+import { localeText, useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import {
+  ArrowRightOutlined,
   InfoCircleOutlined,
+  InboxOutlined,
   LoadingOutlined,
   MoreOutlined,
   ReloadOutlined,
@@ -19,13 +21,14 @@ import type { InputRef } from 'antd'
 import { Button, Dropdown, Empty, Input, Spin, Tag, Tooltip, Typography } from 'antd'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { providerPortalMutations } from '../mutations'
 import '../provider-portal-pages.css'
 import { providerPortalQueries } from '../queries'
 import { PortalApplicationAvatar, portalStatusLabels } from '../shared/application-ui'
 import { useAnnouncementInbox } from '@/features/announcements'
 import { portalApplicationSearchText } from '../shared/formatters'
+import { PortalOnboardingChecklistCard } from '../onboarding/onboarding-checklist-card'
 import { PortalViewNav } from '../shared/portal-view-nav'
 
 const { Text } = Typography
@@ -172,7 +175,7 @@ function ApplicationCard({
 export function SohaProviderPortalPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { t } = useI18n()
+  const { t, localeCode } = useI18n()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -180,6 +183,12 @@ export function SohaProviderPortalPage() {
 
   const bootstrapQuery = useQuery(providerPortalQueries.bootstrap())
   const permissionSnapshotQuery = usePermissionSnapshot()
+  const permissionSnapshot = readableQueryData(permissionSnapshotQuery)?.data
+  const canAccessInbox = hasPermission(permissionSnapshot, 'identity.portal.view')
+  const inboxSummary = useQuery(providerPortalQueries.inboxSummary(canAccessInbox))
+  const inboxCounts =
+    canAccessInbox && !inboxSummary.isError ? inboxSummary.data?.counts : undefined
+  const actionableCount = inboxCounts?.totalActionable ?? 0
   const launchMutation = useOperationMutation(providerPortalMutations.launch(queryClient), {
     label: ['打开应用', 'Open application'],
     target: (v) => v.name,
@@ -259,7 +268,6 @@ export function SohaProviderPortalPage() {
   const bootstrap = readableQueryData(bootstrapQuery)
   const operationBlocked =
     launchMutation.blocked || favoriteMutation.blocked || queryAccessDenied(bootstrapQuery)
-  const permissionSnapshot = permissionSnapshotQuery.data?.data
   const canViewApplicationDetails = hasPermission(permissionSnapshot, 'identity.applications.view')
   const applications = bootstrap?.applications ?? []
 
@@ -292,7 +300,7 @@ export function SohaProviderPortalPage() {
 
   return (
     <div className="soha-page soha-provider-portal soha-provider-portal-home is-app-shell">
-      <PortalViewNav active="enterprise" />
+      <PortalViewNav active="enterprise" actionableCount={actionableCount} />
       <ReadFeedback query={bootstrapQuery} label="应用门户" />
       <ReadFeedback
         query={announcementQuery}
@@ -305,6 +313,44 @@ export function SohaProviderPortalPage() {
           {favoriteMutation.feedback}
         </>
       ) : null}
+
+      {inboxCounts && actionableCount > 0 ? (
+        <section className="soha-portal-inbox-strip" aria-labelledby="portal-inbox-strip-title">
+          <div className="soha-portal-inbox-strip__summary">
+            <InboxOutlined aria-hidden="true" />
+            <strong id="portal-inbox-strip-title">
+              {localeText(
+                localeCode,
+                `${actionableCount} 项待处理`,
+                `${actionableCount} to review`,
+              )}
+            </strong>
+          </div>
+          <ul className="soha-portal-inbox-strip__breakdown">
+            {(
+              [
+                ['发布', 'Releases', inboxCounts.delivery],
+                ['公开', 'Sharing', inboxCounts.appHosting],
+                ['入网', 'Admission', inboxCounts.networkAccess],
+                ['Heya', 'Heya', inboxCounts.heya],
+                ['AI 治理', 'AI governance', inboxCounts.aiGateway],
+              ] as const
+            ).map(([zh, en, count]) =>
+              count > 0 ? (
+                <li key={en}>
+                  {localeText(localeCode, zh, en)} <b>{count}</b>
+                </li>
+              ) : null,
+            )}
+          </ul>
+          <Link className="soha-portal-inbox-link" to="/portal/inbox">
+            {localeText(localeCode, '前往批复', 'Review inbox')}
+            <ArrowRightOutlined aria-hidden="true" />
+          </Link>
+        </section>
+      ) : null}
+
+      <PortalOnboardingChecklistCard />
 
       <section className="soha-portal-apps">
         <div

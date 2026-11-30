@@ -1,0 +1,52 @@
+{
+  "data": {
+    "items": [
+      {
+        "id": "inbox-1",
+        "sourceId": "delivery-42",
+        "category": "delivery",
+        "subKind": "approval",
+        "title": "Release approval",
+        "summary": "Production deployment requires approval.",
+        "status": "pending",
+        "priority": "high",
+        "canApprove": true,
+        "canReject": true,
+        "requiresReasonOnReject": true,
+        "targetPath": "/delivery/approvals/42",
+        "createdAt": "2026-11-30T02:00:00Z",
+        "requesterId": "user-7",
+        "requesterName": "Ada",
+        "requesterDepartment": "Platform",
+        "resourceName": "payments",
+        "environmentOrScope": "production",
+        "riskLevel": "high",
+        "canReply": true,
+        "expectedDigest": "sha256:abc",
+        "metadata": [
+          {
+            "key": "release",
+            "label": "Release",
+            "value": "2026.11"
+          }
+        ],
+        "expiresAt": "2026-12-01T02:00:00Z"
+      }
+    ],
+    "counts": {
+      "totalActionable": 1,
+      "submittedPending": 0,
+      "delivery": 1,
+      "appHosting": 0,
+      "networkAccess": 0,
+      "heya": 0,
+      "aiGateway": 0
+    },
+    "degradedSources": [
+      {
+        "category": "heya",
+        "reason": "temporarily unavailable"
+      }
+    ]
+  }
+}

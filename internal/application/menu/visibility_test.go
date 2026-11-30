@@ -402,6 +402,16 @@ func TestRuntimeConfigurationMenuRequiresRuntimeConfigViewPermission(t *testing.
 	}
 }
 
+func TestBackupMenuRequiresBackupViewPermission(t *testing.T) {
+	item := domainmenu.Record{ID: "settings-backup", Path: "/settings/backup"}
+	if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSettingsView, appaccess.PermSettingsRuntimeConfigView}) {
+		t.Fatal("runtime configuration permission exposed the backup menu")
+	}
+	if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSettingsView, appaccess.PermSettingsBackupView}) {
+		t.Fatal("backup view permission did not expose the backup menu")
+	}
+}
+
 func TestSettingsOverviewVisibleWithManagementPermission(t *testing.T) {
 	item := domainmenu.Record{ID: "settings-overview", Path: "/settings/overview"}
 	if isVisibleByPermissions(item, nil) {
@@ -414,6 +424,7 @@ func TestSettingsOverviewVisibleWithManagementPermission(t *testing.T) {
 		t.Fatal("settings overview should be visible with secret view permission")
 	}
 	for _, permission := range []string{
+		appaccess.PermSettingsBackupView,
 		appaccess.PermSystemOnlineUsersView,
 		appaccess.PermSystemAuditView,
 		appaccess.PermSystemOperationsView,

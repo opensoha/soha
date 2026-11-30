@@ -16,9 +16,12 @@ import type {
   MFARecoveryCodeSet,
   PortalApplicationListEnvelope,
   PortalBootstrapEnvelope,
+  PortalInboxDecisionEnvelope,
+  PortalInboxListEnvelope,
   PortalLaunchDecisionEnvelope,
   PortalSecuritySummaryEnvelope,
 } from '@opensoha/contracts/gen/ts/sohaapi'
+import type { PortalInboxDecisionInput, PortalInboxParams } from './shared/types'
 
 const PORTAL_BASE = '/portal'
 
@@ -46,6 +49,25 @@ function applicationView(application: ContractIdentityApplication): IdentityAppl
 }
 
 export const providerPortalApi = {
+  listPortalInbox: async ({ category, view, query, limit }: PortalInboxParams = {}) => {
+    const params = new URLSearchParams()
+    if (category) params.set('category', category)
+    if (view) params.set('view', view)
+    if (query?.trim()) params.set('query', query.trim())
+    if (limit !== undefined) params.set('limit', String(limit))
+    const search = params.toString()
+    const response = await api.get<PortalInboxListEnvelope>(
+      `${PORTAL_BASE}/inbox${search ? `?${search}` : ''}`,
+    )
+    return response.data
+  },
+  decidePortalInboxItem: async (itemId: string, input: PortalInboxDecisionInput) => {
+    const response = await api.post<PortalInboxDecisionEnvelope>(
+      `${PORTAL_BASE}/inbox/${encodeURIComponent(itemId)}/decide`,
+      input,
+    )
+    return response.data
+  },
   bootstrap: async () => {
     const { data } = await api.get<PortalBootstrapEnvelope>(`${PORTAL_BASE}/bootstrap`)
     return {

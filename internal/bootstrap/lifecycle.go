@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	appbackup "github.com/opensoha/soha/internal/application/backup"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
 	appworkflow "github.com/opensoha/soha/internal/application/workflow"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
@@ -34,6 +35,7 @@ type App struct {
 	PersonalGuest         *http.Server
 	cancel                context.CancelFunc
 	appHostingDone        <-chan struct{}
+	backupDone            <-chan struct{}
 }
 
 func (a *App) Run() error {
@@ -96,13 +98,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	if a.cancel != nil {
 		a.cancel()
 	}
-	if a.appHostingDone != nil {
-		select {
-		case <-a.appHostingDone:
-		case <-ctx.Done():
-			shutdownErr = errors.Join(shutdownErr, ctx.Err())
-		}
-	}
+	shutdownErr = errors.Join(shutdownErr, waitForWorker(ctx, a.appHostingDone), waitForWorker(ctx, a.backupDone))
 	if a.CopilotService != nil {
 		shutdownErr = errors.Join(shutdownErr, a.CopilotService.Stop(ctx))
 	}
@@ -136,4 +132,27 @@ func (a *App) Shutdown(ctx context.Context) error {
 		_ = a.Logger.Sync()
 	}
 	return shutdownErr
+}
+
+func waitForWorker(ctx context.Context, done <-chan struct{}) error {
+	if done == nil {
+		return nil
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func startBackupScheduler(ctx context.Context, service *appbackup.Service, logger *zap.Logger) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if err := service.RunScheduler(ctx, time.Minute); err != nil {
+			logger.Warn("control-plane backup scheduler stopped", zap.Error(err))
+		}
+	}()
+	return done
 }
