@@ -8,7 +8,12 @@ import { useEffect, useRef, useState } from 'react'
 import { pluginKeys } from '../keys'
 import { pluginApi } from '../plugin-api'
 import type { InstalledPlugin, PluginRepositoryPreview, PluginUpdate } from '../plugin-model'
-import { addedPluginPermissions, pluginSourceKindLabel } from '../plugin-model'
+import {
+  addedPluginPermissions,
+  isDirectRepositorySourceKind,
+  pluginRepositorySourceTypeForKind,
+  pluginSourceKindLabel,
+} from '../plugin-model'
 import { pluginMutations } from '../mutations'
 import { RepositoryRefs } from '../shared/repository-refs'
 import {
@@ -36,6 +41,7 @@ export function useRepositoryUpgradeAction() {
   const requestSequence = useRef(0)
   const { plugin, update } = target ?? {}
   const source = plugin?.sourceInfo
+  const sourceType = pluginRepositorySourceTypeForKind(source?.kind)
   const repositoryUrl = update?.repositoryUrl ?? source?.canonicalSource
   const confirmable = preview && previewCanConfirm(preview)
   const currentPermissions = plugin?.requestedPermissions ?? plugin?.manifest.permissions
@@ -92,7 +98,9 @@ export function useRepositoryUpgradeAction() {
   }
 
   function start(plugin: InstalledPlugin, update?: PluginUpdate) {
-    if (mutation.blocked || (!update && plugin.sourceInfo?.kind !== 'github-repo')) return
+    if (mutation.blocked || (!update && !isDirectRepositorySourceKind(plugin.sourceInfo?.kind))) {
+      return
+    }
     requestSequence.current += 1
     setPreview(null)
     setPreviewError(null)
@@ -134,6 +142,7 @@ export function useRepositoryUpgradeAction() {
     try {
       const result = await pluginApi.repositoryPreview({
         repositoryUrl,
+        ...(sourceType && sourceType !== 'github' ? { sourceType } : {}),
         ...(update ? { ref: update.ref } : branch ? { ref: branch } : {}),
         ...(update?.marketplaceSourceId
           ? { pluginId: plugin.id, marketplaceSourceId: update.marketplaceSourceId }
@@ -323,6 +332,7 @@ export function useRepositoryUpgradeAction() {
           {needsBranch && repositoryUrl ? (
             <RepositoryRefs
               repositoryUrl={repositoryUrl}
+              sourceType={sourceType}
               kind="branch"
               disabled={mutation.blocked}
               selectedBranch={branch}
@@ -351,7 +361,9 @@ export function useRepositoryUpgradeAction() {
           {preview ? (
             <>
               <RepositoryPreviewReview
+                currentManifest={plugin?.manifest}
                 currentPermissions={currentPermissions ?? {}}
+                currentSignatureStatus={plugin?.signatureStatus}
                 preview={preview}
               />
               {confirmable && permissionIncrease ? (

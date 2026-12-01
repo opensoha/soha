@@ -15,6 +15,7 @@ import (
 	"github.com/Masterminds/semver/v3"
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	plugincontracts "github.com/opensoha/soha/contracts/plugins"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -790,7 +791,7 @@ func (s *Service) reconcileCurrent(ctx context.Context, pluginID string) {
 }
 
 func (s *Service) reconcileItem(item domainplugin.InstalledPlugin) {
-	if item.Status != statusEnabled || executableManifest(item.Manifest) {
+	if item.Status != statusEnabled {
 		s.extensions.UnregisterPlugin(item.ID)
 		return
 	}
@@ -917,6 +918,18 @@ func validateManifest(manifest domainplugin.PluginManifest) error {
 	if err := validateRuntime(manifest.Runtime); err != nil {
 		return err
 	}
+	if err := validateManifestSlots(manifest.Capabilities); err != nil {
+		return err
+	}
+	if err := validateBundleMode(manifest); err != nil {
+		return err
+	}
+	if err := validatePackageComponents(manifest.Components); err != nil {
+		return err
+	}
+	if err := validateTestConnectionAction(manifest.ConfigSchema); err != nil {
+		return err
+	}
 	if err := validateObservabilityProviders(manifest); err != nil {
 		return err
 	}
@@ -1005,6 +1018,93 @@ func validateRuntime(runtime *domainplugin.PluginRuntimeSpec) error {
 	default:
 		return fmt.Errorf("%w: unsupported plugin runtime mode %q", apperrors.ErrInvalidArgument, runtime.Mode)
 	}
+}
+
+func validateManifestSlots(capabilities *domainplugin.PluginCapabilityRequest) error {
+	if capabilities == nil {
+		return nil
+	}
+	seen := map[string]struct{}{}
+	for _, kind := range capabilities.Slots {
+		slot := strings.TrimSpace(string(kind))
+		if !plugincontracts.IsValidPluginSlot(slot) {
+			return fmt.Errorf("%w: unsupported plugin slot %q", apperrors.ErrInvalidArgument, kind)
+		}
+		if _, duplicate := seen[slot]; duplicate {
+			return fmt.Errorf("%w: duplicate plugin slot %q", apperrors.ErrInvalidArgument, slot)
+		}
+		seen[slot] = struct{}{}
+	}
+	for _, list := range [][]string{capabilities.MCPPresets, capabilities.DshHooks} {
+		seenAsset := map[string]struct{}{}
+		for _, value := range list {
+			value = strings.TrimSpace(value)
+			if value == "" {
+				return fmt.Errorf("%w: plugin capability identifiers must not be empty", apperrors.ErrInvalidArgument)
+			}
+			if _, duplicate := seenAsset[value]; duplicate {
+				return fmt.Errorf("%w: duplicate plugin capability identifier %q", apperrors.ErrInvalidArgument, value)
+			}
+			seenAsset[value] = struct{}{}
+		}
+	}
+	return nil
+}
+
+func validateBundleMode(manifest domainplugin.PluginManifest) error {
+	modes := []string{string(manifest.BundleMode)}
+	if manifest.Runtime != nil {
+		modes = append(modes, string(manifest.Runtime.BundleMode))
+	}
+	if manifest.Components != nil && manifest.Components.Desktop != nil {
+		modes = append(modes, string(manifest.Components.Desktop.BundleMode))
+	}
+	declared := ""
+	for _, mode := range modes {
+		mode = strings.TrimSpace(mode)
+		if mode == "" {
+			continue
+		}
+		if !plugincontracts.IsValidBundleMode(mode) {
+			return fmt.Errorf("%w: unsupported plugin bundle mode %q", apperrors.ErrInvalidArgument, mode)
+		}
+		if declared != "" && declared != mode {
+			return fmt.Errorf("%w: plugin bundle mode declarations conflict", apperrors.ErrInvalidArgument)
+		}
+		declared = mode
+	}
+	if manifest.Components != nil && manifest.Components.Desktop != nil && declared == "" {
+		return fmt.Errorf("%w: desktop component requires a bundle mode", apperrors.ErrInvalidArgument)
+	}
+	return nil
+}
+
+func validatePackageComponents(components *domainplugin.PluginPackageComponents) error {
+	if components == nil {
+		return nil
+	}
+	if components.Backend != nil && components.Backend.Protocol != "object-storage/v1" {
+		return fmt.Errorf("%w: unsupported backend package protocol %q", apperrors.ErrInvalidArgument, components.Backend.Protocol)
+	}
+	return nil
+}
+
+func validateTestConnectionAction(schema domainplugin.JSONSchema) error {
+	if schema == nil {
+		return nil
+	}
+	raw, ok := schema["x-soha-test-connection-action"]
+	if !ok {
+		return nil
+	}
+	action, ok := raw.(string)
+	if !ok || !slices.Contains([]string{
+		"storage.testConnection", "ai.testConnection", "observe.testConnection",
+		"identity.testConnection", "network.testConnection",
+	}, strings.TrimSpace(action)) {
+		return fmt.Errorf("%w: unsupported plugin test connection action", apperrors.ErrInvalidArgument)
+	}
+	return nil
 }
 
 func validateObservabilityProviders(manifest domainplugin.PluginManifest) error {
@@ -1101,7 +1201,20 @@ func matchesMarketplaceFilter(item domainplugin.MarketplacePlugin, filter domain
 	if filter.Version != "" && !marketplaceVersionMatches(item, filter.Version) {
 		return false
 	}
+	if filter.Slot != "" && !marketplaceSupportsSlot(item, filter.Slot) {
+		return false
+	}
+	if filter.BundleMode != "" && string(marketplaceBundleMode(item.Manifest)) != string(filter.BundleMode) && string(item.BundleMode) != string(filter.BundleMode) {
+		return false
+	}
 	return true
+}
+
+func marketplaceSupportsSlot(item domainplugin.MarketplacePlugin, slot domainplugin.PluginSlotKind) bool {
+	if slices.Contains(item.Slots, slot) {
+		return true
+	}
+	return item.Manifest.Capabilities != nil && slices.Contains(item.Manifest.Capabilities.Slots, slot)
 }
 
 func normalizeStringMap(values map[string]string) map[string]string {

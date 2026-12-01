@@ -24,7 +24,7 @@ type repositoryUpdatesFixture struct {
 	manifest   []byte
 }
 
-func (f *repositoryUpdatesFixture) ListReleases(_ context.Context, repo string, _ int) (domainplugin.PluginRepositoryRefList, error) {
+func (f *repositoryUpdatesFixture) ListReleases(_ context.Context, _, repo string, _ int) (domainplugin.PluginRepositoryRefList, error) {
 	f.listCalls.Add(1)
 	if repo != updatesRepositoryURL {
 		return domainplugin.PluginRepositoryRefList{}, apperrors.ErrServiceUnavailable
@@ -35,15 +35,15 @@ func (f *repositoryUpdatesFixture) ListReleases(_ context.Context, repo string, 
 	}}, nil
 }
 
-func (f *repositoryUpdatesFixture) ListBranches(_ context.Context, _ string, page int) (domainplugin.PluginRepositoryRefList, error) {
+func (f *repositoryUpdatesFixture) ListBranches(_ context.Context, _, _ string, page int) (domainplugin.PluginRepositoryRefList, error) {
 	f.branchPage.Store(int64(page))
 	return domainplugin.PluginRepositoryRefList{}, nil
 }
 
-func (f *repositoryUpdatesFixture) Resolve(_ context.Context, repo, ref string) (string, string, string, error) {
+func (f *repositoryUpdatesFixture) Resolve(_ context.Context, _, repo, ref string) (string, string, string, string, error) {
 	f.resolves.Add(1)
 	if repo != updatesRepositoryURL {
-		return "", "", "", apperrors.ErrNotFound
+		return "", "", "", "", apperrors.ErrNotFound
 	}
 	var digit string
 	switch ref {
@@ -54,12 +54,12 @@ func (f *repositoryUpdatesFixture) Resolve(_ context.Context, repo, ref string) 
 	case "refs/tags/v0.4.0":
 		digit = "4"
 	default:
-		return "", "", "", apperrors.ErrNotFound
+		return "", "", "", "", apperrors.ErrNotFound
 	}
-	return repo, ref, strings.Repeat(digit, 40), nil
+	return string(domainplugin.SourceKindGitHubRepo), repo, ref, strings.Repeat(digit, 40), nil
 }
 
-func (f *repositoryUpdatesFixture) FetchManifest(_ context.Context, _ string, commit string) ([]byte, error) {
+func (f *repositoryUpdatesFixture) FetchManifest(_ context.Context, _, _ string, commit string) ([]byte, error) {
 	var version string
 	switch commit[0] {
 	case '2', '3':

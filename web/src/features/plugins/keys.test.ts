@@ -12,6 +12,21 @@ describe('pluginKeys', () => {
     ).toEqual(['plugins', 'marketplace', 'list', { query: 'agent', sourceId: 'catalog-a' }])
   })
 
+  it('keeps slot and bundleMode in the normalized marketplace key', () => {
+    expect(
+      pluginKeys.marketplaceList({
+        slot: 'observe.signal-provider',
+        bundleMode: 'dynamic',
+        publisher: ' ',
+      }),
+    ).toEqual([
+      'plugins',
+      'marketplace',
+      'list',
+      { slot: 'observe.signal-provider', bundleMode: 'dynamic' },
+    ])
+  })
+
   it('normalizes identifiers and keeps mutation keys under the plugin root', () => {
     expect(pluginKeys.installedDetail(' plugin-1 ')).toEqual([
       'plugins',

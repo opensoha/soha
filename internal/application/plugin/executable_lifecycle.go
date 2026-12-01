@@ -22,15 +22,24 @@ type executableReleaseHistory interface {
 }
 
 func (s *Service) verifyLocalRelease(ctx context.Context, item domainplugin.InstalledPlugin) error {
+	source, err := s.localReleaseSource(item)
+	if err != nil {
+		return err
+	}
+	info := item.SourceInfo
+	return s.executable.assets.VerifyLocal(ctx, source, item.Manifest, info.PublisherKeyFingerprint, info.ReleaseAttestationDigest)
+}
+
+func (s *Service) localReleaseSource(item domainplugin.InstalledPlugin) (domainplugin.PluginRepositoryPreviewSource, error) {
 	if s.executable == nil || !repositoryInstalled(item) || item.SignatureStatus != "verified" ||
 		!publisherFingerprintPattern.MatchString(item.SourceInfo.PublisherKeyFingerprint) ||
 		!publisherFingerprintPattern.MatchString(item.SourceInfo.ReleaseAttestationDigest) {
-		return apperrors.ErrUnsupportedOperation
+		return domainplugin.PluginRepositoryPreviewSource{}, apperrors.ErrUnsupportedOperation
 	}
 	info := item.SourceInfo
 	claims := repositoryPreviewClaims{Repository: firstNonEmpty(info.RepositoryURL, info.CanonicalSource),
 		Ref: info.PinnedRef, Commit: info.CommitSha, Checksum: info.RawManifestChecksum, MarketplaceOfficial: info.Official}
-	return s.executable.assets.VerifyLocal(ctx, claims.previewSource(), item.Manifest, info.PublisherKeyFingerprint, info.ReleaseAttestationDigest)
+	return claims.previewSource(), nil
 }
 
 func (s *Service) withExecutableMutation() func() {

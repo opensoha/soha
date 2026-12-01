@@ -1,0 +1,27 @@
+{
+  "id": "example.desktop",
+  "name": "Example Desktop",
+  "publisher": "example",
+  "version": "1.0.0",
+  "type": "ui-extension",
+  "bundleMode": "dynamic",
+  "runtime": {
+    "mode": "executable-package-v1",
+    "bundleMode": "dynamic"
+  },
+  "components": {
+    "desktop": {
+      "bundleMode": "dynamic",
+      "targets": ["macos", "windows"],
+      "web": {
+        "name": "desktop-web.tar.gz",
+        "byteLength": 11,
+        "sha256": "a4d42926b35e04e85231eb05b66e3b71e80f1a463d1e530b172c1ea78cf9cae7"
+      },
+      "externalRuntime": {
+        "ownership": "soha_owned",
+        "protocol": "plugin-rpc/v1"
+      }
+    }
+  }
+}

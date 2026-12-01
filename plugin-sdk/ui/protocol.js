@@ -37,15 +37,75 @@ export function isJSON(value) {
   }
   return visit(value, 0) && new TextEncoder().encode(JSON.stringify(value)).length <= 65536;
 }
-export function validContext(context) {
-  return !!context && ["light", "dark"].includes(context.theme) &&
-    ["en-US", "zh-CN"].includes(context.locale) && isJSON(context.tokens) &&
-    context.tokens !== null && typeof context.tokens === "object" && !Array.isArray(context.tokens) &&
-    Object.entries(context.tokens).every(([key, value]) => /^--soha-[a-z0-9-]+$/.test(key) && typeof value === "string");
+const tokenName = /^--soha-[a-z0-9-]+$/;
+const paletteId = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
+const hexColor = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const paletteValidators = new Map([
+  ["accentId", value => typeof value === "string" && paletteId.test(value)],
+  ["accentColor", value => typeof value === "string" && hexColor.test(value)],
+  ["canvasPreset", value => typeof value === "string" && paletteId.test(value)],
+  ["canvasColor", value => typeof value === "string" && hexColor.test(value)],
+  ["cornerRadius", value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 128],
+  ["paperGrain", value => typeof value === "boolean"],
+]);
+
+function plainRecord(value) {
+  return value !== null && typeof value === "object" &&
+    [Object.prototype, null].includes(Object.getPrototypeOf(value));
 }
+
+function validPalette(palette) {
+  return plainRecord(palette) && Reflect.ownKeys(palette).every(key =>
+    paletteValidators.get(key)?.(palette[key]));
+}
+
+export function validContext(context) {
+  if (!plainRecord(context) || Reflect.ownKeys(context).some(key =>
+    ["__proto__", "constructor", "prototype"].includes(key))) return false;
+  if (!Object.hasOwn(context, "theme") || !Object.hasOwn(context, "locale") || !Object.hasOwn(context, "tokens")) return false;
+  const { theme, locale, tokens, palette } = context;
+  return ["light", "dark"].includes(theme) && ["en-US", "zh-CN"].includes(locale) &&
+    plainRecord(tokens) && Reflect.ownKeys(tokens).every(key =>
+      typeof key === "string" && tokenName.test(key) && typeof tokens[key] === "string") &&
+    (palette === undefined || validPalette(palette)) &&
+    isJSON({ theme, locale, tokens, ...(palette === undefined ? {} : { palette }) });
+}
+
 export function publicContext(context) {
   if (!validContext(context)) throw new TypeError("Invalid host context");
-  return { theme: context.theme, locale: context.locale, tokens: { ...context.tokens } };
+  const { theme, locale, tokens, palette } = context;
+  return { theme, locale, tokens: { ...tokens }, ...(palette === undefined ? {} : { palette: { ...palette } }) };
+}
+
+export function normalizePluginLocale(locale) {
+  return typeof locale === "string" && /^zh(?:[-_]|$)/i.test(locale.trim()) ? "zh-CN" : "en-US";
+}
+
+export function buildHostPluginContext({
+  theme, locale, localeCode, tokens, css, palette,
+  accentId, accentColor, canvasPreset, canvasColor, lightCanvas, lightCanvasColor, darkCanvasColor,
+  cornerRadius, paperGrain,
+}) {
+  const cssTokens = {};
+  if (css) {
+    for (let i = 0; i < css.length; i++) {
+      const key = css.item(i);
+      if (tokenName.test(key)) cssTokens[key] = css.getPropertyValue(key).trim();
+    }
+  }
+  if (tokens !== undefined && (!plainRecord(tokens) || !isJSON(tokens))) throw new TypeError("Invalid host context");
+  const preferences = Object.fromEntries(Object.entries({
+    accentId, accentColor, cornerRadius, paperGrain,
+    canvasPreset: canvasPreset ?? (theme === "light" ? lightCanvas : undefined),
+    canvasColor: canvasColor ?? (theme === "dark" ? darkCanvasColor : lightCanvasColor),
+  }).filter(([, value]) => value !== undefined));
+  if (palette !== undefined && !validPalette(palette)) throw new TypeError("Invalid host context");
+  Object.assign(preferences, palette);
+  return publicContext({
+    theme, locale: normalizePluginLocale(locale ?? localeCode),
+    tokens: { ...cssTokens, ...tokens },
+    ...(Object.keys(preferences).length ? { palette: preferences } : {}),
+  });
 }
 export function timeout(value) {
   if (!Number.isInteger(value) || value < 1 || value > 300000) throw new RangeError("Invalid request timeout");

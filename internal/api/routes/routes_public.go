@@ -62,6 +62,9 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 		v1.GET("/kubernetes/agent-installations/:installTicket/manifest.yaml", agentConnectionUnavailable)
 		v1.GET("/agent-sessions/connect", agentConnectionUnavailable)
 	}
+	if deps.Plugins != nil {
+		v1.GET("/plugins/:pluginID/sandbox/sessions/:sessionToken/assets/*assetPath", deps.Plugins.GetSandboxSessionAsset)
+	}
 	if deps.SystemIntegrations != nil {
 		v1.GET("/system-integrations/oauth/gitlab/callback", deps.SystemIntegrations.CompleteGitLabOAuth)
 	}

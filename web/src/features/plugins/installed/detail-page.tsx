@@ -16,12 +16,16 @@ import {
   SettingOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Descriptions, Space } from 'antd'
+import { Button, Card, Descriptions, Select, Space } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { pluginMutations } from '../mutations'
 import type { InstalledPlugin } from '../plugin-model'
-import { pluginSourceKindLabel, pluginSourceLabel } from '../plugin-model'
+import {
+  isDirectRepositorySourceKind,
+  pluginSourceKindLabel,
+  pluginSourceLabel,
+} from '../plugin-model'
 import { pluginQueries } from '../queries'
 import { RegisteredExtensionList } from '../shared/extension-list'
 import { compactPluginTags, formatPluginDateTime, pluginStatusBadge } from '../shared/formatters'
@@ -37,6 +41,7 @@ import {
 } from '../shared/permissions'
 import { PluginNameCell } from '../shared/plugin-name-cell'
 import { pluginPublisherSignatureLabel } from '../shared/repository-preview'
+import { PluginSandboxFrame } from '../sandbox'
 import { useInstalledPluginActions } from './actions'
 import { PluginConfigModal } from './config-modal'
 import { useRepositoryUpgradeAction } from './repository-upgrade'
@@ -47,6 +52,7 @@ export function InstalledPluginDetailPage() {
   const queryClient = useQueryClient()
   const snapshot = usePermissionSnapshot().data?.data
   const [configTarget, setConfigTarget] = useState<InstalledPlugin | null>(null)
+  const [chosenConnectionId, setChosenConnectionId] = useState<string>()
   const detailQuery = useQuery(pluginQueries.installedDetail(pluginId))
   const manifestQuery = useQuery(pluginQueries.manifest(pluginId))
   const extensionsQuery = useQuery(pluginQueries.extensions('runtime'))
@@ -74,12 +80,21 @@ export function InstalledPluginDetailPage() {
     ),
   )
   const references = canReadReferences ? readableQueryData(referencesQuery) : undefined
+  const selectedConnectionId =
+    references?.length === 1
+      ? references[0].id
+      : chosenConnectionId && references?.some((item) => item.id === chosenConnectionId)
+        ? chosenConnectionId
+        : undefined
+  useEffect(() => {
+    setChosenConnectionId(undefined)
+  }, [pluginId])
   const canOpenStorageManagement =
     canReadReferences &&
     !queryAccessDenied(referencesQuery) &&
     hasPermission(snapshot, 'software.package.view')
   const repositoryBound = Boolean(plugin?.sourceInfo?.repositoryUrl)
-  const directRepository = plugin?.sourceInfo?.kind === 'github-repo'
+  const directRepository = isDirectRepositorySourceKind(plugin?.sourceInfo?.kind)
   const canReadUpdates =
     (repositoryBound || directRepository) && hasPermission(snapshot, 'plugin.view')
   const updatesQuery = useQuery(pluginQueries.updates([pluginId], canReadUpdates))
@@ -440,8 +455,56 @@ export function InstalledPluginDetailPage() {
           <RegisteredExtensionList records={registeredExtensions} />
         )}
       </Card>
+      {plugin.status === 'enabled' && manifest?.components?.web ? (
+        <Card
+          title={<h2 className="soha-plugin-section-title">沙箱运行面板</h2>}
+          size="small"
+          extra={
+            references?.length ? (
+              <Select
+                aria-label="选择目标存储连接"
+                placeholder="请选择目标存储连接"
+                value={selectedConnectionId}
+                onChange={(value: string) => setChosenConnectionId(value)}
+                options={references.map((item) => ({
+                  value: item.id,
+                  label: `${item.name} (${item.id})`,
+                }))}
+                style={{ minWidth: 240 }}
+              />
+            ) : undefined
+          }
+        >
+          {references && references.length > 1 && !selectedConnectionId ? (
+            <ContextFeedback
+              type="info"
+              showIcon
+              title="该驱动绑定了多个存储连接，请选择目标连接后再运行诊断。"
+            />
+          ) : null}
+          <PluginSandboxFrame
+            pluginId={plugin.id}
+            version={plugin.version}
+            title={plugin.name}
+            actions={[
+              'plugin.ping',
+              'storage.testConnection',
+              'storage.diagnostics',
+              'storage.probe',
+              'storage.listPrefix',
+            ]}
+            connectionId={selectedConnectionId}
+          />
+        </Card>
+      ) : null}
       <ReadFeedback query={manifestQuery} label="插件 manifest" />
-      {manifest ? <PluginManifestSections manifest={manifest} /> : null}
+      {manifest ? (
+        <PluginManifestSections
+          manifest={manifest}
+          signatureStatus={plugin.signatureStatus}
+          signatureFingerprint={plugin.sourceInfo?.publisherKeyFingerprint}
+        />
+      ) : null}
       <PluginConfigModal
         canEditSecrets={canConfigurePluginSecrets(snapshot)}
         open={Boolean(configTarget)}

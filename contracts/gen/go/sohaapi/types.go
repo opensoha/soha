@@ -13220,6 +13220,24 @@ func (e PluginArtifactRecordSignatureStatus) Valid() bool {
 	}
 }
 
+// Defines values for PluginBundleMode.
+const (
+	PluginBundleModeDynamic  PluginBundleMode = "dynamic"
+	PluginBundleModePackaged PluginBundleMode = "packaged"
+)
+
+// Valid indicates whether the value is a known member of the PluginBundleMode enum.
+func (e PluginBundleMode) Valid() bool {
+	switch e {
+	case PluginBundleModeDynamic:
+		return true
+	case PluginBundleModePackaged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PluginComputeContainerRuntimeProviderResourceKinds.
 const (
 	PluginComputeContainerRuntimeResourceKindContainer   PluginComputeContainerRuntimeProviderResourceKinds = "container"
@@ -13271,6 +13289,45 @@ func (e PluginComputeVirtualizationProviderResourceKinds) Valid() bool {
 	case PluginComputeVirtualizationResourceKindImage:
 		return true
 	case PluginComputeVirtualizationResourceKindVM:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PluginDesktopComponentPackageExternalRuntimeOwnership.
+const (
+	PluginDesktopComponentPackageExternalRuntimeOwnershipExternal  PluginDesktopComponentPackageExternalRuntimeOwnership = "external"
+	PluginDesktopComponentPackageExternalRuntimeOwnershipSohaOwned PluginDesktopComponentPackageExternalRuntimeOwnership = "soha_owned"
+)
+
+// Valid indicates whether the value is a known member of the PluginDesktopComponentPackageExternalRuntimeOwnership enum.
+func (e PluginDesktopComponentPackageExternalRuntimeOwnership) Valid() bool {
+	switch e {
+	case PluginDesktopComponentPackageExternalRuntimeOwnershipExternal:
+		return true
+	case PluginDesktopComponentPackageExternalRuntimeOwnershipSohaOwned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PluginDesktopComponentPackageTargets.
+const (
+	Linux   PluginDesktopComponentPackageTargets = "linux"
+	Macos   PluginDesktopComponentPackageTargets = "macos"
+	Windows PluginDesktopComponentPackageTargets = "windows"
+)
+
+// Valid indicates whether the value is a known member of the PluginDesktopComponentPackageTargets enum.
+func (e PluginDesktopComponentPackageTargets) Valid() bool {
+	switch e {
+	case Linux:
+		return true
+	case Macos:
+		return true
+	case Windows:
 		return true
 	default:
 		return false
@@ -13391,6 +13448,30 @@ func (e PluginRepositoryRefsRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for PluginRepositorySourceType.
+const (
+	PluginRepositorySourceTypeGitHub          PluginRepositorySourceType = "github"
+	PluginRepositorySourceTypeGitLab          PluginRepositorySourceType = "gitlab"
+	PluginRepositorySourceTypeGitea           PluginRepositorySourceType = "gitea"
+	PluginRepositorySourceTypeHTTPSDescriptor PluginRepositorySourceType = "https-descriptor"
+)
+
+// Valid indicates whether the value is a known member of the PluginRepositorySourceType enum.
+func (e PluginRepositorySourceType) Valid() bool {
+	switch e {
+	case PluginRepositorySourceTypeGitHub:
+		return true
+	case PluginRepositorySourceTypeGitLab:
+		return true
+	case PluginRepositorySourceTypeGitea:
+		return true
+	case PluginRepositorySourceTypeHTTPSDescriptor:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PluginRuntimeSpecMode.
 const (
 	ExecutablePackageV1 PluginRuntimeSpecMode = "executable-package-v1"
@@ -13415,11 +13496,41 @@ func (e PluginRuntimeSpecMode) Valid() bool {
 	}
 }
 
+// Defines values for PluginSlotKind.
+const (
+	PluginSlotKindAIAuthProvider           PluginSlotKind = "ai.auth-provider"
+	PluginSlotKindIdentityCredentialBroker PluginSlotKind = "identity.credential-broker"
+	PluginSlotKindNetworkProxyEngine       PluginSlotKind = "network.proxy-engine"
+	PluginSlotKindObserveSignalProvider    PluginSlotKind = "observe.signal-provider"
+	PluginSlotKindStorageDriver            PluginSlotKind = "storage.driver"
+)
+
+// Valid indicates whether the value is a known member of the PluginSlotKind enum.
+func (e PluginSlotKind) Valid() bool {
+	switch e {
+	case PluginSlotKindAIAuthProvider:
+		return true
+	case PluginSlotKindIdentityCredentialBroker:
+		return true
+	case PluginSlotKindNetworkProxyEngine:
+		return true
+	case PluginSlotKindObserveSignalProvider:
+		return true
+	case PluginSlotKindStorageDriver:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PluginSourceInfoKind.
 const (
-	DirectManifest PluginSourceInfoKind = "direct-manifest"
-	GithubRepo     PluginSourceInfoKind = "github-repo"
-	Marketplace    PluginSourceInfoKind = "marketplace"
+	DirectManifest  PluginSourceInfoKind = "direct-manifest"
+	GiteaRepo       PluginSourceInfoKind = "gitea-repo"
+	GithubRepo      PluginSourceInfoKind = "github-repo"
+	GitlabRepo      PluginSourceInfoKind = "gitlab-repo"
+	HTTPSDescriptor PluginSourceInfoKind = "https-descriptor"
+	Marketplace     PluginSourceInfoKind = "marketplace"
 )
 
 // Valid indicates whether the value is a known member of the PluginSourceInfoKind enum.
@@ -13427,7 +13538,13 @@ func (e PluginSourceInfoKind) Valid() bool {
 	switch e {
 	case DirectManifest:
 		return true
+	case GiteaRepo:
+		return true
 	case GithubRepo:
+		return true
+	case GitlabRepo:
+		return true
+	case HTTPSDescriptor:
 		return true
 	case Marketplace:
 		return true
@@ -15280,16 +15397,16 @@ func (e VirtualizationWorkerPoolSpecOwner) Valid() bool {
 
 // Defines values for WorkbenchAgentRunExecutionOwner.
 const (
-	WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = "external"
-	WorkbenchAgentRunExecutionOwnerNative   WorkbenchAgentRunExecutionOwner = "native"
+	External WorkbenchAgentRunExecutionOwner = "external"
+	Native   WorkbenchAgentRunExecutionOwner = "native"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentRunExecutionOwner enum.
 func (e WorkbenchAgentRunExecutionOwner) Valid() bool {
 	switch e {
-	case WorkbenchAgentRunExecutionOwnerExternal:
+	case External:
 		return true
-	case WorkbenchAgentRunExecutionOwnerNative:
+	case Native:
 		return true
 	default:
 		return false
@@ -33334,6 +33451,7 @@ type MarketplaceCatalog struct {
 // MarketplacePlugin defines model for MarketplacePlugin.
 type MarketplacePlugin struct {
 	Advisories    []MarketplaceAdvisory `json:"advisories,omitempty"`
+	BundleMode    PluginBundleMode      `json:"bundleMode,omitempty"`
 	Categories    []string              `json:"categories,omitempty"`
 	Compatibility *PluginCompatibility  `json:"compatibility,omitempty"`
 	Deprecated    bool                  `json:"deprecated,omitempty"`
@@ -33349,13 +33467,15 @@ type MarketplacePlugin struct {
 	PublisherKeys []string `json:"publisherKeys,omitempty"`
 
 	// RepositoryURL Public GitHub repository registered by the marketplace catalog. Release data is queried separately.
-	RepositoryURL string `json:"repositoryUrl,omitempty"`
-	RiskLevel     string `json:"riskLevel,omitempty"`
-	Source        string `json:"source"`
-	SourceID      string `json:"sourceId,omitempty"`
+	RepositoryURL string           `json:"repositoryUrl,omitempty"`
+	RiskLevel     string           `json:"riskLevel,omitempty"`
+	Slots         []PluginSlotKind `json:"slots,omitempty"`
+	Source        string           `json:"source"`
+	SourceID      string           `json:"sourceId,omitempty"`
 
 	// SourceInfo Server-computed distribution source. Never use author-provided catalog or manifest claims as trust evidence.
 	SourceInfo *PluginSourceInfo          `json:"sourceInfo,omitempty"`
+	SourceType PluginRepositorySourceType `json:"sourceType,omitempty"`
 	SourceURL  string                     `json:"sourceUrl,omitempty"`
 	Summary    string                     `json:"summary,omitempty"`
 	Suspended  bool                       `json:"suspended,omitempty"`
@@ -37716,6 +37836,27 @@ type PluginAIExtensions struct {
 	ToolProviders     []PluginExtensionContribution `json:"toolProviders,omitempty"`
 }
 
+// PluginActionInvokeEnvelope defines model for PluginActionInvokeEnvelope.
+type PluginActionInvokeEnvelope struct {
+	Data PluginActionInvokeResult `json:"data"`
+}
+
+// PluginActionInvokeRequest defines model for PluginActionInvokeRequest.
+type PluginActionInvokeRequest struct {
+	ActionID     string         `json:"actionId"`
+	ConnectionID string         `json:"connectionId,omitempty"`
+	Payload      map[string]any `json:"payload,omitempty"`
+	Version      string         `json:"version"`
+}
+
+// PluginActionInvokeResult defines model for PluginActionInvokeResult.
+type PluginActionInvokeResult struct {
+	ActionID string         `json:"actionId"`
+	PluginID string         `json:"pluginId"`
+	Result   map[string]any `json:"result,omitempty"`
+	Version  string         `json:"version"`
+}
+
 // PluginAlertExtensions defines model for PluginAlertExtensions.
 type PluginAlertExtensions struct {
 	Enrichers            []PluginExtensionContribution `json:"enrichers,omitempty"`
@@ -37751,6 +37892,7 @@ type PluginAssetSnapshot struct {
 	AgentProfiles      []string `json:"agentProfiles,omitempty"`
 	AIProviderAdapters []string `json:"aiProviderAdapters,omitempty"`
 	Connectors         []string `json:"connectors,omitempty"`
+	DshHooks           []string `json:"dshHooks,omitempty"`
 	GatewayPolicyPacks []string `json:"gatewayPolicyPacks,omitempty"`
 	MCPPresets         []string `json:"mcpPresets,omitempty"`
 	Skills             []string `json:"skills,omitempty"`
@@ -37763,12 +37905,18 @@ type PluginAuthExtensions struct {
 	Sources        []PluginExtensionContribution `json:"sources,omitempty"`
 }
 
+// PluginBundleMode defines model for PluginBundleMode.
+type PluginBundleMode string
+
 // PluginCapabilityRequest defines model for PluginCapabilityRequest.
 type PluginCapabilityRequest struct {
-	Prompts   []string `json:"prompts,omitempty"`
-	Resources []string `json:"resources,omitempty"`
-	Skills    []string `json:"skills,omitempty"`
-	Tools     []string `json:"tools,omitempty"`
+	DshHooks   []string         `json:"dshHooks,omitempty"`
+	MCPPresets []string         `json:"mcpPresets,omitempty"`
+	Prompts    []string         `json:"prompts,omitempty"`
+	Resources  []string         `json:"resources,omitempty"`
+	Skills     []string         `json:"skills,omitempty"`
+	Slots      []PluginSlotKind `json:"slots,omitempty"`
+	Tools      []string         `json:"tools,omitempty"`
 }
 
 // PluginCompatibility defines model for PluginCompatibility.
@@ -37831,6 +37979,24 @@ type PluginDeliveryExtensions struct {
 	ReleaseGates     []PluginExtensionContribution `json:"releaseGates,omitempty"`
 	ScanProviders    []PluginExtensionContribution `json:"scanProviders,omitempty"`
 }
+
+// PluginDesktopComponentPackage defines model for PluginDesktopComponentPackage.
+type PluginDesktopComponentPackage struct {
+	BundleMode      PluginBundleMode `json:"bundleMode"`
+	ExternalRuntime *struct {
+		Ownership PluginDesktopComponentPackageExternalRuntimeOwnership `json:"ownership"`
+		Protocol  string                                                `json:"protocol,omitempty"`
+	} `json:"externalRuntime,omitempty"`
+	Platforms map[string]PluginReleaseArtifact       `json:"platforms,omitempty"`
+	Targets   []PluginDesktopComponentPackageTargets `json:"targets,omitempty"`
+	Web       *PluginReleaseArtifact                 `json:"web,omitempty"`
+}
+
+// PluginDesktopComponentPackageExternalRuntimeOwnership defines model for PluginDesktopComponentPackage.ExternalRuntime.Ownership.
+type PluginDesktopComponentPackageExternalRuntimeOwnership string
+
+// PluginDesktopComponentPackageTargets defines model for PluginDesktopComponentPackage.Targets.
+type PluginDesktopComponentPackageTargets string
 
 // PluginExtensionContribution defines model for PluginExtensionContribution.
 type PluginExtensionContribution struct {
@@ -37899,6 +38065,7 @@ type PluginIntegrity struct {
 // PluginManifest defines model for PluginManifest.
 type PluginManifest struct {
 	Assets          *PluginAssetSnapshot     `json:"assets,omitempty"`
+	BundleMode      PluginBundleMode         `json:"bundleMode,omitempty"`
 	Capabilities    *PluginCapabilityRequest `json:"capabilities,omitempty"`
 	CompanionPack   *CompanionPackManifest   `json:"companionPack,omitempty"`
 	Compatibility   *PluginCompatibility     `json:"compatibility,omitempty"`
@@ -37956,8 +38123,9 @@ type PluginObservabilityProviderSignals string
 
 // PluginPackageComponents defines model for PluginPackageComponents.
 type PluginPackageComponents struct {
-	Backend *PluginStorageDriverPackage `json:"backend,omitempty"`
-	Web     *PluginReleaseArtifact      `json:"web,omitempty"`
+	Backend *PluginStorageDriverPackage    `json:"backend,omitempty"`
+	Desktop *PluginDesktopComponentPackage `json:"desktop,omitempty"`
+	Web     *PluginReleaseArtifact         `json:"web,omitempty"`
 }
 
 // PluginPackageDescriptor defines model for PluginPackageDescriptor.
@@ -38070,8 +38238,9 @@ type PluginRepositoryPreviewRequest struct {
 	// Ref Optional branch, tag or commit. A ref in the URL must match this value if both are supplied. A bare URL selects the latest stable release, or asks the caller to explicitly select a branch when no stable release exists.
 	Ref string `json:"ref,omitempty"`
 
-	// RepositoryURL Public GitHub repository, tree revision, or published release tag URL. The manifest must be at the repository root.
-	RepositoryURL string `json:"repositoryUrl"`
+	// RepositoryURL Public GitHub, self-hosted Gitea, GitLab, or HTTPS single-plugin descriptor URL. The manifest must be at the repository root.
+	RepositoryURL string                     `json:"repositoryUrl"`
+	SourceType    PluginRepositorySourceType `json:"sourceType,omitempty"`
 
 	// TrustPublisherFingerprint Administrator acknowledgement of the exact publisher key shown by a read-only preview.
 	TrustPublisherFingerprint string `json:"trustPublisherFingerprint,omitempty"`
@@ -38120,6 +38289,7 @@ type PluginRepositoryRefsRequest struct {
 	Kind          PluginRepositoryRefsRequestKind `json:"kind"`
 	Page          *int                            `json:"page,omitempty"`
 	RepositoryURL string                          `json:"repositoryUrl"`
+	SourceType    PluginRepositorySourceType      `json:"sourceType,omitempty"`
 }
 
 // PluginRepositoryRefsRequestKind defines model for PluginRepositoryRefsRequest.Kind.
@@ -38137,6 +38307,9 @@ type PluginRepositoryRollbackRequest struct {
 	// Version The retained verified version shown to the operator.
 	Version string `json:"version"`
 }
+
+// PluginRepositorySourceType defines model for PluginRepositorySourceType.
+type PluginRepositorySourceType string
 
 // PluginRepositoryUpgradeRequest defines model for PluginRepositoryUpgradeRequest.
 type PluginRepositoryUpgradeRequest struct {
@@ -38158,6 +38331,7 @@ type PluginResourceExtensions struct {
 // PluginRuntimeSpec defines model for PluginRuntimeSpec.
 type PluginRuntimeSpec struct {
 	ActionPath     string                `json:"actionPath,omitempty"`
+	BundleMode     PluginBundleMode      `json:"bundleMode,omitempty"`
 	Endpoint       string                `json:"endpoint,omitempty"`
 	HealthPath     string                `json:"healthPath,omitempty"`
 	ManifestPath   string                `json:"manifestPath,omitempty"`
@@ -38171,6 +38345,21 @@ type PluginRuntimeSpec struct {
 // PluginRuntimeSpecMode defines model for PluginRuntimeSpec.Mode.
 type PluginRuntimeSpecMode string
 
+// PluginSandboxSession defines model for PluginSandboxSession.
+type PluginSandboxSession struct {
+	// EntryPath Same-origin path in the form /api/v1/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/index.html.
+	EntryPath string    `json:"entryPath"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	PluginID  string    `json:"pluginId"`
+	Version   string    `json:"version"`
+}
+
+// PluginSandboxSessionEnvelope defines model for PluginSandboxSessionEnvelope.
+type PluginSandboxSessionEnvelope struct {
+	Data PluginSandboxSession `json:"data"`
+	Meta *ResponseMeta        `json:"meta,omitempty"`
+}
+
 // PluginSecretRequirement defines model for PluginSecretRequirement.
 type PluginSecretRequirement struct {
 	Description string `json:"description,omitempty"`
@@ -38178,6 +38367,9 @@ type PluginSecretRequirement struct {
 	Required    bool   `json:"required,omitempty"`
 	SecretRef   string `json:"secretRef,omitempty"`
 }
+
+// PluginSlotKind defines model for PluginSlotKind.
+type PluginSlotKind string
 
 // PluginSourceInfo Server-computed distribution source. Never use author-provided catalog or manifest claims as trust evidence.
 type PluginSourceInfo struct {
@@ -39186,6 +39378,11 @@ type ResourceRelationsView struct {
 // ResourceSelector defines model for ResourceSelector.
 type ResourceSelector struct {
 	MatchLabels map[string]string `json:"matchLabels,omitempty"`
+}
+
+// ResponseMeta defines model for ResponseMeta.
+type ResponseMeta struct {
+	RequestID string `json:"requestId,omitempty"`
 }
 
 // RiskLevel defines model for RiskLevel.
@@ -46448,12 +46645,14 @@ type SummarizePlatformOperationLogsParams struct {
 
 // ListMarketplacePluginsParams defines parameters for ListMarketplacePlugins.
 type ListMarketplacePluginsParams struct {
-	Q              string `form:"q,omitempty" json:"q,omitempty"`
-	Type           string `form:"type,omitempty" json:"type,omitempty"`
-	Publisher      string `form:"publisher,omitempty" json:"publisher,omitempty"`
-	SourceID       string `form:"sourceId,omitempty" json:"sourceId,omitempty"`
-	MarketplaceURL string `form:"marketplaceUrl,omitempty" json:"marketplaceUrl,omitempty"`
-	Version        string `form:"version,omitempty" json:"version,omitempty"`
+	Q              string           `form:"q,omitempty" json:"q,omitempty"`
+	Type           string           `form:"type,omitempty" json:"type,omitempty"`
+	Publisher      string           `form:"publisher,omitempty" json:"publisher,omitempty"`
+	SourceID       string           `form:"sourceId,omitempty" json:"sourceId,omitempty"`
+	MarketplaceURL string           `form:"marketplaceUrl,omitempty" json:"marketplaceUrl,omitempty"`
+	Version        string           `form:"version,omitempty" json:"version,omitempty"`
+	Slot           PluginSlotKind   `form:"slot,omitempty" json:"slot,omitempty"`
+	BundleMode     PluginBundleMode `form:"bundleMode,omitempty" json:"bundleMode,omitempty"`
 }
 
 // GetMarketplacePluginParams defines parameters for GetMarketplacePlugin.
@@ -48108,6 +48307,9 @@ type PreviewRepositoryPluginJSONRequestBody = PluginRepositoryPreviewRequest
 
 // ListPluginRepositoryRefsJSONRequestBody defines body for ListPluginRepositoryRefs for application/json ContentType.
 type ListPluginRepositoryRefsJSONRequestBody = PluginRepositoryRefsRequest
+
+// InvokeInstalledPluginActionJSONRequestBody defines body for InvokeInstalledPluginAction for application/json ContentType.
+type InvokeInstalledPluginActionJSONRequestBody = PluginActionInvokeRequest
 
 // ActivateInstalledPluginJSONRequestBody defines body for ActivateInstalledPlugin for application/json ContentType.
 type ActivateInstalledPluginJSONRequestBody = CompanionActivationRequest
@@ -56796,10 +56998,10 @@ const Chat SearchWorkbenchMessagesParamsWorkspace = "chat"
 const Heya SearchWorkbenchMessagesParamsWorkspace = "heya"
 
 // Retained for Go SDK source compatibility.
-const External WorkbenchAgentRunExecutionOwner = "external"
+const WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = "external"
 
 // Retained for Go SDK source compatibility.
-const Native WorkbenchAgentRunExecutionOwner = "native"
+const WorkbenchAgentRunExecutionOwnerNative WorkbenchAgentRunExecutionOwner = "native"
 
 // Retained for Go SDK source compatibility.
 const ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"

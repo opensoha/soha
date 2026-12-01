@@ -1191,6 +1191,15 @@ func (c *Client) ConfigureInstalledPlugin(ctx context.Context, pluginID string, 
 	return out.Data, nil
 }
 
+func (c *Client) InvokeInstalledPluginAction(ctx context.Context, pluginID string, input PluginActionInvokeRequest) (PluginActionInvokeResult, error) {
+	var out PluginActionInvokeEnvelope
+	path := "/plugins/" + url.PathEscape(strings.TrimSpace(pluginID)) + "/actions"
+	if err := c.doJSON(ctx, http.MethodPost, path, true, input, &out); err != nil {
+		return PluginActionInvokeResult{}, err
+	}
+	return out.Data, nil
+}
+
 func (c *Client) GetAppHostingSettings(ctx context.Context) (AppHostingSettings, error) {
 	var out AppHostingSettingsResponse
 	if err := c.doJSON(ctx, http.MethodGet, "/app-hosting/settings", true, nil, &out); err != nil {
@@ -1867,6 +1876,8 @@ func marketplacePluginQuery(params ListMarketplacePluginsParams) string {
 	addQueryString(values, "q", params.Q)
 	addQueryString(values, "type", params.Type)
 	addQueryString(values, "publisher", params.Publisher)
+	addQueryString(values, "slot", string(params.Slot))
+	addQueryString(values, "bundleMode", string(params.BundleMode))
 	return encodeQuery(values)
 }
 

@@ -14,6 +14,7 @@ import (
 	apiresponse "github.com/opensoha/soha/internal/api/response"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainplugin "github.com/opensoha/soha/internal/domain/plugin"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 type PluginMarketplaceService interface {
@@ -84,6 +85,16 @@ func NewPluginHandlerWithServices(marketplace PluginMarketplaceService, inventor
 
 func (h *PluginHandler) ListMarketplace(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
+	slot := domainplugin.PluginSlotKind(strings.TrimSpace(c.Query("slot")))
+	if slot != "" && !slot.Valid() {
+		writeError(c, apperrors.ErrInvalidArgument)
+		return
+	}
+	bundleMode := domainplugin.PluginBundleMode(strings.TrimSpace(c.Query("bundleMode")))
+	if bundleMode != "" && !bundleMode.Valid() {
+		writeError(c, apperrors.ErrInvalidArgument)
+		return
+	}
 	filter := domainplugin.MarketplaceFilter{
 		Query:          c.Query("q"),
 		Type:           c.Query("type"),
@@ -91,6 +102,8 @@ func (h *PluginHandler) ListMarketplace(c *gin.Context) {
 		SourceID:       c.Query("sourceId"),
 		MarketplaceURL: c.Query("marketplaceUrl"),
 		Version:        c.Query("version"),
+		Slot:           slot,
+		BundleMode:     bundleMode,
 	}
 	if lister, ok := h.marketplace.(pluginMarketplaceSourceLister); ok {
 		result, err := lister.ListMarketplaceWithSources(c.Request.Context(), principal, filter)

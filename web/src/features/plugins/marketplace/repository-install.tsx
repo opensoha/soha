@@ -3,7 +3,7 @@ import { useInlineApiError } from '@/components/request-feedback'
 import { operationModalStyles } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useQueryClient } from '@tanstack/react-query'
-import { Button, Descriptions, Form, Input, Modal, Space, Typography } from 'antd'
+import { Button, Descriptions, Form, Input, Modal, Select, Space, Typography } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/services/api-error'
@@ -12,8 +12,10 @@ import type {
   InstalledPlugin,
   PluginRepositoryPreview,
   PluginRepositoryPreviewRequest,
+  PluginRepositorySourceType,
 } from '../plugin-model'
 import { pluginMutations } from '../mutations'
+import { pluginRepositorySourceTypeLabel, pluginRepositorySourceTypeOptions } from '../plugin-model'
 import { pluginStatusBadge } from '../shared/formatters'
 import { RepositoryRefs } from '../shared/repository-refs'
 import {
@@ -33,7 +35,10 @@ const { Text } = Typography
 interface RepositoryInstallValues {
   repositoryUrl: string
   ref?: string
+  sourceType?: PluginRepositorySourceType | ''
 }
+
+const repositoryUrlPattern = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?\/[A-Za-z0-9_./~-]+$/
 
 function installedStatusText(plugin: InstalledPlugin) {
   if (plugin.status === 'enabled') return '已启用'
@@ -48,6 +53,7 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
   const [open, setOpen] = useState(false)
   const [marketSource, setMarketSource] = useState<PluginRepositoryPreviewRequest>()
   const [branchRepository, setBranchRepository] = useState<string>()
+  const [branchSourceType, setBranchSourceType] = useState<PluginRepositorySourceType>()
   const [branch, setBranch] = useState<string>()
   const [preview, setPreview] = useState<PluginRepositoryPreview | null>(null)
   const [previewError, setPreviewError] = useState<Error | null>(null)
@@ -104,6 +110,7 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
     setOpen(false)
     setMarketSource(undefined)
     setBranchRepository(undefined)
+    setBranchSourceType(undefined)
     setBranch(undefined)
     setPreview(null)
     setTrustAcknowledged(false)
@@ -120,6 +127,7 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
     if (!source) form.resetFields()
     setMarketSource(source)
     setBranchRepository(undefined)
+    setBranchSourceType(undefined)
     setBranch(undefined)
     setPreview(null)
     setTrustAcknowledged(false)
@@ -137,6 +145,7 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
     setPreviewError(null)
     setConflictPluginId(null)
     setBranchRepository(undefined)
+    setBranchSourceType(undefined)
     setBranch(undefined)
     clearPreview()
   }
@@ -162,6 +171,7 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
         const values = await form.validateFields()
         input = {
           repositoryUrl: values.repositoryUrl.trim(),
+          ...(values.sourceType ? { sourceType: values.sourceType } : {}),
           ...(values.ref?.trim() ? { ref: values.ref.trim() } : {}),
         }
       }
@@ -191,6 +201,7 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
       setPreviewError(error instanceof Error ? error : new Error(String(error)))
       if (previewRequiresBranch(error)) {
         setBranchRepository(input.repositoryUrl)
+        setBranchSourceType(input.sourceType)
         setBranch(undefined)
       }
     } finally {
@@ -238,13 +249,15 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
       pluginId: string,
       marketplaceSourceId?: string,
       ref?: string,
+      sourceType?: PluginRepositorySourceType,
     ) => {
-      if (marketplaceSourceId) start({ repositoryUrl, pluginId, marketplaceSourceId, ref })
+      if (marketplaceSourceId)
+        start({ repositoryUrl, pluginId, marketplaceSourceId, ref, sourceType })
     },
     dialog: (
       <Modal
         open={open}
-        title="从 GitHub 仓库安装"
+        title="从仓库安装插件"
         width={760}
         styles={operationModalStyles}
         style={{ top: 32 }}
@@ -314,6 +327,15 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
                       },
                     ]
                   : []),
+                ...(marketSource.sourceType
+                  ? [
+                      {
+                        key: 'sourceType',
+                        label: '来源类型',
+                        children: pluginRepositorySourceTypeLabel(marketSource.sourceType),
+                      },
+                    ]
+                  : []),
               ]}
             />
           ) : (
@@ -326,10 +348,30 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
               <Form.Item
                 label="仓库地址"
                 name="repositoryUrl"
-                extra="支持公开 GitHub 仓库、分支或标签页、Release 页面链接。"
-                rules={[{ required: true, message: '请输入公开 GitHub 仓库地址' }]}
+                extra="支持公开 GitHub、自建 Gitea / GitLab 仓库页，以及直接指向单个 manifest JSON 的 HTTPS 分发描述符；不接受查询参数或片段。"
+                rules={[
+                  { required: true, message: '请输入仓库或 HTTPS 描述符地址' },
+                  {
+                    pattern: repositoryUrlPattern,
+                    message: '请输入以 https:// 开头且不含查询参数或片段的仓库地址',
+                  },
+                ]}
               >
                 <Input autoFocus allowClear placeholder="https://github.com/owner/repository" />
+              </Form.Item>
+              <Form.Item
+                label="来源类型（可选）"
+                name="sourceType"
+                extra="自建 Gitea / GitLab 实例请选择对应类型；HTTPS 描述符需直接指向单个 manifest JSON。留空由服务端自动识别。"
+              >
+                <Select
+                  allowClear
+                  placeholder="自动识别 / Auto-detect"
+                  options={pluginRepositorySourceTypeOptions.map(({ label, value }) => ({
+                    label,
+                    value,
+                  }))}
+                />
               </Form.Item>
               <Form.Item label="修订（可选）" name="ref" extra="留空时预览最新稳定 Release。">
                 <Input allowClear placeholder="分支、标签或提交（可选）" />
@@ -339,6 +381,7 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
           {branchRepository && !installed ? (
             <RepositoryRefs
               repositoryUrl={branchRepository}
+              sourceType={branchSourceType}
               kind="branch"
               disabled={mutation.blocked}
               selectedBranch={branch}

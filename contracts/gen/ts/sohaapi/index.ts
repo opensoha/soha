@@ -10842,6 +10842,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plugins/{pluginID}/sandbox/assets/{assetPath}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getInstalledPluginSandboxAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/sandbox/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createInstalledPluginSandboxSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/{assetPath}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Serve an asset from the release bound to a short-lived sandbox session. */
+        get: operations["getPluginSandboxSessionAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.manage. Callers must also hold every permission declared by the plugin in permissions.required. */
+        post: operations["invokeInstalledPluginAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companion/profile": {
         parameters: {
             query?: never;
@@ -33807,6 +33873,7 @@ export interface components {
             aiProviderAdapters?: string[];
             agentProfiles?: string[];
             gatewayPolicyPacks?: string[];
+            dshHooks?: string[];
         };
         CompanionAsset: {
             path: string;
@@ -33921,11 +33988,20 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @enum {string} */
+        PluginSlotKind: "storage.driver" | "ai.auth-provider" | "observe.signal-provider" | "identity.credential-broker" | "network.proxy-engine";
+        /** @enum {string} */
+        PluginBundleMode: "dynamic" | "packaged";
+        /** @enum {string} */
+        PluginRepositorySourceType: "github" | "gitea" | "gitlab" | "https-descriptor";
         PluginCapabilityRequest: {
             tools?: string[];
             resources?: string[];
             prompts?: string[];
             skills?: string[];
+            slots?: components["schemas"]["PluginSlotKind"][];
+            mcpPresets?: string[];
+            dshHooks?: string[];
         };
         PluginPermissionRequest: {
             required?: string[];
@@ -33946,6 +34022,7 @@ export interface components {
         PluginRuntimeSpec: {
             /** @enum {string} */
             mode: "manifest-only" | "external-http" | "managed-container" | "executable-package-v1";
+            bundleMode?: components["schemas"]["PluginBundleMode"];
             endpoint?: string;
             healthPath?: string;
             manifestPath?: string;
@@ -34143,15 +34220,62 @@ export interface components {
         };
         PluginStorageDriverPackage: {
             driverId: string;
-            /** @constant */
-            protocol: "object-storage/v1";
+            protocol: string | "object-storage/v1" | "plugin-rpc/v1" | "ai.auth-provider/v1" | "observe.signal-provider/v1" | "identity.credential-broker/v1" | "network.proxy-engine/v1";
             platforms: {
                 [key: string]: components["schemas"]["PluginReleaseArtifact"];
+            };
+        };
+        PluginDesktopComponentPackage: {
+            bundleMode: components["schemas"]["PluginBundleMode"];
+            targets?: ("macos" | "windows" | "linux")[];
+            web?: components["schemas"]["PluginReleaseArtifact"];
+            platforms?: {
+                [key: string]: components["schemas"]["PluginReleaseArtifact"];
+            };
+            externalRuntime?: {
+                /** @enum {string} */
+                ownership: "external" | "soha_owned";
+                protocol?: string;
             };
         };
         PluginPackageComponents: {
             backend?: components["schemas"]["PluginStorageDriverPackage"];
             web?: components["schemas"]["PluginReleaseArtifact"];
+            desktop?: components["schemas"]["PluginDesktopComponentPackage"];
+        };
+        PluginActionInvokeRequest: {
+            actionId: string;
+            version: string;
+            connectionId?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+        };
+        PluginActionInvokeResult: {
+            pluginId: string;
+            version: string;
+            actionId: string;
+            result?: {
+                [key: string]: unknown;
+            };
+        };
+        ResponseMeta: {
+            requestId?: string;
+        };
+        PluginSandboxSession: {
+            pluginId: string;
+            version: string;
+            /** @description Same-origin path in the form /api/v1/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/index.html. */
+            entryPath: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        PluginSandboxSessionEnvelope: {
+            data: components["schemas"]["PluginSandboxSession"];
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        PluginActionInvokeEnvelope: {
+            data: components["schemas"]["PluginActionInvokeResult"];
         };
         PluginReleaseAttestation: {
             /** @constant */
@@ -34168,6 +34292,7 @@ export interface components {
             name: string;
             version: string;
             publisher: string;
+            bundleMode?: components["schemas"]["PluginBundleMode"];
             /** @enum {string} */
             type: "skill" | "skill-pack" | "mcp-preset" | "connector" | "ai-provider-adapter" | "agent-profile" | "gateway-policy-pack" | "diagnostic" | "resource-extension" | "observability-provider" | "metric-extension" | "notification-channel" | "identity-template" | "ui-extension" | "companion-pack";
             description?: string;
@@ -34231,6 +34356,9 @@ export interface components {
             publisherInfo?: components["schemas"]["MarketplacePublisher"];
             sourceInfo?: components["schemas"]["PluginSourceInfo"];
             compatibility?: components["schemas"]["PluginCompatibility"];
+            slots?: components["schemas"]["PluginSlotKind"][];
+            bundleMode?: components["schemas"]["PluginBundleMode"];
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             versions?: components["schemas"]["MarketplacePluginVersion"][];
             advisories?: components["schemas"]["MarketplaceAdvisory"][];
             deprecated?: boolean;
@@ -34346,7 +34474,7 @@ export interface components {
         /** @description Server-computed distribution source. Never use author-provided catalog or manifest claims as trust evidence. */
         PluginSourceInfo: {
             /** @enum {string} */
-            kind: "marketplace" | "github-repo" | "direct-manifest";
+            kind: "marketplace" | "github-repo" | "direct-manifest" | "gitea-repo" | "gitlab-repo" | "https-descriptor";
             canonicalSource: string;
             sourceId?: string;
             /** @description Selected repository revision, including a qualified release tag when available. Use commitSha for the immutable revision. */
@@ -34364,8 +34492,9 @@ export interface components {
             official: boolean;
         };
         PluginRepositoryPreviewRequest: {
-            /** @description Public GitHub repository, tree revision, or published release tag URL. The manifest must be at the repository root. */
+            /** @description Public GitHub, self-hosted Gitea, GitLab, or HTTPS single-plugin descriptor URL. The manifest must be at the repository root. */
             repositoryUrl: string;
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             /** @description Optional branch, tag or commit. A ref in the URL must match this value if both are supplied. A bare URL selects the latest stable release, or asks the caller to explicitly select a branch when no stable release exists. */
             ref?: string;
             /** @description Marketplace plugin identity. Supply with marketplaceSourceId for a registered repository preview. */
@@ -34377,6 +34506,7 @@ export interface components {
         };
         PluginRepositoryRefsRequest: {
             repositoryUrl: string;
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             /** @enum {string} */
             kind: "release" | "branch";
             page?: number;
@@ -34410,8 +34540,7 @@ export interface components {
             items: components["schemas"]["PluginUpdate"][];
         };
         PluginRepositoryPreviewSource: {
-            /** @constant */
-            kind: "github-repo";
+            kind: string | "github-repo" | "gitea-repo" | "gitlab-repo" | "https-descriptor";
             canonicalSource: string;
             /** @description Selected repository revision, including a qualified release tag when available. */
             pinnedRef?: string;
@@ -40914,6 +41043,9 @@ export type PluginPackageDescriptor = components['schemas']['PluginPackageDescri
 export type PluginProvenanceStatement = components['schemas']['PluginProvenanceStatement'];
 export type PluginArtifactRecord = components['schemas']['PluginArtifactRecord'];
 export type PluginCompatibility = components['schemas']['PluginCompatibility'];
+export type PluginSlotKind = components['schemas']['PluginSlotKind'];
+export type PluginBundleMode = components['schemas']['PluginBundleMode'];
+export type PluginRepositorySourceType = components['schemas']['PluginRepositorySourceType'];
 export type PluginCapabilityRequest = components['schemas']['PluginCapabilityRequest'];
 export type PluginPermissionRequest = components['schemas']['PluginPermissionRequest'];
 export type PluginSecretRequirement = components['schemas']['PluginSecretRequirement'];
@@ -40941,7 +41073,14 @@ export type MarketplaceAdvisory = components['schemas']['MarketplaceAdvisory'];
 export type MarketplaceCatalog = components['schemas']['MarketplaceCatalog'];
 export type PluginReleaseArtifact = components['schemas']['PluginReleaseArtifact'];
 export type PluginStorageDriverPackage = components['schemas']['PluginStorageDriverPackage'];
+export type PluginDesktopComponentPackage = components['schemas']['PluginDesktopComponentPackage'];
 export type PluginPackageComponents = components['schemas']['PluginPackageComponents'];
+export type PluginActionInvokeRequest = components['schemas']['PluginActionInvokeRequest'];
+export type PluginActionInvokeResult = components['schemas']['PluginActionInvokeResult'];
+export type ResponseMeta = components['schemas']['ResponseMeta'];
+export type PluginSandboxSession = components['schemas']['PluginSandboxSession'];
+export type PluginSandboxSessionEnvelope = components['schemas']['PluginSandboxSessionEnvelope'];
+export type PluginActionInvokeEnvelope = components['schemas']['PluginActionInvokeEnvelope'];
 export type PluginReleaseAttestation = components['schemas']['PluginReleaseAttestation'];
 export type PluginManifest = components['schemas']['PluginManifest'];
 export type CloudExtensionPointKind = components['schemas']['CloudExtensionPointKind'];
@@ -62916,6 +63055,8 @@ export interface operations {
                 sourceId?: string;
                 marketplaceUrl?: string;
                 version?: string;
+                slot?: components["schemas"]["PluginSlotKind"];
+                bundleMode?: components["schemas"]["PluginBundleMode"];
             };
             header?: never;
             path?: never;
@@ -63636,6 +63777,139 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getInstalledPluginSandboxAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+                /** @description Slash-separated relative path declared by the active companion pack. */
+                assetPath: components["parameters"]["PluginAssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified sandbox web asset served for the installed plugin. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "text/html": string;
+                    "text/javascript": string;
+                    "application/javascript": string;
+                    "text/css": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createInstalledPluginSandboxSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Short-lived session for the verified installed plugin web bundle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSandboxSessionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPluginSandboxSessionAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+                sessionToken: string;
+                /** @description Slash-separated relative path declared by the active companion pack. */
+                assetPath: components["parameters"]["PluginAssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified sandbox web asset served for the installed plugin. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "text/html": string;
+                    "text/javascript": string;
+                    "application/javascript": string;
+                    "text/css": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    invokeInstalledPluginAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginActionInvokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Controlled plugin action result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginActionInvokeEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getCompanionProfile: {

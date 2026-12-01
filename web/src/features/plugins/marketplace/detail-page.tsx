@@ -12,6 +12,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   manifestAssetCount,
   manifestExtensionCount,
+  pluginRepositorySourceTypeLabel,
   pluginRequiresSignedRelease,
 } from '../plugin-model'
 import { pluginQueries } from '../queries'
@@ -77,7 +78,13 @@ export function PluginMarketplaceDetailPage() {
 
   function startRepositoryInstall(ref?: string) {
     if (plugin && repositoryUrl && allowInstall && !installBlocked) {
-      repositoryInstallAction.openMarketplace(repositoryUrl, plugin.id, plugin.sourceId, ref)
+      repositoryInstallAction.openMarketplace(
+        repositoryUrl,
+        plugin.id,
+        plugin.sourceId,
+        ref,
+        plugin.sourceType,
+      )
     }
   }
 
@@ -164,12 +171,18 @@ export function PluginMarketplaceDetailPage() {
             key={repositoryUrl}
             kind="release"
             repositoryUrl={repositoryUrl}
+            sourceType={plugin.sourceType}
             disabled={!allowInstall || Boolean(plugin.installed) || installBlocked}
             onSelect={startRepositoryInstall}
           />
         </Card>
       ) : null}
-      <PluginManifestSections manifest={plugin.manifest} />
+      <PluginManifestSections
+        manifest={plugin.manifest}
+        slots={plugin.slots}
+        bundleMode={plugin.bundleMode}
+        compatibility={plugin.compatibility ?? plugin.manifest.compatibility}
+      />
       <Card title={<h2 className="soha-plugin-section-title">市场来源</h2>} size="small">
         <Descriptions
           column={{ xs: 1, sm: 2, lg: 3 }}
@@ -178,6 +191,15 @@ export function PluginMarketplaceDetailPage() {
           items={[
             { key: 'source', label: '来源', children: plugin.source },
             { key: 'sourceId', label: '来源 ID', children: plugin.sourceId || '-' },
+            ...(plugin.sourceType
+              ? [
+                  {
+                    key: 'sourceType',
+                    label: '分发类型',
+                    children: pluginRepositorySourceTypeLabel(plugin.sourceType),
+                  },
+                ]
+              : []),
             { key: 'latest', label: '最新版本', children: plugin.latestVersion || '-' },
             {
               key: 'sourceUrl',

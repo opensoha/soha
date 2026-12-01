@@ -505,12 +505,43 @@ func normalizeMarketplaceItems(sourceID, sourceURL string, items []domainplugin.
 			}
 			item.PublisherInfo = &publisher
 		}
+		item.Slots = normalizeMarketplaceSlots(item.Slots)
+		if len(item.Slots) == 0 && item.Manifest.Capabilities != nil {
+			item.Slots = normalizeMarketplaceSlots(item.Manifest.Capabilities.Slots)
+		}
+		if item.BundleMode == "" {
+			item.BundleMode = marketplaceBundleMode(item.Manifest)
+		}
 		if item.Compatibility == nil {
 			item.Compatibility = item.Manifest.Compatibility
 		}
 		out = append(out, item)
 	}
 	return out
+}
+
+func normalizeMarketplaceSlots(slots []domainplugin.PluginSlotKind) []domainplugin.PluginSlotKind {
+	out := make([]domainplugin.PluginSlotKind, 0, len(slots))
+	for _, slot := range slots {
+		if !slot.Valid() || slices.Contains(out, slot) {
+			continue
+		}
+		out = append(out, slot)
+	}
+	return out
+}
+
+func marketplaceBundleMode(manifest domainplugin.PluginManifest) domainplugin.PluginBundleMode {
+	if manifest.BundleMode != "" {
+		return manifest.BundleMode
+	}
+	if manifest.Runtime != nil {
+		return manifest.Runtime.BundleMode
+	}
+	if manifest.Components != nil && manifest.Components.Desktop != nil {
+		return manifest.Components.Desktop.BundleMode
+	}
+	return ""
 }
 
 func marketplaceReleaseSource(source *domainplugin.PluginSourceInfo, version domainplugin.MarketplacePluginVersion, checksum string, verified bool) *domainplugin.PluginSourceInfo {

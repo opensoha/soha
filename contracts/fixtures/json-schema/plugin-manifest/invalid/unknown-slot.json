@@ -1,0 +1,10 @@
+{
+  "id": "example.bad-slot",
+  "name": "Example Bad Slot",
+  "publisher": "example",
+  "version": "1.0.0",
+  "type": "observability-provider",
+  "capabilities": {
+    "slots": ["observe.unknown-provider"]
+  }
+}

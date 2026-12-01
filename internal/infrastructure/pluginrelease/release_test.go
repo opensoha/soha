@@ -22,7 +22,7 @@ import (
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	domainplugin "github.com/opensoha/soha/internal/domain/plugin"
-	"github.com/opensoha/soha/internal/infrastructure/githubplugin"
+	"github.com/opensoha/soha/internal/infrastructure/pluginrepo"
 )
 
 type releaseFixture struct {
@@ -101,11 +101,11 @@ func marshalFixture(t *testing.T, value any) []byte {
 
 type releaseBytes map[string][]byte
 
-func (releaseBytes) MatchingReleases(context.Context, domainplugin.PluginRepositoryPreviewSource, string) ([]githubplugin.Release, error) {
+func (releaseBytes) MatchingReleases(context.Context, domainplugin.PluginRepositoryPreviewSource, string) ([]pluginrepo.Release, error) {
 	return nil, nil
 }
 
-func (content releaseBytes) CopyReleaseAsset(_ context.Context, _ githubplugin.Release, name string, _ int64, destination io.Writer) error {
+func (content releaseBytes) CopyReleaseAsset(_ context.Context, _ pluginrepo.Release, name string, _ int64, destination io.Writer) error {
 	_, err := destination.Write(content[name])
 	return err
 }

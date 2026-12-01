@@ -1,5 +1,7 @@
 import { actionName, identity, isJSON, isNonce, matches, maxPending, randomNonce, timeout, publicContext } from "./protocol.js";
 
+const errorCode = /^[a-z][a-z0-9_]{0,63}$/;
+
 // Create a different entry URL for every activation of verified, non-redirecting assets.
 export function preparePluginFrame(entryURL) {
   const entry = new URL(entryURL);
@@ -43,7 +45,9 @@ export function attachPluginFrame({ frame, documentNonce, pluginId, version, con
       if (getActiveVersion() !== version) return fail("stale_version");
       if (!isJSON(result)) return fail("action_failed");
       reply(m.request, { ok: true, result });
-    } catch { fail("action_failed"); }
+    } catch (error) {
+      fail(typeof error?.code === "string" && errorCode.test(error.code) ? error.code : "action_failed");
+    }
     finally {
       clearTimeout(timer);
       if (onAbort) controller.signal.removeEventListener("abort", onAbort);

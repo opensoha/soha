@@ -1,0 +1,25 @@
+{
+  "id": "example.desktop-bundled",
+  "name": "Example Bundled Desktop",
+  "publisher": "example",
+  "version": "1.0.0",
+  "type": "ui-extension",
+  "bundleMode": "packaged",
+  "runtime": {
+    "mode": "executable-package-v1",
+    "bundleMode": "packaged"
+  },
+  "components": {
+    "desktop": {
+      "bundleMode": "packaged",
+      "targets": ["linux"],
+      "platforms": {
+        "linux/amd64": {
+          "name": "desktop-linux-amd64",
+          "byteLength": 15,
+          "sha256": "487a7e67344ca30d2d97401fe0949c02e7ff97904ae180bf59b39acb858eaca6"
+        }
+      }
+    }
+  }
+}

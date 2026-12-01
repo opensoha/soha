@@ -70,7 +70,16 @@ function defaultHeyaReads(url: URL, method: string): MockResponse {
 
 export async function installMocks(context: BrowserContext, page: Page, resolve?: MockResolver) {
   const evidence: BrowserEvidence = { fatal: [], failures: [], missing: [], requests: [] }
-  page.on('pageerror', (error) =>
+  page.on('pageerror', (error) => {
+    // Playwright's `serviceWorkers: 'block'` init script touches `navigator.serviceWorker` in every frame,
+    // which Chromium forbids inside opaque-origin `<iframe sandbox="allow-scripts">` frames.
+    if (
+      error.name === 'SecurityError' &&
+      error.message.includes("Failed to read the 'serviceWorker' property from 'Navigator'") &&
+      error.message.includes("lacks the 'allow-same-origin' flag")
+    ) {
+      return
+    }
     evidence.fatal.push(
       `pageerror ${JSON.stringify({
         name: error.name,
@@ -79,8 +88,8 @@ export async function installMocks(context: BrowserContext, page: Page, resolve?
         url: page.url(),
         time: new Date().toISOString(),
       })}`,
-    ),
-  )
+    )
+  })
   page.on('console', (message) => {
     if (
       message.type() === 'error' &&

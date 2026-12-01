@@ -17,6 +17,8 @@ type MarketplacePlugin = sohaapi.MarketplacePlugin
 type MarketplacePluginVersion = sohaapi.MarketplacePluginVersion
 type InstalledPlugin = sohaapi.InstalledPlugin
 type PluginSourceInfo = sohaapi.PluginSourceInfo
+type PluginSourceInfoKind = sohaapi.PluginSourceInfoKind
+type JSONSchema = sohaapi.JSONSchema
 type PluginRepositoryPreviewRequest = sohaapi.PluginRepositoryPreviewRequest
 type PluginRepositoryPreview = sohaapi.PluginRepositoryPreview
 type PluginRepositoryPreviewSource = sohaapi.PluginRepositoryPreviewSource
@@ -32,15 +34,23 @@ type PluginConfigRequest = sohaapi.PluginConfigRequest
 type PluginPermissionRequest = sohaapi.PluginPermissionRequest
 type MarketplaceCatalog = sohaapi.MarketplaceCatalog
 type PluginPackageDescriptor = sohaapi.PluginPackageDescriptor
+type PluginPackageComponents = sohaapi.PluginPackageComponents
+type PluginDesktopComponentPackage = sohaapi.PluginDesktopComponentPackage
+type PluginSlotKind = sohaapi.PluginSlotKind
+type PluginBundleMode = sohaapi.PluginBundleMode
+type PluginRepositorySourceType = sohaapi.PluginRepositorySourceType
 type PluginArtifactRecord = sohaapi.PluginArtifactRecord
 type CompanionActivationRequest = sohaapi.CompanionActivationRequest
 type CompanionRollbackRequest = sohaapi.CompanionRollbackRequest
 type CompanionPackManifest = sohaapi.CompanionPackManifest
 
 const (
-	SourceKindGitHubRepo     = sohaapi.GithubRepo
-	SourceKindMarketplace    = sohaapi.Marketplace
-	SourceKindDirectManifest = sohaapi.DirectManifest
+	SourceKindGitHubRepo      = sohaapi.GithubRepo
+	SourceKindGiteaRepo       = sohaapi.GiteaRepo
+	SourceKindGitLabRepo      = sohaapi.GitlabRepo
+	SourceKindHTTPSDescriptor = sohaapi.HTTPSDescriptor
+	SourceKindMarketplace     = sohaapi.Marketplace
+	SourceKindDirectManifest  = sohaapi.DirectManifest
 )
 
 type MarketplaceFilter struct {
@@ -50,6 +60,8 @@ type MarketplaceFilter struct {
 	SourceID       string
 	MarketplaceURL string
 	Version        string
+	Slot           PluginSlotKind
+	BundleMode     PluginBundleMode
 }
 
 type PluginVersionRef struct {

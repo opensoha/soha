@@ -13,6 +13,7 @@ COPY cli/npm/cli ./cli/npm/cli
 COPY web/scripts/apply-dependency-patches.mjs web/scripts/dependency-patches.json web/scripts/dependency-patches.patch ./web/scripts/
 RUN npm ci
 COPY contracts ./contracts
+COPY plugin-sdk/ui ./plugin-sdk/ui
 COPY web ./web
 RUN npm run check:generated --workspace contracts && \
     npm run generate --workspace contracts && \
