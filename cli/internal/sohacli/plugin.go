@@ -11,9 +11,15 @@ import (
 
 func runPlugin(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) == 0 {
-		return fmt.Errorf("plugin requires a subcommand: search, show, install, list, enable, disable, upgrade, rollback, config, remove")
+		return fmt.Errorf("plugin requires a subcommand: init, verify, sign, search, show, install, list, enable, disable, upgrade, rollback, config, remove")
 	}
 	switch args[0] {
+	case "init":
+		return runPluginInit(ctx, args[1:], rt)
+	case "verify":
+		return runPluginVerify(ctx, args[1:], rt)
+	case "sign":
+		return runPluginSign(ctx, args[1:], rt)
 	case "search":
 		return runPluginSearchWithOutput(ctx, args[1:], rt)
 	case "show":
@@ -49,7 +55,8 @@ func runPluginInstall(ctx context.Context, args []string, rt Runtime) error {
 	version := fs.String("version", "", "plugin version")
 	expectedChecksum := fs.String("expected-checksum", "", "expected sha256:<hex> manifest checksum")
 	enable := fs.Bool("enable", false, "enable after install")
-	repositoryURL := fs.String("repository", "", "public GitHub repository URL")
+	repositoryURL := fs.String("repository", "", "HTTPS GitHub, Gitea, GitLab, or single-plugin descriptor URL")
+	sourceType := fs.String("source-type", "", "repository source type: github, gitea, gitlab, or https-descriptor")
 	ref := fs.String("ref", "", "repository branch, tag, or commit")
 	trustPublisher := fs.String("trust-publisher", "", "acknowledge the exact publisher key fingerprint shown in a prior preview")
 	yes := fs.Bool("yes", false, "confirm the reviewed repository preview without prompting")
@@ -58,7 +65,8 @@ func runPluginInstall(ctx context.Context, args []string, rt Runtime) error {
 		return err
 	}
 	if flagWasSet(fs, "repository") {
-		if err := validateRepositoryInstallFlags(fs, *repositoryURL); err != nil {
+		normalizedSourceType, err := validateRepositoryInstallFlags(fs, *repositoryURL, *sourceType)
+		if err != nil {
 			return err
 		}
 		_, _, profile, err := loadRuntimeProfile(ctx, rt, *profileFlag)
@@ -67,6 +75,7 @@ func runPluginInstall(ctx context.Context, args []string, rt Runtime) error {
 		}
 		return runPluginRepositoryInstall(ctx, rt, profile, pluginRepositoryInstallOptions{
 			RepositoryURL:  *repositoryURL,
+			SourceType:     normalizedSourceType,
 			Ref:            *ref,
 			TrustPublisher: *trustPublisher,
 			Enable:         *enable,
@@ -74,7 +83,7 @@ func runPluginInstall(ctx context.Context, args []string, rt Runtime) error {
 			JSON:           *jsonOutput,
 		})
 	}
-	if err := rejectPluginFlags(fs, "ref", "yes", "trust-publisher"); err != nil {
+	if err := rejectPluginFlags(fs, "ref", "yes", "trust-publisher", "source-type"); err != nil {
 		return err
 	}
 	_, _, profile, err := loadRuntimeProfile(ctx, rt, *profileFlag)
@@ -156,6 +165,7 @@ func runPluginUpgrade(ctx context.Context, args []string, rt Runtime) error {
 	version := fs.String("version", "", "plugin version")
 	expectedChecksum := fs.String("expected-checksum", "", "expected sha256:<hex> manifest checksum")
 	repository := fs.Bool("repository", false, "upgrade from the installed plugin's stored repository source")
+	sourceType := fs.String("source-type", "", "repository source type: github, gitea, gitlab, or https-descriptor")
 	ref := fs.String("ref", "", "repository branch, tag, or commit")
 	trustPublisher := fs.String("trust-publisher", "", "acknowledge the exact publisher key fingerprint shown in a prior preview")
 	confirmPermissionIncrease := fs.Bool("confirm-permission-increase", false, "acknowledge added repository permissions")
@@ -172,11 +182,16 @@ func runPluginUpgrade(ctx context.Context, args []string, rt Runtime) error {
 		if err := rejectPluginFlags(fs, "manifest", "source", "marketplace", "source-id", "version", "expected-checksum"); err != nil {
 			return err
 		}
+		normalizedSourceType, err := validatePluginRepositorySourceType(*sourceType)
+		if err != nil {
+			return err
+		}
 		_, _, profile, err := loadRuntimeProfile(ctx, rt, *profileFlag)
 		if err != nil {
 			return err
 		}
 		return runPluginRepositoryUpgrade(ctx, rt, profile, pluginID, pluginRepositoryUpgradeOptions{
+			SourceType:                normalizedSourceType,
 			Ref:                       *ref,
 			TrustPublisher:            *trustPublisher,
 			ConfirmPermissionIncrease: *confirmPermissionIncrease,
@@ -184,7 +199,7 @@ func runPluginUpgrade(ctx context.Context, args []string, rt Runtime) error {
 			JSON:                      *jsonOutput,
 		})
 	}
-	if err := rejectPluginFlags(fs, "ref", "confirm-permission-increase", "yes", "trust-publisher"); err != nil {
+	if err := rejectPluginFlags(fs, "ref", "confirm-permission-increase", "yes", "trust-publisher", "source-type"); err != nil {
 		return err
 	}
 	_, _, profile, err := loadRuntimeProfile(ctx, rt, *profileFlag)

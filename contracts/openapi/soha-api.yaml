@@ -18339,6 +18339,16 @@ paths:
           required: false
           schema:
             type: string
+        - name: slot
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/PluginSlotKind"
+        - name: bundleMode
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/PluginBundleMode"
       responses:
         "200":
           description: Marketplace plugins visible to the current principal.
@@ -19010,6 +19020,149 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /plugins/{pluginID}/sandbox/assets/{assetPath}:
+    get:
+      tags: [ Plugins ]
+      operationId: getInstalledPluginSandboxAsset
+      x-soha-permissions:
+        mode: all
+        keys: [ plugin.view ]
+      parameters:
+        - $ref: "#/components/parameters/PluginID"
+        - $ref: "#/components/parameters/PluginAssetPath"
+      responses:
+        "200":
+          description: Verified sandbox web asset served for the installed plugin.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            text/html:
+              schema:
+                type: string
+            text/javascript:
+              schema:
+                type: string
+            application/javascript:
+              schema:
+                type: string
+            text/css:
+              schema:
+                type: string
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /plugins/{pluginID}/sandbox/sessions:
+    post:
+      tags: [ Plugins ]
+      operationId: createInstalledPluginSandboxSession
+      x-soha-permissions:
+        mode: all
+        keys: [ plugin.view ]
+      parameters:
+        - $ref: "#/components/parameters/PluginID"
+      responses:
+        "200":
+          description: Short-lived session for the verified installed plugin web bundle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PluginSandboxSessionEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/{assetPath}:
+    get:
+      tags: [ Plugins ]
+      operationId: getPluginSandboxSessionAsset
+      description: Serve an asset from the release bound to a short-lived sandbox session.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/PluginID"
+        - name: sessionToken
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 1024
+        - $ref: "#/components/parameters/PluginAssetPath"
+      responses:
+        "200":
+          description: Verified sandbox web asset served for the installed plugin.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            text/html:
+              schema:
+                type: string
+            text/javascript:
+              schema:
+                type: string
+            application/javascript:
+              schema:
+                type: string
+            text/css:
+              schema:
+                type: string
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /plugins/{pluginID}/actions:
+    post:
+      tags: [ Plugins ]
+      operationId: invokeInstalledPluginAction
+      description: >-
+        Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions
+        (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active
+        probe or mutating actions (storage.testConnection, storage.probe) require plugin.manage.
+        Callers must also hold every permission declared by the plugin in permissions.required.
+      x-soha-permissions:
+        mode: all
+        keys: [ plugin.manage ]
+      parameters:
+        - $ref: "#/components/parameters/PluginID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PluginActionInvokeRequest"
+      responses:
+        "200":
+          description: Controlled plugin action result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PluginActionInvokeEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /companion/profile:
     get:
       tags: [ Companion ]
@@ -63476,6 +63629,10 @@ components:
           type: array
           items:
             type: string
+        dshHooks:
+          type: array
+          items:
+            type: string
       additionalProperties: false
     CompanionAsset:
       type: object
@@ -63664,6 +63821,18 @@ components:
         contracts:
           type: string
       additionalProperties: true
+    PluginSlotKind:
+      type: string
+      enum: [ storage.driver, ai.auth-provider, observe.signal-provider, identity.credential-broker, network.proxy-engine ]
+      x-enum-varnames: [ PluginSlotKindStorageDriver, PluginSlotKindAIAuthProvider, PluginSlotKindObserveSignalProvider, PluginSlotKindIdentityCredentialBroker, PluginSlotKindNetworkProxyEngine ]
+    PluginBundleMode:
+      type: string
+      enum: [ dynamic, packaged ]
+      x-enum-varnames: [ PluginBundleModeDynamic, PluginBundleModePackaged ]
+    PluginRepositorySourceType:
+      type: string
+      enum: [ github, gitea, gitlab, https-descriptor ]
+      x-enum-varnames: [ PluginRepositorySourceTypeGitHub, PluginRepositorySourceTypeGitea, PluginRepositorySourceTypeGitLab, PluginRepositorySourceTypeHTTPSDescriptor ]
     PluginCapabilityRequest:
       type: object
       properties:
@@ -63680,6 +63849,19 @@ components:
           items:
             type: string
         skills:
+          type: array
+          items:
+            type: string
+        slots:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/PluginSlotKind"
+        mcpPresets:
+          type: array
+          items:
+            type: string
+        dshHooks:
           type: array
           items:
             type: string
@@ -63728,6 +63910,8 @@ components:
         mode:
           type: string
           enum: [ manifest-only, external-http, managed-container, executable-package-v1 ]
+        bundleMode:
+          $ref: "#/components/schemas/PluginBundleMode"
         endpoint:
           type: string
         healthPath:
@@ -64256,7 +64440,13 @@ components:
           pattern: ^[a-z][a-z0-9.-]{0,126}$
         protocol:
           type: string
-          const: object-storage/v1
+          anyOf:
+            - const: object-storage/v1
+            - const: plugin-rpc/v1
+            - const: ai.auth-provider/v1
+            - const: observe.signal-provider/v1
+            - const: identity.credential-broker/v1
+            - const: network.proxy-engine/v1
         platforms:
           type: object
           minProperties: 1
@@ -64266,6 +64456,39 @@ components:
           additionalProperties:
             $ref: "#/components/schemas/PluginReleaseArtifact"
       additionalProperties: false
+    PluginDesktopComponentPackage:
+      type: object
+      required: [ bundleMode ]
+      properties:
+        bundleMode:
+          $ref: "#/components/schemas/PluginBundleMode"
+        targets:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [ macos, windows, linux ]
+        web:
+          $ref: "#/components/schemas/PluginReleaseArtifact"
+        platforms:
+          type: object
+          minProperties: 1
+          propertyNames:
+            type: string
+            pattern: ^[a-z0-9]+/[a-z0-9]+$
+          additionalProperties:
+            $ref: "#/components/schemas/PluginReleaseArtifact"
+        externalRuntime:
+          type: object
+          required: [ ownership ]
+          properties:
+            ownership:
+              type: string
+              enum: [ external, soha_owned ]
+            protocol:
+              type: string
+          additionalProperties: false
+      additionalProperties: false
     PluginPackageComponents:
       type: object
       properties:
@@ -64273,6 +64496,73 @@ components:
           $ref: "#/components/schemas/PluginStorageDriverPackage"
         web:
           $ref: "#/components/schemas/PluginReleaseArtifact"
+        desktop:
+          $ref: "#/components/schemas/PluginDesktopComponentPackage"
+      additionalProperties: false
+    PluginActionInvokeRequest:
+      type: object
+      required: [ actionId, version ]
+      properties:
+        actionId:
+          type: string
+        version:
+          type: string
+        connectionId:
+          type: string
+        payload:
+          type: object
+          additionalProperties: {}
+      additionalProperties: false
+    PluginActionInvokeResult:
+      type: object
+      required: [ pluginId, version, actionId ]
+      properties:
+        pluginId:
+          type: string
+        version:
+          type: string
+        actionId:
+          type: string
+        result:
+          type: object
+          additionalProperties: {}
+      additionalProperties: false
+    ResponseMeta:
+      type: object
+      properties:
+        requestId:
+          type: string
+      additionalProperties: false
+    PluginSandboxSession:
+      type: object
+      required: [ pluginId, version, entryPath, expiresAt ]
+      properties:
+        pluginId:
+          type: string
+        version:
+          type: string
+        entryPath:
+          type: string
+          description: Same-origin path in the form /api/v1/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/index.html.
+        expiresAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    PluginSandboxSessionEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          $ref: "#/components/schemas/PluginSandboxSession"
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+      additionalProperties: false
+    PluginActionInvokeEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          $ref: "#/components/schemas/PluginActionInvokeResult"
       additionalProperties: false
     PluginReleaseAttestation:
       type: object
@@ -64299,7 +64589,13 @@ components:
           minLength: 1
         repository:
           type: string
-          pattern: ^https://github\.com/[a-z0-9-]+/[a-z0-9_.-]+$
+          pattern: ^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./-]+$
+          not:
+            anyOf:
+              - pattern: \.\.+
+              - pattern: \.git$
+              - pattern: "[?#]"
+              - pattern: ^https://[^/]*--
         commitSha:
           type: string
           pattern: ^[a-f0-9]{40}$
@@ -64321,6 +64617,8 @@ components:
           type: string
         publisher:
           type: string
+        bundleMode:
+          $ref: "#/components/schemas/PluginBundleMode"
         type:
           type: string
           enum:
@@ -64391,7 +64689,7 @@ components:
           type: { not: { const: companion-pack } }
           configSchema:
             properties:
-              x-soha-test-connection-action: { const: storage.testConnection }
+              x-soha-test-connection-action: { enum: [ storage.testConnection, ai.testConnection, observe.testConnection, identity.testConnection, network.testConnection ] }
       else:
         not: { required: [ components ] }
       additionalProperties: false
@@ -64499,6 +64797,15 @@ components:
           $ref: "#/components/schemas/PluginSourceInfo"
         compatibility:
           $ref: "#/components/schemas/PluginCompatibility"
+        slots:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/PluginSlotKind"
+        bundleMode:
+          $ref: "#/components/schemas/PluginBundleMode"
+        sourceType:
+          $ref: "#/components/schemas/PluginRepositorySourceType"
         versions:
           type: array
           items:
@@ -64825,7 +65132,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [ marketplace, github-repo, direct-manifest ]
+          enum: [ marketplace, github-repo, direct-manifest, gitea-repo, gitlab-repo, https-descriptor ]
         canonicalSource:
           type: string
           minLength: 1
@@ -64865,8 +65172,10 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
-          pattern: "^https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+(/(tree|releases/tag)/[^?#\\s]+)?/?$"
-          description: Public GitHub repository, tree revision, or published release tag URL. The manifest must be at the repository root.
+          pattern: "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./~+-]+$"
+          description: Public GitHub, self-hosted Gitea, GitLab, or HTTPS single-plugin descriptor URL. The manifest must be at the repository root.
+        sourceType:
+          $ref: "#/components/schemas/PluginRepositorySourceType"
         ref:
           type: string
           minLength: 1
@@ -64893,6 +65202,9 @@ components:
           x-go-name: RepositoryURL
           minLength: 1
           maxLength: 2048
+          pattern: "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./~+-]+$"
+        sourceType:
+          $ref: "#/components/schemas/PluginRepositorySourceType"
         kind:
           type: string
           enum: [ release, branch ]
@@ -64977,10 +65289,14 @@ components:
       properties:
         kind:
           type: string
-          const: github-repo
+          anyOf:
+            - const: github-repo
+            - const: gitea-repo
+            - const: gitlab-repo
+            - const: https-descriptor
         canonicalSource:
           type: string
-          pattern: "^https://github\\.com/[a-z0-9-]+/[a-z0-9_.-]+$"
+          pattern: "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./~-]+$"
         pinnedRef:
           type: string
           description: Selected repository revision, including a qualified release tag when available.

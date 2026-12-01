@@ -1,7 +1,12 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ApiError } from '@/services/api-error'
-import { Button, Checkbox, Descriptions, Space, Typography } from 'antd'
-import type { PluginPermissionRequest, PluginRepositoryPreview } from '../plugin-model'
+import { Button, Checkbox, Descriptions, Space, Tag, Typography } from 'antd'
+import type {
+  PluginManifest,
+  PluginPermissionRequest,
+  PluginRepositoryPreview,
+  PluginSecretRequirement,
+} from '../plugin-model'
 import {
   addedPluginPermissions,
   pluginPackageComponents,
@@ -10,7 +15,12 @@ import {
   pluginTypeLabel,
 } from '../plugin-model'
 import { compactPluginTags } from './formatters'
-import { PermissionReview } from './manifest-sections'
+import {
+  PermissionReview,
+  pluginRuntimeModeLabel,
+  pluginSignatureStatusLabel,
+  pluginWebSandboxLabel,
+} from './manifest-sections'
 
 const { Text } = Typography
 
@@ -80,21 +90,154 @@ export function RepositoryPublisherTrust({
   )
 }
 
-export function pluginPublisherSignatureLabel(status?: string, fingerprint?: string) {
-  switch (status) {
-    case 'verified':
-      return fingerprint ? '发布者签名已验证' : '未提供发布者验签凭据'
-    case 'untrusted':
-      return '发布者公钥尚未受信'
-    case 'invalid':
-      return '发布者签名无效'
-    case 'not_provided':
-      return '未提供签名'
-    case 'unverified':
-      return '发布者签名未验证'
-    default:
-      return status || '未声明'
+export const pluginPublisherSignatureLabel = pluginSignatureStatusLabel
+
+type PermissionDiffState = 'added' | 'retained' | 'removed'
+
+export interface PluginValueDiff {
+  added: string[]
+  retained: string[]
+  removed: string[]
+}
+
+const diffStateLabels: Record<PermissionDiffState, string> = {
+  added: '新增',
+  retained: '保留',
+  removed: '移除',
+}
+
+function diffPluginValues(
+  current?: readonly string[] | null,
+  next?: readonly string[] | null,
+): PluginValueDiff {
+  const currentValues = new Set(current ?? [])
+  const nextValues = new Set(next ?? [])
+  return {
+    added: Array.from(nextValues).filter((value) => !currentValues.has(value)),
+    retained: Array.from(nextValues).filter((value) => currentValues.has(value)),
+    removed: Array.from(currentValues).filter((value) => !nextValues.has(value)),
   }
+}
+
+function secretNames(secrets?: readonly PluginSecretRequirement[] | null) {
+  return (secrets ?? []).map((item) => item.name).filter(Boolean)
+}
+
+function diffStateTone(state: PermissionDiffState) {
+  if (state === 'added') return 'gold'
+  if (state === 'removed') return 'error'
+  return 'processing'
+}
+
+function DiffValues({ diff, label }: { diff: PluginValueDiff; label: string }) {
+  return (
+    <div className="soha-plugin-permission-diff-group">
+      <Text strong>{label}</Text>
+      <dl className="soha-plugin-permission-diff-values">
+        {(['added', 'retained', 'removed'] as const).map((state) => (
+          <div key={state} className={`soha-plugin-permission-diff-${state}`}>
+            <dt>{diffStateLabels[state]}</dt>
+            <dd>
+              {diff[state].length ? (
+                <Space size={[4, 4]} wrap>
+                  {diff[state].map((value) => (
+                    <Tag key={value} color={diffStateTone(state)}>
+                      {value}
+                    </Tag>
+                  ))}
+                </Space>
+              ) : (
+                <Text type="secondary">无</Text>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+function boundaryValue(current: string | undefined, next: string) {
+  return current === undefined ? `新增：${next}` : `${current} → ${next}`
+}
+
+export function PluginSandboxPermissionDiff({
+  currentManifest,
+  currentPermissions,
+  currentSignatureStatus,
+  nextManifest,
+  nextSignatureStatus,
+}: {
+  currentManifest?: PluginManifest | null
+  currentPermissions?: PluginPermissionRequest | null
+  currentSignatureStatus?: string
+  nextManifest: PluginManifest
+  nextSignatureStatus?: string
+}) {
+  const previousPermissions = currentPermissions ?? currentManifest?.permissions
+  const currentRuntime = currentManifest
+    ? pluginRuntimeModeLabel(currentManifest.runtime?.mode)
+    : undefined
+  const nextRuntime = pluginRuntimeModeLabel(nextManifest.runtime?.mode)
+  const currentWebSandbox = currentManifest ? pluginWebSandboxLabel(currentManifest) : undefined
+  const nextWebSandbox = pluginWebSandboxLabel(nextManifest)
+  const currentSignature = currentManifest
+    ? pluginSignatureStatusLabel(currentSignatureStatus)
+    : undefined
+  const nextSignature = pluginSignatureStatusLabel(nextSignatureStatus)
+
+  return (
+    <section className="soha-plugin-permission-diff" aria-label="沙箱隔离与权限对比">
+      <Text strong>沙箱隔离与权限对比 / Sandbox &amp; Permission Diff</Text>
+      <Descriptions
+        bordered
+        column={1}
+        size="small"
+        items={[
+          {
+            key: 'runtime',
+            label: '执行隔离',
+            children: boundaryValue(currentRuntime, nextRuntime),
+          },
+          {
+            key: 'webSandbox',
+            label: 'Web 沙箱',
+            children: boundaryValue(currentWebSandbox, nextWebSandbox),
+          },
+          {
+            key: 'signature',
+            label: 'Ed25519 签名',
+            children: boundaryValue(currentSignature, nextSignature),
+          },
+          {
+            key: 'slots',
+            label: '基础设施插槽',
+            children: boundaryValue(
+              currentManifest
+                ? (currentManifest.capabilities?.slots ?? []).join('、') || '无'
+                : undefined,
+              (nextManifest.capabilities?.slots ?? []).join('、') || '无',
+            ),
+          },
+        ]}
+      />
+      <DiffValues
+        label="权限 required（Gateway）"
+        diff={diffPluginValues(previousPermissions?.required, nextManifest.permissions?.required)}
+      />
+      <DiffValues
+        label="Domain 作用域"
+        diff={diffPluginValues(previousPermissions?.domain, nextManifest.permissions?.domain)}
+      />
+      <DiffValues
+        label="密钥 secrets.required"
+        diff={diffPluginValues(
+          secretNames(currentManifest?.secrets?.required),
+          secretNames(nextManifest.secrets?.required),
+        )}
+      />
+    </section>
+  )
 }
 
 export function previewNeedsRefresh(error: Error) {
@@ -159,11 +302,15 @@ export function AddedPermissionNotice({
 }
 
 export function RepositoryPreviewReview({
+  currentManifest,
   currentPermissions,
+  currentSignatureStatus,
   preview,
   canTrustPublisher = false,
 }: {
+  currentManifest?: PluginManifest | null
   currentPermissions?: PluginPermissionRequest | null
+  currentSignatureStatus?: string
   preview: PluginRepositoryPreview
   canTrustPublisher?: boolean
 }) {
@@ -283,6 +430,13 @@ export function RepositoryPreviewReview({
       <div>
         <Text strong>申请权限</Text>
         <PermissionReview permissions={manifest.permissions} />
+        <PluginSandboxPermissionDiff
+          currentManifest={currentManifest}
+          currentPermissions={currentPermissions}
+          currentSignatureStatus={currentSignatureStatus}
+          nextManifest={manifest}
+          nextSignatureStatus={preview.signatureStatus}
+        />
         {confirmable && currentPermissions ? (
           <div className="soha-plugin-permission-diff">
             <AddedPermissionNotice current={currentPermissions} next={manifest.permissions} />

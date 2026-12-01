@@ -17,16 +17,17 @@
           "name": {"type": "string", "minLength": 1, "maxLength": 128},
           "publisher": {"type": "string", "minLength": 1, "maxLength": 128},
           "type": {"type": "string", "minLength": 1, "maxLength": 64},
-          "repositoryUrl": {
-            "type": "string",
-            "pattern": "^https://github\\.com/[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?/[a-z0-9_.-]{1,100}$",
-            "not": {
-              "anyOf": [
-                {"pattern": "^https://github\\.com/[^/]*--"},
-                {"pattern": "/(?:\\.|\\.\\.)$"},
-                {"pattern": "\\.git$"}
-              ]
-            }
+          "repositoryUrl": {"type": "string"},
+          "sourceType": {"$ref": "#/$defs/sourceType"},
+          "slots": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/slotKind"}
+          },
+          "bundleMode": {"$ref": "#/$defs/bundleMode"},
+          "compatibility": {
+            "type": "object",
+            "additionalProperties": {"type": "string"}
           },
           "publisherKeys": {
             "description": "Trusted raw Ed25519 publisher public keys in standard base64. Core only uses keys from its official catalog.",
@@ -37,8 +38,69 @@
           },
           "summary": {"type": "string", "maxLength": 1000}
         },
+        "allOf": [
+          {
+            "if": {
+              "required": ["sourceType"],
+              "properties": {
+                "sourceType": {"enum": ["gitea", "gitlab", "https-descriptor"]}
+              }
+            },
+            "then": {
+              "properties": {
+                "repositoryUrl": {
+                  "type": "string",
+                  "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./~-]+$",
+                  "not": {
+                    "anyOf": [
+                      {"pattern": "\\.\\.+"},
+                      {"pattern": "\\.git$"},
+                      {"pattern": "[?#]"},
+                      {"pattern": "^https://[^/]*--"}
+                    ]
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "repositoryUrl": {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?/[a-z0-9_.-]{1,100}$",
+                  "not": {
+                    "anyOf": [
+                      {"pattern": "^https://github\\.com/[^/]*--"},
+                      {"pattern": "/(?:\\.|\\.\\.)$"},
+                      {"pattern": "\\.git$"}
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ],
         "additionalProperties": false
       }
+    }
+  },
+  "$defs": {
+    "slotKind": {
+      "type": "string",
+      "enum": [
+        "storage.driver",
+        "ai.auth-provider",
+        "observe.signal-provider",
+        "identity.credential-broker",
+        "network.proxy-engine"
+      ]
+    },
+    "bundleMode": {
+      "type": "string",
+      "enum": ["dynamic", "packaged"]
+    },
+    "sourceType": {
+      "type": "string",
+      "enum": ["github", "gitea", "gitlab", "https-descriptor"]
     }
   },
   "additionalProperties": false

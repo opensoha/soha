@@ -175,6 +175,15 @@
   overflow-wrap: anywhere;
 }
 
+.soha-plugin-market-card-badges {
+  min-height: 22px;
+}
+
+.soha-plugin-compatibility-card .ant-descriptions-item-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .soha-plugin-market-card-metrics {
   display: flex;
   flex-wrap: wrap;
@@ -348,6 +357,43 @@
   word-break: break-word;
 }
 
+.soha-plugin-permission-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.soha-plugin-permission-diff-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.soha-plugin-permission-diff-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.soha-plugin-permission-diff-values > div {
+  min-width: 0;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-control);
+  padding: 8px;
+}
+
+.soha-plugin-permission-diff-values dt {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+.soha-plugin-permission-diff-values dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
 .soha-plugin-digest {
   font-family: var(--ant-font-family-code);
   font-size: 12px;
@@ -400,6 +446,10 @@
   }
 
   .soha-plugin-market-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-plugin-permission-diff-values {
     grid-template-columns: minmax(0, 1fr);
   }
 

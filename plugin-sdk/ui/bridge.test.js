@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attachPluginFrame, preparePluginFrame, connectPlugin } from "./index.js";
+import { applyPluginTheme, attachPluginFrame, buildHostPluginContext, preparePluginFrame, connectPlugin, normalizePluginLocale } from "./index.js";
 
 const id = { pluginId: "example.panel", version: "1.0" };
 const light = { theme: "light", locale: "en-US", tokens: { "--soha-text": "#222" } };
 const hostOrigin = "https://soha.example";
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function fixture({ invoke = (_action, value) => value, timeoutMs = 1000 } = {}) {
+function fixture({ invoke = (_action, value) => value, timeoutMs = 1000, pageOptions = {} } = {}) {
   const host = new EventTarget(), page = new EventTarget(), frame = new EventTarget();
   const log = [], contexts = [];
   let active = id.version, transferred;
@@ -31,7 +31,7 @@ function fixture({ invoke = (_action, value) => value, timeoutMs = 1000 } = {}) 
   };
   Object.assign(frame, { contentWindow: page, ownerDocument: { defaultView: host }, sandbox: { length: 1, contains: x => x === "allow-scripts" } });
   const opts = { ...id, frame, documentNonce: activation.documentNonce, context: light, actions: ["storage.probe"], getActiveVersion: () => active, invoke, timeoutMs };
-  const author = connectPlugin({ ...id, window: page, parentOrigin: hostOrigin, onContext: c => contexts.push(c), timeoutMs });
+  const author = connectPlugin({ ...id, window: page, parentOrigin: hostOrigin, onContext: c => contexts.push(c), timeoutMs, ...pageOptions });
   const channel = attachPluginFrame(opts);
   async function ready() {
     for (let i = 0; i < 100 && !contexts.length; i++) await tick();
@@ -71,7 +71,7 @@ test("forged frames, origins, identities and channel nonces cannot execute; repl
   await tick(); assert.equal(count, 1);
   await assert.rejects(f.author.invokePluginAction("forbidden"), /action_denied/);
   f.upgrade();
-  await assert.rejects(f.author.invokePluginAction("storage.probe"), /stale_version/);
+  await assert.rejects(f.author.invokePluginAction("storage.probe"), { message: "stale_version", code: "stale_version", isStaleVersion: true });
   assert.equal(count, 1);
   f.channel.dispose();
 });
@@ -87,7 +87,7 @@ test("rogue replies have no effect, expired calls reject, and navigation revokes
   f.deliver(f.page, new EventTarget(), hostOrigin, forged);
   f.deliver(f.page, f.host, "https://other.example", forged);
   f.deliver(f.page, f.host, hostOrigin, { ...forged, nonce: "invalid" });
-  await assert.rejects(result, /request_timeout/);
+  await assert.rejects(result, { message: "request_timeout", code: "request_timeout", isStaleVersion: false });
   f.frame.dispatchEvent(new Event("load"));
   await new Promise(resolve => setTimeout(resolve, 5));
   assert.ok(received.aborted);
@@ -122,7 +122,7 @@ test("context exports only the documented fields and pages abort in-flight host 
   const signal = await pending;
   const aborted = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
   f.author.dispose();
-  await assert.rejects(result, /channel_closed/);
+  await assert.rejects(result, { message: "channel_closed", code: "channel_closed", isStaleVersion: false });
   await aborted;
   f.channel.dispose();
 });
@@ -135,4 +135,86 @@ test("a replacement document sharing the WindowProxy cannot claim an activation"
   assert.equal(fake.port2.onmessage, null);
   fake.port1.close(); fake.port2.close();
   f.author.dispose(); f.channel.dispose();
+});
+
+test("host snapshots normalize locale and choose canvas color for the resolved theme", () => {
+  for (const [input, expected] of [
+    ["zh", "zh-CN"], ["zh_CN", "zh-CN"], ["zh-TW", "zh-CN"], ["en", "en-US"], ["en_US", "en-US"], ["", "en-US"],
+  ]) assert.equal(normalizePluginLocale(input), expected);
+  const vars = { color: "red", "--soha-bg-surface": " #fafafa ", "--soha-border-color": " #ddd" };
+  const css = {
+    length: Object.keys(vars).length,
+    item: i => Object.keys(vars)[i],
+    getPropertyValue: key => vars[key],
+  };
+  const preferences = { accentId: "azure", accentColor: "#123456", lightCanvas: "mist", lightCanvasColor: "#eff", darkCanvasColor: "#111", cornerRadius: 0, paperGrain: false };
+  const tokens = { "--soha-border-color": "#ccc" };
+  const snapshot = buildHostPluginContext({ ...preferences, theme: "light", localeCode: "zh_CN", css, tokens });
+  assert.deepEqual(snapshot, {
+    theme: "light", locale: "zh-CN", tokens: { "--soha-bg-surface": "#fafafa", "--soha-border-color": "#ccc" },
+    palette: { accentId: "azure", accentColor: "#123456", canvasPreset: "mist", canvasColor: "#eff", cornerRadius: 0, paperGrain: false },
+  });
+  assert.deepEqual(buildHostPluginContext({ ...preferences, theme: "dark", locale: "en_US", palette: { accentColor: "#07f" } }).palette,
+    { accentId: "azure", accentColor: "#07f", canvasColor: "#111", cornerRadius: 0, paperGrain: false });
+});
+
+function themeRoot() {
+  const values = new Map([["--soha-local", "#f09"], ["--other", "7"]]);
+  return { dataset: {}, values, style: { setProperty: (k, v) => values.set(k, v), removeProperty: k => values.delete(k) } };
+}
+
+test("authenticated context sync reapplies the theme and removes withdrawn tokens", async t => {
+  const root = themeRoot();
+  const f = fixture({ pageOptions: { autoApplyTheme: true, themeRoot: root } });
+  t.after(() => { f.channel.dispose(); f.author.dispose(); });
+  assert.equal(f.author.getContext(), undefined);
+  await f.ready();
+  assert.deepEqual(root.dataset, { sohaTheme: "light", sohaLocale: "en-US" });
+  assert.equal(root.values.get("--soha-text"), "#222");
+  const next = { theme: "dark", locale: "zh-CN", tokens: { "--soha-bg": "#111" }, palette: { accentColor: "#27f", canvasColor: "#123", cornerRadius: 0 } };
+  f.channel.updateContext(next);
+  const reply = await f.author.invokePluginAction("storage.probe");
+  assert.equal(reply, null);
+  assert.deepEqual(root.dataset, { sohaTheme: "dark", sohaLocale: "zh-CN" });
+  assert.equal(root.style.colorScheme, "dark");
+  assert.equal(root.values.has("--soha-text"), false);
+  assert.equal(root.values.get("--soha-palette-accent"), "#27f");
+  assert.equal(root.values.get("--soha-palette-canvas"), "#123");
+  assert.equal(root.values.get("--soha-palette-radius"), "0px");
+  const copy = f.author.getContext();
+  assert.deepEqual(copy, next);
+  copy.palette.accentColor = "#fff";
+  f.contexts.at(-1).tokens["--soha-bg"] = "mutated";
+  assert.deepEqual(f.author.getContext(), next);
+
+  f.channel.updateContext({ ...light, tokens: {} });
+  await f.author.invokePluginAction("storage.probe");
+  assert.deepEqual([...root.values], [["--soha-local", "#f09"], ["--other", "7"]]);
+  assert.doesNotThrow(() => applyPluginTheme(light, null));
+});
+
+test("unsafe and oversized appearance snapshots are rejected before they can change the frame", async t => {
+  const f = fixture();
+  t.after(() => { f.channel.dispose(); f.author.dispose(); });
+  await f.ready();
+  for (const palette of [
+    { accentId: "x".repeat(65) }, { canvasPreset: "x; color:red" }, { accentColor: "#123xyz" },
+    { canvasColor: "url(https://example.test/)" }, { cornerRadius: Infinity }, { cornerRadius: -1 },
+    { cornerRadius: 1e20 }, { paperGrain: "true" }, { unknown: "#fff" },
+    JSON.parse('{"__proto__":{}}'), { constructor: null }, Object.create({ paperGrain: true }), [],
+  ]) assert.throws(() => f.channel.updateContext({ ...light, palette }), /Invalid host context/);
+  for (const context of [
+    JSON.parse('{"__proto__":{},"theme":"light","locale":"en-US","tokens":{}}'),
+    { ...light, tokens: { "--soha-text": "界".repeat(22000) } },
+    { ...light, tokens: { "color": "#aaa" } },
+    Object.create(light),
+  ]) assert.throws(() => f.channel.updateContext(context), /Invalid host context/);
+
+  const observed = new Promise(resolve => f.port().addEventListener("message", e => resolve(e.data), { once: true }));
+  await f.author.invokePluginAction("storage.probe");
+  const envelope = await observed;
+  f.port().postMessage({ ...envelope, type: "context", nonce: "0".repeat(64), context: { ...light, theme: "dark" } });
+  f.port().postMessage({ ...envelope, type: "context", context: { ...light, palette: { cornerRadius: -3 } } });
+  await f.author.invokePluginAction("storage.probe");
+  assert.deepEqual(f.contexts, [light]);
 });

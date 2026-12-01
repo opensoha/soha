@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "marketplace.opensoha.io/repositories/v1",
+  "sourceId": "mixed-source",
+  "repositories": [
+    {
+      "id": "example.gitlab",
+      "name": "Example GitLab Plugin",
+      "publisher": "example",
+      "type": "connector",
+      "repositoryUrl": "https://gitlab.example.com/team/plugin"
+    }
+  ]
+}

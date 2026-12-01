@@ -52782,6 +52782,9 @@
             },
             "type": "array"
           },
+          "bundleMode": {
+            "$ref": "#/components/schemas/PluginBundleMode"
+          },
           "categories": {
             "items": {
               "type": "string"
@@ -52831,6 +52834,13 @@
           "riskLevel": {
             "type": "string"
           },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/PluginSlotKind"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
           "source": {
             "type": "string"
           },
@@ -52839,6 +52849,9 @@
           },
           "sourceInfo": {
             "$ref": "#/components/schemas/PluginSourceInfo"
+          },
+          "sourceType": {
+            "$ref": "#/components/schemas/PluginRepositorySourceType"
           },
           "sourceUrl": {
             "type": "string"
@@ -70652,6 +70665,65 @@
         ],
         "type": "object"
       },
+      "PluginActionInvokeEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PluginActionInvokeResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PluginActionInvokeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "actionId": {
+            "type": "string"
+          },
+          "connectionId": {
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actionId",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PluginActionInvokeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "actionId": {
+            "type": "string"
+          },
+          "pluginId": {
+            "type": "string"
+          },
+          "result": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId",
+          "version",
+          "actionId"
+        ],
+        "type": "object"
+      },
       "PluginAIExtensions": {
         "additionalProperties": false,
         "properties": {
@@ -70815,6 +70887,12 @@
             },
             "type": "array"
           },
+          "dshHooks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "gatewayPolicyPacks": {
             "items": {
               "type": "string"
@@ -70860,9 +70938,32 @@
         },
         "type": "object"
       },
+      "PluginBundleMode": {
+        "enum": [
+          "dynamic",
+          "packaged"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PluginBundleModeDynamic",
+          "PluginBundleModePackaged"
+        ]
+      },
       "PluginCapabilityRequest": {
         "additionalProperties": false,
         "properties": {
+          "dshHooks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mcpPresets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "prompts": {
             "items": {
               "type": "string"
@@ -70880,6 +70981,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/PluginSlotKind"
+            },
+            "type": "array",
+            "uniqueItems": true
           },
           "tools": {
             "items": {
@@ -71113,6 +71221,63 @@
         },
         "type": "object"
       },
+      "PluginDesktopComponentPackage": {
+        "additionalProperties": false,
+        "properties": {
+          "bundleMode": {
+            "$ref": "#/components/schemas/PluginBundleMode"
+          },
+          "externalRuntime": {
+            "additionalProperties": false,
+            "properties": {
+              "ownership": {
+                "enum": [
+                  "external",
+                  "soha_owned"
+                ],
+                "type": "string"
+              },
+              "protocol": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ownership"
+            ],
+            "type": "object"
+          },
+          "platforms": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PluginReleaseArtifact"
+            },
+            "minProperties": 1,
+            "propertyNames": {
+              "pattern": "^[a-z0-9]+/[a-z0-9]+$",
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "targets": {
+            "items": {
+              "enum": [
+                "macos",
+                "windows",
+                "linux"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "web": {
+            "$ref": "#/components/schemas/PluginReleaseArtifact"
+          }
+        },
+        "required": [
+          "bundleMode"
+        ],
+        "type": "object"
+      },
       "PluginExtensionContribution": {
         "additionalProperties": false,
         "properties": {
@@ -71327,6 +71492,9 @@
           "assets": {
             "$ref": "#/components/schemas/PluginAssetSnapshot"
           },
+          "bundleMode": {
+            "$ref": "#/components/schemas/PluginBundleMode"
+          },
           "capabilities": {
             "$ref": "#/components/schemas/PluginCapabilityRequest"
           },
@@ -71423,7 +71591,13 @@
             "configSchema": {
               "properties": {
                 "x-soha-test-connection-action": {
-                  "const": "storage.testConnection"
+                  "enum": [
+                    "storage.testConnection",
+                    "ai.testConnection",
+                    "observe.testConnection",
+                    "identity.testConnection",
+                    "network.testConnection"
+                  ]
                 }
               }
             },
@@ -71568,6 +71742,9 @@
         "properties": {
           "backend": {
             "$ref": "#/components/schemas/PluginStorageDriverPackage"
+          },
+          "desktop": {
+            "$ref": "#/components/schemas/PluginDesktopComponentPackage"
           },
           "web": {
             "$ref": "#/components/schemas/PluginReleaseArtifact"
@@ -71747,7 +71924,23 @@
             "type": "string"
           },
           "repository": {
-            "pattern": "^https://github\\.com/[a-z0-9-]+/[a-z0-9_.-]+$",
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "\\.\\.+"
+                },
+                {
+                  "pattern": "\\.git$"
+                },
+                {
+                  "pattern": "[?#]"
+                },
+                {
+                  "pattern": "^https://[^/]*--"
+                }
+              ]
+            },
+            "pattern": "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./-]+$",
             "type": "string"
           },
           "schemaVersion": {
@@ -71969,11 +72162,14 @@
             "type": "string"
           },
           "repositoryUrl": {
-            "description": "Public GitHub repository, tree revision, or published release tag URL. The manifest must be at the repository root.",
+            "description": "Public GitHub, self-hosted Gitea, GitLab, or HTTPS single-plugin descriptor URL. The manifest must be at the repository root.",
             "maxLength": 2048,
             "minLength": 1,
-            "pattern": "^https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+(/(tree|releases/tag)/[^?#\\s]+)?/?$",
+            "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./~+-]+$",
             "type": "string"
+          },
+          "sourceType": {
+            "$ref": "#/components/schemas/PluginRepositorySourceType"
           },
           "trustPublisherFingerprint": {
             "description": "Administrator acknowledgement of the exact publisher key shown by a read-only preview.",
@@ -71990,7 +72186,7 @@
         "additionalProperties": false,
         "properties": {
           "canonicalSource": {
-            "pattern": "^https://github\\.com/[a-z0-9-]+/[a-z0-9_.-]+$",
+            "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./~-]+$",
             "type": "string"
           },
           "commitSha": {
@@ -71998,7 +72194,20 @@
             "type": "string"
           },
           "kind": {
-            "const": "github-repo",
+            "anyOf": [
+              {
+                "const": "github-repo"
+              },
+              {
+                "const": "gitea-repo"
+              },
+              {
+                "const": "gitlab-repo"
+              },
+              {
+                "const": "https-descriptor"
+              }
+            ],
             "type": "string"
           },
           "official": {
@@ -72106,8 +72315,12 @@
           "repositoryUrl": {
             "maxLength": 2048,
             "minLength": 1,
+            "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./~+-]+$",
             "type": "string",
             "x-go-name": "RepositoryURL"
+          },
+          "sourceType": {
+            "$ref": "#/components/schemas/PluginRepositorySourceType"
           }
         },
         "required": [
@@ -72144,6 +72357,21 @@
           "version"
         ],
         "type": "object"
+      },
+      "PluginRepositorySourceType": {
+        "enum": [
+          "github",
+          "gitea",
+          "gitlab",
+          "https-descriptor"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PluginRepositorySourceTypeGitHub",
+          "PluginRepositorySourceTypeGitea",
+          "PluginRepositorySourceTypeGitLab",
+          "PluginRepositorySourceTypeHTTPSDescriptor"
+        ]
       },
       "PluginRepositoryUpgradeRequest": {
         "additionalProperties": false,
@@ -72203,6 +72431,9 @@
           "actionPath": {
             "type": "string"
           },
+          "bundleMode": {
+            "$ref": "#/components/schemas/PluginBundleMode"
+          },
           "endpoint": {
             "type": "string"
           },
@@ -72240,6 +72471,47 @@
         ],
         "type": "object"
       },
+      "PluginSandboxSession": {
+        "additionalProperties": false,
+        "properties": {
+          "entryPath": {
+            "description": "Same-origin path in the form /api/v1/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/index.html.",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "pluginId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId",
+          "version",
+          "entryPath",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "PluginSandboxSessionEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PluginSandboxSession"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PluginSecretRequirement": {
         "additionalProperties": false,
         "properties": {
@@ -72261,6 +72533,23 @@
         ],
         "type": "object"
       },
+      "PluginSlotKind": {
+        "enum": [
+          "storage.driver",
+          "ai.auth-provider",
+          "observe.signal-provider",
+          "identity.credential-broker",
+          "network.proxy-engine"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "PluginSlotKindStorageDriver",
+          "PluginSlotKindAIAuthProvider",
+          "PluginSlotKindObserveSignalProvider",
+          "PluginSlotKindIdentityCredentialBroker",
+          "PluginSlotKindNetworkProxyEngine"
+        ]
+      },
       "PluginSourceInfo": {
         "additionalProperties": false,
         "description": "Server-computed distribution source. Never use author-provided catalog or manifest claims as trust evidence.",
@@ -72277,7 +72566,10 @@
             "enum": [
               "marketplace",
               "github-repo",
-              "direct-manifest"
+              "direct-manifest",
+              "gitea-repo",
+              "gitlab-repo",
+              "https-descriptor"
             ],
             "type": "string"
           },
@@ -72339,7 +72631,26 @@
             "type": "object"
           },
           "protocol": {
-            "const": "object-storage/v1",
+            "anyOf": [
+              {
+                "const": "object-storage/v1"
+              },
+              {
+                "const": "plugin-rpc/v1"
+              },
+              {
+                "const": "ai.auth-provider/v1"
+              },
+              {
+                "const": "observe.signal-provider/v1"
+              },
+              {
+                "const": "identity.credential-broker/v1"
+              },
+              {
+                "const": "network.proxy-engine/v1"
+              }
+            ],
             "type": "string"
           }
         },
@@ -75595,6 +75906,15 @@
               "type": "string"
             },
             "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "ResponseMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -143761,6 +144081,72 @@
         ]
       }
     },
+    "/plugins/{pluginID}/actions": {
+      "post": {
+        "description": "Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.manage. Callers must also hold every permission declared by the plugin in permissions.required.",
+        "operationId": "invokeInstalledPluginAction",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PluginID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginActionInvokeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginActionInvokeEnvelope"
+                }
+              }
+            },
+            "description": "Controlled plugin action result."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/plugins/{pluginID}/activate": {
       "post": {
         "operationId": "activateInstalledPlugin",
@@ -144169,6 +144555,221 @@
         ]
       }
     },
+    "/plugins/{pluginID}/sandbox/assets/{assetPath}": {
+      "get": {
+        "operationId": "getInstalledPluginSandboxAsset",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PluginID"
+          },
+          {
+            "$ref": "#/components/parameters/PluginAssetPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Verified sandbox web asset served for the installed plugin.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/plugins/{pluginID}/sandbox/sessions": {
+      "post": {
+        "operationId": "createInstalledPluginSandboxSession",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PluginID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginSandboxSessionEnvelope"
+                }
+              }
+            },
+            "description": "Short-lived session for the verified installed plugin web bundle."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/{assetPath}": {
+      "get": {
+        "description": "Serve an asset from the release bound to a short-lived sandbox session.",
+        "operationId": "getPluginSandboxSessionAsset",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PluginID"
+          },
+          {
+            "in": "path",
+            "name": "sessionToken",
+            "required": true,
+            "schema": {
+              "maxLength": 1024,
+              "minLength": 16,
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/PluginAssetPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Verified sandbox web asset served for the installed plugin.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "tags": [
+          "Plugins"
+        ]
+      }
+    },
     "/plugins/{pluginID}/upgrade": {
       "post": {
         "operationId": "upgradeInstalledPlugin",
@@ -144310,6 +144911,22 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slot",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PluginSlotKind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bundleMode",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PluginBundleMode"
             }
           }
         ],

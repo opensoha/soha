@@ -1,0 +1,4 @@
+{
+  "repositoryUrl": "https://gitlab.example.com/group/plugin?ref=main",
+  "sourceType": "gitlab"
+}

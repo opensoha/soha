@@ -1,0 +1,7 @@
+{
+  "data": {
+    "pluginId": "example.storage",
+    "version": "1.0.0",
+    "entryPath": "/api/v1/plugins/example.storage/sandbox/sessions/example-session-token/assets/index.html"
+  }
+}

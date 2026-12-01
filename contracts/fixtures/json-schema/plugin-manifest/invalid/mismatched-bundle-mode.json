@@ -1,0 +1,17 @@
+{
+  "id": "example.bad-bundle",
+  "name": "Example Bad Bundle",
+  "publisher": "example",
+  "version": "1.0.0",
+  "type": "ui-extension",
+  "bundleMode": "dynamic",
+  "runtime": {
+    "mode": "executable-package-v1",
+    "bundleMode": "packaged"
+  },
+  "components": {
+    "desktop": {
+      "bundleMode": "dynamic"
+    }
+  }
+}

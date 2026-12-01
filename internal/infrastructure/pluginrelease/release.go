@@ -1,4 +1,4 @@
-// Package pluginrelease verifies and stages signed GitHub plugin version packages.
+// Package pluginrelease verifies and stages signed plugin version packages from any supported repository source.
 package pluginrelease
 
 import (
@@ -20,7 +20,7 @@ import (
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	contract "github.com/opensoha/soha/contracts/plugins"
 	domainplugin "github.com/opensoha/soha/internal/domain/plugin"
-	"github.com/opensoha/soha/internal/infrastructure/githubplugin"
+	"github.com/opensoha/soha/internal/infrastructure/pluginrepo"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -37,7 +37,7 @@ const (
 
 var (
 	errReleaseRequired = apperrors.NewBusiness(apperrors.ErrConflict, "plugin_repository_signed_release_required",
-		"Publish a signed GitHub Release for this commit and preview again.", "请为此提交发布带签名的 GitHub Release 后重新预览。")
+		"Publish a signed release for this commit and preview again.", "请为此提交发布带签名的发行版后重新预览。")
 	errPublisher = apperrors.NewBusiness(apperrors.ErrConflict, "plugin_repository_publisher_untrusted",
 		"The release publisher does not match the trusted Ed25519 key.", "发布者与受信的 Ed25519 公钥不匹配。")
 	errPublisherInvalid = apperrors.NewBusiness(apperrors.ErrInvalidArgument, "plugin_repository_publisher_invalid",
@@ -53,23 +53,24 @@ var (
 )
 
 type releaseSource interface {
-	MatchingReleases(context.Context, domainplugin.PluginRepositoryPreviewSource, string) ([]githubplugin.Release, error)
-	CopyReleaseAsset(context.Context, githubplugin.Release, string, int64, io.Writer) error
+	MatchingReleases(context.Context, domainplugin.PluginRepositoryPreviewSource, string) ([]pluginrepo.Release, error)
+	CopyReleaseAsset(context.Context, pluginrepo.Release, string, int64, io.Writer) error
 }
 
 // Store downloads public release assets into the configured protected package store.
 type Store struct {
 	client releaseSource
 	root   string
+	web    sync.Map // plugin ID -> *verifiedWebRelease
 }
 
-// New creates a store for the given client and package root.
-func New(client *githubplugin.Client, packageRoot string) *Store {
+// New creates a store for the given multi-source repository client and package root.
+func New(client releaseSource, packageRoot string) *Store {
 	return &Store{client: client, root: packageRoot}
 }
 
 type packageRelease struct {
-	release     githubplugin.Release
+	release     pluginrepo.Release
 	attestation *sohaapi.PluginReleaseAttestation
 	fingerprint string
 	documents   map[string][]byte
@@ -99,9 +100,9 @@ func (store *Store) inspect(
 		return nil, err
 	}
 	for _, release := range releases {
-		_, attested := release.AssetSize(attestationName)
-		_, signed := release.AssetSize(signatureName)
-		if attested && signed {
+		// Sources such as GitLab release links do not publish byte lengths, so
+		// presence must not depend on AssetSize returning a known size.
+		if release.HasAsset(attestationName) && release.HasAsset(signatureName) {
 			return store.verify(ctx, release, source, manifest, rawManifest, trustedFingerprint, trustedPublicKey)
 		}
 	}
@@ -109,10 +110,10 @@ func (store *Store) inspect(
 }
 
 func (store *Store) verify(
-	ctx context.Context, release githubplugin.Release, source domainplugin.PluginRepositoryPreviewSource,
+	ctx context.Context, release pluginrepo.Release, source domainplugin.PluginRepositoryPreviewSource,
 	manifest domainplugin.PluginManifest, rawManifest []byte, trustedFingerprint string, trustedPublicKey []byte,
 ) (*packageRelease, error) {
-	if size, _ := release.AssetSize(signatureName); size != ed25519.SignatureSize {
+	if size, known := release.AssetSize(signatureName); known && size != ed25519.SignatureSize {
 		return nil, errSignature
 	}
 	publicKey, publisherPEM, err := store.publisher(ctx, release, trustedPublicKey)
@@ -149,7 +150,13 @@ func (store *Store) verify(
 		return nil, err
 	}
 	for _, asset := range artifacts {
-		if size, found := release.AssetSize(asset.Name); !found || size != asset.ByteLength {
+		if !release.HasAsset(asset.Name) {
+			return nil, errInventory
+		}
+		// A published length must agree when the source exposes one. GitLab
+		// release links omit sizes; staging still enforces the attestation
+		// length and SHA-256 when the bytes are downloaded.
+		if size, found := release.AssetSize(asset.Name); found && size != asset.ByteLength {
 			return nil, errInventory
 		}
 	}
@@ -161,7 +168,7 @@ func (store *Store) verify(
 	}, nil
 }
 
-func (store *Store) assetBytes(ctx context.Context, release githubplugin.Release, name string, limit int64) ([]byte, error) {
+func (store *Store) assetBytes(ctx context.Context, release pluginrepo.Release, name string, limit int64) ([]byte, error) {
 	var output bytes.Buffer
 	if err := store.client.CopyReleaseAsset(ctx, release, name, limit, &output); err != nil {
 		return nil, err
@@ -170,13 +177,13 @@ func (store *Store) assetBytes(ctx context.Context, release githubplugin.Release
 }
 
 func (store *Store) publisher(
-	ctx context.Context, release githubplugin.Release, trustedKey []byte,
+	ctx context.Context, release pluginrepo.Release, trustedKey []byte,
 ) (ed25519.PublicKey, []byte, error) {
 	if len(trustedKey) != 0 && len(trustedKey) != ed25519.PublicKeySize {
 		return nil, nil, errPublisher
 	}
 	key := ed25519.PublicKey(trustedKey)
-	if _, published := release.AssetSize(PublisherFilename); published {
+	if release.HasAsset(PublisherFilename) {
 		raw, err := store.assetBytes(ctx, release, PublisherFilename, maxPublisherPEM)
 		if err != nil {
 			if invalidAssetLength(err) {
@@ -339,5 +346,5 @@ func digestBytes(input []byte) string {
 }
 
 func invalidAssetLength(err error) bool {
-	return errors.Is(err, githubplugin.ErrAssetLengthMismatch) || errors.Is(err, githubplugin.ErrResponseTooLarge)
+	return errors.Is(err, pluginrepo.ErrAssetLengthMismatch) || errors.Is(err, pluginrepo.ErrResponseTooLarge)
 }

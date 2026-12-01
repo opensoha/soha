@@ -49,26 +49,36 @@ func verifyLocalVersion(
 		return errPackageRoot
 	}
 	defer func() { _ = version.Close() }()
+	_, err = verifyLocalPackage(ctx, version, source, manifest, fingerprint, expectedAttestationDigest, nil)
+	return err
+}
+
+func verifyLocalPackage(
+	ctx context.Context, version *os.Root, source domainplugin.PluginRepositoryPreviewSource,
+	manifest domainplugin.PluginManifest, fingerprint, expectedAttestationDigest string, webAssets map[string]webAssetDigest,
+) (*sohaapi.PluginReleaseAttestation, error) {
 	attestation, err := localAttestation(version, source, manifest, fingerprint)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !matchesAttestationDigest(attestation, expectedAttestationDigest) {
-		return errReleaseChanged
+		return nil, errReleaseChanged
 	}
 	artifacts, err := packageArtifacts(attestation.Components, runtime.GOOS+"/"+runtime.GOARCH)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, asset := range artifacts {
 		if err := verifyLocalAsset(ctx, version, asset); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if web := attestation.Components.Web; web != nil {
-		return verifyLocalWeb(ctx, version, web.Name)
+		if err := verifyLocalWeb(ctx, version, web.Name, webAssets); err != nil {
+			return nil, err
+		}
 	}
-	return nil
+	return attestation, nil
 }
 
 func localAttestation(
@@ -132,7 +142,7 @@ func fileDigest(ctx context.Context, file *os.File, size int64) ([]byte, error) 
 	return digest.Sum(nil), nil
 }
 
-func verifyLocalWeb(ctx context.Context, version *os.Root, archiveName string) error {
+func verifyLocalWeb(ctx context.Context, version *os.Root, archiveName string, assets map[string]webAssetDigest) error {
 	archive, err := openPrivateFile(version, archiveName)
 	if err != nil {
 		return errPackageRoot
@@ -144,7 +154,7 @@ func verifyLocalWeb(ctx context.Context, version *os.Root, archiveName string) e
 	}
 	defer func() { _ = web.Close() }()
 	expected, err := readWebArchive(ctx, archive, func(entry webPath, input io.Reader) error {
-		return verifyWebPath(ctx, web, entry, input)
+		return verifyWebPath(ctx, web, entry, input, assets)
 	})
 	if err != nil {
 		return err
@@ -168,7 +178,7 @@ func verifyLocalWeb(ctx context.Context, version *os.Root, archiveName string) e
 	return err
 }
 
-func verifyWebPath(ctx context.Context, web *os.Root, entry webPath, input io.Reader) error {
+func verifyWebPath(ctx context.Context, web *os.Root, entry webPath, input io.Reader, assets map[string]webAssetDigest) error {
 	if entry.dir {
 		info, err := web.Lstat(entry.name)
 		if err != nil || !protectedDirectory(info, true) {
@@ -191,6 +201,9 @@ func verifyWebPath(ctx context.Context, web *os.Root, entry webPath, input io.Re
 	}
 	if !bytes.Equal(digest, expected.Sum(nil)) {
 		return errArtifact
+	}
+	if assets != nil {
+		assets[entry.name] = webAssetDigest{size: entry.size, sum: [sha256.Size]byte(digest)}
 	}
 	return nil
 }

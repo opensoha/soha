@@ -46,17 +46,17 @@ const distributionFixtureURL = "https://github.com/example/soha-skill-pack"
 const distributionFixtureSHA = "0123456789abcdef0123456789abcdef01234567"
 const distributionNextSHA = "89abcdef0123456789abcdef0123456789abcdef"
 
-func (s distributionRouteSource) Resolve(_ context.Context, source, ref string) (string, string, string, error) {
+func (s distributionRouteSource) Resolve(_ context.Context, _, source, ref string) (string, string, string, string, error) {
 	if source != distributionFixtureURL {
-		return "", "", "", apperrors.ErrNotFound
+		return "", "", "", "", apperrors.ErrNotFound
 	}
 	if ref == "v0.2.0" {
-		return source, ref, distributionNextSHA, nil
+		return string(domainplugin.SourceKindGitHubRepo), source, ref, distributionNextSHA, nil
 	}
-	return source, ref, distributionFixtureSHA, nil
+	return string(domainplugin.SourceKindGitHubRepo), source, ref, distributionFixtureSHA, nil
 }
 
-func (s distributionRouteSource) FetchManifest(_ context.Context, source, sha string) ([]byte, error) {
+func (s distributionRouteSource) FetchManifest(_ context.Context, _, source, sha string) ([]byte, error) {
 	if source == distributionFixtureURL {
 		switch sha {
 		case distributionFixtureSHA:

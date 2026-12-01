@@ -12,9 +12,9 @@ import (
 	"github.com/opensoha/soha/internal/application/systemintegration"
 	domainplugin "github.com/opensoha/soha/internal/domain/plugin"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
-	"github.com/opensoha/soha/internal/infrastructure/githubplugin"
 	"github.com/opensoha/soha/internal/infrastructure/pluginactivation"
 	"github.com/opensoha/soha/internal/infrastructure/pluginrelease"
+	"github.com/opensoha/soha/internal/infrastructure/pluginrepo"
 	"github.com/opensoha/soha/internal/infrastructure/storagedriverhost"
 )
 
@@ -78,7 +78,16 @@ func startExecutablePlugins(ctx context.Context, cfg cfgpkg.PluginsConfig, core 
 	if err != nil {
 		return nil, err
 	}
-	store := pluginrelease.New(githubplugin.New(cfg.Repository.GitHubToken), settings.PackageRoot)
+	source, err := pluginrepo.NewMultiSource(pluginrepo.Options{
+		GitHubToken:  cfg.Repository.GitHubToken,
+		GiteaToken:   cfg.Repository.GiteaToken,
+		GitLabToken:  cfg.Repository.GitLabToken,
+		AllowedHosts: cfg.Repository.AllowedHosts,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("configure plugin release sources: %w", err)
+	}
+	store := pluginrelease.New(source, settings.PackageRoot)
 	core.pluginService.SetExecutablePlugins(store, executablePluginRuntime{Manager: manager, packageRoot: settings.PackageRoot}, core.systemIntegrationService, settings.TrustedPublisherKeys)
 	return manager, nil
 }

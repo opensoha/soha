@@ -23,6 +23,24 @@
     }
   },
   "$defs": {
+    "slotKind": {
+      "type": "string",
+      "enum": [
+        "storage.driver",
+        "ai.auth-provider",
+        "observe.signal-provider",
+        "identity.credential-broker",
+        "network.proxy-engine"
+      ]
+    },
+    "bundleMode": {
+      "type": "string",
+      "enum": ["dynamic", "packaged"]
+    },
+    "sourceType": {
+      "type": "string",
+      "enum": ["github", "gitea", "gitlab", "https-descriptor"]
+    },
     "plugin": {
       "type": "object",
       "required": ["id", "name", "version", "publisher", "type", "source", "manifest"],
@@ -41,6 +59,13 @@
         "categories": { "type": "array", "items": { "type": "string" } },
         "verified": { "type": "boolean" },
         "publisherInfo": { "$ref": "#/$defs/publisher" },
+        "slots": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/slotKind" }
+        },
+        "bundleMode": { "$ref": "#/$defs/bundleMode" },
+        "sourceType": { "$ref": "#/$defs/sourceType" },
         "compatibility": {
           "type": "object",
           "additionalProperties": { "type": "string" }

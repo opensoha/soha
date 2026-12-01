@@ -18,6 +18,7 @@ func (store *Store) RemovePlugin(ctx context.Context, pluginID string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	defer store.web.Delete(pluginID)
 	root, err := openPackageRoot(store.root, false)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

@@ -8,8 +8,10 @@ import (
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"github.com/opensoha/soha/contracts/plugins/storagedriver"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainsecret "github.com/opensoha/soha/internal/domain/secret"
+	domain "github.com/opensoha/soha/internal/domain/systemintegration"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/stretchr/testify/require"
 )
@@ -110,6 +112,47 @@ func TestPluginStorageBindingIsScopedAndSecretsResolvePerCall(t *testing.T) {
 		require.NoError(t, err)
 		require.NotContains(t, string(raw), "synthetic-")
 	}
+}
+
+func TestSandboxStorageConnectionsScopePluginViewToInstalledDriver(t *testing.T) {
+	ctx := t.Context()
+	repo := newMemoryIntegrationRepository()
+	service := New(repo, appaccess.NewPermissionResolver(integrationRoleReader{
+		"viewer": {appaccess.PermPluginView},
+	}), nil, nil, testKeyring(t))
+	viewer := domainidentity.Principal{UserID: "viewer", Roles: []string{"viewer"}}
+	registry := NewStorageDriverRegistry(nil)
+	require.NoError(t, registry.RegisterPlugin("example.blob", "Blob", []byte(testStorageSchema), &captureDriver{}))
+	service.SetStorageDrivers(registry, &storageSecretStub{allowed: viewer.UserID, next: "synthetic"})
+	item := domain.Integration{
+		ID: "connection", Category: domain.CategoryStorage, ProviderType: "example.blob", Enabled: true,
+		Configuration: []sohaapi.SystemIntegrationConfigurationField{
+			{Key: "container", Value: "abc"}, {Key: "prefix", Value: "scoped"},
+			{Key: "account", Value: "fixture"}, {Key: "sas_token", Value: "soha://secrets/test-secret"},
+		},
+	}
+	repo.items[item.ID] = item
+	connections := service.SandboxStorageConnections(item.ProviderType)
+	public, err := connections.Get(ctx, viewer, item.ID)
+	require.NoError(t, err)
+	require.Equal(t, item.ID, public.ID)
+	driver, binding, err := connections.ResolveStorageDriver(ctx, viewer, item.ID)
+	require.NoError(t, err)
+	require.NotNil(t, driver)
+	require.Equal(t, "scoped/", binding.Prefix)
+	_, _, err = service.ResolveStorageDriver(ctx, viewer, item.ID)
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+
+	_, _, err = service.SandboxStorageConnections("other").ResolveStorageDriver(ctx, viewer, item.ID)
+	require.ErrorIs(t, err, apperrors.ErrNotFound)
+	other := viewer
+	other.UserID = "not-granted-secret"
+	_, _, err = connections.ResolveStorageDriver(ctx, other, item.ID)
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+	item.Enabled = false
+	repo.items[item.ID] = item
+	_, _, err = connections.ResolveStorageDriver(ctx, viewer, item.ID)
+	require.ErrorIs(t, err, apperrors.ErrServiceUnavailable)
 }
 
 func TestStorageDriverRegistryRejectsUnknownConfiguration(t *testing.T) {

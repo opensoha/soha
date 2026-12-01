@@ -23,6 +23,26 @@ describe('pluginQueries', () => {
     expect(marketplace).toHaveBeenCalledWith({ query: 'agent' })
   })
 
+  it('passes slot and bundleMode filters through the same normalized query', async () => {
+    const marketplace = vi.spyOn(pluginApi, 'marketplaceWithMeta').mockResolvedValue([] as never)
+    const options = pluginQueries.marketplace({
+      slot: 'identity.credential-broker',
+      bundleMode: 'packaged',
+    })
+
+    expect(options.queryKey).toEqual(
+      pluginKeys.marketplaceList({
+        slot: 'identity.credential-broker',
+        bundleMode: 'packaged',
+      }),
+    )
+    await executeQuery(options)
+    expect(marketplace).toHaveBeenCalledWith({
+      slot: 'identity.credential-broker',
+      bundleMode: 'packaged',
+    })
+  })
+
   it('disables identifier queries until their target exists', () => {
     expect(pluginQueries.marketplaceDetail(' ').enabled).toBe(false)
     expect(pluginQueries.installedDetail('').enabled).toBe(false)
