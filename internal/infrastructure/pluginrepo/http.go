@@ -240,7 +240,7 @@ func allowedAddress(address netip.Addr, allowPrivate bool) bool {
 		return false
 	}
 	if address.Is6() && !globalIPv6.Contains(address) {
-		if !(allowPrivate && address.IsPrivate()) {
+		if !allowPrivate || !address.IsPrivate() {
 			return false
 		}
 	}
@@ -421,10 +421,6 @@ func validPort(port string) bool {
 		}
 	}
 	return value > 0
-}
-
-func hostHeader(parsed *url.URL) string {
-	return strings.ToLower(parsed.Host)
 }
 
 func invalidURL() error {

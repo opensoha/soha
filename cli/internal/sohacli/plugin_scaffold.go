@@ -191,10 +191,10 @@ func runPluginInit(_ context.Context, args []string, rt Runtime) error {
 			return err
 		}
 		path := filepath.Join(target, filepath.FromSlash(relative))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			return err
 		}
 		written = append(written, relative)
@@ -294,7 +294,7 @@ func preparePluginScaffoldDirectory(target string, force bool) error {
 	if !os.IsNotExist(err) {
 		return err
 	}
-	return os.MkdirAll(target, 0o755)
+	return os.MkdirAll(target, 0o750)
 }
 
 func validatePluginScaffoldRelativePath(relative string) error {

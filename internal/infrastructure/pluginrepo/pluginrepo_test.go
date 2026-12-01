@@ -168,14 +168,14 @@ func TestGitLabResolveReleaseAssetsAndManifest(t *testing.T) {
 	asset := []byte("gitlab-asset")
 	transport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		path := request.URL.Path
-		switch {
-		case path == "/api/v4/projects/acme/sub/demo/releases":
+		switch path {
+		case "/api/v4/projects/acme/sub/demo/releases":
 			return response(http.StatusOK, mustJSON(t, []map[string]any{{
 				"tag_name": "v1.2.0", "upcoming_release": false, "released_at": "2026-01-02T03:04:05Z",
 			}})), nil
-		case path == "/api/v4/projects/acme/sub/demo/repository/commits/v1.2.0":
+		case "/api/v4/projects/acme/sub/demo/repository/commits/v1.2.0":
 			return response(http.StatusOK, mustJSON(t, map[string]any{"id": commit})), nil
-		case path == "/api/v4/projects/acme/sub/demo/releases/v1.2.0":
+		case "/api/v4/projects/acme/sub/demo/releases/v1.2.0":
 			return response(http.StatusOK, mustJSON(t, map[string]any{
 				"tag_name": "v1.2.0",
 				"assets": map[string]any{"links": []map[string]any{{
@@ -184,12 +184,12 @@ func TestGitLabResolveReleaseAssetsAndManifest(t *testing.T) {
 					"direct_asset_url": "https://gitlab.corp/acme/sub/demo/-/releases/v1.2.0/downloads/plugin-linux-amd64",
 				}}},
 			})), nil
-		case path == "/api/v4/projects/acme/sub/demo/repository/files/plugin.manifest.json/raw":
+		case "/api/v4/projects/acme/sub/demo/repository/files/plugin.manifest.json/raw":
 			if request.URL.Query().Get("ref") != commit {
 				return response(http.StatusBadRequest, ""), nil
 			}
 			return response(http.StatusOK, string(manifest)), nil
-		case path == "/acme/sub/demo/-/releases/v1.2.0/downloads/plugin-linux-amd64":
+		case "/acme/sub/demo/-/releases/v1.2.0/downloads/plugin-linux-amd64":
 			return response(http.StatusOK, string(asset)), nil
 		default:
 			return response(http.StatusNotFound, ""), nil

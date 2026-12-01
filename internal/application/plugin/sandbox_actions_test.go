@@ -130,7 +130,9 @@ func TestPluginSandboxAssetRequiresEnabledVerifiedWebRelease(t *testing.T) {
 	require.EqualValues(t, 4, size)
 
 	item.Status = statusDisabled
-	service.repo.(*memoryPluginRepo).items[item.ID] = item
+	repo, ok := service.repo.(*memoryPluginRepo)
+	require.True(t, ok)
+	repo.items[item.ID] = item
 	_, _, _, err = service.OpenSandboxAsset(t.Context(), actor, item.ID, "index.html")
 	require.ErrorIs(t, err, apperrors.ErrNotFound)
 }
@@ -376,7 +378,9 @@ func TestPluginSandboxReadOnlyActionPermissions(t *testing.T) {
 	require.Len(t, driver.requests, 1)
 
 	item.Manifest.Permissions = &domainplugin.PluginPermissionRequest{Required: []string{appaccess.PermPluginConfigure}}
-	service.repo.(*memoryPluginRepo).items[item.ID] = item
+	repo, ok := service.repo.(*memoryPluginRepo)
+	require.True(t, ok)
+	repo.items[item.ID] = item
 	for _, action := range []string{"plugin.ping", "storage.diagnostics", "storage.listPrefix", "storage.testConnection", "storage.probe"} {
 		_, err := service.InvokeAction(t.Context(), viewer, item.ID, sohaapi.PluginActionInvokeRequest{ActionID: action, Version: item.Version})
 		require.ErrorIs(t, err, apperrors.ErrAccessDenied, action)

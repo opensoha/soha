@@ -278,7 +278,9 @@ func TestPluginPack04ASignVerifyRoundtripAndTamper(t *testing.T) {
 	if signed["rawManifestSha256"] != hex.EncodeToString(expectedDigest[:]) {
 		t.Fatalf("rawManifestSha256 = %v", signed["rawManifestSha256"])
 	}
-	if !strings.HasPrefix(signed["attestationDigest"].(string), "sha256:") || !strings.HasPrefix(signed["publisherKeyFingerprint"].(string), "sha256:") {
+	attestationDigest, digestOK := signed["attestationDigest"].(string)
+	publisherFingerprint, fingerprintOK := signed["publisherKeyFingerprint"].(string)
+	if !digestOK || !fingerprintOK || !strings.HasPrefix(attestationDigest, "sha256:") || !strings.HasPrefix(publisherFingerprint, "sha256:") {
 		t.Fatalf("unexpected sign metadata: %#v", signed)
 	}
 	if strings.Contains(out.String(), "BEGIN PRIVATE KEY") {
@@ -294,7 +296,8 @@ func TestPluginPack04ASignVerifyRoundtripAndTamper(t *testing.T) {
 	if err := json.Unmarshal(attestationRaw, &attestation); err != nil {
 		t.Fatal(err)
 	}
-	if attestation["components"] == nil || len(attestation["components"].(map[string]any)) != 0 {
+	components, componentsOK := attestation["components"].(map[string]any)
+	if !componentsOK || len(components) != 0 {
 		t.Fatalf("manifest-only attestation components = %#v", attestation["components"])
 	}
 

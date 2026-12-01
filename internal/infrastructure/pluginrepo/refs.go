@@ -1,13 +1,17 @@
 package pluginrepo
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/Masterminds/semver/v3"
 
+	domainplugin "github.com/opensoha/soha/internal/domain/plugin"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
@@ -84,4 +88,59 @@ func validPage(page int) error {
 
 func pageHasMore(count, page int) bool {
 	return count >= refPageSize && page < maxRefPage
+}
+
+type repositoryBranch struct {
+	Name string `json:"name"`
+}
+
+func listRepositoryBranches(ctx context.Context, client *http.Client, page int, location, provider string) (domainplugin.PluginRepositoryRefList, error) {
+	var branches []repositoryBranch
+	if err := getJSON(ctx, client, location, maxMetadataBytes, &branches); err != nil {
+		return domainplugin.PluginRepositoryRefList{}, fmt.Errorf("list %s branches: %w", provider, err)
+	}
+	refs := make([]domainplugin.PluginRepositoryRef, 0, len(branches))
+	for _, branch := range branches {
+		if !validRef(branch.Name) {
+			return domainplugin.PluginRepositoryRefList{}, fmt.Errorf("%w: invalid %s branch response", apperrors.ErrServiceUnavailable, provider)
+		}
+		refs = append(refs, domainplugin.PluginRepositoryRef{Name: branch.Name})
+	}
+	return domainplugin.PluginRepositoryRefList{Refs: refs, HasMore: pageHasMore(len(branches), page)}, nil
+}
+
+func matchPinnedReleases[T any](
+	ctx context.Context,
+	pinned domainplugin.PluginRepositoryPreviewSource,
+	version, provider string,
+	releaseByTag func(context.Context, string) (*T, error),
+	resolveCommit func(context.Context, string) (string, error),
+	releaseHandle func(*T) (Release, error),
+) ([]Release, error) {
+	if !commitPattern.MatchString(pinned.CommitSha) || !validRef(pinned.PinnedRef) {
+		return nil, fmt.Errorf("%w: invalid pinned %s release identity", apperrors.ErrInvalidArgument, provider)
+	}
+	matches := []Release{}
+	for _, tag := range candidateTags(pinned.PinnedRef, version) {
+		release, err := releaseByTag(ctx, tag)
+		if errors.Is(err, apperrors.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read matching %s release: %w", provider, err)
+		}
+		commit, err := resolveCommit(ctx, tag)
+		if err != nil {
+			return nil, fmt.Errorf("resolve matching %s release tag: %w", provider, err)
+		}
+		if commit != pinned.CommitSha {
+			continue
+		}
+		handle, err := releaseHandle(release)
+		if err != nil {
+			return nil, err
+		}
+		matches = append(matches, handle)
+	}
+	return matches, nil
 }

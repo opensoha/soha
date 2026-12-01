@@ -108,7 +108,10 @@ func (store *Store) verifiedWebAssets(ctx context.Context, version *os.Root, man
 	if !ok {
 		value, _ = store.web.LoadOrStore(manifest.ID, &verifiedWebRelease{})
 	}
-	cached := value.(*verifiedWebRelease)
+	cached, ok := value.(*verifiedWebRelease)
+	if !ok {
+		return nil, errors.New("invalid verified web release cache entry")
+	}
 	cached.mu.Lock()
 	defer cached.mu.Unlock()
 	if err := ctx.Err(); err != nil {

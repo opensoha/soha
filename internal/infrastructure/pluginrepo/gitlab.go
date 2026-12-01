@@ -2,7 +2,6 @@ package pluginrepo
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -256,20 +255,7 @@ func (source *gitlabSource) listBranches(ctx context.Context, repositoryURL stri
 		return domainplugin.PluginRepositoryRefList{}, err
 	}
 	location := fmt.Sprintf("%s/repository/branches?per_page=%d&page=%d", repository.apiBase(), refPageSize, page)
-	var branches []struct {
-		Name string `json:"name"`
-	}
-	if err := getJSON(ctx, source.client(repository.host), location, maxMetadataBytes, &branches); err != nil {
-		return domainplugin.PluginRepositoryRefList{}, fmt.Errorf("list gitlab branches: %w", err)
-	}
-	refs := make([]domainplugin.PluginRepositoryRef, 0, len(branches))
-	for _, branch := range branches {
-		if !validRef(branch.Name) {
-			return domainplugin.PluginRepositoryRefList{}, fmt.Errorf("%w: invalid gitlab branch response", apperrors.ErrServiceUnavailable)
-		}
-		refs = append(refs, domainplugin.PluginRepositoryRef{Name: branch.Name})
-	}
-	return domainplugin.PluginRepositoryRefList{Refs: refs, HasMore: pageHasMore(len(branches), page)}, nil
+	return listRepositoryBranches(ctx, source.client(repository.host), page, location, "gitlab")
 }
 
 func (source *gitlabSource) fetchManifest(ctx context.Context, canonicalSource, commitSHA string) ([]byte, error) {
@@ -290,33 +276,18 @@ func (source *gitlabSource) matchingReleases(ctx context.Context, pinned domainp
 	if err != nil || repository.canonical != pinned.CanonicalSource {
 		return nil, invalidGitLabURL()
 	}
-	if !commitPattern.MatchString(pinned.CommitSha) || !validRef(pinned.PinnedRef) {
-		return nil, fmt.Errorf("%w: invalid pinned gitlab release identity", apperrors.ErrInvalidArgument)
-	}
 	client := source.client(repository.host)
-	matches := []Release{}
-	for _, tag := range candidateTags(pinned.PinnedRef, version) {
-		release, err := source.releaseByTag(ctx, client, repository, tag)
-		if errors.Is(err, apperrors.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("read matching gitlab release: %w", err)
-		}
-		commit, err := source.commit(ctx, client, repository, tag)
-		if err != nil {
-			return nil, fmt.Errorf("resolve matching gitlab release tag: %w", err)
-		}
-		if commit != pinned.CommitSha {
-			continue
-		}
-		handle, err := source.releaseHandle(repository, *release)
-		if err != nil {
-			return nil, err
-		}
-		matches = append(matches, handle)
-	}
-	return matches, nil
+	return matchPinnedReleases(ctx, pinned, version, "gitlab",
+		func(ctx context.Context, tag string) (*gitlabRelease, error) {
+			return source.releaseByTag(ctx, client, repository, tag)
+		},
+		func(ctx context.Context, tag string) (string, error) {
+			return source.commit(ctx, client, repository, tag)
+		},
+		func(release *gitlabRelease) (Release, error) {
+			return source.releaseHandle(repository, *release)
+		},
+	)
 }
 
 func (source *gitlabSource) releaseHandle(repository gitlabRepository, release gitlabRelease) (Release, error) {

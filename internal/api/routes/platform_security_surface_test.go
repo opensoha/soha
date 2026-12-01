@@ -1177,15 +1177,51 @@ func admissionRuntimeMutationSurface(method, path string) (nonPlatformMutationSe
 	return proxyMutationSecuritySurface(method, path)
 }
 
+type pluginSandboxSurfaceEntry struct {
+	platformRouteSurfaceEntry
+	Permission        string              `json:"permission"`
+	ActionPermissions map[string][]string `json:"actionPermissions"`
+	SessionToken      bool                `json:"sessionToken"`
+}
+
+type pluginSandboxSurfaceSnapshot struct {
+	PluginSandboxRoutes []pluginSandboxSurfaceEntry `json:"pluginSandboxRoutes"`
+}
+
+type pluginSandboxOperation struct {
+	ID          string          `json:"operationId"`
+	Description string          `json:"description"`
+	Security    json.RawMessage `json:"security"`
+	Permissions struct {
+		Mode string   `json:"mode"`
+		Keys []string `json:"keys"`
+	} `json:"x-soha-permissions"`
+}
+
+type pluginSandboxSpec struct {
+	Paths map[string]struct {
+		Get  pluginSandboxOperation `json:"get"`
+		Post pluginSandboxOperation `json:"post"`
+	} `json:"paths"`
+}
+
 func TestPluginSandboxSecuritySurface(t *testing.T) {
-	var snapshot struct {
-		PluginSandboxRoutes []struct {
-			platformRouteSurfaceEntry
-			Permission        string              `json:"permission"`
-			ActionPermissions map[string][]string `json:"actionPermissions"`
-			SessionToken      bool                `json:"sessionToken"`
-		} `json:"pluginSandboxRoutes"`
+	snapshot := loadPluginSandboxSurfaceSnapshot(t)
+	spec := loadPluginSandboxSpec(t)
+	if len(snapshot.PluginSandboxRoutes) != 4 {
+		t.Fatal("expected the four reviewed plugin sandbox routes")
 	}
+	router := newPluginSandboxSecurityRouter()
+	for _, entry := range snapshot.PluginSandboxRoutes {
+		t.Run(entry.Method+" "+entry.Path, func(t *testing.T) {
+			assertPluginSandboxRoute(t, router, spec, entry)
+		})
+	}
+}
+
+func loadPluginSandboxSurfaceSnapshot(t *testing.T) pluginSandboxSurfaceSnapshot {
+	t.Helper()
+	var snapshot pluginSandboxSurfaceSnapshot
 	payload, err := os.ReadFile(platformRouteSurfacePath)
 	if err != nil {
 		t.Fatal(err)
@@ -1193,90 +1229,122 @@ func TestPluginSandboxSecuritySurface(t *testing.T) {
 	if err := json.Unmarshal(payload, &snapshot); err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.PluginSandboxRoutes) != 4 {
-		t.Fatal("expected the four reviewed plugin sandbox routes")
-	}
+	return snapshot
+}
 
-	type operation struct {
-		ID          string          `json:"operationId"`
-		Description string          `json:"description"`
-		Security    json.RawMessage `json:"security"`
-		Permissions struct {
-			Mode string   `json:"mode"`
-			Keys []string `json:"keys"`
-		} `json:"x-soha-permissions"`
-	}
-	var spec struct {
-		Paths map[string]struct {
-			Get  operation `json:"get"`
-			Post operation `json:"post"`
-		} `json:"paths"`
-	}
+func loadPluginSandboxSpec(t *testing.T) pluginSandboxSpec {
+	t.Helper()
+	var spec pluginSandboxSpec
 	if err := json.Unmarshal(contractsopenapi.JSON(), &spec); err != nil {
 		t.Fatal(err)
 	}
+	return spec
+}
 
+func newPluginSandboxSecurityRouter() *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	deps := routeTestDependencies()
 	registerPublicRoutes(router.Group("/api/v1"), allRoutesEnabledConfig(), deps)
 	registerPluginRoutes(router.Group("/api/v1", apiMiddleware.RequireAuth()), deps)
-	for _, entry := range snapshot.PluginSandboxRoutes {
-		t.Run(entry.Method+" "+entry.Path, func(t *testing.T) {
-			var registered bool
-			for _, route := range router.Routes() {
-				registered = registered || route.Method == entry.Method && route.Path == entry.Path
-			}
-			if !registered {
-				t.Fatal("reviewed sandbox route is missing")
-			}
-			path := strings.NewReplacer(":pluginID", "{pluginID}", ":sessionToken", "{sessionToken}", "*assetPath", "{assetPath}").Replace(strings.TrimPrefix(entry.Path, "/api/v1"))
-			op := spec.Paths[path].Get
-			if entry.Method == http.MethodPost {
-				op = spec.Paths[path].Post
-			}
-			if entry.Classification != "public" || op.ID == "" {
-				t.Fatal("reviewed route missing from the public OpenAPI contract")
-			}
-			concrete := strings.NewReplacer(":pluginID", "example.sandbox", ":sessionToken", "invalid-session-token", "*assetPath", "sdk/index.js").Replace(entry.Path)
-			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, httptest.NewRequest(entry.Method, concrete, nil))
-			if entry.SessionToken {
-				if op.ID != "getPluginSandboxSessionAsset" || string(op.Security) != "[]" || len(op.Permissions.Keys) != 0 {
-					t.Fatalf("unexpected session asset security: %#v", op)
-				}
-				// The request reaches the handler without a principal and its service is unavailable in this fixture.
-				if recorder.Code != http.StatusServiceUnavailable {
-					t.Fatalf("session asset response = %d, want 503", recorder.Code)
-				}
-				return
-			}
-			perms := op.Permissions
-			if len(op.Security) != 0 || perms.Mode != "all" || len(perms.Keys) != 1 || perms.Keys[0] != entry.Permission {
-				t.Fatalf("reviewed permission %s does not match OpenAPI: %#v", entry.Permission, op)
-			}
-			if recorder.Code != http.StatusUnauthorized {
-				t.Fatalf("unauthenticated response = %d, want 401", recorder.Code)
-			}
-			if isReadOnlyPOST(entry.Method, entry.Path) && op.ID != "createInstalledPluginSandboxSession" {
-				t.Fatalf("unexpected session mint operation: %s", op.ID)
-			}
-			if entry.Method == http.MethodPost && !isReadOnlyPOST(entry.Method, entry.Path) {
-				mutation, ok := nonPlatformMutationSecuritySurface(entry.Method, entry.Path)
-				if !ok || mutation.PermissionKey != entry.Permission || mutation.Action != "invoke" || !mutation.DynamicPermission || !mutation.AuditRequired {
-					t.Fatalf("unexpected mutation security entry: %#v", mutation)
-				}
-				if len(entry.ActionPermissions[appaccess.PermPluginView]) != 3 || len(entry.ActionPermissions[appaccess.PermPluginManage]) != 2 {
-					t.Fatalf("unexpected sandbox action permissions: %#v", entry.ActionPermissions)
-				}
-				for permission, actions := range entry.ActionPermissions {
-					clause := "(" + strings.Join(actions, ", ") + ") require " + permission
-					if !strings.Contains(strings.Join(strings.Fields(op.Description), " "), clause) {
-						t.Fatalf("action authorization missing from OpenAPI description: %s", clause)
-					}
-				}
-			}
-		})
+	return router
+}
+
+func assertPluginSandboxRoute(t *testing.T, router *gin.Engine, spec pluginSandboxSpec, entry pluginSandboxSurfaceEntry) {
+	t.Helper()
+	if !pluginSandboxRouteRegistered(router, entry) {
+		t.Fatal("reviewed sandbox route is missing")
+	}
+	op := pluginSandboxOperationFor(spec, entry)
+	if entry.Classification != "public" || op.ID == "" {
+		t.Fatal("reviewed route missing from the public OpenAPI contract")
+	}
+	recorder := servePluginSandboxRequest(router, entry)
+	if entry.SessionToken {
+		assertPluginSandboxSessionAsset(t, op, recorder)
+		return
+	}
+	assertPluginSandboxPermissionSurface(t, entry, op, recorder)
+	if entry.Method == http.MethodPost && !isReadOnlyPOST(entry.Method, entry.Path) {
+		assertPluginSandboxMutationSurface(t, entry, op)
+	}
+}
+
+func pluginSandboxRouteRegistered(router *gin.Engine, entry pluginSandboxSurfaceEntry) bool {
+	for _, route := range router.Routes() {
+		if route.Method == entry.Method && route.Path == entry.Path {
+			return true
+		}
+	}
+	return false
+}
+
+func pluginSandboxContractPath(entry pluginSandboxSurfaceEntry) string {
+	return strings.NewReplacer(
+		":pluginID", "{pluginID}",
+		":sessionToken", "{sessionToken}",
+		"*assetPath", "{assetPath}",
+	).Replace(strings.TrimPrefix(entry.Path, "/api/v1"))
+}
+
+func pluginSandboxOperationFor(spec pluginSandboxSpec, entry pluginSandboxSurfaceEntry) pluginSandboxOperation {
+	path := pluginSandboxContractPath(entry)
+	if entry.Method == http.MethodPost {
+		return spec.Paths[path].Post
+	}
+	return spec.Paths[path].Get
+}
+
+func servePluginSandboxRequest(router *gin.Engine, entry pluginSandboxSurfaceEntry) *httptest.ResponseRecorder {
+	concrete := strings.NewReplacer(
+		":pluginID", "example.sandbox",
+		":sessionToken", "invalid-session-token",
+		"*assetPath", "sdk/index.js",
+	).Replace(entry.Path)
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(entry.Method, concrete, nil))
+	return recorder
+}
+
+func assertPluginSandboxSessionAsset(t *testing.T, op pluginSandboxOperation, recorder *httptest.ResponseRecorder) {
+	t.Helper()
+	if op.ID != "getPluginSandboxSessionAsset" || string(op.Security) != "[]" || len(op.Permissions.Keys) != 0 {
+		t.Fatalf("unexpected session asset security: %#v", op)
+	}
+	// The request reaches the handler without a principal and its service is unavailable in this fixture.
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("session asset response = %d, want 503", recorder.Code)
+	}
+}
+
+func assertPluginSandboxPermissionSurface(t *testing.T, entry pluginSandboxSurfaceEntry, op pluginSandboxOperation, recorder *httptest.ResponseRecorder) {
+	t.Helper()
+	perms := op.Permissions
+	if len(op.Security) != 0 || perms.Mode != "all" || len(perms.Keys) != 1 || perms.Keys[0] != entry.Permission {
+		t.Fatalf("reviewed permission %s does not match OpenAPI: %#v", entry.Permission, op)
+	}
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated response = %d, want 401", recorder.Code)
+	}
+	if isReadOnlyPOST(entry.Method, entry.Path) && op.ID != "createInstalledPluginSandboxSession" {
+		t.Fatalf("unexpected session mint operation: %s", op.ID)
+	}
+}
+
+func assertPluginSandboxMutationSurface(t *testing.T, entry pluginSandboxSurfaceEntry, op pluginSandboxOperation) {
+	t.Helper()
+	mutation, ok := nonPlatformMutationSecuritySurface(entry.Method, entry.Path)
+	if !ok || mutation.PermissionKey != entry.Permission || mutation.Action != "invoke" || !mutation.DynamicPermission || !mutation.AuditRequired {
+		t.Fatalf("unexpected mutation security entry: %#v", mutation)
+	}
+	if len(entry.ActionPermissions[appaccess.PermPluginView]) != 3 || len(entry.ActionPermissions[appaccess.PermPluginManage]) != 2 {
+		t.Fatalf("unexpected sandbox action permissions: %#v", entry.ActionPermissions)
+	}
+	for permission, actions := range entry.ActionPermissions {
+		clause := "(" + strings.Join(actions, ", ") + ") require " + permission
+		if !strings.Contains(strings.Join(strings.Fields(op.Description), " "), clause) {
+			t.Fatalf("action authorization missing from OpenAPI description: %s", clause)
+		}
 	}
 }
 

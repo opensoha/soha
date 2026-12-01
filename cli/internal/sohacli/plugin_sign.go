@@ -103,9 +103,6 @@ const (
 )
 
 func pluginJSONStringValue(value string) pluginJSON { return pluginJSON{kind: jsonString, str: value} }
-func pluginJSONIntValue(value int64) pluginJSON {
-	return pluginJSON{kind: jsonNumber, number: strconv.FormatInt(value, 10)}
-}
 func pluginJSONArrayValue(items ...pluginJSON) pluginJSON {
 	return pluginJSON{kind: jsonArray, array: items}
 }
@@ -877,7 +874,7 @@ func generatePluginSigningKey(rt Runtime, outDir string, jsonOutput bool) error 
 	if err := os.MkdirAll(outDir, 0o700); err != nil {
 		return err
 	}
-	if err := os.Chmod(outDir, 0o700); err != nil {
+	if err := requirePrivateConfigDirectory(outDir, true); err != nil {
 		return err
 	}
 	public, private, err := ed25519.GenerateKey(rand.Reader)
@@ -890,19 +887,8 @@ func generatePluginSigningKey(rt Runtime, outDir string, jsonOutput bool) error 
 	}
 	privatePEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
 	privatePath := filepath.Join(outDir, pluginSigningPrivateKeyFile)
-	file, err := os.OpenFile(privatePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return fmt.Errorf("create private key: %w", err)
-	}
-	if _, err := file.Write(privatePEM); err != nil {
-		_ = file.Close()
+	if err := writePluginFileExclusive(privatePath, privatePEM, 0o600); err != nil {
 		return fmt.Errorf("write private key: %w", err)
-	}
-	if err := file.Close(); err != nil {
-		return fmt.Errorf("write private key: %w", err)
-	}
-	if err := os.Chmod(privatePath, 0o600); err != nil {
-		return err
 	}
 	publicDER, err := x509.MarshalPKIXPublicKey(public)
 	if err != nil {
@@ -936,7 +922,7 @@ func generatePluginSigningKey(rt Runtime, outDir string, jsonOutput bool) error 
 }
 
 func writePluginFileExclusive(path string, data []byte, mode os.FileMode) error {
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	file, err := openPluginScopedFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}
@@ -945,6 +931,23 @@ func writePluginFileExclusive(path string, data []byte, mode os.FileMode) error 
 		return err
 	}
 	return file.Close()
+}
+
+func openPluginScopedFile(path string, flag int, mode os.FileMode) (*os.File, error) {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	file, err := root.OpenFile(filepath.Base(path), flag, mode)
+	closeErr := root.Close()
+	if err != nil {
+		return nil, err
+	}
+	if closeErr != nil {
+		_ = file.Close()
+		return nil, closeErr
+	}
+	return file, nil
 }
 
 func pluginPublicKeyFingerprint(public ed25519.PublicKey) string {
@@ -1022,7 +1025,7 @@ func runPluginSign(_ context.Context, args []string, rt Runtime) error {
 	if strings.TrimSpace(*outDir) == "" {
 		*outDir = filepath.Dir(*manifestPath)
 	}
-	if err := os.MkdirAll(*outDir, 0o755); err != nil {
+	if err := os.MkdirAll(*outDir, 0o750); err != nil {
 		return err
 	}
 	attestationPath := filepath.Join(*outDir, pluginAttestationFile)
@@ -1033,7 +1036,10 @@ func runPluginSign(_ context.Context, args []string, rt Runtime) error {
 	if err := writePluginFileAtomic(signaturePath, signature, 0o644); err != nil {
 		return err
 	}
-	public := signer.Public().(ed25519.PublicKey)
+	public, ok := signer.Public().(ed25519.PublicKey)
+	if !ok {
+		return fmt.Errorf("signing key did not yield an Ed25519 public key")
+	}
 	result := map[string]any{
 		"pluginId":                info.id,
 		"version":                 info.version,
@@ -1063,7 +1069,7 @@ func sha256Bytes(data []byte) []byte {
 
 func writePluginFileAtomic(path string, data []byte, mode os.FileMode) error {
 	directory := filepath.Dir(path)
-	if err := os.MkdirAll(directory, 0o755); err != nil {
+	if err := os.MkdirAll(directory, 0o750); err != nil {
 		return err
 	}
 	file, err := os.CreateTemp(directory, ".soha-plugin-*")
@@ -1087,15 +1093,20 @@ func writePluginFileAtomic(path string, data []byte, mode os.FileMode) error {
 }
 
 func loadPluginPrivateKey(path string) (ed25519.PrivateKey, error) {
-	info, err := os.Lstat(path)
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, fmt.Errorf("read private key: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+	name := filepath.Base(path)
+	info, err := root.Lstat(name)
 	if err != nil {
 		return nil, fmt.Errorf("read private key: %w", err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("private key must be a regular file")
 	}
-	// #nosec G304 -- the key path is explicitly supplied by the operator.
-	raw, err := os.ReadFile(path)
+	raw, err := root.ReadFile(name)
 	if err != nil {
 		return nil, fmt.Errorf("read private key: %w", err)
 	}
