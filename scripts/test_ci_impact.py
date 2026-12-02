@@ -294,19 +294,22 @@ class WorkflowWiringTests(unittest.TestCase):
     def workflow(self, component):
         return (self.directory / f"{component}-ci.yml").read_text()
 
-    def test_root_routes_and_summarizes_exactly_the_same_eight_jobs(self):
-        workflow = (self.directory / "ci.yml").read_text().split("\njobs:\n", 1)[1]
+    def job_blocks(self, workflow):
+        workflow = workflow.split("\njobs:\n", 1)[1]
         matches = list(re.finditer(r"^  ([a-z][a-z-]*):\n", workflow, re.M))
-        blocks = {item[1]: workflow[item.end():matches[i + 1].start() if i + 1 < len(matches) else len(workflow)]
-                  for i, item in enumerate(matches)}
+        return {item[1]: workflow[item.end():matches[i + 1].start() if i + 1 < len(matches) else len(workflow)]
+                for i, item in enumerate(matches)}
+
+    def test_root_routes_and_summarizes_exactly_the_same_eight_jobs(self):
+        blocks = self.job_blocks((self.directory / "ci.yml").read_text())
         self.assertEqual(set(blocks), {"route", "summary", *impact.JOBS})
         outputs = blocks["route"].split("    outputs:\n", 1)[1].split("    steps:", 1)[0]
         self.assertEqual(re.findall(r"^      ([a-z]+):", outputs, re.M), list(impact.JOBS))
         for job in impact.JOBS:
+            self.assertIn("needs: route", blocks[job])
             self.assertIn(f"needs.route.outputs.{job} == 'true'", blocks[job])
-            if job != "core":
-                filename = "deletion-integration" if job == "deletion" else f"{job}-ci"
-                self.assertIn(f"uses: ./.github/workflows/{filename}.yml", blocks[job])
+            filename = "deletion-integration" if job == "deletion" else f"{job}-ci"
+            self.assertIn(f"uses: ./.github/workflows/{filename}.yml", blocks[job])
         summary = blocks["summary"]
         self.assertIn("if: always()", summary)
         names = re.search(r"needs: \[([^\]]+)\]", summary)[1]
@@ -319,12 +322,84 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("run: python3 scripts/check_dev_guidance.py", route)
         self.assertNotIn("continue-on-error", route)
         self.assertLess(route.index("run: python3 scripts/check_dev_guidance.py"), route.index("id: impact"))
-        for command in ("go test ./...", "go test -race ./...", "go vet ./...", "make complexity-check",
-                        "govulncheck@v1.8.0", "run-proxy-native-tests.py --sdk-mode source", "Docker build"):
-            self.assertIn(command, blocks["core"])
+
+    def test_core_runs_three_independent_jobs_with_the_original_gates(self):
+        workflow = self.workflow("core")
+        jobs = self.job_blocks(workflow)
+        self.assertEqual(set(jobs), {"verify", "race", "images"})
+        self.assertIn("\nenv:\n  GOWORK: ${{ github.workspace }}/go.work\n", workflow)
+        self.assertIn("&setup-go\n        uses: actions/setup-go@v6", jobs["verify"])
+        self.assertIn("- *setup-go", jobs["race"])
+        for path in ("go.sum", "contracts/go.sum", "cli/go.sum", "agent/go.sum"):
+            self.assertIn(f"            {path}\n", jobs["verify"])
+        gates = {
+            "verify": ("Record same-commit source combination", "check-module-boundaries.go",
+                       "source-workspace.py check-go", "source-workspace.py tidy", "go mod verify",
+                       "Embedded artifact ownership counterexamples", "npm ci", "npm run build:web",
+                       "go test ./...", "go vet ./...", "make complexity-check", "govulncheck@v1.8.0",
+                       "prepare-pr-lint-patch.sh", "check-pr-go-format.sh", "golangci-lint-action@v9",
+                       "go build -tags embedassets", "go build -o /tmp/network-control", "go build -o /tmp/ingest"),
+            "race": ("go test -race ./...", "run-proxy-native-tests.py --sdk-mode source",
+                     "name: Save native proxy evidence\n        if: always()", "proxy-native-source*"),
+            "images": ("generate-eap-test-pki_test.sh", "eapol-test_test.sh", "--profile network-test config --quiet",
+                       "--profile dsh --profile hindsight config --quiet", "Docker build",
+                       "Verify container storage permissions", "docker run --rm --entrypoint sh"),
+        }
+        for name, block in jobs.items():
+            with self.subTest(job=name):
+                self.assertNotRegex(block, r"(?m)^    (needs|if|continue-on-error):")
+                self.assertIn("persist-credentials: false", block)
+                for gate in gates[name]:
+                    self.assertIn(gate, block)
+                    for other, unrelated_block in jobs.items():
+                        if other != name:
+                            self.assertNotIn(gate, unrelated_block)
+        self.assertEqual(jobs["images"].count("docker build "), 7)
+
+    def test_web_runs_coverage_independently_and_shards_one_verified_build(self):
+        jobs = self.job_blocks(self.workflow("web"))
+        self.assertEqual(set(jobs), {"verify", "coverage", "browser"})
+        verify, coverage, browser = (jobs[name] for name in ("verify", "coverage", "browser"))
+        for block in jobs.values():
+            self.assertNotRegex(block, r"(?m)^    (if|continue-on-error):")
+            self.assertIn("persist-credentials: false", block)
+        for block in (verify, coverage):
+            self.assertNotRegex(block, r"(?m)^    needs:")
+        for gate in ("check:release-workflow", "check:quality-workflows", "check:auth-artifacts",
+                     "check-dependency-compat.mjs", "check-selector-compat.mjs", "typecheck:e2e", "check:routes",
+                     "ci-impact.py web-base", "check:frontend-boundaries", "check-table-boundaries.mjs",
+                     "npm run lint", "npm run format:check", "npm run typecheck\n", "npm run check:bundle-budget"):
+            self.assertIn(gate, verify)
+        self.assertLess(verify.index("playwright install"), verify.index("check:auth-artifacts"))
+        self.assertIn("path: web/dist/.vite/manifest.json\n          include-hidden-files: true", verify)
+        upload = verify.split("id: upload-dist", 1)[1]
+        self.assertIn("dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}", verify)
+        self.assertIn("name: soha-web-dist-${{ github.run_attempt }}", upload)
+        self.assertIn("path: web/dist\n          include-hidden-files: true\n          if-no-files-found: error", upload)
+        self.assertLess(verify.index("npm run build"), verify.index("id: upload-dist"))
+        self.assertIn("- *generate-sdk", coverage)
+        self.assertIn("run: npm run test:coverage", coverage)
+        self.assertIn("    needs: verify\n", browser)
+        self.assertIn("fail-fast: false\n      matrix:\n        shard: [1, 2, 3]", browser)
+        self.assertIn("- *install-chromium", browser)
+        self.assertIn("DIST_ARTIFACT_ID: ${{ needs.verify.outputs.dist-artifact-id }}", browser)
+        self.assertLess(browser.index('[[ "$DIST_ARTIFACT_ID" =~ ^[0-9]+$ ]]'),
+                        browser.index("Download the verified Web build"))
+        self.assertIn("actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3", browser)
+        self.assertIn("artifact-ids: ${{ needs.verify.outputs.dist-artifact-id }}", browser)
+        self.assertIn("path: web/dist\n          digest-mismatch: error", browser)
+        self.assertIn("SOHA_E2E_TASK_ID: ci-browser-${{ matrix.shard }}", browser)
+        self.assertIn("SHARD: ${{ matrix.shard }}", browser)
+        self.assertIn('npm run test:e2e -- --shard="$SHARD/3"', browser)
+        self.assertNotIn("npm run build", browser)
+        self.assertNotIn("test:e2e", verify + coverage)
+        self.assertNotIn("test:coverage", verify + browser)
+        for block in (coverage, browser):
+            self.assertIn("- *setup-node", block)
+            self.assertIn("- *install-workspace", block)
 
     def test_new_workflows_are_callable_and_keep_read_only_checkout_permissions(self):
-        for component in ("cli", "agent", "connectors", "skills"):
+        for component in ("core", "web", "cli", "agent", "connectors", "skills"):
             with self.subTest(component=component):
                 workflow = self.workflow(component)
                 self.assertRegex(workflow, r"(?m)^  workflow_call:$")
