@@ -9,24 +9,29 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    outputs:
+      dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}
     steps:
       - name: Checkout same-source workspace
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - &setup-node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: package-lock.json
-      - name: Install source workspace
+      - &install-workspace
+        name: Install source workspace
         run: npm ci
       - name: Test the plugin UI bridge and its public types
         run: npm test --workspace @opensoha/plugin-ui-sdk
       - name: Audit source workspace dependencies
         run: npm run check:dependencies
-      - name: Generate same-source SDK and verify npm link
+      - &generate-sdk
+        name: Generate same-source SDK and verify npm link
         run: |
           npm run generate --workspace @opensoha/contracts
           python3 scripts/source-workspace.py check-npm
@@ -36,9 +41,13 @@ jobs:
       - name: Enhanced workflow trust guard
         working-directory: web
         run: npm run check:quality-workflows
-      - name: Install deterministic browser
+      - &install-chromium
+        name: Install deterministic browser
         working-directory: web
         run: npx playwright install --with-deps chromium
+      - name: Verify browser authentication artifacts
+        working-directory: web
+        run: npm run check:auth-artifacts
       - name: Verify dependency security and browser compatibility
         run: node --test web/scripts/check-dependency-compat.mjs
       - name: Verify selector parser and bounded cache compatibility
@@ -73,22 +82,69 @@ jobs:
       - name: Typecheck
         working-directory: web
         run: npm run typecheck
-      - name: Test with coverage
-        working-directory: web
-        run: npm run test:coverage
       - name: Build
         working-directory: web
         run: npm run build
       - name: Bundle budget
         working-directory: web
         run: npm run check:bundle-budget
-      - name: Browser regression including migrated Kubernetes baseline
-        working-directory: web
-        run: |
-          npm run check:auth-artifacts
-          npm run test:e2e
       - name: Upload bundle manifest
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: soha-web-vite-manifest
+          name: soha-web-vite-manifest-${{ github.run_attempt }}
           path: web/dist/.vite/manifest.json
+          include-hidden-files: true
+      - name: Upload the verified Web build for browser shards
+        id: upload-dist
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: soha-web-dist-${{ github.run_attempt }}
+          path: web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout same-source workspace
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - *setup-node
+      - *install-workspace
+      - *generate-sdk
+      - name: Test with coverage
+        working-directory: web
+        run: npm run test:coverage
+
+  browser:
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout same-source workspace
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - *setup-node
+      - *install-workspace
+      - *install-chromium
+      - name: Require the verified Web build artifact ID
+        env:
+          DIST_ARTIFACT_ID: ${{ needs.verify.outputs.dist-artifact-id }}
+        run: '[[ "$DIST_ARTIFACT_ID" =~ ^[0-9]+$ ]]'
+      - name: Download the verified Web build
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
+        with:
+          artifact-ids: ${{ needs.verify.outputs.dist-artifact-id }}
+          path: web/dist
+          digest-mismatch: error
+      - name: Browser regression including migrated Kubernetes baseline
+        working-directory: web
+        env:
+          SOHA_E2E_TASK_ID: ci-browser-${{ matrix.shard }}
+          SHARD: ${{ matrix.shard }}
+        run: npm run test:e2e -- --shard="$SHARD/3"
