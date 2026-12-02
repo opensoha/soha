@@ -216,12 +216,14 @@ describe('login page', () => {
     )
   })
 
-  it('keeps the configured branding above the single login form without particles', async () => {
+  it('shows the official wordmark above the single login form without particles', async () => {
     const container = await renderLoginPage()
 
-    expect(container.querySelector('main header h1')?.textContent).toBe('Soha')
+    expect(container.querySelector('main header h1 img')).toMatchObject({
+      alt: 'OpenSoha',
+      src: expect.stringMatching(/\/opensoha-wordmark-blue\.svg$/),
+    })
     expect(container.querySelectorAll('h1')).toHaveLength(1)
-    expect(container.querySelector('main header img')).not.toBeNull()
     expect(container.querySelector('main header p')?.textContent).toBe('让平台协作更简单')
     expect(container.querySelectorAll('form')).toHaveLength(1)
     expect(container.querySelector('canvas')).toBeNull()
@@ -299,7 +301,7 @@ describe('login page', () => {
 
     const container = await renderLoginPage({ prefetchLoginOptions: true })
 
-    expect(container.querySelector('h1')?.textContent).toBe('Soha')
+    expect(container.querySelector('h1 img')?.getAttribute('alt')).toBe('OpenSoha')
     expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe(
       '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
     )
@@ -364,7 +366,9 @@ describe('login page', () => {
     expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe(slogan)
     expect(container.querySelector('h1 span')).toBeNull()
     expect(container.querySelector('.soha-auth-brand-name')?.textContent).toBe(name)
-    expect(container.querySelectorAll('img')).toHaveLength(1)
+    expect(container.querySelector('.soha-auth-brand-logo-img')).toMatchObject({
+      src: expect.stringMatching(/\/opensoha-mark-blue\.svg$/),
+    })
     expect(username).not.toBeNull()
     expect(password?.type).toBe('password')
     expect(container.querySelector(`label[for="${username?.id}"]`)?.textContent).toBe('用户名')

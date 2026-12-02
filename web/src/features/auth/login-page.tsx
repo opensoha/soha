@@ -14,7 +14,7 @@ import {
 } from '@/features/auth/auth-session-channel'
 import { authKeys } from '@/features/auth/keys'
 import { normalizeLocalReturnTo, shouldUseDocumentNavigation } from '@/features/auth/return-to'
-import { appBrowserPath } from '@/utils/app-base'
+import { appBrowserPath, appRouterPath } from '@/utils/app-base'
 import { findLandingPath } from '@/routes/meta'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
@@ -170,6 +170,11 @@ export function LoginPage() {
   const brandName = branding.sidebarTitle || defaultBrandingSettings.sidebarTitle
   const resolvedThemeMode = resolveThemeMode(themeMode)
   const logos = resolveBrandingLogos(branding, resolvedThemeMode)
+  const customLogoUrl =
+    appRouterPath(logos.collapsedLogoUrl) === appRouterPath(defaultBrandingSettings.collapsedLogoUrl)
+      ? ''
+      : logos.collapsedLogoUrl
+  const showOfficialWordmark = !customLogoUrl && brandName === defaultBrandingSettings.sidebarTitle
   const sliderVerificationEnabled =
     readableQueryData(loginOptionsQuery)?.verification?.sliderEnabled === true
   const localPasswordLoginEnabled =
@@ -358,19 +363,23 @@ export function LoginPage() {
         <Card className="soha-auth-panel" variant="borderless" aria-label="登录">
           <div className="soha-auth-panel-inner">
             <header className="soha-auth-panel-header">
-              <img
-                src={logos.collapsedLogoUrl || appBrowserPath('/logo.svg')}
-                alt=""
-                className="soha-auth-brand-logo-img"
-              />
-              <div className="soha-auth-brand-copy">
-                <Title level={1} className="soha-auth-brand-name">
-                  {brandName}
+              {showOfficialWordmark ? (
+                <Title level={1} className="soha-auth-brand-name soha-auth-brand-wordmark">
+                  <img src={appBrowserPath('/opensoha-wordmark-blue.svg')} alt="OpenSoha" />
                 </Title>
-                <p className="soha-auth-slogan">
-                  {branding.slogan || defaultBrandingSettings.slogan}
-                </p>
-              </div>
+              ) : (
+                <>
+                  <img
+                    src={customLogoUrl || appBrowserPath('/opensoha-mark-blue.svg')}
+                    alt=""
+                    className="soha-auth-brand-logo-img"
+                  />
+                  <Title level={1} className="soha-auth-brand-name">
+                    {brandName}
+                  </Title>
+                </>
+              )}
+              <p className="soha-auth-slogan">{branding.slogan || defaultBrandingSettings.slogan}</p>
             </header>
 
             {isAuthenticated || checkingExistingSession ? (

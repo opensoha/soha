@@ -218,18 +218,14 @@
 
 .soha-auth-panel-header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 36px minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
+  gap: 4px 12px;
   text-align: start;
 }
 
-.soha-auth-brand-copy {
-  display: grid;
-  gap: 4px;
-}
-
 .soha-auth-brand-name.ant-typography {
+  grid-column: 2;
   min-width: 0;
   margin: 0;
   font-family: var(--soha-font-serif);
@@ -240,7 +236,18 @@
   overflow-wrap: anywhere;
 }
 
+.soha-auth-brand-wordmark.ant-typography {
+  grid-column: 1 / -1;
+}
+
+.soha-auth-brand-wordmark img {
+  display: block;
+  width: min(168px, 100%);
+  height: auto;
+}
+
 .soha-auth-slogan {
+  grid-column: 2;
   margin: 0;
   color: var(--soha-text-secondary);
   line-height: 1.6;
@@ -549,6 +556,7 @@
 }
 
 .soha-auth-brand-logo-img {
+  grid-row: span 2;
   width: 36px;
   height: 36px;
   object-fit: contain;
