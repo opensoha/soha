@@ -91,6 +91,9 @@ test("only root CI opts into parallel same-source validation alongside the Core 
 
 test("only parallel Go checks can use the committed SDK with independent mandatory generation verification", () => {
   assert.equal(internal.env.PARALLEL_GO_CONSUMER, workflow.jobs.consumers.env.CANDIDATE_IN_SOURCE_MATRIX);
+  const node = internal.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
+  assert.equal(node.with["package-manager-cache"], false);
+  assert.equal(node.with.cache, "${{ env.PARALLEL_GO_CONSUMER != 'true' && (hashFiles('source/pnpm-lock.yaml') != '' && 'pnpm' || 'npm') || '' }}");
   const install = internal.steps.find((step) => step.name === "Install exact source workspace");
   const generation = internal.steps.find((step) => step.name === "Generate SDK from exact source");
   assert.ok(install && internal.steps.indexOf(install) < internal.steps.indexOf(generation));
@@ -233,6 +236,13 @@ test("active router waits for every selected workflow and preserves the original
   assert.deepEqual(Object.keys(core.on), ["workflow_call"]);
   assert.deepEqual(core.permissions, { contents: "read" });
   assert.equal(core.env.GOWORK, "${{ github.workspace }}/go.work");
+  const coreVerify = core.jobs.verify.steps;
+  const pnpm = coreVerify.findIndex((step) => /^pnpm\/action-setup@[a-f0-9]{40}$/.test(step.uses ?? ""));
+  const node = coreVerify.findIndex((step) => step.uses?.startsWith("actions/setup-node@"));
+  const counterexamples = coreVerify.findIndex((step) => step.name === "Embedded artifact ownership counterexamples");
+  assert.ok(pnpm >= 0 && pnpm < node && node < counterexamples);
+  assert.equal(coreVerify[node].with["node-version"], "22");
+  assert.equal(coreVerify[node].with["package-manager-cache"], false);
   const coreGates = {
     verify: ["Vet", "Production complexity gate", "Govulncheck", "Golangci-lint"],
     binaries: ["Build and stage same-source Web and SDK", "Build application binaries"],

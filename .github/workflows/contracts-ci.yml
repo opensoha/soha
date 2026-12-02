@@ -422,7 +422,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-          cache: ${{ hashFiles('source/pnpm-lock.yaml') != '' && 'pnpm' || 'npm' }}
+          package-manager-cache: false
+          cache: ${{ env.PARALLEL_GO_CONSUMER != 'true' && (hashFiles('source/pnpm-lock.yaml') != '' && 'pnpm' || 'npm') || '' }}
           cache-dependency-path: ${{ hashFiles('source/pnpm-lock.yaml') != '' && 'source/pnpm-lock.yaml' || 'source/package-lock.json' }}
       - uses: actions/setup-go@v6
         with:
