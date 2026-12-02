@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { archivedGoProxy } from "./archived-go-sdk.mjs";
+import { confirmedNativeCleanup, verifyNativeReceipt } from "./verify-native-receipt.mjs";
 
 const args = process.argv.slice(2);
 const toolContractsRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -258,7 +259,7 @@ for (const target of targets) {
         const receipt = JSON.parse(readFileSync(receiptPath, "utf8"));
         entry.nativeQualification.receipt = receipt;
         if (invocationError) throw invocationError;
-        verifyNativeReceipt(receipt, native.mode, receiptPath, entry.revision);
+        verifyNativeReceipt(receipt, native.mode, receiptPath, entry.revision?.head);
         entry.nativeQualification.status = "passed";
       }
     }
@@ -385,48 +386,6 @@ function nativePlan(dir) {
 function nativeCommand(native, receiptPath) {
   return ["python3", [native.helper, "--sdk-mode", native.mode, "--out", receiptPath,
     ...(allowRemoteNativeDocker ? ["--allow-remote-docker"] : [])]];
-}
-
-function verifyNativeReceipt(receipt, mode, receiptPath, sourceRevision) {
-  if (receipt?.schemaVersion !== "proxy-native-gate/v1" || receipt.result !== "PASS" || receipt.sdk?.mode !== mode
-      || receipt.terminalTests !== 26 || !/^[a-f0-9]{32}$/.test(receipt.runId ?? "")
-      || !sourceRevision || receipt.head !== sourceRevision.head
-      || !/^[a-f0-9]{64}$/.test(receipt.sourceArchiveSHA256 ?? "")
-      || !/^[a-f0-9]{64}$/.test(receipt.workingTreeSHA256 ?? "")) {
-    throw new Error("native qualification receipt identity/mode/result/26-scenario mismatch");
-  }
-  if (!confirmedNativeCleanup(receipt)) throw new Error("native qualification cleanup is incomplete or has unaccounted resource intents");
-  for (const [profile, count, scopes] of [
-    ["dataplane", 23, [["TestRealEngineIntegration", 22], ["TestRealUDPIntegration", 6]]],
-    ["parser", 3, [["TestRealKernelPreflightIntegration", 3]]],
-  ]) {
-    const value = receipt.profiles?.[profile];
-    if (!value || value.exitCode !== 0 || value.attachExitCode !== 0 || value.evidence?.result !== "PASS"
-        || value.evidence.terminalTests !== count || !Array.isArray(value.evidence.scopes)
-        || value.evidence.scopes.length !== scopes.length
-        || scopes.some(([parent, children]) => !value.evidence.scopes.some((scope) =>
-          scope.result === "PASS" && scope.parent === parent && scope.children === children))) {
-      throw new Error(`native qualification ${profile} receipt is missing complete required scenarios`);
-    }
-    for (const [field, suffix] of [["log", ".go.json"], ["stderr", ".stderr.log"]]) {
-      const expected = join(dirname(receiptPath), `receipt.${profile}${suffix}`);
-      if (value[field] !== expected || !lstatSync(expected, { throwIfNoEntry: false })?.isFile()) {
-        throw new Error(`native qualification ${profile} ${field} must be this run's owned artifact`);
-      }
-    }
-  }
-}
-
-function confirmedNativeCleanup(receipt) {
-  const resources = receipt?.resources;
-  const cleanup = receipt?.cleanup;
-  return Array.isArray(resources) && resources.length > 0 && Array.isArray(cleanup) && cleanup.length === resources.length
-    && !receipt.cleanupError && !receipt.receiptWriteErrors?.length
-    && resources.every((resource) => ["container", "network", "image"].includes(resource.kind)
-      && typeof resource.name === "string" && /^(sha256:)?[a-f0-9]{64}$/.test(resource.id ?? "")
-      && cleanup.filter((entry) => entry.kind === resource.kind && entry.name === resource.name && entry.id === resource.id
-        && entry.image === resource.image && entry.network === resource.network
-        && ["PASS", "ALREADY_ABSENT"].includes(entry.result)).length === 1);
 }
 
 // Include uncommitted source: a HEAD alone does not identify a candidate worktree.

@@ -96,6 +96,8 @@ def check_summary(needs):
     outputs = route.get("outputs")
     if not isinstance(outputs, dict):
         raise ValueError("impact route outputs are missing or invalid")
+    if outputs.get("contracts") == "true" and outputs.get("core") != "true":
+        raise ValueError("Contracts CI requires the same-source Core gate")
     for job in JOBS:
         required = outputs.get(job)
         if not isinstance(required, str) or required not in {"true", "false"}:

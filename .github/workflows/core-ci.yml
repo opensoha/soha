@@ -104,12 +104,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - *setup-go
       - name: Test
         env:
+          GOFLAGS: -mod=readonly
           SHARD: ${{ matrix.shard }}
-        run: bash scripts/run-core-go-test-shard.sh test "$SHARD"
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash scripts/run-core-go-test-shard.sh test "$SHARD"
 
   race:
     runs-on: ubuntu-latest
@@ -132,10 +136,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - *setup-go
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
       - name: Require isolated native proxy integration
         run: python3 scripts/run-proxy-native-tests.py --sdk-mode source --out "$RUNNER_TEMP/proxy-native-source.json"
+      - name: Verify strict native proxy receipt for this commit
+        run: node contracts/scripts/verify-native-receipt.mjs "$RUNNER_TEMP/proxy-native-source.json" source "$GITHUB_SHA"
       - name: Save native proxy evidence
         if: always()
         uses: actions/upload-artifact@v7

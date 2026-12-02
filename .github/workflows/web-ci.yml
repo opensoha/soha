@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  COVERAGE_SHARDS: '5'
+  COVERAGE_SHARDS: '4'
 
 jobs:
   verify:
@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4]
     steps:
       - *checkout-source
       - *setup-node
@@ -175,7 +175,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - *checkout-source
       - *setup-node
@@ -195,6 +195,7 @@ jobs:
         working-directory: web
         env:
           SOHA_E2E_TASK_ID: ci-browser-${{ matrix.shard }}
+          SOHA_E2E_WORKERS: '2'
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ strategy.job-total }}
         run: |

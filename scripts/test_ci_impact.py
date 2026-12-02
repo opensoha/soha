@@ -248,6 +248,8 @@ class ImpactTests(unittest.TestCase):
         for job in impact.JOBS:
             outputs = dict.fromkeys(impact.JOBS, "true")
             outputs[job] = "false"
+            if job == "core":
+                outputs["contracts"] = "false"
             for state in ("success", "skipped", "cancelled", "failure", None):
                 needs = {name: {"result": "success"} for name in impact.JOBS}
                 needs.update(route={"result": "success", "outputs": outputs})
@@ -277,6 +279,10 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual(clean.stdout, "All required component gates succeeded\n")
         cases = [
             ("cancelled", {**needs, "core": {"result": "cancelled"}}, "core: required=true, result='cancelled'"),
+            ("core failed", {**needs, "core": {"result": "failure"}}, "core: required=true, result='failure'"),
+            ("core not routed", {**needs, "core": {"result": "skipped"}, "route": {
+                "result": "success", "outputs": {**needs["route"]["outputs"], "core": "false"},
+            }}, "Contracts CI requires the same-source Core gate"),
             ("omitted", {key: value for key, value in needs.items() if key != "web"}, "web: required=true, result=None"),
             ("skipped", {**needs, "cli": {"result": "skipped"}}, "cli: required=true, result='skipped'"),
         ]
@@ -411,8 +417,8 @@ class WorkflowWiringTests(unittest.TestCase):
             self.assertIn("- *setup-node", block)
             self.assertIn("- *install-workspace", block)
 
-        self.assert_shard_matrix(coverage, 5)
-        self.assertIn("  COVERAGE_SHARDS: '5'\n", workflow)
+        self.assert_shard_matrix(coverage, 4)
+        self.assertIn("  COVERAGE_SHARDS: '4'\n", workflow)
         self.assertIn("SHARD: ${{ matrix.shard }}", coverage)
         self.assertIn('npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --shard="$SHARD/$COVERAGE_SHARDS"', coverage)
         self.assertIn("name: soha-web-coverage-${{ github.sha }}-${{ matrix.shard }}", coverage)
@@ -429,7 +435,7 @@ class WorkflowWiringTests(unittest.TestCase):
                         report.index('npm run test:coverage -- --merge-reports="$RUNNER_TEMP/web-coverage-merge"'))
 
         self.assertIn("    needs: build\n", browser)
-        self.assert_shard_matrix(browser, 8)
+        self.assert_shard_matrix(browser, 6)
         self.assertIn("- *install-chromium", browser)
         self.assertIn("DIST_ARTIFACT_ID: ${{ needs.build.outputs.dist-artifact-id }}", browser)
         self.assertLess(browser.index('[[ "$DIST_ARTIFACT_ID" =~ ^[0-9]+$ ]]'),
@@ -438,6 +444,7 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("artifact-ids: ${{ needs.build.outputs.dist-artifact-id }}", browser)
         self.assertIn("path: web/dist\n          digest-mismatch: error", browser)
         self.assertIn("SOHA_E2E_TASK_ID: ci-browser-${{ matrix.shard }}", browser)
+        self.assertIn("SOHA_E2E_WORKERS: '2'", browser)
         self.assertIn("SHARD: ${{ matrix.shard }}", browser)
         self.assertIn("SHARD_COUNT: ${{ strategy.job-total }}", browser)
         self.assertLess(browser.index('node scripts/prepare-ci-browser-shard.mjs "$SHARD" "$SHARD_COUNT" "$RUNNER_TEMP/browser-specs.txt"'),
