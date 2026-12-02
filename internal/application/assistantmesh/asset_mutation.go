@@ -36,11 +36,17 @@ func (s *Service) Update(ctx context.Context, principal domainidentity.Principal
 			return nil, fmt.Errorf("%w: asset kind cannot change", apperrors.ErrInvalidArgument)
 		}
 		draft := input
-		digest := input.Digest()
+		if draft.SkillRef == nil && !draft.SkillRefSet && value.Draft != nil {
+			draft.SkillRef = cloneSkillReferencePtr(value.Draft.SkillRef)
+		}
+		if err := s.requireSkillReference(ctx, principal, draft); err != nil {
+			return nil, err
+		}
+		draftDigest := draft.Digest()
 		value.Draft = &draft
-		value.DraftDigest = digest
+		value.DraftDigest = draftDigest
 		value.Findings = findingsFor(ctx, input)
-		if digest != expectedDigest {
+		if draftDigest != expectedDigest {
 			value.Trial = nil
 			if value.Review != nil {
 				if value.Review.Status == "pending" {
@@ -54,13 +60,13 @@ func (s *Service) Update(ctx context.Context, principal domainidentity.Principal
 		if err != nil {
 			return nil, err
 		}
-		asset = s.ownerAsset(record, value)
+		asset = s.ownerAsset(ctx, principal, record, value)
 		return raw, nil
 	})
 	if err != nil {
 		return Asset{}, err
 	}
-	s.auditCompletedAssetAction(ctx, principal, "assistant.mesh.asset.update", id, map[string]any{"digest": input.Digest()})
+	s.auditCompletedAssetAction(ctx, principal, "assistant.mesh.asset.update", id, map[string]any{"digest": asset.DraftDigest})
 	return asset, nil
 }
 
@@ -91,6 +97,8 @@ func (s *Service) Act(ctx context.Context, principal domainidentity.Principal, i
 	}
 }
 
+var errSensitiveAssetPublication = fmt.Errorf("%w: remove sensitive content before publishing", apperrors.ErrInvalidArgument)
+
 func (s *Service) publish(ctx context.Context, principal domainidentity.Principal, id string, request ActionRequest, settings domainsettings.AssistantMeshSettings) (ActionResult, error) {
 	if err := domain.ValidateAudience(principal, request.Audience); err != nil {
 		return ActionResult{}, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
@@ -110,7 +118,10 @@ func (s *Service) publish(ctx context.Context, principal domainidentity.Principa
 			return Asset{}, err
 		}
 		if len(findings) != 0 {
-			return Asset{}, fmt.Errorf("%w: remove sensitive content before publishing", apperrors.ErrInvalidArgument)
+			return Asset{}, errSensitiveAssetPublication
+		}
+		if err := s.requireSkillReference(ctx, principal, *value.Draft); err != nil {
+			return Asset{}, err
 		}
 		if err := s.requireCompletedTrial(ctx, record, *value, principal, value.DraftDigest); err != nil {
 			return Asset{}, err
@@ -132,7 +143,7 @@ func (s *Service) publish(ctx context.Context, principal domainidentity.Principa
 			value.Published, value.Review = &version, nil
 		}
 		err = s.audit(ctx, principal, action, record.ID, "success", map[string]any{"digest": version.Digest, "version": version.Version, "visibility": version.Audience.Visibility})
-		return s.ownerAsset(record, *value), err
+		return s.ownerAsset(ctx, principal, record, *value), err
 	})
 }
 
@@ -159,6 +170,9 @@ func (s *Service) review(ctx context.Context, principal domainidentity.Principal
 			if err := s.requireCompletedTrial(ctx, record, *value, domainidentity.Principal{UserID: record.OwnerID}, value.DraftDigest); err != nil {
 				return Asset{}, err
 			}
+			if err := s.requireOwnerSkillReference(ctx, record.OwnerID, candidate.Input); err != nil {
+				return Asset{}, err
+			}
 			if record.Kind != domain.KindWorkPulse {
 				now := nowUTC()
 				if candidate.ExpiresAt != nil {
@@ -177,7 +191,7 @@ func (s *Service) review(ctx context.Context, principal domainidentity.Principal
 			value.Review.Status, value.Review.Reason = "rejected", strings.TrimSpace(request.Reason)
 		}
 		err = s.audit(ctx, principal, action, record.ID, "success", map[string]any{"digest": candidate.Digest, "version": candidate.Version, "ownerUserId": record.OwnerID})
-		return s.reviewAsset(record, *value), err
+		return s.reviewAsset(ctx, principal, record, *value), err
 	})
 }
 
@@ -200,7 +214,7 @@ func (s *Service) withdraw(ctx context.Context, principal domainidentity.Princip
 		}
 		value.Review.Status, value.Review.Reason = "withdrawn", strings.TrimSpace(request.Reason)
 		err = s.audit(ctx, principal, "assistant.mesh.asset.review.withdraw", id, "success", map[string]any{"digest": candidate.Digest})
-		return s.ownerAsset(record, *value), err
+		return s.ownerAsset(ctx, principal, record, *value), err
 	})
 }
 
@@ -218,7 +232,7 @@ func (s *Service) revoke(ctx context.Context, principal domainidentity.Principal
 			value.Review.Status = "withdrawn"
 		}
 		err := s.audit(ctx, principal, "assistant.mesh.asset.revoke", id, "success", map[string]any{"digest": digest})
-		return s.ownerAsset(record, *value), err
+		return s.ownerAsset(ctx, principal, record, *value), err
 	})
 }
 

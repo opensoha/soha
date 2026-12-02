@@ -138,14 +138,14 @@ func checkIdempotentCreateAndReply(t *testing.T, ctx context.Context, store *dbs
 
 func checkInquiryReply(t *testing.T, ctx context.Context, repo *reception.Repository, item domain.Inquiry, other string, now time.Time) {
 	owner, caller := item.OwnerID, item.CallerID
-	if _, err := repo.ReplyInquiry(ctx, other, item.ID, "not mine", now.Add(time.Minute), time.Hour); !errors.Is(err, apperrors.ErrNotFound) {
+	if _, err := repo.ReplyInquiry(ctx, other, item.ID, "not mine", now.Add(time.Minute), time.Hour, false); !errors.Is(err, apperrors.ErrNotFound) {
 		t.Fatalf("foreign reply error = %v", err)
 	}
-	answered, err := repo.ReplyInquiry(ctx, owner, item.ID, "answer", now.Add(time.Minute), time.Hour)
+	answered, err := repo.ReplyInquiry(ctx, owner, item.ID, "answer", now.Add(time.Minute), time.Hour, false)
 	if err != nil || answered.Status != domain.InquiryReplied || answered.Answer != "answer" || answered.ClosedAt == nil || answered.PurgeAfter == nil {
 		t.Fatalf("ReplyInquiry = %#v, %v", answered, err)
 	}
-	if _, err := repo.ReplyInquiry(ctx, owner, item.ID, "again", now.Add(2*time.Minute), time.Hour); !errors.Is(err, apperrors.ErrNotFound) {
+	if _, err := repo.ReplyInquiry(ctx, owner, item.ID, "again", now.Add(2*time.Minute), time.Hour, false); !errors.Is(err, apperrors.ErrNotFound) {
 		t.Fatalf("second reply error = %v", err)
 	}
 
@@ -310,7 +310,7 @@ func checkDurableInquiryAlias(t *testing.T, ctx context.Context, store *dbstore.
 
 func checkRepliedInquiryAlias(t *testing.T, ctx context.Context, repo *reception.Repository, created, second domain.Inquiry, limits domain.InquiryLimits, now time.Time) {
 	owner, caller := second.OwnerID, second.CallerID
-	if _, err := repo.ReplyInquiry(ctx, owner, created.ID, "reply", now.Add(2*time.Minute), time.Hour); err != nil {
+	if _, err := repo.ReplyInquiry(ctx, owner, created.ID, "reply", now.Add(2*time.Minute), time.Hour, false); err != nil {
 		t.Fatal(err)
 	}
 	afterReply, err := repo.GetInquiry(ctx, caller, "alias-2")
@@ -354,7 +354,7 @@ func checkExpiredInquiryAlias(t *testing.T, ctx context.Context, store *dbstore.
 }
 
 func checkAccountRevocation(t *testing.T, ctx context.Context, store *dbstore.Store, repo *reception.Repository) {
-	now := time.Date(2026, 11, 26, 8, 0, 0, 0, time.UTC)
+	now := time.Now().UTC()
 	owner, caller := uuid.NewString(), uuid.NewString()
 	mustUser(t, ctx, store, owner, "active")
 	mustUser(t, ctx, store, caller, "active")
@@ -388,7 +388,7 @@ func checkAccountRevocation(t *testing.T, ctx context.Context, store *dbstore.St
 }
 
 func checkHeyaRevocation(t *testing.T, ctx context.Context, store *dbstore.Store, repo *reception.Repository) {
-	now := time.Date(2026, 11, 27, 8, 0, 0, 0, time.UTC)
+	now := time.Now().UTC()
 	owner, caller := uuid.NewString(), uuid.NewString()
 	mustUser(t, ctx, store, owner, "active")
 	mustUser(t, ctx, store, caller, "active")
@@ -450,7 +450,7 @@ func checkAutomaticInquiryTransport(t *testing.T, ctx context.Context, store *db
 	if inbox, err := repo.ListInquiries(ctx, owner, true, now, time.Hour); err != nil || len(inbox) != 1 || inbox[0].ID != pending.ID {
 		t.Fatalf("automatic question appeared in human inbox: %+v, %v", inbox, err)
 	}
-	if _, err := repo.ReplyInquiry(ctx, owner, auto.ID, "premature", now, time.Hour); !errors.Is(err, apperrors.ErrNotFound) {
+	if _, err := repo.ReplyInquiry(ctx, owner, auto.ID, "premature", now, time.Hour, false); !errors.Is(err, apperrors.ErrNotFound) {
 		t.Fatalf("processing question could be replied to: %v", err)
 	}
 	auto.Status, auto.Answer = domain.InquiryAnswered, "grounded"
@@ -471,7 +471,7 @@ func checkAutomaticInquiryTransport(t *testing.T, ctx context.Context, store *db
 
 func checkInterruptedInquiryRecovery(t *testing.T, ctx context.Context, repo *reception.Repository, pending domain.Inquiry, limits domain.InquiryLimits, now time.Time) {
 	owner, caller := pending.OwnerID, pending.CallerID
-	if _, err := repo.ReplyInquiry(ctx, owner, pending.ID, "answered", now, time.Hour); err != nil {
+	if _, err := repo.ReplyInquiry(ctx, owner, pending.ID, "answered", now, time.Hour, false); err != nil {
 		t.Fatal(err)
 	}
 	crashed := pendingInquiry(caller, owner, "processing-recovered", "recovered", now.Add(-2*time.Minute), now.Add(time.Hour))
@@ -530,6 +530,8 @@ func receptionPostgres(t *testing.T) *dbstore.Store {
 		"0174_assistant_mesh_inquiry_retention.sql",
 		"0175_assistant_mesh_inheritance_delete_guard.sql",
 		"0177_assistant_mesh_profile_defaults.sql",
+		"0184_assistant_mesh_reuse_feedback.sql",
+		"0185_assistant_mesh_share_receipt.sql",
 	)
 	return store
 }

@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
 	mesh "github.com/opensoha/soha/internal/application/assistantmesh"
@@ -93,6 +95,12 @@ func (h *AssistantMeshHandler) ListInquiries(c *gin.Context) {
 	apiresponse.Items(c, http.StatusOK, items)
 }
 
+func (h *AssistantMeshHandler) GetInquiry(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	result, err := h.reception.Inquiry(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("inquiryId"))
+	writeMeshAsset(c, http.StatusOK, result, err)
+}
+
 func (h *AssistantMeshHandler) ReplyInquiry(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	var input struct {
@@ -107,10 +115,62 @@ func (h *AssistantMeshHandler) ReplyInquiry(c *gin.Context) {
 
 func (h *AssistantMeshHandler) ShareInquiryReply(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	var input mesh.SharedReplyInput
-	if !decodeMeshRequest(c, &input) {
+	input, ok := decodeInquiryShareReply(c)
+	if !ok {
 		return
 	}
 	result, err := h.reception.ReplyAndPublish(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("inquiryId"), input)
 	writeMeshAsset(c, http.StatusOK, result, err)
+}
+
+func decodeInquiryShareReply(c *gin.Context) (mesh.SharedReplyInput, bool) {
+	var request struct {
+		mesh.SharedReplyInput
+		Mode json.RawMessage `json:"mode"`
+	}
+	if !decodeMeshRequest(c, &request) {
+		return mesh.SharedReplyInput{}, false
+	}
+	var mode sohaapi.AssistantMeshInquiryShareReplyInputMode
+	if request.Mode != nil && (json.Unmarshal(request.Mode, &mode) != nil || !mode.Valid()) {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid inquiry share mode")
+		return mesh.SharedReplyInput{}, false
+	}
+	request.SharedReplyInput.Mode = string(mode)
+	return request.SharedReplyInput, true
+}
+
+func (h *AssistantMeshHandler) SaveInquiryReuseFeedback(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	input, ok := decodeReuseFeedback(c)
+	if !ok {
+		return
+	}
+	result, err := h.reception.SaveReuseFeedback(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("inquiryId"), input)
+	writeMeshAsset(c, http.StatusOK, result, err)
+}
+
+func decodeReuseFeedback(c *gin.Context) (domain.ReuseFeedbackInput, bool) {
+	var input struct {
+		Outcome     sohaapi.AssistantMeshReuseFeedbackOutcome `json:"outcome"`
+		Independent reuseFeedbackIndependent                  `json:"independent"`
+	}
+	if !decodeMeshRequest(c, &input) {
+		return domain.ReuseFeedbackInput{}, false
+	}
+	return domain.ReuseFeedbackInput{Outcome: string(input.Outcome), Independent: input.Independent.value}, true
+}
+
+type reuseFeedbackIndependent struct {
+	value *bool
+}
+
+func (b *reuseFeedbackIndependent) UnmarshalJSON(data []byte) error {
+	if err := json.Unmarshal(data, &b.value); err != nil {
+		return err
+	}
+	if b.value == nil {
+		return errors.New("independent must be a boolean when supplied")
+	}
+	return nil
 }

@@ -84,7 +84,8 @@ func (f *fakeSettings) ResolveAssistantMeshSettings(context.Context) (domainsett
 }
 
 type fakeUsers struct {
-	users map[string]domainidentity.User
+	users      map[string]domainidentity.User
+	principals map[string]domainidentity.Principal
 }
 
 func (f *fakeUsers) GetByID(_ context.Context, id string) (domainidentity.User, error) {
@@ -93,6 +94,16 @@ func (f *fakeUsers) GetByID(_ context.Context, id string) (domainidentity.User, 
 		return domainidentity.User{}, apperrors.ErrNotFound
 	}
 	return user, nil
+}
+
+func (f *fakeUsers) CurrentPrincipal(ctx context.Context, id string) (domainidentity.Principal, error) {
+	user, err := f.GetByID(ctx, id)
+	if err != nil || user.Status != "active" {
+		return domainidentity.Principal{}, apperrors.ErrUnauthorized
+	}
+	principal := f.principals[id]
+	principal.UserID = user.ID
+	return principal, nil
 }
 
 type fakeRoles struct{}
@@ -140,10 +151,13 @@ func newFixture(t *testing.T) *fixture {
 	runner := &fakeRunner{status: "completed"}
 	audit := &fakeAudit{}
 	settings := &fakeSettings{value: domainsettings.AssistantMeshSettings{Enabled: true, DefaultVisibility: "private", ExperienceCardLifetimeDays: 90, AllowPermanentExperienceCards: true}}
-	users := &fakeUsers{users: map[string]domainidentity.User{
-		"user-a": {ID: "user-a", Status: "active"}, "user-b": {ID: "user-b", Status: "active"}, "admin": {ID: "admin", Status: "active"},
-	}}
-	service := New(store, settings, runner, users, appaccess.NewPermissionResolver(fakeRoles{}), audit)
+	users := &fakeUsers{
+		users: map[string]domainidentity.User{
+			"user-a": {ID: "user-a", Status: "active"}, "user-b": {ID: "user-b", Status: "active"}, "admin": {ID: "admin", Status: "active"},
+		},
+		principals: map[string]domainidentity.Principal{},
+	}
+	service := New(store, settings, runner, users, users, appaccess.NewPermissionResolver(fakeRoles{}), audit)
 	return &fixture{service: service, store: store, runner: runner, audit: audit, settings: settings, users: users}
 }
 
@@ -246,6 +260,109 @@ func TestPublishRequiresTrialAndSharedGetHidesDraft(t *testing.T) {
 	}
 }
 
+func TestLinkedSkillRequiresCurrentVisiblePublishedVersion(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	owner, reader := employee("user-a", "team-1"), employee("user-b", "team-1")
+	asset, err := f.service.Create(ctx, owner, skillInput("body"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.trial(t, owner, asset)
+	publish := ActionRequest{ExpectedDigest: asset.DraftDigest, Audience: knowledge.AccessScope{Visibility: "teams", Teams: []string{"team-1"}}}
+	first, err := f.service.Act(ctx, owner, asset.ID, "publish", publish)
+	if err != nil || first.Asset.Published == nil {
+		t.Fatalf("initial publication = %+v, %v", first.Asset.Published, err)
+	}
+	ref := domain.SkillReference{AssetID: asset.ID, Version: first.Asset.Published.Version, Digest: first.Asset.Published.Digest}
+	for _, principal := range []domainidentity.Principal{owner, reader} {
+		got, err := f.service.GetLinkedSkill(ctx, principal, ref)
+		if err != nil || got.ID != ref.AssetID || got.Published == nil || got.Published.Version != ref.Version || got.Published.Digest != ref.Digest ||
+			got.Draft != nil || got.DraftDigest != "" || got.Trial != nil || got.Review != nil || len(got.Findings) != 0 {
+			t.Fatalf("linked projection for %q = %+v, %v", principal.UserID, got, err)
+		}
+		if _, err := f.service.GetLinkedSkill(ctx, employee(principal.UserID), ref); !errors.Is(err, apperrors.ErrConflict) {
+			t.Fatalf("linked access after %q leaves team = %v", principal.UserID, err)
+		}
+	}
+	second, err := f.service.Act(ctx, owner, asset.ID, "publish", publish)
+	if err != nil || second.Asset.Published == nil || second.Asset.Published.Version == ref.Version || second.Asset.Published.Digest != ref.Digest {
+		t.Fatalf("same-digest republish = %+v, %v", second.Asset.Published, err)
+	}
+	if _, err := f.service.GetLinkedSkill(ctx, owner, ref); !errors.Is(err, apperrors.ErrConflict) {
+		t.Fatalf("stale linked version = %v", err)
+	}
+	ref.Version = second.Asset.Published.Version
+	if err := f.store.Update(ctx, asset.ID, func(_ context.Context, record domain.Record) (json.RawMessage, error) {
+		value, err := decodePayload(record.Payload)
+		if err != nil {
+			return nil, err
+		}
+		expired := nowUTC().Add(-time.Minute)
+		value.Published.ExpiresAt = &expired
+		return encodePayload(value)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.service.GetLinkedSkill(ctx, owner, ref); !errors.Is(err, apperrors.ErrConflict) {
+		t.Fatalf("expired linked version = %v", err)
+	}
+	if got, err := f.service.Get(ctx, owner, asset.ID); err != nil || got.Draft == nil || got.Published == nil {
+		t.Fatalf("legacy owner management detail = %+v, %v", got, err)
+	}
+}
+
+func TestSkillRunRejectsSameDigestRepublishedVersion(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	owner, reader := employee("user-a", "team-1"), employee("user-b", "team-1")
+	asset, err := f.service.Create(ctx, owner, skillInput("body"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.trial(t, owner, asset)
+	publish := ActionRequest{ExpectedDigest: asset.DraftDigest, Audience: knowledge.AccessScope{Visibility: "teams", Teams: []string{"team-1"}}}
+	first, err := f.service.Act(ctx, owner, asset.ID, "publish", publish)
+	if err != nil || first.Asset.Published == nil || first.Asset.Published.Version != 1 {
+		t.Fatalf("publish v1 = %#v, %v", first.Asset.Published, err)
+	}
+	second, err := f.service.Act(ctx, owner, asset.ID, "publish", publish)
+	if err != nil || second.Asset.Published == nil || second.Asset.Published.Version != 2 ||
+		second.Asset.Published.Digest != first.Asset.Published.Digest {
+		t.Fatalf("republish v2 with same digest = %#v, %v", second.Asset.Published, err)
+	}
+	v1, v2, zero := 1, 2, 0
+	for _, tc := range []struct {
+		name    string
+		version *int
+		want    error
+	}{
+		{"stale same digest", &v1, apperrors.ErrConflict},
+		{"zero", &zero, apperrors.ErrInvalidArgument},
+		{"current version", &v2, nil},
+		{"legacy omission", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := len(f.runner.launches)
+			result, err := f.service.Act(ctx, reader, asset.ID, "run", ActionRequest{
+				ExpectedDigest: first.Asset.Published.Digest, ExpectedVersion: tc.version, SessionID: "session-1", Prompt: "run",
+			})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("run error = %v, want %v", err, tc.want)
+			}
+			if tc.want != nil {
+				if len(f.runner.launches) != before {
+					t.Fatal("rejected request launched a run")
+				}
+				return
+			}
+			if len(f.runner.launches) != before+1 || f.runner.launches[before].Version != v2 || result.RunID == "" {
+				t.Fatalf("launches = %#v, run ID = %q", f.runner.launches, result.RunID)
+			}
+		})
+	}
+}
+
 func TestOrganizationReviewRequiresIndependentReviewer(t *testing.T) {
 	f := newFixture(t)
 	owner := employee("user-a")
@@ -298,6 +415,71 @@ func TestAssistantMeshExperienceCardPublishesWithoutRun(t *testing.T) {
 	request.SessionID, request.Prompt = "session", "run"
 	if _, err := f.service.Act(t.Context(), owner, asset.ID, "run", request); !errors.Is(err, apperrors.ErrNotFound) {
 		t.Fatalf("experience card entered executable runtime: %v", err)
+	}
+}
+
+func TestOrganizationCardApprovalUsesCurrentSkillReferenceAccess(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	author := employee("user-a")
+	author.Projects = []string{"project-1"}
+	publisher := employee("user-b")
+	publisher.Projects = author.Projects
+	skill, err := f.service.Create(ctx, publisher, skillInput("body"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.trial(t, publisher, skill)
+	published, err := f.service.Act(ctx, publisher, skill.ID, "publish", ActionRequest{
+		ExpectedDigest: skill.DraftDigest,
+		Audience:       knowledge.AccessScope{Visibility: "projects", Projects: publisher.Projects},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if published.Asset.Published == nil {
+		t.Fatal("expected published skill")
+	}
+	version := published.Asset.Published
+	card, err := f.service.Create(ctx, author, domain.AssetInput{
+		Kind: domain.KindExperienceCard, Title: "Onboarding", Body: "Follow the checklist.",
+		SkillRef: &domain.SkillReference{AssetID: skill.ID, Version: version.Version, Digest: version.Digest},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := f.service.Act(ctx, author, card.ID, "publish", ActionRequest{
+		ExpectedDigest: card.DraftDigest, Audience: knowledge.AccessScope{Visibility: "organization"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pending.Asset.Review == nil {
+		t.Fatal("expected pending card review")
+	}
+	approval := ActionRequest{ExpectedDigest: pending.Asset.Review.Candidate.Digest}
+	for _, tc := range []struct {
+		name      string
+		principal domainidentity.Principal
+		status    string
+		want      error
+	}{
+		{"disabled owner", author, "disabled", apperrors.ErrNotFound},
+		{"revoked role", domainidentity.Principal{Projects: author.Projects}, "active", apperrors.ErrAccessDenied},
+		{"revoked membership", employee(author.UserID), "active", apperrors.ErrConflict},
+		{"current employee and project member", author, "active", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f.users.users[author.UserID] = domainidentity.User{ID: author.UserID, Status: tc.status}
+			f.users.principals[author.UserID] = tc.principal
+			result, err := f.service.Act(ctx, admin(), card.ID, "approve", approval)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("approve error = %v, want %v", err, tc.want)
+			}
+			if tc.want == nil && (result.Asset.Review == nil || result.Asset.Review.Status != "approved") {
+				t.Fatalf("expected approved review, got %#v", result.Asset.Review)
+			}
+		})
 	}
 }
 

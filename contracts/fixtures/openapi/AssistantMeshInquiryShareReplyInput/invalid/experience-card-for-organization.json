@@ -1,0 +1,10 @@
+{
+  "answer": "Private reply to the original requester.",
+  "title": "DNS troubleshooting",
+  "summary": "Check the configured DNS resolver.",
+  "kind": "experience_card",
+  "audience": {
+    "visibility": "organization"
+  },
+  "mode": "team_experience_card"
+}

@@ -21,6 +21,7 @@ import type {
   AssistantMeshAssetPage,
   AssistantMeshAudience,
   AssistantMeshExtractRequest,
+  AssistantMeshSkillReference,
   WorkbenchSession,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -43,9 +44,10 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { workbenchApi } from '../api'
 import { workbenchKeys } from '../keys'
+import { SkillRefSelect } from './skill-ref-select'
 
 const { Paragraph, Text, Title } = Typography
 
@@ -85,8 +87,16 @@ function meshListPath(view: MeshView, kind: MeshKind | undefined, offset: number
   return `${MESH_BASE}?${params}`
 }
 
-function meshAssetPath(id: string, kind: MeshKind) {
-  return `${MESH_BASE}/${encodeURIComponent(id)}${kind === 'mcp' ? '?kind=mcp' : ''}`
+function meshAssetPath(id: string, kind: MeshKind, pin?: AssistantMeshSkillReference) {
+  const path = `${MESH_BASE}/${encodeURIComponent(id)}`
+  if (pin) {
+    const query = new URLSearchParams({
+      expectedVersion: String(pin.version),
+      expectedDigest: pin.digest,
+    })
+    return `${path}?${query}`
+  }
+  return kind === 'mcp' ? `${path}?kind=mcp` : path
 }
 
 function meshActionPath(id: string, action: MeshAction, kind: MeshKind) {
@@ -173,10 +183,12 @@ export function AssistantMesh({
   owner,
   sessions,
   sessionId,
+  openRequest,
 }: {
   owner?: string
   sessions: Pick<WorkbenchSession, 'id' | 'title'>[]
   sessionId?: string
+  openRequest?: AssistantMeshSkillReference & { nonce: number }
 }) {
   const queryClient = useQueryClient()
   const user = useAuthStore((state) => state.user)
@@ -199,6 +211,8 @@ export function AssistantMesh({
   const [customLifetime, setCustomLifetime] = useState<number>(90)
   const [reviewReason, setReviewReason] = useState('')
   const [mcpResourceId, setMcpResourceId] = useState('')
+  const [requestedSkill, setRequestedSkill] = useState<typeof openRequest>()
+  const meshInstance = useId()
   const [lastAction, setLastAction] = useState<AssistantMeshActionResult>()
   const [createOpen, setCreateOpen] = useState(false)
   const [createKind, setCreateKind] = useState<MeshKind>('skill')
@@ -249,7 +263,7 @@ export function AssistantMesh({
       api.getEnvelope<AssistantMeshAssetPage>(meshListPath(view, kindFilter, pageParam)),
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextOffset,
-    enabled: Boolean(owner) && open && !meshUnavailable,
+    enabled: Boolean(owner) && open && !requestedSkill && !meshUnavailable,
     retry: false,
   })
   const assets = useMemo(
@@ -259,11 +273,22 @@ export function AssistantMesh({
   const listDenied = listQuery.error instanceof ApiError && listQuery.error.status === 403
 
   const detailQuery = useQuery({
-    queryKey: workbenchKeys.assistantMesh.asset(owner, selected?.id, selected?.kind),
+    queryKey: [
+      ...workbenchKeys.assistantMesh.asset(owner, selected?.id, selected?.kind),
+      ...(requestedSkill
+        ? [
+            'suggested',
+            requestedSkill.version,
+            requestedSkill.digest,
+            meshInstance,
+            requestedSkill.nonce,
+          ]
+        : []),
+    ],
     queryFn: async () => {
       if (!selected) throw new Error('未选择共享能力')
       const response = await api.getEnvelope<AssistantMeshAssetEnvelope>(
-        meshAssetPath(selected.id, selected.kind),
+        meshAssetPath(selected.id, selected.kind, requestedSkill),
       )
       return response.data
     },
@@ -291,6 +316,19 @@ export function AssistantMesh({
   useEffect(() => {
     setSelected(undefined)
   }, [view, kindFilter])
+
+  useEffect(() => {
+    if (!openRequest) return
+    setOpen(true)
+    setSelected({ id: openRequest.assetId, kind: 'skill' })
+    setRequestedSkill(openRequest)
+    setFormError('')
+    setLastAction(undefined)
+    setTrialPrompt('')
+    setTrialParameters('{}')
+    setCreateOpen(false)
+    setExtractOpen(false)
+  }, [openRequest])
 
   useEffect(() => {
     if (!open) return
@@ -440,6 +478,16 @@ export function AssistantMesh({
   const trialCurrent =
     asset?.trial?.digest &&
     (asset.trial.digest === asset.draftDigest || asset.trial.digest === asset.published?.digest)
+  const pinnedVersion =
+    requestedSkill &&
+    detailQuery.isSuccess &&
+    !detailQuery.isFetching &&
+    asset?.id === requestedSkill.assetId &&
+    asset.kind === 'skill' &&
+    asset.published?.version === requestedSkill.version &&
+    asset.published.digest === requestedSkill.digest
+      ? asset.published
+      : undefined
   const experienceLifetimeDays =
     lifetimeMode === 'permanent' || lifetimeMode === 'default'
       ? undefined
@@ -491,9 +539,15 @@ export function AssistantMesh({
   }
 
   const submitTrial = (action: 'trial' | 'run') => {
-    const digest = action === 'trial' ? asset?.draftDigest : asset?.published?.digest
+    const linkedRun = action === 'run' ? requestedSkill : undefined
+    const digest =
+      action === 'trial' ? asset?.draftDigest : (linkedRun?.digest ?? asset?.published?.digest)
     if (!selected || !digest) {
       setFormError('请选择草稿或已发布版本')
+      return
+    }
+    if (linkedRun && !pinnedVersion) {
+      setFormError('该诊断 Skill 已更新或当前不可用，请从最新经验卡重新打开。')
       return
     }
     if (!trialSessionId || !trialPrompt.trim()) {
@@ -509,6 +563,7 @@ export function AssistantMesh({
         action,
         body: {
           expectedDigest: digest,
+          ...(linkedRun ? { expectedVersion: linkedRun.version } : {}),
           sessionId: trialSessionId,
           requestId: browserRequestId(),
           prompt: trialPrompt,
@@ -579,22 +634,168 @@ export function AssistantMesh({
       label: `${run.capabilityId} · ${run.status} · ${run.id.slice(0, 8)}`,
     }))
 
+  const skillRunForm = (
+    <Card size="small" title={requestedSkill ? '使用我的权限运行' : 'Skill 试跑与运行'}>
+      {!requestedSkill && asset?.trial ? (
+        <ContextFeedback
+          type={trialCurrent ? 'info' : 'warning'}
+          style={{ marginBottom: 12 }}
+          title={
+            trialCurrent ? `试跑 ${asset.trial.status}` : '试跑已失效，内容或依赖已变化，请重跑'
+          }
+          description={
+            trialCurrent && asset.trial.status === 'completed'
+              ? '请核对本次运行结果，再发布此草稿。'
+              : '未完成或已失效的试跑不能作为发布依据。'
+          }
+        />
+      ) : null}
+      <Space orientation="vertical" size={10} style={{ width: '100%' }}>
+        <Select
+          showSearch={{ optionFilterProp: 'label' }}
+          placeholder="选择试跑会话"
+          value={trialSessionId || undefined}
+          options={sessions.map((session) => ({
+            value: session.id,
+            label: session.title,
+          }))}
+          onChange={setTrialSessionId}
+          style={{ width: '100%' }}
+        />
+        <Input.TextArea
+          value={trialPrompt}
+          placeholder="试跑提示词"
+          onChange={(event) => setTrialPrompt(event.target.value)}
+        />
+        <Input.TextArea
+          value={trialParameters}
+          placeholder='试跑参数 JSON，例如 {"namespace":"default"}'
+          onChange={(event) => setTrialParameters(event.target.value)}
+        />
+        <Space wrap>
+          {!requestedSkill && isOwner && asset?.draftDigest ? (
+            <Button
+              loading={actionMutation.isPending}
+              disabled={actionMutation.blocked || hasFindings}
+              onClick={() => submitTrial('trial')}
+            >
+              试跑草稿
+            </Button>
+          ) : null}
+          {asset?.published ? (
+            <Button
+              icon={<ThunderboltOutlined />}
+              loading={actionMutation.isPending}
+              disabled={actionMutation.blocked}
+              onClick={() => submitTrial('run')}
+            >
+              运行已发布版本
+            </Button>
+          ) : null}
+        </Space>
+      </Space>
+    </Card>
+  )
+  const actionReceipt = lastAction ? (
+    <ContextFeedback
+      type="success"
+      title="请求已返回"
+      description={
+        <Space orientation="vertical" size={2}>
+          {lastAction.runId ? <Text>运行 ID：{lastAction.runId}</Text> : null}
+          {lastAction.project ? (
+            <Text>
+              项目：{lastAction.project.name}（{lastAction.project.status}）
+            </Text>
+          ) : null}
+          <Text type="secondary">请以实际运行记录和资源状态为准。</Text>
+        </Space>
+      }
+    />
+  ) : null
+
+  const trigger = (
+    <Tooltip title="能力共享" placement="right">
+      <Button
+        type="text"
+        aria-label="能力共享"
+        className="soha-ai-rail-action soha-icon-trigger"
+        icon={<BookOutlined />}
+        onClick={() => setOpen(true)}
+      />
+    </Tooltip>
+  )
+
+  if (requestedSkill) {
+    return (
+      <>
+        {trigger}
+        <Drawer
+          key="suggested-skill"
+          destroyOnHidden
+          size={960}
+          open={open}
+          onClose={() => {
+            setOpen(false)
+            setRequestedSkill(undefined)
+          }}
+          title="诊断 Skill"
+          extra={
+            <Button
+              icon={<ReloadOutlined />}
+              loading={detailQuery.isFetching}
+              onClick={() => void refresh()}
+            >
+              刷新
+            </Button>
+          }
+        >
+          {detailQuery.isFetching || detailQuery.isPending ? (
+            <Spin />
+          ) : !pinnedVersion ? (
+            <ContextFeedback
+              type="warning"
+              title="诊断 Skill 已更新或不可用"
+              description="请从最新经验卡重新打开诊断 Skill。"
+            />
+          ) : (
+            <Space orientation="vertical" size={14} style={{ width: '100%' }}>
+              <ContextFeedback
+                type="info"
+                title={`已按诊断链接校验 Skill v${pinnedVersion.version}`}
+                description={`发布摘要 ${shortDigest(pinnedVersion.digest)} 与当前版本一致；运行需要在此显式操作，不会自动执行。`}
+              />
+              <Card size="small" title={pinnedVersion.input.title}>
+                <Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
+                  {pinnedVersion.input.body}
+                </Paragraph>
+                {pinnedVersion.input.applicability ? (
+                  <Text type="secondary">适用条件：{pinnedVersion.input.applicability}</Text>
+                ) : null}
+              </Card>
+              {actionMutation.feedback}
+              {formError ? <ContextFeedback type="error" title={formError} /> : null}
+              {skillRunForm}
+              {actionReceipt}
+            </Space>
+          )}
+        </Drawer>
+      </>
+    )
+  }
+
   return (
     <>
-      <Tooltip title="能力共享" placement="right">
-        <Button
-          type="text"
-          aria-label="能力共享"
-          className="soha-ai-rail-action soha-icon-trigger"
-          icon={<BookOutlined />}
-          onClick={() => setOpen(true)}
-        />
-      </Tooltip>
+      {trigger}
       <Drawer
+        key="catalog"
         destroyOnHidden
         size={960}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false)
+          setRequestedSkill(undefined)
+        }}
         title={
           <Flex align="center" gap={8}>
             <BookOutlined />
@@ -671,7 +872,10 @@ export function AssistantMesh({
                     key={item.id}
                     size="small"
                     hoverable
-                    onClick={() => setSelected({ id: item.id, kind: item.kind })}
+                    onClick={() => {
+                      setSelected({ id: item.id, kind: item.kind })
+                      setRequestedSkill(undefined)
+                    }}
                     title={
                       <Flex gap={6} align="center" justify="space-between">
                         <Text ellipsis>{input?.title || '未命名能力'}</Text>
@@ -812,6 +1016,18 @@ export function AssistantMesh({
                             )
                           }
                         />
+                        {draftInput.kind === 'experience_card' ? (
+                          <SkillRefSelect
+                            owner={owner}
+                            value={draftInput.skillRef}
+                            onChange={(value) =>
+                              setDraftInput((current) =>
+                                current ? { ...current, skillRef: value } : current,
+                              )
+                            }
+                            ariaLabel="经验卡关联诊断 Skill（可选）"
+                          />
+                        ) : null}
                         <Flex justify="space-between" align="center" gap={8} wrap="wrap">
                           <Text type="secondary" style={{ fontSize: 12 }}>
                             保存会校验 digest；内容被他人更新时需刷新后重试。
@@ -855,70 +1071,7 @@ export function AssistantMesh({
                     />
                   ) : null}
 
-                  {asset.kind === 'skill' ? (
-                    <Card size="small" title="Skill 试跑与运行">
-                      {asset.trial ? (
-                        <ContextFeedback
-                          type={trialCurrent ? 'info' : 'warning'}
-                          style={{ marginBottom: 12 }}
-                          title={
-                            trialCurrent
-                              ? `试跑 ${asset.trial.status}`
-                              : '试跑已失效，内容或依赖已变化，请重跑'
-                          }
-                          description={
-                            trialCurrent && asset.trial.status === 'completed'
-                              ? '请核对本次运行结果，再发布此草稿。'
-                              : '未完成或已失效的试跑不能作为发布依据。'
-                          }
-                        />
-                      ) : null}
-                      <Space orientation="vertical" size={10} style={{ width: '100%' }}>
-                        <Select
-                          showSearch={{ optionFilterProp: 'label' }}
-                          placeholder="选择试跑会话"
-                          value={trialSessionId || undefined}
-                          options={sessions.map((session) => ({
-                            value: session.id,
-                            label: session.title,
-                          }))}
-                          onChange={setTrialSessionId}
-                          style={{ width: '100%' }}
-                        />
-                        <Input.TextArea
-                          value={trialPrompt}
-                          placeholder="试跑提示词"
-                          onChange={(event) => setTrialPrompt(event.target.value)}
-                        />
-                        <Input.TextArea
-                          value={trialParameters}
-                          placeholder='试跑参数 JSON，例如 {"namespace":"default"}'
-                          onChange={(event) => setTrialParameters(event.target.value)}
-                        />
-                        <Space wrap>
-                          {isOwner && asset.draftDigest ? (
-                            <Button
-                              loading={actionMutation.isPending}
-                              disabled={actionMutation.blocked || hasFindings}
-                              onClick={() => submitTrial('trial')}
-                            >
-                              试跑草稿
-                            </Button>
-                          ) : null}
-                          {asset.published ? (
-                            <Button
-                              icon={<ThunderboltOutlined />}
-                              loading={actionMutation.isPending}
-                              disabled={actionMutation.blocked}
-                              onClick={() => submitTrial('run')}
-                            >
-                              运行已发布版本
-                            </Button>
-                          ) : null}
-                        </Space>
-                      </Space>
-                    </Card>
-                  ) : null}
+                  {asset.kind === 'skill' ? skillRunForm : null}
 
                   {isOwner && asset.draftDigest ? (
                     <Card size="small" title={asset.kind === 'mcp' ? 'MCP 发布提案' : '发布'}>
@@ -1187,23 +1340,7 @@ export function AssistantMesh({
                     </Space>
                   ) : null}
 
-                  {lastAction ? (
-                    <ContextFeedback
-                      type="success"
-                      title="请求已返回"
-                      description={
-                        <Space orientation="vertical" size={2}>
-                          {lastAction.runId ? <Text>运行 ID：{lastAction.runId}</Text> : null}
-                          {lastAction.project ? (
-                            <Text>
-                              项目：{lastAction.project.name}（{lastAction.project.status}）
-                            </Text>
-                          ) : null}
-                          <Text type="secondary">请以实际运行记录和资源状态为准。</Text>
-                        </Space>
-                      }
-                    />
-                  ) : null}
+                  {actionReceipt}
                 </Space>
               ) : null}
             </div>

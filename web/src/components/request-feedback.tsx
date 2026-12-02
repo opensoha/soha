@@ -347,8 +347,7 @@ function publishReadNotice() {
     description: <ReadFailureNotice entries={entries} owner={owner} />,
     type: 'warning',
     role: 'status',
-    placement:
-      typeof window !== 'undefined' && window.innerWidth <= 768 ? 'topRight' : 'bottomLeft',
+    placement: 'topRight',
     style: { width: 'min(384px, calc(100vw - 48px))', background: 'var(--soha-bg-surface)' },
     duration: 0,
     onClose: () => {
@@ -642,8 +641,7 @@ export function OperationFeedback({
         key: owner.activeKey,
         className: 'soha-operation-feedback',
         style: { width: 'min(384px, calc(100vw - 48px))', background: 'var(--soha-bg-surface)' },
-        placement:
-          typeof window !== 'undefined' && window.innerWidth <= 768 ? 'topRight' : 'bottomLeft',
+        placement: 'topRight',
         role: error ? 'alert' : 'status',
         type: error
           ? uncertain || refreshUnavailable

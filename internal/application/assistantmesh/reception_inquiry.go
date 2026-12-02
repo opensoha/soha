@@ -194,12 +194,73 @@ func (s *Reception) inquiryView(ctx context.Context, p identity.Principal, item 
 	if item.PurgeAfter != nil && !nowUTC().Before(*item.PurgeAfter) {
 		view.Question, view.Answer, view.Citations = "", "", nil
 	}
+	view.SharedExperienceCard = p.UserID == item.OwnerID && item.SharedExperienceCard && view.Question != ""
 	if item.Status == domain.InquiryAnswered && view.Answer != "" {
 		if err := s.filterStoredAnswer(ctx, &view); err != nil {
 			return InquiryView{}, err
 		}
 	}
+	if err := s.decorateInquiryView(ctx, p, &view); err != nil {
+		return InquiryView{}, err
+	}
 	return view, nil
+}
+
+func (s *Reception) decorateInquiryView(ctx context.Context, p identity.Principal, view *InquiryView) error {
+	published, ok, err := s.answerCard(ctx, p, view.Inquiry)
+	if err != nil || !ok {
+		return err
+	}
+	view.ReuseFeedbackAvailable = true
+	view.ReuseFeedback = cloneReuseFeedback(view.Inquiry.ReuseFeedback)
+	if published.Input.SkillRef == nil {
+		return nil
+	}
+	if _, err := s.assets.ResolveApprovedSkill(ctx, p, *published.Input.SkillRef); err != nil {
+		return nil
+	}
+	ref := *published.Input.SkillRef
+	view.SuggestedSkill = &ref
+	return nil
+}
+
+func (s *Reception) answerCard(ctx context.Context, p identity.Principal, item domain.Inquiry) (*Version, bool, error) {
+	if p.UserID != item.CallerID || item.Status != domain.InquiryAnswered || item.Answer == "" || len(item.Citations) != 1 ||
+		item.PurgeAfter == nil || !nowUTC().Before(*item.PurgeAfter) {
+		return nil, false, nil
+	}
+	citation := item.Citations[0]
+	record, value, err := s.assets.load(ctx, citation.AssetID)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if record.OwnerID != item.OwnerID || record.Kind != domain.KindExperienceCard || value.Published == nil ||
+		value.Published.Version != citation.Version || expired(*value.Published, nowUTC()) ||
+		!domain.AudienceAllows(record.OwnerID, value.Published.Audience, p) {
+		return nil, false, nil
+	}
+	if _, err := s.openOwner(ctx, item.OwnerID); err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	return value.Published, true, nil
+}
+
+func cloneReuseFeedback(value *domain.ReuseFeedback) *domain.ReuseFeedback {
+	if value == nil {
+		return nil
+	}
+	cloned := *value
+	if value.Independent != nil {
+		independent := *value.Independent
+		cloned.Independent = &independent
+	}
+	return &cloned
 }
 
 func (s *Reception) participantName(ctx context.Context, userID string) string {
@@ -267,6 +328,28 @@ func (s *Reception) ListInquiries(ctx context.Context, p identity.Principal, dir
 	return results, nil
 }
 
+func (s *Reception) Inquiry(ctx context.Context, p identity.Principal, inquiryID string) (InquiryView, error) {
+	p, err := s.prepare(ctx, p)
+	if err != nil {
+		return InquiryView{}, err
+	}
+	if !validReceptionID(inquiryID) {
+		return InquiryView{}, apperrors.ErrInvalidArgument
+	}
+	item, err := s.store.FindVisibleInquiry(ctx, p.UserID, inquiryID, nowUTC())
+	if err != nil {
+		return InquiryView{}, err
+	}
+	view, err := s.inquiryView(ctx, p, item)
+	if err != nil {
+		return InquiryView{}, err
+	}
+	if view.Question == "" {
+		return InquiryView{}, apperrors.ErrNotFound
+	}
+	return view, nil
+}
+
 func (s *Reception) Reply(ctx context.Context, p identity.Principal, inquiryID, text string) (InquiryView, error) {
 	p, err := s.prepare(ctx, p)
 	if err != nil {
@@ -283,7 +366,7 @@ func (s *Reception) Reply(ctx context.Context, p identity.Principal, inquiryID, 
 	if err != nil {
 		return InquiryView{}, err
 	}
-	item, err := s.store.ReplyInquiry(ctx, p.UserID, inquiryID, answer, nowUTC(), policy.Limits.Retention)
+	item, err := s.store.ReplyInquiry(ctx, p.UserID, inquiryID, answer, nowUTC(), policy.Limits.Retention, false)
 	if err != nil {
 		return InquiryView{}, err
 	}

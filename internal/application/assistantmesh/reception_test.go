@@ -32,6 +32,10 @@ type receptionTestStore struct {
 	afterCreate func()
 }
 
+func (s *receptionTestStore) WithReceptionTransaction(ctx context.Context, apply func(context.Context) error) error {
+	return apply(ctx)
+}
+
 func (s *receptionTestStore) GetProfile(context.Context, string) (domain.Profile, error) {
 	return s.profile, nil
 }
@@ -44,6 +48,44 @@ func (s *receptionTestStore) GetInquiry(_ context.Context, caller, request strin
 		return domain.Inquiry{}, apperrors.ErrNotFound
 	}
 	return item, nil
+}
+
+func (s *receptionTestStore) GetInquiryByID(_ context.Context, caller, inquiryID string) (domain.Inquiry, error) {
+	for _, item := range s.inquiries {
+		if item.ID == inquiryID && item.CallerID == caller {
+			return item, nil
+		}
+	}
+	return domain.Inquiry{}, apperrors.ErrNotFound
+}
+
+func (s *receptionTestStore) PutReuseFeedback(_ context.Context, caller, inquiryID string, feedback domain.ReuseFeedback) (domain.Inquiry, error) {
+	for key, item := range s.inquiries {
+		if item.ID != inquiryID || item.CallerID != caller || item.Status != domain.InquiryAnswered ||
+			item.Answer == "" || item.PurgeAfter == nil || !nowUTC().Before(*item.PurgeAfter) {
+			continue
+		}
+		if item.ReuseFeedback != nil && item.ReuseFeedback.Outcome == feedback.Outcome &&
+			equalOptionalBool(item.ReuseFeedback.Independent, feedback.Independent) {
+			return item, nil
+		}
+		cloned := feedback
+		if feedback.Independent != nil {
+			independent := *feedback.Independent
+			cloned.Independent = &independent
+		}
+		item.ReuseFeedback = &cloned
+		s.inquiries[key] = item
+		return item, nil
+	}
+	return domain.Inquiry{}, apperrors.ErrNotFound
+}
+
+func equalOptionalBool(left, right *bool) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return *left == *right
 }
 func (s *receptionTestStore) CreateInquiry(_ context.Context, item domain.Inquiry, _ domain.InquiryLimits) (domain.Inquiry, error) {
 	s.inquiries[item.RequestID] = item
