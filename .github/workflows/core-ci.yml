@@ -17,11 +17,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: package-lock.json
       - &setup-go
         uses: actions/setup-go@v6
         with:
@@ -54,14 +49,7 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_proxy_test_engines.py'
           python3 -m unittest discover -s scripts -p 'test_proxy_native_tests.py'
           python3 -m unittest discover -s scripts -p 'test_go_test_evidence.py'
-      - name: Install source workspace
-        run: npm ci
-      - name: Build and stage same-source Web and SDK
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run build:web
-      - name: Test
-        run: go test ./...
+          python3 -m unittest discover -s scripts -p 'test_core_go_test_shard.py'
       - name: Vet
         run: go vet ./...
       - name: Production complexity gate
@@ -82,23 +70,82 @@ jobs:
           version: v2.14.0
           # Keep the PR patch filter without the GitHub API's diff-size limits.
           args: --timeout=5m --new-from-patch=${{ runner.temp }}/soha-pr-lint.patch
+
+  binaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - *setup-go
+      - name: Install source workspace
+        run: npm ci
+      - name: Build and stage same-source Web and SDK
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build:web
       - name: Build application binaries
         run: |
           CGO_ENABLED=0 go build -tags embedassets -o /tmp/soha ./cmd/server
           CGO_ENABLED=0 go build -o /tmp/network-control ./cmd/network-control
           CGO_ENABLED=0 go build -o /tmp/ingest ./cmd/ingest
 
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - *setup-go
+      - name: Test
+        env:
+          GOFLAGS: -mod=readonly
+          SHARD: ${{ matrix.shard }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash scripts/run-core-go-test-shard.sh test "$SHARD"
+
   race:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - *setup-go
       - name: Race test
-        run: go test -race ./...
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: bash scripts/run-core-go-test-shard.sh race "$SHARD"
+
+  native-proxy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - *setup-go
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
       - name: Require isolated native proxy integration
         run: python3 scripts/run-proxy-native-tests.py --sdk-mode source --out "$RUNNER_TEMP/proxy-native-source.json"
+      - name: Verify strict native proxy receipt for this commit
+        run: node contracts/scripts/verify-native-receipt.mjs "$RUNNER_TEMP/proxy-native-source.json" source "$GITHUB_SHA"
       - name: Save native proxy evidence
         if: always()
         uses: actions/upload-artifact@v7

@@ -6,11 +6,12 @@ on:
 permissions:
   contents: read
 
+env:
+  COVERAGE_SHARDS: '5'
+
 jobs:
   verify:
     runs-on: ubuntu-latest
-    outputs:
-      dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}
     steps:
       - name: Checkout same-source workspace
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -82,9 +83,24 @@ jobs:
       - name: Typecheck
         working-directory: web
         run: npm run typecheck
+
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}
+    steps:
+      - &checkout-source
+        name: Checkout same-source workspace
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - *setup-node
+      - *install-workspace
+      - *generate-sdk
       - name: Build
         working-directory: web
-        run: npm run build
+        # The independent Typecheck step runs the same tsc gate as npm run build.
+        run: npm exec -- vite build
       - name: Bundle budget
         working-directory: web
         run: npm run check:bundle-budget
@@ -105,46 +121,85 @@ jobs:
 
   coverage:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     steps:
-      - name: Checkout same-source workspace
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
+      - *checkout-source
       - *setup-node
       - *install-workspace
-      - *generate-sdk
+      - name: Verify tracked workspace SDK link
+        # The required Core build checks generated SDK freshness for the same checkout.
+        run: python3 scripts/source-workspace.py check-npm
       - name: Test with coverage
         working-directory: web
-        run: npm run test:coverage
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"
+      - name: Upload coverage shard
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: soha-web-coverage-${{ github.sha }}-${{ matrix.shard }}
+          path: web/.vitest-reports/blob-${{ matrix.shard }}-${{ env.COVERAGE_SHARDS }}.json
+          include-hidden-files: true
+          if-no-files-found: error
+          # Keep successful sibling shards available when rerunning failed jobs.
+          overwrite: true
+
+  coverage-report:
+    needs: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout-source
+      - *setup-node
+      - *install-workspace
+      # The shards already ran with the generated SDK. Merge replays their recorded coverage.
+      - name: Download coverage shards for this source revision
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
+        with:
+          pattern: soha-web-coverage-${{ github.sha }}-*
+          path: ${{ runner.temp }}/web-coverage-download
+          digest-mismatch: error
+      - name: Require all coverage shards
+        working-directory: web
+        run: >-
+          node scripts/prepare-ci-coverage-reports.mjs
+          "$RUNNER_TEMP/web-coverage-download" "$RUNNER_TEMP/web-coverage-merge"
+          "soha-web-coverage-$GITHUB_SHA" "$COVERAGE_SHARDS"
+      - name: Merge coverage and enforce global thresholds
+        working-directory: web
+        run: npm run test:coverage -- --merge-reports="$RUNNER_TEMP/web-coverage-merge"
 
   browser:
-    needs: verify
+    needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
-      - name: Checkout same-source workspace
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
+      - *checkout-source
       - *setup-node
       - *install-workspace
       - *install-chromium
       - name: Require the verified Web build artifact ID
         env:
-          DIST_ARTIFACT_ID: ${{ needs.verify.outputs.dist-artifact-id }}
+          DIST_ARTIFACT_ID: ${{ needs.build.outputs.dist-artifact-id }}
         run: '[[ "$DIST_ARTIFACT_ID" =~ ^[0-9]+$ ]]'
       - name: Download the verified Web build
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
         with:
-          artifact-ids: ${{ needs.verify.outputs.dist-artifact-id }}
+          artifact-ids: ${{ needs.build.outputs.dist-artifact-id }}
           path: web/dist
           digest-mismatch: error
       - name: Browser regression including migrated Kubernetes baseline
         working-directory: web
         env:
           SOHA_E2E_TASK_ID: ci-browser-${{ matrix.shard }}
+          SOHA_E2E_WORKERS: '2'
           SHARD: ${{ matrix.shard }}
-        run: npm run test:e2e -- --shard="$SHARD/3"
+          SHARD_COUNT: ${{ strategy.job-total }}
+        run: |
+          node scripts/prepare-ci-browser-shard.mjs "$SHARD" "$SHARD_COUNT" "$RUNNER_TEMP/browser-specs.txt"
+          npm run test:e2e -- --test-list "$RUNNER_TEMP/browser-specs.txt"

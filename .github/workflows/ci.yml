@@ -54,6 +54,9 @@ jobs:
     needs: route
     if: needs.route.outputs.contracts == 'true'
     uses: ./.github/workflows/contracts-ci.yml
+    with:
+      contracts_sha: ${{ github.sha }}
+      parallel_checks: true
   cli:
     needs: route
     if: needs.route.outputs.cli == 'true'
