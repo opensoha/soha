@@ -411,16 +411,16 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("path: web/dist\n          include-hidden-files: true\n          if-no-files-found: error", upload)
         self.assertLess(build.index("run: npm exec -- vite build"), build.index("run: npm run check:bundle-budget"))
         self.assertLess(build.index("run: npm run check:bundle-budget"), build.index("id: upload-dist"))
-        for block in (build, coverage, report):
+        for block in (build, coverage):
             self.assertIn("- *generate-sdk", block)
         for block in (build, coverage, report, browser):
             self.assertIn("- *setup-node", block)
             self.assertIn("- *install-workspace", block)
 
-        self.assert_shard_matrix(coverage, 4)
-        self.assertIn("  COVERAGE_SHARDS: '4'\n", workflow)
+        self.assert_shard_matrix(coverage, 5)
+        self.assertIn("  COVERAGE_SHARDS: '5'\n", workflow)
         self.assertIn("SHARD: ${{ matrix.shard }}", coverage)
-        self.assertIn('npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --shard="$SHARD/$COVERAGE_SHARDS"', coverage)
+        self.assertIn('npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"', coverage)
         self.assertIn("name: soha-web-coverage-${{ github.sha }}-${{ matrix.shard }}", coverage)
         self.assertIn("path: web/.vitest-reports/blob-${{ matrix.shard }}-${{ env.COVERAGE_SHARDS }}.json\n"
                       "          include-hidden-files: true\n          if-no-files-found: error", coverage)

@@ -790,15 +790,18 @@ test('Pod YAML draft survives detail refresh and returning from another tab', as
   await editor.press('ControlOrMeta+Home')
   await editor.pressSequentially('# task117-pods-draft')
   await editor.press('Enter')
+  await expect(lines).toContainText('task117-pods-draft')
   const reads = state.detailReads
   await page
     .locator('.soha-workload-detail-header')
     .getByRole('button', { name: '刷新', exact: true })
     .click()
   await expect.poll(() => state.detailReads).toBeGreaterThan(reads)
+  await editor.press('ControlOrMeta+Home')
   await expect(lines).toContainText('task117-pods-draft')
   await page.getByRole('tab', { name: '存储与挂载', exact: true }).click()
   await page.getByRole('tab', { name: 'YAML', exact: true }).click()
+  await editor.press('ControlOrMeta+Home')
   await expect(lines).toContainText('task117-pods-draft')
   expect(state.terminalTickets).toBe(0)
   verifyBrowserEvidence(evidence)

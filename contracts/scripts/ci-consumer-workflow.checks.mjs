@@ -282,13 +282,13 @@ test("active router waits for every selected workflow and preserves the original
   const webStep = (job, name) => web.jobs[job].steps.find((step) => step.name === name);
   const coverage = webStep("coverage", "Test with coverage");
   assert.equal(coverage["working-directory"], "web");
-  assert.equal(coverage.run, 'npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --shard="$SHARD/$COVERAGE_SHARDS"');
+  assert.equal(coverage.run, 'npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"');
   assert.equal(webStep("coverage-report", "Merge coverage and enforce global thresholds").run,
     'npm run test:coverage -- --merge-reports="$RUNNER_TEMP/web-coverage-merge"');
-  assert.deepEqual(web.jobs.coverage.strategy.matrix, { shard: [1, 2, 3, 4] });
+  assert.deepEqual(web.jobs.coverage.strategy.matrix, { shard: [1, 2, 3, 4, 5] });
   assert.deepEqual(web.jobs.browser.strategy.matrix, { shard: [1, 2, 3, 4, 5, 6] });
   for (const name of ["coverage", "browser"]) assert.equal(web.jobs[name].strategy["fail-fast"], false);
-  assert.equal(web.env.COVERAGE_SHARDS, "4");
+  assert.equal(web.env.COVERAGE_SHARDS, "5");
   assert.equal(web.jobs.build.outputs["dist-artifact-id"], "${{ steps.upload-dist.outputs.artifact-id }}");
   assert.equal(webStep("build", "Upload the verified Web build for browser shards").id, "upload-dist");
   const download = webStep("browser", "Download the verified Web build");

@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  COVERAGE_SHARDS: '4'
+  COVERAGE_SHARDS: '5'
 
 jobs:
   verify:
@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - *checkout-source
       - *setup-node
@@ -134,7 +134,7 @@ jobs:
         working-directory: web
         env:
           SHARD: ${{ matrix.shard }}
-        run: npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --shard="$SHARD/$COVERAGE_SHARDS"
+        run: npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"
       - name: Upload coverage shard
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -152,7 +152,7 @@ jobs:
       - *checkout-source
       - *setup-node
       - *install-workspace
-      - *generate-sdk
+      # The shards already ran with the generated SDK. Merge replays their recorded coverage.
       - name: Download coverage shards for this source revision
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
         with:
