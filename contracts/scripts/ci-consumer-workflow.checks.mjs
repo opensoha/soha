@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -67,7 +67,9 @@ for (const failures of [[true, false], [false, true], [true, true], [false, fals
     const report = join(directory, "summary");
     writeFileSync(join(directory, "npm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TRACE"\ncase "$*" in *--declared*) exit "$DECLARED_EXIT";; *) exit "$CANDIDATE_EXIT";; esac\n', { mode: 0o755 });
     const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: "soha-web", CONTRACTS_SHA: "a".repeat(40), GITHUB_WORKSPACE: directory, DECLARED_EXIT: failures[0] ? "17" : "0", CANDIDATE_EXIT: failures[1] ? "23" : "0" };
-    const results = [declared, candidate].map((step) => spawnSync("bash", ["-e", "-o", "pipefail", "-c", step.run], { env }));
+    const cwd = join(directory, "source/contracts");
+    mkdirSync(cwd, { recursive: true });
+    const results = [declared, candidate].map((step) => spawnSync("bash", ["-e", "-o", "pipefail", "-c", step.run], { cwd, env }));
     assert.deepEqual(results.map((result) => result.status !== 0), failures);
     assert.equal(readFileSync(trace, "utf8").trim().split("\n").length, 2);
     const outcomes = results.map((result) => result.status === 0 ? "success" : "failure");
@@ -100,15 +102,19 @@ for (const consumer of ["soha", "soha-web", "soha-app", "soha-cli", "soha-agent"
     t.after(() => rmSync(directory, { recursive: true, force: true }));
     const trace = join(directory, "trace");
     const report = join(directory, "summary");
-    writeFileSync(join(directory, "npm"), '#!/bin/sh\nprintf "%s\\n" "$*" "$SOHA_CONSUMER_ROOT" >> "$TRACE"\n', { mode: 0o755 });
+    const cwd = join(directory, "source/contracts");
+    mkdirSync(cwd, { recursive: true });
+    writeFileSync(join(directory, "source/pnpm-lock.yaml"), "");
+    writeFileSync(join(directory, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" "$SOHA_CONSUMER_ROOT" >> "$TRACE"\n', { mode: 0o755 });
     const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: consumer,
       CONTRACTS_SHA: "a".repeat(40), GITHUB_WORKSPACE: directory, RECOVERY_CONTROL_SHA: "",
       SOHA_CONSUMER_ROOT: join(directory, "consumers"), GITHUB_STEP_SUMMARY: report,
       DECLARED_RESULT: "success", CANDIDATE_RESULT: "success" };
-    const result = spawnSync("bash", ["-e", "-c", candidate.run], { env });
+    const result = spawnSync("bash", ["-e", "-c", candidate.run], { cwd, env });
     assert.equal(result.status, 0, result.stderr?.toString());
     const [command, consumerRoot] = readFileSync(trace, "utf8").trim().split("\n");
     const internal = ["soha", "soha-cli", "soha-agent"].includes(consumer);
+    assert.match(command, /^--filter @opensoha\/contracts run check:consumers /);
     assert.equal(command.includes("--internal-source"), internal);
     assert.equal(consumerRoot, join(directory, internal ? "source" : "consumers"));
     assert.ok(command.includes(`--consumer ${consumer} --require-all --contracts-sha ${env.CONTRACTS_SHA}`));
@@ -136,7 +142,7 @@ test("active router waits for every selected workflow and preserves the original
   assert.deepEqual(Object.keys(web.on), ["workflow_call"]);
   for (const name of ["Release workflow guard", "Enhanced workflow trust guard", "E2E typecheck", "Route architecture guard", "Frontend boundary guard", "Shared table import guard", "Lint", "Format check", "Typecheck", "Build", "Bundle budget", "Browser regression including migrated Kubernetes baseline"])
     assert.ok(web.jobs.verify.steps.some((step) => step.name === name), `missing Web ${name}`);
-  const coverage = web.jobs.verify.steps.find((step) => step.run === "npm run test:coverage");
+  const coverage = web.jobs.verify.steps.find((step) => step.run === "pnpm run test:coverage");
   assert.equal(coverage?.["working-directory"], "web", "missing Web test execution with coverage");
   assert.equal(coverage.if, undefined, "Web coverage must run on every selected verification");
   const webScripts = JSON.parse(readFileSync(join(root, "../web/package.json"), "utf8")).scripts;
@@ -145,8 +151,10 @@ test("active router waits for every selected workflow and preserves the original
   assert.deepEqual(Object.keys(deletion.on), ["workflow_call", "workflow_dispatch"]);
   assert.ok(deletion.jobs["postgres-deletion"].services.postgres);
   assert.ok(deletion.jobs["postgres-deletion"].steps.find((step) => step.name === "Run actual PostgreSQL deletion scenarios").run.includes("scripts/check-go-test-evidence.py"));
-  assert.equal(source.includes("npm test"), true);
-  assert.equal(workflow.jobs.verify.steps.find((step) => step.run === "npm test").env.GOWORK, "off");
+  const contractsTest = workflow.jobs.verify.steps.find((step) => step.name === "Test exact Contracts source");
+  assert.equal(contractsTest.env.GOWORK, "off");
+  assert.match(contractsTest.run, /pnpm --filter @opensoha\/contracts run test/);
+  assert.match(contractsTest.run, /else\s+npm test/);
 });
 
 
@@ -225,7 +233,10 @@ test("recovery controls require the exact owning main caller before any checkout
     assert.equal(step.run.includes("CONTRACTS_TOOL_ROOT"), false, "YAML tests stay with installed original-source dependencies");
   }
   assert.equal(workflow.jobs.verify.defaults.run["working-directory"], "source/contracts");
-  assert.equal(workflow.jobs.verify.steps.find((step) => step.run === "npm ci")["working-directory"], "source");
+  const install = workflow.jobs.verify.steps.find((step) => step.name === "Install exact source workspace");
+  assert.equal(install["working-directory"], "source");
+  assert.match(install.run, /pnpm install --frozen-lockfile/);
+  assert.match(install.run, /else\s+npm ci/);
   assert.equal(workflow.jobs["internal-source"].defaults.run["working-directory"], "source");
 });
 

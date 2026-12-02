@@ -157,7 +157,7 @@ async function checkGeneratedOutput(generatedRoot) {
   }
   if (staleOutputs.length > 0) {
     for (const path of staleOutputs) {
-      console.error(`${path} is out of date. Run npm run generate.`);
+      console.error(`${path} is out of date. Run pnpm run generate.`);
     }
     throw new Error("generated SDK entrypoints are out of date");
   }

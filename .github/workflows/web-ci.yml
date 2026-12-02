@@ -15,40 +15,41 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Install source workspace
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - name: Test the plugin UI bridge and its public types
-        run: npm test --workspace @opensoha/plugin-ui-sdk
+        run: pnpm --filter @opensoha/plugin-ui-sdk run test
       - name: Audit source workspace dependencies
-        run: npm run check:dependencies
-      - name: Generate same-source SDK and verify npm link
+        run: pnpm run check:dependencies
+      - name: Generate and verify the same-source SDK
         run: |
-          npm run generate --workspace @opensoha/contracts
-          python3 scripts/source-workspace.py check-npm
+          pnpm --filter @opensoha/contracts run generate
+          pnpm run check:workspace
       - name: Release workflow guard
         working-directory: web
-        run: npm run check:release-workflow
+        run: pnpm run check:release-workflow
       - name: Enhanced workflow trust guard
         working-directory: web
-        run: npm run check:quality-workflows
+        run: pnpm run check:quality-workflows
       - name: Install deterministic browser
         working-directory: web
-        run: npx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
       - name: Verify dependency security and browser compatibility
         run: node --test web/scripts/check-dependency-compat.mjs
       - name: Verify selector parser and bounded cache compatibility
         run: node --test web/scripts/check-selector-compat.mjs
       - name: E2E typecheck
         working-directory: web
-        run: npm run typecheck:e2e
+        run: pnpm run typecheck:e2e
       - name: Route architecture guard
         working-directory: web
-        run: npm run check:routes
+        run: pnpm run check:routes
       - name: Resolve actual or reviewed migration Web baseline
         id: web-base
         env:
@@ -58,7 +59,7 @@ jobs:
         working-directory: web
         env:
           FRONTEND_BOUNDARY_BASE_REF: ${{ steps.web-base.outputs.sha }}
-        run: npm run check:frontend-boundaries
+        run: pnpm run check:frontend-boundaries
       - name: Shared table import guard
         working-directory: web
         env:
@@ -66,27 +67,27 @@ jobs:
         run: node scripts/check-table-boundaries.mjs
       - name: Lint
         working-directory: web
-        run: npm run lint
+        run: pnpm run lint
       - name: Format check
         working-directory: web
-        run: npm run format:check
+        run: pnpm run format:check
       - name: Typecheck
         working-directory: web
-        run: npm run typecheck
+        run: pnpm run typecheck
       - name: Test with coverage
         working-directory: web
-        run: npm run test:coverage
+        run: pnpm run test:coverage
       - name: Build
         working-directory: web
-        run: npm run build
+        run: pnpm run build
       - name: Bundle budget
         working-directory: web
-        run: npm run check:bundle-budget
+        run: pnpm run check:bundle-budget
       - name: Browser regression including migrated Kubernetes baseline
         working-directory: web
         run: |
-          npm run check:auth-artifacts
-          npm run test:e2e
+          pnpm run check:auth-artifacts
+          pnpm run test:e2e
       - name: Upload bundle manifest
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

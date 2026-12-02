@@ -4,7 +4,7 @@ import { after, test } from 'node:test'
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { chromium } from '@playwright/test'
 import { z } from 'zod'
@@ -18,6 +18,8 @@ const outputRoot = mkdtempSync(
 process.env.MIDSCENE_RUN_DIR = outputRoot
 delete process.env.MIDSCENE_LOG_DIR
 const require = createRequire(import.meta.url)
+const coreRoot = join(dirname(require.resolve('@midscene/core')), '../..')
+const playgroundRoot = join(dirname(require.resolve('@midscene/playground')), '../..')
 const runDirectories = [await import('@midscene/shared/common'), require('@midscene/shared/common')]
 const loggers = [await import('@midscene/shared/logger'), require('@midscene/shared/logger')]
 const logDirectory = join(outputRoot, 'log')
@@ -85,7 +87,7 @@ test('Midscene accepts a partial AI context and rejects unknown context keys', (
 })
 
 function loadBundledZod(path) {
-  let source = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
+  let source = readFileSync(path, 'utf8')
   if (path.includes('report-html-template')) {
     const html = JSON.parse(source.match(/REPORT_HTML_TEMPLATE = (".*");/s)[1])
     source = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
@@ -124,18 +126,9 @@ function loadBundledZod(path) {
 for (const [name, engine] of [
   ['ESM', legacyZod],
   ['CJS', require('zod/v3').z],
-  [
-    'report ESM bundle',
-    loadBundledZod('node_modules/@midscene/core/dist/es/report-html-template.mjs'),
-  ],
-  [
-    'report CJS bundle',
-    loadBundledZod('node_modules/@midscene/core/dist/lib/report-html-template.js'),
-  ],
-  [
-    'Playground bundle',
-    loadBundledZod('node_modules/@midscene/playground/static/static/js/208.eb5899a1.js'),
-  ],
+  ['report ESM bundle', loadBundledZod(join(coreRoot, 'dist/es/report-html-template.mjs'))],
+  ['report CJS bundle', loadBundledZod(join(coreRoot, 'dist/lib/report-html-template.js'))],
+  ['Playground bundle', loadBundledZod(join(playgroundRoot, 'static/static/js/208.eb5899a1.js'))],
 ]) {
   for (const asynchronous of [false, true]) {
     test(`Zod v3 ${name} ${asynchronous ? 'async' : 'sync'} bounded collection security`, async () => {
@@ -312,9 +305,7 @@ test('patched report and Playground assets load in Chromium without a server or 
       if (relative.includes('..') || (relative !== 'index.html' && !relative.startsWith('static/')))
         return route.abort()
       try {
-        const body = readFileSync(
-          new URL(`../../node_modules/@midscene/playground/static/${relative}`, import.meta.url),
-        )
+        const body = readFileSync(join(playgroundRoot, 'static', relative))
         loaded.add(relative)
         const contentType = relative.endsWith('.js')
           ? 'application/javascript'

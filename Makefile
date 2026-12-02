@@ -70,7 +70,7 @@ dev-api: init-config ## Run the Go API server locally.
 
 dev-web: ## Run the Vite frontend locally.
 	@test -d "$(SOHA_WEB_DIR)" || (echo "Missing Web source: $(SOHA_WEB_DIR)" >&2; exit 1)
-	cd $(SOHA_WEB_DIR) && npm run dev
+	cd $(SOHA_WEB_DIR) && pnpm run dev
 
 dev: init-db ## Start local API and frontend development servers.
 	@echo "Starting api and web..."
@@ -103,7 +103,7 @@ remote-dev-logs: ## Follow all remote development container logs.
 
 # Build
 build-web: ## Generate the same-checkout SDK, build Web, and stage embedded assets.
-	$(LOCAL_VERIFY) npm run build:web
+	$(LOCAL_VERIFY) pnpm run build:web
 
 build: build-web ## Build the management, network-control, and ingest binaries.
 	CGO_ENABLED=0 $(LOCAL_VERIFY) go build -tags embedassets -ldflags="$(SOHA_VERSION_LDFLAGS)" -o bin/soha ./cmd/server
@@ -152,7 +152,7 @@ test-agent: ## Run Agent tests; runtime and image acceptance remain separate gat
 	$(MAKE) -C agent test
 
 check-connectors: ## Validate the Connectors package and manifests.
-	$(LOCAL_VERIFY) npm run check --workspace connectors
+	$(LOCAL_VERIFY) pnpm --filter @opensoha/connectors run check
 
 check-skills: ## Validate runtime skills against same-source schemas and Core catalogs.
 	$(LOCAL_VERIFY) python3 skills/tools/validate_assets.py

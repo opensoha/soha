@@ -93,17 +93,17 @@ schemas that are used only by Gateway tools, so these semantic helpers remain
 hand-maintained alongside `PodArgvInput`.
 
 ```sh
-npm run generate
-npm run check:generated
+pnpm run generate
+pnpm run check:generated
 ```
 
-`npm run check:generated` generates SDK and OpenAPI distribution output in a
+`pnpm run check:generated` generates SDK and OpenAPI distribution output in a
 temporary directory and compares it to committed files. It must not rewrite
 generated files during a freshness check. The Go `openapi` package exposes
 copies of both formats plus `Version`, `YAMLSHA256`, and `JSONSHA256`.
 The Go `auth` package embeds the canonical permission catalog and exposes its
 catalog version, definition hash, and artifact hash. Refresh it with
-`npm run generate:permissions`; consumers conformance-check their local keys
+`pnpm run generate:permissions`; consumers conformance-check their local keys
 against this artifact instead of maintaining a second catalog.
 
 The Go client in `gen/go/sohaapi/client.go` intentionally keeps a stable
@@ -133,7 +133,7 @@ The Go generator and generated DTO checks run with Go 1.27.4 in CI.
 Run:
 
 ```sh
-npm test
+pnpm test
 ```
 
 The validation gate checks generated SDK freshness, JSON schema syntax,
@@ -150,21 +150,21 @@ one of each. The validation gate rejects misplaced or unrecognized entries.
 Useful focused checks:
 
 ```sh
-npm run check:version-sync
-npm run validate
-npm run lint:openapi
-npm run check:openapi-breaking
-npm run check:openapi-loose-boundaries
-npm run check:json-schema-compat
-npm run release:artifacts
-npm run release:verify -- dist/release/opensoha-contracts-0.1.0.tgz
+pnpm run check:version-sync
+pnpm run validate
+pnpm run lint:openapi
+pnpm run check:openapi-breaking
+pnpm run check:openapi-loose-boundaries
+pnpm run check:json-schema-compat
+pnpm run release:artifacts
+pnpm run release:verify dist/release/opensoha-contracts-0.1.0.tgz
 ```
 
 When intentionally establishing a new OpenAPI compatibility baseline, update
 the snapshot with:
 
 ```sh
-npm run check:openapi-breaking:update
+pnpm run check:openapi-breaking:update
 ```
 
 Do not update the baseline just to silence an unexpected breaking-change
@@ -172,17 +172,17 @@ failure.
 
 ## Same-repository source workspace
 
-Install once from the repository root with `npm ci`; the root `package-lock.json`
+Install once from the repository root with `pnpm install --frozen-lockfile`; the root `pnpm-lock.yaml`
 is the only installation input for `contracts/` and `web/`. Run component scripts
-with `npm run <script> --workspace contracts`, or from `contracts/` after that install.
+with `pnpm --filter @opensoha/contracts run <script>`, or from `contracts/` after that install.
 Public Go module and npm package identities remain unchanged during this transition.
 
 ```sh
-npm run check:consumers --workspace contracts -- --internal-source --out /path/to/internal-source.json
+pnpm --filter @opensoha/contracts run check:consumers --internal-source --out /path/to/internal-source.json
 ```
 
 This checks Core, CLI and Agent with the exact root `go.work`, Web through the
-local npm workspace SDK link, and Skills against the same-source schemas. It does
+local pnpm workspace SDK link, and Skills against the same-source schemas. It does
 not install packages, rewrite manifests or prove that an SDK version has been published. Reports label this `internal-source`
 and bind the source revision plus workspace input digests. Use `--consumer <name>`
 to select one of those five consumers; `--declared` cannot be combined with this mode.
@@ -210,7 +210,7 @@ the checked-out source or guarantee unchanged legacy Go imports accept the new S
 The separate five-consumer `internal-source` job checks Core/Web/CLI/Agent/Skills
 together. Neither its result nor the Go candidate rows prove that a fixed legacy
 Go consumer can upgrade to the new module identity without changing imports.
-Place pinned external checkouts outside the source npm workspace and set
+Place pinned external checkouts outside the source pnpm workspace and set
 `SOHA_CONSUMER_ROOT` for external checks.
 The reviewed commit pins remain unchanged. Core, Web, CLI, Agent and Skills are
 checked out from Root, with historical commits retained under `archive/consumer/`
@@ -231,12 +231,12 @@ The following component commands run from `contracts/`; CI sets `SOHA_CONSUMER_R
 to its isolated checkout group and uses the strict form:
 
 ```sh
-env -u SOHA_CONSUMER_ROOT npm run check:consumers -- --internal-source --consumer soha --require-all
-npm run check:consumers -- --consumer soha-web --require-all
-npm run check:consumers -- --consumer soha-app --require-all
-env -u SOHA_CONSUMER_ROOT npm run check:consumers -- --internal-source --consumer soha-cli --require-all
-env -u SOHA_CONSUMER_ROOT npm run check:consumers -- --internal-source --consumer soha-agent --require-all
-npm run check:consumers -- --consumer soha-skills --require-all
+env -u SOHA_CONSUMER_ROOT pnpm run check:consumers --internal-source --consumer soha --require-all
+pnpm run check:consumers --consumer soha-web --require-all
+pnpm run check:consumers --consumer soha-app --require-all
+env -u SOHA_CONSUMER_ROOT pnpm run check:consumers --internal-source --consumer soha-cli --require-all
+env -u SOHA_CONSUMER_ROOT pnpm run check:consumers --internal-source --consumer soha-agent --require-all
+pnpm run check:consumers --consumer soha-skills --require-all
 ```
 
 Local external Go candidate checks use a temporary `go.work` and require a consumer
@@ -254,7 +254,7 @@ changes `node_modules` and builds produce the consumer's normal output.
 candidate worktrees with uncommitted source. For example:
 
 ```sh
-SOHA_CONSUMER_ROOT=/path/to/candidate-group npm run check:consumers -- --require-all --out /path/to/evidence/candidate-consumers.json
+SOHA_CONSUMER_ROOT=/path/to/candidate-group pnpm run check:consumers --require-all --out /path/to/evidence/candidate-consumers.json
 ```
 
 Reports identify the contracts and consumer HEADs plus SHA-256 hashes of modified,
@@ -269,7 +269,7 @@ the fixed revision selection in CI or prove that unpublished packages are releas
 Bind a clean candidate checkout to its full, lowercase Contracts commit SHA:
 
 ```sh
-SOHA_CONSUMER_ROOT=/path/to/owned-consumers npm run check:consumers -- --require-all --contracts-sha <40-character-sha> --out /path/to/evidence/candidate.json
+SOHA_CONSUMER_ROOT=/path/to/owned-consumers pnpm run check:consumers --require-all --contracts-sha <40-character-sha> --out /path/to/evidence/candidate.json
 ```
 
 For an uncommitted candidate, first inspect `contractsRevision.sourceHash` in a
@@ -349,9 +349,9 @@ those repositories does not publish another SDK version.
 From the Root workspace, prepare and verify local artifacts with:
 
 ```sh
-npm run check:version-sync --workspace contracts
-npm run release:artifacts --workspace contracts
-npm run release:verify --workspace contracts -- dist/release/opensoha-contracts-0.2.0.tgz
+pnpm --filter @opensoha/contracts run check:version-sync
+pnpm --filter @opensoha/contracts run release:artifacts
+pnpm --filter @opensoha/contracts run release:verify dist/release/opensoha-contracts-0.2.0.tgz
 ```
 
 The verify argument is relative to `contracts/`. Artifact preparation writes an npm tarball, checksums, a release
@@ -370,7 +370,7 @@ policy neither attests the package nor proves that this publisher exists.
 Actual registry provenance, source revision, npm availability and Go proxy/tag
 availability remain separate B5 release qualifications.
 
-Internal source development uses the Root npm workspace and `go.work`. External
+Internal source development uses the root pnpm workspace and `go.work`. External
 consumers must adopt the new namespace through a real version after its public
 release is verified; a local source replacement is not public availability proof.
 For `0.2.0`, migrate Go imports from `github.com/opensoha/soha-contracts` to

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { parse } from "yaml";
 
 const packagePath = "package.json";
-const packageLockPath = "../package-lock.json";
+const packageLockPath = "../pnpm-lock.yaml";
 const openapiPath = "openapi/soha-api.yaml";
 const openapiJsonPath = "openapi/soha-api.json";
 const goModPath = "go.mod";
@@ -10,7 +10,9 @@ const goClientPath = "gen/go/sohaapi/client.go";
 const modulePath = "github.com/opensoha/soha/contracts";
 
 const packageJson = JSON.parse(await readFile(packagePath, "utf8"));
-const packageLock = JSON.parse(await readFile(packageLockPath, "utf8"));
+const packageLock = parse(await readFile(packageLockPath, "utf8"));
+const sdkImporter = packageLock?.importers?.contracts;
+const webSDK = packageLock?.importers?.web?.dependencies?.[packageJson.name];
 const openapi = parse(await readFile(openapiPath, "utf8"));
 const openapiJson = JSON.parse(await readFile(openapiJsonPath, "utf8"));
 const goMod = await readFile(goModPath, "utf8");
@@ -24,8 +26,9 @@ expect(openapi?.info?.version === version, `${openapiPath} info.version (${opena
 expect(openapiJson?.info?.version === version, `${openapiJsonPath} info.version (${openapiJson?.info?.version}) must match ${packagePath} version (${version})`);
 expect(packageJson.name === "@opensoha/contracts", `${packagePath} must name @opensoha/contracts`);
 expect(
-  packageLock.packages?.contracts?.name === packageJson.name && packageLock.packages?.contracts?.version === version,
-  `${packageLockPath} packages["contracts"] must match SDK name ${packageJson.name} and version ${version}`,
+  sdkImporter && typeof sdkImporter === "object" && !Array.isArray(sdkImporter) &&
+    webSDK?.specifier === "workspace:*" && webSDK?.version === "link:../contracts",
+  `${packageLockPath} must include the Contracts importer and link Web's ${packageJson.name} to it`,
 );
 expect(packageJson.repository?.type === "git" && packageJson.repository?.url === "https://github.com/opensoha/soha" && packageJson.repository?.directory === "contracts", `${packagePath} repository must identify opensoha/soha contracts/`);
 expect(goMod.startsWith(`module ${modulePath}\n`), `${goModPath} must declare module ${modulePath}`);
@@ -47,7 +50,7 @@ if (errors.length > 0) {
 }
 
 const tagText = releaseTag ? ` and release tag ${releaseTag}` : "";
-console.log(`version sync ok: npm/OpenAPI YAML+JSON/root workspace lock/Go module/Go client all use ${version}${tagText}`);
+console.log(`version sync ok: npm/OpenAPI YAML+JSON/Go client use ${version}${tagText}; pnpm links Web to the SDK source and the Go module matches`);
 
 function currentReleaseTag() {
   const refName = process.env.GITHUB_REF_NAME?.trim();

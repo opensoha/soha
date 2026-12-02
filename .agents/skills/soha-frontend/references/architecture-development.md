@@ -7,7 +7,7 @@ types or state, CSS ownership, lazy loading, architecture checks, and Graphify b
 
 The active frontend is Root `web/`, built with Vite, React, React Router, Ant Design 6,
 TanStack Query, and Zustand. Code paths and component commands here are relative to `web/`.
-Install from Root `soha/` with its single lockfile; use `npm run <script> --workspace web`
+Run `pnpm install --frozen-lockfile` from Root `soha/`. Use `pnpm --filter soha-web run <script>`
 from Root or run that component script from `web/`.
 
 ```text
@@ -83,7 +83,7 @@ and loader behavior.
 - Derive AI `sourceRoute` from React Router location. Explicit resource target routes may remain
   in row actions and AI context payloads.
 
-Run `npm run check:routes` after any path, redirect, permission, menu, shell, metadata, or loader
+Run `pnpm run check:routes` after any path, redirect, permission, menu, shell, metadata, or loader
 change. Add route-manifest and deep-link tests near the affected feature.
 
 ## 4. Data Layer
@@ -195,7 +195,7 @@ document evidence for an accepted exception instead of raising thresholds silent
 
 ## 9. Automated Boundaries
 
-`npm run check:frontend-boundaries` must remain at zero for:
+`pnpm run check:frontend-boundaries` must remain at zero for:
 
 - ordinary pages importing `api-client` directly;
 - bare query keys;
@@ -231,16 +231,16 @@ From `web/`, with dependencies installed at Root and active gates defined by
 [Root Web CI](../../../../.github/workflows/web-ci.yml):
 
 ```bash
-npm run format:check
-npm run typecheck
-npm run lint
-npm test
-npm run test:coverage
-npm run check:routes
-npm run check:frontend-boundaries
-npm run check:release-workflow
-npm run build
-npm run check:bundle-budget
+pnpm run format:check
+pnpm run typecheck
+pnpm run lint
+pnpm test
+pnpm run test:coverage
+pnpm run check:routes
+pnpm run check:frontend-boundaries
+pnpm run check:release-workflow
+pnpm run build
+pnpm run check:bundle-budget
 antd lint src --format json
 git diff --check
 ```

@@ -6,8 +6,8 @@ description: Implement and run Soha Web UI, HTTP black-box, geometry and optiona
 # Soha Web Testing
 
 Read [Root rules](../../../AGENTS.md) and [Web rules](../../../web/AGENTS.md).
-Paths and npm test commands below are relative to `web/`; dependency installation
-uses Root `npm ci` and its single lockfile. Active CI is [Root Web CI](../../../.github/workflows/web-ci.yml).
+Paths and pnpm test commands below are relative to `web/`; dependency installation
+uses `pnpm install --frozen-lockfile` and the root lockfile. Active CI is [Root Web CI](../../../.github/workflows/web-ci.yml).
 
 Read [testing entry points](../../../web/docs/testing.md), actual feature API/auth code and current
 `package.json` before selecting cases. Vitest owns components; Playwright owns browser/HTTP;
@@ -21,7 +21,7 @@ runs at an agreed batch boundary or explicit request. Select affected specs, not
 merely because a file changed or a commit is being prepared. Preserve actual CI/release gates.
 
 Before running, confirm the candidate source/artifact, target, data/session/port/output ownership
-and preparation/cleanup owner. Use the managed npm entry with a task ID for isolated ports and
+and preparation/cleanup owner. Use the managed test command with a task ID for isolated ports and
 execution directories; use the documented parallel batch entry to share one local verification
 capacity lease without bypassing cache locks. Keep the candidate dist stable. Legacy unscoped
 runs remain serial; real targets sharing a run/container remain exclusive even across roles or

@@ -152,12 +152,15 @@ class ImpactTests(unittest.TestCase):
                 with self.subTest(path=path, status=status):
                     self.assert_selection(f"{status}\0{path}\0".encode(), {"skills", "cli", "agent"})
 
-    def test_shared_mvs_hoist_manifests_and_locks_select_every_gate(self):
+    def test_shared_tooling_manifests_locks_and_patches_select_every_gate(self):
         for path in ["go.mod", "go.sum", "go.work", "go.work.sum", "cli/go.mod", "cli/go.sum",
                      "agent/go.mod", "agent/go.sum", "contracts/go.mod", "package.json", "package-lock.json",
                      "contracts/package.json", "web/package.json", "connectors/package.json", "cli/npm/cli/package.json",
                      "connectors/package-lock.json", "cli/npm/cli/package-lock.json", "agent/unexpected/package-lock.json",
-                     "agent/npm-shrinkwrap.json", "scripts/source-workspace.py", "Makefile", ".prettierignore", ".prettierrc.json"]:
+                     "agent/npm-shrinkwrap.json", "scripts/source-workspace.py", "Makefile", ".prettierignore",
+                     ".prettierrc.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+                     "web/scripts/patches/zod-4.6.7.patch", "web/scripts/dependency-patches.json",
+                     "web/scripts/apply-dependency-patches.mjs"]:
             for status in ("M", "D"):
                 with self.subTest(path=path, status=status):
                     self.assertTrue(all(impact.select(f"{status}\0{path}\0".encode()).values()))
@@ -353,8 +356,8 @@ class WorkflowWiringTests(unittest.TestCase):
                 self.assertIn('--build-arg COMMIT="$SOURCE_COMMIT"', build)
                 self.assertIn('--build-arg DATE="$SOURCE_DATE"', build)
                 self.assertNotIn("--build-arg VERSION", build)
-        self.assertIn("npm test --workspace cli/npm/cli", self.workflow("cli"))
-        self.assertIn("npm pack --dry-run --workspace cli/npm/cli", self.workflow("cli"))
+        self.assertIn("pnpm --filter @opensoha/cli run test", self.workflow("cli"))
+        self.assertIn("npm pack --dry-run ./cli/npm/cli", self.workflow("cli"))
         self.assertIn("python3 cli/scripts/test_source_layout.py", self.workflow("cli"))
 
     def test_agent_keeps_node24_lock_schema_hermes_outpost_and_startup_gates(self):
@@ -369,10 +372,11 @@ class WorkflowWiringTests(unittest.TestCase):
 
     def test_connectors_and_skills_keep_real_package_and_source_validation_gates(self):
         workflow = self.workflow("connectors")
-        for gate in ("node-version: '22'", "cache-dependency-path: package-lock.json", "npm ci", "npm run check:workspace",
-                     "npm run check --workspace connectors", "npm run package:check --workspace connectors",
-                     "npm pack --json --workspace connectors", "npm run release:artifacts --workspace connectors",
-                     "npm run release:verify --workspace connectors", "source-provenance.checks.mjs"):
+        for gate in ("node-version: '22'", "cache-dependency-path: pnpm-lock.yaml", "pnpm install --frozen-lockfile",
+                     "pnpm run check:workspace", "pnpm --filter @opensoha/connectors run check",
+                     "pnpm --filter @opensoha/connectors run package:check", "npm pack --json ./connectors",
+                     "pnpm --filter @opensoha/connectors run release:artifacts",
+                     "pnpm --filter @opensoha/connectors run release:verify", "source-provenance.checks.mjs"):
             self.assertIn(gate, workflow)
         workflow = self.workflow("skills")
         for gate in ("working-directory: skills", "test -f agent-profiles/README.md", "test -f mcp-presets/README.md",

@@ -51,7 +51,7 @@ const provenancePolicyChecksumPath = `${provenancePolicyPath}.sha256`;
 const consumerMatrixAssetPath = consumerMatrixPath ? join(outDir, "consumer-matrix.json") : undefined;
 const consumerMatrixText = consumerMatrixPath ? await readFile(consumerMatrixPath, "utf8") : "";
 const consumerMatrix = consumerMatrixText ? JSON.parse(consumerMatrixText) : undefined;
-const sbom = generateSBOM();
+const sbom = await generateSBOM(tarballPath, tarball);
 const sbomText = `${JSON.stringify(sbom, null, 2)}\n`;
 const sbomSha256 = createHash("sha256").update(sbomText).digest("hex");
 const provenancePolicy = buildProvenancePolicy(packInfo.filename);
@@ -239,7 +239,7 @@ async function verifyReleaseArtifacts(tarballPath) {
     throw new Error(`${relative(root, manifestPath)} artifact metadata does not match tarball`);
   }
 
-  await verifySBOM(manifest, manifestPath, tarballPath);
+  await verifySBOM(manifest, manifestPath, tarballPath, tarball);
   await verifyProvenancePolicy(manifest, manifestPath, tarballPath);
 
   if (manifest.consumerMatrix?.path) {
@@ -297,7 +297,7 @@ async function verifyPackedOpenAPI(manifest, extractDir) {
   }
 }
 
-async function verifySBOM(manifest, manifestPath, tarballPath) {
+async function verifySBOM(manifest, manifestPath, tarballPath, tarball) {
   const sbom = manifest.sbom;
   if (!sbom?.path || !sbom?.checksumFile || !sbom?.sha256) {
     throw new Error(`${relative(root, manifestPath)} must include SBOM metadata`);
@@ -325,8 +325,19 @@ async function verifySBOM(manifest, manifestPath, tarballPath) {
   if (component?.version !== packageJson.version || component?.purl !== `pkg:npm/%40opensoha/contracts@${packageJson.version}`) {
     throw new Error(`${relative(root, sbomPath)} component identity does not match package.json`);
   }
-  if (!Array.isArray(parsed.components) || parsed.components.length === 0) {
-    throw new Error(`${relative(root, sbomPath)} must include dependency components`);
+  const hasTarballHash = component.hashes?.some(({ alg }) => alg === "SHA-512");
+  if (!Array.isArray(parsed.components) || (!hasTarballHash && parsed.components.length === 0)) {
+    throw new Error(`${relative(root, sbomPath)} must include dependency components or the SDK tarball hash`);
+  }
+  if (hasTarballHash) verifySBOMTarballHash(component, tarball);
+
+  if (!Array.isArray(parsed.dependencies)) throw new Error(`${relative(root, sbomPath)} must include an SDK dependency graph`);
+  const refs = new Set([component["bom-ref"], ...parsed.components.map((item) => item["bom-ref"])]);
+  const edges = new Set(parsed.dependencies.map((item) => item.ref));
+  if (refs.has(undefined) || refs.size !== parsed.components.length + 1 ||
+    edges.size !== parsed.dependencies.length || edges.size !== refs.size ||
+    parsed.dependencies.some((item) => !refs.has(item.ref) || !Array.isArray(item.dependsOn) || item.dependsOn.some((ref) => !refs.has(ref)))) {
+    throw new Error(`${relative(root, sbomPath)} must include a complete SDK dependency graph`);
   }
   if (sbom.componentCount !== parsed.components.length) {
     throw new Error(`${relative(root, manifestPath)} SBOM component count does not match ${relative(root, sbomPath)}`);
@@ -389,9 +400,9 @@ async function writeGithubOutputs(outputs) {
   await appendFile(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
 }
 
-function run(command, args) {
+function run(command, args, cwd = root) {
   const result = spawnSync(command, args, {
-    cwd: root,
+    cwd,
     env: {
       ...process.env,
       npm_config_cache: npmCache,
@@ -409,20 +420,28 @@ function run(command, args) {
   return result;
 }
 
-function generateSBOM() {
-  const result = run("npm", ["sbom", "--workspace", packageJson.name, "--package-lock-only", "--sbom-format", "cyclonedx", "--sbom-type", "library"]);
+async function generateSBOM(tarballPath, tarball) {
+  const directory = await mkdtemp(join(tmpdir(), "soha-contracts-sbom-"));
   let sbom;
   try {
-    sbom = JSON.parse(result.stdout);
-  } catch (error) {
-    throw new Error(`npm sbom did not return JSON output: ${error.message}\n${result.stdout}`);
+    // Resolve the published package's dependency graph from the packed SDK.
+    await writeFile(join(directory, "package.json"), JSON.stringify({ name: "soha-sdk-sbom", version: "0.0.0", private: true }));
+    run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", "--omit=dev", tarballPath], directory);
+    const result = run("npm", ["sbom", "--package-lock-only", "--omit=dev", "--sbom-format", "cyclonedx", "--sbom-type", "library"], directory);
+    try {
+      sbom = JSON.parse(result.stdout);
+    } catch (error) {
+      throw new Error(`npm sbom did not return JSON output: ${error.message}\n${result.stdout}`);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
   const sdkPurl = `pkg:npm/%40opensoha/contracts@${packageJson.version}`;
   const candidates = sbom.components?.filter((item) => item.purl?.startsWith("pkg:npm/%40opensoha/contracts@") || item["bom-ref"]?.startsWith(`${packageJson.name}@`)) ?? [];
   const sdk = candidates[0];
   const rootRef = sbom.metadata?.component?.["bom-ref"];
-  if (candidates.length !== 1 || sdk.purl !== sdkPurl || sdk.version !== packageJson.version || sdk.name !== "contracts" || sdk["bom-ref"] !== `${packageJson.name}@${packageJson.version}` || typeof rootRef !== "string" || rootRef === sdk["bom-ref"]) {
-    throw new Error("npm SBOM must contain exactly one SDK workspace component at the package identity");
+  if (candidates.length !== 1 || sdk.purl !== sdkPurl || sdk.version !== packageJson.version || sdk["bom-ref"] !== `${packageJson.name}@${packageJson.version}` || typeof rootRef !== "string" || rootRef === sdk["bom-ref"]) {
+    throw new Error("npm SBOM must contain exactly one SDK component at the package identity");
   }
   if (!Array.isArray(sbom.dependencies)) throw new Error("npm SBOM dependency graph is missing");
   const included = new Set();
@@ -431,7 +450,7 @@ function generateSBOM() {
   const pending = [sdk["bom-ref"]];
   for (let index = 0; index < pending.length; index++) {
     const ref = pending[index];
-    if (ref === rootRef) throw new Error("SDK SBOM must not depend on the Root synthetic component");
+    if (ref === rootRef) throw new Error("SDK SBOM must not depend on the synthetic consumer component");
     if (included.has(ref)) continue;
     const nodes = sbom.components.filter((item) => item["bom-ref"] === ref);
     const edges = sbom.dependencies.filter((item) => item.ref === ref);
@@ -447,11 +466,19 @@ function generateSBOM() {
     included.add(ref);
     pending.push(...dependsOn);
   }
-  // Keep npm's actual SDK dependency graph; its workspace output still includes Root.
+  verifySBOMTarballHash(sdk, tarball);
+  sdk.externalReferences = (sdk.externalReferences ?? []).filter((reference) => reference.type !== "distribution" || !reference.url?.startsWith("file:"));
   sbom.metadata.component = sdk;
   sbom.components = components;
   sbom.dependencies = dependencies;
   return sbom;
+}
+
+function verifySBOMTarballHash(component, tarball) {
+  const sha512 = createHash("sha512").update(tarball).digest("hex");
+  if (!component.hashes?.some(({ alg, content }) => alg === "SHA-512" && content === sha512)) {
+    throw new Error("npm SBOM SDK component hash does not match the tarball");
+  }
 }
 
 function buildProvenancePolicy(tarballName) {
@@ -487,7 +514,7 @@ function buildProvenancePolicy(tarballName) {
       localArtifactsDoNotProveRemoteAttestation: true,
     },
     localVerification: {
-      command: `npm run release:verify --workspace contracts -- dist/release/${tarballName}`,
+      command: `pnpm --filter @opensoha/contracts run release:verify dist/release/${tarballName}`,
       checks: [
         "tarball checksum",
         "packed package identity",

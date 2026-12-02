@@ -4,20 +4,21 @@ FROM --platform=$BUILDPLATFORM node:22.23.4-alpine AS web-build
 COPY --from=go-toolchain /usr/local/go /usr/local/go
 ENV PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local GOWORK=off NODE_OPTIONS=--max-old-space-size=4096
 WORKDIR /src
-COPY package.json package-lock.json ./
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY contracts/package.json ./contracts/package.json
 COPY web/package.json ./web/package.json
 COPY connectors/package.json ./connectors/package.json
 COPY plugin-sdk/ui/package.json ./plugin-sdk/ui/package.json
 COPY cli/npm/cli ./cli/npm/cli
-COPY web/scripts/apply-dependency-patches.mjs web/scripts/dependency-patches.json web/scripts/dependency-patches.patch ./web/scripts/
-RUN npm ci
+COPY web/scripts/apply-dependency-patches.mjs web/scripts/dependency-patches.json ./web/scripts/
+COPY web/scripts/patches ./web/scripts/patches
+RUN corepack enable && pnpm install --frozen-lockfile
 COPY contracts ./contracts
 COPY plugin-sdk/ui ./plugin-sdk/ui
 COPY web ./web
-RUN npm run check:generated --workspace contracts && \
-    npm run generate --workspace contracts && \
-    npm run build --workspace web && \
+RUN pnpm --filter @opensoha/contracts run check:generated && \
+    pnpm --filter @opensoha/contracts run generate && \
+    pnpm --filter soha-web run build && \
     rm -rf contracts/node_modules
 
 FROM go-toolchain AS go-source

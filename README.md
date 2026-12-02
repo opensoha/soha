@@ -129,12 +129,13 @@ Requirements: **Go 1.27.4+**, **Node.js 22.23.4** (Agent DSH uses its own Node.j
 
 ```bash
 cp configs/config.example.yaml configs/config.yaml
-npm ci
+corepack enable
+pnpm install --frozen-lockfile
 make init          # or: make init DEV_DB_MODE=local (starts Compose PostgreSQL)
 make               # starts Go API (:8080) and Vite console (:5173)
 ```
 
-Run `npm ci` from the repository root. The root lockfile covers `contracts/`, `web/`, `connectors/`, `cli/npm/cli/`, and `plugin-sdk/ui/`.
+Run `pnpm install --frozen-lockfile` from the repository root. The root `pnpm-lock.yaml` covers `contracts/`, `web/`, `connectors/`, `cli/npm/cli/`, and `plugin-sdk/ui/`.
 
 - Console: `http://localhost:5173` · API: `http://localhost:8080`
 - Run separately: `make dev-api` / `make dev-web` (or `cd agent && go run ./cmd/agent` for the agent runtime)
@@ -183,7 +184,7 @@ Internal lab fixtures and shared cluster dev scripts live alongside their assets
 - **Task-backed long-running work**: build, release, Docker, Compose, VM control, and provider execution run through durable tasks and callbacks.
 - **Contract-first boundaries**: public schemas and generated SDKs live in `contracts/`; platform APIs return Soha DTOs rather than raw Kubernetes objects (except explicit YAML/passthrough routes).
 - **Aligned access gates**: module visibility, menu visibility, and backend API authorization remain distinct but synchronized gates.
-- **Never hand-edit generated outputs**: update source schemas/code and regenerate SDKs or staged Web artifacts (`npm run build:web`).
+- **Never hand-edit generated outputs**: update source schemas/code and regenerate SDKs or staged Web artifacts (`pnpm run build:web`).
 
 ## Contributing
 
@@ -194,11 +195,11 @@ The [desktop App](https://github.com/opensoha/soha-app), [Helm charts](https://g
 Key validation checks before submitting:
 
 ```bash
-npm ci
+pnpm install --frozen-lockfile
 make test
-npm run typecheck --workspace web
-npm run build:web
-npm run check:internal-consumers
+pnpm --filter soha-web run typecheck
+pnpm run build:web
+pnpm run check:internal-consumers
 ```
 
 ## Project Status

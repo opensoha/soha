@@ -283,12 +283,14 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
       - name: Use pinned trusted-publishing npm CLI
         run: npm install --global npm@12.2.2
-      - name: Test and pack launcher
+      - name: Test launcher
+        working-directory: cli/npm/cli
+        run: node --test
+      - name: Pack launcher
         run: |
           test "$(node -p "require('./cli/npm/cli/package.json').version")" = "${RELEASE_TAG#cli/v}"
-          npm test --workspace @opensoha/cli
           mkdir -p "$RUNNER_TEMP/cli-package"
-          npm pack --workspace @opensoha/cli --pack-destination "$RUNNER_TEMP/cli-package" --json > "$RUNNER_TEMP/cli-package/pack.json"
+          npm pack ./cli/npm/cli --pack-destination "$RUNNER_TEMP/cli-package" --json > "$RUNNER_TEMP/cli-package/pack.json"
           node cli/scripts/verify-public-npm-release.mjs identity "$RUNNER_TEMP/cli-package/pack.json" "$RUNNER_TEMP/cli-package" > "$RUNNER_TEMP/cli-package/candidate.json"
       - name: Verify protected release authority before external writes
         env:
