@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"net/url"
 
 	appmesh "github.com/opensoha/soha/internal/application/assistantmesh"
 	appcopilot "github.com/opensoha/soha/internal/application/copilot"
@@ -65,11 +66,15 @@ func (s *portalHeyaSource) listInquiries(ctx context.Context, principal identity
 			items = append(items, inbox.Item{
 				SubKind: inbox.SubKindHeyaInquiry, SourceID: row.ID, Title: "Heya 咨询",
 				Summary: row.Question, RequesterUserID: row.CallerID, RequesterName: row.CallerName,
-				CreatedAt: row.CreatedAt, ExpiresAt: &row.DueAt, CanReply: direction == "inbox", TargetPath: "/heya",
+				CreatedAt: row.CreatedAt, ExpiresAt: &row.DueAt, CanReply: direction == "inbox", TargetPath: heyaInquiryTargetPath(row.ID),
 			})
 		}
 	}
 	return items, nil
+}
+
+func heyaInquiryTargetPath(inquiryID string) string {
+	return "/heya?inquiry=" + url.QueryEscape(inquiryID)
 }
 
 func (s *portalHeyaSource) listDelegations(ctx context.Context, principal identity.Principal) ([]inbox.Item, error) {

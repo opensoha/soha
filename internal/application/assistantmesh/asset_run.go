@@ -84,7 +84,7 @@ func (s *Service) trial(ctx context.Context, principal domainidentity.Principal,
 		if err != nil {
 			return nil, err
 		}
-		asset = s.ownerAsset(record, value)
+		asset = s.ownerAsset(ctx, principal, record, value)
 		return raw, nil
 	})
 	if err != nil {
@@ -95,12 +95,18 @@ func (s *Service) trial(ctx context.Context, principal domainidentity.Principal,
 }
 
 func (s *Service) run(ctx context.Context, principal domainidentity.Principal, id string, request ActionRequest) (ActionResult, error) {
+	if request.ExpectedVersion != nil && *request.ExpectedVersion < 1 {
+		return ActionResult{}, fmt.Errorf("%w: expectedVersion must be a positive integer", apperrors.ErrInvalidArgument)
+	}
 	if err := requireSession(request); err != nil {
 		return ActionResult{}, err
 	}
 	record, value, version, err := s.resolvePublished(ctx, principal, id, request.ExpectedDigest)
 	if err != nil {
 		return ActionResult{}, err
+	}
+	if request.ExpectedVersion != nil && *request.ExpectedVersion != version.Version {
+		return ActionResult{}, fmt.Errorf("%w: published version has changed", apperrors.ErrConflict)
 	}
 	if s.runner == nil {
 		return ActionResult{}, apperrors.ErrServiceUnavailable

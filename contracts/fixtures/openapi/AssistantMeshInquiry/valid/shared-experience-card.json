@@ -1,0 +1,12 @@
+{
+  "id": "1b9f754f-36f2-4c29-9b52-d2c9169ad017",
+  "callerId": "05593f1c-0e9b-468b-b39a-55af941fdc1d",
+  "ownerId": "30b98f9c-3376-4703-980b-3dc31259c429",
+  "callerName": "Requester",
+  "ownerName": "Assignee",
+  "question": "Why is the internal domain unavailable?",
+  "status": "replied",
+  "createdAt": "2026-12-01T09:00:00Z",
+  "dueAt": "2026-12-01T17:00:00Z",
+  "sharedExperienceCard": true
+}

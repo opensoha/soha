@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -14,6 +16,7 @@ import (
 	domesh "github.com/opensoha/soha/internal/domain/assistantmesh"
 	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
 	identity "github.com/opensoha/soha/internal/domain/identity"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 type AssistantMeshDraftSource interface {
@@ -29,6 +32,27 @@ type AssistantMeshHandler struct {
 	delegations  *mesh.Delegations
 	inquiryAudit *mesh.InquiryAudit
 	inheritance  *mesh.Inheritance
+}
+
+type meshAssetInput domesh.AssetInput
+
+// Draft updates distinguish an omitted skillRef from an explicit null.
+func (in *meshAssetInput) UnmarshalJSON(data []byte) error {
+	var asset domesh.AssetInput
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&asset); err != nil {
+		return err
+	}
+	var fields struct {
+		SkillRef json.RawMessage `json:"skillRef"`
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	asset.SkillRefSet = fields.SkillRef != nil
+	*in = meshAssetInput(asset)
+	return nil
 }
 
 func NewAssistantMeshHandler(service *mesh.Service, source AssistantMeshDraftSource, mcp *mesh.MCPService, reception *mesh.Reception, delegations *mesh.Delegations, inquiryAudit *mesh.InquiryAudit, inheritance *mesh.Inheritance) *AssistantMeshHandler {
@@ -59,26 +83,60 @@ func (h *AssistantMeshHandler) List(c *gin.Context) {
 }
 
 func (h *AssistantMeshHandler) Get(c *gin.Context) {
-	if c.Query("kind") == "mcp" {
-		item, err := h.mcp.Get(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("assetId"))
+	id := c.Param("assetId")
+	kind, ref, err := meshAssetLookup(c.Request.URL.RawQuery, id)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	ctx, principal := c.Request.Context(), apiMiddleware.PrincipalFromContext(c)
+	if ref != nil {
+		c.Header("Cache-Control", "no-store")
+		item, err := h.service.GetLinkedSkill(ctx, principal, *ref)
 		writeMeshAsset(c, http.StatusOK, item, err)
 		return
 	}
-	item, err := h.service.Get(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("assetId"))
+	if kind == "mcp" {
+		item, err := h.mcp.Get(ctx, principal, id)
+		writeMeshAsset(c, http.StatusOK, item, err)
+		return
+	}
+	item, err := h.service.Get(ctx, principal, id)
 	writeMeshAsset(c, http.StatusOK, item, err)
 }
 
+func meshAssetLookup(rawQuery, assetID string) (string, *domesh.SkillReference, error) {
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return "", nil, apperrors.ErrInvalidArgument
+	}
+	kind := query.Get("kind")
+	versions, digests := query["expectedVersion"], query["expectedDigest"]
+	if len(versions) == 0 && len(digests) == 0 {
+		return kind, nil, nil
+	}
+	if kind == "mcp" || len(versions) != 1 || len(digests) != 1 {
+		return "", nil, apperrors.ErrInvalidArgument
+	}
+	version, err := strconv.Atoi(versions[0])
+	ref := domesh.SkillReference{AssetID: assetID, Version: version, Digest: digests[0]}
+	if err != nil || ref.Validate() != nil {
+		return "", nil, apperrors.ErrInvalidArgument
+	}
+	return kind, &ref, nil
+}
+
 func (h *AssistantMeshHandler) Create(c *gin.Context) {
-	var input domesh.AssetInput
+	var input meshAssetInput
 	if !decodeMeshRequest(c, &input) {
 		return
 	}
 	if input.Kind == "mcp" {
-		item, err := h.mcp.Create(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), input)
+		item, err := h.mcp.Create(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), domesh.AssetInput(input))
 		writeMeshAsset(c, http.StatusCreated, item, err)
 		return
 	}
-	item, err := h.service.Create(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), input)
+	item, err := h.service.Create(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), domesh.AssetInput(input))
 	writeMeshAsset(c, http.StatusCreated, item, err)
 }
 
@@ -105,19 +163,19 @@ func (h *AssistantMeshHandler) Extract(c *gin.Context) {
 
 func (h *AssistantMeshHandler) Update(c *gin.Context) {
 	var input struct {
-		Input          domesh.AssetInput `json:"input"`
-		ExpectedDigest string            `json:"expectedDigest"`
+		Input          meshAssetInput `json:"input"`
+		ExpectedDigest string         `json:"expectedDigest"`
 	}
 	if !decodeMeshRequest(c, &input) {
 		return
 	}
-	item, err := h.service.Update(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("assetId"), input.ExpectedDigest, input.Input)
+	item, err := h.service.Update(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("assetId"), input.ExpectedDigest, domesh.AssetInput(input.Input))
 	writeMeshAsset(c, http.StatusOK, item, err)
 }
 
 func (h *AssistantMeshHandler) Act(c *gin.Context) {
-	var input mesh.ActionRequest
-	if !decodeMeshRequest(c, &input) {
+	input, ok := decodeMeshActionRequest(c)
+	if !ok {
 		return
 	}
 	if c.Query("kind") == "mcp" {
@@ -139,6 +197,23 @@ func (h *AssistantMeshHandler) Act(c *gin.Context) {
 	}
 	result, err := h.service.Act(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("assetId"), c.Param("action"), input)
 	writeMeshAsset(c, http.StatusOK, result, err)
+}
+
+func decodeMeshActionRequest(c *gin.Context) (mesh.ActionRequest, bool) {
+	var request struct {
+		mesh.ActionRequest
+		ExpectedVersion json.RawMessage `json:"expectedVersion"`
+	}
+	if !decodeMeshRequest(c, &request) {
+		return mesh.ActionRequest{}, false
+	}
+	input := request.ActionRequest
+	if request.ExpectedVersion != nil &&
+		(json.Unmarshal(request.ExpectedVersion, &input.ExpectedVersion) != nil || input.ExpectedVersion == nil || *input.ExpectedVersion < 1) {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "expectedVersion must be a positive integer")
+		return mesh.ActionRequest{}, false
+	}
+	return input, true
 }
 
 func writeMeshAsset(c *gin.Context, status int, value any, err error) {
