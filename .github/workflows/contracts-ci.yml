@@ -15,6 +15,10 @@ on:
         description: Publish mode selected in the owning Contracts release workflow
         type: string
         required: false
+      parallel_checks:
+        description: Run same-source checks independently and reuse the Go results for candidate validation
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       consumer_mode:
@@ -47,8 +51,12 @@ jobs:
         working-directory: .
         env:
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
+          PARALLEL_CHECKS: ${{ inputs.parallel_checks && 'true' || 'false' }}
         run: |
           [[ "$CONTRACTS_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [ "$PARALLEL_CHECKS" = true ]; then
+            test -z "$RECOVERY_CONTROL_SHA$NPM_PUBLISH_MODE"
+          fi
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             [[ "$RECOVERY_CONTROL_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
             test "$GITHUB_EVENT_NAME" = workflow_dispatch
@@ -147,6 +155,9 @@ jobs:
 
   consumers:
     runs-on: ubuntu-latest
+    env:
+      # The Go candidate already runs through the same-source matrix in root CI.
+      CANDIDATE_IN_SOURCE_MATRIX: ${{ inputs.parallel_checks && contains(fromJSON('["soha","soha-cli","soha-agent"]'), matrix.consumer) }}
     strategy:
       fail-fast: false
       matrix:
@@ -262,7 +273,7 @@ jobs:
         working-directory: source/contracts
       - name: Verify candidate independently (Go uses Root; declared retains pinned external revisions)
         id: candidate
-        if: ${{ !cancelled() && steps.consumer-setup.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.consumer-setup.outcome == 'success' && env.CANDIDATE_IN_SOURCE_MATRIX != 'true' }}
         env:
           CONSUMER: ${{ matrix.consumer }}
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
@@ -293,7 +304,12 @@ jobs:
             soha|soha-cli|soha-agent) candidate_mode=internal-source ;;
             *) candidate_mode=candidate-source ;;
           esac
-          printf 'Declared dependency (pinned): `%s`\nCandidate (%s): `%s`\n' "$DECLARED_RESULT" "$candidate_mode" "$CANDIDATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Declared dependency (pinned): `%s`\n' "$DECLARED_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$CANDIDATE_IN_SOURCE_MATRIX" = true ]; then
+            printf 'Candidate (%s): see the `internal-source-%s-report` job artifact\n' "$candidate_mode" "$CONSUMER" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Candidate (%s): `%s`\n' "$candidate_mode" "$CANDIDATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Save dependency mode reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -306,6 +322,10 @@ jobs:
 
   internal-source:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        consumer: ${{ fromJSON(inputs.parallel_checks && '["soha","soha-web","soha-cli","soha-agent","soha-skills"]' || '["all"]') }}
     defaults:
       run:
         working-directory: source
@@ -371,20 +391,29 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$CONTRACTS_SHA"
       - run: npm ci
       - run: npm run generate --workspace @opensoha/contracts
-      - name: Verify five same-source consumers separately from external compatibility
+      - name: Verify same-source consumers separately from external compatibility
         env:
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
+          PARALLEL_CHECKS: ${{ inputs.parallel_checks && 'true' || 'false' }}
+          CONSUMER: ${{ matrix.consumer }}
         run: |
           checker=(node contracts/scripts/check-consumers.mjs)
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
-          "${checker[@]}" --internal-source --require-all --contracts-sha "$CONTRACTS_SHA" --out "$GITHUB_WORKSPACE/internal-source-report.json"
+          selection=()
+          if [ "$PARALLEL_CHECKS" = true ]; then
+            test -n "$CONSUMER"
+            selection=(--consumer "$CONSUMER")
+          else
+            test "$CONSUMER" = all
+          fi
+          "${checker[@]}" --internal-source --require-all "${selection[@]}" --contracts-sha "$CONTRACTS_SHA" --out "$GITHUB_WORKSPACE/internal-source-report.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: internal-source-report
+          name: ${{ inputs.parallel_checks && format('internal-source-{0}-report', matrix.consumer) || 'internal-source-report' }}
           path: |
             internal-source-report.json
             ${{ runner.temp }}/opensoha-consumer-native-*/**

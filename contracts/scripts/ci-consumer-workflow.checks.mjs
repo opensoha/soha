@@ -14,7 +14,12 @@ const steps = workflow.jobs.consumers.steps;
 const declared = steps.find((step) => step.id === "declared");
 const candidate = steps.find((step) => step.id === "candidate");
 const summary = steps.find((step) => step.name === "Report both dependency modes");
+const internal = workflow.jobs["internal-source"];
+const sameSource = internal.steps.find((step) => step.run?.includes("--internal-source --require-all"));
 const shaExpression = "${{ inputs.contracts_sha || github.sha }}";
+const readWorkflow = (name) => YAML.parse(readFileSync(join(root, `../.github/workflows/${name}.yml`), "utf8"));
+const goConsumers = ["soha", "soha-cli", "soha-agent"];
+const sameSourceConsumers = ["soha", "soha-web", "soha-cli", "soha-agent", "soha-skills"];
 
 test("explicit candidate SHA is validated before either checkout and never supplies publication credentials", () => {
   assert.equal(workflow.on.workflow_dispatch.inputs.contracts_sha.type, "string");
@@ -22,6 +27,7 @@ test("explicit candidate SHA is validated before either checkout and never suppl
   assert.deepEqual(workflow.permissions, { contents: "read" });
   assert.equal(source.includes("secrets."), false);
   for (const job of Object.values(workflow.jobs)) {
+    assert.equal(job.permissions, undefined);
     const validation = job.steps[0];
     assert.equal(validation.name, "Validate Contracts candidate SHA");
     assert.equal(validation.env.CONTRACTS_SHA, shaExpression);
@@ -43,7 +49,8 @@ test("existing required consumer jobs and pinned selection remain; neither mode 
   assert.equal(workflow.jobs.consumers.strategy["fail-fast"], false);
   assert.equal(workflow.jobs.consumers["continue-on-error"], undefined);
   assert.equal(steps.find((step) => step.id === "consumer-ref").env.CONSUMER_REVISION_MODE, "${{ inputs.consumer_mode || 'pinned' }}");
-  assert.equal(candidate.if, "${{ !cancelled() && steps.consumer-setup.outcome == 'success' }}");
+  assert.equal(declared.if, undefined);
+  assert.equal(candidate.if, "${{ !cancelled() && steps.consumer-setup.outcome == 'success' && env.CANDIDATE_IN_SOURCE_MATRIX != 'true' }}");
   assert.ok(steps.findIndex((step) => step.id === "consumer-setup") < steps.indexOf(declared));
   assert.ok(steps.indexOf(declared) < steps.indexOf(candidate));
   for (const step of [declared, candidate]) {
@@ -55,8 +62,64 @@ test("existing required consumer jobs and pinned selection remain; neither mode 
   assert.equal(summary.if, "always()");
   const artifacts = steps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
   assert.equal(artifacts.if, "always()");
+  assert.equal(artifacts.with.name, "consumer-${{ matrix.consumer }}-reports");
   assert.deepEqual(artifacts.with.path.trim().split("\n"), ["consumer-reports/*.json", "${{ runner.temp }}/opensoha-consumer-native-*/**"]);
   for (const step of [declared, candidate]) assert.equal(step.env.OPENSOHA_KEEP_VERIFY_ARTIFACTS, "1");
+});
+
+test("only root CI opts into parallel same-source validation, with all five checks required", () => {
+  const ci = readWorkflow("ci");
+  assert.equal(ci.jobs.contracts.uses, "./.github/workflows/contracts-ci.yml");
+  assert.deepEqual(ci.jobs.contracts.with, { parallel_checks: true });
+  const release = readWorkflow("contracts-release");
+  assert.equal(release.jobs.verify.with.parallel_checks, undefined);
+  assert.equal(workflow.on.workflow_call.inputs.parallel_checks.type, "boolean");
+  assert.equal(workflow.on.workflow_call.inputs.parallel_checks.default, false);
+  assert.equal(workflow.on.workflow_dispatch.inputs.parallel_checks, undefined);
+  assert.equal(internal.needs, undefined);
+  assert.equal(internal.if, undefined);
+  assert.equal(internal["continue-on-error"], undefined);
+  assert.equal(internal.strategy["fail-fast"], false);
+  assert.equal(internal.strategy.matrix.consumer,
+    `\${{ fromJSON(inputs.parallel_checks && '${JSON.stringify(sameSourceConsumers)}' || '["all"]') }}`);
+  assert.equal(workflow.jobs.consumers.env.CANDIDATE_IN_SOURCE_MATRIX,
+    `\${{ inputs.parallel_checks && contains(fromJSON('${JSON.stringify(goConsumers)}'), matrix.consumer) }}`);
+  assert.equal(sameSource.env.CONTRACTS_SHA, shaExpression);
+  assert.equal(sameSource.env.CONSUMER, "${{ matrix.consumer }}");
+  assert.equal(sameSource.env.PARALLEL_CHECKS, "${{ inputs.parallel_checks && 'true' || 'false' }}");
+  const generation = internal.steps.find((step) => step.run === "npm run generate --workspace @opensoha/contracts");
+  assert.ok(generation && internal.steps.indexOf(generation) < internal.steps.indexOf(sameSource));
+  const contractsScripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts;
+  assert.ok(contractsScripts.test.includes("npm run check:generated"));
+  assert.equal(workflow.jobs.verify.steps.find((step) => step.run === "npm test").if, undefined);
+});
+
+test("same-source checks use the real checker path, preserve legacy recovery arguments, and propagate errors", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "consumer-ci-internal-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const trace = join(directory, "trace");
+  writeFileSync(join(directory, "node"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TRACE"\nexit "$CHECKER_EXIT"\n', { mode: 0o755 });
+  const contractsSha = "a".repeat(40);
+  const recoverySha = "b".repeat(40);
+  const tool = join(directory, "control");
+  const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONTRACTS_SHA: contractsSha,
+    GITHUB_WORKSPACE: directory, RECOVERY_CONTROL_SHA: "", CONTRACTS_TOOL_ROOT: tool, CHECKER_EXIT: "0" };
+  const run = (change) => spawnSync("bash", ["-e", "-c", sameSource.run], { env: { ...env, ...change } }).status;
+  assert.equal(run({ PARALLEL_CHECKS: "true", CONSUMER: "" }), 1);
+  assert.equal(run({ PARALLEL_CHECKS: "false", CONSUMER: "soha" }), 1);
+  assert.equal(run({ PARALLEL_CHECKS: "true", CONSUMER: "soha", CHECKER_EXIT: "17" }), 17);
+  for (const consumer of sameSourceConsumers) {
+    assert.equal(run({ PARALLEL_CHECKS: "true", CONSUMER: consumer }), 0);
+  }
+  assert.equal(run({ PARALLEL_CHECKS: "false", CONSUMER: "all" }), 0);
+  assert.equal(run({ PARALLEL_CHECKS: "false", CONSUMER: "all", RECOVERY_CONTROL_SHA: recoverySha }), 0);
+  const flags = `--contracts-sha ${contractsSha} --out ${join(directory, "internal-source-report.json")}`;
+  const selected = (name) => `contracts/scripts/check-consumers.mjs --internal-source --require-all --consumer ${name} ${flags}`;
+  assert.deepEqual(readFileSync(trace, "utf8").trim().split("\n"), [
+    selected("soha"), ...sameSourceConsumers.map(selected),
+    `contracts/scripts/check-consumers.mjs --internal-source --require-all ${flags}`,
+    `${tool}/contracts/scripts/check-consumers.mjs --contracts-root ${directory}/source/contracts --control-sha ${recoverySha} --internal-source --require-all ${flags}`,
+  ]);
 });
 
 for (const failures of [[true, false], [false, true], [true, true], [false, false]]) {
@@ -108,17 +171,22 @@ for (const consumer of ["soha", "soha-web", "soha-app", "soha-cli", "soha-agent"
     const result = spawnSync("bash", ["-e", "-c", candidate.run], { env });
     assert.equal(result.status, 0, result.stderr?.toString());
     const [command, consumerRoot] = readFileSync(trace, "utf8").trim().split("\n");
-    const internal = ["soha", "soha-cli", "soha-agent"].includes(consumer);
-    assert.equal(command.includes("--internal-source"), internal);
-    assert.equal(consumerRoot, join(directory, internal ? "source" : "consumers"));
+    const fromSource = goConsumers.includes(consumer);
+    assert.equal(command.includes("--internal-source"), fromSource);
+    assert.equal(consumerRoot, join(directory, fromSource ? "source" : "consumers"));
     assert.ok(command.includes(`--consumer ${consumer} --require-all --contracts-sha ${env.CONTRACTS_SHA}`));
     assert.equal(spawnSync("bash", ["-e", "-c", summary.run], { env }).status, 0);
-    assert.ok(readFileSync(report, "utf8").includes(`Candidate (${internal ? "internal-source" : "candidate-source"}):`));
+    assert.ok(readFileSync(report, "utf8").includes(`Candidate (${fromSource ? "internal-source" : "candidate-source"}):`));
+    if (fromSource) {
+      writeFileSync(report, "");
+      const parallel = spawnSync("bash", ["-e", "-c", summary.run], { env: { ...env, CANDIDATE_IN_SOURCE_MATRIX: "true", CANDIDATE_RESULT: "skipped" } });
+      assert.equal(parallel.status, 0);
+      assert.equal(readFileSync(report, "utf8"), `Declared dependency (pinned): \`success\`\nCandidate (internal-source): see the \`internal-source-${consumer}-report\` job artifact\n`);
+    }
   });
 }
 
 test("active router waits for every selected workflow and preserves the original gates", () => {
-  const readWorkflow = (name) => YAML.parse(readFileSync(join(root, `../.github/workflows/${name}.yml`), "utf8"));
   const ci = readWorkflow("ci");
   assert.deepEqual(Object.keys(ci.on), ["pull_request", "push", "workflow_dispatch"]);
   assert.equal(ci.jobs.summary.if, "always()");
@@ -134,8 +202,11 @@ test("active router waits for every selected workflow and preserves the original
   const core = readWorkflow("core-ci");
   assert.deepEqual(Object.keys(core.on), ["workflow_call"]);
   const coreGates = {
-    verify: ["Test", "Vet", "Production complexity gate", "Govulncheck", "Golangci-lint", "Build application binaries"],
+    verify: ["Vet", "Production complexity gate", "Govulncheck", "Golangci-lint"],
+    binaries: ["Build and stage same-source Web and SDK", "Build application binaries"],
+    test: ["Test"],
     race: ["Race test"],
+    "native-proxy": ["Require isolated native proxy integration"],
     images: ["Verify network test assets", "Validate optional runtime Compose profiles", "Docker build", "Verify container storage permissions"],
   };
   for (const [name, gates] of Object.entries(coreGates)) {
@@ -150,17 +221,28 @@ test("active router waits for every selected workflow and preserves the original
       assert.equal(step["continue-on-error"], undefined);
     }
   }
+  for (const [name, gate] of [["test", "Test"], ["race", "Race test"]]) {
+    const job = core.jobs[name];
+    assert.equal(job.strategy["fail-fast"], false);
+    assert.deepEqual(job.strategy.matrix, { shard: [1, 2] });
+    const step = job.steps.find((step) => step.name === gate);
+    assert.equal(step.env.SHARD, "${{ matrix.shard }}");
+    assert.equal(step.run, `bash scripts/run-core-go-test-shard.sh ${name} "$SHARD"`);
+  }
   assert.equal(core.jobs.images.steps.find((step) => step.name === "Docker build").run.split("\n").filter((line) => line.startsWith("docker build ")).length, 7);
   const web = readWorkflow("web-ci");
   assert.deepEqual(Object.keys(web.on), ["workflow_call"]);
   const webGates = {
-    verify: ["Release workflow guard", "Enhanced workflow trust guard", "E2E typecheck", "Route architecture guard", "Frontend boundary guard", "Shared table import guard", "Lint", "Format check", "Typecheck", "Build", "Bundle budget"],
-    coverage: ["Test with coverage"],
-    browser: ["Browser regression including migrated Kubernetes baseline"],
+    verify: ["Release workflow guard", "Enhanced workflow trust guard", "E2E typecheck", "Route architecture guard", "Frontend boundary guard", "Shared table import guard", "Lint", "Format check", "Typecheck"],
+    build: ["Build", "Bundle budget", "Upload the verified Web build for browser shards"],
+    coverage: ["Test with coverage", "Upload coverage shard"],
+    "coverage-report": ["Download coverage shards for this source revision", "Require all coverage shards", "Merge coverage and enforce global thresholds"],
+    browser: ["Require the verified Web build artifact ID", "Download the verified Web build", "Browser regression including migrated Kubernetes baseline"],
   };
+  const webDependencies = { browser: "build", "coverage-report": "coverage" };
   for (const [name, gates] of Object.entries(webGates)) {
     const job = web.jobs[name];
-    assert.equal(job.needs, name === "browser" ? "verify" : undefined);
+    assert.equal(job.needs, webDependencies[name]);
     assert.equal(job.if, undefined, `Web ${name} must run whenever selected and ready`);
     assert.equal(job["continue-on-error"], undefined, `Web ${name} must fail on a gate failure`);
     for (const gate of gates) {
@@ -170,9 +252,28 @@ test("active router waits for every selected workflow and preserves the original
       assert.equal(step["continue-on-error"], undefined);
     }
   }
-  const coverage = web.jobs.coverage.steps.find((step) => step.run === "npm run test:coverage");
-  assert.equal(coverage?.["working-directory"], "web", "missing Web test execution with coverage");
+  const webStep = (job, name) => web.jobs[job].steps.find((step) => step.name === name);
+  const coverage = webStep("coverage", "Test with coverage");
+  assert.equal(coverage["working-directory"], "web");
+  assert.equal(coverage.run, 'npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --shard="$SHARD/$COVERAGE_SHARDS"');
+  assert.equal(webStep("coverage-report", "Merge coverage and enforce global thresholds").run,
+    'npm run test:coverage -- --merge-reports="$RUNNER_TEMP/web-coverage-merge"');
+  assert.deepEqual(web.jobs.coverage.strategy.matrix, { shard: [1, 2, 3, 4, 5] });
+  assert.deepEqual(web.jobs.browser.strategy.matrix, { shard: [1, 2, 3, 4, 5, 6, 7, 8] });
+  for (const name of ["coverage", "browser"]) assert.equal(web.jobs[name].strategy["fail-fast"], false);
+  assert.equal(web.env.COVERAGE_SHARDS, "5");
+  assert.equal(web.jobs.build.outputs["dist-artifact-id"], "${{ steps.upload-dist.outputs.artifact-id }}");
+  assert.equal(webStep("build", "Upload the verified Web build for browser shards").id, "upload-dist");
+  const download = webStep("browser", "Download the verified Web build");
+  assert.equal(download.with["artifact-ids"], "${{ needs.build.outputs.dist-artifact-id }}");
+  assert.equal(download.with["digest-mismatch"], "error");
+  const browser = webStep("browser", "Browser regression including migrated Kubernetes baseline");
+  assert.ok(browser.run.includes('node scripts/prepare-ci-browser-shard.mjs "$SHARD" "$SHARD_COUNT"'));
+  assert.ok(browser.run.includes('npm run test:e2e -- --test-list "$RUNNER_TEMP/browser-specs.txt"'));
   const webScripts = JSON.parse(readFileSync(join(root, "../web/package.json"), "utf8")).scripts;
+  assert.equal(webStep("verify", "Typecheck").run, "npm run typecheck");
+  assert.equal(webStep("build", "Build").run, "npm exec -- vite build");
+  assert.equal(webScripts.build, `${webScripts.typecheck} && vite build`);
   assert.equal(webScripts["test:coverage"], "vitest run --coverage");
   const deletion = readWorkflow("deletion-integration");
   assert.deepEqual(Object.keys(deletion.on), ["workflow_call", "workflow_dispatch"]);
@@ -184,10 +285,9 @@ test("active router waits for every selected workflow and preserves the original
 
 
 test("native proxy gate is mandatory in Core, both release SDK modes and internal consumers", () => {
-  const readWorkflow = (name) => YAML.parse(readFileSync(join(root, `../.github/workflows/${name}.yml`), "utf8"));
   const core = readWorkflow("core-ci");
   const release = readWorkflow("release");
-  for (const [job, modes] of [[core.jobs.race, ["source"]], [release.jobs.release, ["declared", "source"]]]) {
+  for (const [job, modes] of [[core.jobs["native-proxy"], ["source"]], [release.jobs.release, ["declared", "source"]]]) {
     const native = job.steps.filter((step) => step.run?.includes("scripts/run-proxy-native-tests.py"));
     assert.equal(native.length, modes.length);
     native.forEach((step, i) => {
@@ -200,17 +300,13 @@ test("native proxy gate is mandatory in Core, both release SDK modes and interna
     assert.ok(artifacts.with.path.includes("proxy-native-"));
     assert.equal(job.steps.some((step) => step.env?.SOHA_REAL_ENGINE_DIR || step.run?.includes("prepare-proxy-test-engines.py")), false);
   }
-  assert.equal(core.jobs.verify.steps.find((step) => step.name === "Test").run, "go test ./...");
-  assert.equal(core.jobs.race.steps.find((step) => step.name === "Race test").run, "go test -race ./...");
-  const internal = workflow.jobs["internal-source"];
-  const consumer = internal.steps.find((step) => step.run?.includes("--internal-source --require-all"));
-  assert.match(consumer.name, /five same-source consumers/);
   assert.deepEqual(internal.steps.find((step) => step.uses?.startsWith("actions/setup-go@")).with["cache-dependency-path"].trim().split("\n"), ["source/go.sum", "source/contracts/go.sum", "source/cli/go.sum", "source/agent/go.sum"]);
-  assert.equal(consumer.if, undefined);
-  assert.equal(consumer["continue-on-error"], undefined);
-  assert.equal(consumer.env.OPENSOHA_KEEP_VERIFY_ARTIFACTS, "1");
+  assert.equal(sameSource.if, undefined);
+  assert.equal(sameSource["continue-on-error"], undefined);
+  assert.equal(sameSource.env.OPENSOHA_KEEP_VERIFY_ARTIFACTS, "1");
   const artifacts = internal.steps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
   assert.equal(artifacts.if, "always()");
+  assert.equal(artifacts.with.name, "${{ inputs.parallel_checks && format('internal-source-{0}-report', matrix.consumer) || 'internal-source-report' }}");
   assert.deepEqual(artifacts.with.path.trim().split("\n"), ["internal-source-report.json", "${{ runner.temp }}/opensoha-consumer-native-*/**"]);
 });
 
@@ -260,6 +356,16 @@ test("recovery controls require the exact owning main caller before any checkout
   assert.equal(workflow.jobs.verify.defaults.run["working-directory"], "source/contracts");
   assert.equal(workflow.jobs.verify.steps.find((step) => step.run === "npm ci")["working-directory"], "source");
   assert.equal(workflow.jobs["internal-source"].defaults.run["working-directory"], "source");
+});
+
+test("parallel routing rejects release and recovery inputs before candidate checkout", () => {
+  const validation = workflow.jobs.verify.steps[0];
+  assert.equal(validation.env.PARALLEL_CHECKS, "${{ inputs.parallel_checks && 'true' || 'false' }}");
+  const env = { ...process.env, CONTRACTS_SHA: "a".repeat(40), RECOVERY_CONTROL_SHA: "", NPM_PUBLISH_MODE: "", PARALLEL_CHECKS: "true" };
+  const run = (change) => spawnSync("bash", ["-e", "-c", validation.run], { env: { ...env, ...change } });
+  assert.equal(run({}).status, 0);
+  assert.equal(run({ NPM_PUBLISH_MODE: "stage" }).status, 1);
+  assert.equal(run({ RECOVERY_CONTROL_SHA: "b".repeat(40) }).status, 1);
 });
 
 test("missing selector repository cannot silently checkout Root for App", () => {
