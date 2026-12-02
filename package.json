@@ -28,7 +28,8 @@
     "playwright-core": "1.63.0",
     "fetch-socks": {
       "undici": "^7.30.2"
-    }
+    },
+    "ws@^8": "^8.23.1"
   },
   "scripts": {
     "check:workspace": "python3 scripts/source-workspace.py check-npm",
