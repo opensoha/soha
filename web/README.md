@@ -19,19 +19,20 @@ The root build stages it into `internal/staticassets/web/dist` before building t
 Prerequisites:
 
 - Node.js 22, matching CI.
-- npm 10+.
-- Registry access for the dependencies in the root `../package-lock.json`; the SDK itself resolves to local `contracts/` source.
+- Corepack and the pnpm version pinned in the root `package.json`.
+- Registry access for the dependencies in the root `../pnpm-lock.yaml`; the SDK itself resolves to local `contracts/` source.
 
 From the monorepo root (the parent of `web/`):
 
 ```sh
-npm ci
-npm run check:workspace
-npm run dev --workspace web
+corepack enable
+pnpm install --frozen-lockfile
+pnpm run check:workspace
+pnpm --filter soha-web run dev
 ```
 
 Use only the root lockfile. Do not install or create locks in `web/` or `contracts/`.
-Other component scripts can still run from `web/`, or with `npm run <script> --workspace web`
+Other component scripts can still run from `web/`, or with `pnpm --filter soha-web run <script>`
 from the root. Workspace source verification does not prove that the SDK is published.
 
 By default the Vite dev server starts on `http://localhost:5173`.
@@ -68,26 +69,26 @@ Global API handling covers:
 ## Build
 
 ```sh
-npm run typecheck
-npm test
-npm run test:coverage
-npm run lint
-npm run format:check
-npm run build
+pnpm run typecheck
+pnpm test
+pnpm run test:coverage
+pnpm run lint
+pnpm run format:check
+pnpm run build
 ```
 
-`npm run build` runs TypeScript checking before Vite emits `dist`.
+`pnpm run build` runs TypeScript checking before Vite emits `dist`.
 
 ## Quality Gates
 
 CI and release workflows run:
 
-- `npm run lint`
-- `npm run format:check`
-- `npm run typecheck`
-- `npm test`
-- `npm run test:coverage`
-- `npm run build`
+- `pnpm run lint`
+- `pnpm run format:check`
+- `pnpm run typecheck`
+- `pnpm test`
+- `pnpm run test:coverage`
+- `pnpm run build`
 
 Coverage uses Vitest with the V8 provider and repository thresholds configured
 in `vite.config.ts`.
@@ -125,7 +126,7 @@ The workflow:
 Web source is in `web/`; Core consumes its built `dist` artifact. From the monorepo root:
 
 ```sh
-npm run build:web
+pnpm run build:web
 ```
 
 This generates the same-checkout SDK, builds Web and stages the verified artifact into

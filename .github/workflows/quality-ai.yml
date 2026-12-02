@@ -22,14 +22,38 @@ jobs:
         env:
           SOHA_APPROVED_AI_SHA: ${{ vars.SOHA_APPROVED_AI_SHA }}
         run: node scripts/check-quality-workflows.mjs --dispatch
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        if: hashFiles('source/pnpm-lock.yaml') != ''
+        with:
+          package_json_file: source/package.json
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
-      - run: npm ci
+      - name: Install exact source workspace
         working-directory: source
-      - run: npm run generate --workspace @opensoha/contracts && python3 scripts/source-workspace.py check-npm
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
+      - name: Generate and verify the approved same-source SDK
         working-directory: source
-      - run: npm run typecheck:e2e && npm run build && npx playwright install --with-deps chromium
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm --filter @opensoha/contracts run generate
+            pnpm run check:workspace
+          else
+            npm run generate --workspace @opensoha/contracts
+            python3 scripts/source-workspace.py check-npm
+          fi
+      - name: Prepare deterministic browser scenarios
+        run: |
+          if [ -f ../pnpm-lock.yaml ]; then
+            pnpm run typecheck:e2e && pnpm run build && pnpm exec playwright install --with-deps chromium
+          else
+            npm run typecheck:e2e && npm run build && npx playwright install --with-deps chromium
+          fi
       - name: Explicitly approved synthetic scenarios only
         env:
           SOHA_AI_ENABLED: '1'
@@ -40,5 +64,10 @@ jobs:
           MIDSCENE_MODEL_NAME: ${{ vars.MIDSCENE_MODEL_NAME }}
           MIDSCENE_MODEL_FAMILY: ${{ vars.MIDSCENE_MODEL_FAMILY }}
           MIDSCENE_MODEL_API_KEY: ${{ secrets.MIDSCENE_MODEL_API_KEY }}
-        run: npm run test:e2e:ai
+        run: |
+          if [ -f ../pnpm-lock.yaml ]; then
+            pnpm run test:e2e:ai
+          else
+            npm run test:e2e:ai
+          fi
       # Raw screenshots/reports stay private; no automatic PR comments or artifact uploads.

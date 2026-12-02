@@ -25,13 +25,13 @@ commands explicitly identify Root or component cwd. Preserve the independent
    representative and free of secrets. Identify permission/scope, lifecycle,
    side effects, errors, pagination/count semantics and affected consumers;
    structural compatibility alone does not establish behavioral compatibility.
-4. Run Root `npm run generate --workspace contracts` when OpenAPI source changes affect generated artifacts. Review generated diffs;
+4. Run Root `pnpm --filter @opensoha/contracts run generate` when OpenAPI source changes affect generated artifacts. Review generated diffs;
    never patch generated DTOs to bypass the source schema.
 5. Stabilize the source contract and generated artifacts and pass the applicable contract checks
    before updating consumers. Independent consumers may then proceed in parallel with explicit
    file and test-resource ownership; dependent steps remain ordered. Verify the final candidate
    combination with the complete consumer matrix; parallel implementation does not waive it.
-6. For public contract changes, run focused compatibility checks, Root `npm test --workspace contracts`, and
+6. For public contract changes, run focused compatibility checks, Root `pnpm --filter @opensoha/contracts run test`, and
    the complete consumer matrix defined by [active Contracts CI](../../../.github/workflows/contracts-ci.yml)
    and the consumer checker. Collaboration prose changes do not regenerate SDKs or run consumers.
 
@@ -73,10 +73,10 @@ commands explicitly identify Root or component cwd. Preserve the independent
 From Root `soha/`:
 
 ```bash
-npm test --workspace contracts
+pnpm --filter @opensoha/contracts run test
 (cd contracts && GOWORK=off go vet ./...)
 (cd contracts && GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...)
-npm run check:internal-consumers
+pnpm run check:internal-consumers
 git diff --check
 ```
 
@@ -90,7 +90,7 @@ Never substitute same-source success for that matrix.
 
 Use the current `scripts/check-consumers.mjs` and CI matrix for supported consumer
 names and options; a selected-consumer run does not replace the full required matrix.
-The Contracts `npm test` includes generation, schema, fixture, compatibility, package, and Go checks;
+The Contracts `pnpm test` includes generation, schema, fixture, compatibility, package, and Go checks;
 CI also runs the existing lint/vet/vulnerability gates. Tool versions are owned by
 package scripts and workflows. Run release artifact checks when package or release
 behavior changes; do not report unavailable external tools as passed.

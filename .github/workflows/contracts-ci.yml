@@ -102,11 +102,15 @@ jobs:
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
         working-directory: source
         run: test "$(git rev-parse HEAD)" = "$CONTRACTS_SHA"
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        if: hashFiles('source/pnpm-lock.yaml') != ''
+        with:
+          package_json_file: source/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: source/package-lock.json
+          cache: ${{ hashFiles('source/pnpm-lock.yaml') != '' && 'pnpm' || 'npm' }}
+          cache-dependency-path: ${{ hashFiles('source/pnpm-lock.yaml') != '' && 'source/pnpm-lock.yaml' || 'source/package-lock.json' }}
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27.4"
@@ -118,8 +122,14 @@ jobs:
         run: node --test "$CONTRACTS_TOOL_ROOT/contracts/scripts/archived-go-sdk.checks.mjs"
       - name: Consumer revision selector tests
         run: node --test scripts/select-consumer-revision.checks.mjs
-      - run: npm ci
+      - name: Install exact source workspace
         working-directory: source
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
       - name: Root workspace SDK version identity tests
         run: node --test scripts/check-version-sync.checks.mjs scripts/prepare-release-artifacts.checks.mjs
       - name: Verify staged release workflow
@@ -129,9 +139,15 @@ jobs:
           # The shell fixtures stub npm and exercise the ordinary consumer path.
           RECOVERY_CONTROL_SHA: ""
         run: node --test scripts/ci-consumer-workflow.checks.mjs
-      - run: npm test
+      - name: Test exact Contracts source
         env:
           GOWORK: "off"
+        run: |
+          if [ -f ../pnpm-lock.yaml ]; then
+            pnpm --filter @opensoha/contracts run test
+          else
+            npm test
+          fi
       - name: Go vet
         run: GOWORK=off go vet ./...
       - name: Govulncheck
@@ -215,6 +231,10 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$RECOVERY_CONTROL_SHA"
           test -z "$(git diff HEAD --name-only)"
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        if: hashFiles('source/pnpm-lock.yaml') != ''
+        with:
+          package_json_file: source/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
@@ -258,9 +278,15 @@ jobs:
           go-version: "1.27.4"
           cache: true
           cache-dependency-path: source/contracts/go.sum
-      - run: npm ci
+      - name: Install exact source workspace
         id: consumer-setup
         working-directory: source
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
       - name: Verify declared consumer dependency without source substitution
         id: declared
         env:
@@ -270,6 +296,9 @@ jobs:
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'
         run: |
           checker=(npm run check:consumers --)
+          if [ -f ../pnpm-lock.yaml ]; then
+            checker=(pnpm --filter @opensoha/contracts run check:consumers)
+          fi
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
@@ -285,6 +314,9 @@ jobs:
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'
         run: |
           checker=(npm run check:consumers --)
+          if [ -f ../pnpm-lock.yaml ]; then
+            checker=(pnpm --filter @opensoha/contracts run check:consumers)
+          fi
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
@@ -383,11 +415,16 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$RECOVERY_CONTROL_SHA"
           test -z "$(git diff HEAD --name-only)"
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        if: hashFiles('source/pnpm-lock.yaml') != ''
+        with:
+          package_json_file: source/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: source/package-lock.json
+          package-manager-cache: false
+          cache: ${{ env.PARALLEL_GO_CONSUMER != 'true' && (hashFiles('source/pnpm-lock.yaml') != '' && 'pnpm' || 'npm') || '' }}
+          cache-dependency-path: ${{ hashFiles('source/pnpm-lock.yaml') != '' && 'source/pnpm-lock.yaml' || 'source/package-lock.json' }}
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.4'
@@ -401,10 +438,22 @@ jobs:
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$CONTRACTS_SHA"
       # The Go checker uses the committed SDK. The verify job checks its freshness.
-      - run: npm ci
+      - name: Install exact source workspace
         if: env.PARALLEL_GO_CONSUMER != 'true'
-      - run: npm run generate --workspace @opensoha/contracts
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
+      - name: Generate SDK from exact source
         if: env.PARALLEL_GO_CONSUMER != 'true'
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm --filter @opensoha/contracts run generate
+          else
+            npm run generate --workspace @opensoha/contracts
+          fi
       - name: Verify same-source consumers separately from external compatibility
         env:
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'

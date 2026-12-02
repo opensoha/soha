@@ -41,10 +41,10 @@ and outbound provider boundaries.
 
 ## Verification
 
-From Root `soha/`, after Root `npm ci`:
+From Root `soha/`, after `pnpm install --frozen-lockfile`:
 
 ```bash
-npm run check --workspace connectors
+pnpm --filter @opensoha/connectors run check
 ```
 
 Run package and release artifact checks only when exports, manifests, or

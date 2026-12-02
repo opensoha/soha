@@ -152,12 +152,15 @@ class ImpactTests(unittest.TestCase):
                 with self.subTest(path=path, status=status):
                     self.assert_selection(f"{status}\0{path}\0".encode(), {"skills", "cli", "agent"})
 
-    def test_shared_mvs_hoist_manifests_and_locks_select_every_gate(self):
+    def test_shared_tooling_manifests_locks_and_patches_select_every_gate(self):
         for path in ["go.mod", "go.sum", "go.work", "go.work.sum", "cli/go.mod", "cli/go.sum",
                      "agent/go.mod", "agent/go.sum", "contracts/go.mod", "package.json", "package-lock.json",
                      "contracts/package.json", "web/package.json", "connectors/package.json", "cli/npm/cli/package.json",
                      "connectors/package-lock.json", "cli/npm/cli/package-lock.json", "agent/unexpected/package-lock.json",
-                     "agent/npm-shrinkwrap.json", "scripts/source-workspace.py", "Makefile", ".prettierignore", ".prettierrc.json"]:
+                     "agent/npm-shrinkwrap.json", "scripts/source-workspace.py", "Makefile", ".prettierignore",
+                     ".prettierrc.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+                     "web/scripts/patches/zod-4.6.7.patch", "web/scripts/dependency-patches.json",
+                     "web/scripts/apply-dependency-patches.mjs"]:
             for status in ("M", "D"):
                 with self.subTest(path=path, status=status):
                     self.assertTrue(all(impact.select(f"{status}\0{path}\0".encode()).values()))
@@ -358,7 +361,7 @@ class WorkflowWiringTests(unittest.TestCase):
                        "go vet ./...", "make complexity-check", "govulncheck@v1.8.0",
                        "prepare-pr-lint-patch.sh", "check-pr-go-format.sh", "golangci-lint-action@v9",
                        "--new-from-patch="),
-            "binaries": ("npm ci", "npm run build:web",
+            "binaries": ("cache: pnpm", "cache-dependency-path: pnpm-lock.yaml", "pnpm install --frozen-lockfile", "pnpm run build:web",
                        "go build -tags embedassets", "go build -o /tmp/network-control", "go build -o /tmp/ingest"),
             "test": ('bash scripts/run-core-go-test-shard.sh test "$SHARD"',),
             "race": ('bash scripts/run-core-go-test-shard.sh race "$SHARD"',),
@@ -383,7 +386,7 @@ class WorkflowWiringTests(unittest.TestCase):
             self.assert_shard_matrix(jobs[name], 2)
             self.assertIn("SHARD: ${{ matrix.shard }}", jobs[name])
             self.assertNotRegex(jobs[name], r"(?m)^\s*if:")
-        self.assertLess(jobs["binaries"].index("npm run build:web"), jobs["binaries"].index("go build -tags embedassets"))
+        self.assertLess(jobs["binaries"].index("pnpm run build:web"), jobs["binaries"].index("go build -tags embedassets"))
         self.assertEqual(jobs["images"].count("docker build "), 7)
 
     def test_web_runs_independent_verification_build_and_sharded_coverage(self):
@@ -403,8 +406,8 @@ class WorkflowWiringTests(unittest.TestCase):
         for gate in ("check:release-workflow", "check:quality-workflows", "check:auth-artifacts",
                      "check-dependency-compat.mjs", "check-selector-compat.mjs", "typecheck:e2e", "check:routes",
                      "ci-impact.py web-base", "check:frontend-boundaries", "check-table-boundaries.mjs",
-                     "npm run lint", "npm run format:check", "npm run typecheck\n",
-                     "npm test --workspace @opensoha/plugin-ui-sdk", "npm run check:dependencies", "source-workspace.py check-npm"):
+                     "pnpm run lint", "pnpm run format:check", "pnpm run typecheck\n",
+                     "pnpm --filter @opensoha/plugin-ui-sdk run test", "pnpm run check:dependencies", "pnpm run check:workspace"):
             self.assertIn(gate, verify)
         self.assertLess(verify.index("playwright install"), verify.index("check:auth-artifacts"))
         self.assertIn("path: web/dist/.vite/manifest.json\n          include-hidden-files: true", build)
@@ -412,19 +415,20 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}", build)
         self.assertIn("name: soha-web-dist-${{ github.run_attempt }}", upload)
         self.assertIn("path: web/dist\n          include-hidden-files: true\n          if-no-files-found: error", upload)
-        self.assertLess(build.index("run: npm exec -- vite build"), build.index("run: npm run check:bundle-budget"))
-        self.assertLess(build.index("run: npm run check:bundle-budget"), build.index("id: upload-dist"))
+        self.assertLess(build.index("run: pnpm exec vite build"), build.index("run: pnpm run check:bundle-budget"))
+        self.assertLess(build.index("run: pnpm run check:bundle-budget"), build.index("id: upload-dist"))
         self.assertIn("- *generate-sdk", build)
-        self.assertIn("run: python3 scripts/source-workspace.py check-npm", coverage)
+        self.assertIn("run: pnpm run check:workspace", coverage)
         self.assertNotIn("- *generate-sdk", coverage)
         for block in (build, coverage, report, browser):
+            self.assertIn("- *setup-pnpm", block)
             self.assertIn("- *setup-node", block)
             self.assertIn("- *install-workspace", block)
 
         self.assert_shard_matrix(coverage, 5)
         self.assertIn("  COVERAGE_SHARDS: '5'\n", workflow)
         self.assertIn("SHARD: ${{ matrix.shard }}", coverage)
-        self.assertIn('npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"', coverage)
+        self.assertIn('pnpm run test:coverage --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"', coverage)
         self.assertIn("name: soha-web-coverage-${{ github.sha }}-${{ matrix.shard }}", coverage)
         self.assertIn("path: web/.vitest-reports/blob-${{ matrix.shard }}-${{ env.COVERAGE_SHARDS }}.json\n"
                       "          include-hidden-files: true\n          if-no-files-found: error", coverage)
@@ -436,7 +440,7 @@ class WorkflowWiringTests(unittest.TestCase):
                          '"soha-web-coverage-$GITHUB_SHA" "$COVERAGE_SHARDS"'):
             self.assertIn(argument, report)
         self.assertLess(report.index("node scripts/prepare-ci-coverage-reports.mjs"),
-                        report.index('npm run test:coverage -- --merge-reports="$RUNNER_TEMP/web-coverage-merge"'))
+                        report.index('pnpm run test:coverage --merge-reports="$RUNNER_TEMP/web-coverage-merge"'))
 
         self.assertIn("    needs: build\n", browser)
         self.assert_shard_matrix(browser, 6)
@@ -452,10 +456,10 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("SHARD: ${{ matrix.shard }}", browser)
         self.assertIn("SHARD_COUNT: ${{ strategy.job-total }}", browser)
         self.assertLess(browser.index('node scripts/prepare-ci-browser-shard.mjs "$SHARD" "$SHARD_COUNT" "$RUNNER_TEMP/browser-specs.txt"'),
-                        browser.index('npm run test:e2e -- --test-list "$RUNNER_TEMP/browser-specs.txt"'))
-        self.assertNotRegex(browser, r"run: npm (run build|exec -- vite build)")
-        self.assertNotIn("npm run test:e2e", verify + build + coverage + report)
-        self.assertNotIn("npm run test:coverage", verify + build + browser)
+                        browser.index('pnpm run test:e2e --test-list "$RUNNER_TEMP/browser-specs.txt"'))
+        self.assertNotRegex(browser, r"run: pnpm (run build|exec vite build)")
+        self.assertNotIn("pnpm run test:e2e", verify + build + coverage + report)
+        self.assertNotIn("pnpm run test:coverage", verify + build + browser)
 
     def test_new_workflows_are_callable_and_keep_read_only_checkout_permissions(self):
         for component in ("core", "web", "cli", "agent", "connectors", "skills"):
@@ -487,8 +491,8 @@ class WorkflowWiringTests(unittest.TestCase):
                 self.assertIn('--build-arg COMMIT="$SOURCE_COMMIT"', build)
                 self.assertIn('--build-arg DATE="$SOURCE_DATE"', build)
                 self.assertNotIn("--build-arg VERSION", build)
-        self.assertIn("npm test --workspace cli/npm/cli", self.workflow("cli"))
-        self.assertIn("npm pack --dry-run --workspace cli/npm/cli", self.workflow("cli"))
+        self.assertIn("pnpm --filter @opensoha/cli run test", self.workflow("cli"))
+        self.assertIn("npm pack --dry-run ./cli/npm/cli", self.workflow("cli"))
         self.assertIn("python3 cli/scripts/test_source_layout.py", self.workflow("cli"))
 
     def test_agent_keeps_node24_lock_schema_hermes_outpost_and_startup_gates(self):
@@ -526,10 +530,11 @@ class WorkflowWiringTests(unittest.TestCase):
 
     def test_connectors_and_skills_keep_real_package_and_source_validation_gates(self):
         workflow = self.workflow("connectors")
-        for gate in ("node-version: '22'", "cache-dependency-path: package-lock.json", "npm ci", "npm run check:workspace",
-                     "npm run check --workspace connectors", "npm run package:check --workspace connectors",
-                     "npm pack --json --workspace connectors", "npm run release:artifacts --workspace connectors",
-                     "npm run release:verify --workspace connectors", "source-provenance.checks.mjs"):
+        for gate in ("node-version: '22'", "cache-dependency-path: pnpm-lock.yaml", "pnpm install --frozen-lockfile",
+                     "pnpm run check:workspace", "pnpm --filter @opensoha/connectors run check",
+                     "pnpm --filter @opensoha/connectors run package:check", "npm pack --json ./connectors",
+                     "pnpm --filter @opensoha/connectors run release:artifacts",
+                     "pnpm --filter @opensoha/connectors run release:verify", "source-provenance.checks.mjs"):
             self.assertIn(gate, workflow)
         workflow = self.workflow("skills")
         for gate in ("working-directory: skills", "test -f agent-profiles/README.md", "test -f mcp-presets/README.md",

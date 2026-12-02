@@ -4,7 +4,24 @@
   "sourceFix": "https://github.com/colinhacks/zod/commit/a0ebf970f2d752e5f58527cd2942ff48be4f46bd",
   "advisory": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
   "removal": "Remove once Midscene supports the patched Zod v4 public API, or upstream patches v3; rerun security, schema, CJS/ESM and Chromium checks before changing pins.",
-  "patchSha256": "c776f0cb0d3797ccaafd41d234c6714fed6f6d616a68f4aab64a4f7d3e709559",
+  "pnpmPatches": {
+    "zod@4.6.7": {
+      "path": "web/scripts/patches/zod-4.6.7.patch",
+      "sha256": "d30e5530a6d0663e67e2bc214e58c4daf438a932464bc760ed10383d3fbdccd6"
+    },
+    "@midscene/core@1.17.8": {
+      "path": "web/scripts/patches/midscene-core-1.17.8.patch",
+      "sha256": "6190fe15d8e8483c27081f07ae88f4db6d798c78f8b9661d0c0a66b9ef16a59c"
+    },
+    "@midscene/shared@1.17.8": {
+      "path": "web/scripts/patches/midscene-shared-1.17.8.patch",
+      "sha256": "3f19730ec9f4d1aaaa331115b08580ff4ac937ca8fb87ab4a7ccbd4d20c83526"
+    },
+    "nwsapi@2.2.28": {
+      "path": "web/scripts/patches/nwsapi-2.2.28.patch",
+      "sha256": "1012e4abe0f511d7b9a220dc5e241148d1dec1851bc89543a7ad4b3b8d78a2e3"
+    }
+  },
   "packages": [
     {
       "path": "node_modules/zod",
@@ -403,7 +420,12 @@
       "edits": ["selectorCacheCapacity"]
     }
   ],
-  "bundlePatchFormat": "The three minified copies use exact byte edits in this manifest, with complete pre/post SHA256. A unified diff would copy multi-MiB single lines. dependency-patches.patch covers the 46 non-bundled runtime and declaration files.",
+  "minifiedFiles": [
+    "node_modules/@midscene/core/dist/es/report-html-template.mjs",
+    "node_modules/@midscene/core/dist/lib/report-html-template.js",
+    "node_modules/@midscene/playground/static/static/js/208.eb5899a1.js"
+  ],
+  "bundlePatchFormat": "The three minified copies use exact byte edits in this manifest, with complete pre/post SHA256. A unified diff would copy multi-MiB single lines. pnpm applies the 47 non-bundled runtime and declaration files through version-keyed patchedDependencies; the postinstall verifier patches only these three bundles by replacing each virtual-store file instead of writing through its store hardlink.",
   "bundleAssets": "Report templates embed scripts without external source maps. Playground retains its installed content-hash filename and loader URL (no SRI); its post-patch digest is recorded here, and the stale sourceMappingURL is removed. Upstream license files and notices remain unchanged.",
   "scope": "Bare zod imports in all four installed Midscene packages are covered; intentional zod/v4 test-runner schemas remain on v4. Both Node v3 engines and all three identified embedded v3 copies are patched. Zod v3 Map has no maximum/size API. No other node_modules packages are audited or patched by this adapter.",
   "nwsapiCompatibility": {

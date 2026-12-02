@@ -12,7 +12,7 @@ Use the `deploy/` assets to run soha as a single-project runtime: one applicatio
 ## Workflow
 
 1. Confirm the target is a single-project deployment, not a multi-service platform split.
-2. Read `references/security-and-build.md`, then start from `deploy/Dockerfile`; use `npm run build:web` to generate/check the SDK, build `web/`, and stage the exact artifact before native embed builds.
+2. Read `references/security-and-build.md`, then start from `deploy/Dockerfile`; use `pnpm run build:web` to generate/check the SDK, build `web/`, and stage the exact artifact before native embed builds.
 3. Reuse `configs/config.yaml` for local and container defaults, or provide overrides through environment variables or mounted config files when deployment needs differ.
 4. Choose one delivery form:
    - raw `docker run` with an existing reachable PostgreSQL service

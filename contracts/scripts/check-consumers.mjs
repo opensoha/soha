@@ -15,6 +15,12 @@ const controlSHA = valueArg("--control-sha");
 if (requestedContractsRoot === "") throw new Error("--contracts-root requires a value");
 const contractsRoot = requestedContractsRoot === undefined ? toolContractsRoot : resolve(requestedContractsRoot);
 const workspaceRoot = dirname(contractsRoot);
+const workspacePackagePath = join(workspaceRoot, "package.json");
+const workspacePackage = existsSync(workspacePackagePath) ? JSON.parse(readFileSync(workspacePackagePath, "utf8")) : {};
+const pnpmSource = workspacePackage.packageManager?.startsWith("pnpm@") || existsSync(join(workspaceRoot, "pnpm-workspace.yaml"));
+const npmSource = Array.isArray(workspacePackage.workspaces) && workspacePackage.workspaces.includes("contracts") && workspacePackage.workspaces.includes("web");
+const sourceWorkspaceCheck = pnpmSource ? "check-workspace" : "check-npm";
+const sourceWebBuild = pnpmSource ? ["pnpm", ["--filter", "soha-web", "run", "build"]] : ["npm", ["run", "build", "--workspace", "web"]];
 const contractsTarballPlaceholder = "<contracts-tarball>";
 
 const consumers = [
@@ -65,7 +71,7 @@ const allowRemoteNativeDocker = args.includes("--allow-remote-native-docker");
 const consumerRoot = internalSource ? workspaceRoot : resolve(process.env.SOHA_CONSUMER_ROOT ?? dirname(contractsRoot));
 const availableConsumers = internalSource ? [
   { name: "soha", path: ".", kind: "go", commands: [["go", ["test", "./..."]]] },
-  { name: "soha-web", path: "web", kind: "npm", commands: [["npm", ["run", "build", "--workspace", "web"]]] },
+  { name: "soha-web", path: "web", kind: "npm", commands: [sourceWebBuild] },
   { name: "soha-cli", path: "cli", kind: "go", commands: [["go", ["test", "./..."]]] },
   { name: "soha-agent", path: "agent", kind: "go", commands: [["go", ["test", "./..."]]] },
   { name: "soha-skills", path: "skills", kind: "python", commands: [["python3", ["tools/validate_assets.py"]]] },
@@ -141,13 +147,10 @@ for (const target of targets) {
       continue;
     }
 
-    if (!internalSource && existsSync(join(workspaceRoot, "package.json"))) {
-      const workspaces = JSON.parse(readFileSync(join(workspaceRoot, "package.json"), "utf8")).workspaces;
-      if (Array.isArray(workspaces) && workspaces.includes("contracts") && workspaces.includes("web")) {
-        const path = relative(realpathSync(workspaceRoot), realpathSync(dir));
-        if (path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path))) {
-          throw new Error("external consumer checkout must be outside the source npm workspace");
-        }
+    if (!internalSource && (pnpmSource || npmSource)) {
+      const path = relative(realpathSync(workspaceRoot), realpathSync(dir));
+      if (path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path))) {
+        throw new Error("external consumer checkout must be outside the source workspace");
       }
     }
     if (internalSource && realpathSync(dir) !== resolve(realpathSync(workspaceRoot), consumer.path)) {
@@ -181,7 +184,8 @@ for (const target of targets) {
     if (internalSource) {
       env = { ...process.env, GOWORK: join(workspaceRoot, "go.work"), GOFLAGS: "-mod=readonly" };
       if (consumer.kind !== "python") {
-        run("python3", [join(workspaceRoot, "scripts/source-workspace.py"), consumer.kind === "go" ? "check-go" : "check-npm"], workspaceRoot, env);
+        const checkCommand = consumer.kind === "go" ? "check-go" : sourceWorkspaceCheck;
+        run("python3", [join(workspaceRoot, "scripts/source-workspace.py"), checkCommand], workspaceRoot, env);
       }
     } else if (consumer.kind === "go") {
       if (declaredSDK) {
@@ -553,7 +557,8 @@ function verifyDeclaredGoSDK(dir, env) {
 }
 
 function internalInputs() {
-  const inputs = ["go.work", "go.work.sum", "package.json", "package-lock.json", "go.mod", "go.sum",
+  const packageInputs = pnpmSource ? ["pnpm-workspace.yaml", "pnpm-lock.yaml"] : ["package-lock.json"];
+  const inputs = ["go.work", "go.work.sum", "package.json", ...packageInputs, "go.mod", "go.sum",
     "contracts/package.json", "contracts/go.mod", "contracts/go.sum", "web/package.json",
     "cli/go.mod", "cli/go.sum", "agent/go.mod", "agent/go.sum", "cli/npm/cli/package.json", "connectors/package.json", "plugin-sdk/ui/package.json",
     "skills/tools/validate_assets.py", "skills/catalog/compatibility-matrix.json",

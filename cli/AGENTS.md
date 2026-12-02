@@ -99,7 +99,7 @@ the workflow or documentation is stale, then update both in the same change.
 | Profile, login, token refresh, or config | permission, atomic-write, refresh, redaction, and non-interactive tests |
 | HTTP or contracts usage | `httptest.Server` request/response tests and `GOWORK=off` compatibility checks |
 | MCP, setup, skills, or plugins | stdio/config fixtures, idempotency, `--dry-run`, `--check`, path safety, and integrity tests |
-| npm launcher or release download | `npm test`, `npm pack --dry-run`, checksum/cache/tamper tests, and real tagged `npx` smoke |
+| npm launcher or release download | `pnpm --filter @opensoha/cli run test`, `npm pack --dry-run ./cli/npm/cli`, checksum/cache/tamper tests, and real tagged `npx` smoke |
 | Dockerfile, module, CI, or release workflow | focused validation of the changed input; GitHub CLI CI builds the real image |
 
 ## Local and GitHub checks

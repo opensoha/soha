@@ -9,8 +9,8 @@ const errors = []
 for (const required of [
   'contracts_ref:',
   'CONTRACTS_REF:',
-  'npm ci',
-  'npm run build:web',
+  'pnpm install --frozen-lockfile',
+  'pnpm run build:web',
   'python3 scripts/source-workspace.py check-go',
   'Build Web and SDK from the same release commit',
   "startsWith('https://registry.npmjs.org/')",
@@ -32,12 +32,15 @@ for (const forbidden of [
   'inputs.web_ref',
   'git describe --tags',
   'npm pkg set',
-  'npm install',
   'inputs.contracts_version ||',
 ]) {
   if (workflow.includes(forbidden)) {
     errors.push(`release workflow must not contain ${forbidden}`)
   }
+}
+
+if (/\bnpm install\b/.test(workflow)) {
+  errors.push('release workflow must not contain npm install')
 }
 
 if (errors.length > 0) {

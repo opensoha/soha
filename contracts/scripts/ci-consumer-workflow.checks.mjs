@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, realpathSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -91,11 +91,18 @@ test("only root CI opts into parallel same-source validation alongside the Core 
 
 test("only parallel Go checks can use the committed SDK with independent mandatory generation verification", () => {
   assert.equal(internal.env.PARALLEL_GO_CONSUMER, workflow.jobs.consumers.env.CANDIDATE_IN_SOURCE_MATRIX);
-  const install = internal.steps.find((step) => step.run === "npm ci");
-  const generation = internal.steps.find((step) => step.run === "npm run generate --workspace @opensoha/contracts");
+  const node = internal.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
+  assert.equal(node.with["package-manager-cache"], false);
+  assert.equal(node.with.cache, "${{ env.PARALLEL_GO_CONSUMER != 'true' && (hashFiles('source/pnpm-lock.yaml') != '' && 'pnpm' || 'npm') || '' }}");
+  const install = internal.steps.find((step) => step.name === "Install exact source workspace");
+  const generation = internal.steps.find((step) => step.name === "Generate SDK from exact source");
   assert.ok(install && internal.steps.indexOf(install) < internal.steps.indexOf(generation));
   assert.ok(generation && internal.steps.indexOf(generation) < internal.steps.indexOf(sameSource));
   for (const step of [install, generation]) assert.equal(step.if, "env.PARALLEL_GO_CONSUMER != 'true'");
+  assert.match(install.run, /pnpm install --frozen-lockfile/);
+  assert.match(install.run, /else\s+npm ci/);
+  assert.match(generation.run, /pnpm --filter @opensoha\/contracts run generate/);
+  assert.match(generation.run, /else\s+npm run generate --workspace @opensoha\/contracts/);
   assert.equal(sameSource.if, undefined);
   assert.equal(sameSource["continue-on-error"], undefined);
   const contractsScripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts;
@@ -105,9 +112,9 @@ test("only parallel Go checks can use the committed SDK with independent mandato
   assert.equal(verify["continue-on-error"], undefined);
   assert.equal(verify.steps[1].with.ref, shaExpression);
   assert.equal(internal.steps[1].with.ref, shaExpression);
-  const npmTest = verify.steps.find((step) => step.run === "npm test");
-  assert.equal(npmTest.if, undefined);
-  assert.equal(npmTest["continue-on-error"], undefined);
+  const contractsTest = verify.steps.find((step) => step.name === "Test exact Contracts source");
+  assert.equal(contractsTest.if, undefined);
+  assert.equal(contractsTest["continue-on-error"], undefined);
 });
 
 test("same-source checks use the real checker path, preserve legacy recovery arguments, and propagate errors", (t) => {
@@ -147,7 +154,9 @@ for (const failures of [[true, false], [false, true], [true, true], [false, fals
     const report = join(directory, "summary");
     writeFileSync(join(directory, "npm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TRACE"\ncase "$*" in *--declared*) exit "$DECLARED_EXIT";; *) exit "$CANDIDATE_EXIT";; esac\n', { mode: 0o755 });
     const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: "soha-web", CONTRACTS_SHA: "a".repeat(40), GITHUB_WORKSPACE: directory, DECLARED_EXIT: failures[0] ? "17" : "0", CANDIDATE_EXIT: failures[1] ? "23" : "0" };
-    const results = [declared, candidate].map((step) => spawnSync("bash", ["-e", "-o", "pipefail", "-c", step.run], { env }));
+    const cwd = join(directory, "source/contracts");
+    mkdirSync(cwd, { recursive: true });
+    const results = [declared, candidate].map((step) => spawnSync("bash", ["-e", "-o", "pipefail", "-c", step.run], { cwd, env }));
     assert.deepEqual(results.map((result) => result.status !== 0), failures);
     assert.equal(readFileSync(trace, "utf8").trim().split("\n").length, 2);
     const outcomes = results.map((result) => result.status === 0 ? "success" : "failure");
@@ -180,15 +189,19 @@ for (const consumer of ["soha", "soha-web", "soha-app", "soha-cli", "soha-agent"
     t.after(() => rmSync(directory, { recursive: true, force: true }));
     const trace = join(directory, "trace");
     const report = join(directory, "summary");
-    writeFileSync(join(directory, "npm"), '#!/bin/sh\nprintf "%s\\n" "$*" "$SOHA_CONSUMER_ROOT" >> "$TRACE"\n', { mode: 0o755 });
+    const cwd = join(directory, "source/contracts");
+    mkdirSync(cwd, { recursive: true });
+    writeFileSync(join(directory, "source/pnpm-lock.yaml"), "");
+    writeFileSync(join(directory, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" "$SOHA_CONSUMER_ROOT" >> "$TRACE"\n', { mode: 0o755 });
     const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: consumer,
       CONTRACTS_SHA: "a".repeat(40), GITHUB_WORKSPACE: directory, RECOVERY_CONTROL_SHA: "",
       SOHA_CONSUMER_ROOT: join(directory, "consumers"), GITHUB_STEP_SUMMARY: report,
       DECLARED_RESULT: "success", CANDIDATE_RESULT: "success" };
-    const result = spawnSync("bash", ["-e", "-c", candidate.run], { env });
+    const result = spawnSync("bash", ["-e", "-c", candidate.run], { cwd, env });
     assert.equal(result.status, 0, result.stderr?.toString());
     const [command, consumerRoot] = readFileSync(trace, "utf8").trim().split("\n");
     const fromSource = goConsumers.includes(consumer);
+    assert.match(command, /^--filter @opensoha\/contracts run check:consumers /);
     assert.equal(command.includes("--internal-source"), fromSource);
     assert.equal(consumerRoot, join(directory, fromSource ? "source" : "consumers"));
     assert.ok(command.includes(`--consumer ${consumer} --require-all --contracts-sha ${env.CONTRACTS_SHA}`));
@@ -223,6 +236,13 @@ test("active router waits for every selected workflow and preserves the original
   assert.deepEqual(Object.keys(core.on), ["workflow_call"]);
   assert.deepEqual(core.permissions, { contents: "read" });
   assert.equal(core.env.GOWORK, "${{ github.workspace }}/go.work");
+  const coreVerify = core.jobs.verify.steps;
+  const pnpm = coreVerify.findIndex((step) => /^pnpm\/action-setup@[a-f0-9]{40}$/.test(step.uses ?? ""));
+  const node = coreVerify.findIndex((step) => step.uses?.startsWith("actions/setup-node@"));
+  const counterexamples = coreVerify.findIndex((step) => step.name === "Embedded artifact ownership counterexamples");
+  assert.ok(pnpm >= 0 && pnpm < node && node < counterexamples);
+  assert.equal(coreVerify[node].with["node-version"], "22");
+  assert.equal(coreVerify[node].with["package-manager-cache"], false);
   const coreGates = {
     verify: ["Vet", "Production complexity gate", "Govulncheck", "Golangci-lint"],
     binaries: ["Build and stage same-source Web and SDK", "Build application binaries"],
@@ -282,9 +302,9 @@ test("active router waits for every selected workflow and preserves the original
   const webStep = (job, name) => web.jobs[job].steps.find((step) => step.name === name);
   const coverage = webStep("coverage", "Test with coverage");
   assert.equal(coverage["working-directory"], "web");
-  assert.equal(coverage.run, 'npm run test:coverage -- --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"');
+  assert.equal(coverage.run, 'pnpm run test:coverage --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"');
   assert.equal(webStep("coverage-report", "Merge coverage and enforce global thresholds").run,
-    'npm run test:coverage -- --merge-reports="$RUNNER_TEMP/web-coverage-merge"');
+    'pnpm run test:coverage --merge-reports="$RUNNER_TEMP/web-coverage-merge"');
   assert.deepEqual(web.jobs.coverage.strategy.matrix, { shard: [1, 2, 3, 4, 5] });
   assert.deepEqual(web.jobs.browser.strategy.matrix, { shard: [1, 2, 3, 4, 5, 6] });
   for (const name of ["coverage", "browser"]) assert.equal(web.jobs[name].strategy["fail-fast"], false);
@@ -297,18 +317,20 @@ test("active router waits for every selected workflow and preserves the original
   const browser = webStep("browser", "Browser regression including migrated Kubernetes baseline");
   assert.equal(browser.env.SOHA_E2E_WORKERS, "2");
   assert.ok(browser.run.includes('node scripts/prepare-ci-browser-shard.mjs "$SHARD" "$SHARD_COUNT"'));
-  assert.ok(browser.run.includes('npm run test:e2e -- --test-list "$RUNNER_TEMP/browser-specs.txt"'));
+  assert.ok(browser.run.includes('pnpm run test:e2e --test-list "$RUNNER_TEMP/browser-specs.txt"'));
   const webScripts = JSON.parse(readFileSync(join(root, "../web/package.json"), "utf8")).scripts;
-  assert.equal(webStep("verify", "Typecheck").run, "npm run typecheck");
-  assert.equal(webStep("build", "Build").run, "npm exec -- vite build");
+  assert.equal(webStep("verify", "Typecheck").run, "pnpm run typecheck");
+  assert.equal(webStep("build", "Build").run, "pnpm exec vite build");
   assert.equal(webScripts.build, `${webScripts.typecheck} && vite build`);
   assert.equal(webScripts["test:coverage"], "vitest run --coverage");
   const deletion = readWorkflow("deletion-integration");
   assert.deepEqual(Object.keys(deletion.on), ["workflow_call", "workflow_dispatch"]);
   assert.ok(deletion.jobs["postgres-deletion"].services.postgres);
   assert.ok(deletion.jobs["postgres-deletion"].steps.find((step) => step.name === "Run actual PostgreSQL deletion scenarios").run.includes("scripts/check-go-test-evidence.py"));
-  assert.equal(source.includes("npm test"), true);
-  assert.equal(workflow.jobs.verify.steps.find((step) => step.run === "npm test").env.GOWORK, "off");
+  const contractsTest = workflow.jobs.verify.steps.find((step) => step.name === "Test exact Contracts source");
+  assert.equal(contractsTest.env.GOWORK, "off");
+  assert.match(contractsTest.run, /pnpm --filter @opensoha\/contracts run test/);
+  assert.match(contractsTest.run, /else\s+npm test/);
 });
 
 
@@ -430,7 +452,10 @@ test("recovery controls require the exact owning main caller before any checkout
     assert.equal(step.run.includes("CONTRACTS_TOOL_ROOT"), false, "YAML tests stay with installed original-source dependencies");
   }
   assert.equal(workflow.jobs.verify.defaults.run["working-directory"], "source/contracts");
-  assert.equal(workflow.jobs.verify.steps.find((step) => step.run === "npm ci")["working-directory"], "source");
+  const install = workflow.jobs.verify.steps.find((step) => step.name === "Install exact source workspace");
+  assert.equal(install["working-directory"], "source");
+  assert.match(install.run, /pnpm install --frozen-lockfile/);
+  assert.match(install.run, /else\s+npm ci/);
   assert.equal(workflow.jobs["internal-source"].defaults.run["working-directory"], "source");
 });
 

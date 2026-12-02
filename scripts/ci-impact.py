@@ -49,15 +49,16 @@ def select(data):
             continue
         if path in GUIDANCE_PATHS:
             continue
-        # DSH is an independent Node24 runtime, outside the Root npm workspace.
+        # DSH is an independent Node24 runtime, outside the root pnpm workspace.
         if path in {"agent/runtimes/dsh/package.json", "agent/runtimes/dsh/package-lock.json"}:
             result["agent"] = True
             continue
         # Shared tooling and public contracts can affect every consumer.
-        if path.startswith((".github/", "scripts/", "contracts/", "deploy/", ".agents/")) or ".github" in parts or ".agents" in parts or parts[-1] in {
+        if path.startswith((".github/", "scripts/", "contracts/", "deploy/", ".agents/", "web/scripts/patches/")) or ".github" in parts or ".agents" in parts or parts[-1] in {
             "go.mod", "go.sum", "go.work", "go.work.sum", "package.json", "package-lock.json", "Makefile", "Dockerfile",
-            "npm-shrinkwrap.json",
+            "npm-shrinkwrap.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
         } or path in {
+            "web/scripts/apply-dependency-patches.mjs", "web/scripts/dependency-patches.json",
             ".prettierrc", ".prettierrc.json", ".prettierrc.yml", ".prettierrc.yaml", ".prettierrc.js",
             ".prettierrc.cjs", ".prettierignore", "prettier.config.js", "prettier.config.mjs", ".editorconfig",
         }:
