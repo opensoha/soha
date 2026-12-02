@@ -295,6 +295,7 @@ function candidateFixture(t) {
   const checker = join(contracts, "scripts/check-consumers.mjs");
   copyFileSync(script, checker);
   copyFileSync(join(dirname(script), "archived-go-sdk.mjs"), join(contracts, "scripts/archived-go-sdk.mjs"));
+  copyFileSync(join(dirname(script), "verify-native-receipt.mjs"), join(contracts, "scripts/verify-native-receipt.mjs"));
   writeFileSync(join(contracts, "package.json"), '{"version":"0.1.0"}');
   const git = (...args) => {
     const result = spawnSync("git", ["-C", contracts, ...args], { encoding: "utf8" });
@@ -505,6 +506,7 @@ importers:
   mkdirSync(join(root, "contracts/scripts"));
   copyFileSync(script, join(root, "contracts/scripts/check-consumers.mjs"));
   copyFileSync(join(dirname(script), "archived-go-sdk.mjs"), join(root, "contracts/scripts/archived-go-sdk.mjs"));
+  copyFileSync(join(dirname(script), "verify-native-receipt.mjs"), join(root, "contracts/scripts/verify-native-receipt.mjs"));
   mkdirSync(join(root, "scripts"));
   copyFileSync(resolve(dirname(script), "../../scripts/source-workspace.py"), join(root, "scripts/source-workspace.py"));
   copyFileSync(resolve(dirname(script), "../../scripts/check-module-boundaries.go"), join(root, "scripts/check-module-boundaries.go"));
@@ -927,7 +929,7 @@ function recoveryFixture(t) {
   git("-C", source, "sparse-checkout", "set", "--no-cone", "/contracts/", "/skills/", "/web/package.json", "/package.json", "/package-lock.json", "/go.work", "/go.mod");
   git("-C", source, "checkout", "--quiet", "--detach", recoveredContractsSHA);
   mkdirSync(join(control, "contracts/scripts"), { recursive: true });
-  for (const name of ["check-consumers.mjs", "archived-go-sdk.mjs"]) {
+  for (const name of ["check-consumers.mjs", "archived-go-sdk.mjs", "verify-native-receipt.mjs"]) {
     copyFileSync(join(dirname(script), name), join(control, "contracts/scripts", name));
   }
   writeFileSync(join(control, "contracts/package.json"), '{"version":"9.9.9"}\n');

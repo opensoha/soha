@@ -13,7 +13,7 @@ async function setup(
     reads: [] as string[],
     writes: [] as { method: string; path: string; body: Record<string, unknown> }[],
     failSave: 0,
-    failMetrics: false,
+    failNextSavedMetrics: false,
     failDetail: false,
     failList: false,
     alias: '',
@@ -143,14 +143,16 @@ async function setup(
         },
       }
     if (path === root + '/resource-monitoring') {
-      if (state.failMetrics)
+      const valid = dedicated
+        ? state.label === '' && state.alias === ''
+        : state.label === 'cluster' && state.alias === 'middleware-prod'
+      if (state.failNextSavedMetrics && valid) {
+        state.failNextSavedMetrics = false
         return {
           status: 503,
           body: { error: { code: 'unavailable', message: 'Monitoring read failed' } },
         }
-      const valid = dedicated
-        ? state.label === '' && state.alias === ''
-        : state.label === 'cluster' && state.alias === 'middleware-prod'
+      }
       const ref = {
         clusterId: 'cluster-a',
         kind: 'Node',
@@ -367,20 +369,30 @@ test('Monitoring query failure never becomes a successful connection or an unsav
   page,
 }) => {
   const { state, evidence } = await setup(context, page)
-  state.failMetrics = true
   await page.goto(detail + '?tab=monitoring')
   await edit(page)
   await fillIdentity(page)
-  await page.getByRole('button', { name: '保存并校验', exact: true }).click()
+  const notice = page.locator('.soha-read-feedback-notification')
+  await expect(notice).toHaveCount(0)
+  state.failNextSavedMetrics = true
+  const [check] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === root + '/resource-monitoring',
+    ),
+    page.getByRole('button', { name: '保存并校验', exact: true }).click(),
+  ])
+  expect(check.status()).toBe(503)
   await expect(page.locator('.soha-operation-feedback')).toContainText('集群配置已保存')
-  await expect(page.locator('.soha-read-feedback-notification')).toContainText('读取失败')
+  await expect(notice).toHaveCount(1)
+  await expect(notice).toContainText('Prometheus 接入校验读取失败')
+  await expect(notice).not.toContainText('部分数据读取失败')
   await expect(page.getByRole('dialog')).not.toContainText('主机指标已接通')
-  state.failMetrics = false
-  await page
-    .locator('.soha-read-feedback-notification')
-    .getByRole('button', { name: '关闭', exact: true })
-    .click()
-  await expect(page.locator('.soha-read-feedback-notification')).toHaveCount(0)
+  // The notification slides horizontally as it appears, moving the close button.
+  await expect(notice).not.toHaveClass(/\bant-notification-fade-(?:appear|enter)\b/)
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toHaveCount(0)
   await clickDone(page)
   await page.getByRole('button', { name: '校验接入', exact: true }).click()
   await expect(page.getByRole('tabpanel')).toContainText('主机指标已接通')

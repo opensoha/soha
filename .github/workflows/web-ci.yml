@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
 
+env:
+  COVERAGE_SHARDS: '5'
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -15,19 +18,23 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - &setup-pnpm
+        uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+      - &setup-node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-      - name: Install source workspace
+      - &install-workspace
+        name: Install source workspace
         run: pnpm install --frozen-lockfile
       - name: Test the plugin UI bridge and its public types
         run: pnpm --filter @opensoha/plugin-ui-sdk run test
       - name: Audit source workspace dependencies
         run: pnpm run check:dependencies
-      - name: Generate and verify the same-source SDK
+      - &generate-sdk
+        name: Generate and verify the same-source SDK
         run: |
           pnpm --filter @opensoha/contracts run generate
           pnpm run check:workspace
@@ -37,9 +44,13 @@ jobs:
       - name: Enhanced workflow trust guard
         working-directory: web
         run: pnpm run check:quality-workflows
-      - name: Install deterministic browser
+      - &install-chromium
+        name: Install deterministic browser
         working-directory: web
         run: pnpm exec playwright install --with-deps chromium
+      - name: Verify browser authentication artifacts
+        working-directory: web
+        run: pnpm run check:auth-artifacts
       - name: Verify dependency security and browser compatibility
         run: node --test web/scripts/check-dependency-compat.mjs
       - name: Verify selector parser and bounded cache compatibility
@@ -74,22 +85,127 @@ jobs:
       - name: Typecheck
         working-directory: web
         run: pnpm run typecheck
-      - name: Test with coverage
-        working-directory: web
-        run: pnpm run test:coverage
+
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}
+    steps:
+      - &checkout-source
+        name: Checkout same-source workspace
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - *setup-pnpm
+      - *setup-node
+      - *install-workspace
+      - *generate-sdk
       - name: Build
         working-directory: web
-        run: pnpm run build
+        # The independent Typecheck step runs the same tsc gate as pnpm run build.
+        run: pnpm exec vite build
       - name: Bundle budget
         working-directory: web
         run: pnpm run check:bundle-budget
-      - name: Browser regression including migrated Kubernetes baseline
-        working-directory: web
-        run: |
-          pnpm run check:auth-artifacts
-          pnpm run test:e2e
       - name: Upload bundle manifest
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: soha-web-vite-manifest
+          name: soha-web-vite-manifest-${{ github.run_attempt }}
           path: web/dist/.vite/manifest.json
+          include-hidden-files: true
+      - name: Upload the verified Web build for browser shards
+        id: upload-dist
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: soha-web-dist-${{ github.run_attempt }}
+          path: web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+
+  coverage:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - *checkout-source
+      - *setup-pnpm
+      - *setup-node
+      - *install-workspace
+      - name: Verify tracked workspace SDK link
+        # The required Core build checks generated SDK freshness for the same checkout.
+        run: pnpm run check:workspace
+      - name: Test with coverage
+        working-directory: web
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: pnpm run test:coverage --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"
+      - name: Upload coverage shard
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: soha-web-coverage-${{ github.sha }}-${{ matrix.shard }}
+          path: web/.vitest-reports/blob-${{ matrix.shard }}-${{ env.COVERAGE_SHARDS }}.json
+          include-hidden-files: true
+          if-no-files-found: error
+          # Keep successful sibling shards available when rerunning failed jobs.
+          overwrite: true
+
+  coverage-report:
+    needs: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout-source
+      - *setup-pnpm
+      - *setup-node
+      - *install-workspace
+      # The shards already ran with the generated SDK. Merge replays their recorded coverage.
+      - name: Download coverage shards for this source revision
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
+        with:
+          pattern: soha-web-coverage-${{ github.sha }}-*
+          path: ${{ runner.temp }}/web-coverage-download
+          digest-mismatch: error
+      - name: Require all coverage shards
+        working-directory: web
+        run: >-
+          node scripts/prepare-ci-coverage-reports.mjs
+          "$RUNNER_TEMP/web-coverage-download" "$RUNNER_TEMP/web-coverage-merge"
+          "soha-web-coverage-$GITHUB_SHA" "$COVERAGE_SHARDS"
+      - name: Merge coverage and enforce global thresholds
+        working-directory: web
+        run: pnpm run test:coverage --merge-reports="$RUNNER_TEMP/web-coverage-merge"
+
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - *checkout-source
+      - *setup-pnpm
+      - *setup-node
+      - *install-workspace
+      - *install-chromium
+      - name: Require the verified Web build artifact ID
+        env:
+          DIST_ARTIFACT_ID: ${{ needs.build.outputs.dist-artifact-id }}
+        run: '[[ "$DIST_ARTIFACT_ID" =~ ^[0-9]+$ ]]'
+      - name: Download the verified Web build
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.dist-artifact-id }}
+          path: web/dist
+          digest-mismatch: error
+      - name: Browser regression including migrated Kubernetes baseline
+        working-directory: web
+        env:
+          SOHA_E2E_TASK_ID: ci-browser-${{ matrix.shard }}
+          SOHA_E2E_WORKERS: '2'
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ strategy.job-total }}
+        run: |
+          node scripts/prepare-ci-browser-shard.mjs "$SHARD" "$SHARD_COUNT" "$RUNNER_TEMP/browser-specs.txt"
+          pnpm run test:e2e --test-list "$RUNNER_TEMP/browser-specs.txt"
