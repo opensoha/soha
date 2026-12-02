@@ -129,16 +129,49 @@ test("active router waits for every selected workflow and preserves the original
     assert.equal(ci.jobs[name].needs, "route");
     assert.equal(ci.jobs[name].if, `needs.route.outputs.${name} == 'true'`);
   }
-  for (const name of ["Test", "Race test", "Vet", "Production complexity gate", "Govulncheck", "Golangci-lint", "Build application binaries", "Verify network test assets", "Validate optional runtime Compose profiles", "Docker build", "Verify container storage permissions"])
-    assert.ok(ci.jobs.core.steps.some((step) => step.name === name), `missing Core ${name}`);
-  assert.equal(ci.jobs.core.steps.find((step) => step.name === "Docker build").run.split("\n").filter((line) => line.startsWith("docker build ")).length, 7);
+  assert.equal(ci.jobs.core.uses, "./.github/workflows/core-ci.yml");
+  assert.equal(ci.jobs.web.uses, "./.github/workflows/web-ci.yml");
+  const core = readWorkflow("core-ci");
+  assert.deepEqual(Object.keys(core.on), ["workflow_call"]);
+  const coreGates = {
+    verify: ["Test", "Vet", "Production complexity gate", "Govulncheck", "Golangci-lint", "Build application binaries"],
+    race: ["Race test"],
+    images: ["Verify network test assets", "Validate optional runtime Compose profiles", "Docker build", "Verify container storage permissions"],
+  };
+  for (const [name, gates] of Object.entries(coreGates)) {
+    const job = core.jobs[name];
+    assert.equal(job.needs, undefined, `Core ${name} must run independently`);
+    assert.equal(job.if, undefined, `Core ${name} must run whenever selected`);
+    assert.equal(job["continue-on-error"], undefined, `Core ${name} must fail on a gate failure`);
+    for (const gate of gates) {
+      const step = job.steps.find((step) => step.name === gate);
+      assert.ok(step, `missing Core ${name} gate ${gate}`);
+      assert.equal(step.if, gate === "Golangci-lint" ? "github.event_name == 'pull_request'" : undefined);
+      assert.equal(step["continue-on-error"], undefined);
+    }
+  }
+  assert.equal(core.jobs.images.steps.find((step) => step.name === "Docker build").run.split("\n").filter((line) => line.startsWith("docker build ")).length, 7);
   const web = readWorkflow("web-ci");
   assert.deepEqual(Object.keys(web.on), ["workflow_call"]);
-  for (const name of ["Release workflow guard", "Enhanced workflow trust guard", "E2E typecheck", "Route architecture guard", "Frontend boundary guard", "Shared table import guard", "Lint", "Format check", "Typecheck", "Build", "Bundle budget", "Browser regression including migrated Kubernetes baseline"])
-    assert.ok(web.jobs.verify.steps.some((step) => step.name === name), `missing Web ${name}`);
-  const coverage = web.jobs.verify.steps.find((step) => step.run === "npm run test:coverage");
+  const webGates = {
+    verify: ["Release workflow guard", "Enhanced workflow trust guard", "E2E typecheck", "Route architecture guard", "Frontend boundary guard", "Shared table import guard", "Lint", "Format check", "Typecheck", "Build", "Bundle budget"],
+    coverage: ["Test with coverage"],
+    browser: ["Browser regression including migrated Kubernetes baseline"],
+  };
+  for (const [name, gates] of Object.entries(webGates)) {
+    const job = web.jobs[name];
+    assert.equal(job.needs, name === "browser" ? "verify" : undefined);
+    assert.equal(job.if, undefined, `Web ${name} must run whenever selected and ready`);
+    assert.equal(job["continue-on-error"], undefined, `Web ${name} must fail on a gate failure`);
+    for (const gate of gates) {
+      const step = job.steps.find((step) => step.name === gate);
+      assert.ok(step, `missing Web ${name} gate ${gate}`);
+      assert.equal(step.if, undefined);
+      assert.equal(step["continue-on-error"], undefined);
+    }
+  }
+  const coverage = web.jobs.coverage.steps.find((step) => step.run === "npm run test:coverage");
   assert.equal(coverage?.["working-directory"], "web", "missing Web test execution with coverage");
-  assert.equal(coverage.if, undefined, "Web coverage must run on every selected verification");
   const webScripts = JSON.parse(readFileSync(join(root, "../web/package.json"), "utf8")).scripts;
   assert.equal(webScripts["test:coverage"], "vitest run --coverage");
   const deletion = readWorkflow("deletion-integration");
@@ -152,9 +185,9 @@ test("active router waits for every selected workflow and preserves the original
 
 test("native proxy gate is mandatory in Core, both release SDK modes and internal consumers", () => {
   const readWorkflow = (name) => YAML.parse(readFileSync(join(root, `../.github/workflows/${name}.yml`), "utf8"));
-  const ci = readWorkflow("ci");
+  const core = readWorkflow("core-ci");
   const release = readWorkflow("release");
-  for (const [job, modes] of [[ci.jobs.core, ["source"]], [release.jobs.release, ["declared", "source"]]]) {
+  for (const [job, modes] of [[core.jobs.race, ["source"]], [release.jobs.release, ["declared", "source"]]]) {
     const native = job.steps.filter((step) => step.run?.includes("scripts/run-proxy-native-tests.py"));
     assert.equal(native.length, modes.length);
     native.forEach((step, i) => {
@@ -167,8 +200,8 @@ test("native proxy gate is mandatory in Core, both release SDK modes and interna
     assert.ok(artifacts.with.path.includes("proxy-native-"));
     assert.equal(job.steps.some((step) => step.env?.SOHA_REAL_ENGINE_DIR || step.run?.includes("prepare-proxy-test-engines.py")), false);
   }
-  assert.equal(ci.jobs.core.steps.find((step) => step.name === "Test").run, "go test ./...");
-  assert.equal(ci.jobs.core.steps.find((step) => step.name === "Race test").run, "go test -race ./...");
+  assert.equal(core.jobs.verify.steps.find((step) => step.name === "Test").run, "go test ./...");
+  assert.equal(core.jobs.race.steps.find((step) => step.name === "Race test").run, "go test -race ./...");
   const internal = workflow.jobs["internal-source"];
   const consumer = internal.steps.find((step) => step.run?.includes("--internal-source --require-all"));
   assert.match(consumer.name, /five same-source consumers/);
