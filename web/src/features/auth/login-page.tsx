@@ -18,7 +18,7 @@ import { appBrowserPath } from '@/utils/app-base'
 import { findLandingPath } from '@/routes/meta'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
-import { getThemePalette, readThemeCssVariable, resolveThemeMode } from '@/theme/app-theme'
+import { resolveThemeMode } from '@/theme/app-theme'
 import {
   applyBrandingSettings,
   defaultBrandingSettings,
@@ -32,9 +32,12 @@ import {
   LockOutlined,
   MoonOutlined,
   SafetyCertificateOutlined,
+  SendOutlined,
   SunOutlined,
+  ThunderboltFilled,
   UserOutlined,
   WarningOutlined,
+  WechatFilled,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { App, Button, Card, Divider, Form, Input, Slider, Spin, Typography } from 'antd'
@@ -46,284 +49,11 @@ const { Title, Text } = Typography
 
 const LOGIN_COPYRIGHT_TEXT = '© 2026 Soha 版权所有，由项目贡献者设计与开发。'
 const LOGIN_SESSION_RESTORE_RETRY_MS = 2_000
+const LOGIN_BRANDED_PROVIDER_TYPES = ['feishu', 'dingtalk', 'wecom'] as const
 
 interface LoginFormValues {
   password: string
   username: string
-}
-
-interface StarNode {
-  pulse: number
-  radius: number
-  tone: StarToneVariable
-  vx: number
-  vy: number
-  x: number
-  y: number
-}
-
-const STAR_TONES = [
-  '--soha-primary',
-  '--soha-accent-cyan',
-  '--soha-accent-teal',
-  '--soha-success',
-] as const
-
-type StarToneVariable = (typeof STAR_TONES)[number]
-
-const LOGIN_VALUES = [
-  { title: '统一管理', description: '减少入口切换，让日常运维更有条理。' },
-  { title: '协同处理', description: '汇聚信息与上下文，让团队更容易一起解决问题。' },
-  { title: '持续扩展', description: '从当前需要出发，随业务发展逐步拓展。' },
-]
-
-function createStarNode(width: number, height: number): StarNode {
-  const angle = Math.random() * Math.PI * 2
-  const speed = 0.05 + Math.random() * 0.14
-
-  return {
-    pulse: Math.random() * Math.PI * 2,
-    radius: 1 + Math.random() * 1.8,
-    tone: STAR_TONES[Math.floor(Math.random() * STAR_TONES.length)]!,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
-    x: Math.random() * width,
-    y: Math.random() * height,
-  }
-}
-
-function fallbackStarToneColor(tone: StarToneVariable, themeMode: 'light' | 'dark') {
-  const palette = getThemePalette(themeMode)
-  switch (tone) {
-    case '--soha-accent-cyan':
-      return palette.accentCyan
-    case '--soha-accent-teal':
-      return palette.accentTeal
-    case '--soha-success':
-      return palette.colorSuccess
-    case '--soha-primary':
-    default:
-      return palette.primary
-  }
-}
-
-function LoginConstellationBackground() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-
-    if (!canvas || !context) {
-      return undefined
-    }
-
-    let animationFrame = 0
-    let width = 1
-    let height = 1
-    let lastTimestamp = 0
-    let nodes: StarNode[] = []
-    let currentThemeMode: 'light' | 'dark' = 'light'
-    const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let reducedMotion = motionMedia.matches
-    const readThemeMode = () => {
-      currentThemeMode = document.documentElement.dataset.themeMode === 'dark' ? 'dark' : 'light'
-    }
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect()
-      width = Math.max(1, rect.width)
-      height = Math.max(1, rect.height)
-      const ratio = Math.min(window.devicePixelRatio || 1, 2)
-
-      canvas.width = Math.floor(width * ratio)
-      canvas.height = Math.floor(height * ratio)
-      context.setTransform(ratio, 0, 0, ratio, 0, 0)
-
-      const nextCount = Math.round(Math.min(118, Math.max(58, (width * height) / 15000)))
-
-      if (nodes.length > nextCount) {
-        nodes = nodes.slice(0, nextCount)
-      }
-      while (nodes.length < nextCount) {
-        nodes.push(createStarNode(width, height))
-      }
-      nodes = nodes.map((node) =>
-        node.x > width || node.y > height ? createStarNode(width, height) : node,
-      )
-    }
-
-    const draw = (timestamp: number) => {
-      readThemeMode()
-      const delta = lastTimestamp ? Math.min(32, timestamp - lastTimestamp) / 16.67 : 1
-      lastTimestamp = timestamp
-
-      const gradient = context.createLinearGradient(0, 0, width, height)
-      const palette = getThemePalette(currentThemeMode)
-      gradient.addColorStop(0, readThemeCssVariable('--soha-bg-layout', palette.colorBgLayout))
-      gradient.addColorStop(
-        0.52,
-        readThemeCssVariable('--soha-bg-surface', palette.colorBgContainer),
-      )
-      gradient.addColorStop(
-        1,
-        readThemeCssVariable('--soha-bg-surface-muted', palette.colorBgMuted),
-      )
-      context.fillStyle = gradient
-      context.fillRect(0, 0, width, height)
-
-      context.save()
-      context.strokeStyle = readThemeCssVariable('--soha-graph-muted', palette.graphMuted)
-      context.globalAlpha = currentThemeMode === 'dark' ? 0.06 : 0.085
-      context.lineWidth = 1
-      for (let x = 0; x <= width; x += 72) {
-        context.beginPath()
-        context.moveTo(x, 0)
-        context.lineTo(x, height)
-        context.stroke()
-      }
-      for (let y = 0; y <= height; y += 72) {
-        context.beginPath()
-        context.moveTo(0, y)
-        context.lineTo(width, y)
-        context.stroke()
-      }
-      context.restore()
-
-      const connectionDistance = Math.max(116, Math.min(168, width / 7))
-
-      nodes.forEach((node) => {
-        if (!reducedMotion) {
-          node.x += node.vx * delta
-          node.y += node.vy * delta
-          node.pulse += 0.016 * delta
-
-          if (node.x < -24) node.x = width + 24
-          if (node.x > width + 24) node.x = -24
-          if (node.y < -24) node.y = height + 24
-          if (node.y > height + 24) node.y = -24
-        }
-      })
-
-      for (let index = 0; index < nodes.length; index += 1) {
-        const source = nodes[index]!
-        for (let nextIndex = index + 1; nextIndex < nodes.length; nextIndex += 1) {
-          const target = nodes[nextIndex]!
-          const dx = source.x - target.x
-          const dy = source.y - target.y
-          const distance = Math.hypot(dx, dy)
-
-          if (distance > connectionDistance) {
-            continue
-          }
-
-          const alpha =
-            (1 - distance / connectionDistance) * (currentThemeMode === 'dark' ? 0.32 : 0.2)
-          context.strokeStyle = readThemeCssVariable(
-            source.tone,
-            fallbackStarToneColor(source.tone, currentThemeMode),
-          )
-          context.globalAlpha = alpha
-          context.lineWidth = 1
-          context.beginPath()
-          context.moveTo(source.x, source.y)
-          context.lineTo(target.x, target.y)
-          context.stroke()
-          context.globalAlpha = 1
-        }
-      }
-
-      nodes.forEach((node) => {
-        const pulse = 0.28 + Math.sin(node.pulse) * 0.12
-        context.fillStyle = readThemeCssVariable(
-          node.tone,
-          fallbackStarToneColor(node.tone, currentThemeMode),
-        )
-        context.globalAlpha = currentThemeMode === 'dark' ? 0.54 + pulse : 0.42 + pulse * 0.62
-        context.beginPath()
-        context.arc(node.x, node.y, node.radius, 0, Math.PI * 2)
-        context.fill()
-
-        context.globalAlpha =
-          currentThemeMode === 'dark' ? 0.06 + pulse * 0.12 : 0.035 + pulse * 0.08
-        context.beginPath()
-        context.arc(node.x, node.y, node.radius * 6.5, 0, Math.PI * 2)
-        context.fill()
-        context.globalAlpha = 1
-      })
-
-      if (!reducedMotion && !document.hidden) {
-        animationFrame = window.requestAnimationFrame(draw)
-      }
-    }
-
-    const resizeObserver = new ResizeObserver(() => {
-      resize()
-      if (reducedMotion) {
-        draw(performance.now())
-      }
-    })
-
-    resizeObserver.observe(canvas)
-    const themeObserver = new MutationObserver(() => {
-      if (reducedMotion) {
-        draw(performance.now())
-      }
-    })
-    themeObserver.observe(document.documentElement, {
-      attributeFilter: ['data-theme-mode'],
-      attributes: true,
-    })
-    const redraw = () => {
-      window.cancelAnimationFrame(animationFrame)
-      reducedMotion = motionMedia.matches
-      lastTimestamp = 0
-      draw(performance.now())
-    }
-    motionMedia.addEventListener('change', redraw)
-    document.addEventListener('visibilitychange', redraw)
-    resize()
-    draw(performance.now())
-
-    return () => {
-      motionMedia.removeEventListener('change', redraw)
-      document.removeEventListener('visibilitychange', redraw)
-      resizeObserver.disconnect()
-      themeObserver.disconnect()
-      window.cancelAnimationFrame(animationFrame)
-    }
-  }, [])
-
-  return <canvas ref={canvasRef} className="soha-auth-background" aria-hidden="true" />
-}
-
-function LoginBrandStory({ brandName, slogan }: { brandName: string; slogan?: string }) {
-  return (
-    <section className="soha-auth-flow" aria-label={`${brandName} 品牌介绍`}>
-      <div className="soha-auth-flow-copy">
-        <div className="soha-auth-eyebrow">
-          <span className="soha-auth-eyebrow__dot" aria-hidden="true" />
-          <span>ATELIER EDITION · UNIFIED CONTROL PLANE</span>
-        </div>
-        <Title level={1} className="soha-auth-flow-title">
-          {brandName}
-        </Title>
-        <p className="soha-auth-flow-kicker" aria-hidden="true">
-          Calm, tactile orchestration for modern infrastructure.
-        </p>
-        <p className="soha-auth-flow-subtitle">{slogan}</p>
-      </div>
-
-      <dl className="soha-auth-values">
-        {LOGIN_VALUES.map((item) => (
-          <div key={item.title} className="soha-auth-value">
-            <dt>{item.title}</dt>
-            <dd>{item.description}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  )
 }
 
 function getProviderLabel(type: string, name: string) {
@@ -341,12 +71,9 @@ function getProviderIcon(type: string, iconUrl?: string) {
   if (iconUrl) {
     return <img src={iconUrl} alt="" className="soha-auth-provider-button__icon-image" />
   }
-  const brandInitials: Record<string, string> = { feishu: '飞', dingtalk: '钉', wecom: '企' }
-  if (brandInitials[type]) {
-    return (
-      <span className={`soha-auth-provider-button__brand is-${type}`}>{brandInitials[type]}</span>
-    )
-  }
+  if (type === 'feishu') return <SendOutlined className="soha-auth-provider-icon is-feishu" />
+  if (type === 'dingtalk') return <ThunderboltFilled className="soha-auth-provider-icon is-dingtalk" />
+  if (type === 'wecom') return <WechatFilled className="soha-auth-provider-icon is-wecom" />
   if (type === 'oidc' || type === 'saml') {
     return <SafetyCertificateOutlined />
   }
@@ -408,9 +135,8 @@ export function LoginPage() {
 
   const storedBranding = readStoredBrandingSettings()
   const stateReturnTo = normalizeLocalReturnTo(routeLocationPath(navigation?.from))
-  const queryReturnTo = normalizeLocalReturnTo(
-    new URLSearchParams(location.search).get('return_to'),
-  )
+  const searchParams = new URLSearchParams(location.search)
+  const queryReturnTo = normalizeLocalReturnTo(searchParams.get('return_to'))
   const returnTo = queryReturnTo ?? stateReturnTo
   const providersQuery = useQuery({
     queryKey: authKeys.providers(),
@@ -435,6 +161,12 @@ export function LoginPage() {
   const thirdPartyProviders = (readableQueryData(providersQuery) ?? []).filter(
     (item) => item.enabled !== false && item.type !== 'password',
   )
+  const previewProviderTypes =
+    import.meta.env.DEV && searchParams.get('preview-sso') === '1'
+      ? LOGIN_BRANDED_PROVIDER_TYPES.filter(
+          (type) => !thirdPartyProviders.some((provider) => provider.type === type),
+        )
+      : []
   const brandName = branding.sidebarTitle || defaultBrandingSettings.sidebarTitle
   const resolvedThemeMode = resolveThemeMode(themeMode)
   const logos = resolveBrandingLogos(branding, resolvedThemeMode)
@@ -613,7 +345,7 @@ export function LoginPage() {
 
   return (
     <div className="soha-auth-shell">
-      <LoginConstellationBackground />
+      <div className="soha-auth-aurora" aria-hidden="true" />
       <Button
         type="text"
         className="soha-auth-theme-toggle"
@@ -622,44 +354,36 @@ export function LoginPage() {
         onClick={toggleThemeMode}
       />
 
-      <div className="soha-auth-layout">
-        <LoginBrandStory
-          brandName={brandName}
-          slogan={branding.slogan || defaultBrandingSettings.slogan}
-        />
-
+      <main className="soha-auth-layout">
         <Card className="soha-auth-panel" variant="borderless" aria-label="登录">
           <div className="soha-auth-panel-inner">
-            <div className="soha-auth-brand">
+            <header className="soha-auth-panel-header">
               <img
                 src={logos.collapsedLogoUrl || appBrowserPath('/logo.svg')}
                 alt=""
                 className="soha-auth-brand-logo-img"
               />
               <div className="soha-auth-brand-copy">
-                <Title level={4} className="soha-auth-brand-name" style={{ margin: 0 }}>
+                <Title level={1} className="soha-auth-brand-name">
                   {brandName}
                 </Title>
-                <Text type="secondary">运维管理与协作</Text>
+                <p className="soha-auth-slogan">
+                  {branding.slogan || defaultBrandingSettings.slogan}
+                </p>
               </div>
-            </div>
+            </header>
 
-            <div className="soha-auth-panel-copy">
-              <Title level={5} style={{ marginTop: 0, marginBottom: 4 }}>
-                {checkingExistingSession ? '恢复登录状态' : '登录控制台'}
-              </Title>
-              {checkingExistingSession ? (
-                <Text type="secondary">
-                  {sessionRestoreUnavailable
-                    ? '后端服务暂时不可用，正在自动重试。'
-                    : '正在检查当前浏览器会话。'}
-                </Text>
-              ) : null}
-            </div>
-
-            {checkingExistingSession ? (
-              <div className="soha-auth-session-restore">
+            {isAuthenticated || checkingExistingSession ? (
+              <div className="soha-auth-session-restore" role="status">
                 <Spin />
+                <Text strong>{isAuthenticated ? '正在进入控制台' : '恢复登录状态'}</Text>
+                {!isAuthenticated ? (
+                  <Text type="secondary">
+                    {sessionRestoreUnavailable
+                      ? '后端服务暂时不可用，正在自动重试。'
+                      : '正在检查当前浏览器会话。'}
+                  </Text>
+                ) : null}
               </div>
             ) : (
               <>
@@ -690,6 +414,7 @@ export function LoginPage() {
                       rules={[{ required: true, message: '请输入用户名' }]}
                     >
                       <Input
+                        classNames={{ root: 'soha-auth-input' }}
                         prefix={<UserOutlined />}
                         placeholder="请输入用户名"
                         allowClear
@@ -703,6 +428,7 @@ export function LoginPage() {
                       rules={[{ required: true, message: '请输入密码' }]}
                     >
                       <Input.Password
+                        classNames={{ root: 'soha-auth-input' }}
                         prefix={<LockOutlined />}
                         placeholder="请输入密码"
                         autoComplete="current-password"
@@ -765,39 +491,65 @@ export function LoginPage() {
                   </Form>
                 ) : null}
 
-                {thirdPartyProviders.length > 0 ? (
+                {thirdPartyProviders.length > 0 || previewProviderTypes.length > 0 ? (
                   <div className="soha-auth-provider-slot">
-                    <Divider style={{ marginBlock: localPasswordLoginEnabled ? 18 : 0 }}>
-                      <Text type="secondary">第三方登录</Text>
+                    <Divider className="soha-auth-provider-divider">
+                      {thirdPartyProviders.length > 0 ? '第三方登录' : '第三方登录（预览）'}
                     </Divider>
 
                     <div className="soha-auth-provider-list">
-                      {thirdPartyProviders.map((provider) => (
-                        <Button
-                          key={`${provider.type}-${provider.id ?? provider.name}`}
-                          block
-                          disabled={loading || Boolean(providerLoadingKey)}
-                          loading={Boolean(
-                            providerLoginPath(provider) &&
-                            providerLoadingKey?.startsWith(providerLoginPath(provider) ?? ''),
-                          )}
-                          onClick={() => handleProviderLogin(provider)}
-                          className="soha-auth-provider-button"
-                        >
-                          <span className="soha-auth-provider-button__content">
-                            <span className="soha-auth-provider-button__icon">
-                              {provider.type === 'saml' && !provider.loginUrl ? (
+                      {thirdPartyProviders.map((provider) => {
+                        const providerLabel = getProviderLabel(provider.type, provider.name)
+                        const showProviderLabel =
+                          Boolean(provider.iconUrl) ||
+                          !LOGIN_BRANDED_PROVIDER_TYPES.some((type) => type === provider.type) ||
+                          thirdPartyProviders.some(
+                            (otherProvider) =>
+                              otherProvider !== provider && otherProvider.type === provider.type,
+                          )
+                        return (
+                          <Button
+                            key={`${provider.type}-${provider.id ?? provider.name}`}
+                            aria-label={providerLabel}
+                            title={providerLabel}
+                            shape={showProviderLabel ? 'round' : 'circle'}
+                            icon={
+                              provider.type === 'saml' && !provider.loginUrl ? (
                                 <WarningOutlined />
                               ) : (
                                 getProviderIcon(provider.type, provider.iconUrl)
-                              )}
-                            </span>
-                            <span className="soha-auth-provider-button__label">
-                              {getProviderLabel(provider.type, provider.name)}
-                            </span>
-                          </span>
-                        </Button>
-                      ))}
+                              )
+                            }
+                            disabled={loading || Boolean(providerLoadingKey)}
+                            loading={Boolean(
+                              providerLoginPath(provider) &&
+                              providerLoadingKey?.startsWith(providerLoginPath(provider) ?? ''),
+                            )}
+                            onClick={() => handleProviderLogin(provider)}
+                            className={
+                              showProviderLabel
+                                ? 'soha-auth-provider-button'
+                                : 'soha-auth-provider-button soha-auth-provider-button--icon-only'
+                            }
+                          >
+                            {showProviderLabel ? providerLabel : null}
+                          </Button>
+                        )
+                      })}
+                      {previewProviderTypes.map((type) => {
+                        const providerLabel = `${getProviderLabel(type, '')}（未配置）`
+                        return (
+                          <Button
+                            key={type}
+                            aria-label={providerLabel}
+                            title={providerLabel}
+                            shape="circle"
+                            icon={getProviderIcon(type)}
+                            disabled
+                            className="soha-auth-provider-button soha-auth-provider-button--icon-only"
+                          />
+                        )
+                      })}
                     </div>
                   </div>
                 ) : null}
@@ -805,7 +557,7 @@ export function LoginPage() {
             )}
           </div>
         </Card>
-      </div>
+      </main>
       <div className="soha-auth-copyright">{LOGIN_COPYRIGHT_TEXT}</div>
     </div>
   )
