@@ -5,14 +5,12 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  align-items: center;
-  justify-content: center;
+  grid-template-rows: minmax(24px, 1fr) auto minmax(24px, 1fr);
   justify-items: center;
-  row-gap: clamp(8px, 1.8vh, 16px);
+  row-gap: 12px;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: clamp(16px, 3.2vw, 36px) clamp(18px, 4vw, 44px) clamp(10px, 1.8vh, 16px);
+  padding: 20px clamp(16px, 4vw, 36px);
   overflow-x: clip;
   background: var(--soha-bg-layout);
   isolation: isolate;
@@ -60,40 +58,84 @@
     );
 }
 
-.soha-auth-background {
+.soha-auth-aurora {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
+  z-index: -2;
+  overflow: clip;
   pointer-events: none;
-  opacity: 0.34;
 }
 
-.soha-auth-shell::before {
+.soha-auth-aurora::before,
+.soha-auth-aurora::after {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
   content: '';
-  background:
-    radial-gradient(circle at 18% 22%, rgba(var(--soha-brand-teal-rgb), 0.08), transparent 44%),
-    radial-gradient(circle at 82% 76%, rgba(var(--soha-primary-rgb), 0.04), transparent 46%);
+  width: max(92vw, 640px);
+  height: max(84vh, 560px);
+}
+
+.soha-auth-aurora::before {
+  top: -16%;
+  left: -20%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--soha-brand-teal-rgb), 0.27),
+    transparent 70%
+  );
+}
+
+.soha-auth-aurora::after {
+  top: 24%;
+  left: 14%;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--soha-accent-violet) 23%, transparent),
+    transparent 70%
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .soha-auth-aurora::before {
+    --soha-auth-aurora-hue-shift: 48deg;
+    animation:
+      soha-auth-aurora-drift 10s ease-in-out infinite alternate,
+      soha-auth-aurora-shift-color 16s ease-in-out infinite alternate;
+  }
+
+  .soha-auth-aurora::after {
+    --soha-auth-aurora-hue-shift: -48deg;
+    animation:
+      soha-auth-aurora-drift 14s ease-in-out infinite alternate-reverse,
+      soha-auth-aurora-shift-color 21s ease-in-out infinite alternate-reverse;
+  }
+}
+
+@keyframes soha-auth-aurora-drift {
+  from {
+    transform: translate(-8%, 2%) scale(0.94);
+  }
+
+  to {
+    transform: translate(18%, -15%) scale(1.16);
+  }
+}
+
+@keyframes soha-auth-aurora-shift-color {
+  from {
+    filter: hue-rotate(0deg);
+  }
+
+  to {
+    filter: hue-rotate(var(--soha-auth-aurora-hue-shift));
+  }
 }
 
 .soha-auth-layout {
   position: relative;
   z-index: 1;
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(356px, 404px);
-  gap: clamp(32px, 6vw, 76px);
-  width: min(1140px, 100%);
-  margin: 0 auto;
-}
-
-.soha-auth-layout--floating {
-  transform: none;
+  grid-row: 2;
+  width: min(392px, 100%);
+  min-width: 0;
 }
 
 .soha-auth-theme-toggle.ant-btn {
@@ -126,6 +168,8 @@
 .soha-auth-copyright {
   position: relative;
   z-index: 1;
+  grid-row: 3;
+  align-self: end;
   width: 100%;
   color: var(--soha-text-tertiary);
   font-size: 12px;
@@ -133,131 +177,8 @@
   text-align: center;
 }
 
-:root[data-theme-mode='dark'] .soha-auth-copyright {
-  color: var(--soha-text-tertiary);
-}
-
-.soha-auth-flow {
-  display: grid;
-  gap: 32px;
-  min-width: 0;
-  padding-block: 24px;
-}
-
-.soha-auth-eyebrow {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  background: var(--soha-brand-teal-soft);
-  box-shadow: inset 0 0 0 1px rgba(var(--soha-primary-rgb), 0.18);
-  color: var(--soha-primary);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-}
-
-.soha-auth-eyebrow__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #2b7a56;
-  box-shadow: 0 0 0 3px rgba(43, 122, 86, 0.18);
-}
-
-:root[data-theme-mode='dark'] .soha-auth-eyebrow__dot {
-  background: #6ee7b7;
-}
-
-.soha-auth-flow-copy {
-  display: grid;
-  gap: 14px;
-  max-width: 560px;
-}
-
-.soha-auth-flow-title.ant-typography {
-  margin: 0;
-  color: var(--soha-text-primary);
-  font-family: var(--soha-font-serif);
-  font-size: clamp(46px, 5vw, 66px);
-  font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  white-space: pre-line;
-}
-
-.soha-auth-flow-kicker {
-  margin: -4px 0 2px;
-  color: var(--soha-primary);
-  font-family: var(--soha-font-serif);
-  font-size: clamp(20px, 2.2vw, 25px);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-}
-
-.soha-auth-flow-subtitle {
-  white-space: pre-line;
-  max-width: 468px;
-  margin: 0;
-  color: var(--soha-text-secondary);
-  font-size: 15.5px;
-  line-height: 1.75;
-}
-
-.soha-auth-values {
-  counter-reset: soha-auth-spec;
-  display: grid;
-  gap: 16px;
-  max-width: 520px;
-  margin: 0;
-  padding-top: 22px;
-  border-top: 1px solid var(--soha-hairline-strong);
-}
-
-.soha-auth-value {
-  counter-increment: soha-auth-spec;
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 16px;
-  align-items: baseline;
-}
-
-.soha-auth-value dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--soha-text-primary);
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.soha-auth-value dt::before {
-  content: '0' counter(soha-auth-spec);
-  color: var(--soha-brand-teal);
-  font-family: var(--soha-font-mono);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.soha-auth-value dd {
-  margin: 0;
-  color: var(--soha-text-secondary);
-  font-size: 13.5px;
-  line-height: 1.65;
-}
-
 /* Double-Bezel Machined Botanical Login Stage */
 .soha-auth-panel {
-  justify-self: end;
-  width: 100%;
-  min-height: 0;
-  height: auto;
   padding: 7px !important;
   border: 1px solid var(--soha-hairline-strong) !important;
   border-radius: calc(var(--soha-radius-lg, 16px) + 10px) !important;
@@ -286,9 +207,8 @@
 .soha-auth-panel-inner {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-  padding: 30px 28px;
+  gap: 20px;
+  padding: 26px clamp(18px, 5vw, 26px) 22px;
   border-radius: calc(var(--soha-radius-lg, 16px) + 3px);
   background: var(--soha-bg-surface);
   box-shadow:
@@ -296,29 +216,43 @@
     0 0 0 1px var(--soha-hairline);
 }
 
-.soha-auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  margin-bottom: 2px;
+.soha-auth-panel-header {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 12px;
+  text-align: start;
 }
 
 .soha-auth-brand-name.ant-typography {
+  grid-column: 2;
+  min-width: 0;
+  margin: 0;
   font-family: var(--soha-font-serif);
-  font-size: 21px !important;
-  font-weight: 600 !important;
+  font-size: 26px;
+  font-weight: 600;
   letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
-.soha-auth-brand-copy .ant-typography {
+.soha-auth-brand-wordmark.ant-typography {
+  grid-column: 1 / -1;
+}
+
+.soha-auth-brand-wordmark img {
   display: block;
+  width: min(168px, 100%);
+  height: auto;
 }
 
-.soha-auth-panel-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.soha-auth-slogan {
+  grid-column: 2;
+  margin: 0;
+  color: var(--soha-text-secondary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .soha-auth-panel .ant-form-item {
@@ -329,37 +263,41 @@
   padding-bottom: 5px;
 }
 
-.soha-auth-panel .ant-input-affix-wrapper,
-.soha-auth-panel .ant-input {
+.soha-auth-panel .soha-auth-input {
   height: 40px;
+  align-items: center;
+  padding: 0 14px;
   border-radius: 999px;
-}
-
-.soha-auth-panel .ant-input-affix-wrapper {
-  padding-inline: 14px;
 }
 
 .soha-auth-submit.ant-btn {
   height: 42px;
-  margin-top: 6px;
   border-radius: 999px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  transition:
-    transform 0.36s var(--soha-ease-fluid),
-    background-color 0.3s var(--soha-ease-fluid),
-    box-shadow 0.36s var(--soha-ease-fluid);
 }
 
-.soha-auth-submit.ant-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+@media (prefers-reduced-motion: no-preference) {
+  .soha-auth-submit.ant-btn {
+    transition:
+      transform 0.36s var(--soha-ease-fluid),
+      background-color 0.3s var(--soha-ease-fluid),
+      box-shadow 0.36s var(--soha-ease-fluid);
+  }
+
+  .soha-auth-submit.ant-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
 }
 
 .soha-auth-session-restore {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 168px;
+  gap: 8px;
+  padding-block: 20px;
+  text-align: center;
 }
 
 .soha-auth-slider {
@@ -468,7 +406,12 @@
     rgba(var(--soha-accent-teal-rgb), 0.36),
     transparent
   );
-  animation: soha-auth-slider-shine 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .soha-auth-slider-shine {
+    animation: soha-auth-slider-shine 2.4s ease-in-out infinite;
+  }
 }
 
 .soha-auth-slider.is-verified .soha-auth-slider-shine {
@@ -560,40 +503,34 @@
 
 .soha-auth-provider-list {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }
 
 .soha-auth-provider-slot {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  display: grid;
+  gap: 12px;
 }
 
-.soha-auth-provider-button {
-  height: 40px;
-  border-radius: 999px;
+.soha-auth-provider-divider.ant-divider {
+  margin: 0;
+  color: var(--soha-text-secondary);
+  font-size: var(--soha-font-size-supporting);
 }
 
-.soha-auth-provider-button__content {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
+.soha-auth-provider-button.ant-btn {
+  max-width: 100%;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.soha-auth-provider-button__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--soha-primary-light-default);
-  color: var(--soha-primary);
-  font-size: 13px;
-  flex: 0 0 auto;
+.soha-auth-provider-button--icon-only.ant-btn {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
 }
 
 .soha-auth-provider-button__icon-image {
@@ -602,120 +539,38 @@
   object-fit: contain;
 }
 
-.soha-auth-provider-button__brand {
-  display: inline-flex;
-  width: 22px;
-  height: 22px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  background: #1677ff;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
+.soha-auth-provider-icon.is-feishu {
+  color: var(--soha-accent-violet);
 }
 
-.soha-auth-provider-button__brand.is-dingtalk {
-  background: #0089ff;
+.soha-auth-provider-icon.is-dingtalk {
+  color: #0089ff;
 }
 
-.soha-auth-provider-button__brand.is-wecom {
-  background: #07c160;
+.soha-auth-provider-icon.is-wecom {
+  color: #07994c;
 }
 
-.soha-auth-provider-button__label {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.soha-auth-hint {
-  margin-top: 18px;
-  font-size: 12px;
-  color: var(--soha-text-tertiary);
+:root[data-theme-mode='dark'] .soha-auth-provider-icon.is-wecom {
+  color: #07c160;
 }
 
 .soha-auth-brand-logo-img {
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
+  grid-row: span 2;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   border-radius: var(--soha-radius);
 }
 
-.soha-auth-brand-copy {
-  min-width: 0;
-}
-
-.soha-auth-brand-name.ant-typography {
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 960px) {
-  .soha-auth-shell {
-    padding-top: 64px;
-    row-gap: 24px;
-  }
-
-  .soha-auth-layout {
-    grid-template-columns: 1fr;
-    width: min(420px, 100%);
-    gap: 28px;
-  }
-
-  .soha-auth-panel {
-    justify-self: center;
-    max-width: 420px;
-  }
-
-  .soha-auth-flow {
-    gap: 20px;
-    padding-block: 0;
-  }
-
-  .soha-auth-flow-copy {
-    gap: 14px;
-  }
-
-  .soha-auth-flow-title.ant-typography {
-    font-size: clamp(24px, 7vw, 28px);
-  }
-
-  .soha-auth-flow-subtitle {
-    font-size: 14px;
-  }
-
-  .soha-auth-values {
-    display: none;
-  }
-}
-
-@media (max-width: 768px) {
-  .soha-auth-shell {
-    padding-inline: 16px;
-    padding-bottom: 14px;
-  }
-
+@media (max-width: 480px) {
   .soha-auth-theme-toggle.ant-btn {
     top: 12px;
     right: 12px;
   }
 
   .soha-auth-panel-inner {
-    padding: 18px;
-  }
-}
-
-@media (max-height: 780px) and (min-width: 961px) {
-  .soha-auth-shell {
-    row-gap: 8px;
-    padding-top: 54px;
-    padding-bottom: 10px;
-  }
-
-  .soha-auth-flow {
-    gap: 24px;
-    padding-block: 0;
+    gap: 16px;
+    padding-block: 20px;
   }
 }
