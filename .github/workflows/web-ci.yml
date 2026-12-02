@@ -129,7 +129,9 @@ jobs:
       - *checkout-source
       - *setup-node
       - *install-workspace
-      - *generate-sdk
+      - name: Verify tracked workspace SDK link
+        # The required Core build checks generated SDK freshness for the same checkout.
+        run: python3 scripts/source-workspace.py check-npm
       - name: Test with coverage
         working-directory: web
         env:

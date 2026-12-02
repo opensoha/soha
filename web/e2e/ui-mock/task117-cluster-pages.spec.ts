@@ -389,6 +389,8 @@ test('Monitoring query failure never becomes a successful connection or an unsav
   await expect(notice).toContainText('Prometheus 接入校验读取失败')
   await expect(notice).not.toContainText('部分数据读取失败')
   await expect(page.getByRole('dialog')).not.toContainText('主机指标已接通')
+  // The notification slides horizontally as it appears, moving the close button.
+  await expect(notice).not.toHaveClass(/\bant-notification-fade-(?:appear|enter)\b/)
   await notice.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(notice).toHaveCount(0)
   await clickDone(page)

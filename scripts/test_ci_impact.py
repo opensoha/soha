@@ -249,7 +249,7 @@ class ImpactTests(unittest.TestCase):
             outputs = dict.fromkeys(impact.JOBS, "true")
             outputs[job] = "false"
             if job == "core":
-                outputs["contracts"] = "false"
+                outputs.update(contracts="false", web="false")
             for state in ("success", "skipped", "cancelled", "failure", None):
                 needs = {name: {"result": "success"} for name in impact.JOBS}
                 needs.update(route={"result": "success", "outputs": outputs})
@@ -283,6 +283,9 @@ class ImpactTests(unittest.TestCase):
             ("core not routed", {**needs, "core": {"result": "skipped"}, "route": {
                 "result": "success", "outputs": {**needs["route"]["outputs"], "core": "false"},
             }}, "Contracts CI requires the same-source Core gate"),
+            ("Web without Core", {**needs, "core": {"result": "skipped"}, "route": {
+                "result": "success", "outputs": {**needs["route"]["outputs"], "core": "false", "contracts": "false"},
+            }}, "Web CI requires the same-source Core gate"),
             ("omitted", {key: value for key, value in needs.items() if key != "web"}, "web: required=true, result=None"),
             ("skipped", {**needs, "cli": {"result": "skipped"}}, "cli: required=true, result='skipped'"),
         ]
@@ -411,8 +414,9 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("path: web/dist\n          include-hidden-files: true\n          if-no-files-found: error", upload)
         self.assertLess(build.index("run: npm exec -- vite build"), build.index("run: npm run check:bundle-budget"))
         self.assertLess(build.index("run: npm run check:bundle-budget"), build.index("id: upload-dist"))
-        for block in (build, coverage):
-            self.assertIn("- *generate-sdk", block)
+        self.assertIn("- *generate-sdk", build)
+        self.assertIn("run: python3 scripts/source-workspace.py check-npm", coverage)
+        self.assertNotIn("- *generate-sdk", coverage)
         for block in (build, coverage, report, browser):
             self.assertIn("- *setup-node", block)
             self.assertIn("- *install-workspace", block)
