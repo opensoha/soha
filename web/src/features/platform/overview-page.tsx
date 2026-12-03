@@ -3,6 +3,7 @@ import {
   OverviewHeroCard,
   type OverviewChipItem,
   type OverviewMetricItem,
+  type SpatialTelemetryNode,
 } from '@/components/overview-visuals'
 import {
   ReadFeedback,
@@ -116,12 +117,14 @@ export function OverviewPage() {
   const canViewAlerts = hasPermission(permissionSnapshot, 'observe.alerts.view')
   const canViewWorkloads = hasPermission(permissionSnapshot, 'platform.pods.view')
   const canViewNodes = hasPermission(permissionSnapshot, 'platform.nodes.view')
+  const canViewDeployments = hasPermission(permissionSnapshot, 'platform.deployment.view')
   const nodesQuery = useQuery({
     ...nodeQueries.list({ clusterId, namespace: null }),
     enabled: canViewNodes && Boolean(clusterId),
     refetchInterval: refresh.interval,
   })
   const nodes = canViewNodes && clusterId ? readableQueryData(nodesQuery) : undefined
+  const readyNodes = nodes?.filter((node) => node.status.toLowerCase() === 'ready').length
 
   const clustersQuery = useQuery({
     ...platformOverviewQueries.clusters(canViewClusters),
@@ -347,11 +350,9 @@ export function OverviewPage() {
         localeCode === 'zh_CN'
           ? '当前集群的就绪节点 / 已读取节点总数'
           : 'Ready / returned nodes in the current cluster',
-      value: nodes
-        ? `${nodes.filter((node) => node.status.toLowerCase() === 'ready').length} / ${nodes.length}`
-        : '—',
+      value: nodes ? `${readyNodes} / ${nodes.length}` : '—',
       icon: <HddOutlined />,
-      tone: nodes?.some((node) => node.status.toLowerCase() !== 'ready') ? 'warning' : 'default',
+      tone: nodes && readyNodes !== nodes.length ? 'warning' : 'default',
     },
     {
       key: 'pods',
@@ -382,6 +383,91 @@ export function OverviewPage() {
       tone: effectiveFiringCount > 0 ? 'warning' : 'default',
     },
   ] satisfies OverviewMetricItem[]
+
+  const chinese = localeCode === 'zh_CN'
+  const runningPods = workloadOverview?.runningPods
+  const riskPods = workloadOverview?.atRiskPods
+  const restartingPods = workloadOverview?.restartingPods
+  const recentAlerts = visibleAlertEventsQueryData === undefined ? undefined : effectiveFiringCount
+  const stageTelemetry = [
+    {
+      id: 'api-core',
+      label: chinese ? '控制面' : 'Control plane',
+      title: chinese ? '控制面' : 'Control plane',
+      metric: currentCluster
+        ? [currentCluster.name, currentCluster.version].filter(Boolean).join(' · ')
+        : '—',
+      status: currentCluster ? 'primary' : 'unknown',
+      path: canViewClusters ? '/clusters' : undefined,
+    },
+    {
+      id: 'nodes-pool',
+      label: chinese ? '节点池' : 'Nodes',
+      title: chinese ? '节点池' : 'Node pool',
+      metric: nodes ? `${readyNodes}/${nodes.length} ${chinese ? '就绪' : 'ready'}` : '—',
+      status: !nodes
+        ? 'unknown'
+        : !nodes.length
+          ? 'primary'
+          : readyNodes === nodes.length
+            ? 'healthy'
+            : 'warning',
+      path: canViewClusters ? '/clusters' : undefined,
+    },
+    {
+      id: 'deployments',
+      label: chinese ? '工作负载' : 'Workloads',
+      title: chinese ? '工作负载' : 'Workloads',
+      metric:
+        runningPods === undefined
+          ? '—'
+          : chinese
+            ? `${runningPods} 个运行中的 Pod`
+            : `${runningPods} running Pods`,
+      status: runningPods === undefined ? 'unknown' : 'primary',
+      path: canViewDeployments ? '/workloads/deployments' : undefined,
+    },
+    {
+      id: 'risk-pods',
+      label: chinese ? 'Pod 健康' : 'Pod health',
+      title: chinese ? 'Pod 健康' : 'Pod health',
+      metric:
+        riskPods === undefined && restartingPods === undefined
+          ? '—'
+          : chinese
+            ? `${riskPods ?? '—'} 需关注 · ${restartingPods ?? '—'} 重启`
+            : `${riskPods ?? '—'} at risk · ${restartingPods ?? '—'} restarting`,
+      status:
+        (riskPods ?? 0) > 0
+          ? 'critical'
+          : (restartingPods ?? 0) > 0
+            ? 'warning'
+            : riskPods === undefined || restartingPods === undefined
+              ? 'unknown'
+              : 'healthy',
+      path: canViewWorkloads ? '/workloads/pods' : undefined,
+    },
+    {
+      id: 'cluster-alerts',
+      label: chinese ? '告警' : 'Alerts',
+      title: chinese ? '近期告警' : 'Recent alerts',
+      metric:
+        recentAlerts === undefined
+          ? '—'
+          : chinese
+            ? `${recentAlerts} 活跃 · ${alertEventSeverityCounts.critical} 严重`
+            : `${recentAlerts} firing · ${alertEventSeverityCounts.critical} critical`,
+      status:
+        recentAlerts === undefined
+          ? 'unknown'
+          : alertEventSeverityCounts.critical > 0
+            ? 'critical'
+            : recentAlerts > 0
+              ? 'warning'
+              : 'healthy',
+      path: canViewAlerts ? '/monitoring-workbench/alerts' : undefined,
+    },
+  ] satisfies SpatialTelemetryNode[]
 
   const alertChips = [
     {
@@ -451,72 +537,18 @@ export function OverviewPage() {
             {
               key: 'clusters',
               label: localeCode === 'zh_CN' ? '健康集群' : 'Healthy clusters',
-              value: `${healthyClusters}/${clusters.length}`,
+              value:
+                canViewClusters && visibleClustersQueryData !== undefined
+                  ? `${healthyClusters}/${clusters.length}`
+                  : '—',
             },
             {
               key: 'nodes',
               label: localeCode === 'zh_CN' ? '就绪节点' : 'Ready nodes',
-              value: nodes
-                ? `${nodes.filter((node) => node.status.toLowerCase() === 'ready').length}/${nodes.length}`
-                : '—',
+              value: nodes ? `${readyNodes}/${nodes.length}` : '—',
             },
           ]}
-          telemetryNodes={[
-            {
-              id: 'api-core',
-              label: currentCluster?.name || 'API-SERVER',
-              title: currentCluster?.name || 'Kubernetes 控制面核心',
-              metric: `Pods: ${workloadOverview?.totalPods ?? '—'} · ${currentCluster?.version || 'K8s'}`,
-              status: 'primary',
-              path: canViewClusters ? '/clusters' : undefined,
-            },
-            {
-              id: 'nodes-pool',
-              label: nodes
-                ? `NODES · ${nodes.filter((n) => n.status.toLowerCase() === 'ready').length}/${nodes.length}`
-                : 'NODES',
-              title: '集群节点计算池',
-              metric: nodes
-                ? `${nodes.filter((n) => n.status.toLowerCase() === 'ready').length} 台 Ready / 共 ${nodes.length} 台`
-                : '节点状态读取中',
-              status: nodes?.some((n) => n.status.toLowerCase() !== 'ready')
-                ? 'warning'
-                : 'healthy',
-              path: canViewClusters ? '/clusters' : undefined,
-            },
-            {
-              id: 'deployments',
-              label: 'DEPLOYMENTS',
-              title: '工作负载编排实例',
-              metric: `Running Pods: ${workloadOverview?.runningPods ?? '—'}`,
-              status: 'healthy',
-              path: canViewWorkloads ? '/workloads/deployments' : undefined,
-            },
-            {
-              id: 'risk-pods',
-              label:
-                (workloadOverview?.atRiskPods ?? 0) > 0
-                  ? `ALERT-PODS · ${workloadOverview?.atRiskPods}`
-                  : 'POD-HEALTH',
-              title: '异常与重启 Pod 巡检',
-              metric: `需关注 ${workloadOverview?.atRiskPods ?? 0} · 重启 ${workloadOverview?.restartingPods ?? 0}`,
-              status: (workloadOverview?.atRiskPods ?? 0) > 0 ? 'critical' : 'healthy',
-              path: canViewWorkloads ? '/workloads/pods' : undefined,
-            },
-            {
-              id: 'cluster-alerts',
-              label: effectiveFiringCount > 0 ? `FIRING · ${effectiveFiringCount}` : 'ALERTS · 0',
-              title: '当前集群活跃告警',
-              metric: `Critical ${alertEventSeverityCounts.critical} · Warning ${alertEventSeverityCounts.warning}`,
-              status:
-                alertEventSeverityCounts.critical > 0
-                  ? 'critical'
-                  : effectiveFiringCount > 0
-                    ? 'warning'
-                    : 'healthy',
-              path: canViewAlerts ? '/monitoring-workbench/alerts' : undefined,
-            },
-          ]}
+          telemetryNodes={stageTelemetry}
           embeddedPods={overviewStats
             .filter((item) => item.key !== 'pods')
             .map((item) => ({
@@ -611,14 +643,8 @@ export function OverviewPage() {
                 {
                   key: 'nodes',
                   label: localeCode === 'zh_CN' ? '就绪节点' : 'Ready Nodes',
-                  value: nodes
-                    ? `${nodes.filter((n) => n.status.toLowerCase() === 'ready').length}/${nodes.length}`
-                    : '—',
-                  ratio:
-                    nodes && nodes.length > 0
-                      ? nodes.filter((n) => n.status.toLowerCase() === 'ready').length /
-                        nodes.length
-                      : 0.8,
+                  value: nodes ? `${readyNodes}/${nodes.length}` : '—',
+                  ratio: nodes?.length ? (readyNodes ?? 0) / nodes.length : 0,
                   tone: 'primary',
                   to: canViewClusters ? '/clusters' : undefined,
                 },
@@ -650,7 +676,7 @@ export function OverviewPage() {
               title: localeCode === 'zh_CN' ? '命名空间负载密度频谱' : 'Namespace Density Spectrum',
               subtitle: localeCode === 'zh_CN' ? '实例分布与波动曲线' : 'Pod distribution spline',
               actionLabel: localeCode === 'zh_CN' ? '工作负载' : 'Workloads',
-              actionTo: canViewWorkloads ? '/workloads/deployments' : undefined,
+              actionTo: canViewDeployments ? '/workloads/deployments' : undefined,
               bars:
                 workloadOverview?.namespaceBreakdown &&
                 workloadOverview.namespaceBreakdown.length > 0
@@ -672,18 +698,27 @@ export function OverviewPage() {
                         key: 'clusters',
                         label: localeCode === 'zh_CN' ? '集群' : 'Clusters',
                         value: clusters.length,
+                        displayValue:
+                          canViewClusters && visibleClustersQueryData !== undefined
+                            ? clusters.length
+                            : '—',
                         tone: 'primary',
                       },
                       {
                         key: 'healthy',
                         label: localeCode === 'zh_CN' ? '健康' : 'Healthy',
                         value: healthyClusters,
+                        displayValue:
+                          canViewClusters && visibleClustersQueryData !== undefined
+                            ? healthyClusters
+                            : '—',
                         tone: 'success',
                       },
                       {
                         key: 'alerts',
                         label: localeCode === 'zh_CN' ? '活跃告警' : 'Firing',
-                        value: effectiveFiringCount,
+                        value: recentAlerts ?? 0,
+                        displayValue: recentAlerts ?? '—',
                         tone: effectiveFiringCount > 0 ? 'warning' : 'neutral',
                       },
                     ],
@@ -694,12 +729,18 @@ export function OverviewPage() {
               title: localeCode === 'zh_CN' ? '异常实例与告警扫描雷达' : 'Anomaly & Alert Radar',
               subtitle:
                 localeCode === 'zh_CN'
-                  ? `活跃告警 ${effectiveFiringCount}`
-                  : `${effectiveFiringCount} firing`,
+                  ? `活跃告警 ${recentAlerts ?? '—'}`
+                  : `${recentAlerts ?? '—'} firing`,
               actionLabel: localeCode === 'zh_CN' ? '告警台' : 'Alerts',
               actionTo: canViewAlerts ? '/monitoring-workbench/alerts' : undefined,
               emptyLabel:
-                localeCode === 'zh_CN' ? '集群无异常 Pod 与活跃告警' : 'Cluster all clear',
+                recentAlerts === undefined || !workloadOverview
+                  ? chinese
+                    ? '异常与告警状态未知'
+                    : 'Anomaly and alert status unknown'
+                  : chinese
+                    ? '当前集群无异常 Pod 与近期活跃告警'
+                    : 'No problematic Pods or recent firing alerts',
               blips: [
                 ...(workloadOverview?.problematicPods ?? []).slice(0, 2).map((pod) => ({
                   key: `pod-${pod.namespace}-${pod.name}`,

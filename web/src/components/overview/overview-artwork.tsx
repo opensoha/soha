@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useI18n } from '@/i18n'
+import { PlatformOverviewTelemetry } from './platform-overview-telemetry'
 import type {
   OverviewArtworkVariant,
   SpatialNodeStatus,
@@ -79,10 +80,19 @@ export function OverviewDomainArtwork({
   className?: string
 }) {
   const { localeCode } = useI18n()
+  const chinese = localeCode === 'zh_CN'
+  const isPlatform = variant === 'platform'
   const navigate = useNavigate()
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const [webglReady, setWebglReady] = useState<boolean>(() => detectWebGLSupport())
+  // Let the platform renderer allocate the only context and handle initialization failure.
+  const [webglReady, setWebglReady] = useState(() =>
+    isPlatform ? typeof WebGL2RenderingContext !== 'undefined' : detectWebGLSupport(),
+  )
+  const [viewMode, setViewMode] = useState<'3d' | '2d' | '2d-with-stage'>('3d')
+  const [hasEnteredViewport, setHasEnteredViewport] = useState(
+    () => typeof IntersectionObserver === 'undefined',
+  )
   const [visible, setVisible] = useState(true)
   const [pageHidden, setPageHidden] = useState(
     () => typeof document !== 'undefined' && document.hidden,
@@ -99,7 +109,10 @@ export function OverviewDomainArtwork({
   const [focusWorldPos, setFocusWorldPos] = useState<[number, number, number] | null>(null)
   const [resetSeq, setResetSeq] = useState(0)
 
-  const activeNode = hoveredNode ?? pinnedNode
+  const selectedNode = hoveredNode ?? pinnedNode
+  const activeNode = isPlatform
+    ? telemetryNodes?.find((node) => node.id === selectedNode?.id)
+    : selectedNode
 
   useEffect(() => {
     setHoveredNode(null)
@@ -112,13 +125,15 @@ export function OverviewDomainArtwork({
     if (!container || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(
       (entries) => {
-        setVisible(entries[0]?.isIntersecting ?? true)
+        const intersecting = entries[0]?.isIntersecting ?? true
+        setVisible(intersecting)
+        if (isPlatform && intersecting) setHasEnteredViewport(true)
       },
       { threshold: 0.02 },
     )
     io.observe(container)
     return () => io.disconnect()
-  }, [])
+  }, [isPlatform])
 
   useEffect(() => {
     if (typeof document === 'undefined') return
@@ -187,11 +202,21 @@ export function OverviewDomainArtwork({
     setPinnedNode(null)
   }, [])
 
-  const dockNodes = useMemo(() => telemetryNodes?.filter((n) => Boolean(n.label || n.title)) ?? [], [
-    telemetryNodes,
-  ])
+  const dockNodes = useMemo(
+    () => telemetryNodes?.filter((n) => Boolean(n.label || n.title)) ?? [],
+    [telemetryNodes],
+  )
 
-  const fallback = <OverviewStageFallback variant={variant} />
+  const mountThree = webglReady && (!isPlatform || (hasEnteredViewport && viewMode !== '2d'))
+  const showThree = mountThree && viewMode === '3d'
+  const fallback = (
+    <>
+      <OverviewStageFallback variant={variant} />
+      {isPlatform && telemetryNodes?.length ? (
+        <PlatformOverviewTelemetry nodes={telemetryNodes} unavailable={!webglReady} />
+      ) : null}
+    </>
+  )
   const active = visible && !pageHidden
 
   return (
@@ -209,28 +234,29 @@ export function OverviewDomainArtwork({
         aria-hidden="true"
       />
 
-      {webglReady ? (
-        <StageErrorBoundary fallback={fallback} onError={handleUnavailable}>
-          <Suspense fallback={fallback}>
-            <OverviewR3FStage
-              variant={variant}
-              telemetryNodes={telemetryNodes}
-              motion={!reduceMotion}
-              active={active}
-              activeId={activeNode?.id ?? null}
-              activeClickable={Boolean(activeNode?.path)}
-              focusWorldPos={focusWorldPos}
-              resetSeq={resetSeq}
-              onHoverNode={handleHoverNode}
-              onSelectNode={handleSelectNode}
-              onClearFocus={handleClearFocus}
-              onUnavailable={handleUnavailable}
-            />
+      {!showThree ? fallback : null}
+      {mountThree ? (
+        <StageErrorBoundary fallback={showThree ? fallback : null} onError={handleUnavailable}>
+          <Suspense fallback={showThree ? fallback : null}>
+            <div hidden={!showThree}>
+              <OverviewR3FStage
+                variant={variant}
+                telemetryNodes={telemetryNodes}
+                motion={!reduceMotion}
+                active={active && showThree}
+                activeId={activeNode?.id ?? null}
+                activeClickable={Boolean(activeNode?.path)}
+                focusWorldPos={focusWorldPos}
+                resetSeq={resetSeq}
+                onHoverNode={handleHoverNode}
+                onSelectNode={handleSelectNode}
+                onClearFocus={handleClearFocus}
+                onUnavailable={handleUnavailable}
+              />
+            </div>
           </Suspense>
         </StageErrorBoundary>
-      ) : (
-        fallback
-      )}
+      ) : null}
 
       {/* Minimalist Top-Right Stage Controls & Anchored Node Inspector */}
       <div className="soha-overview-r3f-hud-top">
@@ -241,7 +267,10 @@ export function OverviewDomainArtwork({
               <strong>{activeNode.title ?? activeNode.label ?? activeNode.id}</strong>
             </div>
             {activeNode.metric ? (
-              <div className="soha-overview-r3f-inspector__metric">{activeNode.metric}</div>
+              <div className="soha-overview-r3f-inspector__metric">
+                {activeNode.metric}
+                {activeNode.status === 'unknown' ? (chinese ? ' · 未知' : ' · Unknown') : null}
+              </div>
             ) : null}
             {activeNode.path ? (
               <button
@@ -256,7 +285,39 @@ export function OverviewDomainArtwork({
           </div>
         ) : null}
 
-        {webglReady ? (
+        {isPlatform ? (
+          <div
+            className="soha-platform-stage-modes"
+            role="group"
+            aria-label={chinese ? '集群拓扑视图' : 'Cluster topology view'}
+          >
+            <button
+              type="button"
+              className="soha-overview-r3f-reset-btn"
+              aria-pressed={!showThree}
+              onClick={() => {
+                handleClearFocus()
+                // Keep the existing context idle so returning to 3D does not allocate another.
+                setViewMode(mountThree ? '2d-with-stage' : '2d')
+              }}
+            >
+              2D
+            </button>
+            <button
+              type="button"
+              className="soha-overview-r3f-reset-btn"
+              aria-pressed={showThree}
+              aria-disabled={!webglReady || undefined}
+              onClick={() => {
+                if (webglReady) setViewMode('3d')
+              }}
+            >
+              3D
+            </button>
+          </div>
+        ) : null}
+
+        {showThree ? (
           <button
             type="button"
             className="soha-overview-r3f-reset-btn"
@@ -270,8 +331,18 @@ export function OverviewDomainArtwork({
       </div>
 
       {/* Ultra-Minimal Bottom Hairline Node Focus Dock */}
-      {dockNodes.length > 0 ? (
-        <div className="soha-overview-r3f-dock" role="toolbar" aria-label="3D Telemetry Nodes">
+      {dockNodes.length > 0 && (!isPlatform || showThree) ? (
+        <div
+          className="soha-overview-r3f-dock"
+          role="toolbar"
+          aria-label={
+            isPlatform
+              ? chinese
+                ? '集群拓扑节点'
+                : 'Cluster topology nodes'
+              : '3D Telemetry Nodes'
+          }
+        >
           {dockNodes.map((node) => {
             const isSelected = activeNode?.id === node.id
             const status = node.status ?? 'primary'

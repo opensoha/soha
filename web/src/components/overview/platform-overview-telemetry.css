@@ -1,0 +1,163 @@
+.soha-platform-stage-modes {
+  display: flex;
+  gap: 4px;
+}
+
+.soha-platform-stage-modes .soha-overview-r3f-reset-btn {
+  width: 36px;
+  font-size: 12px;
+  transform: none;
+}
+
+.soha-platform-stage-modes [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--soha-stage-c1);
+  font-weight: 700;
+}
+
+.soha-platform-stage-modes [aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.soha-overview-hero-shell.is-platform:has(.soha-platform-telemetry) {
+  height: auto;
+  max-height: none;
+}
+
+.soha-overview-hero-shell.is-platform:has(.soha-platform-telemetry) .soha-overview-hero-card {
+  display: flex;
+  flex-direction: row-reverse;
+  min-height: inherit;
+  gap: 24px;
+  padding: 24px;
+}
+
+.soha-overview-hero-card:has(.soha-platform-telemetry) .soha-overview-stage-full {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+}
+
+.soha-overview-hero-card:has(.soha-platform-telemetry) .soha-overview-hero-art {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  min-height: 200px;
+  padding-block-start: 44px;
+}
+
+.soha-overview-hero-art:has(.soha-platform-telemetry) .soha-overview-r3f-hud-top {
+  top: 0;
+  right: 0;
+}
+
+.soha-overview-hero-art:has(.soha-platform-telemetry)
+  :is(.soha-overview-r3f-dock, .soha-overview-r3f-hud-top > .soha-overview-r3f-reset-btn) {
+  display: none;
+}
+
+.soha-overview-hero-card:has(.soha-platform-telemetry) .soha-overview-hud-layer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.soha-overview-hero-card:has(.soha-platform-telemetry)
+  :is(.soha-overview-hud-tl, .soha-overview-hud-bl) {
+  position: static;
+}
+
+.soha-overview-hero-card:has(.soha-platform-telemetry) .soha-overview-hud-hint {
+  display: none;
+}
+
+.soha-platform-telemetry {
+  position: relative;
+  color: var(--soha-hero-text-muted);
+  font-size: 12px;
+}
+
+.soha-platform-telemetry > p {
+  margin: 0 0 8px;
+}
+
+.soha-platform-telemetry > ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.soha-platform-telemetry li {
+  --soha-k8s-node-color: var(--soha-stage-c1);
+  min-width: 0;
+}
+
+.soha-platform-telemetry li[data-tone='healthy'] {
+  --soha-k8s-node-color: var(--soha-success);
+}
+
+.soha-platform-telemetry li[data-tone='warning'] {
+  --soha-k8s-node-color: var(--soha-warning);
+}
+
+.soha-platform-telemetry li[data-tone='critical'] {
+  --soha-k8s-node-color: var(--soha-danger);
+}
+
+.soha-platform-telemetry li[data-tone='unknown'] {
+  --soha-k8s-node-color: var(--soha-hero-text-muted);
+}
+
+.soha-platform-telemetry li > :is(a, div) {
+  display: grid;
+  height: 100%;
+  align-content: start;
+  gap: 3px;
+  padding: 9px;
+  border-block-start: 2px solid var(--soha-k8s-node-color);
+  border-radius: var(--soha-radius-btn, 8px);
+  background: color-mix(in srgb, var(--soha-k8s-node-color) 9%, transparent);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.soha-platform-telemetry a > strong {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.soha-platform-telemetry a:focus-visible {
+  outline: 2px solid var(--soha-hero-text);
+  outline-offset: -2px;
+}
+
+.soha-platform-telemetry strong {
+  color: var(--soha-hero-text);
+}
+
+.soha-overview-r3f-dock__item.is-unknown .soha-overview-r3f-dock__dot,
+.soha-overview-r3f-inspector.is-unknown .soha-overview-3d-tooltip__dot {
+  background: var(--soha-hero-text-muted);
+  box-shadow: none;
+}
+
+@media (max-width: 840px) {
+  .soha-overview-hero-shell.is-platform:has(.soha-platform-telemetry) .soha-overview-hero-card {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    padding: 14px;
+  }
+
+  .soha-platform-telemetry > ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
