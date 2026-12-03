@@ -29,7 +29,7 @@ class ProxyNativeTests(unittest.TestCase):
 
     def receipt(self, run='run'):
         self.receipt_count += 1
-        report = {'schemaVersion': 'proxy-native-gate/v1', 'runId': run, 'result': 'FAIL', 'resources': [], 'cleanup': []}
+        report = {'schemaVersion': runner.SCHEMA_VERSION, 'runId': run, 'result': 'FAIL', 'resources': [], 'cleanup': []}
         path = Path(self.receipt_directory.name).resolve() / (str(self.receipt_count) + '.json')
         runner.reserve_receipt(path, report)
         return report
@@ -591,6 +591,8 @@ var decoy = `
             receipt = Path(tmp) / 'receipt.json'
             def execute(args, report):
                 disk = json.loads(receipt.read_text())
+                self.assertEqual(runner.SCHEMA_VERSION, 'proxy-native-gate/v2')
+                self.assertEqual(disk['schemaVersion'], 'proxy-native-gate/v2')
                 self.assertEqual(disk['runId'], report['runId'])
                 self.assertEqual(disk['result'], 'FAIL')
                 self.assertEqual(disk['resources'], [])

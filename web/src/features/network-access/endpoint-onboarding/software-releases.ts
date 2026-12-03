@@ -1,7 +1,7 @@
 import type {
   SoftwarePackage,
   SoftwarePackageListEnvelope,
-} from '@/features/identity/software/types'
+} from '@/features/identity'
 import { api } from '@/services/api-client'
 import { queryOptions } from '@tanstack/react-query'
 

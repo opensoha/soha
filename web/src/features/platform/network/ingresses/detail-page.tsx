@@ -296,15 +296,19 @@ export function IngressDetailPage() {
           name={ingress.name}
           namespace={ingress.namespace}
           fallbackReferences={
-            unboundTLS.length
-              ? unboundTLS.map((item, index) => (
-                  <Typography.Text key={index} type="secondary">
-                    {item.hosts.join(', ') || (zh ? '未指定主机名' : 'No hostname specified')}
-                    {' · '}
-                    {zh ? '未声明 Secret 引用' : 'No Secret reference declared'}
-                  </Typography.Text>
-                ))
-              : undefined
+            !config ? (
+              <Typography.Text type="secondary">
+                {zh ? 'TLS 引用未确认' : 'TLS references are unconfirmed'}
+              </Typography.Text>
+            ) : unboundTLS.length ? (
+              unboundTLS.map((item, index) => (
+                <Typography.Text key={index} type="secondary">
+                  {item.hosts.join(', ') || (zh ? '未指定主机名' : 'No hostname specified')}
+                  {' · '}
+                  {zh ? '未声明 Secret 引用' : 'No Secret reference declared'}
+                </Typography.Text>
+              ))
+            ) : undefined
           }
         />
       )}

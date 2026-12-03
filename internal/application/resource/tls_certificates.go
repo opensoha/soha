@@ -163,6 +163,19 @@ func (n *Network) ListTLSCertificates(ctx context.Context, principal di.Principa
 		return page, apperrors.ErrClusterUnready
 	}
 	page.Partial = partial
+	access := n.applyTLSPageLifecycle(ctx, connection, &page)
+	targets, items, grantNeeded := n.buildTLSItems(ctx, principal, query.ClusterID, refs)
+	grants := n.tlsReferenceGrants(ctx, principal, query.ClusterID, grantNeeded)
+	allowed, managerNeeded := resolveTLSReferenceGrants(items, targets, grants)
+	managers := tlsReadManagers(ctx, access, managerNeeded)
+	applyTLSManagerResults(&page, access, managerNeeded, managers)
+	readErr := n.readTLSItems(ctx, principal, connection, access, managers, targets, items, allowed)
+	page.Partial = readErr != nil || ctx.Err() != nil || len(grantNeeded) > tlsMaxNamespaces || len(managerNeeded) > tlsMaxNamespaces || page.Partial
+	query.fillPage(&page, items, cursor, principal.UserID)
+	return page, nil
+}
+
+func (n *Network) applyTLSPageLifecycle(ctx context.Context, connection dc.Connection, page *TLSCertificatePage) tlsLifecycleAccess {
 	access, err := n.tlsLifecycle(ctx, connection)
 	if err != nil {
 		page.Partial = true
@@ -174,7 +187,10 @@ func (n *Network) ListTLSCertificates(ctx context.Context, principal di.Principa
 			page.DegradedReason = "agent_unsupported"
 		}
 	}
+	return access
+}
 
+func (n *Network) buildTLSItems(ctx context.Context, principal di.Principal, cluster string, refs map[tlsTarget][]TLSCertificateSource) ([]tlsTarget, []TLSCertificateItem, map[string]bool) {
 	targets := make([]tlsTarget, 0, len(refs))
 	for target := range refs {
 		targets = append(targets, target)
@@ -186,7 +202,7 @@ func (n *Network) ListTLSCertificates(ctx context.Context, principal di.Principa
 		sources := refs[target]
 		slices.SortFunc(sources, compareTLSSources)
 		items[i] = TLSCertificateItem{Namespace: target.Namespace, SecretName: target.Name, Sources: sources, State: "unknown"}
-		if !n.tlsAuthorized(ctx, principal, query.ClusterID, target.Namespace, "Secret", target.Name, da.ActionView) {
+		if !n.tlsAuthorized(ctx, principal, cluster, target.Namespace, "Secret", target.Name, da.ActionView) {
 			continue
 		}
 		items[i].SecretReadable = true
@@ -196,7 +212,10 @@ func (n *Network) ListTLSCertificates(ctx context.Context, principal di.Principa
 			}
 		}
 	}
-	grants := n.tlsReferenceGrants(ctx, principal, query.ClusterID, grantNeeded)
+	return targets, items, grantNeeded
+}
+
+func resolveTLSReferenceGrants(items []TLSCertificateItem, targets []tlsTarget, grants map[string]tlsGrantGroup) ([]bool, map[string]bool) {
 	managerNeeded := map[string]bool{}
 	allowed := make([]bool, len(targets))
 	for i, item := range items {
@@ -225,7 +244,10 @@ func (n *Network) ListTLSCertificates(ctx context.Context, principal di.Principa
 			managerNeeded[item.Namespace] = true
 		}
 	}
-	managers := tlsReadManagers(ctx, access, managerNeeded)
+	return allowed, managerNeeded
+}
+
+func applyTLSManagerResults(page *TLSCertificatePage, access tlsLifecycleAccess, managerNeeded map[string]bool, managers map[string]cr.TLSCertificateManagerList) {
 	var availableManagers bool
 	for _, result := range managers {
 		availableManagers = availableManagers || result.Available
@@ -234,6 +256,9 @@ func (n *Network) ListTLSCertificates(ctx context.Context, principal di.Principa
 	if access.available && len(managerNeeded) > 0 && !availableManagers {
 		page.CertificateLifecycle, page.DegradedReason = false, "cert_manager_unavailable"
 	}
+}
+
+func (n *Network) readTLSItems(ctx context.Context, principal di.Principal, connection dc.Connection, access tlsLifecycleAccess, managers map[string]cr.TLSCertificateManagerList, targets []tlsTarget, items []TLSCertificateItem, allowed []bool) error {
 	var reads errgroup.Group
 	reads.SetLimit(8)
 	for i, target := range targets {
@@ -244,9 +269,7 @@ func (n *Network) ListTLSCertificates(ctx context.Context, principal di.Principa
 			return n.readTLSItem(ctx, principal, connection, access, managers[target.Namespace], target, &items[i])
 		})
 	}
-	page.Partial = reads.Wait() != nil || ctx.Err() != nil || len(grantNeeded) > tlsMaxNamespaces || len(managerNeeded) > tlsMaxNamespaces || page.Partial
-	query.fillPage(&page, items, cursor, principal.UserID)
-	return page, nil
+	return reads.Wait()
 }
 
 func (n *Network) readTLSItem(ctx context.Context, p di.Principal, c dc.Connection, access tlsLifecycleAccess, managers cr.TLSCertificateManagerList, target tlsTarget, item *TLSCertificateItem) error {
@@ -479,15 +502,14 @@ func (n *Network) RetryTLSCertificate(ctx context.Context, principal di.Principa
 				auditResult, summary, nil))
 		}
 	}()
-	if !validTLSNamespace(req.Namespace) || !validTLSName(req.Name) || !validTLSName(req.SecretName) || req.Validate() != nil {
+	if !tlsRetryRequestValid(req) {
 		return result, fmt.Errorf("%w: valid Certificate identity and Secret name are required", apperrors.ErrInvalidArgument)
 	}
 	connection, err := n.loadConnection(ctx, cluster)
 	if err != nil {
 		return result, err
 	}
-	if !n.tlsAuthorized(ctx, principal, cluster, req.Namespace, "Certificate", req.Name, da.ActionRetry) ||
-		!n.tlsAuthorized(ctx, principal, cluster, req.Namespace, "Secret", req.SecretName, da.ActionView) {
+	if !n.authorizeTLSCertificateRetry(ctx, principal, cluster, req) {
 		return result, apperrors.ErrAccessDenied
 	}
 	access, err := n.tlsLifecycle(ctx, connection)
@@ -510,20 +532,38 @@ func (n *Network) RetryTLSCertificate(ctx context.Context, principal di.Principa
 		return result, fmt.Errorf("%w: cert-manager Certificate API unavailable", apperrors.ErrUnsupportedOperation)
 	}
 	manager, _ := tlsBinding(managers, tlsTarget{req.Namespace, req.SecretName})
-	if manager == nil || manager.Name != req.Name || manager.UID != req.UID || manager.ResourceVersion != req.ResourceVersion {
+	if !tlsRetryManagerMatches(manager, req) {
 		auditResult, summary = "conflict", "TLS Certificate changed; refresh before retrying"
 		return result, apperrors.ErrConflict
 	}
 	result, err = access.request(ctx, req)
 	if err != nil {
-		auditResult, summary = "failed", "TLS certificate retry failed"
-		if errors.Is(err, apperrors.ErrConflict) {
-			auditResult, summary = "conflict", "TLS Certificate changed; refresh before retrying"
-		} else if errors.Is(err, apperrors.ErrAccessDenied) || errors.Is(err, apperrors.ErrUnauthorized) {
-			auditResult, summary = "rejected", "TLS certificate retry rejected"
-		}
+		auditResult, summary = tlsRetryFailure(err)
 		return result, err
 	}
 	auditResult, summary = result.Outcome, "TLS certificate retry "+result.Outcome
 	return result, nil
+}
+
+func tlsRetryRequestValid(req cr.TLSCertificateRetryRequest) bool {
+	return validTLSNamespace(req.Namespace) && validTLSName(req.Name) && validTLSName(req.SecretName) && req.Validate() == nil
+}
+
+func (n *Network) authorizeTLSCertificateRetry(ctx context.Context, principal di.Principal, cluster string, req cr.TLSCertificateRetryRequest) bool {
+	return n.tlsAuthorized(ctx, principal, cluster, req.Namespace, "Certificate", req.Name, da.ActionRetry) &&
+		n.tlsAuthorized(ctx, principal, cluster, req.Namespace, "Secret", req.SecretName, da.ActionView)
+}
+
+func tlsRetryManagerMatches(manager *cr.TLSCertificateManager, req cr.TLSCertificateRetryRequest) bool {
+	return manager != nil && manager.Name == req.Name && manager.UID == req.UID && manager.ResourceVersion == req.ResourceVersion
+}
+
+func tlsRetryFailure(err error) (string, string) {
+	if errors.Is(err, apperrors.ErrConflict) {
+		return "conflict", "TLS Certificate changed; refresh before retrying"
+	}
+	if errors.Is(err, apperrors.ErrAccessDenied) || errors.Is(err, apperrors.ErrUnauthorized) {
+		return "rejected", "TLS certificate retry rejected"
+	}
+	return "failed", "TLS certificate retry failed"
 }

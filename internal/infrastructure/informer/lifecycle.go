@@ -85,6 +85,12 @@ type kindSpec struct {
 }
 
 func clusterKindSpecs() []kindSpec {
+	specs := coreClusterKindSpecs()
+	specs = append(specs, workloadClusterKindSpecs()...)
+	return append(specs, networkClusterKindSpecs()...)
+}
+
+func coreClusterKindSpecs() []kindSpec {
 	return []kindSpec{
 		{
 			resource: resourceNamespaces, apiVersion: "v1", kind: "Namespace",
@@ -136,6 +142,11 @@ func clusterKindSpecs() []kindSpec {
 				entry.eventLister = corelisters.NewEventLister(indexer)
 			},
 		},
+	}
+}
+
+func workloadClusterKindSpecs() []kindSpec {
+	return []kindSpec{
 		{
 			resource: resourceDeployments, apiVersion: "apps/v1", kind: "Deployment", namespaced: true,
 			object: func() runtime.Object { return &appsv1.Deployment{} }, indexers: allNamespaceIndexers,
@@ -194,6 +205,11 @@ func clusterKindSpecs() []kindSpec {
 				return listWatchFor(client.BatchV1().CronJobs(metav1.NamespaceAll))
 			},
 		},
+	}
+}
+
+func networkClusterKindSpecs() []kindSpec {
+	return []kindSpec{
 		{
 			resource: resourceEndpointSlices, apiVersion: "discovery.k8s.io/v1", kind: "EndpointSlice", namespaced: true,
 			object: func() runtime.Object { return &discoveryv1.EndpointSlice{} }, indexers: allNamespaceIndexers,
@@ -237,7 +253,7 @@ func (spec kindSpec) build(client kubernetes.Interface, fail func(error)) (cache
 			err = context.DeadlineExceeded
 		}
 		if err == nil && stream == nil {
-			err = errors.New("Kubernetes watch returned no stream")
+			err = errors.New("kubernetes watch returned no stream")
 		}
 		if err != nil {
 			cancel()
@@ -291,7 +307,7 @@ func trackWatch(ctx context.Context, cancel context.CancelFunc, stream watch.Int
 				if !open {
 					// Let client-go renew a watch after the server's requested timeout.
 					if ctx.Err() == nil && (expectedEnd.IsZero() || time.Now().Before(expectedEnd.Add(-time.Second))) {
-						fail(errors.New("Kubernetes watch closed before its timeout"))
+						fail(errors.New("kubernetes watch closed before its timeout"))
 					}
 					return
 				}

@@ -222,13 +222,11 @@ func (r *Repository) RecordResult(ctx context.Context, task delivery.ExecutionTa
 		if err != nil {
 			return err
 		}
-		if state.Generation != command.Generation || state.OwnerEpoch != command.OwnerEpoch || state.LatestTaskID != task.ID || state.UID != command.Slot.UID || state.Owner != "soha-managed" {
-			return nil
+		applies, err := proxyResultApplies(state, task.ID, command, receipt)
+		if err != nil {
+			return err
 		}
-		if receipt != nil && (receipt.Generation != state.Generation || receipt.OwnerEpoch != state.OwnerEpoch) {
-			return apperrors.ErrConflict
-		}
-		if receipt != nil && receipt.Reason == domainnetworkproxy.RetiredEngineReason && (state.Slot == nil || !app.SameSlotPolicy(*state.Slot, command.Slot)) {
+		if !applies {
 			return nil
 		}
 		applyResult(&state, task, command, receipt)
@@ -239,6 +237,19 @@ func (r *Repository) RecordResult(ctx context.Context, task delivery.ExecutionTa
 		}
 		return save(tx, state)
 	})
+}
+
+func proxyResultApplies(state domain.State, taskID string, command domain.Command, receipt *domain.Receipt) (bool, error) {
+	if state.Generation != command.Generation || state.OwnerEpoch != command.OwnerEpoch || state.LatestTaskID != taskID || state.UID != command.Slot.UID || state.Owner != "soha-managed" {
+		return false, nil
+	}
+	if receipt != nil && (receipt.Generation != state.Generation || receipt.OwnerEpoch != state.OwnerEpoch) {
+		return false, apperrors.ErrConflict
+	}
+	if receipt != nil && receipt.Reason == domainnetworkproxy.RetiredEngineReason && (state.Slot == nil || !app.SameSlotPolicy(*state.Slot, command.Slot)) {
+		return false, nil
+	}
+	return true, nil
 }
 
 func applyResult(state *domain.State, task delivery.ExecutionTask, command domain.Command, receipt *domain.Receipt) {

@@ -101,43 +101,7 @@ func TestEndpointIssuerBindsScopeAndPublicKeyWithoutCSRIdentity(t *testing.T) {
 	roots.AddCert(root)
 	for _, scope := range []string{ScopeNetworkControl, ScopeIngest} {
 		t.Run(scope, func(t *testing.T) {
-			leafPEM, gotCA, err := issuer.Issue(context.Background(), scope, "runtime-1", encoded, fingerprint, now, now.Add(31*24*time.Hour))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if gotCA != caPEM {
-				t.Fatal("returned CA does not match issuer certificate")
-			}
-			block, _ := pem.Decode([]byte(leafPEM))
-			leaf, err := x509.ParseCertificate(block.Bytes)
-			if err != nil {
-				t.Fatal(err)
-			}
-			leafKey, ok := leaf.PublicKey.(*ecdsa.PublicKey)
-			if !ok || !leafKey.Equal(&private.PublicKey) {
-				t.Fatal("leaf public key does not match CSR")
-			}
-			if !IsManagedEndpointCertificate(leaf) || len(leaf.URIs) != 1 || leaf.URIs[0].String() != "spiffe://opensoha.local/"+scope+"/endpoint/runtime-1" ||
-				leaf.Subject.CommonName != "runtime-1" || len(leaf.Subject.Organization) != 0 || len(leaf.DNSNames) != 0 ||
-				len(leaf.EmailAddresses) != 0 || len(leaf.IPAddresses) != 0 ||
-				len(leaf.ExtKeyUsage) != 1 || leaf.ExtKeyUsage[0] != x509.ExtKeyUsageClientAuth ||
-				leaf.KeyUsage != x509.KeyUsageDigitalSignature || leaf.IsCA || leaf.SerialNumber.Sign() <= 0 {
-				t.Fatalf("untrusted CSR identity or privilege entered the endpoint certificate: %+v", leaf)
-			}
-			if !leaf.NotBefore.Equal(now) || !leaf.NotAfter.Equal(now.Add(endpointCertificateMaxLifetime)) {
-				t.Fatalf("certificate validity = %s to %s", leaf.NotBefore, leaf.NotAfter)
-			}
-			for _, extension := range leaf.Extensions {
-				if extension.Id.Equal(asn1.ObjectIdentifier{1, 2, 3, 4, 5, 6, 7, 8, 9}) {
-					t.Fatal("CSR extension entered the endpoint certificate")
-				}
-			}
-			if identity, err := ParseCertificate(leaf, scope); err != nil || identity.ID != "runtime-1" {
-				t.Fatalf("ParseCertificate() = %#v, %v", identity, err)
-			}
-			if _, err := leaf.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: now, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
-				t.Fatal(err)
-			}
+			assertEndpointCertificate(t, issuer, roots, caPEM, scope, encoded, fingerprint, private, now)
 		})
 	}
 	for _, wrong := range []string{"sha256:" + strings.Repeat("0", 64), strings.ToUpper(fingerprint)} {
@@ -147,6 +111,52 @@ func TestEndpointIssuerBindsScopeAndPublicKeyWithoutCSRIdentity(t *testing.T) {
 	}
 	if _, _, err := issuer.Issue(context.Background(), ScopeNetworkControl, "runtime-1", encoded, fingerprint, now, now.Add(-time.Second)); err == nil {
 		t.Fatal("empty certificate validity accepted")
+	}
+}
+
+func assertEndpointCertificate(t *testing.T, issuer *EndpointIssuer, roots *x509.CertPool, caPEM, scope, encoded, fingerprint string, private *ecdsa.PrivateKey, now time.Time) {
+	t.Helper()
+	leafPEM, gotCA, err := issuer.Issue(context.Background(), scope, "runtime-1", encoded, fingerprint, now, now.Add(31*24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotCA != caPEM {
+		t.Fatal("returned CA does not match issuer certificate")
+	}
+	block, _ := pem.Decode([]byte(leafPEM))
+	leaf, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafKey, ok := leaf.PublicKey.(*ecdsa.PublicKey)
+	if !ok || !leafKey.Equal(&private.PublicKey) {
+		t.Fatal("leaf public key does not match CSR")
+	}
+	assertManagedEndpointCertificateIdentity(t, leaf, scope)
+	if !leaf.NotBefore.Equal(now) || !leaf.NotAfter.Equal(now.Add(endpointCertificateMaxLifetime)) {
+		t.Fatalf("certificate validity = %s to %s", leaf.NotBefore, leaf.NotAfter)
+	}
+	for _, extension := range leaf.Extensions {
+		if extension.Id.Equal(asn1.ObjectIdentifier{1, 2, 3, 4, 5, 6, 7, 8, 9}) {
+			t.Fatal("CSR extension entered the endpoint certificate")
+		}
+	}
+	if identity, err := ParseCertificate(leaf, scope); err != nil || identity.ID != "runtime-1" {
+		t.Fatalf("ParseCertificate() = %#v, %v", identity, err)
+	}
+	if _, err := leaf.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: now, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertManagedEndpointCertificateIdentity(t *testing.T, leaf *x509.Certificate, scope string) {
+	t.Helper()
+	if !IsManagedEndpointCertificate(leaf) || len(leaf.URIs) != 1 || leaf.URIs[0].String() != "spiffe://opensoha.local/"+scope+"/endpoint/runtime-1" ||
+		leaf.Subject.CommonName != "runtime-1" || len(leaf.Subject.Organization) != 0 || len(leaf.DNSNames) != 0 ||
+		len(leaf.EmailAddresses) != 0 || len(leaf.IPAddresses) != 0 ||
+		len(leaf.ExtKeyUsage) != 1 || leaf.ExtKeyUsage[0] != x509.ExtKeyUsageClientAuth ||
+		leaf.KeyUsage != x509.KeyUsageDigitalSignature || leaf.IsCA || leaf.SerialNumber.Sign() <= 0 {
+		t.Fatalf("untrusted CSR identity or privilege entered the endpoint certificate: %+v", leaf)
 	}
 }
 

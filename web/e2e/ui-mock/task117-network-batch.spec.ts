@@ -3,6 +3,7 @@ import { stringify } from 'yaml'
 import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { matchesTLSQuery, tlsItem, tlsPage, tlsQueryPath } from '../fixtures/task144-tls'
 
 const root = '/api/v1/clusters/cluster-a/network/'
 const cases = [
@@ -155,8 +156,15 @@ async function setup(
     denied: false,
     reads: [] as string[],
     graphReads: [] as string[],
+    tlsReads: [] as string[],
     writes: [] as string[],
   }
+  const tlsScope = {
+    clusterId: 'cluster-a',
+    kind: 'Gateway',
+    namespace: 'monitoring',
+    name: 'sample',
+  } as const
   const graph: KubernetesResourceGraph = {
     clusterId: 'cluster-a',
     ...(cluster ? {} : { namespace: 'monitoring' }),
@@ -229,6 +237,17 @@ async function setup(
       }
       return { body: { data: graph } }
     }
+    if (c.kind === 'gateways' && method === 'GET' && url.pathname === tlsQueryPath(tlsScope)) {
+      state.tlsReads.push(url.pathname + url.search)
+      if (!matchesTLSQuery(url, tlsScope)) {
+        evidence.missing.push(`incorrect TLS scope: ${url.pathname}${url.search}`)
+        return {
+          status: 400,
+          body: { error: { code: 'incorrect_scope', message: 'Incorrect TLS scope' } },
+        }
+      }
+      return { body: tlsPage([tlsItem(tlsScope, { secretName: 'sample-tls' })]) }
+    }
     if (url.pathname.startsWith(root + c.kind)) {
       if (method === 'GET') state.reads.push(url.pathname + url.search)
       else state.writes.push(method + ' ' + url.pathname)
@@ -285,6 +304,12 @@ for (const c of cases) {
       const header = await page.locator('.soha-k8s-detail-header').boundingBox(),
         content = await page.locator('.soha-workload-overview').boundingBox()
       expect(header && content ? Math.abs(header.x - content.x) : 100).toBeLessThanOrEqual(1)
+      if (c.kind === 'gateways') {
+        await expect(page.locator('.soha-workload-overview')).toContainText('TLS 证书')
+        await expect.poll(() => state.tlsReads).toEqual([
+          '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Gateway&sourceName=sample&limit=25',
+        ])
+      }
       await page.getByRole('tab', { name: '关联资源', exact: true }).click()
       await expect(panel(page).locator('.react-flow__node[data-id="root"]')).toBeVisible()
       expect(state.graphReads).toHaveLength(1)

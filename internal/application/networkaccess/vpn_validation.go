@@ -60,6 +60,16 @@ func validateVPNProfileShape(config domain.VPNProfileConfig, publishing bool) er
 	if !runtimeIdentifierPattern.MatchString(config.NetworkSpaceID) || !runtimeIdentifierPattern.MatchString(config.SelectionPolicyID) {
 		return invalid("VPN target and selection policy are required")
 	}
+	if err := validateVPNProfileOptions(config); err != nil {
+		return err
+	}
+	if err := validateVPNSubnetMappings(config.SubnetMappings); err != nil {
+		return err
+	}
+	return validateVPNProfileReferences(config, publishing)
+}
+
+func validateVPNProfileOptions(config domain.VPNProfileConfig) error {
 	if !oneOf(config.Mode, domain.ModeExternalVPN, domain.ModeExternalVPNZTNA, domain.ModeInternalZTNA, domain.ModeExternalDirectZTNA) {
 		return invalid("VPN access mode is invalid")
 	}
@@ -72,9 +82,10 @@ func validateVPNProfileShape(config domain.VPNProfileConfig, publishing bool) er
 	if config.InterceptionPreference != "" && !oneOf(config.InterceptionPreference, "auto", "routing", "tun") {
 		return invalid("VPN interception preference is invalid")
 	}
-	if err := validateVPNSubnetMappings(config.SubnetMappings); err != nil {
-		return err
-	}
+	return nil
+}
+
+func validateVPNProfileReferences(config domain.VPNProfileConfig, publishing bool) error {
 	if (config.Mode == domain.ModeExternalVPN) != (len(config.ResourceIDs) == 0) {
 		return invalid("resource scope does not match the VPN access mode")
 	}

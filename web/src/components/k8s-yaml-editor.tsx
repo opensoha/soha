@@ -73,6 +73,7 @@ export function K8sYamlEditor({
   editorHeight = 'clamp(360px, 64vh, 620px)',
   applyLabel,
   readOnly = false,
+  comparisonMode = false,
   header,
 }: {
   value: string
@@ -92,6 +93,7 @@ export function K8sYamlEditor({
   editorHeight?: number | string
   applyLabel?: ReactNode
   readOnly?: boolean
+  comparisonMode?: boolean
   header?: ReactNode
 }) {
   const { t, localeCode } = useI18n()
@@ -103,7 +105,8 @@ export function K8sYamlEditor({
   const standalonePath = `file:///k8s/${encodeURIComponent(id)}/standalone.yaml`
   const originalPath = `file:///k8s/${encodeURIComponent(id)}/original.yaml`
   const [selectedView, setView] = useState<'edit' | 'split' | 'review'>('edit')
-  const view = readOnly && original !== undefined && selectedView === 'edit' ? 'split' : selectedView
+  const comparing = original !== undefined && (!readOnly || comparisonMode)
+  const view = readOnly && comparing && selectedView === 'edit' ? 'split' : selectedView
   const [onlyChanges, setOnlyChanges] = useState(true)
   const [diff, setDiff] = useState<{
     original: string
@@ -142,7 +145,6 @@ export function K8sYamlEditor({
   // useToken also rerenders this surface when a system theme changes.
   const dark = resolveThemeMode(preference) === 'dark'
   const editorTheme = dark ? 'soha-yaml-dark' : 'soha-yaml-light'
-  const comparing = original !== undefined
   const changed = comparing && value !== original
   const busy = Boolean(loading || applying)
 
@@ -579,15 +581,23 @@ export function K8sYamlEditor({
               {comparing && view !== 'edit' ? (
                 <span className="soha-k8s-yaml-original-label">
                   {readOnly
-                    ? zh ? '左侧资源 · 只读' : 'Left resource · Read-only'
-                    : zh ? '集群基准 · 只读' : 'Cluster baseline · Read-only'}
+                    ? zh
+                      ? '左侧资源 · 只读'
+                      : 'Left resource · Read-only'
+                    : zh
+                      ? '集群基准 · 只读'
+                      : 'Cluster baseline · Read-only'}
                 </span>
               ) : null}
               <span>
                 {readOnly
                   ? zh
-                    ? comparing ? '右侧资源 · 只读' : '资源内容 · 只读'
-                    : comparing ? 'Right resource · Read-only' : 'Resource content · Read-only'
+                    ? comparing
+                      ? '右侧资源 · 只读'
+                      : '资源内容 · 只读'
+                    : comparing
+                      ? 'Right resource · Read-only'
+                      : 'Resource content · Read-only'
                   : zh
                     ? '待应用草稿 · 可编辑'
                     : 'Draft · Editable'}
@@ -617,11 +627,19 @@ export function K8sYamlEditor({
                         ...options,
                         originalEditable: false,
                         originalAriaLabel: readOnly
-                          ? zh ? '左侧资源，只读' : 'Left resource, read-only'
-                          : zh ? '集群基准，只读' : 'Cluster baseline, read-only',
+                          ? zh
+                            ? '左侧资源，只读'
+                            : 'Left resource, read-only'
+                          : zh
+                            ? '集群基准，只读'
+                            : 'Cluster baseline, read-only',
                         modifiedAriaLabel: readOnly
-                          ? zh ? '右侧资源，只读' : 'Right resource, read-only'
-                          : zh ? '待应用 YAML 草稿' : 'YAML draft to apply',
+                          ? zh
+                            ? '右侧资源，只读'
+                            : 'Right resource, read-only'
+                          : zh
+                            ? '待应用 YAML 草稿'
+                            : 'YAML draft to apply',
                         renderSideBySide: view === 'split',
                         renderSideBySideInlineBreakpoint: 760,
                         useInlineViewWhenSpaceIsLimited: true,

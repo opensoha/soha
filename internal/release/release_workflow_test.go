@@ -2,6 +2,7 @@ package release_test
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -211,7 +212,7 @@ func readRepoFile(t *testing.T, relative string) string {
 		t.Fatal("cannot resolve test file path")
 	}
 	root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(relative)))
+	content, err := fs.ReadFile(os.DirFS(root), relative)
 	if err != nil {
 		t.Fatalf("read %s: %v", relative, err)
 	}

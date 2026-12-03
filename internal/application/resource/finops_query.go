@@ -37,7 +37,7 @@ func (w *Workloads) queryFinOpsHistory(ctx context.Context, settings domainsetti
 		group.Go(func() error {
 			result := w.queryMonitoringRange(queryCtx, settings, query, window)
 			if result.warnings {
-				return fmt.Errorf("Prometheus returned partial query warnings")
+				return fmt.Errorf("prometheus returned partial query warnings")
 			}
 			if result.quality == "not_collected" {
 				return nil

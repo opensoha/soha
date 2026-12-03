@@ -1,2 +1,7 @@
 export { softwarePackageQueries } from './queries'
-export type { SoftwareStorage } from './types'
+export { downloadSoftwarePackage } from './api'
+export type {
+  SoftwarePackage,
+  SoftwarePackageListEnvelope,
+  SoftwareStorage,
+} from './types'

@@ -64,6 +64,7 @@ const ROUTE_PERMISSION_OWNERS: Record<string, string> = {
   'settings.ai.update': 'ai-workbench-model-settings',
   'settings.ai.view': 'ai-workbench-model-settings',
   'platform.configuration.secret-data.view': 'configuration-secrets',
+  'platform.network.certificates.retry': 'network-tls-certificates',
   'platform.access-control.access-reviews.execute': 'platform-access-control-serviceaccounts',
   'platform.helm.values.view': 'helm-releases',
   'platform.helm.releases.rollback': 'helm-releases',

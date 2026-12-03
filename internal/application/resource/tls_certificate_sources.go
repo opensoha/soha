@@ -50,6 +50,28 @@ func (n *Network) tlsAuthorized(ctx context.Context, principal di.Principal, clu
 
 func (n *Network) readTLSSources(ctx context.Context, p di.Principal, c dc.Connection, q TLSCertificateQuery) (map[tlsTarget][]TLSCertificateSource, bool, error) {
 	refs := map[tlsTarget][]TLSCertificateSource{}
+	request, allowed, partial := n.tlsSourceQueries(ctx, p, q)
+	if !allowed {
+		return nil, false, apperrors.ErrAccessDenied
+	}
+	if len(request.Queries) == 0 {
+		return refs, true, nil
+	}
+	if (c.Summary.ConnectionMode == dc.ConnectionModeAgent && n.topologyAgent == nil) || (c.Summary.ConnectionMode != dc.ConnectionModeAgent && n.topologyDirect == nil) {
+		return refs, true, nil
+	}
+	snapshot, err := n.readTopologySnapshot(ctx, c, request)
+	if errors.Is(err, cr.ErrNetworkTopologySnapshotUnsupported) && c.Summary.ConnectionMode == dc.ConnectionModeAgent {
+		return n.readLegacyTLSSources(ctx, p, c, request, refs, partial)
+	}
+	if err != nil {
+		return refs, true, nil
+	}
+	partial = n.collectTLSSnapshotSources(ctx, p, q, request, snapshot, refs) || partial
+	return refs, partial, nil
+}
+
+func (n *Network) tlsSourceQueries(ctx context.Context, p di.Principal, q TLSCertificateQuery) (cr.NetworkTopologySnapshotRequest, bool, bool) {
 	request := cr.NetworkTopologySnapshotRequest{}
 	allowed, partial := false, false
 	for _, pair := range []struct{ Kind, ID string }{{"Ingress", "kubernetes.ingresses"}, {"Gateway", "gateway.gateways"}} {
@@ -81,22 +103,11 @@ func (n *Network) readTLSSources(ctx context.Context, p di.Principal, c dc.Conne
 			request.Queries = append(request.Queries, cr.NetworkTopologySourceQuery{SourceID: pair.ID, Namespace: namespace})
 		}
 	}
-	if !allowed {
-		return nil, false, apperrors.ErrAccessDenied
-	}
-	if len(request.Queries) == 0 {
-		return refs, true, nil
-	}
-	if (c.Summary.ConnectionMode == dc.ConnectionModeAgent && n.topologyAgent == nil) || (c.Summary.ConnectionMode != dc.ConnectionModeAgent && n.topologyDirect == nil) {
-		return refs, true, nil
-	}
-	snapshot, err := n.readTopologySnapshot(ctx, c, request)
-	if errors.Is(err, cr.ErrNetworkTopologySnapshotUnsupported) && c.Summary.ConnectionMode == dc.ConnectionModeAgent {
-		return n.readLegacyTLSSources(ctx, p, c, request, refs, partial)
-	}
-	if err != nil {
-		return refs, true, nil
-	}
+	return request, allowed, partial
+}
+
+func (n *Network) collectTLSSnapshotSources(ctx context.Context, p di.Principal, q TLSCertificateQuery, request cr.NetworkTopologySnapshotRequest, snapshot cr.NetworkTopologySnapshot, refs map[tlsTarget][]TLSCertificateSource) bool {
+	partial := false
 	for _, source := range validateTopologySnapshot(snapshot, request, q.ClusterID).Sources {
 		if source.Coverage.State != "available" && source.Coverage.State != "not_installed" && source.Coverage.ReasonCode != "named_not_found" {
 			partial = true
@@ -118,7 +129,7 @@ func (n *Network) readTLSSources(ctx context.Context, p di.Principal, c dc.Conne
 			partial = collectTLSReferences(ref.Kind, ref.Namespace, ref.Name, spec, refs) || partial
 		}
 	}
-	return refs, partial, nil
+	return partial
 }
 
 // Older Agents can still return source declarations using the existing inventory
@@ -137,22 +148,8 @@ func (n *Network) readLegacyTLSSources(ctx context.Context, p di.Principal, c dc
 	budget := cr.NetworkTopologyMaxSourceItems
 	for _, query := range request.Queries {
 		definition, _ := cr.LookupNetworkTopologySource(query.SourceID)
-		var sources []tlsTarget
-		if query.Name != "" {
-			sources = []tlsTarget{{query.Namespace, query.Name}}
-		} else if definition.Kind == "Ingress" {
-			items, listErr := agent.ListIngresses(ctx, query.Namespace)
-			partial = partial || listErr != nil
-			for _, item := range items {
-				sources = append(sources, tlsTarget{item.Namespace, item.Name})
-			}
-		} else {
-			items, listErr := agent.ListGateways(ctx, query.Namespace)
-			partial = partial || listErr != nil
-			for _, item := range items {
-				sources = append(sources, tlsTarget{item.Namespace, item.Name})
-			}
-		}
+		sources, listPartial := legacyTLSSourceTargets(ctx, agent, query, definition)
+		partial = partial || listPartial
 		for _, source := range sources {
 			if query.Namespace != "" && source.Namespace != query.Namespace || !n.tlsAuthorized(ctx, p, c.Summary.ID, source.Namespace, definition.Kind, source.Name, da.ActionView) {
 				continue
@@ -171,6 +168,25 @@ func (n *Network) readLegacyTLSSources(ctx context.Context, p di.Principal, c dc
 		}
 	}
 	return refs, partial, nil
+}
+
+func legacyTLSSourceTargets(ctx context.Context, agent NetworkAgent, query cr.NetworkTopologySourceQuery, definition cr.NetworkTopologySourceDefinition) ([]tlsTarget, bool) {
+	if query.Name != "" {
+		return []tlsTarget{{query.Namespace, query.Name}}, false
+	}
+	var sources []tlsTarget
+	if definition.Kind == "Ingress" {
+		items, err := agent.ListIngresses(ctx, query.Namespace)
+		for _, item := range items {
+			sources = append(sources, tlsTarget{item.Namespace, item.Name})
+		}
+		return sources, err != nil
+	}
+	items, err := agent.ListGateways(ctx, query.Namespace)
+	for _, item := range items {
+		sources = append(sources, tlsTarget{item.Namespace, item.Name})
+	}
+	return sources, err != nil
 }
 
 func collectTLSReferences(kind, namespace, name string, spec tlsSourceSpec, refs map[tlsTarget][]TLSCertificateSource) bool {

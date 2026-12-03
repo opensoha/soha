@@ -24,11 +24,13 @@ type tlsDirectTest struct {
 	mutations int
 }
 
+const tlsCertificateFixtureKind = "kubernetes.io/tls"
+
 func (d *tlsDirectTest) GetSecretCertificate(_ context.Context, _, namespace, name string) (dr.SecretCertificateView, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.reads[namespace+"/"+name]++
-	return dr.SecretCertificateView{Name: name, Namespace: namespace, SecretType: "kubernetes.io/tls", Status: "available", Fingerprint: strings.Repeat("0", 64), NotAfter: time.Now().AddDate(0, 0, 9).Format(time.RFC3339)}, nil
+	return dr.SecretCertificateView{Name: name, Namespace: namespace, SecretType: tlsCertificateFixtureKind, Status: "available", Fingerprint: strings.Repeat("0", 64), NotAfter: time.Now().AddDate(0, 0, 9).Format(time.RFC3339)}, nil
 }
 
 func (d *tlsDirectTest) ListTLSCertificateManagers(context.Context, string, string) (cr.TLSCertificateManagerList, error) {
@@ -97,18 +99,12 @@ func TestTLSCertificatePermissionsAndDeduplicatedPagination(t *testing.T) {
 	direct := &tlsDirectTest{reads: map[string]int{}}
 	network := tlsTestNetwork(direct, false)
 	query := TLSCertificateQuery{ClusterID: "c", Namespace: "team", WindowDays: 30, Limit: 1}
-	page, err := network.ListTLSCertificates(t.Context(), di.Principal{}, query)
-	if err != nil || page.Total != 2 || page.TotalReferences != 3 || page.Failed != 1 || page.Expiring30 != 1 || page.Expiring7 != 0 || len(page.Items) != 1 || page.Items[0].SecretName != "blocked" || page.Items[0].SecretReadable || page.Items[0].Manager != nil || page.NextCursor == "" {
-		t.Fatalf("unexpected visible page: %+v %v", page, err)
-	}
+	page := assertTLSFirstPage(t, network, query)
 	if len(direct.reads) != 1 || direct.reads["team/shared"] != 1 {
 		t.Fatalf("projected sources expanded target reads: %+v", direct.reads)
 	}
 	query.Cursor = page.NextCursor
-	page, err = network.ListTLSCertificates(t.Context(), di.Principal{}, query)
-	if err != nil || len(page.Items) != 1 || page.Items[0].SecretName != "shared" || !page.Items[0].SecretReadable || page.Items[0].CanRetry || page.NextCursor != "" {
-		t.Fatalf("unexpected second page: %+v %v", page, err)
-	}
+	assertTLSSecondPage(t, network, query)
 	query.State = "failed"
 	if _, err := network.ListTLSCertificates(t.Context(), di.Principal{}, query); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("cursor reused for different scope: %v", err)
@@ -116,6 +112,23 @@ func TestTLSCertificatePermissionsAndDeduplicatedPagination(t *testing.T) {
 	query.Cursor, query.State, query.SourceKind, query.SourceName = "", "", "Ingress", "hidden"
 	if _, err := network.ListTLSCertificates(t.Context(), di.Principal{}, query); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("hidden source projected references: %v", err)
+	}
+}
+
+func assertTLSFirstPage(t *testing.T, network *Network, query TLSCertificateQuery) TLSCertificatePage {
+	t.Helper()
+	page, err := network.ListTLSCertificates(t.Context(), di.Principal{}, query)
+	if err != nil || page.Total != 2 || page.TotalReferences != 3 || page.Failed != 1 || page.Expiring30 != 1 || page.Expiring7 != 0 || len(page.Items) != 1 || page.Items[0].SecretName != "blocked" || page.Items[0].SecretReadable || page.Items[0].Manager != nil || page.NextCursor == "" {
+		t.Fatalf("unexpected visible page: %+v %v", page, err)
+	}
+	return page
+}
+
+func assertTLSSecondPage(t *testing.T, network *Network, query TLSCertificateQuery) {
+	t.Helper()
+	page, err := network.ListTLSCertificates(t.Context(), di.Principal{}, query)
+	if err != nil || len(page.Items) != 1 || page.Items[0].SecretName != "shared" || !page.Items[0].SecretReadable || page.Items[0].CanRetry || page.NextCursor != "" {
+		t.Fatalf("unexpected second page: %+v %v", page, err)
 	}
 }
 
@@ -170,6 +183,24 @@ func TestTLSCertificateOlderAgentKeepsAuthorizedSecretSummary(t *testing.T) {
 
 func TestTLSCertificateSecretSummarySurvivesDeniedNamedCertificateView(t *testing.T) {
 	direct := &tlsDirectTest{reads: map[string]int{}}
+	network, view := tlsDeniedNamedCertificateViewNetwork(direct)
+	page, err := network.ListTLSCertificates(t.Context(), di.Principal{}, TLSCertificateQuery{ClusterID: "c", Namespace: "team", WindowDays: 30, Limit: 25})
+	if err != nil {
+		t.Fatalf("unexpected page: %+v %v", page, err)
+	}
+	item := findTLSCertificateItem(t, page, "shared")
+	secretKey := resourcePermissionKey("configuration", "Secret", da.ActionView)
+	if view.Resource.Group != "extensions" || view.Resource.Kind != "Certificate" || view.Resource.Name != "managed" ||
+		view.PermissionKey != secretKey || view.Namespace.Namespace != "team" || !view.RequireNamespaceLabels || !view.FailClosedOnUnknownResourceLabels {
+		t.Fatalf("Certificate view did not use the named extensions policy with the Secret key: %+v", view)
+	}
+	if !item.SecretReadable || item.Certificate == nil || item.Certificate.Name != "shared" ||
+		item.Manager != nil || item.ManagerStatus != "unavailable" || item.CanRetry || direct.reads["team/shared"] != 1 {
+		t.Fatalf("denied Certificate view suppressed the authorized Secret summary: %+v reads=%v", *item, direct.reads)
+	}
+}
+
+func tlsDeniedNamedCertificateViewNetwork(direct *tlsDirectTest) (*Network, *da.Request) {
 	network := tlsTestNetwork(direct, true)
 	var view da.Request
 	network.authorizer = rbacGraphTestAuthorizer(func(req da.Request) da.Decision {
@@ -186,28 +217,18 @@ func TestTLSCertificateSecretSummarySurvivesDeniedNamedCertificateView(t *testin
 		}
 		return da.Decision{Allowed: allowed}
 	})
-	page, err := network.ListTLSCertificates(t.Context(), di.Principal{}, TLSCertificateQuery{ClusterID: "c", Namespace: "team", WindowDays: 30, Limit: 25})
-	if err != nil {
-		t.Fatalf("unexpected page: %+v %v", page, err)
-	}
-	var item *TLSCertificateItem
+	return network, &view
+}
+
+func findTLSCertificateItem(t *testing.T, page TLSCertificatePage, secretName string) *TLSCertificateItem {
+	t.Helper()
 	for i := range page.Items {
-		if page.Items[i].SecretName == "shared" {
-			item = &page.Items[i]
+		if page.Items[i].SecretName == secretName {
+			return &page.Items[i]
 		}
 	}
-	if item == nil {
-		t.Fatalf("authorized Secret summary missing from page: %+v", page)
-	}
-	secretKey := resourcePermissionKey("configuration", "Secret", da.ActionView)
-	if view.Resource.Group != "extensions" || view.Resource.Kind != "Certificate" || view.Resource.Name != "managed" ||
-		view.PermissionKey != secretKey || view.Namespace.Namespace != "team" || !view.RequireNamespaceLabels || !view.FailClosedOnUnknownResourceLabels {
-		t.Fatalf("Certificate view did not use the named extensions policy with the Secret key: %+v", view)
-	}
-	if !item.SecretReadable || item.Certificate == nil || item.Certificate.Name != "shared" ||
-		item.Manager != nil || item.ManagerStatus != "unavailable" || item.CanRetry || direct.reads["team/shared"] != 1 {
-		t.Fatalf("denied Certificate view suppressed the authorized Secret summary: %+v reads=%v", *item, direct.reads)
-	}
+	t.Fatalf("authorized Secret summary %q missing from page: %+v", secretName, page)
+	return nil
 }
 
 func TestTLSCertificateGatewayGrantMustMatchSourceAndTarget(t *testing.T) {

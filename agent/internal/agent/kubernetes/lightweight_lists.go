@@ -151,7 +151,7 @@ func (c *Client) listCoreTable(ctx context.Context, namespace, resource, selecto
 
 func listTable(ctx context.Context, client rest.Interface, namespace, resource, selector string) (metav1.Table, error) {
 	if client == nil || client == (*rest.RESTClient)(nil) {
-		return metav1.Table{}, fmt.Errorf("Kubernetes table client unavailable")
+		return metav1.Table{}, fmt.Errorf("kubernetes table client unavailable")
 	}
 	queryCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()

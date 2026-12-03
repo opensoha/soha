@@ -120,14 +120,16 @@ func (c *Client) cachedPodViews(ctx context.Context, namespace string) ([]domain
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(objects, func(left, right any) int {
-		l, r := left.(*agentPodProjection), right.(*agentPodProjection)
-		return compareResourceNames(l.Namespace, l.Name, r.Namespace, r.Name)
+	items, err := agentPodProjections(objects)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(items, func(left, right *agentPodProjection) int {
+		return compareResourceNames(left.Namespace, left.Name, right.Namespace, right.Name)
 	})
-	views := make([]domainresource.PodView, len(objects))
+	views := make([]domainresource.PodView, len(items))
 	now := time.Now()
-	for i, obj := range objects {
-		item := obj.(*agentPodProjection)
+	for i, item := range items {
 		view := item.view
 		view.AgeSeconds = int64(now.Sub(item.CreationTimestamp.Time).Seconds())
 		view.Labels = maps.Clone(view.Labels)
@@ -158,9 +160,12 @@ func (c *Client) cachedPodNodeAggregates(ctx context.Context) (map[string]nodeAg
 	if err != nil {
 		return nil, err
 	}
+	items, err := agentPodProjections(objects)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string]nodeAggregate)
-	for _, obj := range objects {
-		item := obj.(*agentPodProjection)
+	for _, item := range items {
 		nodeName := strings.TrimSpace(item.view.NodeName)
 		if nodeName == "" {
 			continue
@@ -177,6 +182,18 @@ func (c *Client) cachedPodNodeAggregates(ctx context.Context) (map[string]nodeAg
 		return nil, err
 	}
 	return out, nil
+}
+
+func agentPodProjections(objects []any) ([]*agentPodProjection, error) {
+	items := make([]*agentPodProjection, 0, len(objects))
+	for _, obj := range objects {
+		item, ok := obj.(*agentPodProjection)
+		if !ok {
+			return nil, fmt.Errorf("unexpected Pod informer object type %T", obj)
+		}
+		items = append(items, item)
+	}
+	return items, nil
 }
 
 func configurationCacheKind(kind string) bool { return kind == "ConfigMap" || kind == "Secret" }

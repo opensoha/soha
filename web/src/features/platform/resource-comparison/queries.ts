@@ -5,12 +5,13 @@ import { getConfigurationYAML } from '../configuration/shared/api'
 import { listConfigMaps } from '../configuration/configmaps/api'
 import { getWorkloadYAML, listWorkloads } from '../workloads/shared/api'
 import { comparisonKinds, type ComparisonKind } from './kinds'
+import { comparisonKeys } from './keys'
 import { ComparisonManifestError, normalizeManifest } from './normalize'
 
 export const comparisonQueries = {
   names: (kind: ComparisonKind, scope: ScopeKey, permissionEpoch: number, enabled: boolean) =>
     queryOptions({
-      queryKey: ['resource-comparison', 'names', kind, scope, permissionEpoch],
+      queryKey: comparisonKeys.names(kind, scope, permissionEpoch),
       queryFn: () =>
         kind === 'configmaps'
           ? listConfigMaps(scope)
@@ -27,7 +28,7 @@ export const comparisonQueries = {
     enabled: boolean,
   ) =>
     queryOptions<ReturnType<typeof normalizeManifest>>({
-      queryKey: ['resource-comparison', 'manifest', ...readId, kind, scope, name, enabled],
+      queryKey: comparisonKeys.manifest(kind, scope, name, readId, enabled),
       enabled: enabled && Boolean(scope.clusterId && scope.namespace && name),
       gcTime: 0,
       staleTime: 0,

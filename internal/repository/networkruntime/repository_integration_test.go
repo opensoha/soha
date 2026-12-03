@@ -1074,25 +1074,41 @@ func (s *runtimeRepositoryScenario) checkGatewaySubnetMappingAggregation(t *test
 			t.Fatalf("insert mapping lease for %s: %v", sessionID, err)
 		}
 	}
-	saveRevision := func(revision int, realCIDR string) {
-		configuration, err := json.Marshal(domainnetworkaccess.VPNProfileConfig{Name: "mapping", SubnetMappings: []domainnetworkaccess.VPNSubnetMapping{{RealCIDR: realCIDR, VirtualCIDR: "100.96.1.0/24"}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := s.store.Exec(s.ctx, `INSERT INTO public.network_vpn_document_revisions (document_id, revision, configuration, created_at, created_by)
-			VALUES ($1, $2, $3::jsonb, $4, $5) ON CONFLICT (document_id, revision) DO UPDATE SET configuration = EXCLUDED.configuration`,
-			profileID, revision, string(configuration), now, s.subjectID); err != nil {
-			t.Fatalf("save mapping profile revision %d: %v", revision, err)
-		}
-	}
-	saveRevision(2, "10.77.0.0/24")
-	saveRevision(3, "10.77.0.0/24")
-	saveRevision(4, "10.77.1.0/24")
+	s.saveGatewayMappingRevision(t, profileID, 2, "10.77.0.0/24", now)
+	s.saveGatewayMappingRevision(t, profileID, 3, "10.77.0.0/24", now)
+	s.saveGatewayMappingRevision(t, profileID, 4, "10.77.1.0/24", now)
 
 	configuration, err := s.repository.EnsureConfiguration(s.ctx, runtimeID, s.snapshot, now, now.Add(2*time.Minute))
 	if err != nil || configuration.Desired.WireGuard == nil {
 		t.Fatalf("mapping gateway configuration = %#v, %v", configuration, err)
 	}
+	assertGatewaySubnetMappingDesired(t, configuration, now, mappingSiteID, leaseA, leaseB)
+
+	if err := s.store.Exec(s.ctx, `UPDATE public.network_runtime_sessions SET vpn_profile_revision = 4 WHERE id = $1`, sessionB); err != nil {
+		t.Fatalf("switch mapping session revision: %v", err)
+	}
+	_, err = s.repository.EnsureConfiguration(s.ctx, runtimeID, s.snapshot, now.Add(time.Second), now.Add(2*time.Minute))
+	var business *apperrors.BusinessError
+	if !errors.As(err, &business) || business.Code() != "gateway_subnet_mapping_conflict" {
+		t.Fatalf("conflicting gateway mappings error = %v, want gateway_subnet_mapping_conflict", err)
+	}
+}
+
+func (s *runtimeRepositoryScenario) saveGatewayMappingRevision(t *testing.T, profileID string, revision int, realCIDR string, now time.Time) {
+	t.Helper()
+	configuration, err := json.Marshal(domainnetworkaccess.VPNProfileConfig{Name: "mapping", SubnetMappings: []domainnetworkaccess.VPNSubnetMapping{{RealCIDR: realCIDR, VirtualCIDR: "100.96.1.0/24"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.Exec(s.ctx, `INSERT INTO public.network_vpn_document_revisions (document_id, revision, configuration, created_at, created_by)
+		VALUES ($1, $2, $3::jsonb, $4, $5) ON CONFLICT (document_id, revision) DO UPDATE SET configuration = EXCLUDED.configuration`,
+		profileID, revision, string(configuration), now, s.subjectID); err != nil {
+		t.Fatalf("save mapping profile revision %d: %v", revision, err)
+	}
+}
+
+func assertGatewaySubnetMappingDesired(t *testing.T, configuration domainnetworkruntime.Configuration, now time.Time, mappingSiteID, leaseA, leaseB string) {
+	t.Helper()
 	wireGuard := configuration.Desired.WireGuard
 	expected := networkprotocol.WireGuardSubnetMapping{SiteID: mappingSiteID, RealCIDR: "10.77.0.0/24", VirtualCIDR: "100.96.1.0/24"}
 	if len(wireGuard.SubnetMappings) != 1 || wireGuard.SubnetMappings[0] != expected {
@@ -1124,14 +1140,6 @@ func (s *runtimeRepositoryScenario) checkGatewaySubnetMappingAggregation(t *test
 		t.Fatalf("BuildNftProgram(mapping gateway) = %q, %v", program, err)
 	}
 
-	if err := s.store.Exec(s.ctx, `UPDATE public.network_runtime_sessions SET vpn_profile_revision = 4 WHERE id = $1`, sessionB); err != nil {
-		t.Fatalf("switch mapping session revision: %v", err)
-	}
-	_, err = s.repository.EnsureConfiguration(s.ctx, runtimeID, s.snapshot, now.Add(time.Second), now.Add(2*time.Minute))
-	var business *apperrors.BusinessError
-	if !errors.As(err, &business) || business.Code() != "gateway_subnet_mapping_conflict" {
-		t.Fatalf("conflicting gateway mappings error = %v, want gateway_subnet_mapping_conflict", err)
-	}
 }
 
 func assertRevokedVPNSession(t *testing.T, store *dbstore.Store, ctx context.Context, sessionID string) {

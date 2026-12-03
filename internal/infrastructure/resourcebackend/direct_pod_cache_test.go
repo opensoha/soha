@@ -20,10 +20,43 @@ import (
 	k8sinfra "github.com/opensoha/soha/internal/infrastructure/kubernetes"
 )
 
+type directPodCacheFixture struct {
+	t                     *testing.T
+	cluster, namespace    string
+	pod                   *corev1.Pod
+	sibling, foreign      *corev1.Pod
+	node                  *corev1.Node
+	client                *fake.Clientset
+	service               *informerinfra.Service
+	direct                *Direct
+	manager               *k8sinfra.Manager
+	liveLists             atomic.Int32
+	liveGets              atomic.Int32
+	liveNodeLists         atomic.Int32
+	liveInventoryPodLists atomic.Int32
+}
+
 func TestDirectPodCacheAndNodeInventoryUseReadyProjections(t *testing.T) {
-	const cluster = "fixture"
-	pod := benchmarkCorePods(1)[0].(*corev1.Pod)
-	pod.Name, pod.Namespace = "api", "team-a"
+	fixture := newDirectPodCacheFixture(t)
+	assertDirectPodCacheColdReads(t, fixture)
+	registerDirectPodCache(t, fixture)
+	assertDirectPodCacheWarmReads(t, fixture)
+	assertDirectPodCacheReferenceProjection(t, fixture)
+	assertDirectNodeInventoryUsesReadyProjections(t, fixture)
+	assertDirectLiveDetailAndRollback(t, fixture)
+}
+
+func newDirectPodCacheFixture(t *testing.T) *directPodCacheFixture {
+	t.Helper()
+	fixture := &directPodCacheFixture{t: t, cluster: "fixture", namespace: "team-a"}
+	objects := benchmarkCorePods(1)
+	pod, ok := objects[0].(*corev1.Pod)
+	if !ok {
+		t.Fatalf("benchmark Pod has type %T", objects[0])
+	}
+	fixture.pod = pod
+	pod.Name = "api"
+	pod.Namespace = fixture.namespace
 	pod.Labels["stage"] = "test"
 	pod.Annotations["detail"] = "retained by live reads"
 	pod.Spec.Containers[0].Env = append(pod.Spec.Containers[0].Env, corev1.EnvVar{
@@ -36,75 +69,87 @@ func TestDirectPodCacheAndNodeInventoryUseReadyProjections(t *testing.T) {
 		PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "claim"},
 	}}}
 	pod.Status.ContainerStatuses[0].LastTerminationState.Terminated = &corev1.ContainerStateTerminated{ExitCode: 5, Reason: "Error"}
-	sibling := pod.DeepCopy()
-	sibling.Name = "api-other-stage"
-	sibling.Labels["stage"] = "dev"
-	foreign := pod.DeepCopy()
-	foreign.Namespace = "team-b"
-	foreign.Status.Phase = corev1.PodSucceeded
-	node := &corev1.Node{
+	fixture.sibling = pod.DeepCopy()
+	fixture.sibling.Name = "api-other-stage"
+	fixture.sibling.Labels["stage"] = "dev"
+	fixture.foreign = pod.DeepCopy()
+	fixture.foreign.Namespace = "team-b"
+	fixture.foreign.Status.Phase = corev1.PodSucceeded
+	fixture.node = &corev1.Node{
 		ObjectMeta: metav1.ObjectMeta{Name: pod.Spec.NodeName, Labels: map[string]string{"region": "test"}},
 		Spec:       corev1.NodeSpec{Taints: []corev1.Taint{{Key: "partition", Value: "test"}}},
 	}
-	client := fake.NewSimpleClientset(pod, sibling, foreign, node)
-	service := informerinfra.New(podFixtureBundle{bundle: &k8sinfra.Bundle{Typed: client}})
-	t.Cleanup(service.Stop)
+	fixture.client = fake.NewSimpleClientset(fixture.pod, fixture.sibling, fixture.foreign, fixture.node)
+	fixture.service = informerinfra.New(podFixtureBundle{bundle: &k8sinfra.Bundle{Typed: fixture.client}})
+	t.Cleanup(fixture.service.Stop)
 
-	var liveLists, liveGets, liveNodeLists, liveInventoryPodLists atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		result := any(corev1.PodList{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "PodList"}, Items: []corev1.Pod{*pod}})
-		switch req.URL.Path {
-		case "/api/v1/nodes":
-			liveNodeLists.Add(1)
-			result = &corev1.NodeList{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "NodeList"}, Items: []corev1.Node{*node}}
-		case "/api/v1/pods":
-			liveInventoryPodLists.Add(1)
-		case "/api/v1/namespaces/team-a/pods":
-			liveLists.Add(1)
-		case "/api/v1/namespaces/team-a/pods/api":
-			liveGets.Add(1)
-			detail := pod.DeepCopy()
-			detail.TypeMeta = metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"}
-			result = detail
-		default:
-			http.NotFound(w, req)
-			return
-		}
-		if err := json.NewEncoder(w).Encode(result); err != nil {
-			t.Error(err)
-		}
-	}))
+	server := httptest.NewServer(http.HandlerFunc(fixture.serve))
 	t.Cleanup(server.Close)
 	kubeconfig := fmt.Sprintf("apiVersion: v1\nkind: Config\ncurrent-context: test\nclusters:\n- name: test\n  cluster:\n    server: %s\ncontexts:\n- name: test\n  context:\n    cluster: test\n    user: test\nusers:\n- name: test\n  user: {}\n", server.URL)
-	manager := k8sinfra.NewManager([]cfgpkg.ClusterConfig{{ID: cluster, KubeconfigData: kubeconfig}})
-	direct := NewDirect(NewClusters(manager), NewCache(service, false))
+	fixture.manager = k8sinfra.NewManager([]cfgpkg.ClusterConfig{{ID: fixture.cluster, KubeconfigData: kubeconfig}})
+	fixture.direct = NewDirect(NewClusters(fixture.manager), NewCache(fixture.service, false))
+	return fixture
+}
 
-	cold, source, err := direct.ListPods(t.Context(), cluster, pod.Namespace)
-	if err != nil || source != "live" || len(cold) != 1 || liveLists.Load() != 1 {
-		t.Fatalf("unavailable cache returned %d Pods via %q: %v; live LISTs = %d", len(cold), source, err, liveLists.Load())
+func (f *directPodCacheFixture) serve(w http.ResponseWriter, req *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	result := any(corev1.PodList{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "PodList"}, Items: []corev1.Pod{*f.pod}})
+	switch req.URL.Path {
+	case "/api/v1/nodes":
+		f.liveNodeLists.Add(1)
+		result = &corev1.NodeList{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "NodeList"}, Items: []corev1.Node{*f.node}}
+	case "/api/v1/pods":
+		f.liveInventoryPodLists.Add(1)
+	case "/api/v1/namespaces/team-a/pods":
+		f.liveLists.Add(1)
+	case "/api/v1/namespaces/team-a/pods/api":
+		f.liveGets.Add(1)
+		detail := f.pod.DeepCopy()
+		detail.TypeMeta = metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"}
+		result = detail
+	default:
+		http.NotFound(w, req)
+		return
 	}
-	coldNodes, source, err := direct.ListNodes(t.Context(), cluster)
+	if err := json.NewEncoder(w).Encode(result); err != nil {
+		f.t.Error(err)
+	}
+}
+
+func assertDirectPodCacheColdReads(t *testing.T, fixture *directPodCacheFixture) {
+	t.Helper()
+	cold, source, err := fixture.direct.ListPods(t.Context(), fixture.cluster, fixture.namespace)
+	if err != nil || source != "live" || len(cold) != 1 || fixture.liveLists.Load() != 1 {
+		t.Fatalf("unavailable cache returned %d Pods via %q: %v; live LISTs = %d", len(cold), source, err, fixture.liveLists.Load())
+	}
+	coldNodes, source, err := fixture.direct.ListNodes(t.Context(), fixture.cluster)
 	if err != nil || source != "live" || len(coldNodes) != 1 || coldNodes[0].PodCount != 1 ||
-		liveNodeLists.Load() != 1 || liveInventoryPodLists.Load() != 1 {
-		t.Fatalf("cold inventory via %s: %v, %v; live LISTs nodes=%d pods=%d", source, coldNodes, err, liveNodeLists.Load(), liveInventoryPodLists.Load())
+		fixture.liveNodeLists.Load() != 1 || fixture.liveInventoryPodLists.Load() != 1 {
+		t.Fatalf("cold inventory via %s: %v, %v; live LISTs nodes=%d pods=%d", source, coldNodes, err, fixture.liveNodeLists.Load(), fixture.liveInventoryPodLists.Load())
 	}
-	if err := service.RegisterCluster(t.Context(), cluster); err != nil {
+}
+
+func registerDirectPodCache(t *testing.T, fixture *directPodCacheFixture) {
+	t.Helper()
+	if err := fixture.service.RegisterCluster(t.Context(), fixture.cluster); err != nil {
 		t.Fatal(err)
 	}
-	waitForLiveCondition(t, func() bool { return service.Ready(cluster) })
-	client.ClearActions()
+	waitForLiveCondition(t, func() bool { return fixture.service.Ready(fixture.cluster) })
+	fixture.client.ClearActions()
+}
 
-	all, source, err := direct.ListPods(t.Context(), cluster, "")
+func assertDirectPodCacheWarmReads(t *testing.T, fixture *directPodCacheFixture) {
+	t.Helper()
+	all, source, err := fixture.direct.ListPods(t.Context(), fixture.cluster, "")
 	if err != nil || source != "cache" || len(all) != 3 {
 		t.Fatalf("all namespace list = %d pods via %s: %v", len(all), source, err)
 	}
 	selector := map[string]string{"app": "api", "stage": "test"}
-	matched, err := direct.ListPodsBySelector(t.Context(), cluster, pod.Namespace, selector)
+	matched, err := fixture.direct.ListPodsBySelector(t.Context(), fixture.cluster, fixture.namespace, selector)
 	if err != nil || len(matched) != 1 {
 		t.Fatalf("selector = %d pods: %v", len(matched), err)
 	}
-	want := mapPodView(*pod)
+	want := mapPodView(*fixture.pod)
 	want.AgeSeconds = matched[0].AgeSeconds
 	if !reflect.DeepEqual(matched[0], want) {
 		t.Fatalf("cache projection = %#v; want %#v", matched[0], want)
@@ -112,7 +157,7 @@ func TestDirectPodCacheAndNodeInventoryUseReadyProjections(t *testing.T) {
 	matched[0].Labels["app"] = "changed"
 	matched[0].PersistentVolumeClaims[0] = "changed"
 	*matched[0].ContainerStatuses[0].LastTerminationExitCode = 300
-	again, err := direct.ListPodsBySelector(t.Context(), cluster, pod.Namespace, selector)
+	again, err := fixture.direct.ListPodsBySelector(t.Context(), fixture.cluster, fixture.namespace, selector)
 	if err != nil || len(again) != 1 {
 		t.Fatalf("subsequent selector = %d pods: %v", len(again), err)
 	}
@@ -120,7 +165,11 @@ func TestDirectPodCacheAndNodeInventoryUseReadyProjections(t *testing.T) {
 	if !reflect.DeepEqual(again[0], want) {
 		t.Fatalf("response mutation escaped into cache: %#v", again[0])
 	}
-	referencePods, err := service.ListPods(cluster, pod.Namespace)
+}
+
+func assertDirectPodCacheReferenceProjection(t *testing.T, fixture *directPodCacheFixture) {
+	t.Helper()
+	referencePods, err := fixture.service.ListPods(fixture.cluster, fixture.namespace)
 	if err != nil || len(referencePods) != 2 {
 		t.Fatalf("reference pods = %d: %v", len(referencePods), err)
 	}
@@ -135,7 +184,7 @@ func TestDirectPodCacheAndNodeInventoryUseReadyProjections(t *testing.T) {
 	}
 	fields.Labels["app"] = "mutated-snapshot"
 	fields.Spec.Containers[0].Env[0].ValueFrom.ConfigMapKeyRef.Name = "mutated-snapshot"
-	referencePods, err = service.ListPods(cluster, pod.Namespace)
+	referencePods, err = fixture.service.ListPods(fixture.cluster, fixture.namespace)
 	if err != nil || len(referencePods) != 2 {
 		t.Fatalf("Pod snapshots after mutation = %v, %v", referencePods, err)
 	}
@@ -144,13 +193,17 @@ func TestDirectPodCacheAndNodeInventoryUseReadyProjections(t *testing.T) {
 			t.Fatalf("mutating owned Pod snapshot changed cache: %#v", item)
 		}
 	}
-	nodes, err := service.ListNodes(cluster)
+}
+
+func assertDirectNodeInventoryUsesReadyProjections(t *testing.T, fixture *directPodCacheFixture) {
+	t.Helper()
+	nodes, err := fixture.service.ListNodes(fixture.cluster)
 	if err != nil || len(nodes) != 1 {
 		t.Fatalf("node snapshots = %v, %v", nodes, err)
 	}
 	nodes[0].Labels["region"] = "mutated-snapshot"
 	nodes[0].Spec.Taints[0].Value = "mutated-snapshot"
-	warmNodes, source, err := direct.ListNodes(t.Context(), cluster)
+	warmNodes, source, err := fixture.direct.ListNodes(t.Context(), fixture.cluster)
 	if err != nil || source != "cache" || len(warmNodes) != 1 {
 		t.Fatalf("warm inventory via %s: %v, %v", source, warmNodes, err)
 	}
@@ -159,27 +212,30 @@ func TestDirectPodCacheAndNodeInventoryUseReadyProjections(t *testing.T) {
 		len(warmNode.Taints) != 1 || warmNode.Taints[0].Value != "test" {
 		t.Fatalf("cached node inventory = %#v", warmNode)
 	}
-	if liveNodeLists.Load() != 1 || liveInventoryPodLists.Load() != 1 {
-		t.Fatalf("warm inventory caused a LIST: nodes=%d pods=%d", liveNodeLists.Load(), liveInventoryPodLists.Load())
+	if fixture.liveNodeLists.Load() != 1 || fixture.liveInventoryPodLists.Load() != 1 {
+		t.Fatalf("warm inventory caused a LIST: nodes=%d pods=%d", fixture.liveNodeLists.Load(), fixture.liveInventoryPodLists.Load())
 	}
-	for _, action := range client.Actions() {
+	for _, action := range fixture.client.Actions() {
 		if action.Matches("list", "pods") || action.Matches("list", "nodes") {
 			t.Fatalf("hot request triggered cache client LIST for %s", action.GetResource().Resource)
 		}
 	}
-	if liveLists.Load() != 1 {
-		t.Fatalf("hot request triggered live LIST: %d", liveLists.Load())
+	if fixture.liveLists.Load() != 1 {
+		t.Fatalf("hot request triggered live LIST: %d", fixture.liveLists.Load())
 	}
+}
 
-	live, err := direct.getPod(t.Context(), cluster, pod.Namespace, pod.Name)
-	if err != nil || liveGets.Load() != 1 || live.Annotations["detail"] != pod.Annotations["detail"] {
+func assertDirectLiveDetailAndRollback(t *testing.T, fixture *directPodCacheFixture) {
+	t.Helper()
+	live, err := fixture.direct.getPod(t.Context(), fixture.cluster, fixture.namespace, fixture.pod.Name)
+	if err != nil || fixture.liveGets.Load() != 1 || live.Annotations["detail"] != fixture.pod.Annotations["detail"] {
 		t.Fatalf("Pod detail did not come from the complete live API object: %#v, %v", live, err)
 	}
-	rollback := NewDirect(NewClusters(manager), NewCache(service, true))
-	if _, source, err := rollback.ListPods(t.Context(), cluster, pod.Namespace); err != nil || source != "live" || liveLists.Load() != 2 {
-		t.Fatalf("rollback LIST via %q: %v; live LISTs = %d", source, err, liveLists.Load())
+	rollback := NewDirect(NewClusters(fixture.manager), NewCache(fixture.service, true))
+	if _, source, err := rollback.ListPods(t.Context(), fixture.cluster, fixture.namespace); err != nil || source != "live" || fixture.liveLists.Load() != 2 {
+		t.Fatalf("rollback LIST via %q: %v; live LISTs = %d", source, err, fixture.liveLists.Load())
 	}
-	events, unsubscribe, err := rollback.SubscribeResourceEvents(cluster, pod.Namespace, []string{"Pod"})
+	events, unsubscribe, err := rollback.SubscribeResourceEvents(fixture.cluster, fixture.namespace, []string{"Pod"})
 	if err != nil {
 		t.Fatal(err)
 	}

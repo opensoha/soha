@@ -9,7 +9,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -33,8 +32,38 @@ import (
 )
 
 func TestManagedEndpointCredentialsWithPostgres(t *testing.T) {
+	scenario := newManagedEndpointCredentialScenario(t)
+	scenario.authorizationAndExchange(t)
+	scenario.renewalLifetime(t)
+	scenario.confirmationAndRevocation(t)
+}
+
+type managedEndpointCredentialScenario struct {
+	ctx        context.Context
+	store      *dbstore.Store
+	runtimes   *runtimeRepository.Repository
+	svc        *app.EndpointOnboardingService
+	user       identity.Principal
+	session    identity.AccessContext
+	input      domain.EndpointOnboardingInput
+	firstPair  app.EndpointCSRPair
+	request    domain.EndpointOnboardingRequest
+	control    networkidentity.Identity
+	ingest     networkidentity.Identity
+	credential runtime.Credential
+	enrollment runtime.EnrollmentConsumption
+	snapshot   runtime.PolicySnapshot
+	now        time.Time
+	signer     app.EndpointCertificateSigner
+	renewKey   string
+	nextPair   app.EndpointCSRPair
+	next       app.EndpointCertificateBundle
+}
+
+func newManagedEndpointCredentialScenario(t *testing.T) *managedEndpointCredentialScenario {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	store := endpointOnboardingDatabase(ctx, t)
 	repo := repository.New(store.DB())
 	runtimes := runtimeRepository.New(store.DB(), app.VPNGovernancePolicy{})
@@ -49,99 +78,118 @@ func TestManagedEndpointCredentialsWithPostgres(t *testing.T) {
 	svc, _ := credentialOnboardingService(ctx, t, store, repo, issue, 1)
 	user := identity.Principal{UserID: seedOnboardingAccount(ctx, t, store)}
 	session := seedOnboardingSession(ctx, t, store, user.UserID)
-	differentSession := seedOnboardingSession(ctx, t, store, user.UserID)
 	input := seedOnboardingDevice(ctx, t, store, user.UserID)
 	firstPair := onboardingTestCSRPair(t)
 	input.ControlKeyFingerprint, input.IngestKeyFingerprint = firstPair.ControlFingerprint, firstPair.IngestFingerprint
 	request := requestOnboarding(ctx, t, svc, user, session, input, domain.OnboardingApproved)
-	_, err := svc.AuthorizeCertificate(ctx, user, differentSession, input.ServerOrigin, request.ID)
+	return &managedEndpointCredentialScenario{
+		ctx: ctx, store: store, runtimes: runtimes, svc: svc, user: user, session: session, input: input,
+		firstPair: firstPair, request: request, now: now, signer: signer,
+	}
+}
+
+func (s *managedEndpointCredentialScenario) authorizationAndExchange(t *testing.T) {
+	t.Helper()
+	differentSession := seedOnboardingSession(s.ctx, t, s.store, s.user.UserID)
+	_, err := s.svc.AuthorizeCertificate(s.ctx, s.user, differentSession, s.input.ServerOrigin, s.request.ID)
 	require.ErrorIs(t, err, apperrors.ErrUnauthorized)
-	token, err := svc.AuthorizeCertificate(ctx, user, session, input.ServerOrigin, request.ID)
+	token, err := s.svc.AuthorizeCertificate(s.ctx, s.user, s.session, s.input.ServerOrigin, s.request.ID)
 	require.NoError(t, err)
-	_, err = svc.ExchangeCertificate(ctx, request.ID, input.ServerOrigin, token.Authorization, input.Challenge, firstPair.IngestCSR, firstPair.ControlCSR)
+	_, err = s.svc.ExchangeCertificate(s.ctx, s.request.ID, s.input.ServerOrigin, token.Authorization, s.input.Challenge, s.firstPair.IngestCSR, s.firstPair.ControlCSR)
 	require.ErrorIs(t, err, apperrors.ErrUnauthorized)
-	pair, err := svc.ExchangeCertificate(ctx, request.ID, input.ServerOrigin, token.Authorization, input.Challenge, firstPair.ControlCSR, firstPair.IngestCSR)
+	pair, err := s.svc.ExchangeCertificate(s.ctx, s.request.ID, s.input.ServerOrigin, token.Authorization, s.input.Challenge, s.firstPair.ControlCSR, s.firstPair.IngestCSR)
 	require.NoError(t, err)
-	replayed, err := svc.ExchangeCertificate(ctx, request.ID, input.ServerOrigin, token.Authorization, input.Challenge, firstPair.ControlCSR, firstPair.IngestCSR)
+	replayed, err := s.svc.ExchangeCertificate(s.ctx, s.request.ID, s.input.ServerOrigin, token.Authorization, s.input.Challenge, s.firstPair.ControlCSR, s.firstPair.IngestCSR)
 	require.NoError(t, err)
 	require.Equal(t, pair, replayed)
 
-	control := onboardingCertIdentity(t, pair.Control.CertificatePEM, networkidentity.ScopeNetworkControl)
-	ingest := onboardingCertIdentity(t, pair.Ingest.CertificatePEM, networkidentity.ScopeIngest)
-	checkIngest := func(current networkidentity.Identity, want bool) {
-		t.Helper()
-		var accepted bool
-		require.NoError(t, store.DB().Raw(`SELECT public.soha_endpoint_ingest_check(?, ?)`, current.ID, current.CertificateFingerprint).Row().Scan(&accepted))
-		require.Equal(t, want, accepted)
-	}
-	checkIngest(ingest, false)
-	enrollment := managedEnrollmentProof(pair, input.DeviceID, control, now)
+	s.control = onboardingCertIdentity(t, pair.Control.CertificatePEM, networkidentity.ScopeNetworkControl)
+	s.ingest = onboardingCertIdentity(t, pair.Ingest.CertificatePEM, networkidentity.ScopeIngest)
+	s.checkIngest(t, s.ingest, false)
+	enrollment := managedEnrollmentProof(pair, s.input.DeviceID, s.control, s.now)
 	enrollment.ManagedEndpoint = false
-	snapshot := runtime.PolicySnapshot{PolicyVersion: 1, ContentHash: fmt.Sprintf("sha256:%x", sha256.Sum256(nil))}
-	_, _, err = runtimes.ConsumeEnrollment(ctx, enrollment, snapshot, now.Add(time.Minute))
+	s.snapshot = runtime.PolicySnapshot{PolicyVersion: 1, ContentHash: fmt.Sprintf("sha256:%x", sha256.Sum256(nil))}
+	_, _, err = s.runtimes.ConsumeEnrollment(s.ctx, enrollment, s.snapshot, s.now.Add(time.Minute))
 	require.ErrorIs(t, err, apperrors.ErrUnauthorized)
 	enrollment.ManagedEndpoint = true
-	credential, _, err := runtimes.ConsumeEnrollment(ctx, enrollment, snapshot, now.Add(time.Minute))
+	credential, _, err := s.runtimes.ConsumeEnrollment(s.ctx, enrollment, s.snapshot, s.now.Add(time.Minute))
 	require.NoError(t, err)
-	resumed, _, err := runtimes.ConsumeEnrollment(ctx, enrollment, snapshot, now.Add(time.Minute))
+	s.credential = credential
+	s.enrollment = enrollment
+	resumed, _, err := s.runtimes.ConsumeEnrollment(s.ctx, enrollment, s.snapshot, s.now.Add(time.Minute))
 	require.NoError(t, err)
 	require.Equal(t, credential.ID, resumed.ID)
-	checkIngest(ingest, true)
-	current, err := svc.OwnRequest(ctx, user, session, request.ID)
+	s.checkIngest(t, s.ingest, true)
+	current, err := s.svc.OwnRequest(s.ctx, s.user, s.session, s.request.ID)
 	require.NoError(t, err)
 	require.Equal(t, domain.OnboardingEnrolled, current.Status)
+}
 
-	nextPair := onboardingTestCSRPair(t)
-	renewKey := uuid.NewString()
-	for _, expiry := range []time.Time{credential.ExpiresAt, credential.ExpiresAt.Add(-time.Second)} {
-		limited := onboardingTestSigner(t, now, expiry)
-		_, err := runtimes.RenewManagedEndpoint(ctx, request.RuntimeID, control.CertificateFingerprint, renewKey, nextPair, now, limited.Sign)
+func (s *managedEndpointCredentialScenario) renewalLifetime(t *testing.T) {
+	t.Helper()
+	s.nextPair = onboardingTestCSRPair(t)
+	s.renewKey = uuid.NewString()
+	for _, expiry := range []time.Time{s.credential.ExpiresAt, s.credential.ExpiresAt.Add(-time.Second)} {
+		limited := onboardingTestSigner(t, s.now, expiry)
+		_, err := s.runtimes.RenewManagedEndpoint(s.ctx, s.request.RuntimeID, s.control.CertificateFingerprint, s.renewKey, s.nextPair, s.now, limited.Sign)
 		require.ErrorIs(t, err, apperrors.ErrServiceUnavailable)
 		var business *apperrors.BusinessError
-		require.True(t, errors.As(err, &business))
+		require.ErrorAs(t, err, &business)
 		require.Equal(t, "endpoint_credential_renewal_lifetime_not_extended", business.Code())
 		var generations int
-		require.NoError(t, store.DB().Raw(`SELECT count(*) FROM network_endpoint_credential_generations WHERE runtime_id = ?`, request.RuntimeID).Row().Scan(&generations))
+		require.NoError(t, s.store.DB().Raw(`SELECT count(*) FROM network_endpoint_credential_generations WHERE runtime_id = ?`, s.request.RuntimeID).Row().Scan(&generations))
 		require.Equal(t, 1, generations)
-		active, err := runtimes.ActiveCredential(ctx, control.CertificateFingerprint, now)
+		active, err := s.runtimes.ActiveCredential(s.ctx, s.control.CertificateFingerprint, s.now)
 		require.NoError(t, err)
-		require.True(t, active.ExpiresAt.Equal(credential.ExpiresAt))
+		require.True(t, active.ExpiresAt.Equal(s.credential.ExpiresAt))
 	}
-	next, err := runtimes.RenewManagedEndpoint(ctx, request.RuntimeID, control.CertificateFingerprint, renewKey, nextPair, now, signer.Sign)
+	next, err := s.runtimes.RenewManagedEndpoint(s.ctx, s.request.RuntimeID, s.control.CertificateFingerprint, s.renewKey, s.nextPair, s.now, s.signer.Sign)
 	require.NoError(t, err)
-	resumed, _, err = runtimes.ConsumeEnrollment(ctx, enrollment, snapshot, now.Add(time.Minute))
+	s.next = next
+	resumed, _, err := s.runtimes.ConsumeEnrollment(s.ctx, s.enrollment, s.snapshot, s.now.Add(time.Minute))
 	require.NoError(t, err)
-	require.Equal(t, credential.ID, resumed.ID)
-	require.True(t, credential.ExpiresAt.Equal(resumed.ExpiresAt))
-	renewReplay, err := runtimes.RenewManagedEndpoint(ctx, request.RuntimeID, control.CertificateFingerprint, renewKey, nextPair, now, signer.Sign)
+	require.Equal(t, s.credential.ID, resumed.ID)
+	require.True(t, s.credential.ExpiresAt.Equal(resumed.ExpiresAt))
+	renewReplay, err := s.runtimes.RenewManagedEndpoint(s.ctx, s.request.RuntimeID, s.control.CertificateFingerprint, s.renewKey, s.nextPair, s.now, s.signer.Sign)
 	require.NoError(t, err)
 	require.Equal(t, next, renewReplay)
-	newControl := onboardingCertIdentity(t, next.Control.CertificatePEM, networkidentity.ScopeNetworkControl)
-	newIngest := onboardingCertIdentity(t, next.Ingest.CertificatePEM, networkidentity.ScopeIngest)
-	require.ErrorIs(t, runtimes.ConfirmManagedEndpoint(ctx, request.RuntimeID, control.CertificateFingerprint), apperrors.ErrUnauthorized)
-	require.NoError(t, runtimes.ConfirmManagedEndpoint(ctx, request.RuntimeID, newControl.CertificateFingerprint))
-	checkIngest(ingest, true)
-	var confirmed bool
-	require.NoError(t, store.DB().Raw(`SELECT public.soha_endpoint_ingest_confirm(?, ?)`, request.RuntimeID, newIngest.CertificateFingerprint).Row().Scan(&confirmed))
-	require.True(t, confirmed)
-	checkIngest(ingest, false)
-	checkIngest(newIngest, true)
-	_, err = runtimes.ActiveCredential(ctx, control.CertificateFingerprint, now)
-	require.ErrorIs(t, err, apperrors.ErrUnauthorized)
-	_, _, err = runtimes.ConsumeEnrollment(ctx, enrollment, snapshot, now.Add(time.Minute))
-	require.ErrorIs(t, err, apperrors.ErrUnauthorized)
-	rotated, err := runtimes.ActiveCredential(ctx, newControl.CertificateFingerprint, now)
-	require.NoError(t, err)
-	require.Equal(t, credential.ID, rotated.ID)
+}
 
-	_, err = svc.Change(ctx, user, session, request.ID, "remove")
-	require.NoError(t, err)
-	checkIngest(newIngest, false)
-	_, err = runtimes.ActiveCredential(ctx, newControl.CertificateFingerprint, now)
+func (s *managedEndpointCredentialScenario) confirmationAndRevocation(t *testing.T) {
+	t.Helper()
+	newControl := onboardingCertIdentity(t, s.next.Control.CertificatePEM, networkidentity.ScopeNetworkControl)
+	newIngest := onboardingCertIdentity(t, s.next.Ingest.CertificatePEM, networkidentity.ScopeIngest)
+	require.ErrorIs(t, s.runtimes.ConfirmManagedEndpoint(s.ctx, s.request.RuntimeID, s.control.CertificateFingerprint), apperrors.ErrUnauthorized)
+	require.NoError(t, s.runtimes.ConfirmManagedEndpoint(s.ctx, s.request.RuntimeID, newControl.CertificateFingerprint))
+	s.checkIngest(t, s.ingest, true)
+	var confirmed bool
+	require.NoError(t, s.store.DB().Raw(`SELECT public.soha_endpoint_ingest_confirm(?, ?)`, s.request.RuntimeID, newIngest.CertificateFingerprint).Row().Scan(&confirmed))
+	require.True(t, confirmed)
+	s.checkIngest(t, s.ingest, false)
+	s.checkIngest(t, newIngest, true)
+	_, err := s.runtimes.ActiveCredential(s.ctx, s.control.CertificateFingerprint, s.now)
 	require.ErrorIs(t, err, apperrors.ErrUnauthorized)
-	input.IdempotencyKey = uuid.NewString()
-	newRequest := requestOnboarding(ctx, t, svc, user, session, input, domain.OnboardingApproved)
-	require.NotEqual(t, request.RuntimeID, newRequest.RuntimeID)
+	_, _, err = s.runtimes.ConsumeEnrollment(s.ctx, s.enrollment, s.snapshot, s.now.Add(time.Minute))
+	require.ErrorIs(t, err, apperrors.ErrUnauthorized)
+	rotated, err := s.runtimes.ActiveCredential(s.ctx, newControl.CertificateFingerprint, s.now)
+	require.NoError(t, err)
+	require.Equal(t, s.credential.ID, rotated.ID)
+
+	_, err = s.svc.Change(s.ctx, s.user, s.session, s.request.ID, "remove")
+	require.NoError(t, err)
+	s.checkIngest(t, newIngest, false)
+	_, err = s.runtimes.ActiveCredential(s.ctx, newControl.CertificateFingerprint, s.now)
+	require.ErrorIs(t, err, apperrors.ErrUnauthorized)
+	s.input.IdempotencyKey = uuid.NewString()
+	newRequest := requestOnboarding(s.ctx, t, s.svc, s.user, s.session, s.input, domain.OnboardingApproved)
+	require.NotEqual(t, s.request.RuntimeID, newRequest.RuntimeID)
+}
+
+func (s *managedEndpointCredentialScenario) checkIngest(t *testing.T, current networkidentity.Identity, want bool) {
+	t.Helper()
+	var accepted bool
+	require.NoError(t, s.store.DB().Raw(`SELECT public.soha_endpoint_ingest_check(?, ?)`, current.ID, current.CertificateFingerprint).Row().Scan(&accepted))
+	require.Equal(t, want, accepted)
 }
 
 func TestManagedEndpointEnrollmentReadbackWithPostgres(t *testing.T) {
@@ -232,16 +280,7 @@ func TestManagedEndpointEnrollmentReadbackWithPostgres(t *testing.T) {
 		}
 	})
 
-	var credentials, pendingCredentials int
-	var consumedAt time.Time
-	require.NoError(t, store.DB().Raw(`SELECT consumed_at,
-		(SELECT count(*) FROM network_runtime_credentials WHERE runtime_id = ?),
-		(SELECT count(*) FROM network_runtime_credentials WHERE runtime_id = ?)
-		FROM network_runtime_enrollments WHERE id = ? AND status = 'consumed'`,
-		committed.RuntimeID, pending.RuntimeID, committed.EnrollmentID).Row().Scan(&consumedAt, &credentials, &pendingCredentials))
-	require.True(t, committed.ConsumedAt.Equal(consumedAt))
-	require.Equal(t, 1, credentials)
-	require.Zero(t, pendingCredentials)
+	assertEnrollmentReadbackState(t, store, committed, pending)
 
 	t.Run("expired_or_revoked_generation", func(t *testing.T) {
 		proof := committed
@@ -254,6 +293,20 @@ func TestManagedEndpointEnrollmentReadbackWithPostgres(t *testing.T) {
 		_, _, err = enroll(proof)
 		require.ErrorIs(t, err, apperrors.ErrUnauthorized)
 	})
+}
+
+func assertEnrollmentReadbackState(t *testing.T, store *dbstore.Store, committed, pending runtime.EnrollmentConsumption) {
+	t.Helper()
+	var credentials, pendingCredentials int
+	var consumedAt time.Time
+	require.NoError(t, store.DB().Raw(`SELECT consumed_at,
+		(SELECT count(*) FROM network_runtime_credentials WHERE runtime_id = ?),
+		(SELECT count(*) FROM network_runtime_credentials WHERE runtime_id = ?)
+		FROM network_runtime_enrollments WHERE id = ? AND status = 'consumed'`,
+		committed.RuntimeID, pending.RuntimeID, committed.EnrollmentID).Row().Scan(&consumedAt, &credentials, &pendingCredentials))
+	require.True(t, committed.ConsumedAt.Equal(consumedAt))
+	require.Equal(t, 1, credentials)
+	require.Zero(t, pendingCredentials)
 }
 
 func credentialOnboardingService(ctx context.Context, t *testing.T, store *dbstore.Store, repo *repository.Repository, issue app.EndpointCertificateIssue, deviceLimit int) (*app.EndpointOnboardingService, identity.Principal) {

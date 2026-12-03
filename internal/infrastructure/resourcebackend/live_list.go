@@ -2,6 +2,7 @@ package resourcebackend
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -86,7 +87,11 @@ func shareLiveList[T any](ctx context.Context, direct *Direct, clusterID string,
 		if flight.err != nil {
 			return nil, flight.err
 		}
-		return flight.items.([]T), nil
+		items, ok := flight.items.([]T)
+		if !ok {
+			return nil, fmt.Errorf("live list %s/%s returned unexpected type %T", key.resource, key.namespace, flight.items)
+		}
+		return items, nil
 	}
 }
 

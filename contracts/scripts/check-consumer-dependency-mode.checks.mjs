@@ -676,21 +676,38 @@ childProcess.spawnSync = (command, args, options) => {
       scopes: scopes.map(([parent, children]) => ({ result: "PASS", parent, children })) } };
   };
   const head = original("git", ["-C", options.cwd, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
-  const value = { schemaVersion: "proxy-native-gate/v1", result: "PASS", runId: "a".repeat(32), sdk: { mode },
-    head, sourceArchiveSHA256: "b".repeat(64), workingTreeSHA256: "c".repeat(64), terminalTests: 26,
-    profiles: { dataplane: profile("dataplane", 23, [["TestRealEngineIntegration", 22], ["TestRealUDPIntegration", 6]]),
-      parser: profile("parser", 3, [["TestRealKernelPreflightIntegration", 3]]) }, fixtureInvocation: args };
+  const value = { schemaVersion: "proxy-native-gate/v2", result: "PASS", runId: "a".repeat(32), sdk: { mode },
+    head, sourceArchiveSHA256: "b".repeat(64), workingTreeSHA256: "c".repeat(64), terminalTests: 16,
+    profiles: { dataplane: profile("dataplane", 15, [["TestRealEngineIntegration", 12], ["TestRealUDPIntegration", 6]]),
+      parser: profile("parser", 1, [["TestRealKernelPreflightIntegration", 1]]) }, fixtureInvocation: args };
   value.resources = [{ kind: "container", name: "fixture-owned-container", id: "d".repeat(64), image: "sha256:" + "e".repeat(64), network: "none" }];
   value.cleanup = value.resources.map((resource) => ({ ...resource, result: "PASS" }));
   const variant = ${JSON.stringify(variant)};
   if (variant === "missing-receipt") return { status: 0 };
   if (variant === "failed-result") value.result = "FAIL";
   if (variant === "wrong-mode") value.sdk.mode = "declared";
-  if (variant === "wrong-count") value.terminalTests = 25;
+  if (variant === "wrong-count") value.terminalTests = 15;
+  if (variant === "unknown-schema") value.schemaVersion = "proxy-native-gate/v3";
+  if (variant === "historical-v1") {
+    value.schemaVersion = "proxy-native-gate/v1";
+    value.terminalTests = 26;
+    value.profiles = {
+      dataplane: profile("dataplane", 23, [["TestRealEngineIntegration", 22], ["TestRealUDPIntegration", 6]]),
+      parser: profile("parser", 3, [["TestRealKernelPreflightIntegration", 3]]),
+    };
+  }
   if (variant === "wrong-head") value.head = "f".repeat(40);
   if (variant === "missing-parser") delete value.profiles.parser;
-  if (variant === "missing-tcp-branch") value.profiles.dataplane.evidence.scopes[0].children = 21;
-  if (variant === "wrong-profile-count") value.profiles.dataplane.evidence.terminalTests = 22;
+  if (variant === "missing-tcp-branch") value.profiles.dataplane.evidence.scopes[0].children = 11;
+  if (variant === "wrong-profile-count") value.profiles.dataplane.evidence.terminalTests = 14;
+  if (variant === "historical-scope-drift") {
+    value.schemaVersion = "proxy-native-gate/v1";
+    value.terminalTests = 26;
+    value.profiles = {
+      dataplane: profile("dataplane", 23, [["TestRealEngineIntegration", 21], ["TestRealUDPIntegration", 6]]),
+      parser: profile("parser", 3, [["TestRealKernelPreflightIntegration", 3]]),
+    };
+  }
   if (variant === "failed-profile") value.profiles.parser.exitCode = 1;
   if (variant === "foreign-log") value.profiles.parser.log = "/unrelated/old-go.json";
   if (variant === "cleanup-fail") value.cleanup[0].result = "FAIL";
@@ -732,7 +749,7 @@ for (const remote of [false, true]) test(`native caller mock records mandatory s
   const entry = JSON.parse(readFileSync(join(f.root, "result.json"))).results[0];
   assert.equal(entry.nativeQualification.status, "passed");
   assert.equal(entry.nativeQualification.receipt.sdk.mode, "source");
-  assert.equal(entry.nativeQualification.receipt.terminalTests, 26);
+  assert.equal(entry.nativeQualification.receipt.terminalTests, 16);
   const command = entry.commands.at(-1);
   assert.equal(command[0], "python3");
   assert.deepEqual(command[1], [join(realpathSync(f.root), "scripts/run-proxy-native-tests.py"), "--sdk-mode", "source", "--out", entry.nativeQualification.receiptPath,
@@ -744,8 +761,23 @@ for (const remote of [false, true]) test(`native caller mock records mandatory s
   t.after(() => rmSync(entry.nativeQualification.artifactDirectory, { recursive: true, force: true }));
 });
 
+test("native caller mock accepts the exact historical v1 receipt for recovery controls", (t) => {
+  const f = internalFixture(t);
+  nativeSuite(f);
+  const mock = fakeNative(f, "historical-v1");
+  const result = run(f.root, ["--internal-source"], { ...mock.environment, GOPROXY: "off", GOSUMDB: "off",
+    GOTOOLCHAIN: "local", npm_config_offline: "true" }, f.checker);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const entry = JSON.parse(readFileSync(join(f.root, "result.json"))).results[0];
+  assert.equal(entry.nativeQualification.status, "passed");
+  assert.equal(entry.nativeQualification.receipt.schemaVersion, "proxy-native-gate/v1");
+  assert.equal(entry.nativeQualification.receipt.terminalTests, 26);
+  t.after(() => rmSync(entry.nativeQualification.artifactDirectory, { recursive: true, force: true }));
+});
+
 for (const variant of ["exit-fail", "missing-receipt", "malformed-receipt", "failed-result", "wrong-mode", "wrong-count", "wrong-head",
-  "missing-parser", "missing-tcp-branch", "wrong-profile-count", "failed-profile", "foreign-log", "cleanup-fail", "unaccounted-intent", "exception-with-intent"]) {
+  "unknown-schema", "historical-scope-drift", "missing-parser", "missing-tcp-branch", "wrong-profile-count", "failed-profile", "foreign-log",
+  "cleanup-fail", "unaccounted-intent", "exception-with-intent"]) {
   test(`native caller mock rejects ${variant}, retains exact recovery output and preserves Web result`, (t) => {
     const f = internalFixture(t);
     nativeSuite(f);

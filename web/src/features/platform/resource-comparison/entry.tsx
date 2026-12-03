@@ -18,7 +18,7 @@ export function ResourceComparisonEntry({
   const label = localeCode === 'zh_CN' ? '差异对比' : 'Compare'
   return (
     <>
-      <Button icon={<DiffOutlined />} onClick={() => setOpen(true)}>
+      <Button icon={<DiffOutlined aria-hidden="true" />} onClick={() => setOpen(true)}>
         {label}
       </Button>
       {open ? (

@@ -41,7 +41,8 @@ export function WorkloadDetailHeader({
   const location = useLocation()
   const comparisonKind = comparisonKindFromName(kind)
   const hasNamespace = namespace && namespace !== '—' && namespace !== '-'
-  const resourceTarget = clusterId && hasNamespace && name ? { clusterId, namespace, name } : undefined
+  const resourceTarget =
+    clusterId && hasNamespace && name ? { clusterId, namespace, name } : undefined
   const resourceKey = resourceTarget
     ? JSON.stringify([comparisonKind, clusterId, namespace, name])
     : undefined
@@ -69,6 +70,7 @@ export function WorkloadDetailHeader({
             <Typography.Text copyable={{ text: name }} />
           </div>
           <div className="soha-workload-detail-actions">
+            {actions}
             {comparisonKind && resourceTarget ? (
               <ResourceComparisonEntry
                 key={resourceKey}
@@ -83,7 +85,6 @@ export function WorkloadDetailHeader({
                 target={resourceTarget}
               />
             ) : null}
-            {actions}
           </div>
         </div>
         <div className="soha-workload-detail-meta">

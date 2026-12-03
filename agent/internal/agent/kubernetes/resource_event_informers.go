@@ -145,7 +145,7 @@ func (s *resourceEventStream) runInformerGeneration(ctx context.Context, spec *a
 			case <-watching:
 				if !agentWatchCanResume(options.ResourceVersion) {
 					fail()
-					return nil, errors.New("Kubernetes watch renewal has no resource version")
+					return nil, errors.New("kubernetes watch renewal has no resource version")
 				}
 			default:
 			}
@@ -259,7 +259,7 @@ func openAgentInformerWatch(ctx context.Context, watchFn cache.WatchFuncWithCont
 	upstream, err := watchFn(watchCtx, options)
 	connected := connectTimer.Stop()
 	if err == nil && upstream == nil {
-		err = errors.New("Kubernetes watch returned no stream")
+		err = errors.New("kubernetes watch returned no stream")
 	}
 	if err == nil && !connected {
 		err = context.DeadlineExceeded

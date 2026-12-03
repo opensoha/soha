@@ -544,14 +544,7 @@ func BuildNftProgram(wg networkprotocol.WireGuardConfiguration, tableExists bool
 	if err != nil {
 		return "", err
 	}
-	if len(translationRules) > 0 {
-		lines = append(lines, "add chain inet "+firewallTable+" prerouting { type nat hook prerouting priority dstnat; policy accept; }")
-		for _, rule := range translationRules {
-			if strings.HasPrefix(rule, "ip daddr ") || strings.HasPrefix(rule, "ip6 daddr ") {
-				lines = append(lines, "add rule inet "+firewallTable+" prerouting "+rule)
-			}
-		}
-	}
+	lines = appendNftPreroutingTranslation(lines, translationRules)
 	lines = append(lines,
 		"add chain inet "+firewallTable+" forward { type filter hook forward priority -20; policy accept; }",
 		"add rule inet "+firewallTable+" forward oifname "+strconv.Quote(wg.InterfaceName)+" ct state established,related meta mark & 0 @lease_guard accept comment \"return-established\"",
@@ -567,27 +560,50 @@ func BuildNftProgram(wg networkprotocol.WireGuardConfiguration, tableExists bool
 		"add rule inet "+firewallTable+" forward iifname "+strconv.Quote(wg.InterfaceName)+" drop comment \"default-deny-from-wireguard\"",
 		"add rule inet "+firewallTable+" forward oifname "+strconv.Quote(wg.InterfaceName)+" drop comment \"default-deny-to-wireguard\"",
 	)
-	postroutingAdded := false
-	if len(translationRules) > 0 {
-		lines = append(lines, "add chain inet "+firewallTable+" postrouting { type nat hook postrouting priority srcnat; policy accept; }")
-		postroutingAdded = true
-		for _, rule := range translationRules {
-			if strings.HasPrefix(rule, "ip saddr ") || strings.HasPrefix(rule, "ip6 saddr ") {
-				lines = append(lines, "add rule inet "+firewallTable+" postrouting "+rule)
-			}
-		}
-	}
-	if wg.RoutingMode == "snat" {
-		if !postroutingAdded {
-			lines = append(lines, "add chain inet "+firewallTable+" postrouting { type nat hook postrouting priority srcnat; policy accept; }")
-		}
-		for _, rule := range wg.FirewallRules {
-			if rule.Effect == "allow" {
-				lines = append(lines, "add rule inet "+firewallTable+" postrouting ip saddr "+rule.SourceCIDR+" ip daddr "+rule.DestinationCIDR+" oifname "+strconv.Quote(egressInterface)+" masquerade comment "+strconv.Quote("snat-"+rule.ID))
-			}
-		}
-	}
+	lines, postroutingAdded := appendNftPostroutingTranslation(lines, translationRules)
+	lines = appendNftSNATRules(lines, wg, egressInterface, postroutingAdded)
 	return strings.Join(lines, "\n") + "\n", nil
+}
+
+func appendNftPreroutingTranslation(lines, translationRules []string) []string {
+	if len(translationRules) == 0 {
+		return lines
+	}
+	lines = append(lines, "add chain inet "+firewallTable+" prerouting { type nat hook prerouting priority dstnat; policy accept; }")
+	for _, rule := range translationRules {
+		if strings.HasPrefix(rule, "ip daddr ") || strings.HasPrefix(rule, "ip6 daddr ") {
+			lines = append(lines, "add rule inet "+firewallTable+" prerouting "+rule)
+		}
+	}
+	return lines
+}
+
+func appendNftPostroutingTranslation(lines, translationRules []string) ([]string, bool) {
+	if len(translationRules) == 0 {
+		return lines, false
+	}
+	lines = append(lines, "add chain inet "+firewallTable+" postrouting { type nat hook postrouting priority srcnat; policy accept; }")
+	for _, rule := range translationRules {
+		if strings.HasPrefix(rule, "ip saddr ") || strings.HasPrefix(rule, "ip6 saddr ") {
+			lines = append(lines, "add rule inet "+firewallTable+" postrouting "+rule)
+		}
+	}
+	return lines, true
+}
+
+func appendNftSNATRules(lines []string, wg networkprotocol.WireGuardConfiguration, egressInterface string, postroutingAdded bool) []string {
+	if wg.RoutingMode != "snat" {
+		return lines
+	}
+	if !postroutingAdded {
+		lines = append(lines, "add chain inet "+firewallTable+" postrouting { type nat hook postrouting priority srcnat; policy accept; }")
+	}
+	for _, rule := range wg.FirewallRules {
+		if rule.Effect == "allow" {
+			lines = append(lines, "add rule inet "+firewallTable+" postrouting ip saddr "+rule.SourceCIDR+" ip daddr "+rule.DestinationCIDR+" oifname "+strconv.Quote(egressInterface)+" masquerade comment "+strconv.Quote("snat-"+rule.ID))
+		}
+	}
+	return lines
 }
 
 func nftFilterRule(interfaceName string, rule networkprotocol.WireGuardFirewallRule) (string, error) {

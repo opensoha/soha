@@ -1,6 +1,7 @@
 package informer
 
 import (
+	"fmt"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
@@ -30,7 +31,10 @@ func (s *Service) NodePodInventory(clusterID string) (map[string]NodePodInventor
 	}
 	inventory := make(map[string]NodePodInventory)
 	for _, obj := range objects {
-		pod := obj.(*cachedPod)
+		pod, ok := obj.(*cachedPod)
+		if !ok {
+			return nil, fmt.Errorf("cached Pod has unexpected type %T", obj)
+		}
 		name := pod.Spec.NodeName
 		if strings.TrimSpace(name) == "" {
 			continue

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { SoftwarePackage } from '@/features/identity/software/types'
+import type { SoftwarePackage } from '@/features/identity'
 import { windowsInstallerCommand } from './installer-command'
 import {
   buildSoftwareDownloads,

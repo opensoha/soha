@@ -90,10 +90,19 @@ func benchmarkAgentPodBaseline(indexer cache.Indexer) ([]domainresource.PodView,
 		return nil, err
 	}
 	items := []corev1.Pod{}
+	var itemErr error
 	if err := cache.ListAllByNamespace(indexer, "team-a", labels.Everything(), func(obj any) {
-		items = append(items, *obj.(*corev1.Pod).DeepCopy())
+		pod, ok := obj.(*corev1.Pod)
+		if !ok {
+			itemErr = fmt.Errorf("unexpected Pod informer object type %T", obj)
+			return
+		}
+		items = append(items, *pod.DeepCopy())
 	}); err != nil {
 		return nil, err
+	}
+	if itemErr != nil {
+		return nil, itemErr
 	}
 	sort.Slice(items, func(i, j int) bool {
 		return items[i].Namespace+"/"+items[i].Name < items[j].Namespace+"/"+items[j].Name

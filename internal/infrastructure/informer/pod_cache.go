@@ -129,7 +129,11 @@ func (s *Service) ListPods(clusterID, namespace string) ([]corev1.Pod, error) {
 	}
 	items := make([]corev1.Pod, 0, len(objects))
 	for _, obj := range objects {
-		items = append(items, *obj.(*cachedPod).Pod.DeepCopy())
+		pod, ok := obj.(*cachedPod)
+		if !ok {
+			return nil, fmt.Errorf("cached Pod has unexpected type %T", obj)
+		}
+		items = append(items, *pod.DeepCopy())
 	}
 	return items, nil
 }
@@ -145,11 +149,14 @@ func (s *Service) MapPods(clusterID, namespace string, selector map[string]strin
 	filter := labels.SelectorFromSet(selector)
 	views := make([]domainresource.PodView, 0, len(objects))
 	for _, obj := range objects {
-		pod := obj.(*cachedPod)
+		pod, ok := obj.(*cachedPod)
+		if !ok {
+			return nil, fmt.Errorf("cached Pod has unexpected type %T", obj)
+		}
 		if !filter.Matches(labels.Set(pod.Labels)) {
 			continue
 		}
-		pod.once.Do(func() { pod.view = project(pod.Pod.DeepCopy()) })
+		pod.once.Do(func() { pod.view = project(pod.DeepCopy()) })
 		view := copyPodView(pod.view)
 		view.AgeSeconds = int64(now.Sub(pod.CreationTimestamp.Time).Seconds())
 		views = append(views, view)

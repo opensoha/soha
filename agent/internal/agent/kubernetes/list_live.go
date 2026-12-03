@@ -2,6 +2,7 @@ package kubernetes
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -84,7 +85,14 @@ func coalesceAgentList[T any](ctx context.Context, lists *agentLiveLists, key ag
 		if err := ctx.Err(); err != nil {
 			return zero, false, err
 		}
-		return call.result.(T), call.shared, call.err
+		if call.err != nil {
+			return zero, call.shared, call.err
+		}
+		result, ok := call.result.(T)
+		if !ok {
+			return zero, call.shared, fmt.Errorf("unexpected %s list result type %T", key.resource, call.result)
+		}
+		return result, call.shared, nil
 	}
 }
 
@@ -114,13 +122,22 @@ func executeAgentList[T any](ctx context.Context, lists *agentLiveLists, key age
 }
 
 func liveAgentResourceList[L runtime.Object](ctx context.Context, c *Client, resource, namespace string, list func(context.Context, metav1.ListOptions) (L, error)) (L, error) {
+	var zero L
 	key := agentListQuery{resource: resource, namespace: namespace}
 	items, shared, err := coalesceAgentList(ctx, &c.liveLists, key, 5*time.Second, func(ctx context.Context) (L, error) {
 		return list(ctx, metav1.ListOptions{})
 	})
 	if err == nil && shared {
 		// List mappers can expose map or slice fields to their callers.
-		items = items.DeepCopyObject().(L)
+		copied := items.DeepCopyObject()
+		if copied == nil {
+			return zero, fmt.Errorf("unexpected %s list deep copy result %T", resource, items)
+		}
+		copiedItems, ok := copied.(L)
+		if !ok {
+			return zero, fmt.Errorf("unexpected %s list deep copy type %T", resource, copied)
+		}
+		items = copiedItems
 	}
 	return items, err
 }

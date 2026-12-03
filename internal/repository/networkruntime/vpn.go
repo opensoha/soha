@@ -1487,43 +1487,9 @@ func compileGatewayVPNDesired(tx *gorm.DB, gateway gatewayRuntimeRow, credential
 		MTU: gateway.MTU, RoutingMode: gateway.RoutingMode, FirewallDefault: "deny", Peers: slices.Clone(sitePlan.peers), Routes: slices.Clone(sitePlan.routes), DNSServers: slices.Clone(gateway.DNSServers), FirewallRules: []networkprotocol.WireGuardFirewallRule{}}
 	aggregatedMappings := []networkprotocol.WireGuardSubnetMapping{}
 	for index := range peers {
-		peer := &peers[index]
-		profile, err := loadVPNSessionProfile(tx, peer.VPNProfileID, peer.VPNProfileRevision)
-		if err != nil {
+		if err := appendGatewayPeerConfiguration(tx, &peers[index], gateway, credential, snapshot, protected, now, &desired, wireGuard, &aggregatedMappings); err != nil {
 			return networkprotocol.ConfigurationDesired{}, err
 		}
-		peerMappings, err := profileGatewaySubnetMappings(profile, gateway.SiteID)
-		if err != nil {
-			return networkprotocol.ConfigurationDesired{}, err
-		}
-		aggregatedMappings = append(aggregatedMappings, peerMappings...)
-		peerNetworkLeases, peerResourceLeases, err := activeSessionLeases(tx, peer.SessionID, now)
-		if err != nil {
-			return networkprotocol.ConfigurationDesired{}, err
-		}
-		if len(peerNetworkLeases) == 0 && len(peerResourceLeases) == 0 {
-			continue
-		}
-		_, _, resourceTargets, err := compileProtectedLeaseAccess(tx, peerNetworkLeases, peerResourceLeases, snapshot)
-		if err != nil {
-			return networkprotocol.ConfigurationDesired{}, err
-		}
-		endpointPeer := networkprotocol.WireGuardPeer{RuntimeID: peer.RuntimeID, DeviceID: peer.DeviceID, PublicKey: peer.PublicKey, AllowedIPs: []string{peer.Address}, PersistentKeepaliveSeconds: 0}
-		if gatewayPeerMetricsEnabled(credential, peer.VPNProfileID) {
-			endpointPeer.SessionID, endpointPeer.VPNProfileID = peer.SessionID, peer.VPNProfileID
-		}
-		wireGuard.Peers = append(wireGuard.Peers, endpointPeer)
-		wireGuard.Routes = append(wireGuard.Routes, peer.Address)
-		desired.NetworkLeases = append(desired.NetworkLeases, peerNetworkLeases...)
-		desired.ResourceLeases = append(desired.ResourceLeases, peerResourceLeases...)
-		for _, lease := range peerNetworkLeases {
-			desired.ValidUntil = minTime(desired.ValidUntil, lease.ExpiresAt)
-		}
-		for _, lease := range peerResourceLeases {
-			desired.ValidUntil = minTime(desired.ValidUntil, lease.ExpiresAt)
-		}
-		wireGuard.FirewallRules = append(wireGuard.FirewallRules, leaseFirewallRules(peer.Address, peerNetworkLeases, resourceTargets, protected)...)
-		wireGuard.FirewallRules = append(wireGuard.FirewallRules, translatedLeaseFirewallRules(peer.Address, peerNetworkLeases, resourceTargets, peerMappings)...)
 	}
 	subnetMappings, err := aggregateGatewaySubnetMappings(gateway.SiteID, gateway.OverlayCIDR, aggregatedMappings)
 	if err != nil {
@@ -1540,6 +1506,46 @@ func compileGatewayVPNDesired(tx *gorm.DB, gateway gatewayRuntimeRow, credential
 	}
 	desired.WireGuard = wireGuard
 	return desired, nil
+}
+
+func appendGatewayPeerConfiguration(tx *gorm.DB, peer *vpnPeerState, gateway gatewayRuntimeRow, credential credentialRow, snapshot domainnetworkruntime.PolicySnapshot, protected []string, now time.Time, desired *networkprotocol.ConfigurationDesired, wireGuard *networkprotocol.WireGuardConfiguration, aggregatedMappings *[]networkprotocol.WireGuardSubnetMapping) error {
+	profile, err := loadVPNSessionProfile(tx, peer.VPNProfileID, peer.VPNProfileRevision)
+	if err != nil {
+		return err
+	}
+	peerMappings, err := profileGatewaySubnetMappings(profile, gateway.SiteID)
+	if err != nil {
+		return err
+	}
+	*aggregatedMappings = append(*aggregatedMappings, peerMappings...)
+	peerNetworkLeases, peerResourceLeases, err := activeSessionLeases(tx, peer.SessionID, now)
+	if err != nil {
+		return err
+	}
+	if len(peerNetworkLeases) == 0 && len(peerResourceLeases) == 0 {
+		return nil
+	}
+	_, _, resourceTargets, err := compileProtectedLeaseAccess(tx, peerNetworkLeases, peerResourceLeases, snapshot)
+	if err != nil {
+		return err
+	}
+	endpointPeer := networkprotocol.WireGuardPeer{RuntimeID: peer.RuntimeID, DeviceID: peer.DeviceID, PublicKey: peer.PublicKey, AllowedIPs: []string{peer.Address}, PersistentKeepaliveSeconds: 0}
+	if gatewayPeerMetricsEnabled(credential, peer.VPNProfileID) {
+		endpointPeer.SessionID, endpointPeer.VPNProfileID = peer.SessionID, peer.VPNProfileID
+	}
+	wireGuard.Peers = append(wireGuard.Peers, endpointPeer)
+	wireGuard.Routes = append(wireGuard.Routes, peer.Address)
+	desired.NetworkLeases = append(desired.NetworkLeases, peerNetworkLeases...)
+	desired.ResourceLeases = append(desired.ResourceLeases, peerResourceLeases...)
+	for _, lease := range peerNetworkLeases {
+		desired.ValidUntil = minTime(desired.ValidUntil, lease.ExpiresAt)
+	}
+	for _, lease := range peerResourceLeases {
+		desired.ValidUntil = minTime(desired.ValidUntil, lease.ExpiresAt)
+	}
+	wireGuard.FirewallRules = append(wireGuard.FirewallRules, leaseFirewallRules(peer.Address, peerNetworkLeases, resourceTargets, protected)...)
+	wireGuard.FirewallRules = append(wireGuard.FirewallRules, translatedLeaseFirewallRules(peer.Address, peerNetworkLeases, resourceTargets, peerMappings)...)
+	return nil
 }
 
 func routesCoverAll(routes, destinations []string) bool {
@@ -2006,7 +2012,11 @@ func translateRuntimeAddress(address netip.Addr, fromPrefix, toPrefix netip.Pref
 	}
 	if address.Is4() {
 		source, target := address.As4(), toPrefix.Masked().Addr().As4()
-		hostMask := ^uint32(0) >> uint32(fromPrefix.Bits())
+		bits := fromPrefix.Bits()
+		if bits < 0 || bits > 32 {
+			return netip.Addr{}, false
+		}
+		hostMask := ^uint32(0) >> uint32(bits)
 		host := binary.BigEndian.Uint32(source[:]) & hostMask
 		var result [4]byte
 		binary.BigEndian.PutUint32(result[:], binary.BigEndian.Uint32(target[:])|host)

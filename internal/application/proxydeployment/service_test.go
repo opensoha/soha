@@ -328,51 +328,54 @@ func (f *recordingExecutionTasks) RecordProxyDeploymentCallback(_ context.Contex
 
 func TestProxyDeploymentRetiredEngineClaimAndCallback(t *testing.T) {
 	for _, engine := range []string{domainnetworkproxy.EngineSingBox, domainnetworkproxy.EngineV2Ray} {
-		t.Run(engine, func(t *testing.T) {
-			const token = "01234567890123456789012345678901"
-			ctx := context.Background()
-			slot := testSlot()
-			command := domain.Command{ProxyID: "master", Slot: slot, OwnerEpoch: 1, Generation: 2, Action: "start", Replicas: 2, Deadline: time.Now().Add(time.Minute)}
-			task := delivery.ExecutionTask{ID: "task", TaskKind: domain.TaskKind, ProviderKind: slot.ProviderKind(), ClaimedByAgentID: "exec", CallbackToken: "callback-token", Status: "dispatching", Payload: map[string]any{"proxyDeployment": command}}
-			repo := &memoryRepository{
-				engines: map[string]string{"member": engine},
-				state:   domain.State{ProxyID: "master", SlotID: slot.ID, Slot: &slot, UID: slot.UID, Owner: "soha-managed", OwnerEpoch: 1, Generation: 2, LatestTaskID: "task"},
-				task:    task,
-			}
-			service, err := New(repo, nil, []domain.Slot{slot}, nil, scope{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			tasks := &recordingExecutionTasks{executionTasksFake: executionTasksFake{task}}
-			executor, err := NewExecutorService(service, tasks, []ExecutorCredential{{ExecutorID: "exec", Token: token}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := executor.Status(ctx, token, task.ID); !errors.Is(err, errProxyEngineRetired) || tasks.calls != 0 {
-				t.Fatalf("status error = %v, callbacks = %d", err, tasks.calls)
-			}
-			if claimed, err := executor.Claim(ctx, token, "exec"); !errors.Is(err, apperrors.ErrNotFound) || claimed.ID != "" || tasks.calls != 1 {
-				t.Fatalf("claim ID = %q, error = %v, callbacks = %d", claimed.ID, err, tasks.calls)
-			}
-			callback := tasks.callback
-			receipt, err := decodeReceipt(callback.Payload)
-			if err != nil || receipt == nil || *receipt != (domain.Receipt{Generation: command.Generation, OwnerEpoch: command.OwnerEpoch, Reason: domainnetworkproxy.RetiredEngineReason}) {
-				t.Fatalf("retirement receipt = %+v, error = %v", receipt, err)
-			}
-			if tasks.executorID != "exec" || callback.CallbackToken != task.CallbackToken || callback.Status != "failed" {
-				t.Fatalf("unexpected failure callback %+v", callback)
-			}
-			if _, err := executor.Callback(ctx, token, callback); !errors.Is(err, apperrors.ErrInvalidArgument) || tasks.calls != 1 {
-				t.Fatalf("executor accepted server-owned reason, error = %v, callbacks = %d", err, tasks.calls)
-			}
-			callback.Payload = map[string]any{"proxyDeployment": domain.Receipt{Generation: command.Generation, OwnerEpoch: command.OwnerEpoch, Uncertain: true, Reason: "scale_result_unknown"}}
-			if _, err := executor.Callback(ctx, token, callback); err != nil || tasks.calls != 2 {
-				t.Fatalf("real callback error = %v, callbacks = %d", err, tasks.calls)
-			}
-			repo.state.Generation++
-			if _, err := executor.Claim(ctx, token, "exec"); !errors.Is(err, apperrors.ErrConflict) || tasks.calls != 2 {
-				t.Fatalf("stale claim error = %v, callbacks = %d", err, tasks.calls)
-			}
-		})
+		t.Run(engine, func(t *testing.T) { assertProxyDeploymentRetiredEngineClaimAndCallback(t, engine) })
+	}
+}
+
+func assertProxyDeploymentRetiredEngineClaimAndCallback(t *testing.T, engine string) {
+	t.Helper()
+	const token = "01234567890123456789012345678901"
+	ctx := context.Background()
+	slot := testSlot()
+	command := domain.Command{ProxyID: "master", Slot: slot, OwnerEpoch: 1, Generation: 2, Action: "start", Replicas: 2, Deadline: time.Now().Add(time.Minute)}
+	task := delivery.ExecutionTask{ID: "task", TaskKind: domain.TaskKind, ProviderKind: slot.ProviderKind(), ClaimedByAgentID: "exec", CallbackToken: "callback-token", Status: "dispatching", Payload: map[string]any{"proxyDeployment": command}}
+	repo := &memoryRepository{
+		engines: map[string]string{"member": engine},
+		state:   domain.State{ProxyID: "master", SlotID: slot.ID, Slot: &slot, UID: slot.UID, Owner: "soha-managed", OwnerEpoch: 1, Generation: 2, LatestTaskID: "task"},
+		task:    task,
+	}
+	service, err := New(repo, nil, []domain.Slot{slot}, nil, scope{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasks := &recordingExecutionTasks{executionTasksFake: executionTasksFake{task}}
+	executor, err := NewExecutorService(service, tasks, []ExecutorCredential{{ExecutorID: "exec", Token: token}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := executor.Status(ctx, token, task.ID); !errors.Is(err, errProxyEngineRetired) || tasks.calls != 0 {
+		t.Fatalf("status error = %v, callbacks = %d", err, tasks.calls)
+	}
+	if claimed, err := executor.Claim(ctx, token, "exec"); !errors.Is(err, apperrors.ErrNotFound) || claimed.ID != "" || tasks.calls != 1 {
+		t.Fatalf("claim ID = %q, error = %v, callbacks = %d", claimed.ID, err, tasks.calls)
+	}
+	callback := tasks.callback
+	receipt, err := decodeReceipt(callback.Payload)
+	if err != nil || receipt == nil || *receipt != (domain.Receipt{Generation: command.Generation, OwnerEpoch: command.OwnerEpoch, Reason: domainnetworkproxy.RetiredEngineReason}) {
+		t.Fatalf("retirement receipt = %+v, error = %v", receipt, err)
+	}
+	if tasks.executorID != "exec" || callback.CallbackToken != task.CallbackToken || callback.Status != "failed" {
+		t.Fatalf("unexpected failure callback %+v", callback)
+	}
+	if _, err := executor.Callback(ctx, token, callback); !errors.Is(err, apperrors.ErrInvalidArgument) || tasks.calls != 1 {
+		t.Fatalf("executor accepted server-owned reason, error = %v, callbacks = %d", err, tasks.calls)
+	}
+	callback.Payload = map[string]any{"proxyDeployment": domain.Receipt{Generation: command.Generation, OwnerEpoch: command.OwnerEpoch, Uncertain: true, Reason: "scale_result_unknown"}}
+	if _, err := executor.Callback(ctx, token, callback); err != nil || tasks.calls != 2 {
+		t.Fatalf("real callback error = %v, callbacks = %d", err, tasks.calls)
+	}
+	repo.state.Generation++
+	if _, err := executor.Claim(ctx, token, "exec"); !errors.Is(err, apperrors.ErrConflict) || tasks.calls != 2 {
+		t.Fatalf("stale claim error = %v, callbacks = %d", err, tasks.calls)
 	}
 }

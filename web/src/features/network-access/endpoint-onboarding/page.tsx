@@ -5,13 +5,12 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { BooleanTag, StatusTag } from '@/components/status-tag'
 import { ManagementState } from '@/components/management-list'
 import { useOperationMutation } from '@/components/use-operation-mutation'
-import { accessQueries } from '@/features/access/shared/queries'
+import { accessQueries } from '@/features/access'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { downloadSoftwarePackage, type SoftwarePackage } from '@/features/identity'
 import { useI18n } from '@/i18n'
-import { api } from '@/services/api-client'
 import { downloadBlob } from '@/utils/download'
 import { tableColumnPresets } from '@/utils/table-columns'
-import type { SoftwarePackage } from '@/features/identity/software/types'
 import type { LocaleCode } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
@@ -521,7 +520,7 @@ function SoftwareDownloads({ canRead }: { canRead: boolean }) {
   const { message } = App.useApp()
   const download = useMutation({
     mutationFn: async (item: SoftwarePackage) => ({
-      blob: await api.getBlob(`/software/packages/${encodeURIComponent(item.id)}/download`),
+      blob: await downloadSoftwarePackage(item.id),
       fileName: item.fileName,
     }),
     onSuccess: ({ blob, fileName }) => downloadBlob(fileName, blob),

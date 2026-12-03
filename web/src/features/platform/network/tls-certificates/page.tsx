@@ -55,7 +55,7 @@ export function NetworkTLSCertificatesPage() {
                 label: zh ? chinese : english,
               })),
             ]}
-            onChange={(value) => update(value || undefined)}
+            onChange={(value) => update(states.find(([state]) => state === value)?.[0])}
           />
         </label>
         <label>

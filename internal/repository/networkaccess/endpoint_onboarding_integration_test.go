@@ -28,8 +28,24 @@ import (
 )
 
 func TestEndpointOnboardingWithPostgres(t *testing.T) {
+	scenario := newOnboardingPostgresScenario(t)
+	first, second := scenario.requestPolicyAndOwnership(t)
+	scenario.approveRevokeAndResubmit(t, first, second)
+}
+
+type onboardingPostgresScenario struct {
+	ctx                   context.Context
+	store                 *dbstore.Store
+	svc                   *app.EndpointOnboardingService
+	admin, user, other    identity.Principal
+	session, otherSession identity.AccessContext
+	input1, input2        domain.EndpointOnboardingInput
+}
+
+func newOnboardingPostgresScenario(t *testing.T) *onboardingPostgresScenario {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	store := endpointOnboardingDatabase(ctx, t)
 	repo := repository.New(store.DB())
 	svc, _ := newOnboardingTestService(t, repo)
@@ -40,74 +56,82 @@ func TestEndpointOnboardingWithPostgres(t *testing.T) {
 	otherSession := seedOnboardingSession(ctx, t, store, other.UserID)
 	input1 := seedOnboardingDevice(ctx, t, store, user.UserID)
 	input2 := seedOnboardingDevice(ctx, t, store, user.UserID)
+	return &onboardingPostgresScenario{ctx: ctx, store: store, svc: svc, admin: admin, user: user, other: other, session: session, otherSession: otherSession, input1: input1, input2: input2}
+}
 
-	policy, err := svc.Policy(ctx, admin)
+func (s *onboardingPostgresScenario) requestPolicyAndOwnership(t *testing.T) (domain.EndpointOnboardingRequest, domain.EndpointOnboardingRequest) {
+	t.Helper()
+	policy, err := s.svc.Policy(s.ctx, s.admin)
 	if err != nil || policy.Mode != domain.OnboardingAutomatic || policy.MaxDevicesPerUser != 5 || policy.AutoApproveTeamIDs == nil {
 		t.Fatalf("unexpected default policy: %#v, %v", policy, err)
 	}
 	policy.MaxDevicesPerUser, policy.AutoApproveTeamIDs = 1, []string{"network-team"}
-	if _, err := svc.PutPolicy(ctx, admin, policy); err != nil {
+	if _, err := s.svc.PutPolicy(s.ctx, s.admin, policy); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.PutPolicy(ctx, user, policy); !errors.Is(err, apperrors.ErrAccessDenied) {
+	if _, err := s.svc.PutPolicy(s.ctx, s.user, policy); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("employee updated policy: %v", err)
 	}
-	first := requestOnboarding(ctx, t, svc, user, session, input1, domain.OnboardingPending)
-	second := requestOnboarding(ctx, t, svc, user, session, input2, domain.OnboardingPending)
-	replayed := requestOnboarding(ctx, t, svc, user, session, input1, domain.OnboardingPending)
+	first := requestOnboarding(s.ctx, t, s.svc, s.user, s.session, s.input1, domain.OnboardingPending)
+	second := requestOnboarding(s.ctx, t, s.svc, s.user, s.session, s.input2, domain.OnboardingPending)
+	replayed := requestOnboarding(s.ctx, t, s.svc, s.user, s.session, s.input1, domain.OnboardingPending)
 	if first.ID != replayed.ID || first.RuntimeID != replayed.RuntimeID {
 		t.Fatalf("idempotent retry created a new binding: %s vs %s", first.ID, replayed.ID)
 	}
-	changed := input1
+	changed := s.input1
 	changed.Challenge = strings.Repeat("c", 32)
-	if _, err := svc.Request(ctx, user, session, changed.ServerOrigin, changed); !errors.Is(err, apperrors.ErrConflict) {
+	if _, err := s.svc.Request(s.ctx, s.user, s.session, changed.ServerOrigin, changed); !errors.Is(err, apperrors.ErrConflict) {
 		t.Fatalf("changed transcript replayed successfully: %v", err)
 	}
-	if _, err := svc.Request(ctx, other, otherSession, input1.ServerOrigin, input1); !errors.Is(err, apperrors.ErrAccessDenied) {
+	if _, err := s.svc.Request(s.ctx, s.other, s.otherSession, s.input1.ServerOrigin, s.input1); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("other employee submitted the owned device: %v", err)
 	}
-	if _, err := svc.OwnRequest(ctx, other, otherSession, first.ID); !errors.Is(err, apperrors.ErrNotFound) {
+	if _, err := s.svc.OwnRequest(s.ctx, s.other, s.otherSession, first.ID); !errors.Is(err, apperrors.ErrNotFound) {
 		t.Fatalf("other employee read the request: %v", err)
 	}
-	if _, err := svc.Change(ctx, other, otherSession, first.ID, "remove"); !errors.Is(err, apperrors.ErrNotFound) {
+	if _, err := s.svc.Change(s.ctx, s.other, s.otherSession, first.ID, "remove"); !errors.Is(err, apperrors.ErrNotFound) {
 		t.Fatalf("other employee removed the request: %v", err)
 	}
+	return first, second
+}
 
-	approved, pending := approveOneOnboardingRequest(ctx, t, svc, admin, first, second)
-	removed, err := svc.Change(ctx, user, session, approved.ID, "remove")
+func (s *onboardingPostgresScenario) approveRevokeAndResubmit(t *testing.T, first, second domain.EndpointOnboardingRequest) {
+	t.Helper()
+	approved, pending := approveOneOnboardingRequest(s.ctx, t, s.svc, s.admin, first, second)
+	removed, err := s.svc.Change(s.ctx, s.user, s.session, approved.ID, "remove")
 	if err != nil || removed.Status != domain.OnboardingRemoved {
 		t.Fatalf("owner removal did not release the reservation: %#v, %v", removed, err)
 	}
-	if result, err := svc.Change(ctx, admin, identity.AccessContext{}, pending.ID, "approve"); err != nil || result.Status != domain.OnboardingApproved {
+	if result, err := s.svc.Change(s.ctx, s.admin, identity.AccessContext{}, pending.ID, "approve"); err != nil || result.Status != domain.OnboardingApproved {
 		t.Fatalf("available slot did not transfer: %#v, %v", result, err)
 	}
-	revoked, err := svc.Change(ctx, admin, identity.AccessContext{}, pending.ID, "revoke")
+	revoked, err := s.svc.Change(s.ctx, s.admin, identity.AccessContext{}, pending.ID, "revoke")
 	if err != nil || revoked.Status != domain.OnboardingRevoked || !revoked.Blocked {
 		t.Fatalf("operator revocation did not block: %#v, %v", revoked, err)
 	}
-	retry := input1
+	retry := s.input1
 	if retry.DeviceID != revoked.DeviceID {
-		retry = input2
+		retry = s.input2
 	}
 	retry.IdempotencyKey = uuid.NewString()
-	if err := store.Exec(ctx, `INSERT INTO teams(id,name,slug) VALUES('network-team','Network Team','network-team')`); err != nil {
+	if err := s.store.Exec(s.ctx, `INSERT INTO teams(id,name,slug) VALUES('network-team','Network Team','network-team')`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Exec(ctx, `INSERT INTO user_team_bindings(id,user_id,team_id) VALUES($1,$2,'network-team')`, uuid.NewString(), user.UserID); err != nil {
+	if err := s.store.Exec(s.ctx, `INSERT INTO user_team_bindings(id,user_id,team_id) VALUES($1,$2,'network-team')`, uuid.NewString(), s.user.UserID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Request(ctx, user, session, retry.ServerOrigin, retry); !errors.Is(err, apperrors.ErrAccessDenied) {
+	if _, err := s.svc.Request(s.ctx, s.user, s.session, retry.ServerOrigin, retry); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("revoked device was allowed to submit a fresh request: %v", err)
 	}
-	if result, err := svc.Change(ctx, admin, identity.AccessContext{}, revoked.ID, "unblock"); err != nil || result.Blocked {
+	if result, err := s.svc.Change(s.ctx, s.admin, identity.AccessContext{}, revoked.ID, "unblock"); err != nil || result.Blocked {
 		t.Fatalf("operator unblock failed: %#v, %v", result, err)
 	}
-	resubmitted := requestOnboarding(ctx, t, svc, user, session, retry, domain.OnboardingPending)
+	resubmitted := requestOnboarding(s.ctx, t, s.svc, s.user, s.session, retry, domain.OnboardingPending)
 	if resubmitted.RuntimeID == revoked.RuntimeID {
 		t.Fatal("a new request reused the revoked runtime")
 	}
-	automatic := seedOnboardingDevice(ctx, t, store, user.UserID)
-	requestOnboarding(ctx, t, svc, user, session, automatic, domain.OnboardingApproved)
+	automatic := seedOnboardingDevice(s.ctx, t, s.store, s.user.UserID)
+	requestOnboarding(s.ctx, t, s.svc, s.user, s.session, automatic, domain.OnboardingApproved)
 }
 
 func newOnboardingTestService(t *testing.T, repo *repository.Repository) (*app.EndpointOnboardingService, *app.Service) {

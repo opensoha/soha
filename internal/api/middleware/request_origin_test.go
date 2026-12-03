@@ -18,17 +18,46 @@ type trustedRequestResult struct {
 	requiredErr    error
 }
 
+type trustedRequestCase struct {
+	name       string
+	trusted    []string
+	tls        bool
+	host       string
+	remoteAddr string
+	headers    http.Header
+	wantOrigin string
+	wantSecure bool
+}
+
 func TestTrustedRequestOriginUsesOnlyDirectTLSOrTrustedProxyPeer(t *testing.T) {
-	cases := []struct {
-		name       string
-		trusted    []string
-		tls        bool
-		host       string
-		remoteAddr string
-		headers    http.Header
-		wantOrigin string
-		wantSecure bool
-	}{
+	for _, tc := range trustedRequestCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			result := evaluateTrustedRequest(t, tc.trusted, newTrustedRequest(tc.tls, tc.host, tc.remoteAddr, tc.headers), true)
+			if result.err != nil {
+				t.Fatalf("TrustedRequestOrigin() error = %v", result.err)
+			}
+			if result.origin != tc.wantOrigin || result.secure != tc.wantSecure {
+				t.Fatalf("TrustedRequestOrigin() = (%q, %v), want (%q, %v)", result.origin, result.secure, tc.wantOrigin, tc.wantSecure)
+			}
+			if tc.wantSecure {
+				if result.requiredErr != nil || result.requiredOrigin != tc.wantOrigin {
+					t.Fatalf("RequireTrustedHTTPSOrigin() = (%q, %v), want (%q, nil)", result.requiredOrigin, result.requiredErr, tc.wantOrigin)
+				}
+				return
+			}
+			if !errors.Is(result.requiredErr, apperrors.ErrAccessDenied) {
+				t.Fatalf("RequireTrustedHTTPSOrigin() error = %v, want access denied", result.requiredErr)
+			}
+		})
+	}
+}
+
+func trustedRequestCases() []trustedRequestCase {
+	return append(trustedRequestTLSAndProxyCases(), trustedRequestRejectionCases()...)
+}
+
+func trustedRequestTLSAndProxyCases() []trustedRequestCase {
+	return []trustedRequestCase{
 		{
 			name:       "direct TLS ignores forwarded scheme",
 			tls:        true,
@@ -123,26 +152,76 @@ func TestTrustedRequestOriginUsesOnlyDirectTLSOrTrustedProxyPeer(t *testing.T) {
 			wantSecure: true,
 		},
 	}
+}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			result := evaluateTrustedRequest(t, tc.trusted, newTrustedRequest(tc.tls, tc.host, tc.remoteAddr, tc.headers), true)
-			if result.err != nil {
-				t.Fatalf("TrustedRequestOrigin() error = %v", result.err)
-			}
-			if result.origin != tc.wantOrigin || result.secure != tc.wantSecure {
-				t.Fatalf("TrustedRequestOrigin() = (%q, %v), want (%q, %v)", result.origin, result.secure, tc.wantOrigin, tc.wantSecure)
-			}
-			if tc.wantSecure {
-				if result.requiredErr != nil || result.requiredOrigin != tc.wantOrigin {
-					t.Fatalf("RequireTrustedHTTPSOrigin() = (%q, %v), want (%q, nil)", result.requiredOrigin, result.requiredErr, tc.wantOrigin)
-				}
-				return
-			}
-			if !errors.Is(result.requiredErr, apperrors.ErrAccessDenied) {
-				t.Fatalf("RequireTrustedHTTPSOrigin() error = %v, want access denied", result.requiredErr)
-			}
-		})
+func trustedRequestRejectionCases() []trustedRequestCase {
+	return []trustedRequestCase{
+		{
+			name:       "forwarded client address cannot establish trust",
+			trusted:    []string{"10.0.0.5"},
+			host:       "example.test",
+			remoteAddr: "203.0.113.7:4321",
+			headers: http.Header{
+				"X-Forwarded-For":   []string{"10.0.0.5"},
+				"X-Forwarded-Proto": []string{"https"},
+			},
+			wantOrigin: "http://example.test",
+		},
+		{
+			name:       "trusted proxy with multiple forwarded scheme values is rejected",
+			trusted:    []string{"10.0.0.5"},
+			host:       "example.test",
+			remoteAddr: "10.0.0.5:4321",
+			headers:    http.Header{"X-Forwarded-Proto": []string{"https", "http"}},
+			wantOrigin: "http://example.test",
+		},
+		{
+			name:       "trusted proxy with chained forwarded scheme is rejected",
+			trusted:    []string{"10.0.0.5"},
+			host:       "example.test",
+			remoteAddr: "10.0.0.5:4321",
+			headers:    http.Header{"X-Forwarded-Proto": []string{"https, http"}},
+			wantOrigin: "http://example.test",
+		},
+		{
+			name:       "trusted proxy without HTTPS indication is rejected",
+			trusted:    []string{"10.0.0.5"},
+			host:       "example.test",
+			remoteAddr: "10.0.0.5:4321",
+			wantOrigin: "http://example.test",
+		},
+		{
+			name:       "empty trusted proxy list fails closed",
+			host:       "example.test",
+			remoteAddr: "10.0.0.5:4321",
+			headers:    http.Header{"X-Forwarded-Proto": []string{"https"}},
+			wantOrigin: "http://example.test",
+		},
+		{
+			name:       "invalid trusted proxy list fails closed",
+			trusted:    []string{"not-a-proxy"},
+			host:       "example.test",
+			remoteAddr: "10.0.0.5:4321",
+			headers:    http.Header{"X-Forwarded-Proto": []string{"https"}},
+			wantOrigin: "http://example.test",
+		},
+		{
+			name:       "untrimmed trusted proxy entry matches Gin validation",
+			trusted:    []string{" 10.0.0.5"},
+			host:       "example.test",
+			remoteAddr: "10.0.0.5:4321",
+			headers:    http.Header{"X-Forwarded-Proto": []string{"https"}},
+			wantOrigin: "http://example.test",
+		},
+		{
+			name:       "trusted IPv6 proxy peer",
+			trusted:    []string{"fd00::/64"},
+			host:       "example.test",
+			remoteAddr: "[fd00::7]:4321",
+			headers:    http.Header{"X-Forwarded-Proto": []string{"https"}},
+			wantOrigin: "https://example.test",
+			wantSecure: true,
+		},
 	}
 }
 

@@ -2,6 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { matchesTLSQuery, tlsItem, tlsPage, tlsQueryPath } from '../fixtures/task144-tls'
 
 const clusterId = 'cluster-a'
 const namespace = 'monitoring'
@@ -169,7 +170,16 @@ function graphFor(root: Root): KubernetesResourceGraph {
 
 async function setup(context: BrowserContext, page: Page, root: Root) {
   const graph = graphFor(root)
-  const state = { status: 200, graphReads: [] as string[], writes: [] as string[] }
+  const tlsSource =
+    root.kind === 'Ingress' || root.kind === 'Gateway'
+      ? { clusterId, kind: root.kind, namespace, name }
+      : undefined
+  const state = {
+    status: 200,
+    graphReads: [] as string[],
+    tlsReads: [] as string[],
+    writes: [] as string[],
+  }
   await context.addInitScript(
     ({ selectedCluster, selectedNamespace }) => {
       localStorage.setItem(
@@ -197,6 +207,17 @@ async function setup(context: BrowserContext, page: Page, root: Root) {
     if (method !== 'GET' && url.pathname.startsWith(`${apiRoot}/`)) {
       if (url.pathname !== '/api/v1/auth/refresh') state.writes.push(`${method} ${url.pathname}`)
       return undefined
+    }
+    if (tlsSource && method === 'GET' && url.pathname === tlsQueryPath(tlsSource)) {
+      state.tlsReads.push(url.pathname + url.search)
+      if (!matchesTLSQuery(url, tlsSource)) {
+        evidence.missing.push(`incorrect TLS scope: ${url.pathname}${url.search}`)
+        return {
+          status: 400,
+          body: { error: { code: 'incorrect_scope', message: 'Incorrect TLS scope' } },
+        }
+      }
+      return { body: tlsPage([tlsItem(tlsSource, { secretName: `${name}-tls` })]) }
     }
     const graphPath = `${apiRoot}/resources/graph`
     if (url.pathname === graphPath && method === 'GET') {
@@ -310,6 +331,10 @@ async function setup(context: BrowserContext, page: Page, root: Root) {
 }
 
 for (const root of roots) {
+  const tlsSource =
+    root.kind === 'Ingress' || root.kind === 'Gateway'
+      ? { clusterId, kind: root.kind, namespace, name }
+      : undefined
   test(`${root.kind} requests its exact scoped graph only when Related resources is active`, async ({
     context,
     page,
@@ -317,6 +342,12 @@ for (const root of roots) {
     const fixture = await setup(context, page, root)
     await page.goto(scopedRoute(root))
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+    if (tlsSource) {
+      await expect(page.locator('.soha-workload-overview')).toContainText('TLS 证书')
+      await expect.poll(() => fixture.state.tlsReads).toEqual([
+        `/api/v1/clusters/${clusterId}/network/tls-certificates?namespace=${namespace}&sourceKind=${root.kind}&sourceName=${name}&limit=25`,
+      ])
+    }
     expect(fixture.state.graphReads).toEqual([])
     await page.getByRole('tab', { name: '关联资源', exact: true }).click()
     await expect(activePanel(page).locator('.react-flow__node[data-id="root"]')).toBeVisible()

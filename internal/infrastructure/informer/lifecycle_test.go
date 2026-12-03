@@ -57,99 +57,134 @@ func (api *watchPodAPI) List(ctx context.Context, options metav1.ListOptions) (*
 	return api.PodInterface.List(ctx, options)
 }
 
+type kindWatchScenario struct {
+	t                       *testing.T
+	clusterID               string
+	service                 *Service
+	api                     *watchPodAPI
+	first, second           *watch.RaceFreeFakeWatcher
+	attempts                chan int
+	allowFirst, allowSecond chan struct{}
+	events                  <-chan domainresource.ResourceStreamEvent
+	cached                  *clusterCache
+	oldGeneration           *kindGeneration
+}
+
 func TestKindWatchRequiredAndRebuildsAnEmptyPodStore(t *testing.T) {
-	const clusterID = "cluster-1"
+	scenario := newKindWatchScenario(t)
+	assertKindWatchInitialSync(t, scenario)
+	assertKindWatchFailureRebuildsPodStore(t, scenario)
+	assertKindWatchRecoveryKeepsGenerationIsolation(t, scenario)
+}
+
+func newKindWatchScenario(t *testing.T) *kindWatchScenario {
+	t.Helper()
 	client := fake.NewSimpleClientset()
-	first, second := watch.NewRaceFreeFake(), watch.NewRaceFreeFake()
-	attempts := make(chan int, 3)
-	allowFirst, allowSecond := make(chan struct{}), make(chan struct{})
+	scenario := &kindWatchScenario{
+		t: t, clusterID: "cluster-1",
+		first: watch.NewRaceFreeFake(), second: watch.NewRaceFreeFake(),
+		attempts: make(chan int, 3), allowFirst: make(chan struct{}), allowSecond: make(chan struct{}),
+	}
 	var watches int
-	api := &watchPodAPI{
+	scenario.api = &watchPodAPI{
 		PodInterface: client.CoreV1().Pods(metav1.NamespaceAll),
 		watchFn: func(ctx context.Context) (watch.Interface, error) {
 			watches++
-			attempts <- watches
+			scenario.attempts <- watches
 			switch watches {
 			case 1:
-				return openTestWatch(ctx, allowFirst, first)
+				return openTestWatch(ctx, scenario.allowFirst, scenario.first)
 			case 2:
-				return openTestWatch(ctx, allowSecond, second)
+				return openTestWatch(ctx, scenario.allowSecond, scenario.second)
 			default:
 				return nil, errors.New("unexpected test watch")
 			}
 		},
 	}
-	bundle := &k8sinfra.Bundle{Typed: watchPodClient{Interface: client, pods: api}}
-	service := New(fakeBundleManager{bundle: bundle})
-	t.Cleanup(service.Stop)
-	if err := service.RegisterCluster(t.Context(), clusterID); err != nil {
+	bundle := &k8sinfra.Bundle{Typed: watchPodClient{Interface: client, pods: scenario.api}}
+	scenario.service = New(fakeBundleManager{bundle: bundle})
+	t.Cleanup(scenario.service.Stop)
+	if err := scenario.service.RegisterCluster(t.Context(), scenario.clusterID); err != nil {
 		t.Fatal(err)
 	}
-	if received := receiveTestValue(t, attempts); received != 1 {
+	return scenario
+}
+
+func assertKindWatchInitialSync(t *testing.T, scenario *kindWatchScenario) {
+	t.Helper()
+	if received := receiveTestValue(t, scenario.attempts); received != 1 {
 		t.Fatalf("initial watch attempt = %d", received)
 	}
-	if _, err := service.ListPods(clusterID, "ns"); !errors.Is(err, ErrCacheNotReady) {
+	if _, err := scenario.service.ListPods(scenario.clusterID, "ns"); !errors.Is(err, ErrCacheNotReady) {
 		t.Fatalf("LIST before watch established = %v", err)
 	}
-	waitFor(t, 3*time.Second, func() bool { _, err := service.ListNodes(clusterID); return err == nil })
-	events, cancel, err := service.Subscribe(clusterID, "ns", []string{"Pod"})
+	waitFor(t, 3*time.Second, func() bool { _, err := scenario.service.ListNodes(scenario.clusterID); return err == nil })
+	events, cancel, err := scenario.service.Subscribe(scenario.clusterID, "ns", []string{"Pod"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer cancel()
+	t.Cleanup(cancel)
+	scenario.events = events
 	if event := receiveTestValue(t, events); event.CacheStatus != "warming" {
 		t.Fatalf("initial event = %#v", event)
 	}
-	close(allowFirst)
+	close(scenario.allowFirst)
 	if event := receiveTestValue(t, events); event.Type != "reset" || !event.ResyncRequired {
 		t.Fatalf("initial sync event = %#v", event)
 	}
-	pods, err := service.ListPods(clusterID, "ns")
+	pods, err := scenario.service.ListPods(scenario.clusterID, "ns")
 	if err != nil || pods == nil || len(pods) > 0 {
 		t.Fatalf("synchronized empty list = %#v, %v", pods, err)
 	}
-	cached, _ := service.entry(clusterID)
-	cached.mu.RLock()
-	oldGeneration := cached.generations[resourcePods]
-	cached.mu.RUnlock()
+	scenario.cached, _ = scenario.service.entry(scenario.clusterID)
+	scenario.cached.mu.RLock()
+	scenario.oldGeneration = scenario.cached.generations[resourcePods]
+	scenario.cached.mu.RUnlock()
+}
 
-	first.Stop()
-	if event := receiveTestValue(t, events); event.Type != "error" || !event.ResyncRequired {
+func assertKindWatchFailureRebuildsPodStore(t *testing.T, scenario *kindWatchScenario) {
+	t.Helper()
+	scenario.first.Stop()
+	if event := receiveTestValue(t, scenario.events); event.Type != "error" || !event.ResyncRequired {
 		t.Fatalf("watch failure event = %#v", event)
 	}
-	if _, err := service.ListPods(clusterID, "ns"); !errors.Is(err, ErrCacheNotReady) {
+	if _, err := scenario.service.ListPods(scenario.clusterID, "ns"); !errors.Is(err, ErrCacheNotReady) {
 		t.Fatalf("LIST while watch is degraded = %v", err)
 	}
-	if _, err := service.ListNodes(clusterID); err != nil {
+	if _, err := scenario.service.ListNodes(scenario.clusterID); err != nil {
 		t.Fatalf("Pod failure affected Node cache: %v", err)
 	}
-	if received := receiveTestValue(t, attempts); received != 2 {
+	if received := receiveTestValue(t, scenario.attempts); received != 2 {
 		t.Fatalf("replacement watch attempt = %d", received)
 	}
-	close(allowSecond)
-	if event := receiveTestValue(t, events); event.Type != "reset" || event.CacheStatus != "live" || !event.ResyncRequired {
+	close(scenario.allowSecond)
+	if event := receiveTestValue(t, scenario.events); event.Type != "reset" || event.CacheStatus != "live" || !event.ResyncRequired {
 		t.Fatalf("recovery event = %#v", event)
 	}
-	service.failKind(cached, clusterID, oldGeneration, errors.New("late previous failure"))
-	if pods, err := service.ListPods(clusterID, "ns"); len(pods) != 0 || err != nil {
+}
+
+func assertKindWatchRecoveryKeepsGenerationIsolation(t *testing.T, scenario *kindWatchScenario) {
+	t.Helper()
+	scenario.service.failKind(scenario.cached, scenario.clusterID, scenario.oldGeneration, errors.New("late previous failure"))
+	if pods, err := scenario.service.ListPods(scenario.clusterID, "ns"); len(pods) != 0 || err != nil {
 		t.Fatalf("late failure affected current empty cache: %v, %v", pods, err)
 	}
 	for _, spec := range clusterKindSpecs() {
 		if spec.resource == resourcePods {
-			service.publishGeneration(cached, oldGeneration, clusterID, spec, "added", &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "late", Namespace: "ns"}})
+			scenario.service.publishGeneration(scenario.cached, scenario.oldGeneration, scenario.clusterID, spec, "added", &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "late", Namespace: "ns"}})
 		}
 	}
 	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "new", Namespace: "ns", ResourceVersion: "2"}}
-	second.Add(pod)
-	if event := receiveTestValue(t, events); event.Type != "added" || event.Resource == nil || event.Resource.Name != pod.Name {
+	scenario.second.Add(pod)
+	if event := receiveTestValue(t, scenario.events); event.Type != "added" || event.Resource == nil || event.Resource.Name != pod.Name {
 		t.Fatalf("new event after replacement = %#v", event)
 	}
-	pods, err = service.ListPods(clusterID, "ns")
-	if err != nil || len(pods) != 1 || pods[0].Name != pod.Name || api.lists.Load() != 2 {
-		t.Fatalf("replacement pods = %#v, %v, Kubernetes LISTs = %d", pods, err, api.lists.Load())
+	pods, err := scenario.service.ListPods(scenario.clusterID, "ns")
+	if err != nil || len(pods) != 1 || pods[0].Name != pod.Name || scenario.api.lists.Load() != 2 {
+		t.Fatalf("replacement pods = %#v, %v, Kubernetes LISTs = %d", pods, err, scenario.api.lists.Load())
 	}
-	service.UnregisterCluster(clusterID)
-	waitFor(t, 3*time.Second, second.IsStopped)
+	scenario.service.UnregisterCluster(scenario.clusterID)
+	waitFor(t, 3*time.Second, scenario.second.IsStopped)
 }
 
 func TestKindWaitsForSuccessfulReplacementList(t *testing.T) {

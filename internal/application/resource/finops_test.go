@@ -55,63 +55,82 @@ status:
     reason: NewReplicaSetAvailable
 `
 
+type finOpsGuardCase struct {
+	name, replicaReason                                    string
+	hpa, stock, wrongCluster, noReplicaEvidence, memoryGap bool
+	pdbMin, pdbMax                                         string
+	wantCPU, wantMemory, wantReplicas                      bool
+}
+
+var finOpsGuardCases = []finOpsGuardCase{
+	{name: "enriched 14 days and healthy deployment", wantCPU: true, wantMemory: true, wantReplicas: true, replicaReason: "workload_traffic_slo_unverified"},
+	{name: "PDB allows one reduction", pdbMax: "1", wantCPU: true, wantMemory: true, wantReplicas: true, replicaReason: "workload_traffic_slo_unverified"},
+	{name: "PDB keeps all three", pdbMin: "100%", wantCPU: true, wantMemory: true, replicaReason: "pdb_blocks_reduction"},
+	{name: "HPA excludes scale advice only", hpa: true, wantCPU: true, wantMemory: true, replicaReason: "hpa_present"},
+	{name: "replica sample completeness requires replica count evidence", noReplicaEvidence: true, wantCPU: true, wantMemory: true, replicaReason: "insufficient_coverage"},
+	{name: "partial memory signal independently excludes memory and replica advice", memoryGap: true, wantCPU: true, replicaReason: "insufficient_coverage"},
+	{name: "stock owner metrics cannot establish same UID", stock: true, replicaReason: "historical_ownership_unverified"},
+	{name: "prometheus cannot overrule cluster alias", wrongCluster: true, replicaReason: "prometheus_query_failed"},
+}
+
 func TestFinOpsAgentHistoryAndReplicaGuards(t *testing.T) {
-	for _, test := range []struct {
-		name, replicaReason                                    string
-		hpa, stock, wrongCluster, noReplicaEvidence, memoryGap bool
-		pdbMin, pdbMax                                         string
-		wantCPU, wantMemory, wantReplicas                      bool
-	}{
-		{name: "enriched 14 days and healthy deployment", wantCPU: true, wantMemory: true, wantReplicas: true, replicaReason: "workload_traffic_slo_unverified"},
-		{name: "PDB allows one reduction", pdbMax: "1", wantCPU: true, wantMemory: true, wantReplicas: true, replicaReason: "workload_traffic_slo_unverified"},
-		{name: "PDB keeps all three", pdbMin: "100%", wantCPU: true, wantMemory: true, replicaReason: "pdb_blocks_reduction"},
-		{name: "HPA excludes scale advice only", hpa: true, wantCPU: true, wantMemory: true, replicaReason: "hpa_present"},
-		{name: "replica sample completeness requires replica count evidence", noReplicaEvidence: true, wantCPU: true, wantMemory: true, replicaReason: "insufficient_coverage"},
-		{name: "partial memory signal independently excludes memory and replica advice", memoryGap: true, wantCPU: true, replicaReason: "insufficient_coverage"},
-		{name: "stock owner metrics cannot establish same UID", stock: true, replicaReason: "historical_ownership_unverified"},
-		{name: "prometheus cannot overrule cluster alias", wrongCluster: true, replicaReason: "prometheus_query_failed"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			fixture := &finOpsAgentFixture{t: t, stock: test.stock, wrongCluster: test.wrongCluster, noReplicaEvidence: test.noReplicaEvidence, memoryGap: test.memoryGap, hpa: test.hpa, pdbMin: test.pdbMin, pdbMax: test.pdbMax}
-			access := &finOpsAuthorizer{t: t}
-			audit := &workloadAuditRecorder{}
-			workloads := newFinOpsAgentService(t, fixture, access, audit)
-			view, err := workloads.GetWorkloadFinOps(t.Context(), domainidentity.Principal{UserID: "viewer"}, "cluster-a", "team-a", "deployments", "api")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if access.exactViews == 0 || len(view.Containers) != 1 || string(view.Kind) != "deployments" || view.WindowEnd.Sub(view.WindowStart) != 14*24*time.Hour || view.StepSeconds != 300 || view.MinimumCoverage != .9 {
-				t.Fatalf("unexpected view: %+v", view)
-			}
-			cpu, memory := view.Containers[0].CPU, view.Containers[0].Memory
-			if (cpu.SuggestedRequest != nil) != test.wantCPU || (memory.SuggestedRequest != nil) != test.wantMemory || (view.Replicas.Suggested != nil) != test.wantReplicas || view.Replicas.Reason == nil || *view.Replicas.Reason != test.replicaReason {
-				t.Fatalf("unexpected advice or reason: %+v", view)
-			}
-			if test.wantCPU && (*cpu.Percentile != 600 || *cpu.SuggestedRequest != 780 || *cpu.EstimatedRelease != 720 || *cpu.Coverage != 1.0) {
-				t.Fatalf("incorrect CPU sizing: %+v", cpu)
-			}
-			if test.wantMemory && (*memory.Percentile != 20 || *memory.SuggestedRequest != 26 || *memory.Coverage != 1.0) {
-				t.Fatalf("incorrect memory sizing: %+v", memory)
-			}
-			if test.wantReplicas && (*view.Replicas.Suggested != 2 || view.Replicas.Confidence != "low" || *view.Replicas.CPUP99Millicores != 1800 || *view.Replicas.MemoryP99Bytes != 60) {
-				t.Fatalf("incorrect replica trial: %+v", view.Replicas)
-			}
-			if test.memoryGap && (memory.Coverage == nil || *memory.Coverage != 0.5 || memory.Reason == nil || *memory.Reason != "insufficient_coverage") {
-				t.Fatalf("expected measured memory coverage gap: %+v", memory)
-			}
-			if !test.wrongCluster && len(fixture.ranges) != finOpsDays {
-				t.Fatalf("used %d matching transport windows", len(fixture.ranges))
-			}
-			for _, window := range finOpsWindows(view.WindowStart.Add(finOpsStep)) {
-				if !test.wrongCluster && fixture.ranges[window.from.Unix()] != window.to.Unix() {
-					t.Errorf("missing day range %v", window)
-				}
-			}
-			last := audit.entries[len(audit.entries)-1]
-			if last.ClusterID != "cluster-a" || last.ResourceName != "api" || last.Namespace != "team-a" || strings.Contains(last.Summary, "deployment-uid") {
-				t.Fatalf("unexpected FinOps audit: %+v", last)
-			}
-		})
+	for _, test := range finOpsGuardCases {
+		t.Run(test.name, func(t *testing.T) { assertFinOpsGuardCase(t, test) })
+	}
+}
+
+func assertFinOpsGuardCase(t *testing.T, test finOpsGuardCase) {
+	t.Helper()
+	fixture := &finOpsAgentFixture{t: t, stock: test.stock, wrongCluster: test.wrongCluster, noReplicaEvidence: test.noReplicaEvidence, memoryGap: test.memoryGap, hpa: test.hpa, pdbMin: test.pdbMin, pdbMax: test.pdbMax}
+	access := &finOpsAuthorizer{t: t}
+	audit := &workloadAuditRecorder{}
+	workloads := newFinOpsAgentService(t, fixture, access, audit)
+	view, err := workloads.GetWorkloadFinOps(t.Context(), domainidentity.Principal{UserID: "viewer"}, "cluster-a", "team-a", "deployments", "api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if access.exactViews == 0 || len(view.Containers) != 1 || string(view.Kind) != "deployments" || view.WindowEnd.Sub(view.WindowStart) != 14*24*time.Hour || view.StepSeconds != 300 || view.MinimumCoverage != .9 {
+		t.Fatalf("unexpected view: %+v", view)
+	}
+	if (view.Containers[0].CPU.SuggestedRequest != nil) != test.wantCPU || (view.Containers[0].Memory.SuggestedRequest != nil) != test.wantMemory || (view.Replicas.Suggested != nil) != test.wantReplicas || view.Replicas.Reason == nil || *view.Replicas.Reason != test.replicaReason {
+		t.Fatalf("unexpected advice or reason: %+v", view)
+	}
+	assertFinOpsGuardSizing(t, view, test)
+	if !test.wrongCluster {
+		assertFinOpsDailyRanges(t, fixture.ranges, view.WindowStart)
+	}
+	last := audit.entries[len(audit.entries)-1]
+	if last.ClusterID != "cluster-a" || last.ResourceName != "api" || last.Namespace != "team-a" || strings.Contains(last.Summary, "deployment-uid") {
+		t.Fatalf("unexpected FinOps audit: %+v", last)
+	}
+}
+
+func assertFinOpsDailyRanges(t *testing.T, ranges map[int64]int64, start time.Time) {
+	t.Helper()
+	if len(ranges) != finOpsDays {
+		t.Fatalf("used %d matching transport windows", len(ranges))
+	}
+	for _, window := range finOpsWindows(start.Add(finOpsStep)) {
+		if ranges[window.from.Unix()] != window.to.Unix() {
+			t.Errorf("missing day range %v", window)
+		}
+	}
+}
+
+func assertFinOpsGuardSizing(t *testing.T, view sohaapi.KubernetesWorkloadFinOps, test finOpsGuardCase) {
+	t.Helper()
+	cpu, memory := view.Containers[0].CPU, view.Containers[0].Memory
+	if test.wantCPU && (*cpu.Percentile != 600 || *cpu.SuggestedRequest != 780 || *cpu.EstimatedRelease != 720 || *cpu.Coverage != 1.0) {
+		t.Fatalf("incorrect CPU sizing: %+v", cpu)
+	}
+	if test.wantMemory && (*memory.Percentile != 20 || *memory.SuggestedRequest != 26 || *memory.Coverage != 1.0) {
+		t.Fatalf("incorrect memory sizing: %+v", memory)
+	}
+	if test.wantReplicas && (*view.Replicas.Suggested != 2 || view.Replicas.Confidence != "low" || *view.Replicas.CPUP99Millicores != 1800 || *view.Replicas.MemoryP99Bytes != 60) {
+		t.Fatalf("incorrect replica trial: %+v", view.Replicas)
+	}
+	if test.memoryGap && (memory.Coverage == nil || *memory.Coverage != 0.5 || memory.Reason == nil || *memory.Reason != "insufficient_coverage") {
+		t.Fatalf("expected measured memory coverage gap: %+v", memory)
 	}
 }
 

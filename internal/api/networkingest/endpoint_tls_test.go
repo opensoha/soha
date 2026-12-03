@@ -62,7 +62,11 @@ func TestManagedEndpointRevocationOnReusedMutualTLSConnection(t *testing.T) {
 	server.StartTLS()
 	defer server.Close()
 	client := server.Client()
-	client.Transport.(*http.Transport).TLSClientConfig.Certificates = []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}
+	transport, ok := client.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("test client transport has type %T", client.Transport)
+	}
+	transport.TLSClientConfig.Certificates = []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}
 
 	post := func(want int) bool {
 		t.Helper()

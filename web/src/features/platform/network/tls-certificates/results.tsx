@@ -208,7 +208,7 @@ export function TLSResults({
               const status = attempts[target.item.manager.uid]
               return (
                 <TableRowActionMenu
-                  targetLabel={item.name}
+                  targetLabel={item.secretName}
                   items={[
                     {
                       key: 'retry',
@@ -358,7 +358,11 @@ export function TLSResults({
               {data?.items.map((item) => {
                 const certificate = item.secretReadable ? item.certificate : undefined
                 return (
-                  <section className="soha-tls-details" key={tlsItemKey(item)}>
+                  <section
+                    aria-label={`${label} ${item.secretName}`}
+                    className="soha-tls-details"
+                    key={tlsItemKey(item)}
+                  >
                     {sourceList(item)}
                     <Descriptions
                       size="small"

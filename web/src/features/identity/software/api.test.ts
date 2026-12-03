@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   deleteSoftwarePackage,
+  downloadSoftwarePackage,
   getSoftwarePackageDownloadRecords,
   getSoftwareStorage,
   importSoftwarePackage,
@@ -15,6 +16,7 @@ import type {
 
 const apiMocks = vi.hoisted(() => ({
   delete: vi.fn(),
+  getBlob: vi.fn(),
   getEnvelope: vi.fn(),
   post: vi.fn(),
   upload: vi.fn(),
@@ -122,5 +124,13 @@ describe('software package api', () => {
     expect(apiMocks.getEnvelope).toHaveBeenCalledWith(
       '/software/packages/pkg%2F1/download-records?limit=50',
     )
+  })
+
+  it('downloads an encoded package through the software API', async () => {
+    const blob = new Blob(['package'])
+    apiMocks.getBlob.mockResolvedValueOnce(blob)
+
+    await expect(downloadSoftwarePackage('pkg/1')).resolves.toBe(blob)
+    expect(apiMocks.getBlob).toHaveBeenCalledWith('/software/packages/pkg%2F1/download')
   })
 })

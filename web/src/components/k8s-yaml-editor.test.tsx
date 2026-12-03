@@ -147,7 +147,7 @@ describe('Kubernetes YAML diff editor', () => {
   })
 
   it('opens a two-sided read-only comparison without an edit mode or mutation controls', () => {
-    render({ value: 'replicas: 2', readOnly: true })
+    render({ value: 'replicas: 2', readOnly: true, comparisonMode: true })
     expect(monaco.props.options).toMatchObject({
       readOnly: true,
       originalEditable: false,
@@ -157,6 +157,19 @@ describe('Kubernetes YAML diff editor', () => {
     expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(2)
     expect(container.textContent).toContain('Left resource · Read-only')
     expect(container.textContent).toContain('Right resource · Read-only')
+    expect(container.textContent).not.toContain('Save Draft')
+    expect(container.textContent).not.toContain('Apply')
+    expect(container.textContent).not.toContain('Reset')
+  })
+
+  it('keeps an ordinary read-only resource single-pane even when a baseline is supplied', () => {
+    render({ value: 'replicas: 1', original: 'replicas: 1', readOnly: true })
+    expect(container.querySelector('[data-testid="plain-editor"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="diff-editor"]')).toBeNull()
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(0)
+    expect(container.textContent).toContain('Resource content · Read-only')
+    expect(container.textContent).not.toContain('Left resource · Read-only')
+    expect(container.textContent).not.toContain('Right resource · Read-only')
     expect(container.textContent).not.toContain('Save Draft')
     expect(container.textContent).not.toContain('Apply')
     expect(container.textContent).not.toContain('Reset')
