@@ -6,6 +6,7 @@ import { BugOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Form, Input, InputNumber, Select, Space, Typography } from 'antd'
 import { useEffect } from 'react'
+import '../copilot-pages.css'
 import { knowledgeQueries } from '../knowledge/queries'
 import { contextMutations } from './mutations'
 import type { ContextInspectInput, ContextInspectorFormValues } from './types'
@@ -48,7 +49,7 @@ export function ContextInspectorPage() {
   return (
     <div className="soha-page soha-ai-context-inspector">
       <ReadFeedback label="知识库选项" query={basesQuery} />
-      <div className="grid gap-3 xl:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]">
+      <div className="soha-copilot-context-grid">
         <Card size="small" variant="outlined" title="检查输入">
           <Form
             form={form}

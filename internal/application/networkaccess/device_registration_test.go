@@ -47,3 +47,28 @@ func TestRegisterDeviceRejectsMissingPrincipal(t *testing.T) {
 		t.Fatalf("register error = %v, want unauthorized", err)
 	}
 }
+
+type enrolledDeviceStore struct {
+	Store
+	filter domainnetworkaccess.DeviceFilter
+}
+
+func (s *enrolledDeviceStore) ListDevices(_ context.Context, filter domainnetworkaccess.DeviceFilter) ([]domainnetworkaccess.Device, error) {
+	s.filter = filter
+	return []domainnetworkaccess.Device{{ID: "device", OwnerUserID: filter.OwnerUserID}}, nil
+}
+
+func TestHasEnrolledDeviceOnlyQueriesAuthenticatedOwner(t *testing.T) {
+	store := &enrolledDeviceStore{}
+	service := &Service{store: store}
+	ctx := context.Background()
+	known, err := service.HasEnrolledDevice(ctx, domainidentity.Principal{})
+	if known || !errors.Is(err, apperrors.ErrUnauthorized) || store.filter != (domainnetworkaccess.DeviceFilter{}) {
+		t.Fatalf("anonymous enrollment lookup: known=%v err=%v filter=%+v", known, err, store.filter)
+	}
+	known, err = service.HasEnrolledDevice(ctx, domainidentity.Principal{UserID: "employee"})
+	want := domainnetworkaccess.DeviceFilter{OwnerUserID: "employee", Status: domainnetworkaccess.DeviceStatusActive, Limit: 1}
+	if !known || err != nil || store.filter != want {
+		t.Fatalf("employee enrollment lookup: known=%v err=%v filter=%+v", known, err, store.filter)
+	}
+}

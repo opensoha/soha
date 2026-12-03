@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
@@ -48,6 +49,17 @@ func (r *Repository) List(ctx context.Context, applicationID, applicationEnviron
 	}
 	query += ` ORDER BY created_at DESC, id DESC LIMIT ?`
 	args = append(args, limit)
+	return r.listWorkflowRuns(ctx, query, limit, args...)
+}
+
+func (r *Repository) ListPendingApprovalRuns(ctx context.Context, limit int) ([]domainworkflow.Run, error) {
+	const query = `SELECT ` + workflowColumns + ` FROM workflow_runs
+		WHERE scope = 'application' AND status = 'waiting_approval'
+		ORDER BY updated_at DESC, id DESC LIMIT ?`
+	return r.listWorkflowRuns(ctx, query, limit, limit)
+}
+
+func (r *Repository) listWorkflowRuns(ctx context.Context, query string, limit int, args ...any) ([]domainworkflow.Run, error) {
 	rows, err := r.db.WithContext(ctx).Raw(query, args...).Rows()
 	if err != nil {
 		return nil, fmt.Errorf("query workflow runs: %w", err)
@@ -62,6 +74,57 @@ func (r *Repository) List(ctx context.Context, applicationID, applicationEnviron
 		items = append(items, item)
 	}
 	return items, rows.Err()
+}
+
+// ListLatestForApplications returns the newest run for every application
+// binding/target partition across the requested applications in one query.
+func (r *Repository) ListLatestForApplications(ctx context.Context, applicationIDs []string) ([]domainworkflow.Run, error) {
+	applicationIDs = uniqueWorkflowApplicationIDs(applicationIDs)
+	if len(applicationIDs) == 0 {
+		return []domainworkflow.Run{}, nil
+	}
+	query := `SELECT ` + workflowColumns + ` FROM (
+		SELECT ` + workflowColumns + `,
+		       ROW_NUMBER() OVER (
+		           PARTITION BY application_id, COALESCE(NULLIF(BTRIM(metadata->>'bindingId'), ''), COALESCE(cluster_id, '') || '/' || COALESCE(namespace, '') || '/' || COALESCE(deployment_name, ''))
+		           ORDER BY created_at DESC, id DESC
+		       ) AS rn
+		FROM workflow_runs
+		WHERE scope = 'application' AND application_id IN ?
+	) latest
+	WHERE rn = 1
+	ORDER BY application_id, created_at DESC, id DESC`
+	rows, err := r.db.WithContext(ctx).Raw(query, applicationIDs).Rows()
+	if err != nil {
+		return nil, fmt.Errorf("query latest workflow runs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	items := make([]domainworkflow.Run, 0, len(applicationIDs)*2)
+	for rows.Next() {
+		item, scanErr := r.scanWorkflow(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func uniqueWorkflowApplicationIDs(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 func (r *Repository) Get(ctx context.Context, runID string) (domainworkflow.Run, error) {

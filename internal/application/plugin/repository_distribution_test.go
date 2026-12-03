@@ -20,16 +20,23 @@ import (
 
 type fixtureRepository struct {
 	source, commit    string
+	kind              string
 	manifest          []byte
 	resolves, fetches int
+	sourceTypes       []string
 }
 
-func (f *fixtureRepository) Resolve(_ context.Context, _, ref string) (string, string, string, error) {
+func (f *fixtureRepository) Resolve(_ context.Context, sourceType, _, ref string) (string, string, string, string, error) {
 	f.resolves++
-	return f.source, ref, f.commit, nil
+	f.sourceTypes = append(f.sourceTypes, sourceType)
+	kind := f.kind
+	if kind == "" {
+		kind = string(domainplugin.SourceKindGitHubRepo)
+	}
+	return kind, f.source, ref, f.commit, nil
 }
 
-func (f *fixtureRepository) FetchManifest(_ context.Context, source, commit string) ([]byte, error) {
+func (f *fixtureRepository) FetchManifest(_ context.Context, _, source, commit string) ([]byte, error) {
 	f.fetches++
 	if source != f.source || commit != f.commit {
 		return nil, apperrors.ErrNotFound

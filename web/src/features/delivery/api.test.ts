@@ -171,6 +171,61 @@ describe('deliveryApi', () => {
     ])
   })
 
+  it('forwards abort signals and bounded filters for delivery list reads', async () => {
+    const controller = new AbortController()
+    const { signal } = controller
+    apiMocks.get.mockResolvedValue({ data: [] })
+
+    await deliveryApi.applications.list(signal)
+    await deliveryApi.builds.list({}, signal)
+    await deliveryApi.workflows.list({}, signal)
+    await deliveryApi.releases.list({}, signal)
+    await deliveryApi.releaseBoard.list(
+      { applicationId: 'app-1', environmentId: 'env-1', limit: 100 },
+      signal,
+    )
+    await deliveryApi.executionHistory.list({ applicationId: 'app-1', limit: 20 }, signal)
+    await deliveryApi.releaseBundles.list(
+      {
+        applicationId: 'app-1',
+        applicationEnvironmentId: 'binding-1',
+        offset: 0,
+        status: 'completed',
+        limit: 50,
+      },
+      signal,
+    )
+    await deliveryApi.executionTasks.list(
+      {
+        applicationId: 'app-1',
+        applicationEnvironmentId: 'binding-1',
+        releaseBundleId: 'bundle-1',
+        status: 'completed',
+        providerKind: 'ci_agent_runner',
+        offset: 10,
+        limit: 100,
+      },
+      signal,
+    )
+
+    expect(apiMocks.get.mock.calls).toEqual([
+      ['/applications', { signal }],
+      ['/builds', { signal }],
+      ['/workflows', { signal }],
+      ['/releases', { signal }],
+      ['/delivery/release-board?applicationId=app-1&environmentId=env-1&limit=100', { signal }],
+      ['/delivery/execution-history?applicationId=app-1&limit=20', { signal }],
+      [
+        '/delivery/release-bundles?applicationId=app-1&applicationEnvironmentId=binding-1&offset=0&status=completed&limit=50',
+        { signal },
+      ],
+      [
+        '/delivery/execution-tasks?applicationId=app-1&applicationEnvironmentId=binding-1&releaseBundleId=bundle-1&status=completed&providerKind=ci_agent_runner&offset=10&limit=100',
+        { signal },
+      ],
+    ])
+  })
+
   it('keeps the platform environment catalog separate from application bindings', async () => {
     apiMocks.get.mockResolvedValue({ data: [] })
 

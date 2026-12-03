@@ -92,6 +92,59 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 	return items, nil
 }
 
+// ListLatestForApplications returns latest build records for many applications
+// in one batch read while preserving per-application list authorization.
+func (s *Service) ListLatestForApplications(ctx context.Context, principal domainidentity.Principal, applicationIDs []string) ([]domainbuild.Record, error) {
+	return s.listLatestForApplications(ctx, principal, nil, applicationIDs)
+}
+
+// ListLatestForApplicationsWithScope reuses already-loaded applications for
+// authorization so a batch read does not re-fetch every application row.
+func (s *Service) ListLatestForApplicationsWithScope(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string) ([]domainbuild.Record, error) {
+	return s.listLatestForApplications(ctx, principal, apps, applicationIDs)
+}
+
+func (s *Service) listLatestForApplications(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string) ([]domainbuild.Record, error) {
+	authorizer := appaccess.SnapshotForRead(ctx, s.authorizer)
+	allowed := make([]string, 0, len(applicationIDs))
+	seen := make(map[string]struct{}, len(applicationIDs))
+	for _, applicationID := range applicationIDs {
+		applicationID = strings.TrimSpace(applicationID)
+		if applicationID == "" {
+			continue
+		}
+		if _, ok := seen[applicationID]; ok {
+			continue
+		}
+		seen[applicationID] = struct{}{}
+		app, ok := apps[applicationID]
+		if !ok && authorizer != nil {
+			app, _ = s.apps.Get(ctx, applicationID)
+		}
+		if err := s.authorizeWithApp(ctx, authorizer, principal, domainaccess.ActionList, app, applicationID); err != nil {
+			continue
+		}
+		allowed = append(allowed, applicationID)
+	}
+	if len(allowed) == 0 {
+		return []domainbuild.Record{}, nil
+	}
+	if reader, ok := s.repo.(interface {
+		ListLatestForApplications(context.Context, []string) ([]domainbuild.Record, error)
+	}); ok {
+		return reader.ListLatestForApplications(ctx, allowed)
+	}
+	items := make([]domainbuild.Record, 0, len(allowed))
+	for _, applicationID := range allowed {
+		rows, err := s.repo.List(ctx, domainbuild.Filter{ApplicationID: applicationID, Limit: 20})
+		if err != nil {
+			continue
+		}
+		items = append(items, rows...)
+	}
+	return items, nil
+}
+
 func (s *Service) Get(ctx context.Context, principal domainidentity.Principal, buildID string) (domainbuild.Record, error) {
 	record, err := s.repo.Get(ctx, strings.TrimSpace(buildID))
 	if err != nil {
@@ -378,11 +431,18 @@ func (s *Service) authorize(ctx context.Context, principal domainidentity.Princi
 		return nil
 	}
 	app, _ := s.apps.Get(ctx, resourceName)
+	return s.authorizeWithApp(ctx, s.authorizer, principal, action, app, resourceName)
+}
+
+func (s *Service) authorizeWithApp(ctx context.Context, authorizer domainaccess.Authorizer, principal domainidentity.Principal, action domainaccess.Action, app domainapp.App, resourceName string) error {
+	if authorizer == nil {
+		return nil
+	}
 	permissionKey := ""
 	if action == domainaccess.ActionView || action == domainaccess.ActionList || action == domainaccess.ActionWatch {
 		permissionKey = appaccess.PermDeliveryApplicationsView
 	}
-	decision, err := s.authorizer.Authorize(ctx, domainaccess.Request{
+	decision, err := authorizer.Authorize(ctx, domainaccess.Request{
 		PermissionKey: permissionKey,
 		Principal:     principal,
 		Action:        action,
@@ -440,29 +500,6 @@ func (s *Service) recordAudit(ctx context.Context, principal domainidentity.Prin
 			"source": meta.Source,
 		},
 	})
-}
-
-func resolveBuildImageRef(metadata map[string]any, imageTag string) string {
-	if len(metadata) == 0 {
-		return strings.TrimSpace(imageTag)
-	}
-	if artifacts, ok := metadata["artifacts"].([]map[string]any); ok {
-		for _, item := range artifacts {
-			if ref := strings.TrimSpace(fmt.Sprint(item["ref"])); ref != "" {
-				return ref
-			}
-		}
-	}
-	if artifacts, ok := metadata["artifacts"].([]any); ok {
-		for _, item := range artifacts {
-			if value, ok := item.(map[string]any); ok {
-				if ref := strings.TrimSpace(fmt.Sprint(value["ref"])); ref != "" {
-					return ref
-				}
-			}
-		}
-	}
-	return strings.TrimSpace(imageTag)
 }
 
 func resolveBuildSource(app domainapp.App, sourceID string) *domainapp.BuildSource {

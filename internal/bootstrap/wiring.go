@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"github.com/google/uuid"
 	"io"
@@ -13,6 +14,7 @@ import (
 	contractenv "github.com/opensoha/soha/contracts/agent/environment"
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	accesshandler "github.com/opensoha/soha/internal/api/handlers/access"
+	apphostinghandler "github.com/opensoha/soha/internal/api/handlers/apphosting"
 	directorysynchandler "github.com/opensoha/soha/internal/api/handlers/directorysync"
 	outpostruntimehandler "github.com/opensoha/soha/internal/api/handlers/outpostruntime"
 	providerportalhandler "github.com/opensoha/soha/internal/api/handlers/providerportal"
@@ -25,6 +27,7 @@ import (
 	appaiproduction "github.com/opensoha/soha/internal/application/aiproduction"
 	appannouncement "github.com/opensoha/soha/internal/application/announcement"
 	appregistry "github.com/opensoha/soha/internal/application/app"
+	appapphosting "github.com/opensoha/soha/internal/application/apphosting"
 	appaudit "github.com/opensoha/soha/internal/application/audit"
 	appbuild "github.com/opensoha/soha/internal/application/build"
 	appcatalog "github.com/opensoha/soha/internal/application/catalog"
@@ -84,7 +87,6 @@ import (
 	dbinfra "github.com/opensoha/soha/internal/infrastructure/db"
 	feishudirectory "github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu"
 	executionbackendinfra "github.com/opensoha/soha/internal/infrastructure/executionbackend"
-	"github.com/opensoha/soha/internal/infrastructure/githubplugin"
 	gitlabinfra "github.com/opensoha/soha/internal/infrastructure/gitlab"
 	informerinfra "github.com/opensoha/soha/internal/infrastructure/informer"
 	knowledgeconnectors "github.com/opensoha/soha/internal/infrastructure/knowledge/connectors"
@@ -96,6 +98,7 @@ import (
 	mcplogsinfra "github.com/opensoha/soha/internal/infrastructure/mcp/logs"
 	mcpmetricsinfra "github.com/opensoha/soha/internal/infrastructure/mcp/metrics"
 	observabilityproviderinfra "github.com/opensoha/soha/internal/infrastructure/observabilityprovider"
+	plugininfra "github.com/opensoha/soha/internal/infrastructure/pluginrepo"
 	ratelimitinfra "github.com/opensoha/soha/internal/infrastructure/ratelimit"
 	releasebackendinfra "github.com/opensoha/soha/internal/infrastructure/releasebackend"
 	resourcebackendinfra "github.com/opensoha/soha/internal/infrastructure/resourcebackend"
@@ -278,6 +281,7 @@ type coreServices struct {
 	integrationService             *appintegration.Service
 	pluginService                  *appplugin.Service
 	softwareService                *appsoftware.Service
+	appHostingService              *appapphosting.Service
 	contentDLPService              *appcontentdlp.Service
 	companionService               *appcompanion.Service
 	identityProviderService        *appidentityprovider.Service
@@ -560,6 +564,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	menuService.SetModuleState(runtimeConfigService)
 	moduleService := appmodule.NewRuntime(runtimeConfigService)
 	settingsService := appsettings.New(repos.settingsRepository, permissionResolver, auditService, operationService)
+	settingsService.SetAssistantMeshSettingsDependencies(repos.settingsRepository, repos.identityRepository)
 	settingsService.SetInstrumentation(infra.logger.Named("settings").With(
 		zap.String("event", "settings.evidence.record_failed"),
 	))
@@ -610,6 +615,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		infra.cancel()
 		return nil, fmt.Errorf("build network access service: %w", err)
 	}
+	networkAccessService.SetAccessNetworkCatalog(repos.networkAccessRepository)
 	networkEnrollmentService, err := appnetworkaccess.NewEnrollmentService(repos.networkRuntimeRepository, repos.networkProxyRepository, permissionResolver, auditService, operationService)
 	if err != nil {
 		infra.cancel()
@@ -705,7 +711,8 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		},
 	}})
 
-	contentSecurity, err := newContentSecurityServices(infra, repos, accessService, permissionResolver, systemIntegrationService, secretService, identityMFAService)
+	deliveryCore.providerPortal.SetMFACredentialReader(identityMFAService)
+	contentSecurity, err := newContentSecurityServices(ctx, cfg.Database, infra, repos, accessService, permissionResolver, systemIntegrationService, secretService, auditService, identityMFAService, cfg.Security.CredentialEncryptionKeys.Active().Secret())
 	if err != nil {
 		infra.cancel()
 		return nil, err
@@ -714,6 +721,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	return &coreServices{
 		endpointControls:               contentSecurity.endpoint,
 		managedContent:                 contentSecurity.managed,
+		appHostingService:              contentSecurity.appHosting,
 		permissionResolver:             permissionResolver,
 		auditService:                   auditService,
 		operationService:               operationService,
@@ -951,6 +959,15 @@ func newDeliveryCoreServices(cfg cfgpkg.Config, infra *infrastructure, repos *re
 			return nil, fmt.Errorf("generate repository preview signing key: %w", err)
 		}
 	}
+	repositorySource, err := plugininfra.NewMultiSource(plugininfra.Options{
+		GitHubToken:  cfg.Plugins.Repository.GitHubToken,
+		GiteaToken:   cfg.Plugins.Repository.GiteaToken,
+		GitLabToken:  cfg.Plugins.Repository.GitLabToken,
+		AllowedHosts: cfg.Plugins.Repository.AllowedHosts,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("configure plugin repository sources: %w", err)
+	}
 	plugins := appplugin.NewWithOptions(
 		repos.pluginRepository,
 		permissions,
@@ -958,7 +975,7 @@ func newDeliveryCoreServices(cfg cfgpkg.Config, infra *infrastructure, repos *re
 		appplugin.WithMarketplaceProvider(marketplaceProvider),
 		appplugin.WithExtensionRegistry(pluginExtensions),
 		appplugin.WithCompanionArtifacts(companionArtifacts),
-		appplugin.WithRepositoryDistribution(githubplugin.New(cfg.Plugins.Repository.GitHubToken), previewKey),
+		appplugin.WithRepositoryDistribution(repositorySource, previewKey),
 	)
 	if err := plugins.Reconcile(infra.lifecycleCtx); err != nil {
 		return nil, err
@@ -1059,7 +1076,7 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func newVirtualizationService(lifecycleCtx context.Context, cfg cfgpkg.Config, infra *infrastructure, repos *repositories, core *coreServices) *appvirtualization.Service {
+func newVirtualizationService(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, core *coreServices) *appvirtualization.Service {
 	virtualizationService := appvirtualization.MustNew(
 		appvirtualization.Dependencies{
 			Connections:      repos.virtualizationRepository,
@@ -1102,9 +1119,6 @@ func newVirtualizationService(lifecycleCtx context.Context, cfg cfgpkg.Config, i
 		},
 	)
 	virtualizationService.SetInstrumentation(infra.runtimeMetrics)
-	if core.runtimeConfigService.ModuleEnabled("virtualization") {
-		virtualizationService.Start(lifecycleCtx)
-	}
 	return virtualizationService
 }
 
@@ -1125,7 +1139,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	workflowService.SetInstrumentation(infra.logger.Named("workflow"), infra.runtimeMetrics)
 	workflowService.SetAlertMutator(core.monitoringService)
 	core.executionService.SetWorkflowExecutionTaskSink(workflowService)
-	virtualizationService := newVirtualizationService(lifecycleCtx, cfg, infra, repos, core)
+	virtualizationService := newVirtualizationService(cfg, infra, repos, core)
 	personalVM, err := newPersonalEnvironmentVM(core.identityService, repos.copilotRepository, virtualizationService)
 	if err != nil {
 		panic(fmt.Errorf("build personal environment VM runtime: %w", err))
@@ -1205,6 +1219,9 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	copilotService.SetInspectionParallelism(cfg.Runtime.CopilotInspectionParallelism)
 	copilotService.SetInstrumentation(infra.logger.Named("copilot"), infra.runtimeMetrics)
 	copilotService.SetSecretLeaseService(core.secretService)
+	if core.appHostingService != nil {
+		core.appHostingService.SetWorkspaceBundleSource(copilotService)
+	}
 	agentProviderService, err := appagentharness.NewProviderControlPlane(
 		appagentharness.NewProviderReconciler(core.pluginExtensions),
 		core.permissionResolver,
@@ -1283,9 +1300,11 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	deliveryService.SetExecutionPrincipalReader(core.identityService)
 	deliveryService.SetDockerDelivery(dockerService)
 	deliveryService.SetLogRuntime(core.resourceService.Logs(), core.identityService)
-	if governanceService, governanceErr := appdeliverygovernance.New(repos.deliveryRepository, core.auditService); governanceErr == nil {
-		deliveryService.SetGovernance(governanceService)
+	governanceService, governanceErr := appdeliverygovernance.New(repos.deliveryRepository, core.auditService)
+	if governanceErr != nil {
+		panic(fmt.Errorf("build delivery governance service: %w", governanceErr))
 	}
+	deliveryService.SetGovernance(governanceService)
 	core.catalogService.SetTemplateUsageRuntimeReaders(appcatalog.TemplateUsageRuntimeReaders{
 		Builds:    core.buildService,
 		Workflows: workflowService,
@@ -1548,6 +1567,19 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 		DirectorySync:       directorySyncHandler,
 	}
 	wireAIRouteHandlers(&dependencies, cfg, core, delivery, gateway)
+	if cfg.AIGateway.FeishuMesh.Enabled && (!cfg.Modules.AI.Enabled || !cfg.Modules.AIGateway.Enabled) {
+		return apiRoutes.Dependencies{}, errors.New("the Heya Feishu channel requires AI and AI Gateway modules")
+	}
+	var heya *portalHeyaSource
+	if cfg.Modules.AI.Enabled {
+		heya, err = wireAssistantMeshRoutes(cfg, &dependencies, infra, repos, core, delivery, gateway)
+		if err != nil {
+			return apiRoutes.Dependencies{}, err
+		}
+	}
+	wirePortalInbox(&dependencies, cfg.Modules, repos, core, delivery, gateway, heya)
+	wirePortalOnboarding(&dependencies, infra.databaseStore.DB(), cfg.Modules, core, heya)
+	wireSpaceMap(&dependencies, infra.databaseStore.DB(), core, delivery, gateway, heya)
 	wirePlatformRouteHandlers(&dependencies, cfg, infra, core, delivery, platform)
 	return dependencies, nil
 }
@@ -1711,6 +1743,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 		core.pluginService, core.pluginService, core.pluginService, core.pluginService,
 	)
 	dependencies.Software = apiHandlers.NewSoftwareHandler(core.softwareService)
+	dependencies.AppHosting = apphostinghandler.New(core.appHostingService, apphostinghandler.WithAccessTokenParser(core.identityService))
 	dependencies.ManagedContentDestinations = apiHandlers.NewManagedContentDestinationsHandler(core.managedContent)
 	dependencies.ManagedContentTransfers = apiHandlers.NewManagedContentTransfersHandler(core.managedContent)
 	dependencies.ManagedContentWorkflow = apiHandlers.NewManagedContentWorkflowHandler(core.managedContent)
@@ -1722,7 +1755,8 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	dependencies.Virtualization = newVirtualizationHandler(delivery.virtualizationService)
 	dependencies.Docker = newDockerHandler(delivery.dockerService, delivery.dockerTerminals, cfg.Runtime.ExecutionRunnerKeys)
 	dependencies.NetworkAccess = apiHandlers.NewNetworkAccessHandler(apiHandlers.NetworkAccessServices{
-		Device: core.networkAccessService, Site: core.networkAccessService, Space: core.networkAccessService,
+		AccessNetwork: core.networkAccessService,
+		Device:        core.networkAccessService, Site: core.networkAccessService, Space: core.networkAccessService,
 		Resource: core.networkAccessService, Gateway: core.networkAccessService, MihomoProfile: core.networkAccessService,
 		NASBinding: core.networkAccessService, SiteProfileBinding: core.networkAccessService, Session: core.networkAccessService,
 		Policy: core.networkAccessService, PolicyEvaluation: core.networkAccessService, Workload: core.networkAccessService,
@@ -1749,7 +1783,11 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	)
 	dependencies.SystemIntegrations = apiHandlers.NewSystemIntegrationHandler(core.systemIntegrationService)
 	dependencies.Secrets = apiHandlers.NewSecretHandlerWithRunnerKeys(core.secretService, cfg.Runtime.ExecutionRunnerKeys)
-	dependencies.Auth = newAuthHandler(core.identityService, core.accessConsoleService, core.settingsService, cfg.Auth)
+	dependencies.Auth = newAuthHandler(core.identityService, core.accessConsoleService, core.settingsService, cfg.Auth).
+		WithApplicationWorkbench(apiHandlers.AuthApplicationWorkbenchServices{
+			Tokens: core.identityService, Applications: core.applicationService,
+			Environments: delivery.deliveryService, Modules: core.runtimeConfigService,
+		})
 	dependencies.MFA = apiHandlers.NewMFAHandler(core.identityMFAService)
 	dependencies.OutpostLifecycle = outpostruntimehandler.New(core.outpostLifecycle, core.outpostExecutor)
 	dependencies.ProviderPortal = providerportalhandler.New(providerportalhandler.Services{
@@ -1775,7 +1813,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 
 func newDeliveryHandler(service *appdelivery.Service, keys keyring.Ring, agents apiHandlers.DeliveryAgentAuthenticator) *apiHandlers.DeliveryHandler {
 	return apiHandlers.NewDeliveryHandlerWithServices(apiHandlers.DeliveryServices{
-		Agents: agents, Helm: service,
+		Agents: agents, Helm: service, Pods: service,
 		Applications: service, Releases: service, Executions: service, Runtime: service,
 		Imports: service, Blueprints: service, Drafts: service, Actions: service, Runner: service, Logs: service,
 	}, keys)

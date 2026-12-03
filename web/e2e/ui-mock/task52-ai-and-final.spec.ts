@@ -584,7 +584,7 @@ test('Task52 handoff reads and retries without consuming the one-time login', as
 })
 
 for (const [route, target, label] of [
-  ['/account/settings', '/account/profile', '资料样板'],
+  ['/account/settings', '/portal/profile', '资料样板'],
   ['/settings/about', '/about', '关于 Soha'],
   ['/about', '/about', '关于 Soha'],
 ])

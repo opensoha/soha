@@ -3,26 +3,44 @@ import { providerPortalRoutes } from './routes'
 
 const routePages = vi.hoisted(() => ({
   catalog: () => null,
+  colleagueWorks: () => null,
+  colleagueAuthor: () => null,
+  myApps: () => null,
   applicationDetail: () => null,
   security: () => null,
+  inbox: () => null,
 }))
 
 vi.mock('./catalog/page', () => ({ SohaProviderPortalPage: routePages.catalog }))
+vi.mock('./colleague-works/list-page', () => ({
+  PortalColleagueWorksPage: routePages.colleagueWorks,
+}))
+vi.mock('./colleague-works/author-page', () => ({
+  PortalColleagueAuthorPage: routePages.colleagueAuthor,
+}))
+vi.mock('./my-apps/page', () => ({
+  PortalMyHostedAppsPage: routePages.myApps,
+}))
 vi.mock('./application-detail/page', () => ({
   PortalApplicationDetailPage: routePages.applicationDetail,
 }))
 vi.mock('./security/page', () => ({ PortalSecurityPage: routePages.security }))
+vi.mock('./inbox/page', () => ({ PortalInboxPage: routePages.inbox }))
 
 describe('Provider Portal route manifest', () => {
-  it('maps the three portal routes to three distinct leaf modules', async () => {
+  it('maps all seven portal routes to distinct leaf modules with scoped permissions', async () => {
     const expectedPages = new Map([
       ['provider-portal', routePages.catalog],
+      ['provider-portal-colleague-works', routePages.colleagueWorks],
+      ['provider-portal-colleague-author', routePages.colleagueAuthor],
+      ['provider-portal-my-apps', routePages.myApps],
       ['provider-portal-application-detail', routePages.applicationDetail],
       ['provider-portal-security', routePages.security],
+      ['provider-portal-inbox', routePages.inbox],
     ])
 
-    expect(providerPortalRoutes).toHaveLength(3)
-    expect(providerPortalRoutes.every((route) => route.shell === 'portal')).toBe(true)
+    expect(providerPortalRoutes).toHaveLength(7)
+    expect(providerPortalRoutes.every((route) => route.shell === 'app')).toBe(true)
     expect(providerPortalRoutes[0].meta).toMatchObject({
       path: '/portal',
       title: '门户首页',
@@ -32,9 +50,61 @@ describe('Provider Portal route manifest', () => {
       permissionKey: 'identity.portal.view',
     })
     expect(providerPortalRoutes[1].meta).toMatchObject({
+      id: 'provider-portal-colleague-works',
+      path: '/portal/colleague-works',
+      navVisible: false,
+      parentId: 'provider-portal',
+      workbenchId: 'home',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    })
+    expect(providerPortalRoutes[2].meta).toMatchObject({
+      id: 'provider-portal-colleague-author',
+      path: '/portal/colleague-works/authors/:authorId',
+      navVisible: false,
+      parentId: 'provider-portal',
+      workbenchId: 'home',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    })
+    expect(providerPortalRoutes[3].meta).toMatchObject({
+      id: 'provider-portal-my-apps',
+      path: '/portal/my-apps',
+      navVisible: false,
+      parentId: 'provider-portal',
+      workbenchId: 'home',
+      menuId: 'home-workbench',
+      permissionKeysAny: ['apphosting.apps.view', 'apphosting.apps.publish'],
+      scopeMode: 'passive',
+      workspace: 'system',
+    })
+    expect(providerPortalRoutes[4].meta).toMatchObject({
       path: '/portal/applications/:applicationId',
       permissionKey: 'identity.applications.view',
     })
+    expect(
+      providerPortalRoutes.find((route) => route.meta.id === 'provider-portal-inbox')?.meta,
+    ).toMatchObject({
+      path: '/portal/inbox',
+      title: '待办收件箱',
+      description: '全站统一待办与审批收件箱',
+      icon: 'IconInbox',
+      group: 'identity',
+      workbenchId: 'home',
+      requiresAuth: true,
+      tabbar: false,
+      navVisible: false,
+      parentId: 'provider-portal',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    })
+
     const loadedPages = await Promise.all(
       providerPortalRoutes.map(async (route) => {
         const module = await route.load()
@@ -43,6 +113,6 @@ describe('Provider Portal route manifest', () => {
       }),
     )
 
-    expect(new Set(loadedPages).size).toBe(3)
+    expect(new Set(loadedPages).size).toBe(7)
   })
 })

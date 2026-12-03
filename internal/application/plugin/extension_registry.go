@@ -21,6 +21,10 @@ func (r *ExtensionRegistry) RegisterPlugin(item domainplugin.InstalledPlugin, co
 	if r == nil {
 		return
 	}
+	if item.Status != statusEnabled {
+		r.UnregisterPlugin(item.ID)
+		return
+	}
 	records := extensionRecordsFromManifest(item, configured)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -79,15 +83,15 @@ func (r *ExtensionRegistry) List(scope string) []domainplugin.ExtensionRecord {
 }
 
 func extensionRecordsFromManifest(item domainplugin.InstalledPlugin, configured bool) []domainplugin.ExtensionRecord {
-	points := item.Manifest.ExtensionPoints
-	if points == nil {
-		return []domainplugin.ExtensionRecord{}
-	}
 	runtimeMode := "manifest-only"
 	if item.Manifest.Runtime != nil && item.Manifest.Runtime.Mode != "" {
 		runtimeMode = string(item.Manifest.Runtime.Mode)
 	}
+	points := item.Manifest.ExtensionPoints
 	records := []domainplugin.ExtensionRecord{}
+	if points == nil {
+		return appendManifestCapabilities(item, configured, runtimeMode, records)
+	}
 	add := func(scope, point string, contributions []sohaapi.PluginExtensionContribution) {
 		for _, contribution := range contributions {
 			records = append(records, extensionRecord(item, configured, runtimeMode, scope, point, contribution))
@@ -160,7 +164,7 @@ func extensionRecordsFromManifest(item domainplugin.InstalledPlugin, configured 
 		add("gateway", "gateway.prompts", points.Gateway.Prompts)
 		add("gateway", "gateway.policies", points.Gateway.Policies)
 	}
-	return records
+	return appendManifestCapabilities(item, configured, runtimeMode, records)
 }
 
 func extensionRecord(

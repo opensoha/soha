@@ -66,10 +66,11 @@ func defaultUnboundedHTTPLegacy() map[string]map[string]string {
 
 func defaultExecSupervisorAllowlist() map[string]string {
 	return map[string]string{
-		"internal/networkproxyruntime/adapter_stdio.go":   "Process-group supervised via ownedProcessFence",
-		"internal/networkproxyruntime/engine.go":          "Process-group supervised via ownedProcessFence",
-		"internal/networkproxyruntime/kernel_artifact.go": "Process-group supervised via runOwnedCommand",
-		"internal/radiusruntime/supervisor.go":            "FreeRADIUS daemon lifecycle supervised by Supervisor",
+		"internal/networkproxyruntime/adapter_stdio.go":              "Process-group supervised via ownedProcessFence",
+		"internal/networkproxyruntime/engine.go":                     "Process-group supervised via ownedProcessFence",
+		"internal/networkproxyruntime/kernel_artifact.go":            "Process-group supervised via runOwnedCommand",
+		"internal/radiusruntime/supervisor.go":                       "FreeRADIUS daemon lifecycle supervised by Supervisor",
+		"internal/infrastructure/storagedriverhost/process_linux.go": "Privileged storage-driver guard re-execs and reaps its child in an owned PID namespace",
 	}
 }
 

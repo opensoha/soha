@@ -295,6 +295,7 @@ function candidateFixture(t) {
   const checker = join(contracts, "scripts/check-consumers.mjs");
   copyFileSync(script, checker);
   copyFileSync(join(dirname(script), "archived-go-sdk.mjs"), join(contracts, "scripts/archived-go-sdk.mjs"));
+  copyFileSync(join(dirname(script), "verify-native-receipt.mjs"), join(contracts, "scripts/verify-native-receipt.mjs"));
   writeFileSync(join(contracts, "package.json"), '{"version":"0.1.0"}');
   const git = (...args) => {
     const result = spawnSync("git", ["-C", contracts, ...args], { encoding: "utf8" });
@@ -446,7 +447,7 @@ test("candidate Skills binds every producer schema while declared preserves its 
   }
 });
 
-// Real, network-disabled Go/npm processes in an owned tiny source workspace.
+// Real, network-disabled Go/pnpm processes in an owned tiny source workspace.
 // Copy the canonical checker/helper, never replace their checks with a test implementation.
 function internalFixture(t) {
   const root = mkdtempSync(join(tmpdir(), "internal-source-unit-"));
@@ -466,28 +467,37 @@ function internalFixture(t) {
   write("contracts/go.mod", "module github.com/opensoha/soha/contracts\n\ngo 1.27.4\n");
   write("contracts/go.sum", "");
   write("contracts/b2unpublished/probe.go", 'package b2unpublished\nconst SourceOnly = "B2_SOURCE_ONLY_FIXTURE"\n');
-  const workspacePaths = ["contracts", "web", "connectors", "cli/npm/cli"];
-  writeJSON("package.json", { private: true, workspaces: workspacePaths });
+  const workspacePaths = ["contracts", "web", "connectors", "cli/npm/cli", "plugin-sdk/ui"];
+  writeJSON("package.json", { name: "soha-source-workspace", private: true, packageManager: "pnpm@10.33.2" });
+  write("pnpm-workspace.yaml", "packages:\n" + workspacePaths.map((part) => `  - ${part}\n`).join(""));
   writeJSON("contracts/package.json", { name: "@opensoha/contracts", version: "0.1.29", type: "module", exports: {
     "./gen/ts/sohaapi": "./gen/ts/sohaapi/index.ts", "./b2unpublished": "./b2unpublished/index.js"
   } });
   write("contracts/gen/ts/sohaapi/index.ts", 'export const sourceOnly = "B2_SOURCE_ONLY_FIXTURE"\n');
   write("contracts/b2unpublished/index.js", 'export const sourceOnly = "B2_SOURCE_ONLY_FIXTURE"\n');
-  writeJSON("web/package.json", { name: "soha-web", version: "0.0.0", type: "module", dependencies: { "@opensoha/contracts": "file:../contracts" }, scripts: { build: "node build.mjs" } });
+  writeJSON("web/package.json", { name: "soha-web", version: "0.0.0", type: "module", dependencies: { "@opensoha/contracts": "workspace:*" }, scripts: { build: "node build.mjs" } });
   write("web/build.mjs", 'import assert from "node:assert/strict"; import { sourceOnly } from "@opensoha/contracts/b2unpublished"; assert.equal(sourceOnly, "B2_SOURCE_ONLY_FIXTURE");\n');
   writeJSON("connectors/package.json", { name: "@opensoha/connectors", version: "0.1.0" });
   writeJSON("cli/npm/cli/package.json", { name: "@opensoha/cli", version: "0.1.8" });
-  const packages = { "": { workspaces: workspacePaths } };
-  for (const part of workspacePaths) {
-    const manifest = JSON.parse(readFileSync(join(root, part, "package.json")));
-    packages[part] = manifest;
-    packages["node_modules/" + manifest.name] = { resolved: part, link: true };
-    const installed = join(root, "node_modules", manifest.name);
-    mkdirSync(dirname(installed), { recursive: true });
-    symlinkSync(join(root, part), installed, "dir");
-  }
-  // Link-only fixture: no registry package or invented checksum.
-  writeJSON("package-lock.json", { lockfileVersion: 3, packages });
+  writeJSON("plugin-sdk/ui/package.json", { name: "@opensoha/plugin-ui-sdk", version: "0.1.0" });
+  // Link-only fixture with the same importer and installed symlink layout as pnpm.
+  write("pnpm-lock.yaml", `lockfileVersion: '9.0'
+
+importers:
+  .: {}
+  cli/npm/cli: {}
+  connectors: {}
+  contracts: {}
+  plugin-sdk/ui: {}
+  web:
+    dependencies:
+      '@opensoha/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+`);
+  const installed = join(root, "web/node_modules/@opensoha/contracts");
+  mkdirSync(dirname(installed), { recursive: true });
+  symlinkSync(join(root, "contracts"), installed, "dir");
   const required = ["contracts/skills/skill-manifest.schema.json", "contracts/presets/mcp-preset.schema.json",
     "contracts/profiles/agent-profile.schema.json", "contracts/auth/permission-catalog.json",
     "internal/application/aigateway/catalog.go", "internal/domain/cluster/capabilities.go"];
@@ -496,6 +506,7 @@ function internalFixture(t) {
   mkdirSync(join(root, "contracts/scripts"));
   copyFileSync(script, join(root, "contracts/scripts/check-consumers.mjs"));
   copyFileSync(join(dirname(script), "archived-go-sdk.mjs"), join(root, "contracts/scripts/archived-go-sdk.mjs"));
+  copyFileSync(join(dirname(script), "verify-native-receipt.mjs"), join(root, "contracts/scripts/verify-native-receipt.mjs"));
   mkdirSync(join(root, "scripts"));
   copyFileSync(resolve(dirname(script), "../../scripts/source-workspace.py"), join(root, "scripts/source-workspace.py"));
   copyFileSync(resolve(dirname(script), "../../scripts/check-module-boundaries.go"), join(root, "scripts/check-module-boundaries.go"));
@@ -509,7 +520,7 @@ function internalFixture(t) {
   return { root, write, writeJSON, checker: join(root, "contracts/scripts/check-consumers.mjs"), head: git("rev-parse", "HEAD"), test: t };
 }
 function frozenInputs(root) {
-  return Object.fromEntries(["package.json", "package-lock.json", "go.work", "go.mod", "go.sum", "contracts/package.json", "contracts/go.mod", "contracts/go.sum", "web/package.json", "cli/go.mod", "cli/go.sum", "agent/go.mod", "agent/go.sum", "connectors/package.json", "cli/npm/cli/package.json"].map((name) => [name,
+  return Object.fromEntries(["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "go.work", "go.mod", "go.sum", "contracts/package.json", "contracts/go.mod", "contracts/go.sum", "web/package.json", "cli/go.mod", "cli/go.sum", "agent/go.mod", "agent/go.sum", "connectors/package.json", "cli/npm/cli/package.json", "plugin-sdk/ui/package.json"].map((name) => [name,
     existsSync(join(root, name)) ? readFileSync(join(root, name), "utf8") : null]));
 }
 function internalRun(f, args = []) {
@@ -523,10 +534,13 @@ test("internal source compiles unpublished Go and Web SDK imports offline withou
   assert.equal(report.dependencyMode, "internal-source");
   assert.equal(report.status, "passed");
   assert.deepEqual(report.results.map(({ consumer, status }) => [consumer, status]), [["soha", "passed"], ["soha-web", "passed"], ["soha-cli", "passed"], ["soha-agent", "passed"], ["soha-skills", "passed"]]);
+  assert.deepEqual(report.results.find((item) => item.consumer === "soha-web").commands,
+    [["pnpm", ["--filter", "soha-web", "run", "build"]]]);
   assert.equal(report.results[0].nativeQualification.status, "not-applicable");
   assert.equal(report.results[0].nativeQualification.reason, "fixed source has no native suite");
   assert.equal(report.contractsRevision.head, f.head);
-  assert.match(report.workspaceInputs["package-lock.json"], /^[a-f0-9]{64}$/);
+  for (const path of ["pnpm-workspace.yaml", "pnpm-lock.yaml"]) assert.match(report.workspaceInputs[path], /^[a-f0-9]{64}$/);
+  assert.equal(report.workspaceInputs["package-lock.json"], undefined);
   assert.deepEqual(frozenInputs(f.root), before);
   assert.ok(existsSync(join(f.root, "contracts/scripts/check-consumers.mjs")), "cleanup must preserve source root");
 });
@@ -551,18 +565,20 @@ for (const invalid of ["missing-go", "wrong-module", "work-use", "work-replace",
     if (invalid === "wrong-module") f.write("contracts/go.mod", "module invalid.example/wrong\n\ngo 1.27.4\n");
     if (invalid === "work-use") f.write("go.work", "go 1.27.4\nuse .\n");
     if (invalid === "work-replace") f.write("go.work", 'go 1.27.4\nuse (\n.\n./contracts\n)\nreplace github.com/opensoha/soha/contracts => ./contracts\n');
-    if (invalid === "missing-lock") rmSync(join(f.root, "package-lock.json"));
+    if (invalid === "missing-lock") rmSync(join(f.root, "pnpm-lock.yaml"));
     if (invalid === "child-lock") f.write("web/package-lock.json", "{}\n");
-    if (invalid === "missing-link") rmSync(join(f.root, "node_modules/@opensoha/contracts"));
+    const nativeLink = join(f.root, "web/node_modules/@opensoha/contracts");
+    if (invalid === "missing-link") rmSync(nativeLink);
     if (["redirect-link", "redirect-web-resolution"].includes(invalid)) {
       f.writeJSON("other-sdk/package.json", { name: "@opensoha/contracts", version: "0.1.29", exports: { "./gen/ts/sohaapi": "./entry.js" } });
       f.write("other-sdk/entry.js", "module.exports = {}\n");
       if (invalid === "redirect-link") {
-        rmSync(join(f.root, "node_modules/@opensoha/contracts"));
-        symlinkSync(join(f.root, "other-sdk"), join(f.root, "node_modules/@opensoha/contracts"), "dir");
+        rmSync(nativeLink);
+        symlinkSync(join(f.root, "other-sdk"), nativeLink, "dir");
       } else {
-        mkdirSync(join(f.root, "web/node_modules/@opensoha"), { recursive: true });
-        symlinkSync(join(f.root, "other-sdk"), join(f.root, "web/node_modules/@opensoha/contracts"), "dir");
+        // The installed link is correct, but the exported entry escapes the checkout.
+        rmSync(join(f.root, "contracts/gen/ts/sohaapi/index.ts"));
+        symlinkSync(join(f.root, "other-sdk/entry.js"), join(f.root, "contracts/gen/ts/sohaapi/index.ts"), "file");
       }
     }
     if (invalid === "missing-web") rmSync(join(f.root, "web"), { recursive: true });
@@ -608,14 +624,14 @@ test("internal mode rejects declared, external selection, source root redirectio
   assert.deepEqual(frozenInputs(f.root), before);
 });
 
-test("external declared and candidate never install inside the producer npm workspace", (t) => {
+test("external declared and candidate never install inside the producer workspace", (t) => {
   const f = internalFixture(t);
   f.writeJSON("soha-web/package.json", { name: "soha-web", scripts: { build: "exit 99" } });
   const before = frozenInputs(f.root);
   for (const mode of [[], ["--declared"]]) {
     const result = run(f.root, ["--consumer", "soha-web", ...mode], {}, f.checker);
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /outside the source npm workspace/);
+    assert.match(result.stderr, /outside the source workspace/);
     assert.deepEqual(frozenInputs(f.root), before);
   }
 });
@@ -633,7 +649,7 @@ function nativeSuite(f, { partial = false, helper = true, core = f.root } = {}) 
 }
 
 // Fixture-only subprocess boundary: canonical checker/workspace checks and ordinary
-// Go/npm fixture commands remain real. This never executes or proves native kernels.
+// Go/pnpm fixture commands remain real. This never executes or proves native kernels.
 function fakeNative(f, variant = "pass", extra = {}) {
   const preload = join(f.root, "fixture-native-preload.mjs");
   const nativeRoot = mkdtempSync(join(tmpdir(), "native-caller-artifacts-unit-"));
@@ -689,7 +705,7 @@ childProcess.spawnSync = (command, args, options) => {
 };
 syncBuiltinESMExports();
 `);
-  // Preserve the canonical wrapper directory/token so real nested Go/npm checks share its lock.
+  // Preserve the canonical wrapper directory/token so real nested Go/pnpm checks share its lock.
   return { sentinelDirectory: nativeRoot, environment: { ...extra,
     NODE_OPTIONS: [extra.NODE_OPTIONS, "--import=" + pathToFileURL(preload).href].filter(Boolean).join(" ") } };
 }
@@ -910,10 +926,10 @@ function recoveryFixture(t) {
   };
   // Local object-only clone: the immutable tag supplies source, never its old CI tools.
   git("clone", "--quiet", "--shared", "--no-checkout", owner, source);
-  git("-C", source, "sparse-checkout", "set", "--no-cone", "/contracts/", "/skills/", "/go.work", "/go.mod");
+  git("-C", source, "sparse-checkout", "set", "--no-cone", "/contracts/", "/skills/", "/web/package.json", "/package.json", "/package-lock.json", "/go.work", "/go.mod");
   git("-C", source, "checkout", "--quiet", "--detach", recoveredContractsSHA);
   mkdirSync(join(control, "contracts/scripts"), { recursive: true });
-  for (const name of ["check-consumers.mjs", "archived-go-sdk.mjs"]) {
+  for (const name of ["check-consumers.mjs", "archived-go-sdk.mjs", "verify-native-receipt.mjs"]) {
     copyFileSync(join(dirname(script), name), join(control, "contracts/scripts", name));
   }
   writeFileSync(join(control, "contracts/package.json"), '{"version":"9.9.9"}\n');
@@ -947,13 +963,16 @@ test("current recovery tools bind the actual old tag, schemas, workspace and rep
   assert.equal(report.contractsVersion, "0.2.0");
   assert.equal(report.contractsRoot, join(f.source, "contracts"));
   assert.equal(report.dependencyMode, "candidate-source");
-  const internal = run(f.root, [...f.args, "--internal-source", "--consumer", "soha-skills", "--dry-run"],
+  const internal = run(f.root, [...f.args, "--internal-source", "--consumer", "soha-web", "--consumer", "soha-skills", "--dry-run"],
     { ...f.environment, SOHA_CONSUMER_ROOT: f.source }, f.checker);
   assert.equal(internal.status, 0, internal.stdout + internal.stderr);
   const internalReport = JSON.parse(readFileSync(join(f.root, "result.json")));
   assert.equal(internalReport.workspaceRoot, f.source);
   assert.equal(internalReport.contractsRevision.head, recoveredContractsSHA);
   assert.equal(internalReport.workspaceInputs["go.work"], createHash("sha256").update(readFileSync(join(f.source, "go.work"))).digest("hex"));
+  assert.equal(internalReport.workspaceInputs["package-lock.json"], createHash("sha256").update(readFileSync(join(f.source, "package-lock.json"))).digest("hex"));
+  assert.deepEqual(internalReport.results.find((item) => item.consumer === "soha-web").commands,
+    [["npm", ["run", "build", "--workspace", "web"]]]);
   assert.equal(f.git("-C", f.source, "status", "--porcelain"), "");
 });
 

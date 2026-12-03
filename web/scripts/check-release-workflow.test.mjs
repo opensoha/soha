@@ -82,7 +82,7 @@ test('active root release builds same-source Web and blocks absent or different 
     new URL('../../.github/workflows/release.yml', import.meta.url),
     'utf8',
   )
-  assert.ok(workflow.includes('npm run build:web'))
+  assert.ok(workflow.includes('pnpm run build:web'))
   assert.ok(workflow.includes('"webRef": "${GITHUB_SHA}"'))
   assert.ok(!workflow.includes('--repo opensoha/soha-web'))
   assert.ok(!workflow.includes('git describe --tags'))

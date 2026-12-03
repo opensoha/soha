@@ -5,10 +5,69 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )
+
+func TestMigrationAppliedRecognizesLegacyRenamedBasename(t *testing.T) {
+	for newName, legacyName := range legacyMigrationBasenames {
+		t.Run(newName, func(t *testing.T) {
+			sqlDB, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = sqlDB.Close() })
+
+			filename := filepath.Join("migrations", "postgres", newName)
+			mock.ExpectQuery(regexp.QuoteMeta(`SELECT COUNT(1) FROM public.schema_migrations WHERE filename = $1 OR filename = $2 OR filename LIKE $3`)).
+				WithArgs(filename, legacyName, "%/"+legacyName).
+				WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+
+			store := &Store{sqlDB: sqlDB}
+			applied, err := store.migrationApplied(t.Context(), filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !applied {
+				t.Fatalf("migrationApplied(%q) = false, want true for legacy %q", filename, legacyName)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestMigrationAppliedUsesExactFilenameForUnrenamedMigration(t *testing.T) {
+	for _, name := range []string{"0158_plugin_distribution_source.sql", "0154_app_hosting.sql"} {
+		t.Run(name, func(t *testing.T) {
+			sqlDB, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = sqlDB.Close() })
+
+			filename := filepath.Join("migrations", "postgres", name)
+			mock.ExpectQuery(regexp.QuoteMeta(`SELECT COUNT(1) FROM public.schema_migrations WHERE filename = $1`)).
+				WithArgs(filename).
+				WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+
+			store := &Store{sqlDB: sqlDB}
+			applied, err := store.migrationApplied(t.Context(), filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if applied {
+				t.Fatalf("migrationApplied(%q) = true, want false", filename)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 func TestMigrateFromFileKeepsDistinctFilenamesAtSameVersion(t *testing.T) {
 	for _, tc := range []struct {

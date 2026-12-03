@@ -27,6 +27,7 @@ import type { BubbleListRef } from '@ant-design/x/es/bubble/interface'
 import type { SenderRef } from '@ant-design/x/es/sender'
 import type {
   AgentRunEventPage,
+  AssistantMeshSkillReference,
   WorkbenchMessageWindow,
   WorkbenchSendMessageStreamRequest,
   WorkbenchSource,
@@ -78,6 +79,7 @@ import {
   artifactTitle,
   graphNodeLabel,
   isStaticArtifact,
+  resolveArtifactPublishIds,
   staticArtifactLabel,
   type ArtifactContextLink,
   type WorkbenchArtifactEntry,
@@ -86,6 +88,8 @@ import './assistant.css'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { AssistantAvatar } from './components/assistant-avatar'
 import { AssistantChatResult, UserMessageContent } from './components/assistant-chat-result'
+import { AssistantMesh } from './components/assistant-mesh'
+import { AssistantReception, useReceptionProfile } from './components/assistant-reception'
 import { AssistantPanel, type AssistantTab } from './components/assistant-panel'
 import { ChatMemory } from './components/chat-memory'
 import { WorkbenchComposer } from './components/composer'
@@ -242,6 +246,7 @@ export function AIWorkbenchController() {
   const {
     personal,
     feedView,
+    inquiryId,
     messageAnchor,
     messageSearchQuery,
     draftScope,
@@ -359,6 +364,18 @@ export function AIWorkbenchController() {
     updateDraft,
   } = useChatDraft(requestedSessionId)
   const owner = useAuthStore((state) => state.user?.userId)
+  const receptionOwner = personal ? (owner ?? '') : ''
+  const receptionProfile = useReceptionProfile(receptionOwner)
+  const [assistantMention, setAssistantMention] = useState<{
+    request: number
+    sessionId: string
+    query: string
+    question: string
+  }>()
+  const [skillOpenRequest, setSkillOpenRequest] = useState<
+    (AssistantMeshSkillReference & { nonce: number }) | undefined
+  >()
+  const skillOpenRequestId = useRef(0)
   const [contextParsing, setContextParsing] = useState(false)
   const [selectedArtifactKey, setSelectedArtifactKey] = useState<string>()
   const [personalArtifactEntry, setPersonalArtifactEntry] = useState<WorkbenchArtifactEntry>()
@@ -706,7 +723,7 @@ export function AIWorkbenchController() {
       }
       const events = [
         ...sortedAgentRunReplayEvents(run, requestedSessionId),
-        ...(page && !page.page.resyncRequired ? page.page.items : []),
+        ...(page && !page.page.resyncRequired ? (page.page.items ?? []) : []),
       ]
       for (const event of events) {
         const eventKey = workbenchStreamEventKey(event)
@@ -1574,6 +1591,11 @@ export function AIWorkbenchController() {
     artifactEntries.find((item) => item.key === selectedArtifactKey) ??
     artifactEntries[0]
   const activeArtifact = activeArtifactEntry?.artifact
+  const activeArtifactPublishIds = resolveArtifactPublishIds(
+    activeArtifactEntry,
+    personalArtifactEntry,
+    currentSession,
+  )
   const activeArtifactLinks = activeArtifactEntry
     ? artifactContextLinks(
         activeArtifactEntry,
@@ -2244,6 +2266,25 @@ export function AIWorkbenchController() {
         railActions={
           personal ? (
             <>
+              <AssistantMesh
+                owner={owner}
+                sessions={visibleSessions}
+                sessionId={requestedSessionId}
+                openRequest={skillOpenRequest}
+              />
+              <AssistantReception
+                key={receptionOwner}
+                owner={receptionOwner}
+                inquiryId={personal ? inquiryId : undefined}
+                onInquiryDismiss={() => updateSearchParams({ inquiry: undefined })}
+                onOpenSuggestedSkill={(skill) => {
+                  skillOpenRequestId.current += 1
+                  setSkillOpenRequest({ ...skill, nonce: skillOpenRequestId.current })
+                }}
+                mention={
+                  assistantMention?.sessionId === requestedSessionId ? assistantMention : undefined
+                }
+              />
               <Tooltip title="动态" placement="right">
                 <Button
                   type="text"
@@ -3016,6 +3057,17 @@ export function AIWorkbenchController() {
                   onChange={setSenderValue}
                   onCancel={cancelMessageStream}
                   onSubmit={submitMessage}
+                  onAssistantMention={
+                    receptionProfile.isSuccess
+                      ? (query, question) =>
+                          setAssistantMention((previous) => ({
+                            request: (previous?.request ?? 0) + 1,
+                            sessionId: currentSession.id,
+                            query,
+                            question,
+                          }))
+                      : undefined
+                  }
                   onTools={() => setPanel('toolset')}
                   onSettings={() => setPanel('settings')}
                   onAnalysis={openExplicitAnalysis}
@@ -3377,6 +3429,8 @@ export function AIWorkbenchController() {
           {activeArtifact && isStaticArtifact(activeArtifact) ? (
             <StaticArtifactView
               artifact={activeArtifact}
+              sessionId={activeArtifactPublishIds.sessionId}
+              artifactId={activeArtifactPublishIds.artifactId}
               sources={metadataSources(activeArtifactEntry?.message.metadata)}
               onSource={openSource}
             />

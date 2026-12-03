@@ -27,6 +27,8 @@ import (
 )
 
 type DeliveryApplicationService interface {
+	ListApplicationEnvironmentNavigation(context.Context, domainidentity.Principal, string) ([]domaindelivery.ApplicationEnvironmentNavigation, error)
+	GetApplicationEnvironmentRuntimeSummary(context.Context, domainidentity.Principal, string, string) (domaindelivery.ApplicationEnvironmentRuntimeSummary, error)
 	GetApplicationDetail(context.Context, domainidentity.Principal, string) (domaindelivery.ApplicationDetail, error)
 	GetApplicationRuntimeDetail(context.Context, domainidentity.Principal, string) (domaindelivery.ApplicationRuntimeDetail, error)
 	GetApplicationWorkloadRuntimeDetail(context.Context, domainidentity.Principal, string, string, string) (domaindelivery.ApplicationWorkloadRuntimeDetail, error)
@@ -34,8 +36,12 @@ type DeliveryApplicationService interface {
 	TriggerApplicationDeliveryAction(context.Context, domainidentity.Principal, string, domaindelivery.ApplicationDeliveryActionInput) (domaindelivery.ApplicationDeliveryActionResult, error)
 }
 
+type DeliveryApplicationPodsService interface {
+	GetApplicationServicePods(context.Context, domainidentity.Principal, string, string, string) (domaindelivery.ApplicationServicePods, error)
+}
+
 type DeliveryReleaseService interface {
-	ListReleaseBoard(context.Context, domainidentity.Principal) ([]domaindelivery.ReleaseBoardEntry, error)
+	ListReleaseBoard(context.Context, domainidentity.Principal, domaindelivery.ReleaseBoardFilter) ([]domaindelivery.ReleaseBoardEntry, error)
 	ListReleaseBundles(context.Context, domainidentity.Principal, domaindelivery.ReleaseBundleFilter) ([]domaindelivery.ReleaseBundle, error)
 	GetReleaseBundle(context.Context, domainidentity.Principal, string) (domaindelivery.ReleaseBundle, error)
 }
@@ -125,6 +131,7 @@ type DeliveryServices struct {
 	Helm         DeliveryHelmService
 	Agents       DeliveryAgentAuthenticator
 	Applications DeliveryApplicationService
+	Pods         DeliveryApplicationPodsService
 	Releases     DeliveryReleaseService
 	Imports      DeliveryKubernetesImportService
 	Executions   DeliveryExecutionQueryService
@@ -140,6 +147,7 @@ type DeliveryHandler struct {
 	helm         DeliveryHelmService
 	agents       DeliveryAgentAuthenticator
 	applications DeliveryApplicationService
+	pods         DeliveryApplicationPodsService
 	releases     DeliveryReleaseService
 	imports      DeliveryKubernetesImportService
 	executions   DeliveryExecutionQueryService
@@ -157,9 +165,10 @@ func NewDeliveryHandler(service DeliveryService, runnerToken string) *DeliveryHa
 }
 
 func NewDeliveryHandlerWithRunnerKeys(service DeliveryService, keys keyring.Ring) *DeliveryHandler {
+	pods, _ := service.(DeliveryApplicationPodsService)
 	return NewDeliveryHandlerWithServices(DeliveryServices{
 		Applications: service, Releases: service, Executions: service, Runtime: service,
-		Imports: service, Blueprints: service, Drafts: service, Actions: service, Runner: service, Logs: service,
+		Imports: service, Blueprints: service, Drafts: service, Actions: service, Runner: service, Logs: service, Pods: pods,
 	}, keys)
 }
 
@@ -167,7 +176,7 @@ func NewDeliveryHandlerWithServices(services DeliveryServices, keys keyring.Ring
 	return &DeliveryHandler{
 		helm:         services.Helm,
 		agents:       services.Agents,
-		applications: services.Applications, releases: services.Releases, executions: services.Executions,
+		applications: services.Applications, pods: services.Pods, releases: services.Releases, executions: services.Executions,
 		imports: services.Imports, runtime: services.Runtime, blueprints: services.Blueprints, drafts: services.Drafts,
 		actions: services.Actions, runner: services.Runner, logs: services.Logs, runnerKeys: keys,
 	}
@@ -191,6 +200,41 @@ func (h *DeliveryHandler) GetApplicationRuntimeDetail(c *gin.Context) {
 		return
 	}
 	apiresponse.Item(c, http.StatusOK, item)
+}
+
+func (h *DeliveryHandler) ListApplicationEnvironmentNavigation(c *gin.Context) {
+	principal := apiMiddleware.PrincipalFromContext(c)
+	items, err := h.applications.ListApplicationEnvironmentNavigation(c.Request.Context(), principal, c.Param("applicationID"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, items)
+}
+
+func (h *DeliveryHandler) GetApplicationEnvironmentRuntimeSummary(c *gin.Context) {
+	principal := apiMiddleware.PrincipalFromContext(c)
+	item, err := h.applications.GetApplicationEnvironmentRuntimeSummary(c.Request.Context(), principal, c.Param("applicationID"), c.Param("applicationEnvironmentID"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.GzipItem(c, item)
+}
+
+func (h *DeliveryHandler) GetApplicationServicePods(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	if h.pods == nil {
+		writeError(c, apperrors.ErrUnsupportedOperation)
+		return
+	}
+	principal := apiMiddleware.PrincipalFromContext(c)
+	item, err := h.pods.GetApplicationServicePods(c.Request.Context(), principal, c.Param("applicationID"), c.Param("applicationEnvironmentID"), c.Param("serviceID"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.GzipItem(c, item)
 }
 
 func (h *DeliveryHandler) GetApplicationWorkloadRuntimeDetail(c *gin.Context) {
@@ -258,13 +302,34 @@ func (h *DeliveryHandler) TriggerApplicationDeliveryAction(c *gin.Context) {
 }
 
 func (h *DeliveryHandler) ListReleaseBoard(c *gin.Context) {
+	limit, ok := parseNonNegativeDeliveryQuery(c, "limit", 0)
+	if !ok {
+		return
+	}
 	principal := apiMiddleware.PrincipalFromContext(c)
-	items, err := h.releases.ListReleaseBoard(c.Request.Context(), principal)
+	items, err := h.releases.ListReleaseBoard(c.Request.Context(), principal, domaindelivery.ReleaseBoardFilter{
+		ApplicationID: c.Query("applicationId"),
+		EnvironmentID: c.Query("environmentId"),
+		Limit:         limit,
+	})
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	apiresponse.Items(c, http.StatusOK, items)
+}
+
+func parseNonNegativeDeliveryQuery(c *gin.Context, name string, fallback int) (int, bool) {
+	raw := strings.TrimSpace(c.Query(name))
+	if raw == "" {
+		return fallback, true
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 0 {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", name+" must be a non-negative integer")
+		return 0, false
+	}
+	return value, true
 }
 
 func (h *DeliveryHandler) ListTargetCandidates(c *gin.Context) {
@@ -357,11 +422,21 @@ func (h *DeliveryHandler) importHelmReleases(c *gin.Context, mapped bool) {
 }
 
 func (h *DeliveryHandler) ListReleaseBundles(c *gin.Context) {
+	limit, ok := parseNonNegativeDeliveryQuery(c, "limit", 50)
+	if !ok {
+		return
+	}
+	offset, ok := parseNonNegativeDeliveryQuery(c, "offset", 0)
+	if !ok {
+		return
+	}
 	principal := apiMiddleware.PrincipalFromContext(c)
 	items, err := h.releases.ListReleaseBundles(c.Request.Context(), principal, domaindelivery.ReleaseBundleFilter{
 		ApplicationID:            c.Query("applicationId"),
 		ApplicationEnvironmentID: c.Query("applicationEnvironmentId"),
-		Limit:                    parseLimit(c.Query("limit"), 50),
+		Status:                   c.Query("status"),
+		Limit:                    limit,
+		Offset:                   offset,
 	})
 	if err != nil {
 		writeError(c, err)
@@ -381,6 +456,14 @@ func (h *DeliveryHandler) GetReleaseBundle(c *gin.Context) {
 }
 
 func (h *DeliveryHandler) ListExecutionTasks(c *gin.Context) {
+	limit, ok := parseNonNegativeDeliveryQuery(c, "limit", 50)
+	if !ok {
+		return
+	}
+	offset, ok := parseNonNegativeDeliveryQuery(c, "offset", 0)
+	if !ok {
+		return
+	}
 	principal := apiMiddleware.PrincipalFromContext(c)
 	items, err := h.executions.ListExecutionTasks(c.Request.Context(), principal, domaindelivery.ExecutionTaskFilter{
 		ApplicationID:            c.Query("applicationId"),
@@ -388,7 +471,8 @@ func (h *DeliveryHandler) ListExecutionTasks(c *gin.Context) {
 		ReleaseBundleID:          c.Query("releaseBundleId"),
 		Status:                   c.Query("status"),
 		ProviderKind:             c.Query("providerKind"),
-		Limit:                    parseLimit(c.Query("limit"), 50),
+		Limit:                    limit,
+		Offset:                   offset,
 	})
 	if err != nil {
 		writeError(c, err)

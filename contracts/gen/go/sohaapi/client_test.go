@@ -1,6 +1,7 @@
 package sohaapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1826,9 +1827,11 @@ func TestListMarketplacePluginsBuildsRequestAndDecodesItems(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		assertCommonRequest(t, r, http.MethodGet, "/api/v1/plugins/marketplace")
 		assertQuery(t, r, map[string]string{
-			"publisher": "OpenSoha",
-			"q":         "k8s sre",
-			"type":      "skill-pack",
+			"bundleMode": "packaged",
+			"publisher":  "OpenSoha",
+			"q":          "k8s sre",
+			"slot":       "storage.driver",
+			"type":       "skill-pack",
 		})
 		writeJSON(t, w, map[string]any{
 			"items": []map[string]any{
@@ -1838,9 +1841,11 @@ func TestListMarketplacePluginsBuildsRequestAndDecodesItems(t *testing.T) {
 	})
 
 	items, err := client.ListMarketplacePlugins(context.Background(), ListMarketplacePluginsParams{
-		Publisher: "OpenSoha",
-		Q:         "k8s sre",
-		Type:      "skill-pack",
+		BundleMode: PluginBundleModePackaged,
+		Publisher:  "OpenSoha",
+		Q:          "k8s sre",
+		Slot:       PluginSlotKindStorageDriver,
+		Type:       "skill-pack",
 	})
 	if err != nil {
 		t.Fatalf("ListMarketplacePlugins returned error: %v", err)
@@ -2114,6 +2119,49 @@ func TestConfigureInstalledPluginEscapesPathPostsBodyAndDecodesData(t *testing.T
 	}
 	if got := plugin.Status; got != "disabled" {
 		t.Fatalf("configured installed plugin status = %q, want disabled", got)
+	}
+}
+
+func TestInvokeInstalledPluginActionEscapesPathPostsBodyAndDecodesData(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assertCommonRequest(t, r, http.MethodPost, "/api/v1/plugins/plugin%2F1/actions")
+		body := decodeJSONRequestBody[PluginActionInvokeRequest](t, r)
+		if body.ActionID != "status" {
+			t.Fatalf("plugin action ActionID = %q, want status", body.ActionID)
+		}
+		if body.Version != "1.2.3" {
+			t.Fatalf("plugin action Version = %q, want 1.2.3", body.Version)
+		}
+		if body.ConnectionID != "conn-1" {
+			t.Fatalf("plugin action ConnectionID = %q, want conn-1", body.ConnectionID)
+		}
+		if got := body.Payload["force"]; got != true {
+			t.Fatalf("plugin action payload force = %v, want true", got)
+		}
+		writeJSON(t, w, map[string]any{
+			"data": map[string]any{
+				"actionId": "status",
+				"pluginId": "plugin/1",
+				"result":   map[string]any{"healthy": true},
+				"version":  "1.2.3",
+			},
+		})
+	})
+
+	result, err := client.InvokeInstalledPluginAction(context.Background(), "plugin/1", PluginActionInvokeRequest{
+		ActionID:     "status",
+		ConnectionID: "conn-1",
+		Payload:      map[string]any{"force": true},
+		Version:      "1.2.3",
+	})
+	if err != nil {
+		t.Fatalf("InvokeInstalledPluginAction returned error: %v", err)
+	}
+	if result.PluginID != "plugin/1" || result.ActionID != "status" || result.Version != "1.2.3" {
+		t.Fatalf("plugin action result = %#v", result)
+	}
+	if got := result.Result["healthy"]; got != true {
+		t.Fatalf("plugin action result healthy = %v, want true", got)
 	}
 }
 
@@ -2495,4 +2543,163 @@ func TestCLIAuthenticationTransportIsolation(t *testing.T) {
 			}
 		})
 	}
+}
+
+type backupStubTransport func(*http.Request) (int, any)
+
+func (f backupStubTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	status, payload := f(r)
+	var body io.Reader = http.NoBody
+	header := http.Header{}
+	if payload != nil {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return nil, err
+		}
+		body = bytes.NewReader(raw)
+		header.Set("Content-Type", "application/json")
+	}
+	return &http.Response{
+		StatusCode: status,
+		Status:     http.StatusText(status),
+		Header:     header,
+		Body:       io.NopCloser(body),
+		Request:    r,
+	}, nil
+}
+
+func newBackupStubClient(handler backupStubTransport) *Client {
+	return NewClient("http://soha.test", WithBearerToken("test-token"), WithUserAgent("sohaapi-test"), WithHTTPClient(&http.Client{Transport: handler}))
+}
+
+func TestClientControlPlaneBackupConfig(t *testing.T) {
+	t.Run("get", func(t *testing.T) {
+		client := newBackupStubClient(func(r *http.Request) (int, any) {
+			assertCommonRequest(t, r, http.MethodGet, "/api/v1/settings/backups/config")
+			return http.StatusOK, map[string]any{"data": map[string]any{
+				"enabled": true, "bucket": "backups", "endpoint": "https://s3.example.com",
+				"encryptionAlgorithm": "AES-256-GCM", "intervalHours": 24, "retentionCount": 7,
+			}}
+		})
+		config, err := client.GetControlPlaneBackupConfig(context.Background())
+		if err != nil {
+			t.Fatalf("GetControlPlaneBackupConfig returned error: %v", err)
+		}
+		if !config.Enabled || config.Bucket != "backups" || config.EncryptionAlgorithm != ControlPlaneBackupEncryptionAlgorithmAES256GCM {
+			t.Fatalf("unexpected config: %+v", config)
+		}
+	})
+
+	t.Run("update", func(t *testing.T) {
+		client := newBackupStubClient(func(r *http.Request) (int, any) {
+			assertCommonRequest(t, r, http.MethodPut, "/api/v1/settings/backups/config")
+			body := decodeJSONRequestBody[ControlPlaneBackupConfigInput](t, r)
+			if body.IntervalHours != 12 || body.Bucket != "backups" {
+				t.Fatalf("unexpected update body: %+v", body)
+			}
+			return http.StatusOK, map[string]any{"data": map[string]any{"enabled": true, "bucket": body.Bucket, "intervalHours": body.IntervalHours}}
+		})
+		config, err := client.UpdateControlPlaneBackupConfig(context.Background(), ControlPlaneBackupConfigInput{Enabled: true, Bucket: "backups", IntervalHours: 12})
+		if err != nil {
+			t.Fatalf("UpdateControlPlaneBackupConfig returned error: %v", err)
+		}
+		if config.IntervalHours != 12 {
+			t.Fatalf("IntervalHours = %d, want 12", config.IntervalHours)
+		}
+	})
+
+	t.Run("test", func(t *testing.T) {
+		client := newBackupStubClient(func(r *http.Request) (int, any) {
+			assertCommonRequest(t, r, http.MethodPost, "/api/v1/settings/backups/config/test")
+			body := decodeJSONRequestBody[ControlPlaneBackupConfigTestInput](t, r)
+			if body.Bucket != "backups" {
+				t.Fatalf("unexpected test body: %+v", body)
+			}
+			return http.StatusOK, map[string]any{"data": map[string]any{"reachable": true, "bucketAccessible": true, "writeVerified": true, "encryptionReady": true}}
+		})
+		result, err := client.TestControlPlaneBackupConfig(context.Background(), ControlPlaneBackupConfigTestInput{Bucket: "backups"})
+		if err != nil {
+			t.Fatalf("TestControlPlaneBackupConfig returned error: %v", err)
+		}
+		if !result.Reachable || !result.WriteVerified {
+			t.Fatalf("unexpected test result: %+v", result)
+		}
+	})
+}
+
+func TestClientControlPlaneBackupRecords(t *testing.T) {
+	t.Run("list", func(t *testing.T) {
+		client := newBackupStubClient(func(r *http.Request) (int, any) {
+			assertCommonRequest(t, r, http.MethodGet, "/api/v1/settings/backups")
+			assertQuery(t, r, map[string]string{"limit": "25"})
+			return http.StatusOK, map[string]any{"items": []any{map[string]any{"id": "bk_1", "status": "succeeded", "triggerType": "manual", "encryptionAlgorithm": "AES-256-GCM"}}}
+		})
+		items, err := client.ListControlPlaneBackups(context.Background(), 25)
+		if err != nil {
+			t.Fatalf("ListControlPlaneBackups returned error: %v", err)
+		}
+		if len(items) != 1 || items[0].ID != "bk_1" {
+			t.Fatalf("unexpected items: %+v", items)
+		}
+	})
+
+	t.Run("get", func(t *testing.T) {
+		client := newBackupStubClient(func(r *http.Request) (int, any) {
+			assertCommonRequest(t, r, http.MethodGet, "/api/v1/settings/backups/bk_1")
+			return http.StatusOK, map[string]any{"data": map[string]any{"id": "bk_1", "status": "succeeded", "triggerType": "manual", "encryptionAlgorithm": "AES-256-GCM"}}
+		})
+		record, err := client.GetControlPlaneBackup(context.Background(), "bk_1")
+		if err != nil {
+			t.Fatalf("GetControlPlaneBackup returned error: %v", err)
+		}
+		if record.ID != "bk_1" {
+			t.Fatalf("ID = %q, want bk_1", record.ID)
+		}
+	})
+
+	t.Run("create", func(t *testing.T) {
+		client := newBackupStubClient(func(r *http.Request) (int, any) {
+			assertCommonRequest(t, r, http.MethodPost, "/api/v1/settings/backups")
+			body := decodeJSONRequestBody[ControlPlaneBackupCreateInput](t, r)
+			if body.Note != "before upgrade" {
+				t.Fatalf("Note = %q", body.Note)
+			}
+			return http.StatusCreated, map[string]any{"data": map[string]any{"id": "bk_2", "status": "succeeded", "triggerType": "manual", "encryptionAlgorithm": "AES-256-GCM"}}
+		})
+		record, err := client.CreateControlPlaneBackup(context.Background(), ControlPlaneBackupCreateInput{Note: "before upgrade"})
+		if err != nil {
+			t.Fatalf("CreateControlPlaneBackup returned error: %v", err)
+		}
+		if record.ID != "bk_2" {
+			t.Fatalf("ID = %q, want bk_2", record.ID)
+		}
+	})
+
+	t.Run("restore", func(t *testing.T) {
+		client := newBackupStubClient(func(r *http.Request) (int, any) {
+			assertCommonRequest(t, r, http.MethodPost, "/api/v1/settings/backups/bk_1/restore")
+			body := decodeJSONRequestBody[ControlPlaneBackupRestoreInput](t, r)
+			if body.ConfirmBackupID != "bk_1" || !body.DryRun {
+				t.Fatalf("unexpected restore body: %+v", body)
+			}
+			return http.StatusOK, map[string]any{"data": map[string]any{"backupId": "bk_1", "dryRun": true, "verifiedIntegrity": true, "restoredTables": []string{}}}
+		})
+		result, err := client.RestoreControlPlaneBackup(context.Background(), "bk_1", ControlPlaneBackupRestoreInput{ConfirmBackupID: "bk_1", DryRun: true})
+		if err != nil {
+			t.Fatalf("RestoreControlPlaneBackup returned error: %v", err)
+		}
+		if !result.VerifiedIntegrity || result.BackupID != "bk_1" {
+			t.Fatalf("unexpected restore result: %+v", result)
+		}
+	})
+
+	t.Run("delete", func(t *testing.T) {
+		client := newBackupStubClient(func(r *http.Request) (int, any) {
+			assertCommonRequest(t, r, http.MethodDelete, "/api/v1/settings/backups/bk_1")
+			return http.StatusNoContent, nil
+		})
+		if err := client.DeleteControlPlaneBackup(context.Background(), "bk_1"); err != nil {
+			t.Fatalf("DeleteControlPlaneBackup returned error: %v", err)
+		}
+	})
 }

@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+
+	"github.com/opensoha/soha/contracts/plugins"
 )
 
 func runPluginSearchWithOutput(ctx context.Context, args []string, rt Runtime) error {
@@ -19,6 +21,8 @@ func runPluginSearchWithOutput(ctx context.Context, args []string, rt Runtime) e
 	marketplace := fs.String("marketplace", "", "marketplace catalog URL")
 	sourceID := fs.String("source-id", "", "marketplace source id")
 	version := fs.String("version", "", "plugin version")
+	slot := fs.String("slot", "", "standard capability slot filter")
+	bundleMode := fs.String("bundle-mode", "", "desktop bundle mode filter: dynamic or packaged")
 	format := fs.String("output", "table", "output format: table, json, or yaml")
 	jsonOutput := fs.Bool("json", false, "print JSON output")
 	if err := fs.Parse(args); err != nil {
@@ -26,6 +30,14 @@ func runPluginSearchWithOutput(ctx context.Context, args []string, rt Runtime) e
 	}
 	if *jsonOutput {
 		*format = "json"
+	}
+	slotValue := strings.TrimSpace(*slot)
+	if slotValue != "" && !plugins.IsValidPluginSlot(slotValue) {
+		return usageError{message: "--slot must be one of " + strings.Join(plugins.ValidPluginSlots(), ", ")}
+	}
+	bundleModeValue := strings.TrimSpace(*bundleMode)
+	if bundleModeValue != "" && !plugins.IsValidBundleMode(bundleModeValue) {
+		return usageError{message: "--bundle-mode must be dynamic or packaged"}
 	}
 	formatValue, err := normalizeOutputFormat(*format, "table", "json", "yaml")
 	if err != nil {
@@ -39,6 +51,8 @@ func runPluginSearchWithOutput(ctx context.Context, args []string, rt Runtime) e
 	setQuery(query, "q", firstNonEmptyString(*queryFlag, strings.Join(fs.Args(), " ")))
 	setQuery(query, "type", *typeFlag)
 	setQuery(query, "publisher", *publisherFlag)
+	setQuery(query, "slot", slotValue)
+	setQuery(query, "bundleMode", bundleModeValue)
 	applyMarketplaceQuery(query, profile, *marketplace, *sourceID, *version)
 	items, err := gatewayClient(rt, profile).ListMarketplacePlugins(ctx, query, gatewayHeaders(profile, "", "", "", "soha-cli"))
 	if err != nil {

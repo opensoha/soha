@@ -106,17 +106,69 @@ def check_go():
     run(["go", "run", str(Path(__file__).with_name("check-module-boundaries.go")), "-root", str(ROOT)])
 
 
+SOURCE_PACKAGES = {
+    "contracts": "@opensoha/contracts",
+    "web": "soha-web",
+    "connectors": "@opensoha/connectors",
+    "cli/npm/cli": "@opensoha/cli",
+    "plugin-sdk/ui": "@opensoha/plugin-ui-sdk",
+}
+
+
+def check_workspace():
+    for filename in ("pnpm-workspace.yaml", "pnpm-lock.yaml", "package.json"):
+        path = ROOT / filename
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"same-checkout {filename} is required")
+
+    root_package = json.loads((ROOT / "package.json").read_text())
+    if root_package.get("private") is not True or not root_package.get("packageManager", "").startswith("pnpm@"):
+        raise ValueError("the private source workspace must declare pnpm")
+
+    members = {ROOT: root_package["name"], **{ROOT / part: name for part, name in SOURCE_PACKAGES.items()}}
+    for directory, name in members.items():
+        manifest = directory / "package.json"
+        if directory.resolve() != directory or not manifest.is_file() or manifest.is_symlink():
+            raise ValueError(f"{name} must use a same-checkout workspace manifest")
+        for filename in ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"):
+            other_lock = directory / filename
+            if other_lock == ROOT / "pnpm-lock.yaml":
+                continue
+            if other_lock.exists() or other_lock.is_symlink():
+                raise ValueError("only the root pnpm lockfile may be used by source workspaces")
+
+    sdk_name = SOURCE_PACKAGES["contracts"]
+    rows = json.loads(run(["pnpm", "--reporter=default", "list", "--recursive", "--lockfile-only",
+                           "--depth", "0", "--json", sdk_name]))
+    if len(rows) != len(members) or {Path(row["path"]): row.get("name") for row in rows} != members:
+        raise ValueError("the pnpm workspace must contain exactly the five declared source packages")
+    web = ROOT / "web"
+    web_package = json.loads((web / "package.json").read_text())
+    if web_package.get("dependencies", {}).get(sdk_name) != "workspace:*":
+        raise ValueError("Web must declare the same-checkout SDK with workspace:*")
+    web_row = next(row for row in rows if Path(row["path"]) == web)
+    sdk_dep = web_row.get("dependencies", {}).get(sdk_name, {})
+    if sdk_dep.get("version") != "link:../contracts" or sdk_dep.get("path") != str(SDK):
+        raise ValueError("the pnpm lockfile must link Web to same-checkout contracts/")
+    sdk_link = web / "node_modules" / sdk_name
+    if not sdk_link.is_symlink() or sdk_link.resolve() != SDK:
+        raise ValueError("Web must install its SDK link from same-checkout contracts/")
+    check_web_sdk_entry()
+
+
+def check_web_sdk_entry():
+    entry = run(["node", "-e", "console.log(require.resolve('@opensoha/contracts/gen/ts/sohaapi', {paths: [process.argv[1]]}))", str(ROOT / "web")])
+    if not Path(entry).resolve().is_relative_to(SDK):
+        raise ValueError("Web resolves an SDK outside same-checkout contracts/")
+
+
 def check_npm():
-    workspaces = {
-        "contracts": "@opensoha/contracts",
-        "web": "soha-web",
-        "connectors": "@opensoha/connectors",
-        "cli/npm/cli": "@opensoha/cli",
-    }
+    # Historical checkouts still use the npm layout.
+    workspaces = SOURCE_PACKAGES
     package = json.loads((ROOT / "package.json").read_text())
     lock = json.loads((ROOT / "package-lock.json").read_text())
     if not package.get("private") or set(package.get("workspaces", [])) != set(workspaces):
-        raise ValueError("the private root npm workspace must contain contracts, web, connectors and the CLI launcher")
+        raise ValueError("the private root npm workspace must match the declared source packages")
     if set(lock.get("packages", {}).get("", {}).get("workspaces", [])) != set(workspaces):
         raise ValueError("the root npm lockfile workspace set differs from source")
     for part, name in workspaces.items():
@@ -139,9 +191,7 @@ def check_npm():
     web = json.loads((ROOT / "web/package.json").read_text())
     if web["dependencies"].get(sdk["name"]) != "file:../contracts":
         raise ValueError("Web must declare the same-checkout SDK")
-    entry = run(["node", "-e", "console.log(require.resolve('@opensoha/contracts/gen/ts/sohaapi', {paths: [process.argv[1]]}))", str(ROOT / "web")])
-    if not Path(entry).resolve().is_relative_to(SDK):
-        raise ValueError("Web resolves an SDK outside same-checkout contracts/")
+    check_web_sdk_entry()
 
 
 def tidy():
@@ -178,7 +228,7 @@ def tidy():
 
 
 def stage_web():
-    check_npm()
+    check_workspace()
     source = ROOT / "web/dist"
     destination = ROOT / "internal/staticassets/web/dist"
     output = ROOT / ".tmp/embedded-web.json"
@@ -226,10 +276,11 @@ def stage_web():
 
 
 if __name__ == "__main__":
-    commands = {"check-go": check_go, "check-npm": check_npm, "tidy": tidy, "stage-web": stage_web}
+    commands = {"check-go": check_go, "check-workspace": check_workspace,
+                "check-npm": check_npm, "tidy": tidy, "stage-web": stage_web}
     try:
         if len(sys.argv) != 2 or sys.argv[1] not in commands:
-            raise ValueError("usage: source-workspace.py {check-go|check-npm|tidy|stage-web}")
+            raise ValueError("usage: source-workspace.py {check-go|check-workspace|check-npm|tidy|stage-web}")
         commands[sys.argv[1]]()
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
         print(f"source-workspace: {error}", file=sys.stderr)

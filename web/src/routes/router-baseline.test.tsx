@@ -71,6 +71,7 @@ vi.mock('@/features/system/operation-logs/page', mockRoutePage('OperationLogsPag
 vi.mock('@/features/settings/overview/page', mockRoutePage('SettingsOverviewPage'))
 vi.mock('@/features/settings/identity/page', mockRoutePage('LoginSettingsPage'))
 vi.mock('@/features/settings/branding/page', mockRoutePage('BrandingSettingsPage'))
+vi.mock('@/features/settings/backup/page', mockRoutePage('ControlPlaneBackupSettingsPage'))
 vi.mock('@/features/auth/about-page', mockRoutePage('AboutPage'))
 vi.mock('@/features/copilot/workbench/pages/chat-page', mockRoutePage('AIWorkbenchChatPage'))
 vi.mock(
@@ -297,6 +298,7 @@ describe('router deep-link baseline', () => {
     ['/portal', 'SohaProviderPortalPage'],
     ['/portal/applications/application-1', 'PortalApplicationDetailPage'],
     ['/portal/security', 'PortalSecurityPage'],
+    ['/portal/profile', 'UserProfilePage'],
     ['/identity', 'IdentityOverviewPage'],
     ['/internal-workbench', 'IdentityOverviewPage'],
     ['/internal-workbench/overview', 'IdentityOverviewPage'],
@@ -321,6 +323,7 @@ describe('router deep-link baseline', () => {
     ['/settings/overview', 'SettingsOverviewPage'],
     ['/settings/login', 'LoginSettingsPage'],
     ['/settings/branding', 'BrandingSettingsPage'],
+    ['/settings/backup', 'ControlPlaneBackupSettingsPage'],
     ['/about', 'AboutPage'],
     ['/clusters', 'ClustersPage'],
     ['/clusters/cluster-1', 'ClusterDetailPage'],

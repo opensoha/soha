@@ -11,6 +11,7 @@
       "src/features/copilot/observe/routes.ts",
       "src/features/copilot/routes.ts",
       "src/features/delivery/routes.ts",
+      "src/features/identity/app-hosting/routes.ts",
       "src/features/identity/applications/routes.ts",
       "src/features/identity/login-records/routes.ts",
       "src/features/identity/outposts/routes.ts",
@@ -49,19 +50,20 @@
       "src/features/provider-portal/routes.ts",
       "src/features/secrets/routes.ts",
       "src/features/settings/routes.ts",
+      "src/features/space-map/routes.ts",
       "src/features/system/routes.ts",
       "src/routes/fallback-routes.ts"
     ]
   },
   "summary": {
-    "runtimePaths": 299,
-    "metadataPaths": 299,
-    "overlappingPaths": 299,
+    "runtimePaths": 311,
+    "metadataPaths": 311,
+    "overlappingPaths": 311,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 246,
-    "lazySourceModules": 232
+    "lazyRouteLoads": 257,
+    "lazySourceModules": 241
   },
   "paths": {
     "runtime": [
@@ -195,6 +197,7 @@
       "/identity/policies",
       "/identity/providers",
       "/internal-workbench",
+      "/internal-workbench/app-hosting",
       "/internal-workbench/overview",
       "/internal-workbench/software",
       "/login",
@@ -305,7 +308,13 @@
       "/plugins/marketplace/:pluginId",
       "/portal",
       "/portal/applications/:applicationId",
+      "/portal/colleague-works",
+      "/portal/colleague-works/authors/:authorId",
+      "/portal/inbox",
+      "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
+      "/portal/space-map",
       "/registries",
       "/release-board",
       "/releases",
@@ -319,6 +328,7 @@
       "/resource-monitoring/pods",
       "/settings",
       "/settings/about",
+      "/settings/backup",
       "/settings/branding",
       "/settings/extensions",
       "/settings/login",
@@ -331,6 +341,10 @@
       "/settings/system-integrations",
       "/settings/system-integrations/source-control",
       "/settings/system-integrations/source-control/:integrationId",
+      "/space/assistants",
+      "/space/machine-room",
+      "/space/network",
+      "/space/office",
       "/storage",
       "/storage/persistentvolumeclaims",
       "/storage/persistentvolumeclaims/:name",
@@ -496,6 +510,7 @@
       "/identity/policies",
       "/identity/providers",
       "/internal-workbench",
+      "/internal-workbench/app-hosting",
       "/internal-workbench/overview",
       "/internal-workbench/software",
       "/login",
@@ -606,7 +621,13 @@
       "/plugins/marketplace/:pluginId",
       "/portal",
       "/portal/applications/:applicationId",
+      "/portal/colleague-works",
+      "/portal/colleague-works/authors/:authorId",
+      "/portal/inbox",
+      "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
+      "/portal/space-map",
       "/registries",
       "/release-board",
       "/releases",
@@ -620,6 +641,7 @@
       "/resource-monitoring/pods",
       "/settings",
       "/settings/about",
+      "/settings/backup",
       "/settings/branding",
       "/settings/extensions",
       "/settings/login",
@@ -632,6 +654,10 @@
       "/settings/system-integrations",
       "/settings/system-integrations/source-control",
       "/settings/system-integrations/source-control/:integrationId",
+      "/space/assistants",
+      "/space/machine-room",
+      "/space/network",
+      "/space/office",
       "/storage",
       "/storage/persistentvolumeclaims",
       "/storage/persistentvolumeclaims/:name",
@@ -797,6 +823,7 @@
       "/identity/policies",
       "/identity/providers",
       "/internal-workbench",
+      "/internal-workbench/app-hosting",
       "/internal-workbench/overview",
       "/internal-workbench/software",
       "/login",
@@ -907,7 +934,13 @@
       "/plugins/marketplace/:pluginId",
       "/portal",
       "/portal/applications/:applicationId",
+      "/portal/colleague-works",
+      "/portal/colleague-works/authors/:authorId",
+      "/portal/inbox",
+      "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
+      "/portal/space-map",
       "/registries",
       "/release-board",
       "/releases",
@@ -921,6 +954,7 @@
       "/resource-monitoring/pods",
       "/settings",
       "/settings/about",
+      "/settings/backup",
       "/settings/branding",
       "/settings/extensions",
       "/settings/login",
@@ -933,6 +967,10 @@
       "/settings/system-integrations",
       "/settings/system-integrations/source-control",
       "/settings/system-integrations/source-control/:integrationId",
+      "/space/assistants",
+      "/space/machine-room",
+      "/space/network",
+      "/space/office",
       "/storage",
       "/storage/persistentvolumeclaims",
       "/storage/persistentvolumeclaims/:name",
@@ -1129,11 +1167,6 @@
         "source": "@/features/delivery/applications/legacy-redirect"
       },
       {
-        "exportName": "ApplicationDetailPage",
-        "moduleExport": "ApplicationDetailPage",
-        "source": "@/features/delivery/applications/detail-page"
-      },
-      {
         "exportName": "ApplicationEnvironmentsPage",
         "moduleExport": "ApplicationEnvironmentsPage",
         "source": "@/features/delivery/environments/list-page"
@@ -1152,6 +1185,11 @@
         "exportName": "ApplicationWorkloadDetailPage",
         "moduleExport": "ApplicationWorkloadDetailPage",
         "source": "@/features/delivery/runtime/workload-detail-page"
+      },
+      {
+        "exportName": "ApplicationWorkspacePage",
+        "moduleExport": "ApplicationWorkspacePage",
+        "source": "@/features/delivery/applications/workspace-page"
       },
       {
         "exportName": "BackendTLSPolicyDetailPage",
@@ -1347,6 +1385,11 @@
         "exportName": "ContextInspectorPage",
         "moduleExport": "ContextInspectorPage",
         "source": "@/features/copilot/context/page"
+      },
+      {
+        "exportName": "ControlPlaneBackupSettingsPage",
+        "moduleExport": "ControlPlaneBackupSettingsPage",
+        "source": "@/features/settings/backup/page"
       },
       {
         "exportName": "CRDApiGroupDetailPage",
@@ -1577,6 +1620,11 @@
         "exportName": "InstalledPluginDetailPage",
         "moduleExport": "InstalledPluginDetailPage",
         "source": "@/features/plugins/installed/detail-page"
+      },
+      {
+        "exportName": "InternalWorkbenchAppHostingPage",
+        "moduleExport": "InternalWorkbenchAppHostingPage",
+        "source": "@/features/identity/app-hosting/page"
       },
       {
         "exportName": "JobDetailPage",
@@ -1939,9 +1987,34 @@
         "source": "@/features/provider-portal/application-detail/page"
       },
       {
+        "exportName": "PortalColleagueAuthorPage",
+        "moduleExport": "PortalColleagueAuthorPage",
+        "source": "@/features/provider-portal/colleague-works/author-page"
+      },
+      {
+        "exportName": "PortalColleagueWorksPage",
+        "moduleExport": "PortalColleagueWorksPage",
+        "source": "@/features/provider-portal/colleague-works/list-page"
+      },
+      {
+        "exportName": "PortalInboxPage",
+        "moduleExport": "PortalInboxPage",
+        "source": "@/features/provider-portal/inbox/page"
+      },
+      {
+        "exportName": "PortalMyHostedAppsPage",
+        "moduleExport": "PortalMyHostedAppsPage",
+        "source": "@/features/provider-portal/my-apps/page"
+      },
+      {
         "exportName": "PortalSecurityPage",
         "moduleExport": "PortalSecurityPage",
         "source": "@/features/provider-portal/security/page"
+      },
+      {
+        "exportName": "PortalSpaceMapPage",
+        "moduleExport": "PortalSpaceMapPage",
+        "source": "@/features/space-map/page"
       },
       {
         "exportName": "ProviderFleetPage",
@@ -2072,6 +2145,26 @@
         "exportName": "SourceConnectionsPage",
         "moduleExport": "SourceConnectionsPage",
         "source": "@/features/settings/system-integrations/source-list-page"
+      },
+      {
+        "exportName": "SpaceAssistantPreviewPage",
+        "moduleExport": "SpaceAssistantPreviewPage",
+        "source": "@/features/space-map/assistant-preview/page"
+      },
+      {
+        "exportName": "SpaceMachineRoomPage",
+        "moduleExport": "SpaceMachineRoomPage",
+        "source": "@/features/space-map/page"
+      },
+      {
+        "exportName": "SpaceNetworkPreviewPage",
+        "moduleExport": "SpaceNetworkPreviewPage",
+        "source": "@/features/space-map/network-preview/page"
+      },
+      {
+        "exportName": "SpaceOfficePage",
+        "moduleExport": "SpaceOfficePage",
+        "source": "@/features/space-map/page"
       },
       {
         "exportName": "StatefulSetDetailPage",
@@ -2251,10 +2344,10 @@
       "@/features/copilot/workbench/pages/heya-page",
       "@/features/copilot/workbench/pages/performance-page",
       "@/features/copilot/workbench/pages/root-cause-page",
-      "@/features/delivery/applications/detail-page",
       "@/features/delivery/applications/legacy-redirect",
       "@/features/delivery/applications/list-page",
       "@/features/delivery/applications/workflow-designer-page",
+      "@/features/delivery/applications/workspace-page",
       "@/features/delivery/batches/detail-page",
       "@/features/delivery/batches/list-page",
       "@/features/delivery/blueprints/page",
@@ -2285,6 +2378,7 @@
       "@/features/docker/projects/detail-page",
       "@/features/docker/projects/list-page",
       "@/features/docker/templates/page",
+      "@/features/identity/app-hosting/page",
       "@/features/identity/applications/list-page",
       "@/features/identity/login-records/page",
       "@/features/identity/outposts/list-page",
@@ -2419,8 +2513,13 @@
       "@/features/plugins/marketplace/list-page",
       "@/features/provider-portal/application-detail/page",
       "@/features/provider-portal/catalog/page",
+      "@/features/provider-portal/colleague-works/author-page",
+      "@/features/provider-portal/colleague-works/list-page",
+      "@/features/provider-portal/inbox/page",
+      "@/features/provider-portal/my-apps/page",
       "@/features/provider-portal/security/page",
       "@/features/secrets/page",
+      "@/features/settings/backup/page",
       "@/features/settings/branding/page",
       "@/features/settings/identity/page",
       "@/features/settings/overview/page",
@@ -2428,6 +2527,9 @@
       "@/features/settings/system-integrations/legacy-detail-redirect",
       "@/features/settings/system-integrations/source-detail-page",
       "@/features/settings/system-integrations/source-list-page",
+      "@/features/space-map/assistant-preview/page",
+      "@/features/space-map/network-preview/page",
+      "@/features/space-map/page",
       "@/features/system/announcements/page",
       "@/features/system/menus/page",
       "@/features/system/operation-logs/page",
@@ -2485,12 +2587,12 @@
       "@/features/copilot/workbench/pages/heya-page": ["HeyaPage", "HeyaPage"],
       "@/features/copilot/workbench/pages/performance-page": ["AIWorkbenchPerformancePage"],
       "@/features/copilot/workbench/pages/root-cause-page": ["AIWorkbenchRootCausePage"],
-      "@/features/delivery/applications/detail-page": ["ApplicationDetailPage"],
       "@/features/delivery/applications/legacy-redirect": ["ApplicationCreateRedirect"],
       "@/features/delivery/applications/list-page": ["ApplicationsPage"],
       "@/features/delivery/applications/workflow-designer-page": [
         "ApplicationWorkflowDesignerPage"
       ],
+      "@/features/delivery/applications/workspace-page": ["ApplicationWorkspacePage"],
       "@/features/delivery/batches/detail-page": ["DeliveryBatchDetailPage"],
       "@/features/delivery/batches/list-page": ["DeliveryBatchesPage"],
       "@/features/delivery/blueprints/page": ["DeliveryBlueprintsPage"],
@@ -2521,6 +2623,7 @@
       "@/features/docker/projects/detail-page": ["DockerProjectDetailPage"],
       "@/features/docker/projects/list-page": ["DockerProjectsPage"],
       "@/features/docker/templates/page": ["DockerTemplatesPage"],
+      "@/features/identity/app-hosting/page": ["InternalWorkbenchAppHostingPage"],
       "@/features/identity/applications/list-page": ["IdentityApplicationsPage"],
       "@/features/identity/login-records/page": ["IdentityLoginRecordsPage"],
       "@/features/identity/outposts/list-page": ["IdentityOutpostsPage"],
@@ -2756,8 +2859,13 @@
       "@/features/plugins/marketplace/list-page": ["PluginMarketplacePage"],
       "@/features/provider-portal/application-detail/page": ["PortalApplicationDetailPage"],
       "@/features/provider-portal/catalog/page": ["SohaProviderPortalPage"],
+      "@/features/provider-portal/colleague-works/author-page": ["PortalColleagueAuthorPage"],
+      "@/features/provider-portal/colleague-works/list-page": ["PortalColleagueWorksPage"],
+      "@/features/provider-portal/inbox/page": ["PortalInboxPage"],
+      "@/features/provider-portal/my-apps/page": ["PortalMyHostedAppsPage"],
       "@/features/provider-portal/security/page": ["PortalSecurityPage"],
       "@/features/secrets/page": ["SecretsPage"],
+      "@/features/settings/backup/page": ["ControlPlaneBackupSettingsPage"],
       "@/features/settings/branding/page": ["BrandingSettingsPage"],
       "@/features/settings/identity/page": ["LoginSettingsPage"],
       "@/features/settings/overview/page": ["SettingsOverviewPage"],
@@ -2770,6 +2878,13 @@
         "SourceConnectionDetailPage"
       ],
       "@/features/settings/system-integrations/source-list-page": ["SourceConnectionsPage"],
+      "@/features/space-map/assistant-preview/page": ["SpaceAssistantPreviewPage"],
+      "@/features/space-map/network-preview/page": ["SpaceNetworkPreviewPage"],
+      "@/features/space-map/page": [
+        "PortalSpaceMapPage",
+        "SpaceMachineRoomPage",
+        "SpaceOfficePage"
+      ],
       "@/features/system/announcements/page": ["AnnouncementsPage"],
       "@/features/system/menus/page": ["MenusPage"],
       "@/features/system/operation-logs/page": ["OperationLogsPage"],
@@ -2781,5 +2896,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-11-07T19:27:35.167Z"
+  "generatedAt": "2026-12-03T07:01:47.316Z"
 }

@@ -240,10 +240,14 @@ func registerPluginRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/plugins/:pluginID/disable", deps.Plugins.Disable)
 	protected.POST("/plugins/:pluginID/upgrade", deps.Plugins.Upgrade)
 	protected.POST("/plugins/:pluginID/repository/upgrade", deps.Plugins.UpgradeRepository)
+	protected.POST("/plugins/:pluginID/repository/rollback", deps.Plugins.RollbackRepository)
 	protected.PUT("/plugins/:pluginID/config", deps.Plugins.Configure)
 	protected.POST("/plugins/:pluginID/activate", deps.Plugins.ActivateCompanion)
 	protected.POST("/plugins/:pluginID/rollback", deps.Plugins.RollbackCompanion)
 	protected.GET("/plugins/:pluginID/assets/*assetPath", deps.Plugins.GetCompanionAsset)
+	protected.GET("/plugins/:pluginID/sandbox/assets/*assetPath", deps.Plugins.GetSandboxAsset)
+	protected.POST("/plugins/:pluginID/sandbox/sessions", deps.Plugins.CreateSandboxSession)
+	protected.POST("/plugins/:pluginID/actions", deps.Plugins.InvokeAction)
 
 	protected.GET("/extensions/runtime", deps.Plugins.ListRuntimeExtensions)
 	protected.GET("/extensions/resource", deps.Plugins.ListResourceExtensions)
@@ -256,6 +260,16 @@ func registerPluginRoutes(protected gin.IRoutes, deps Dependencies) {
 }
 
 func registerSettingsRoutes(protected gin.IRoutes, deps Dependencies) {
+	if h := deps.ControlPlaneBackup; h != nil {
+		protected.GET("/settings/backups/config", h.GetConfig)
+		protected.PUT("/settings/backups/config", h.UpdateConfig)
+		protected.POST("/settings/backups/config/test", h.TestConfig)
+		protected.GET("/settings/backups", h.ListBackups)
+		protected.POST("/settings/backups", h.CreateBackup)
+		protected.GET("/settings/backups/:backupId", h.GetBackup)
+		protected.POST("/settings/backups/:backupId/restore", h.RestoreBackup)
+		protected.DELETE("/settings/backups/:backupId", h.DeleteBackup)
+	}
 	protected.GET("/settings/identity", deps.Settings.GetIdentitySettings)
 	protected.GET("/identity/saml/login-sources", deps.Settings.ListSAMLLoginSources)
 	protected.POST("/identity/saml/login-sources", deps.Settings.CreateSAMLLoginSource)
@@ -266,6 +280,8 @@ func registerSettingsRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/identity/saml/login-sources/import", deps.Settings.ImportSAMLLoginSourceMetadata)
 	protected.PUT("/settings/identity/providers", deps.Settings.UpdateLoginProvidersSettings)
 	protected.GET("/settings/ai", deps.Settings.GetAISettings)
+	protected.GET("/settings/ai/assistant-mesh", deps.Settings.GetAssistantMeshSettings)
+	protected.PUT("/settings/ai/assistant-mesh", deps.Settings.UpdateAssistantMeshSettings)
 	protected.PUT("/settings/ai/workbench-model", deps.Settings.UpdateAIWorkbenchModelSettings)
 	if deps.Copilot != nil {
 		protected.GET("/settings/ai/workbench-runtime-profiles/:profileId", deps.Copilot.ListRuntimeProfileRevisions)

@@ -45,6 +45,7 @@ const APPLICATION_PATH_PREFIXES = [
 
 const WORKBENCH_DEFAULT_PATHS = {
   home: '/portal',
+  space: '/space/office',
   platform: '/',
   compute: '/compute',
   delivery: '/delivery/overview',
@@ -106,6 +107,7 @@ export type WorkbenchId = keyof typeof WORKBENCH_DEFAULT_PATHS
 
 export const WORKBENCH_ENTRY_PERMISSION_KEYS: Record<WorkbenchId, string> = {
   home: 'workbench.home.view',
+  space: 'workbench.home.view',
   platform: 'workbench.platform.view',
   compute: 'workbench.compute.view',
   delivery: 'workbench.delivery.view',
@@ -253,7 +255,11 @@ function deriveWorkbenchIdFromPath(pathname: string): WorkbenchId | null {
   ) {
     return 'settings'
   }
-  if (pathname.startsWith('/identity') || pathname.startsWith('/internal-workbench')) {
+  if (
+    pathname.startsWith('/identity') ||
+    pathname.startsWith('/internal-workbench') ||
+    pathname.startsWith('/network-access')
+  ) {
     return 'security'
   }
   return null
@@ -504,9 +510,12 @@ export function canAccessRoute(route: RouteMeta, snapshot?: PermissionSnapshot |
       .some((child) => canAccessRoute(child, snapshot))
   }
   const workbenchId = getRouteWorkbenchId(route)
+  const isPersonalProfileRoute = route.id === 'provider-portal-profile'
   const hasWorkbenchEntry =
-    !workbenchId || snapshot.permissionKeys.includes(WORKBENCH_ENTRY_PERMISSION_KEYS[workbenchId])
-  const permissionKey = resolveRoutePermission(route)
+    isPersonalProfileRoute ||
+    !workbenchId ||
+    snapshot.permissionKeys.includes(WORKBENCH_ENTRY_PERMISSION_KEYS[workbenchId])
+  const permissionKey = isPersonalProfileRoute ? undefined : resolveRoutePermission(route)
   const permissionKeysAny = route.permissionKeysAny ?? []
   const hasPermission =
     permissionKeysAny.length > 0
@@ -553,6 +562,7 @@ const APPLICATION_SECTION_ORDER: Record<string, number> = {
   'build-templates': 20,
   'deployment-templates': 25,
   'workflow-templates': 30,
+  'delivery-environment-directory': 35,
   registries: 40,
 }
 
@@ -570,6 +580,7 @@ const APPLICATION_MENU_SECTION_OVERRIDES: Record<string, string> = {
   'build-templates': 'delivery-platform',
   'deployment-templates': 'delivery-platform',
   'workflow-templates': 'delivery-platform',
+  'delivery-environment-directory': 'delivery-platform',
   registries: 'delivery-platform',
 }
 

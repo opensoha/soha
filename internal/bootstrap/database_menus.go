@@ -194,6 +194,7 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "network-access-proxy-overview", ParentID: "identity", Path: "/network-access/proxy-overview", LabelZH: "流量概览", LabelEN: "Traffic Overview", IconKey: "gauge", Section: "proxy", SortOrder: 20, Enabled: true},
 	{ID: "network-access-proxy-connections", ParentID: "identity", Path: "/network-access/proxy-connections", LabelZH: "活动连接", LabelEN: "Active Connections", IconKey: "link", Section: "proxy", SortOrder: 30, Enabled: true},
 	{ID: "identity-applications", ParentID: "identity", Path: "/identity/applications", LabelZH: "应用目录", LabelEN: "Applications", IconKey: "blocks", Section: "provider", SortOrder: 10, Enabled: true},
+	{ID: "identity-app-hosting", ParentID: "identity", Path: "/internal-workbench/app-hosting", LabelZH: "应用托管", LabelEN: "App Hosting", IconKey: "globe", Section: "provider", SortOrder: 15, Enabled: true},
 	{ID: "identity-providers", ParentID: "identity", Path: "/identity/providers", LabelZH: "认证接入", LabelEN: "Authentication", IconKey: "shield", Section: "provider", SortOrder: 20, Enabled: true},
 	{ID: "identity-outposts", ParentID: "identity", Path: "/identity/outposts", LabelZH: "接入节点", LabelEN: "Access Nodes", IconKey: "radio-tower", Section: "provider", SortOrder: 30, Enabled: true},
 	{ID: "identity-login-records", ParentID: "identity", Path: "/identity/login-records", LabelZH: "登录记录", LabelEN: "Login Records", IconKey: "file-clock", Section: "provider", SortOrder: 40, Enabled: true},
@@ -215,6 +216,7 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "settings-source-control", ParentID: "settings", Path: "/settings/source-control", LabelZH: "代码源", LabelEN: "Source Control", IconKey: "code", Section: "integrations", SortOrder: 10, Enabled: true},
 	{ID: "settings-secrets", ParentID: "settings", Path: "/settings/secrets", LabelZH: "Secret Store", LabelEN: "Secret Store", IconKey: "key", Section: "integrations", SortOrder: 20, Enabled: true},
 	{ID: "settings-branding", ParentID: "settings", Path: "/settings/branding", LabelZH: "品牌设置", LabelEN: "Branding Settings", IconKey: "palette", Section: "extensions", SortOrder: 10, Enabled: true},
+	{ID: "settings-backup", ParentID: "settings", Path: "/settings/backup", LabelZH: "备份与恢复", LabelEN: "Backup and Restore", IconKey: "settings", Section: "operations", SortOrder: 90, Enabled: true},
 	{ID: "settings-runtime-configuration", ParentID: "settings", Path: "/settings/runtime-configuration", LabelZH: "运行时配置", LabelEN: "Runtime Configuration", IconKey: "settings", Section: "operations", SortOrder: 80, Enabled: true},
 }
 
@@ -685,6 +687,7 @@ func syncAccessMenuSeedUpgrades(ctx context.Context, db *gorm.DB, now time.Time)
 		{id: "audit", section: "operations", sortOrder: 60},
 		{id: "settings-branding", section: "extensions", sortOrder: 10},
 		{id: "settings-runtime-configuration", section: "operations", sortOrder: 80},
+		{id: "settings-backup", section: "operations", sortOrder: 90},
 	}
 	for _, item := range settingsItems {
 		if err := db.WithContext(ctx).Exec(`

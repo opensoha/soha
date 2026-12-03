@@ -7,7 +7,7 @@ import enUS from 'antd/locale/en_US'
 import App from './App'
 import { GlobalApiErrorHandler } from './components/global-api-error-handler'
 import { SessionQueryProvider } from './components/session-query-provider'
-import { useBrandingSettings } from '@/features/settings'
+import { useBrandingSettings } from '@/features/settings/use-branding-settings'
 import { I18nProvider } from './i18n'
 import { usePreferencesStore } from './stores/preferences-store'
 import {
@@ -36,6 +36,14 @@ applyBrandingSettings(readStoredBrandingSettings())
 function AppProviders() {
   const localeCode = usePreferencesStore((state) => state.localeCode)
   const themeMode = usePreferencesStore((state) => state.themeMode)
+  const accentColor = usePreferencesStore((state) => state.accentColor)
+  const lightCanvasColor = usePreferencesStore((state) => state.lightCanvasColor)
+  const darkCanvasColor = usePreferencesStore((state) => state.darkCanvasColor)
+  const paperGrain = usePreferencesStore((state) => state.paperGrain)
+  const overviewHeroStyle = usePreferencesStore((state) => state.overviewHeroStyle)
+  const overviewGradientPreset = usePreferencesStore((state) => state.overviewGradientPreset)
+  const overviewGradientStops = usePreferencesStore((state) => state.overviewGradientStops)
+  const cornerRadius = usePreferencesStore((state) => state.cornerRadius)
   const brandingQuery = useBrandingSettings()
   const [systemThemeVersion, setSystemThemeVersion] = React.useState(0)
 
@@ -53,24 +61,41 @@ function AppProviders() {
     return watchSystemThemeMode(() => setSystemThemeVersion((current) => current + 1))
   }, [themeMode])
 
-  React.useEffect(
-    () =>
-      watchSystemMotion(() => {
-        applyAppTheme(DEFAULT_APP_THEME_ID, themeMode)
-        setSystemThemeVersion((current) => current + 1)
-      }),
-    [themeMode],
-  )
-
   const resolvedThemeMode = React.useMemo(
     () => resolveThemeMode(themeMode),
     [themeMode, systemThemeVersion],
   )
+  const activeCanvasColor = resolvedThemeMode === 'dark' ? darkCanvasColor : lightCanvasColor
+
+  React.useEffect(
+    () =>
+      watchSystemMotion(() => {
+        applyAppTheme(DEFAULT_APP_THEME_ID, themeMode, accentColor, activeCanvasColor, {
+          paperGrain,
+          overviewHeroStyle,
+          overviewGradientPreset,
+          overviewGradientStops,
+          cornerRadius,
+        })
+        setSystemThemeVersion((current) => current + 1)
+      }),
+    [
+      accentColor,
+      activeCanvasColor,
+      cornerRadius,
+      overviewGradientPreset,
+      overviewGradientStops,
+      overviewHeroStyle,
+      paperGrain,
+      themeMode,
+    ],
+  )
+
   const antdTheme = React.useMemo(() => {
-    const theme = getAntdTheme(resolvedThemeMode)
+    const theme = getAntdTheme(resolvedThemeMode, accentColor, activeCanvasColor, cornerRadius)
     // Keep Antd's motion provider present from the first render to preserve page state.
     return systemThemeVersion === 0 ? { ...theme, token: { ...theme.token, motion: false } } : theme
-  }, [resolvedThemeMode, systemThemeVersion])
+  }, [accentColor, activeCanvasColor, cornerRadius, resolvedThemeMode, systemThemeVersion])
 
   return (
     <ConfigProvider

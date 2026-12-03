@@ -13,6 +13,43 @@ vi.mock('@/services/api-client', () => ({ api: apiMocks }))
 describe('providerPortalApi', () => {
   beforeEach(() => vi.resetAllMocks())
 
+  it('uses the inbox contract query parameters and escapes the decision item ID', async () => {
+    const list = {
+      items: [],
+      counts: {
+        totalActionable: 0,
+        submittedPending: 0,
+        delivery: 0,
+        appHosting: 0,
+        networkAccess: 0,
+        heya: 0,
+        aiGateway: 0,
+      },
+      degradedSources: [],
+    }
+    const result = { id: 'delivery/release #1', status: 'approved' }
+    apiMocks.get.mockResolvedValue({ data: list })
+    apiMocks.post.mockResolvedValue({ data: result })
+
+    await expect(
+      providerPortalApi.listPortalInbox({
+        category: 'delivery',
+        view: 'actionable',
+        query: ' release & prod ',
+        limit: 3,
+      }),
+    ).resolves.toBe(list)
+    expect(apiMocks.get).toHaveBeenCalledWith(
+      '/portal/inbox?category=delivery&view=actionable&query=release+%26+prod&limit=3',
+    )
+    const input = { decision: 'approve', expectedDigest: 'sha256:1234' } as const
+    await expect(providerPortalApi.decidePortalInboxItem(result.id, input)).resolves.toBe(result)
+    expect(apiMocks.post).toHaveBeenCalledWith(
+      '/portal/inbox/delivery%2Frelease%20%231/decide',
+      input,
+    )
+  })
+
   it('unwraps bootstrap, application lists, and application detail responses', async () => {
     const application = {
       id: 'app/1',

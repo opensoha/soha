@@ -56,15 +56,19 @@ async function generateSdk(outputRoot) {
 
   const goSpec = await writeGoCompatibilitySpec();
   try {
-  run("go", [
-      "run",
-      `github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@${oapiCodegenVersion}`,
-      "-config",
-      "configs/oapi-codegen.yaml",
-      "-o",
-      goOutput,
-      goSpec.path,
-    ]);
+    run(
+      "go",
+      [
+        "run",
+        `github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@${oapiCodegenVersion}`,
+        "-config",
+        "configs/oapi-codegen.yaml",
+        "-o",
+        goOutput,
+        goSpec.path,
+      ],
+      { GOWORK: "off" },
+    );
   } finally {
     if (process.env.OPENSOHA_KEEP_VERIFY_ARTIFACTS !== "1") await rm(goSpec.dir, { recursive: true, force: true });
   }
@@ -153,7 +157,7 @@ async function checkGeneratedOutput(generatedRoot) {
   }
   if (staleOutputs.length > 0) {
     for (const path of staleOutputs) {
-      console.error(`${path} is out of date. Run npm run generate.`);
+      console.error(`${path} is out of date. Run pnpm run generate.`);
     }
     throw new Error("generated SDK entrypoints are out of date");
   }
@@ -247,12 +251,14 @@ const (
   for (const [typeName, values] of [
     ["IdentityProviderUserMetadataProtocol", [["OIDC", "oidc"], ["Proxy", "proxy"], ["Saml", "saml"]]],
     ["PersonalEnvironmentTemplateMode", [["ObserveOnly", "observe-only"], ["RestrictedWrite", "restricted-write"]]],
+    ["PersonalEnvironmentActionRequestAction", [["Wake", "wake"], ["Sleep", "sleep"], ["Reconcile", "reconcile"]]],
     ["PersonalGuestRuntimeInputKind", [["Browser", "browser"], ["Docker", "docker"], ["Execute", "execute"], ["FileRead", "file_read"], ["FileWrite", "file_write"]]],
     ["ExportDeliveryDocumentParamsFormat", [["JSON", "json"], ["Yaml", "yaml"]]],
     ["DeliveryDraftServiceServiceKind", [["ExternalService", "external_service"], ["HelmRelease", "helm_release"], ["Job", "job"], ["KubernetesWorkload", "kubernetes_workload"]]],
     ["PersonalAgentAccessDecisionStatus", [["Approved", "approved"], ["Rejected", "rejected"], ["Revoked", "revoked"]]],
     ["PersonalEnvironmentTemplateBackend", [["Container", "container"], ["VM", "vm"]]],
     ["PersonalWorkspaceRuntimeBrowserControlOwner", [["Agent", "agent"], ["Released", "released"], ["User", "user"]]],
+    ["DecideAIGatewayApprovalRequestParamsAction", [["Approve", "approve"], ["Cancel", "cancel"], ["Reject", "reject"]]],
     ["ListAIGatewayRelayUpstreamsParamsStatus", [["Active", "active"], ["Degraded", "degraded"], ["Disabled", "disabled"]]],
     ["DeliveryPlanStatus", [["Draft", "draft"], ["WaitingApproval", "waiting_approval"], ["Confirming", "confirming"], ["Confirmed", "confirmed"]]],
     ["RuntimeNetworkUsageScope", [["NetworkNamespace", "network_namespace"], ["Process", "process"], ["Unavailable", "unavailable"]]],
@@ -261,6 +267,7 @@ const (
     ["WorkbenchAgentStatusEventStatus", [["Cancelled", "cancelled"], ["Failed", "failed"], ["Queued", "queued"], ["Running", "running"], ["Succeeded", "succeeded"]]],
     ["SearchWorkbenchMessagesParamsWorkspace", [["Chat", "chat"], ["Heya", "heya"]]],
     ["WorkbenchAgentRunExecutionOwner", [["External", "external"], ["Native", "native"]]],
+    ["ExecuteKubernetesWorkloadActionConditionalParamsKind", [["DaemonSet", "DaemonSet"], ["Deployment", "Deployment"], ["StatefulSet", "StatefulSet"]]],
     ["ExecuteKubernetesWorkloadActionConditionalParamsAction", [["Restart", "restart"], ["Rollback", "rollback"], ["Scale", "scale"]]],
   ]) {
     for (const [suffix, value] of values) {
@@ -340,12 +347,29 @@ function applyGoCompatibility(spec) {
   // existing int64 SDK field while preventing omitempty from erasing that zero.
   schemas.NetworkProxyDeploymentRuntimeAck.properties.activeConnections["x-omitempty"] = false;
 
+  // A nil slice omits the update. An empty slice revokes every grant.
+  const sensitivePublishers = schemas.UpdateHostedAppRuntimeConfigRequest.properties.sensitivePublisherIds;
+  sensitivePublishers["x-omitempty"] = false;
+  sensitivePublishers["x-omitzero"] = true;
+
   // Keep Rejected available for the published PersonalAgentAccessDecisionStatus.
   schemas.WorkflowRequestReceipt.properties.submissionStatus["x-enum-varnames"] = [
     "WorkflowRequestReceiptSubmissionStatusAccepted",
     "WorkflowRequestReceiptSubmissionStatusUnknown",
     "WorkflowRequestReceiptSubmissionStatusRejected",
   ];
+
+  // Preserve the published connection-mode names and the browser-control Agent alias.
+  const connectionMode = schemas.KubernetesConnectionMode;
+  const connectionModeNames = new Map([
+    ["direct_kubeconfig", "KubernetesConnectionModeDirectKubeconfig"],
+    ["agent", "KubernetesConnectionModeAgent"],
+  ]);
+  connectionMode["x-enum-varnames"] = connectionMode.enum.map((value) => {
+    const name = connectionModeNames.get(value);
+    if (!name) throw new Error(`unmapped Kubernetes connection mode: ${value}`);
+    return name;
+  });
 
   // Keep Unavailable available for the published RuntimeNetworkUsageScope.
   schemas.WorkbenchRuntimeAssetStatus.properties.status["x-enum-varnames"] = [
@@ -388,6 +412,8 @@ function applyGoCompatibility(spec) {
     "NetworkProxyServerPublication",
     "NetworkProxyConfigurationInput",
     "NetworkProxyConfigurationPatchInput",
+    "AppHostingGatewayAccessDecision",
+    "UpdateAppHostingSettingsRequest",
   ]);
 
   const riskLevel = schemas.RiskLevel;
@@ -561,11 +587,12 @@ function isObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function run(command, args) {
+function run(command, args, extraEnv = {}) {
   const result = spawnSync(command, args, {
     cwd: fileURLToPath(root),
     encoding: "utf8",
     stdio: "pipe",
+    env: { ...process.env, ...extraEnv },
   });
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   if (result.status !== 0) {

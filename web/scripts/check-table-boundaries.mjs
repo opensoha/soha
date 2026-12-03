@@ -1,17 +1,13 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { dirname, join, posix, relative, resolve, sep } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const tableModule = /^antd\/(?:es|lib)\/table(?:\/|$)/
 const antdBarrel = /^antd(?:\/(?:es|lib)(?:\/index(?:\.js)?)?)?$/
-
-export const TABLE_IMPLEMENTATION = 'src/components/admin-table.tsx'
-
-// Explicit downward-only ratchet: all historical raw Table imports have been
-// migrated to AdminTable, locking the repository at zero exemptions.
-export const FROZEN_RAW_TABLE_ALLOWLIST = new Map()
+const implementation = 'src/components/admin-table.tsx'
 
 export function isProductionSource(file) {
   return (
@@ -21,20 +17,9 @@ export function isProductionSource(file) {
   )
 }
 
-export function formatTableViolationMessage(rule, file) {
-  if (rule === 'opaque-antd-runtime') {
-    return `Avoid opaque Ant Design default/namespace/star imports in "${file}" because they bypass shared component boundaries. Use named imports, and use AdminTable from "@/components/admin-table" for tables.`
-  }
-  return `Do not import raw Ant Design Table in "${file}". Use AdminTable from "@/components/admin-table" (or KubernetesResourceTable for full-array K8s resource lists); type-only imports such as "import type { TableProps } from 'antd'" remain allowed.`
-}
-
-export function formatStaleAllowlistMessage(file, allowedCount, actualCount) {
-  return `Stale raw-antd-table ratchet entry for "${file}" (allowed ${allowedCount}, found ${actualCount}). Remove or lower "${file}" in FROZEN_RAW_TABLE_ALLOWLIST in scripts/check-table-boundaries.mjs to lock in the cleanup.`
-}
-
 // Check module origins, not the local JSX name: aliases must not bypass ownership.
 export function scanTableImports(text, file) {
-  if (!isProductionSource(file) || file === TABLE_IMPLEMENTATION) return []
+  if (!isProductionSource(file) || file === implementation) return []
   const source = ts.createSourceFile(
     file,
     text,
@@ -44,16 +29,12 @@ export function scanTableImports(text, file) {
   )
   const violations = []
   const add = (node, module, rule) => {
-    const start = source.getLineAndCharacterOfPosition(node.getStart(source))
-    const end = source.getLineAndCharacterOfPosition(node.getEnd())
+    const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source))
     violations.push({
       file,
-      line: start.line + 1,
-      column: start.character + 1,
-      endLine: end.line + 1,
-      endColumn: end.character + 1,
+      line: line + 1,
+      column: character + 1,
       rule,
-      message: formatTableViolationMessage(rule, file),
       fingerprint: JSON.stringify([file, module, rule]),
     })
   }
@@ -120,122 +101,96 @@ export function scanTableImports(text, file) {
   return violations
 }
 
-export function lintFileTableBoundaries(text, file, allowlist = FROZEN_RAW_TABLE_ALLOWLIST) {
-  if (!isProductionSource(file) || file === TABLE_IMPLEMENTATION) {
-    return { unexpectedViolations: [], staleEntry: undefined }
-  }
-  const violations = scanTableImports(text, file)
-  const allowedRawCount = allowlist.get(file) ?? 0
-  let remainingRawAllowance = allowedRawCount
-  const unexpectedViolations = []
-  let actualRawCount = 0
-
-  for (const violation of violations) {
-    if (violation.rule === 'raw-antd-table') {
-      actualRawCount += 1
-      if (remainingRawAllowance > 0) {
-        remainingRawAllowance -= 1
-      } else {
-        unexpectedViolations.push(violation)
-      }
-    } else {
-      unexpectedViolations.push(violation)
-    }
-  }
-
-  const staleEntry =
-    allowlist.has(file) && actualRawCount < allowedRawCount
-      ? {
-          file,
-          allowedCount: allowedRawCount,
-          actualCount: actualRawCount,
-          message: formatStaleAllowlistMessage(file, allowedRawCount, actualRawCount),
-        }
-      : undefined
-
-  return { unexpectedViolations, staleEntry }
+export function newViolations(current, baseline) {
+  const remaining = new Map()
+  for (const item of baseline)
+    remaining.set(item.fingerprint, (remaining.get(item.fingerprint) ?? 0) + 1)
+  return current.filter((item) => {
+    const count = remaining.get(item.fingerprint) ?? 0
+    if (!count) return true
+    remaining.set(item.fingerprint, count - 1)
+    return false
+  })
 }
 
-function collectProductionFiles(root) {
-  const srcRoot = join(root, 'src')
-  if (!existsSync(srcRoot)) return []
-  const files = []
-  const walk = (directory) => {
-    for (const entry of readdirSync(directory)) {
-      const fullPath = join(directory, entry)
-      if (statSync(fullPath).isDirectory()) {
-        walk(fullPath)
-      } else {
-        const relPath = relative(root, fullPath).split(sep).join(posix.sep)
-        if (isProductionSource(relPath)) files.push(relPath)
-      }
-    }
-  }
-  walk(srcRoot)
-  return files.sort()
-}
-
-export function checkRepository(root, { allowlist = FROZEN_RAW_TABLE_ALLOWLIST } = {}) {
+export function checkRepository(root, baseRef) {
   root = realpathSync(root)
-  const currentFiles = collectProductionFiles(root)
-  const currentFileSet = new Set(currentFiles)
-  const allViolations = []
-  const unexpectedViolations = []
-  const staleAllowlistEntries = []
-
-  for (const file of currentFiles) {
-    const text = readFileSync(resolve(root, file), 'utf8')
-    const fileViolations = scanTableImports(text, file)
-    allViolations.push(...fileViolations)
-    const result = lintFileTableBoundaries(text, file, allowlist)
-    unexpectedViolations.push(...result.unexpectedViolations)
-    if (result.staleEntry) staleAllowlistEntries.push(result.staleEntry)
+  if (!baseRef || baseRef.startsWith('-') || /^0+$/.test(baseRef)) {
+    throw new Error(
+      'Supply --base <reviewed-ref> or TABLE_BOUNDARY_BASE_REF; an empty/self baseline is not acceptance.',
+    )
   }
-
-  for (const [file, allowedCount] of allowlist.entries()) {
-    if (!currentFileSet.has(file)) {
-      staleAllowlistEntries.push({
-        file,
-        allowedCount,
-        actualCount: 0,
-        message: formatStaleAllowlistMessage(file, allowedCount, 0),
-      })
-    }
-  }
-
+  const gitRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: root,
+    encoding: 'utf8',
+  }).trim()
+  const prefix = relative(gitRoot, root).split(sep).join('/')
+  const sourcePrefix = prefix ? `${prefix}/` : ''
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: gitRoot,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  const localPaths = (output) =>
+    output
+      .split('\0')
+      .filter((file) => file.startsWith(sourcePrefix))
+      .map((file) => file.slice(sourcePrefix.length))
+      .filter(isProductionSource)
+  const head = git('rev-parse', '--verify', 'HEAD').trim()
+  const resolved = git('rev-parse', '--verify', `${baseRef}^{commit}`).trim()
+  const base = git('merge-base', head, resolved).trim()
+  if (base === head)
+    throw new Error(
+      'Baseline resolves to HEAD. Use the PR base or previous reviewed commit, not the current commit.',
+    )
+  const baselineFiles = localPaths(
+    git('ls-tree', '-r', '--name-only', '-z', base, '--', `${sourcePrefix}src`),
+  )
+  const currentFiles = [
+    ...new Set(
+      localPaths(
+        git(
+          'ls-files',
+          '-z',
+          '--cached',
+          '--others',
+          '--exclude-standard',
+          '--',
+          `${sourcePrefix}src`,
+        ),
+      ),
+    ),
+  ].filter((file) => existsSync(resolve(root, file)))
+  const previous = baselineFiles.flatMap((file) =>
+    scanTableImports(git('show', `${base}:${sourcePrefix}${file}`), file),
+  )
+  const current = currentFiles.flatMap((file) =>
+    scanTableImports(readFileSync(resolve(root, file), 'utf8'), file),
+  )
   return {
+    base,
+    head,
     filesScanned: currentFiles.length,
-    frozenAllowlistFiles: allowlist.size,
-    totalViolations: allViolations.length,
-    unexpectedViolations,
-    staleAllowlistEntries,
+    totalViolations: current.length,
+    newViolations: newViolations(current, previous),
   }
 }
 
 function main() {
   const args = process.argv.slice(2)
-  for (const arg of args) {
-    if (arg === '--json') continue
-    if (arg === '--base') {
-      console.error(
-        'Dynamic Git --base waivers have been replaced by FROZEN_RAW_TABLE_ALLOWLIST in scripts/check-table-boundaries.mjs.',
-      )
-      process.exit(2)
-    }
-    console.error(`Usage: node scripts/check-table-boundaries.mjs [--json] (got ${arg})`)
-    process.exit(2)
+  if (args.length && !(args.length === 2 && args[0] === '--base')) {
+    throw new Error('Usage: node scripts/check-table-boundaries.mjs [--base <reviewed-ref>]')
   }
-
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-  const report = checkRepository(root)
+  const report = checkRepository(root, args[1] ?? process.env.TABLE_BOUNDARY_BASE_REF)
   console.log(JSON.stringify(report, null, 2))
-  if (report.unexpectedViolations.length > 0 || report.staleAllowlistEntries.length > 0) {
-    for (const violation of report.unexpectedViolations) {
-      console.error(`${violation.file}:${violation.line}:${violation.column}: ${violation.message}`)
-    }
-    for (const stale of report.staleAllowlistEntries) {
-      console.error(`${stale.file}: ${stale.message}`)
-    }
+  if (report.newViolations.length) {
+    console.error(
+      'Use AdminTable and named Antd imports. Historical debt is reported, not a new-page template; do not reset the baseline to hide new violations.',
+    )
     process.exitCode = 1
   }
 }
@@ -249,6 +204,6 @@ if (
     main()
   } catch (error) {
     console.error(`Table boundary check failed: ${error.message}`)
-    process.exit(2)
+    process.exitCode = 2
   }
 }

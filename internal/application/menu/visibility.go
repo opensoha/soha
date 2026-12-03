@@ -425,6 +425,8 @@ func identitySystemMenuRule(id string) (visibilityRule, bool) {
 	case "identity", "identity-overview":
 		return visibilityRule{permissions: []string{
 			appaccess.PermSoftwarePackageView,
+			appaccess.PermAppHostingAdminView,
+			appaccess.PermAppHostingAdminManage,
 			appaccess.PermIdentityApplicationsView,
 			appaccess.PermIdentityProvidersView,
 			appaccess.PermIdentityOutpostsView,
@@ -445,6 +447,8 @@ func identitySystemMenuRule(id string) (visibilityRule, bool) {
 		}}, true
 	case "identity-software":
 		return visibilityRule{permissions: []string{appaccess.PermSoftwarePackageView}}, true
+	case "identity-app-hosting":
+		return visibilityRule{permissions: []string{appaccess.PermAppHostingAdminView, appaccess.PermAppHostingAdminManage}}, true
 	case "identity-applications", "identity-providers", "identity-outposts", "identity-policies":
 		return visibilityRule{permissions: []string{"identity." + strings.TrimPrefix(id, "identity-") + ".view"}}, true
 	case "identity-login-records":
@@ -470,6 +474,7 @@ func identitySystemMenuRule(id string) (visibilityRule, bool) {
 			appaccess.PermSettingsBrandingView,
 			appaccess.PermSettingsSystemIntegrationsView,
 			appaccess.PermSettingsRuntimeConfigView,
+			appaccess.PermSettingsBackupView,
 			appaccess.PermSystemMenusView,
 			appaccess.PermSystemOnlineUsersView,
 			appaccess.PermSystemAuditView,
@@ -484,6 +489,8 @@ func identitySystemMenuRule(id string) (visibilityRule, bool) {
 		return visibilityRule{permissions: []string{appaccess.PermSettingsSystemIntegrationsView}}, true
 	case "settings-secrets":
 		return visibilityRule{permissions: []string{appaccess.PermSecretView}}, true
+	case "settings-backup":
+		return visibilityRule{permissions: []string{appaccess.PermSettingsBackupView}}, true
 	case "settings-runtime-configuration":
 		return visibilityRule{permissions: []string{appaccess.PermSettingsRuntimeConfigView}}, true
 	default:

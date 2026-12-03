@@ -49,15 +49,16 @@ def select(data):
             continue
         if path in GUIDANCE_PATHS:
             continue
-        # DSH is an independent Node24 runtime, outside the Root npm workspace.
+        # DSH is an independent Node24 runtime, outside the root pnpm workspace.
         if path in {"agent/runtimes/dsh/package.json", "agent/runtimes/dsh/package-lock.json"}:
             result["agent"] = True
             continue
         # Shared tooling and public contracts can affect every consumer.
-        if path.startswith((".github/", "scripts/", "contracts/", "deploy/", ".agents/")) or ".github" in parts or ".agents" in parts or parts[-1] in {
+        if path.startswith((".github/", "scripts/", "contracts/", "deploy/", ".agents/", "web/scripts/patches/")) or ".github" in parts or ".agents" in parts or parts[-1] in {
             "go.mod", "go.sum", "go.work", "go.work.sum", "package.json", "package-lock.json", "Makefile", "Dockerfile",
-            "npm-shrinkwrap.json",
+            "npm-shrinkwrap.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
         } or path in {
+            "web/scripts/apply-dependency-patches.mjs", "web/scripts/dependency-patches.json",
             ".prettierrc", ".prettierrc.json", ".prettierrc.yml", ".prettierrc.yaml", ".prettierrc.js",
             ".prettierrc.cjs", ".prettierignore", "prettier.config.js", "prettier.config.mjs", ".editorconfig",
         }:
@@ -67,7 +68,7 @@ def select(data):
         if path.endswith(".md") and (parts[0] == "docs" or (len(parts) > 2 and parts[0] in {"web", "cli", "agent", "connectors", "skills"} and parts[1] == "docs")):
             continue
         if status[0] in "AM" and (len(parts) == 1 or (len(parts) == 2 and parts[0] in JOBS)) and parts[-1] in {
-            "README.md", "CHANGELOG.md", "LICENSE", "LICENSE.md",
+            "README.md", "README-cn.md", "CHANGELOG.md", "LICENSE", "LICENSE.md",
         }:
             continue
         if path.startswith("web/"):
@@ -96,6 +97,10 @@ def check_summary(needs):
     outputs = route.get("outputs")
     if not isinstance(outputs, dict):
         raise ValueError("impact route outputs are missing or invalid")
+    if outputs.get("core") != "true":
+        for job, label in (("contracts", "Contracts"), ("web", "Web")):
+            if outputs.get(job) == "true":
+                raise ValueError(f"{label} CI requires the same-source Core gate")
     for job in JOBS:
         required = outputs.get(job)
         if not isinstance(required, str) or required not in {"true", "false"}:

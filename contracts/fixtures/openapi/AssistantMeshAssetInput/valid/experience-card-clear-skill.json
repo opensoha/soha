@@ -1,0 +1,6 @@
+{
+  "kind": "experience_card",
+  "title": "Check internal DNS",
+  "body": "Verify the resolver configured by the VPN.",
+  "skillRef": null
+}

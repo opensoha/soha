@@ -35,21 +35,35 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type {
   InstalledPlugin,
   MarketplacePlugin,
+  PluginBundleMode,
   PluginMarketplaceFilters,
+  PluginSlotKind,
   PluginUpdate,
 } from '../plugin-model'
 import {
+  isDirectRepositorySourceKind,
+  isPluginBundleMode,
+  isPluginSlotKind,
   manifestAssetCount,
   manifestCapabilityCount,
   manifestExtensionCount,
+  marketplacePluginBundleMode,
+  marketplacePluginSlots,
   normalizePluginMarketplaceFilters,
+  pluginBundleModeLabel,
+  pluginBundleModeOptions,
+  pluginManifestBundleMode,
+  pluginManifestSlots,
+  pluginRequiresSignedRelease,
+  pluginSlotLabel,
+  pluginSlotOptions,
   pluginSourceLabel,
   pluginTypeLabel,
   pluginTypeOptions,
 } from '../plugin-model'
 import { pluginQueries } from '../queries'
 import { pluginRiskTag, pluginStatusBadge } from '../shared/formatters'
-import { canInstallPlugin, canUpgradePlugins } from '../shared/permissions'
+import { canInstallPlugin, canTrustPluginPublisher, canUpgradePlugins } from '../shared/permissions'
 import { useRepositoryUpgradeAction } from '../installed/repository-upgrade'
 import '../shared/styles.css'
 import { marketplaceDetailPath, useInstallPluginAction } from './install-action'
@@ -58,7 +72,12 @@ import { useRepositoryInstallAction } from './repository-install'
 const { Text } = Typography
 const PAGE_SIZE = 12
 
-const initialInstalledFilters = { query: '', type: '' }
+const initialInstalledFilters = {
+  query: '',
+  type: '',
+  slot: '' as PluginSlotKind | '',
+  bundleMode: '' as PluginBundleMode | '',
+}
 const initialMarketFilters: Required<PluginMarketplaceFilters> = {
   ...initialInstalledFilters,
   publisher: '',
@@ -79,12 +98,43 @@ const installationOptions = [
 function matchesInstalledFilters(plugin: InstalledPlugin, filters: typeof initialInstalledFilters) {
   const query = filters.query?.trim().toLowerCase()
   const type = filters.type?.trim()
+  const slot = filters.slot?.trim()
+  const bundleMode = filters.bundleMode?.trim()
+  const slots = pluginManifestSlots(plugin.manifest)
+  const pluginBundleMode = pluginManifestBundleMode(plugin.manifest)
   return (
     (!type || plugin.type === type) &&
+    (!slot || slots.includes(slot as PluginSlotKind)) &&
+    (!bundleMode || pluginBundleMode === bundleMode) &&
     (!query ||
       [plugin.id, plugin.name, plugin.publisher].some((value) =>
         value.toLowerCase().includes(query),
       ))
+  )
+}
+
+function PluginCapabilityBadges({
+  slots,
+  bundleMode,
+}: {
+  slots: PluginSlotKind[]
+  bundleMode?: PluginBundleMode
+}) {
+  if (!slots.length && !bundleMode) return null
+  return (
+    <Space size={[4, 4]} wrap className="soha-plugin-market-card-badges">
+      {slots.slice(0, 2).map((slot) => (
+        <MetadataTag key={slot} label={pluginSlotLabel(slot, true)} title={pluginSlotLabel(slot)} />
+      ))}
+      {slots.length > 2 ? <MetadataTag label={`+${slots.length - 2}`} title="更多插槽" /> : null}
+      {bundleMode ? (
+        <MetadataTag
+          label={pluginBundleModeLabel(bundleMode, true)}
+          title={pluginBundleModeLabel(bundleMode)}
+          tone={bundleMode === 'dynamic' ? 'blue' : 'purple'}
+        />
+      ) : null}
+    </Space>
   )
 }
 
@@ -133,6 +183,10 @@ function InstalledPluginCard({
         <Text className="soha-plugin-market-card-summary">
           {plugin.manifest.description || '暂无简介'}
         </Text>
+        <PluginCapabilityBadges
+          slots={pluginManifestSlots(plugin.manifest)}
+          bundleMode={pluginManifestBundleMode(plugin.manifest)}
+        />
         <Text type="secondary" className="soha-plugin-market-card-source">
           <span>版本 {plugin.version}</span>
           <span title={plugin.sourceInfo?.canonicalSource || plugin.source}>
@@ -176,6 +230,9 @@ function PluginMarketplaceCard({
   const navigate = useNavigate()
   const snapshot = usePermissionSnapshot().data?.data
   const detailPath = marketplaceDetailPath(plugin)
+  const requiresRepository = pluginRequiresSignedRelease(plugin.manifest) && !plugin.repositoryUrl
+  const slots = marketplacePluginSlots(plugin)
+  const bundleMode = marketplacePluginBundleMode(plugin)
 
   return (
     <Card
@@ -213,6 +270,7 @@ function PluginMarketplaceCard({
         <Text className="soha-plugin-market-card-summary">
           {plugin.summary || plugin.manifest.description || '暂无简介'}
         </Text>
+        <PluginCapabilityBadges slots={slots} bundleMode={bundleMode} />
         <Space size={[4, 4]} wrap>
           <BooleanTag value={Boolean(plugin.verified)} trueLabel="已验证" falseLabel="未验证" />
           {pluginRiskTag(plugin.riskLevel)}
@@ -248,9 +306,11 @@ function PluginMarketplaceCard({
           <Button
             disabled={
               installBlocked ||
+              requiresRepository ||
               !canInstallPlugin(snapshot) ||
               Boolean(plugin.repositoryUrl && !plugin.sourceId)
             }
+            title={requiresRepository ? '可执行插件需要经过仓库签名 Release 预览' : undefined}
             icon={<CloudDownloadOutlined />}
             loading={installLoading}
             onClick={() => onInstall(plugin)}
@@ -266,18 +326,34 @@ function PluginMarketplaceCard({
 export function PluginMarketplacePage() {
   const snapshot = usePermissionSnapshot().data?.data
   const [filterForm] = Form.useForm<typeof initialFilters>()
-  const [filters, setFilters] = useState(initialFilters)
   const [searchParams, setSearchParams] = useSearchParams()
   const installationParam = searchParams.get('installation')
   const installationFilter =
     installationParam === 'installed' || installationParam === 'available'
       ? installationParam
       : 'all'
+  const initialSlot = isPluginSlotKind(searchParams.get('slot')) ? searchParams.get('slot')! : ''
+  const initialBundleMode = isPluginBundleMode(searchParams.get('bundleMode'))
+    ? searchParams.get('bundleMode')!
+    : ''
+  const [filters, setFilters] = useState(() => ({
+    market: {
+      ...initialMarketFilters,
+      slot: initialSlot as PluginSlotKind | '',
+      bundleMode: initialBundleMode as PluginBundleMode | '',
+    },
+    installed: {
+      ...initialInstalledFilters,
+      slot: initialSlot as PluginSlotKind | '',
+      bundleMode: initialBundleMode as PluginBundleMode | '',
+    },
+  }))
+  const [initialFormValues] = useState(filters)
   const isInstalledView = installationFilter === 'installed'
   const filterScope = isInstalledView ? 'installed' : 'market'
   const [page, setPage] = useState(1)
   const installAction = useInstallPluginAction()
-  const repositoryInstallAction = useRepositoryInstallAction()
+  const repositoryInstallAction = useRepositoryInstallAction(canTrustPluginPublisher(snapshot))
   const repositoryUpgrade = useRepositoryUpgradeAction()
   const marketplaceQuery = useQuery(pluginQueries.marketplace(filters.market, !isInstalledView))
   const installedQuery = useQuery(pluginQueries.installed())
@@ -309,7 +385,10 @@ export function PluginMarketplacePage() {
   const updateIds =
     installedResults
       ?.slice(pageStart, pageEnd)
-      .filter((item) => item.sourceInfo?.kind === 'github-repo' || item.sourceInfo?.repositoryUrl)
+      .filter(
+        (item) =>
+          isDirectRepositorySourceKind(item.sourceInfo?.kind) || item.sourceInfo?.repositoryUrl,
+      )
       .map((item) => item.id) ?? []
   const updatesQuery = useQuery(pluginQueries.updates(updateIds, canReadUpdates))
   const updates = canReadUpdates ? readableQueryData(updatesQuery) : undefined
@@ -324,6 +403,26 @@ export function PluginMarketplacePage() {
     const nextSearchParams = new URLSearchParams(searchParams)
     if (nextView === 'all') nextSearchParams.delete('installation')
     else nextSearchParams.set('installation', nextView)
+    writeSlotParams(nextSearchParams, nextView === 'installed' ? filters.installed : filters.market)
+    setSearchParams(nextSearchParams)
+  }
+
+  function writeSlotParams(
+    nextSearchParams: URLSearchParams,
+    values: Pick<PluginMarketplaceFilters, 'bundleMode' | 'slot'>,
+  ) {
+    nextSearchParams.delete('slot')
+    nextSearchParams.delete('bundleMode')
+    if (values.slot) nextSearchParams.set('slot', values.slot)
+    if (values.bundleMode) nextSearchParams.set('bundleMode', values.bundleMode)
+  }
+
+  function applyFilters(nextFilters: typeof filters) {
+    const nextSearchParams = new URLSearchParams(searchParams)
+    writeSlotParams(
+      nextSearchParams,
+      filterScope === 'installed' ? nextFilters.installed : nextFilters.market,
+    )
     setSearchParams(nextSearchParams)
   }
 
@@ -358,29 +457,35 @@ export function PluginMarketplacePage() {
                 loading={activeQuery.isFetching}
                 onReset={() => {
                   filterForm.setFieldsValue({ [filterScope]: initialFilters[filterScope] })
-                  setFilters((previous) => ({
-                    ...previous,
+                  const nextFilters = {
+                    ...filters,
                     [filterScope]: initialFilters[filterScope],
-                  }))
+                  }
+                  setFilters(nextFilters)
+                  applyFilters(nextFilters)
                 }}
               />
             </>
           }
           form={filterForm}
-          initialValues={initialFilters}
+          initialValues={initialFormValues}
           moreLabel="更多筛选"
           lessLabel="收起筛选"
           onFinish={(values) => {
             if (isInstalledView) {
-              setFilters((previous) => ({
-                ...previous,
+              const nextFilters = {
+                ...filters,
                 installed: { ...initialInstalledFilters, ...values.installed },
-              }))
+              }
+              setFilters(nextFilters)
+              applyFilters(nextFilters)
             } else {
-              setFilters((previous) => ({
-                ...previous,
+              const nextFilters = {
+                ...filters,
                 market: { ...initialMarketFilters, ...values.market },
-              }))
+              }
+              setFilters(nextFilters)
+              applyFilters(nextFilters)
             }
           }}
         >
@@ -401,6 +506,36 @@ export function PluginMarketplacePage() {
               allowClear
               placeholder="全部类型"
               options={[{ label: '全部类型', value: '' }, ...pluginTypeOptions]}
+            />
+          </ManagementQueryField>
+          <ManagementQueryField
+            label="标准插槽"
+            minWidth={240}
+            name={[filterScope, 'slot']}
+            width={240}
+          >
+            <Select
+              allowClear
+              placeholder="全部插槽"
+              options={[
+                { label: '全部插槽', value: '' },
+                ...pluginSlotOptions.map(({ label, value }) => ({ label, value })),
+              ]}
+            />
+          </ManagementQueryField>
+          <ManagementQueryField
+            label="桌面交付"
+            minWidth={220}
+            name={[filterScope, 'bundleMode']}
+            width={220}
+          >
+            <Select
+              allowClear
+              placeholder="全部交付"
+              options={[
+                { label: '全部交付', value: '' },
+                ...pluginBundleModeOptions.map(({ label, value }) => ({ label, value })),
+              ]}
             />
           </ManagementQueryField>
           {!isInstalledView && (
@@ -551,6 +686,8 @@ export function PluginMarketplacePage() {
                               item.repositoryUrl,
                               item.id,
                               item.sourceId,
+                              undefined,
+                              item.sourceType,
                             )
                           : installAction.confirmInstall(item)
                       }

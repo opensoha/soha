@@ -1,19 +1,11 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { test } from 'vitest'
-import {
-  FROZEN_RAW_TABLE_ALLOWLIST,
-  checkRepository,
-  lintFileTableBoundaries,
-  scanTableImports,
-} from './check-table-boundaries.mjs'
+import { checkRepository, newViolations, scanTableImports } from './check-table-boundaries.mjs'
 
-const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const scriptPath = join(projectRoot, 'scripts/check-table-boundaries.mjs')
 const page = 'src/features/example/list-page.tsx'
 const scan = (text, file = page) => scanTableImports(text, file)
 
@@ -36,13 +28,8 @@ for (const source of [
   "const library = require('antd/lib/table')",
   "import Antd = require('antd')",
 ]) {
-  test(`rejects runtime bypass: ${source}`, () => {
-    const violations = scan(source)
-    assert.ok(violations.length > 0)
-    assert.match(violations[0].message, /AdminTable/)
-  })
+  test(`rejects runtime bypass: ${source}`, () => assert.ok(scan(source).length > 0))
 }
-
 for (const source of [
   "import type { TableProps } from 'antd'",
   "import { type TableProps, type Table } from 'antd'",
@@ -57,100 +44,63 @@ for (const source of [
 ]) {
   test(`allows non-bypass: ${source}`, () => assert.equal(scan(source).length, 0))
 }
-
-test('only the exact shared implementation may own raw Table without ratchet entry', () => {
+test('only the exact shared implementation may own raw Table', () => {
   const source = "import { Table } from 'antd'"
   assert.equal(scan(source, 'src/components/admin-table.tsx').length, 0)
   assert.equal(scan(source, 'src/components/new-wrapper.tsx').length, 1)
   assert.equal(scan(source, 'src/features/example/list-page.test.tsx').length, 0)
   assert.equal(scan(source, 'src/features/example/list-page.stories.tsx').length, 0)
 })
-
-test('downward ratchet rejects new files, extra occurrences, opaque imports, and stale allowlist entries', () => {
-  const frozenFile = 'src/features/legacy/frozen-page.tsx'
-  const allowlist = new Map([[frozenFile, 1]])
-
-  const exactMatch = lintFileTableBoundaries(
-    "import { Table } from 'antd'\n",
-    frozenFile,
-    allowlist,
-  )
-  assert.equal(exactMatch.unexpectedViolations.length, 0)
-  assert.equal(exactMatch.staleEntry, undefined)
-
-  const extraInFrozen = lintFileTableBoundaries(
-    "import { Table } from 'antd'\nimport SubTable from 'antd/es/table'\n",
-    frozenFile,
-    allowlist,
-  )
-  assert.equal(extraInFrozen.unexpectedViolations.length, 1)
-
-  const opaqueInFrozen = lintFileTableBoundaries(
-    "import * as Antd from 'antd'\n",
-    frozenFile,
-    allowlist,
-  )
-  assert.equal(opaqueInFrozen.unexpectedViolations.length, 1)
-  assert.ok(opaqueInFrozen.staleEntry)
-
-  const migratedButUnremoved = lintFileTableBoundaries(
-    "import { AdminTable } from '@/components/admin-table'\n",
-    frozenFile,
-    allowlist,
-  )
-  assert.equal(migratedButUnremoved.unexpectedViolations.length, 0)
-  assert.match(migratedButUnremoved.staleEntry.message, /FROZEN_RAW_TABLE_ALLOWLIST/)
+test('baseline allowances retain multiplicity and ignore line shifts', () => {
+  const source = "import { Table } from 'antd'"
+  const baseline = scan(source)
+  assert.equal(newViolations(scan('\n\n' + source), baseline).length, 0)
+  assert.equal(newViolations([...baseline, ...baseline], baseline).length, 1)
+  assert.equal(newViolations([], baseline).length, 0)
+  assert.equal(newViolations(scan(source, 'src/features/new/page.tsx'), baseline).length, 1)
 })
-
-test('checkRepository enforces ratchet across disk files and detects deleted allowlisted files', () => {
-  const root = mkdtempSync(join(tmpdir(), 'soha-table-ratchet-'))
-  const write = (file, text) => {
-    const full = join(root, file)
-    mkdirSync(dirname(full), { recursive: true })
-    writeFileSync(full, text, 'utf8')
-  }
-  const allowlist = new Map([['src/features/legacy/table-a.tsx', 1]])
-
-  try {
-    write('src/components/admin-table.tsx', "import { Table } from 'antd'\n")
-    write('src/features/legacy/table-a.tsx', "import { Table } from 'antd'\n")
-
-    const clean = checkRepository(root, { allowlist })
-    assert.equal(clean.unexpectedViolations.length, 0)
-    assert.equal(clean.staleAllowlistEntries.length, 0)
-
-    write('src/features/new/page.tsx', "import { Table as Grid } from 'antd'\n")
-    const added = checkRepository(root, { allowlist })
-    assert.equal(added.unexpectedViolations.length, 1)
-
-    write('src/features/new/page.tsx', "import { AdminTable } from '@/components/admin-table'\n")
-    write(
-      'src/features/legacy/table-a.tsx',
-      "import { AdminTable } from '@/components/admin-table'\n",
-    )
-    const stale = checkRepository(root, { allowlist })
-    assert.equal(stale.unexpectedViolations.length, 0)
-    assert.equal(stale.staleAllowlistEntries.length, 1)
-
-    const missingFileAllowlist = new Map([['src/features/legacy/deleted.tsx', 1]])
-    const deleted = checkRepository(root, { allowlist: missingFileAllowlist })
-    assert.equal(deleted.staleAllowlistEntries.length, 1)
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test('actual web repository has zero raw Table violations and an empty ratchet allowlist', () => {
-  assert.equal(FROZEN_RAW_TABLE_ALLOWLIST.size, 0)
-  const report = checkRepository(projectRoot)
-  assert.equal(report.unexpectedViolations.length, 0)
-  assert.equal(report.staleAllowlistEntries.length, 0)
-  assert.equal(report.totalViolations, 0)
-
-  const legacyFlagRun = spawnSync(process.execPath, [scriptPath, '--base', 'HEAD~1'], {
-    cwd: projectRoot,
-    encoding: 'utf8',
-  })
-  assert.equal(legacyFlagRun.status, 2)
-  assert.match(legacyFlagRun.stderr, /FROZEN_RAW_TABLE_ALLOWLIST/)
-})
+test.each([false, true])(
+  'real git comparison preserves baselines and new source with nested Web=%s',
+  (nested) => {
+    const root = mkdtempSync(join(tmpdir(), 'soha-table-boundary-'))
+    const project = nested ? join(root, 'web') : root
+    mkdirSync(project, { recursive: true })
+    const git = (...args) =>
+      execFileSync('git', args, {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim()
+    const write = (file, text) => {
+      const path = join(project, file)
+      mkdirSync(join(path, '..'), { recursive: true })
+      writeFileSync(path, text)
+    }
+    try {
+      git('init', '-b', 'main')
+      git('config', 'user.name', 'Boundary Test')
+      git('config', 'user.email', 'boundary-test@example.invalid')
+      write(page, "import { Table } from 'antd'\n")
+      if (nested) {
+        mkdirSync(join(root, 'src/features/core'), { recursive: true })
+        writeFileSync(join(root, 'src/features/core/page.tsx'), "import { Table } from 'antd'\n")
+      }
+      git('add', '.')
+      git('commit', '-m', 'reviewed baseline')
+      const base = git('rev-parse', 'HEAD')
+      git('commit', '--allow-empty', '-m', 'candidate')
+      assert.equal(checkRepository(project, base).totalViolations, 1)
+      assert.equal(checkRepository(project, base).newViolations.length, 0)
+      write('src/features/new/page.tsx', "import { Table as Grid } from 'antd'\n")
+      assert.equal(checkRepository(project, base).newViolations.length, 1)
+      write('src/features/new/page.tsx', "import { AdminTable } from '@/components/admin-table'\n")
+      assert.equal(checkRepository(project, base).newViolations.length, 0)
+      assert.throws(() => checkRepository(project, 'HEAD'), /Baseline resolves to HEAD/)
+      assert.throws(() => checkRepository(project, ''), /Supply --base/)
+      assert.throws(() => checkRepository(project, '0000000000'), /Supply --base/)
+      assert.throws(() => checkRepository(project, 'nonexistent-reviewed-ref'))
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)

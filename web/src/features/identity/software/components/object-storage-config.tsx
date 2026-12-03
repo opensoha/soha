@@ -1,12 +1,14 @@
-import { AdminTable } from '@/components/admin-table'
 import { scrollableModalBodyStyle, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import {
   createS3StorageIntegration,
   inferS3StoragePreset,
+  isValidS3StorageEndpoint,
+  PluginStorageConnections,
   s3StorageFormValues,
   systemIntegrationMutations,
   systemIntegrationQueries,
@@ -16,7 +18,9 @@ import {
   type SystemIntegration,
   type SystemIntegrationCategory,
 } from '@/features/settings'
+import { localeText, useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
+import { tableColumnPresets } from '@/utils/table-columns'
 import {
   DeleteOutlined,
   EditOutlined,
@@ -27,6 +31,7 @@ import {
 } from '@ant-design/icons'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  App,
   Badge,
   Button,
   Descriptions,
@@ -34,14 +39,15 @@ import {
   Form,
   Input,
   Modal,
-  Popconfirm,
   Select,
   Space,
+  Spin,
   Switch,
+  Table,
   Tooltip,
   Typography,
 } from 'antd'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { softwarePackageQueries } from '../queries'
 import type { SoftwareStorage } from '../types'
 const { Text } = Typography
@@ -59,18 +65,36 @@ const presetOptions: Array<{
 const endpointPlaceholders: Record<S3StoragePreset, string> = {
   aws: 'AWS S3 可留空',
   minio: 'https://minio.example.com',
-  oss: 'https://oss-cn-hangzhou.aliyuncs.com',
+  oss: 'https://s3.oss-ap-southeast-1.aliyuncs.com',
   cos: 'https://cos.ap-shanghai.myqcloud.com',
   custom: 'https://s3.example.com',
 }
+const cloudStorageHints = {
+  oss: {
+    region: '例如 ap-southeast-1',
+    endpoint:
+      '请填写桶所在地域的 S3 兼容端点。中国大陆地域的部分账号需使用已绑定到桶的 HTTPS 域名。',
+    bucket: undefined,
+  },
+  cos: {
+    region: '例如 ap-shanghai',
+    endpoint: '请填写与桶所在地域匹配的 S3 兼容端点。',
+    bucket: '填写包含 APPID 的完整桶名，例如 my-bucket-1250000000。',
+  },
+}
 export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) {
+  const { modal } = App.useApp()
   const queryClient = useQueryClient()
+  const { localeCode } = useI18n()
   const [form] = Form.useForm<S3StorageFormValues>()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<SystemIntegration | null>(null)
   const [testingAfterSave, setTestingAfterSave] = useState(false)
   const preset = Form.useWatch('preset', form) ?? 'minio'
+  const bucketEndpoint = Form.useWatch('bucketEndpoint', form) ?? false
+  const endpointRequired = preset !== 'aws' || bucketEndpoint
+  const cloudHint = preset === 'oss' || preset === 'cos' ? cloudStorageHints[preset] : undefined
   const permissions = usePermissionSnapshot().data?.data
   const canView = hasPermission(permissions, 'settings.system-integrations.view')
   const canCreate = hasPermission(permissions, 'settings.system-integrations.create')
@@ -205,7 +229,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
           integrationsQuery.isEnabled && (!drawerOpen || queryAccessDenied(integrationsQuery))
         }
         query={integrationsQuery}
-        label="身份数据"
+        label="对象存储"
       />
 
       <Button
@@ -244,7 +268,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
               setModalOpen(true)
             }}
           >
-            新增存储
+            {localeText(localeCode, '新增存储', 'Add S3 connection')}
           </Button>
         }
         onClose={() => {
@@ -261,6 +285,9 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
         {removeMutation.feedback}
         {testMutation.feedback}
 
+        <Typography.Title level={5}>
+          {localeText(localeCode, '软件包存储（S3 兼容）', 'Package storage (S3-compatible)')}
+        </Typography.Title>
         {integrationsQuery.isError && !visibleIntegrationsQueryData ? null : (
           <div className="soha-software-object-storage-config">
             <Descriptions
@@ -281,12 +308,12 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
               ]}
               size="small"
             />
-            <AdminTable
+            <Table<SystemIntegration>
               columns={[
                 {
                   title: '存储实例',
                   key: 'name',
-                  render: (_: unknown, item: SystemIntegration) => (
+                  render: (_, item) => (
                     <Space size={8}>
                       <StorageHealthIndicator
                         enabled={item.enabled}
@@ -302,7 +329,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                 {
                   title: 'Endpoint / Bucket',
                   key: 'endpoint',
-                  render: (_: unknown, item: SystemIntegration) => (
+                  render: (_, item) => (
                     <Space orientation="vertical" size={0}>
                       <Text>{configurationValue(item, 'endpoint') || 'AWS 默认 Endpoint'}</Text>
                       <Text type="secondary">{configurationValue(item, 'bucket') || '-'}</Text>
@@ -313,23 +340,21 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                   title: '地域',
                   key: 'region',
                   width: 88,
-                  render: (_: unknown, item: SystemIntegration) =>
-                    configurationValue(item, 'region') || '-',
+                  render: (_, item) => configurationValue(item, 'region') || '-',
                 },
                 {
                   title: '文件数',
                   key: 'objectCount',
                   align: 'right',
                   width: 72,
-                  render: (_: unknown, item: SystemIntegration) =>
-                    integrationStorage.get(item.id)?.objectCount ?? '-',
+                  render: (_, item) => integrationStorage.get(item.id)?.objectCount ?? '-',
                 },
                 {
                   title: '已用空间',
                   key: 'totalBytes',
                   align: 'right',
                   width: 88,
-                  render: (_: unknown, item: SystemIntegration) => {
+                  render: (_, item) => {
                     const totalBytes = integrationStorage.get(item.id)?.totalBytes
                     return totalBytes === undefined ? '-' : formatBytes(totalBytes)
                   },
@@ -338,7 +363,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                   title: '状态',
                   key: 'enabled',
                   width: 76,
-                  render: (_: unknown, item: SystemIntegration) => (
+                  render: (_, item) => (
                     <StatusTag
                       label={item.enabled ? '已启用' : '已停用'}
                       value={item.enabled ? 'enabled' : 'disabled'}
@@ -346,64 +371,72 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                   ),
                 },
                 {
+                  ...tableColumnPresets.action,
                   title: '操作',
                   key: 'actions',
-                  width: 108,
-                  render: (_: unknown, item: SystemIntegration) => (
-                    <Space size={0}>
-                      <Button
-                        aria-label={`测试 ${item.name} 连接`}
-                        disabled={operationBlocked || !canTest || !item.enabled}
-                        icon={<ThunderboltOutlined />}
-                        loading={testMutation.isPending && testMutation.variables === item.id}
-                        size="small"
-                        type="text"
-                        onClick={() => testConnection(item)}
-                      />
-                      <Button
-                        aria-label={`编辑 ${item.name}`}
-                        disabled={operationBlocked || !canUpdate}
-                        icon={<EditOutlined />}
-                        size="small"
-                        type="text"
-                        onClick={() => {
-                          setEditing(item)
-                          setModalOpen(true)
-                        }}
-                      />
-                      <Popconfirm
-                        cancelText="取消"
-                        disabled={operationBlocked || !canDelete}
-                        okButtonProps={{
-                          ...{ danger: true, loading: removeMutation.isPending },
-                          disabled: operationBlocked,
-                        }}
-                        okText="删除"
-                        title={`删除对象存储 ${item.name}？`}
-                        onConfirm={() => removeMutation.mutate(item.id)}
-                      >
-                        <Button
-                          aria-label={`删除 ${item.name}`}
-                          danger
-                          disabled={!canDelete}
-                          icon={<DeleteOutlined />}
-                          size="small"
-                          type="text"
-                        />
-                      </Popconfirm>
-                    </Space>
+                  render: (_, item) => (
+                    <TableRowActionMenu
+                      targetLabel={item.name}
+                      loading={testMutation.isPending && testMutation.variables === item.id}
+                      items={[
+                        {
+                          key: 'test',
+                          icon: <ThunderboltOutlined />,
+                          label: `测试 ${item.name} 连接`,
+                          disabled: operationBlocked || !canTest || !item.enabled,
+                          onClick: () => testConnection(item),
+                        },
+                        {
+                          key: 'edit',
+                          icon: <EditOutlined />,
+                          label: `编辑 ${item.name}`,
+                          disabled: operationBlocked || !canUpdate,
+                          onClick: () => {
+                            setEditing(item)
+                            setModalOpen(true)
+                          },
+                        },
+                        { type: 'divider' },
+                        {
+                          key: 'delete',
+                          icon: <DeleteOutlined />,
+                          label: `删除 ${item.name}`,
+                          danger: true,
+                          disabled: operationBlocked || !canDelete,
+                          onClick: () => {
+                            modal.confirm({
+                              title: `删除对象存储 ${item.name}？`,
+                              okText: '删除',
+                              cancelText: '取消',
+                              okButtonProps: { danger: true },
+                              onOk: () => removeMutation.mutateAsync(item.id).catch(() => undefined),
+                            })
+                          },
+                        },
+                      ]}
+                    />
                   ),
                 },
               ]}
               dataSource={integrations}
-              empty="尚未配置对象存储"
-              enableColumnSelection={false}
+              locale={{ emptyText: '尚未配置对象存储' }}
               pagination={false}
               rowKey="id"
               scroll={{ x: 760 }}
-              tableSize="small"
+              size="small"
             />
           </div>
+        )}
+        {drawerOpen && (
+          <Suspense fallback={<Spin size="small" />}>
+            <PluginStorageConnections
+              canView={canView}
+              canCreate={canCreate}
+              canUpdate={canUpdate}
+              canDelete={canDelete}
+              canTest={canTest}
+            />
+          </Suspense>
         )}
       </Drawer>
 
@@ -495,15 +528,29 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
               <Select
                 disabled={operationBlocked || Boolean(editing)}
                 options={presetOptions}
-                onChange={(value: S3StoragePreset) =>
-                  form.setFieldValue('pathStyle', !['aws', 'oss', 'cos'].includes(value))
-                }
+                onChange={(value: S3StoragePreset) => {
+                  form.setFieldsValue({
+                    pathStyle: !['aws', 'oss', 'cos'].includes(value),
+                    bucketEndpoint: false,
+                  })
+                  if (
+                    (value === 'oss' || value === 'cos') &&
+                    form.getFieldValue('region') === 'us-east-1'
+                  ) {
+                    form.setFieldValue('region', '')
+                  }
+                }}
               />
             </Form.Item>
             <Form.Item name="name" label="连接名称" rules={[{ required: true }]}>
               <Input maxLength={200} />
             </Form.Item>
-            <Form.Item name="region" label="Region" rules={[{ required: true }]}>
+            <Form.Item
+              name="region"
+              label="Region"
+              extra={!editing && cloudHint?.region}
+              rules={[{ required: true }]}
+            >
               <Input disabled={operationBlocked || Boolean(editing)} maxLength={128} />
             </Form.Item>
             <Form.Item
@@ -511,19 +558,37 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
               label={
                 <Space size={4}>
                   Endpoint
-                  <Tooltip title="云厂商填写对应地域的 S3 兼容 Endpoint；Amazon S3 可留空。">
+                  <Tooltip title="填写与 Region 匹配的 S3 兼容端点。使用已绑定到桶的自定义域名时，填写该 HTTPS 地址并开启桶专属域名。Amazon S3 可留空。">
                     <QuestionCircleOutlined aria-label="Endpoint 配置说明" tabIndex={0} />
                   </Tooltip>
                 </Space>
               }
-              rules={[{ type: 'url', warningOnly: true }]}
+              extra={!editing && cloudHint?.endpoint}
+              validateTrigger="onBlur"
+              rules={[
+                {
+                  required: !editing && endpointRequired,
+                  async validator(_, value?: string) {
+                    if (!editing && !isValidS3StorageEndpoint(value, endpointRequired)) {
+                      throw new Error('请填写该存储服务的有效 HTTP 或 HTTPS Endpoint。')
+                    }
+                  },
+                },
+              ]}
             >
               <Input
                 disabled={operationBlocked || Boolean(editing)}
-                placeholder={endpointPlaceholders[preset]}
+                placeholder={
+                  bucketEndpoint ? 'https://objects.example.com' : endpointPlaceholders[preset]
+                }
               />
             </Form.Item>
-            <Form.Item name="bucket" label="Bucket" rules={[{ required: true }]}>
+            <Form.Item
+              name="bucket"
+              label="Bucket"
+              extra={!editing && cloudHint?.bucket}
+              rules={[{ required: true }]}
+            >
               <Input disabled={operationBlocked || Boolean(editing)} maxLength={255} />
             </Form.Item>
             <Form.Item name="prefix" label="对象前缀">
@@ -539,10 +604,18 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
           </Text>
           <div className="soha-software-switch-grid">
             <Form.Item name="pathStyle" label="Path-style" valuePropName="checked">
-              <Switch disabled={operationBlocked || Boolean(editing)} />
+              <Switch disabled={operationBlocked || Boolean(editing) || bucketEndpoint} />
+            </Form.Item>
+            <Form.Item name="bucketEndpoint" label="桶专属 HTTPS 域名" valuePropName="checked">
+              <Switch
+                disabled={operationBlocked || Boolean(editing)}
+                onChange={(checked) => {
+                  if (checked) form.setFieldsValue({ pathStyle: false, insecure: false })
+                }}
+              />
             </Form.Item>
             <Form.Item name="insecure" label="允许 HTTP（仅内网开发）" valuePropName="checked">
-              <Switch disabled={operationBlocked || Boolean(editing)} />
+              <Switch disabled={operationBlocked || Boolean(editing) || bucketEndpoint} />
             </Form.Item>
             <Form.Item name="allowPrivate" label="允许私网 Endpoint" valuePropName="checked">
               <Switch disabled={operationBlocked || Boolean(editing)} />

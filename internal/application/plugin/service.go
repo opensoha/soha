@@ -15,6 +15,7 @@ import (
 	"github.com/Masterminds/semver/v3"
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	plugincontracts "github.com/opensoha/soha/contracts/plugins"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -78,6 +79,7 @@ type Service struct {
 	projectionMu  sync.Mutex
 	companions    CompanionArtifactLifecycle
 	repositories  *repositoryDistribution
+	executable    *executablePlugins
 }
 
 type Option func(*Service)
@@ -191,6 +193,10 @@ func (s *Service) ListInstalled(ctx context.Context, principal domainidentity.Pr
 		if err := s.hydrateCompanionArtifacts(ctx, &items[index]); err != nil {
 			return nil, err
 		}
+		items[index], err = s.withExecutableDetails(ctx, items[index])
+		if err != nil {
+			return nil, err
+		}
 	}
 	return items, nil
 }
@@ -206,7 +212,7 @@ func (s *Service) GetInstalled(ctx context.Context, principal domainidentity.Pri
 	if err := s.hydrateCompanionArtifacts(ctx, &item); err != nil {
 		return domainplugin.InstalledPlugin{}, err
 	}
-	return item, nil
+	return s.withExecutableDetails(ctx, item)
 }
 
 func (s *Service) GetManifest(ctx context.Context, principal domainidentity.Principal, pluginID string) (domainplugin.PluginManifest, error) {
@@ -225,6 +231,10 @@ func (s *Service) Install(ctx context.Context, principal domainidentity.Principa
 	if err != nil {
 		return domainplugin.InstalledPlugin{}, err
 	}
+	if executableManifest(resolved.Manifest) {
+		return domainplugin.InstalledPlugin{}, errMarketplaceRepositoryPreviewRequired
+	}
+
 	return s.installResolved(ctx, principal, input, resolved)
 }
 
@@ -241,7 +251,7 @@ func (s *Service) installResolved(ctx context.Context, principal domainidentity.
 	status := statusDisabled
 	var enabledAt *time.Time
 	configured := manifestConfigReady(manifest, map[string]string{})
-	if !configured {
+	if !configured && !executableManifest(manifest) {
 		status = statusPendingConfig
 	} else if input.Enable {
 		status = statusEnabled
@@ -290,14 +300,22 @@ func (s *Service) installResolved(ctx context.Context, principal domainidentity.
 		return domainplugin.InstalledPlugin{}, err
 	}
 	if !created {
-		return item, nil
+		return s.withExecutableDetails(ctx, item)
 	}
 	s.reconcileCurrent(ctx, item.ID)
 	s.recordAudit(ctx, principal, "install", item, "installed plugin manifest snapshot")
-	return item, nil
+	return s.withExecutableDetails(ctx, item)
 }
 
 func sameInstallation(current, candidate domainplugin.InstalledPlugin) bool {
+	if executableManifest(current.Manifest) || executableManifest(candidate.Manifest) {
+		return executableManifest(current.Manifest) && executableManifest(candidate.Manifest) &&
+			samePluginSource(current.SourceInfo, candidate.SourceInfo) && current.Version == candidate.Version &&
+			current.SourceInfo.CommitSha == candidate.SourceInfo.CommitSha &&
+			current.SourceInfo.RawManifestChecksum == candidate.SourceInfo.RawManifestChecksum &&
+			current.SourceInfo.PublisherKeyFingerprint == candidate.SourceInfo.PublisherKeyFingerprint &&
+			current.SourceInfo.ReleaseAttestationDigest == candidate.SourceInfo.ReleaseAttestationDigest
+	}
 	if current.SourceInfo != nil && candidate.SourceInfo != nil {
 		return current.Version == candidate.Version &&
 			samePluginSource(current.SourceInfo, candidate.SourceInfo) &&
@@ -316,9 +334,13 @@ func (s *Service) Enable(ctx context.Context, principal domainidentity.Principal
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermPluginLifecycle); err != nil {
 		return domainplugin.InstalledPlugin{}, err
 	}
+	defer s.withExecutableMutation()()
 	item, err := s.repo.GetInstalled(ctx, pluginID)
 	if err != nil {
 		return domainplugin.InstalledPlugin{}, err
+	}
+	if executableManifest(item.Manifest) && item.Status == statusEnabled && s.executable != nil && s.executable.runtime.Ready(item.ID, item.Version) {
+		return s.withExecutableDetails(ctx, item)
 	}
 	expected := item
 	now := time.Now().UTC()
@@ -342,19 +364,24 @@ func (s *Service) Enable(ctx context.Context, principal domainidentity.Principal
 		item.Metadata["reconcileError"] = "required plugin configuration is missing or invalid"
 	}
 	item.UpdatedAt = now
-	item, err = s.repo.UpdateInstalled(ctx, expected, item, nil)
+	if executableManifest(item.Manifest) {
+		item, err = s.commitExecutableChange(ctx, expected, item, false)
+	} else {
+		item, err = s.repo.UpdateInstalled(ctx, expected, item, nil)
+	}
 	if err != nil {
 		return domainplugin.InstalledPlugin{}, err
 	}
 	s.reconcileCurrent(ctx, item.ID)
 	s.recordAudit(ctx, principal, "enable", item, "enabled plugin")
-	return item, nil
+	return s.withExecutableDetails(ctx, item)
 }
 
 func (s *Service) Disable(ctx context.Context, principal domainidentity.Principal, pluginID string) (domainplugin.InstalledPlugin, error) {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermPluginLifecycle); err != nil {
 		return domainplugin.InstalledPlugin{}, err
 	}
+	defer s.withExecutableMutation()()
 	item, err := s.repo.GetInstalled(ctx, pluginID)
 	if err != nil {
 		return domainplugin.InstalledPlugin{}, err
@@ -365,13 +392,17 @@ func (s *Service) Disable(ctx context.Context, principal domainidentity.Principa
 	item.DisabledAt = &now
 	item.EnabledAt = nil
 	item.UpdatedAt = now
-	item, err = s.repo.UpdateInstalled(ctx, expected, item, nil)
+	if executableManifest(item.Manifest) {
+		item, err = s.commitExecutableChange(ctx, expected, item, false)
+	} else {
+		item, err = s.repo.UpdateInstalled(ctx, expected, item, nil)
+	}
 	if err != nil {
 		return domainplugin.InstalledPlugin{}, err
 	}
 	s.reconcileCurrent(ctx, item.ID)
 	s.recordAudit(ctx, principal, "disable", item, "disabled plugin")
-	return item, nil
+	return s.withExecutableDetails(ctx, item)
 }
 
 func (s *Service) Upgrade(ctx context.Context, principal domainidentity.Principal, pluginID string, input domainplugin.PluginInstallRequest) (domainplugin.InstalledPlugin, error) {
@@ -398,6 +429,10 @@ func (s *Service) Upgrade(ctx context.Context, principal domainidentity.Principa
 	if current.SourceInfo != nil && !samePluginSource(current.SourceInfo, resolved.SourceInfo) {
 		return domainplugin.InstalledPlugin{}, repositorySourceConflict()
 	}
+	if executableManifest(resolved.Manifest) {
+		return domainplugin.InstalledPlugin{}, errMarketplaceRepositoryPreviewRequired
+	}
+
 	return s.upgradeResolved(ctx, principal, current, input, resolved)
 }
 
@@ -447,7 +482,12 @@ func (s *Service) upgradeResolved(ctx context.Context, principal domainidentity.
 			return s.upgradeCompanionArtifact(ctx, expected, manifest, input, resolved)
 		}
 	}
-	item, err := s.repo.UpdateInstalled(ctx, expected, current, prepare)
+	var item domainplugin.InstalledPlugin
+	if executableManifest(current.Manifest) {
+		item, err = s.commitExecutableChange(ctx, expected, current, true)
+	} else {
+		item, err = s.repo.UpdateInstalled(ctx, expected, current, prepare)
+	}
 	if err != nil {
 		return domainplugin.InstalledPlugin{}, err
 	}
@@ -456,7 +496,7 @@ func (s *Service) upgradeResolved(ctx context.Context, principal domainidentity.
 	}
 	s.reconcileCurrent(ctx, item.ID)
 	s.recordAudit(ctx, principal, "upgrade", item, "upgraded plugin manifest snapshot")
-	return item, nil
+	return s.withExecutableDetails(ctx, item)
 }
 
 func (s *Service) upgradeCompanionArtifact(ctx context.Context, current domainplugin.InstalledPlugin, manifest domainplugin.PluginManifest, input domainplugin.PluginInstallRequest, resolved ResolvedManifest) error {
@@ -492,9 +532,13 @@ func (s *Service) Configure(ctx context.Context, principal domainidentity.Princi
 			return domainplugin.InstalledPlugin{}, err
 		}
 	}
+	defer s.withExecutableMutation()()
 	item, err := s.repo.GetInstalled(ctx, pluginID)
 	if err != nil {
 		return domainplugin.InstalledPlugin{}, err
+	}
+	if executableManifest(item.Manifest) && input.Enabled != nil {
+		return domainplugin.InstalledPlugin{}, apperrors.ErrUnsupportedOperation
 	}
 	expected := item
 	if input.SecretRefs != nil {
@@ -539,6 +583,9 @@ func (s *Service) Configure(ctx context.Context, principal domainidentity.Princi
 			item.Metadata["reconcileError"] = "required plugin configuration is missing or invalid"
 		}
 	}
+	if executableManifest(item.Manifest) && item.Status != expected.Status {
+		return domainplugin.InstalledPlugin{}, apperrors.ErrConflict
+	}
 	item.UpdatedAt = now
 	item, err = s.repo.UpdateInstalled(ctx, expected, item, nil)
 	if err != nil {
@@ -546,24 +593,42 @@ func (s *Service) Configure(ctx context.Context, principal domainidentity.Princi
 	}
 	s.reconcileCurrent(ctx, item.ID)
 	s.recordAudit(ctx, principal, "configure", item, "configured plugin")
-	return item, nil
+	return s.withExecutableDetails(ctx, item)
 }
 
 func (s *Service) Remove(ctx context.Context, principal domainidentity.Principal, pluginID string) error {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermPluginRemove); err != nil {
 		return err
 	}
-	item, err := s.repo.RemoveInstalled(ctx, pluginID, func(ctx context.Context, item domainplugin.InstalledPlugin) error {
-		if item.Type == "companion-pack" && s.companions != nil {
-			return s.companions.Remove(ctx, item.ID)
-		}
-		return nil
-	})
+	defer s.withExecutableMutation()()
+	current, err := s.repo.GetInstalled(ctx, pluginID)
+	if err != nil {
+		return err
+	}
+	var item domainplugin.InstalledPlugin
+	commit := func() error {
+		item, err = s.repo.RemoveInstalled(ctx, pluginID, func(ctx context.Context, item domainplugin.InstalledPlugin) error {
+			if item.Type == "companion-pack" && s.companions != nil {
+				return s.companions.Remove(ctx, item.ID)
+			}
+			return nil
+		})
+		return err
+	}
+	if executableManifest(current.Manifest) {
+		err = s.removeExecutable(ctx, current, commit)
+	} else {
+		err = commit()
+	}
 	if err != nil {
 		return err
 	}
 	s.reconcileCurrent(ctx, pluginID)
-	s.recordAudit(ctx, principal, "remove", item, "removed plugin")
+	summary := "removed plugin"
+	if executableManifest(item.Manifest) && s.cleanRemovedExecutable(ctx, item.ID) != nil {
+		summary = "removed plugin; local package cleanup needs operator attention"
+	}
+	s.recordAudit(context.WithoutCancel(ctx), principal, "remove", item, summary)
 	return nil
 }
 
@@ -853,6 +918,18 @@ func validateManifest(manifest domainplugin.PluginManifest) error {
 	if err := validateRuntime(manifest.Runtime); err != nil {
 		return err
 	}
+	if err := validateManifestSlots(manifest.Capabilities); err != nil {
+		return err
+	}
+	if err := validateBundleMode(manifest); err != nil {
+		return err
+	}
+	if err := validatePackageComponents(manifest.Components); err != nil {
+		return err
+	}
+	if err := validateTestConnectionAction(manifest.ConfigSchema); err != nil {
+		return err
+	}
 	if err := validateObservabilityProviders(manifest); err != nil {
 		return err
 	}
@@ -936,11 +1013,98 @@ func validateRuntime(runtime *domainplugin.PluginRuntimeSpec) error {
 		return nil
 	}
 	switch runtime.Mode {
-	case "", "manifest-only", "external-http", "managed-container":
+	case "", "manifest-only", "external-http", "managed-container", "executable-package-v1":
 		return nil
 	default:
 		return fmt.Errorf("%w: unsupported plugin runtime mode %q", apperrors.ErrInvalidArgument, runtime.Mode)
 	}
+}
+
+func validateManifestSlots(capabilities *domainplugin.PluginCapabilityRequest) error {
+	if capabilities == nil {
+		return nil
+	}
+	seen := map[string]struct{}{}
+	for _, kind := range capabilities.Slots {
+		slot := strings.TrimSpace(string(kind))
+		if !plugincontracts.IsValidPluginSlot(slot) {
+			return fmt.Errorf("%w: unsupported plugin slot %q", apperrors.ErrInvalidArgument, kind)
+		}
+		if _, duplicate := seen[slot]; duplicate {
+			return fmt.Errorf("%w: duplicate plugin slot %q", apperrors.ErrInvalidArgument, slot)
+		}
+		seen[slot] = struct{}{}
+	}
+	for _, list := range [][]string{capabilities.MCPPresets, capabilities.DshHooks} {
+		seenAsset := map[string]struct{}{}
+		for _, value := range list {
+			value = strings.TrimSpace(value)
+			if value == "" {
+				return fmt.Errorf("%w: plugin capability identifiers must not be empty", apperrors.ErrInvalidArgument)
+			}
+			if _, duplicate := seenAsset[value]; duplicate {
+				return fmt.Errorf("%w: duplicate plugin capability identifier %q", apperrors.ErrInvalidArgument, value)
+			}
+			seenAsset[value] = struct{}{}
+		}
+	}
+	return nil
+}
+
+func validateBundleMode(manifest domainplugin.PluginManifest) error {
+	modes := []string{string(manifest.BundleMode)}
+	if manifest.Runtime != nil {
+		modes = append(modes, string(manifest.Runtime.BundleMode))
+	}
+	if manifest.Components != nil && manifest.Components.Desktop != nil {
+		modes = append(modes, string(manifest.Components.Desktop.BundleMode))
+	}
+	declared := ""
+	for _, mode := range modes {
+		mode = strings.TrimSpace(mode)
+		if mode == "" {
+			continue
+		}
+		if !plugincontracts.IsValidBundleMode(mode) {
+			return fmt.Errorf("%w: unsupported plugin bundle mode %q", apperrors.ErrInvalidArgument, mode)
+		}
+		if declared != "" && declared != mode {
+			return fmt.Errorf("%w: plugin bundle mode declarations conflict", apperrors.ErrInvalidArgument)
+		}
+		declared = mode
+	}
+	if manifest.Components != nil && manifest.Components.Desktop != nil && declared == "" {
+		return fmt.Errorf("%w: desktop component requires a bundle mode", apperrors.ErrInvalidArgument)
+	}
+	return nil
+}
+
+func validatePackageComponents(components *domainplugin.PluginPackageComponents) error {
+	if components == nil {
+		return nil
+	}
+	if components.Backend != nil && components.Backend.Protocol != "object-storage/v1" {
+		return fmt.Errorf("%w: unsupported backend package protocol %q", apperrors.ErrInvalidArgument, components.Backend.Protocol)
+	}
+	return nil
+}
+
+func validateTestConnectionAction(schema domainplugin.JSONSchema) error {
+	if schema == nil {
+		return nil
+	}
+	raw, ok := schema["x-soha-test-connection-action"]
+	if !ok {
+		return nil
+	}
+	action, ok := raw.(string)
+	if !ok || !slices.Contains([]string{
+		"storage.testConnection", "ai.testConnection", "observe.testConnection",
+		"identity.testConnection", "network.testConnection",
+	}, strings.TrimSpace(action)) {
+		return fmt.Errorf("%w: unsupported plugin test connection action", apperrors.ErrInvalidArgument)
+	}
+	return nil
 }
 
 func validateObservabilityProviders(manifest domainplugin.PluginManifest) error {
@@ -1037,7 +1201,20 @@ func matchesMarketplaceFilter(item domainplugin.MarketplacePlugin, filter domain
 	if filter.Version != "" && !marketplaceVersionMatches(item, filter.Version) {
 		return false
 	}
+	if filter.Slot != "" && !marketplaceSupportsSlot(item, filter.Slot) {
+		return false
+	}
+	if filter.BundleMode != "" && string(marketplaceBundleMode(item.Manifest)) != string(filter.BundleMode) && string(item.BundleMode) != string(filter.BundleMode) {
+		return false
+	}
 	return true
+}
+
+func marketplaceSupportsSlot(item domainplugin.MarketplacePlugin, slot domainplugin.PluginSlotKind) bool {
+	if slices.Contains(item.Slots, slot) {
+		return true
+	}
+	return item.Manifest.Capabilities != nil && slices.Contains(item.Manifest.Capabilities.Slots, slot)
 }
 
 func normalizeStringMap(values map[string]string) map[string]string {

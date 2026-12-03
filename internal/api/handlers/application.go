@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"github.com/opensoha/soha/internal/api/dto"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
@@ -21,6 +22,7 @@ type ApplicationCatalogService interface {
 }
 
 type ApplicationComponentService interface {
+	ListServiceIdentities(context.Context, domainidentity.Principal, string) ([]domainapp.ServiceIdentity, error)
 	ListServices(context.Context, domainidentity.Principal, string) ([]domainapp.Service, error)
 	GetService(context.Context, domainidentity.Principal, string, string) (domainapp.Service, error)
 	CreateService(context.Context, domainidentity.Principal, string, domainapp.ServiceInput) (domainapp.Service, error)
@@ -75,7 +77,7 @@ func (h *ApplicationHandler) ListApplications(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	writeDeliveryList(c, items)
+	writeDeliveryList(c, applicationResponses(items))
 }
 
 func (h *ApplicationHandler) GetApplication(c *gin.Context) {
@@ -85,7 +87,32 @@ func (h *ApplicationHandler) GetApplication(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	apiresponse.Item(c, http.StatusOK, item)
+	apiresponse.Item(c, http.StatusOK, applicationResponseFor(item))
+}
+
+type applicationResponse struct {
+	domainapp.App
+	ServiceKinds *[]string `json:"serviceKinds,omitempty"`
+}
+
+func applicationResponses(items []domainapp.App) []applicationResponse {
+	itemsPayload := make([]applicationResponse, 0, len(items))
+	for _, item := range items {
+		itemsPayload = append(itemsPayload, applicationResponseFor(item))
+	}
+	return itemsPayload
+}
+
+func applicationResponseFor(item domainapp.App) applicationResponse {
+	response := applicationResponse{App: item}
+	if item.ServiceCount != nil {
+		kinds := item.ServiceKinds
+		if kinds == nil {
+			kinds = []string{}
+		}
+		response.ServiceKinds = &kinds
+	}
+	return response
 }
 
 func (h *ApplicationHandler) CreateApplication(c *gin.Context) {
@@ -127,6 +154,27 @@ func (h *ApplicationHandler) DeleteApplication(c *gin.Context) {
 	apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
 }
 
+func (h *ApplicationHandler) ListApplicationServiceDirectory(c *gin.Context) {
+	principal := apiMiddleware.PrincipalFromContext(c)
+	items, err := h.components.ListServiceIdentities(c.Request.Context(), principal, c.Param("applicationID"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.GzipJSON(c, sohaapi.ApplicationServiceDirectoryEnvelope{Data: applicationServiceDirectory(items)})
+}
+
+func applicationServiceDirectory(items []domainapp.ServiceIdentity) []sohaapi.ApplicationServiceDirectoryItem {
+	directory := make([]sohaapi.ApplicationServiceDirectoryItem, 0, len(items))
+	for _, item := range items {
+		directory = append(directory, sohaapi.ApplicationServiceDirectoryItem{
+			ID: item.ID, ApplicationID: item.ApplicationID, Key: item.Key,
+			Name: item.Name, Enabled: item.Enabled, ServiceKind: sohaapi.ApplicationServiceDirectoryItemServiceKind(item.ServiceKind),
+		})
+	}
+	return directory
+}
+
 func (h *ApplicationHandler) ListApplicationServices(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
 	items, err := h.components.ListServices(c.Request.Context(), principal, c.Param("applicationID"))
@@ -134,7 +182,7 @@ func (h *ApplicationHandler) ListApplicationServices(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	writeDeliveryList(c, items)
+	apiresponse.GzipJSON(c, deliveryList(items))
 }
 
 func (h *ApplicationHandler) GetApplicationService(c *gin.Context) {

@@ -1,0 +1,13 @@
+{
+  "id": "app-payments",
+  "name": "Payments",
+  "key": "payments",
+  "group": "Commerce",
+  "language": "go",
+  "enabled": true,
+  "environmentCount": 3,
+  "serviceCount": 2,
+  "serviceKinds": ["helm_release", "kubernetes_workload"],
+  "createdAt": "2026-11-29T00:00:00Z",
+  "updatedAt": "2026-11-29T01:00:00Z"
+}

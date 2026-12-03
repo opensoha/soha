@@ -15,6 +15,10 @@ on:
         description: Publish mode selected in the owning Contracts release workflow
         type: string
         required: false
+      parallel_checks:
+        description: Run the root CI same-source checks in parallel and reuse the required Core gates
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       consumer_mode:
@@ -47,8 +51,14 @@ jobs:
         working-directory: .
         env:
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
+          PARALLEL_CHECKS: ${{ inputs.parallel_checks && 'true' || 'false' }}
         run: |
           [[ "$CONTRACTS_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [ "$PARALLEL_CHECKS" = true ]; then
+            test -z "$RECOVERY_CONTROL_SHA$NPM_PUBLISH_MODE"
+            test "$CONTRACTS_SHA" = "$GITHUB_SHA"
+            [[ "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/ci.yml@"* ]] || exit 1
+          fi
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             [[ "$RECOVERY_CONTROL_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
             test "$GITHUB_EVENT_NAME" = workflow_dispatch
@@ -78,6 +88,7 @@ jobs:
             contracts/scripts/select-consumer-revision.mjs
             contracts/scripts/archived-go-sdk.mjs
             contracts/scripts/archived-go-sdk.checks.mjs
+            contracts/scripts/verify-native-receipt.mjs
             .github/legacy-go-sdk.json
             .github/legacy-goproxy
       - name: Verify exact recovery consumer controls
@@ -91,11 +102,15 @@ jobs:
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
         working-directory: source
         run: test "$(git rev-parse HEAD)" = "$CONTRACTS_SHA"
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        if: hashFiles('source/pnpm-lock.yaml') != ''
+        with:
+          package_json_file: source/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: source/package-lock.json
+          cache: ${{ hashFiles('source/pnpm-lock.yaml') != '' && 'pnpm' || 'npm' }}
+          cache-dependency-path: ${{ hashFiles('source/pnpm-lock.yaml') != '' && 'source/pnpm-lock.yaml' || 'source/package-lock.json' }}
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27.4"
@@ -107,8 +122,14 @@ jobs:
         run: node --test "$CONTRACTS_TOOL_ROOT/contracts/scripts/archived-go-sdk.checks.mjs"
       - name: Consumer revision selector tests
         run: node --test scripts/select-consumer-revision.checks.mjs
-      - run: npm ci
+      - name: Install exact source workspace
         working-directory: source
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
       - name: Root workspace SDK version identity tests
         run: node --test scripts/check-version-sync.checks.mjs scripts/prepare-release-artifacts.checks.mjs
       - name: Verify staged release workflow
@@ -118,9 +139,15 @@ jobs:
           # The shell fixtures stub npm and exercise the ordinary consumer path.
           RECOVERY_CONTROL_SHA: ""
         run: node --test scripts/ci-consumer-workflow.checks.mjs
-      - run: npm test
+      - name: Test exact Contracts source
         env:
           GOWORK: "off"
+        run: |
+          if [ -f ../pnpm-lock.yaml ]; then
+            pnpm --filter @opensoha/contracts run test
+          else
+            npm test
+          fi
       - name: Go vet
         run: GOWORK=off go vet ./...
       - name: Govulncheck
@@ -147,6 +174,9 @@ jobs:
 
   consumers:
     runs-on: ubuntu-latest
+    env:
+      # Root CI runs each Go candidate in its same-source job.
+      CANDIDATE_IN_SOURCE_MATRIX: &parallel-go-consumer ${{ inputs.parallel_checks && contains(fromJSON('["soha","soha-cli","soha-agent"]'), matrix.consumer) }}
     strategy:
       fail-fast: false
       matrix:
@@ -192,6 +222,7 @@ jobs:
             contracts/scripts/select-consumer-revision.mjs
             contracts/scripts/archived-go-sdk.mjs
             contracts/scripts/archived-go-sdk.checks.mjs
+            contracts/scripts/verify-native-receipt.mjs
             .github/legacy-go-sdk.json
             .github/legacy-goproxy
       - name: Verify exact recovery consumer controls
@@ -200,6 +231,10 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$RECOVERY_CONTROL_SHA"
           test -z "$(git diff HEAD --name-only)"
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        if: hashFiles('source/pnpm-lock.yaml') != ''
+        with:
+          package_json_file: source/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
@@ -243,9 +278,15 @@ jobs:
           go-version: "1.27.4"
           cache: true
           cache-dependency-path: source/contracts/go.sum
-      - run: npm ci
+      - name: Install exact source workspace
         id: consumer-setup
         working-directory: source
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
       - name: Verify declared consumer dependency without source substitution
         id: declared
         env:
@@ -255,6 +296,9 @@ jobs:
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'
         run: |
           checker=(npm run check:consumers --)
+          if [ -f ../pnpm-lock.yaml ]; then
+            checker=(pnpm --filter @opensoha/contracts run check:consumers)
+          fi
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
@@ -262,7 +306,7 @@ jobs:
         working-directory: source/contracts
       - name: Verify candidate independently (Go uses Root; declared retains pinned external revisions)
         id: candidate
-        if: ${{ !cancelled() && steps.consumer-setup.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.consumer-setup.outcome == 'success' && env.CANDIDATE_IN_SOURCE_MATRIX != 'true' }}
         env:
           CONSUMER: ${{ matrix.consumer }}
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
@@ -270,6 +314,9 @@ jobs:
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'
         run: |
           checker=(npm run check:consumers --)
+          if [ -f ../pnpm-lock.yaml ]; then
+            checker=(pnpm --filter @opensoha/contracts run check:consumers)
+          fi
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
@@ -293,7 +340,16 @@ jobs:
             soha|soha-cli|soha-agent) candidate_mode=internal-source ;;
             *) candidate_mode=candidate-source ;;
           esac
-          printf 'Declared dependency (pinned): `%s`\nCandidate (%s): `%s`\n' "$DECLARED_RESULT" "$candidate_mode" "$CANDIDATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Declared dependency (pinned): `%s`\n' "$DECLARED_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$CANDIDATE_IN_SOURCE_MATRIX" = true ]; then
+            if [ "$CONSUMER" = soha ]; then
+              printf 'Candidate (%s): see the required Core Go test shards and native proxy receipt for this commit\n' "$candidate_mode" >> "$GITHUB_STEP_SUMMARY"
+            else
+              printf 'Candidate (%s): see the `internal-source-%s-report` job artifact\n' "$candidate_mode" "$CONSUMER" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            printf 'Candidate (%s): `%s`\n' "$candidate_mode" "$CANDIDATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Save dependency mode reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -306,6 +362,12 @@ jobs:
 
   internal-source:
     runs-on: ubuntu-latest
+    env:
+      PARALLEL_GO_CONSUMER: *parallel-go-consumer
+    strategy:
+      fail-fast: false
+      matrix:
+        consumer: ${{ fromJSON(inputs.parallel_checks && '["soha-web","soha-cli","soha-agent","soha-skills"]' || '["all"]') }}
     defaults:
       run:
         working-directory: source
@@ -344,6 +406,7 @@ jobs:
             contracts/scripts/select-consumer-revision.mjs
             contracts/scripts/archived-go-sdk.mjs
             contracts/scripts/archived-go-sdk.checks.mjs
+            contracts/scripts/verify-native-receipt.mjs
             .github/legacy-go-sdk.json
             .github/legacy-goproxy
       - name: Verify exact recovery consumer controls
@@ -352,11 +415,16 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$RECOVERY_CONTROL_SHA"
           test -z "$(git diff HEAD --name-only)"
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        if: hashFiles('source/pnpm-lock.yaml') != ''
+        with:
+          package_json_file: source/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: source/package-lock.json
+          package-manager-cache: false
+          cache: ${{ env.PARALLEL_GO_CONSUMER != 'true' && (hashFiles('source/pnpm-lock.yaml') != '' && 'pnpm' || 'npm') || '' }}
+          cache-dependency-path: ${{ hashFiles('source/pnpm-lock.yaml') != '' && 'source/pnpm-lock.yaml' || 'source/package-lock.json' }}
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.4'
@@ -369,22 +437,46 @@ jobs:
         env:
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$CONTRACTS_SHA"
-      - run: npm ci
-      - run: npm run generate --workspace @opensoha/contracts
-      - name: Verify five same-source consumers separately from external compatibility
+      # The Go checker uses the committed SDK. The verify job checks its freshness.
+      - name: Install exact source workspace
+        if: env.PARALLEL_GO_CONSUMER != 'true'
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
+      - name: Generate SDK from exact source
+        if: env.PARALLEL_GO_CONSUMER != 'true'
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm --filter @opensoha/contracts run generate
+          else
+            npm run generate --workspace @opensoha/contracts
+          fi
+      - name: Verify same-source consumers separately from external compatibility
         env:
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'
           CONTRACTS_SHA: ${{ inputs.contracts_sha || github.sha }}
+          PARALLEL_CHECKS: ${{ inputs.parallel_checks && 'true' || 'false' }}
+          CONSUMER: ${{ matrix.consumer }}
         run: |
           checker=(node contracts/scripts/check-consumers.mjs)
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
-          "${checker[@]}" --internal-source --require-all --contracts-sha "$CONTRACTS_SHA" --out "$GITHUB_WORKSPACE/internal-source-report.json"
+          selection=()
+          if [ "$PARALLEL_CHECKS" = true ]; then
+            [[ -n "$CONSUMER" && "$CONSUMER" != soha ]] || exit 1
+            selection=(--consumer "$CONSUMER")
+          else
+            test "$CONSUMER" = all
+          fi
+          "${checker[@]}" --internal-source --require-all "${selection[@]}" --contracts-sha "$CONTRACTS_SHA" --out "$GITHUB_WORKSPACE/internal-source-report.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: internal-source-report
+          name: ${{ inputs.parallel_checks && format('internal-source-{0}-report', matrix.consumer) || 'internal-source-report' }}
           path: |
             internal-source-report.json
             ${{ runner.temp }}/opensoha-consumer-native-*/**

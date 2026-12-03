@@ -10,14 +10,23 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { InstalledPluginDetailPage } from './installed/detail-page'
 import { PluginMarketplaceDetailPage } from './marketplace/detail-page'
 import { PluginMarketplacePage } from './marketplace/list-page'
-import type { InstalledPlugin, PluginManifest } from './plugin-model'
+import type { InstalledPlugin, PluginManifest, PluginRepositoryPreview } from './plugin-model'
 import { PluginManifestSections } from './shared/manifest-sections'
+import { PluginSandboxPermissionDiff } from './shared/repository-preview'
 
 const apiGetMock = vi.hoisted(() => vi.fn())
 const apiPostMock = vi.hoisted(() => vi.fn())
 const updatesMock = vi.hoisted(() => vi.fn())
 const permissionSnapshotMock = vi.hoisted(() => ({
   permissionKeys: ['plugin.view', 'plugin.install', 'plugin.manage'],
+}))
+const sandboxPropsMock = vi.hoisted(() => vi.fn())
+
+vi.mock('./sandbox', () => ({
+  PluginSandboxFrame: (props: Record<string, unknown>) => {
+    sandboxPropsMock(props)
+    return <div data-testid="plugin-sandbox" />
+  },
 }))
 
 vi.mock('@/services/api-client', () => ({
@@ -114,6 +123,21 @@ const repositoryInstallWithSource: InstalledPlugin = {
   requestedPermissions: { required: ['old.read'] },
   manifest: repositoryManifestWithPermissions,
 }
+const signedManifest: PluginManifest = {
+  ...repositoryManifest,
+  runtime: { mode: 'executable-package-v1' },
+  components: {
+    backend: { driverId: 'example.blob', protocol: 'object-storage/v1', platforms: {} },
+  },
+}
+const sandboxManifest: PluginManifest = {
+  ...signedManifest,
+  components: {
+    backend: signedManifest.components!.backend,
+    web: { name: 'web.tar.gz', sha256: 'a'.repeat(64), byteLength: 1024 },
+  },
+}
+const publisherFingerprint = 'f'.repeat(64)
 
 beforeAll(() => {
   class ResizeObserverMock {
@@ -147,6 +171,7 @@ beforeEach(() => {
   apiPostMock.mockReset()
   updatesMock.mockReset().mockResolvedValue({ items: [] })
   permissionSnapshotMock.permissionKeys = ['plugin.view', 'plugin.install', 'plugin.manage']
+  sandboxPropsMock.mockReset()
 })
 afterEach(async () => {
   await act(async () => {
@@ -221,7 +246,147 @@ async function setInputByPlaceholder(container: ParentNode, placeholder: string,
   })
 }
 
+async function chooseSelectOption(
+  container: ParentNode,
+  fieldLabel: string,
+  optionTitle: string,
+) {
+  const field = Array.from(
+    container.querySelectorAll<HTMLElement>('.soha-management-query-field, .ant-form-item'),
+  ).find((item) => item.querySelector('label')?.textContent?.trim() === fieldLabel)
+  const input = field?.querySelector<HTMLInputElement>('input[role="combobox"]')
+  expect(input).not.toBeNull()
+  await act(async () => {
+    input!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  })
+  await vi.waitFor(() => {
+    expect(document.querySelector(`.ant-select-item-option[title="${optionTitle}"]`)).not.toBeNull()
+  })
+  await act(async () => {
+    document.querySelector<HTMLElement>(`.ant-select-item-option[title="${optionTitle}"]`)!.click()
+  })
+}
+
+async function chooseAriaSelectOption(
+  container: ParentNode,
+  ariaLabel: string,
+  optionTitle: string,
+) {
+  const target = container.querySelector<HTMLElement>(`[aria-label="${ariaLabel}"]`)
+  expect(target).not.toBeNull()
+  const input = target!.matches('input')
+    ? target!
+    : (target!.querySelector<HTMLInputElement>('input[role="combobox"]') ?? target!)
+  await act(async () => {
+    input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  })
+  await vi.waitFor(() => {
+    expect(document.querySelector(`.ant-select-item-option[title="${optionTitle}"]`)).not.toBeNull()
+  })
+  await act(async () => {
+    document.querySelector<HTMLElement>(`.ant-select-item-option[title="${optionTitle}"]`)!.click()
+  })
+}
+
+async function submitQueryForm(container: ParentNode) {
+  await act(async () => container.querySelector<HTMLFormElement>('form')!.requestSubmit())
+}
+
 describe('plugin list page data boundaries', () => {
+  it('renders the host compatibility matrix with slots, delivery track, platforms and DSH bridges', async () => {
+    const artifact = { name: 'plugin.tar.gz', sha256: 'a'.repeat(64), byteLength: 1024 }
+    const manifest: PluginManifest = {
+      id: 'plugin.compat',
+      name: 'Compat Plugin',
+      publisher: 'Soha',
+      version: '1.0.0',
+      type: 'skill',
+      bundleMode: 'dynamic',
+      compatibility: { soha: '>=1.7.0', contracts: '>=0.9.0' },
+      capabilities: {
+        slots: ['ai.auth-provider', 'network.proxy-engine'],
+        mcpPresets: ['preset.one'],
+        skills: ['skill.one'],
+        dshHooks: ['hook.one'],
+      },
+      runtime: { mode: 'executable-package-v1', bundleMode: 'dynamic' },
+      components: {
+        backend: {
+          driverId: 'compat.auth',
+          protocol: 'ai.auth-provider/v1',
+          platforms: { 'linux/amd64': artifact },
+        },
+        desktop: { bundleMode: 'dynamic', targets: ['macos', 'windows'] },
+        web: artifact,
+      },
+    }
+
+    const container = await renderPage(
+      <PluginManifestSections manifest={manifest} />,
+      '/plugins/marketplace/plugin.compat',
+    )
+
+    expect(container.textContent).toContain('宿主兼容矩阵')
+    expect(container.textContent).toContain('>=1.7.0')
+    expect(container.textContent).toContain('>=0.9.0')
+    expect(container.textContent).toContain('隔离子进程（subprocess）')
+    expect(container.textContent).toContain('桌面热挂载 3A')
+    expect(container.textContent).toContain('macOS')
+    expect(container.textContent).toContain('linux/amd64')
+    expect(container.textContent).toContain('AI 认证与号池 / AI Auth Provider')
+    expect(container.textContent).toContain('网络代理引擎 / Network Proxy Engine')
+    expect(container.textContent).toContain('MCP Presets：preset.one')
+    expect(container.textContent).toContain('Skills：skill.one')
+    expect(container.textContent).toContain('DSH Hooks：hook.one')
+    expect(container.textContent).toContain('sandbox="allow-scripts"')
+  })
+
+  it('contrasts added, retained and removed permissions plus sandbox boundaries', async () => {
+    const current: PluginManifest = {
+      ...repositoryManifest,
+      permissions: { required: ['keep.read', 'remove.write'], domain: ['keep.example'] },
+      secrets: { required: [{ name: 'kept-secret' }, { name: 'removed-secret' }] },
+      runtime: { mode: 'manifest-only' },
+    }
+    const next: PluginManifest = {
+      ...repositoryManifest,
+      version: '2.0.0',
+      permissions: {
+        required: ['keep.read', 'add.execute'],
+        domain: ['keep.example', 'add.example'],
+      },
+      secrets: { required: [{ name: 'kept-secret' }, { name: 'added-secret' }] },
+      runtime: { mode: 'executable-package-v1' },
+      components: {
+        web: { name: 'web.tar.gz', sha256: 'b'.repeat(64), byteLength: 512 },
+      },
+    }
+
+    const container = await renderPage(
+      <PluginSandboxPermissionDiff
+        currentManifest={current}
+        currentPermissions={current.permissions}
+        currentSignatureStatus="verified"
+        nextManifest={next}
+        nextSignatureStatus="verified"
+      />,
+      '/plugins/installed/plugin.repository',
+    )
+
+    expect(container.textContent).toContain('沙箱隔离与权限对比')
+    expect(container.textContent).toContain('sandbox="allow-scripts"')
+    expect(container.textContent).toContain('可执行包 v1')
+    for (const value of ['add.execute', 'keep.read', 'remove.write', 'add.example', 'keep.example']) {
+      expect(container.textContent).toContain(value)
+    }
+    expect(container.textContent).toContain('added-secret')
+    expect(container.textContent).toContain('kept-secret')
+    expect(container.textContent).toContain('removed-secret')
+    for (const state of ['新增', '保留', '移除']) {
+      expect(container.textContent).toContain(state)
+    }
+  })
+
   it('shows complete permission requirements and retains non-property configuration schemas', async () => {
     const container = await renderPage(
       <PluginManifestSections
@@ -269,6 +434,8 @@ describe('plugin list page data boundaries', () => {
             version: '1.0.0',
             source: 'static',
             installed: false,
+            slots: ['storage.driver'],
+            bundleMode: 'dynamic',
             manifest: {
               extensionPoints: {
                 alerts: {
@@ -297,11 +464,102 @@ describe('plugin list page data boundaries', () => {
       '1扩展点',
     )
     expect(container.querySelectorAll('.soha-plugin-market-card')).toHaveLength(1)
+    expect(container.querySelector('.soha-plugin-market-card')?.textContent).toContain('存储驱动')
+    expect(container.querySelector('.soha-plugin-market-card')?.textContent).toContain('热挂载 3A')
     expect(container.querySelector('.soha-plugin-market-card-body')).not.toBeNull()
     expect(container.querySelector('.soha-plugin-market-card-actions')).not.toBeNull()
     expect(
       container.querySelector('.soha-plugin-market-card-actions button')?.textContent,
     ).toContain('安装')
+  })
+
+  it('wires standard slot and bundleMode filters into the marketplace API and URL', async () => {
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path === '/plugins/installed') return { data: [] }
+      return { data: [] }
+    })
+
+    const container = await renderPage(
+      <>
+        <PluginMarketplacePage />
+        <CurrentSearchParams />
+      </>,
+      '/plugins/marketplace?context=keep',
+    )
+    await chooseSelectOption(container, '标准插槽', '对象存储驱动 / Storage Driver')
+    await chooseSelectOption(container, '桌面交付', '桌面热挂载 3A / Dynamic Hot-Mount')
+    await submitQueryForm(container)
+
+    await vi.waitFor(() =>
+      expect(apiGetMock).toHaveBeenCalledWith(
+        '/plugins/marketplace?slot=storage.driver&bundleMode=dynamic',
+      ),
+    )
+    expect(container.querySelector('output')?.textContent).toBe(
+      '?context=keep&slot=storage.driver&bundleMode=dynamic',
+    )
+  })
+
+  it('filters Installed plugins locally by slot and bundleMode', async () => {
+    const storageDynamic: InstalledPlugin = {
+      ...repositoryInstall,
+      id: 'plugin.storage-dynamic',
+      name: 'Storage Dynamic',
+      manifest: {
+        ...repositoryManifest,
+        id: 'plugin.storage-dynamic',
+        name: 'Storage Dynamic',
+        bundleMode: 'dynamic',
+        capabilities: { slots: ['storage.driver'] },
+      },
+    }
+    const networkDynamic: InstalledPlugin = {
+      ...repositoryInstall,
+      id: 'plugin.network-dynamic',
+      name: 'Network Dynamic',
+      manifest: {
+        ...repositoryManifest,
+        id: 'plugin.network-dynamic',
+        name: 'Network Dynamic',
+        bundleMode: 'dynamic',
+        capabilities: { slots: ['network.proxy-engine'] },
+      },
+    }
+    const networkPackaged: InstalledPlugin = {
+      ...repositoryInstall,
+      id: 'plugin.network-packaged',
+      name: 'Network Packaged',
+      manifest: {
+        ...repositoryManifest,
+        id: 'plugin.network-packaged',
+        name: 'Network Packaged',
+        bundleMode: 'packaged',
+        capabilities: { slots: ['network.proxy-engine'] },
+      },
+    }
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path === '/plugins/installed') {
+        return { data: [storageDynamic, networkDynamic, networkPackaged] }
+      }
+      throw new Error(`Unexpected GET ${path}`)
+    })
+
+    const container = await renderPage(
+      <PluginMarketplacePage />,
+      '/plugins/marketplace?installation=installed',
+    )
+    await vi.waitFor(() => expect(container.textContent).toContain('Network Packaged'))
+    await chooseSelectOption(container, '标准插槽', '网络代理引擎 / Network Proxy Engine')
+    await chooseSelectOption(container, '桌面交付', '桌面签名合包 / Packaged Native')
+    await submitQueryForm(container)
+
+    expect(container.textContent).toContain('Network Packaged')
+    expect(container.textContent).not.toContain('Network Dynamic')
+    expect(container.textContent).not.toContain('Storage Dynamic')
+    const cardText = container.querySelector('.soha-plugin-market-card')?.textContent
+    expect(cardText).toContain('网络代理')
+    expect(cardText).toContain('签名合包')
+    expect(apiGetMock.mock.calls.every(([path]) => path === '/plugins/installed')).toBe(true)
   })
 
   it('loads non-catalog installs from the Installed deep link and keeps detail actions gated', async () => {
@@ -338,6 +596,61 @@ describe('plugin list page data boundaries', () => {
     expect(apiGetMock.mock.calls.some(([path]) => path.startsWith('/plugins/marketplace'))).toBe(
       false,
     )
+  })
+
+  it.each([
+    {
+      kind: 'gitea-repo' as const,
+      sourceLabel: 'Gitea 仓库',
+      sourceUrl: 'https://git.example.com/platform/plugin',
+    },
+    {
+      kind: 'gitlab-repo' as const,
+      sourceLabel: 'GitLab 仓库',
+      sourceUrl: 'https://gitlab.example.com/platform/plugin',
+    },
+    {
+      kind: 'https-descriptor' as const,
+      sourceLabel: 'HTTPS 分发描述符',
+      sourceUrl: 'https://plugins.example.com/manifests/ai-auth.json',
+    },
+  ])('recognizes $kind as a direct repository for updates and upgrade', async (source) => {
+    permissionSnapshotMock.permissionKeys = [
+      'plugin.view',
+      'plugin.install',
+      'plugin.upgrade',
+      'plugin.manage',
+    ]
+    const plugin: InstalledPlugin = {
+      ...repositoryInstallWithSource,
+      source: source.sourceUrl,
+      sourceInfo: {
+        ...repositorySourceInfo,
+        kind: source.kind,
+        canonicalSource: source.sourceUrl,
+        repositoryUrl: source.sourceUrl,
+      },
+    }
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path === '/plugins/installed') return { data: [plugin] }
+      if (path === '/plugins/plugin.repository') return { data: plugin }
+      if (path === '/plugins/plugin.repository/manifest') return { data: plugin.manifest }
+      if (path === '/extensions/runtime') return { data: [] }
+      throw new Error(`Unexpected GET ${path}`)
+    })
+
+    const container = await renderPage(
+      <Routes>
+        <Route path="/plugins/installed/:pluginId" element={<InstalledPluginDetailPage />} />
+      </Routes>,
+      '/plugins/installed/plugin.repository',
+    )
+
+    await vi.waitFor(() =>
+      expect(updatesMock).toHaveBeenCalledWith('/plugins/updates?pluginId=plugin.repository'),
+    )
+    expect(container.textContent).toContain(source.sourceLabel)
+    expect(buttonWithText(container, '升级').disabled).toBe(false)
   })
 
   it('filters Installed records locally and preserves independent Market filters and navigation', async () => {
@@ -530,7 +843,7 @@ describe('plugin list page data boundaries', () => {
     await renderPage(<PluginMarketplacePage />, '/plugins/marketplace')
     await vi.waitFor(() => expect(document.body.textContent).toContain('插件市场读取失败'))
     await act(async () => buttonWithText(document.body, '从仓库安装').click())
-    await vi.waitFor(() => expect(document.body.textContent).toContain('从 GitHub 仓库安装'))
+    await vi.waitFor(() => expect(document.body.textContent).toContain('从仓库安装插件'))
 
     await setInputByPlaceholder(
       document.body,
@@ -563,6 +876,260 @@ describe('plugin list page data boundaries', () => {
     expect(document.body.textContent).toContain('未启用')
     expect(apiPostMock.mock.calls.some(([path]) => path === '/plugins/install')).toBe(false)
   })
+
+  it.each([
+    {
+      label: 'Gitea',
+      sourceType: 'gitea' as const,
+      kind: 'gitea-repo' as const,
+      sourceLabel: 'Gitea 仓库',
+      repositoryUrl: 'https://git.example.com/platform/plugin',
+    },
+    {
+      label: 'GitLab',
+      sourceType: 'gitlab' as const,
+      kind: 'gitlab-repo' as const,
+      sourceLabel: 'GitLab 仓库',
+      repositoryUrl: 'https://gitlab.example.com/platform/plugin',
+    },
+    {
+      label: 'HTTPS Descriptor',
+      sourceType: 'https-descriptor' as const,
+      kind: 'https-descriptor' as const,
+      sourceLabel: 'HTTPS 分发描述符',
+      repositoryUrl: 'https://plugins.example.com/manifests/ai-auth.json',
+    },
+  ])(
+    'previews and installs a $label repository source',
+    async ({ kind, label, repositoryUrl, sourceLabel, sourceType }) => {
+      const preview: PluginRepositoryPreview = {
+        manifest: { ...repositoryManifest, version: '2.0.0' },
+        sourceInfo: {
+          ...repositorySourceInfo,
+          kind,
+          canonicalSource: repositoryUrl,
+          repositoryUrl,
+        } as unknown as PluginRepositoryPreview['sourceInfo'],
+        checksumStatus: 'verified',
+        signatureStatus: 'unverified',
+        previewToken: `${sourceType}-preview-token`,
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }
+      const installed: InstalledPlugin = {
+        ...repositoryInstallWithSource,
+        status: 'disabled',
+        version: '2.0.0',
+        source: repositoryUrl,
+        sourceInfo: {
+          ...repositorySourceInfo,
+          kind,
+          canonicalSource: repositoryUrl,
+          repositoryUrl,
+        },
+        manifest: preview.manifest,
+      }
+      apiGetMock.mockImplementation(async (path: string) => {
+        if (path === '/plugins/installed') return { data: [] }
+        if (path.startsWith('/plugins/marketplace')) throw new Error('directory unavailable')
+        throw new Error(`Unexpected GET ${path}`)
+      })
+      apiPostMock.mockImplementation(async (path: string) => {
+        if (path === '/plugins/repository/preview') return { data: preview }
+        if (path === '/plugins/repository/install') return { data: installed }
+        throw new Error(`Unexpected POST ${path}`)
+      })
+
+      await renderPage(<PluginMarketplacePage />, '/plugins/marketplace')
+      await vi.waitFor(() => expect(document.body.textContent).toContain('插件市场读取失败'))
+      await act(async () => buttonWithText(document.body, '从仓库安装').click())
+      await chooseSelectOption(document.body, '来源类型（可选）', label)
+      await setInputByPlaceholder(
+        document.body,
+        'https://github.com/owner/repository',
+        repositoryUrl,
+      )
+      await act(async () => buttonWithText(document.body, '预览').click())
+
+      await vi.waitFor(() =>
+        expect(apiPostMock).toHaveBeenCalledWith('/plugins/repository/preview', {
+          repositoryUrl,
+          sourceType,
+        }),
+      )
+      await vi.waitFor(() => expect(document.body.textContent).toContain(sourceLabel))
+      expect(document.body.textContent).toContain('沙箱隔离与权限对比')
+
+      await act(async () => buttonWithText(document.body, '确认安装').click())
+      await vi.waitFor(() =>
+        expect(apiPostMock).toHaveBeenCalledWith('/plugins/repository/install', {
+          previewToken: `${sourceType}-preview-token`,
+        }),
+      )
+      await vi.waitFor(() => expect(document.body.textContent).toContain('安装记录已保存'))
+      expect(apiPostMock.mock.calls.some(([path]) => path === '/plugins/install')).toBe(false)
+    },
+  )
+
+  it.each([
+    { role: 'installer', admin: false, official: false },
+    { role: 'admin', admin: true, official: false },
+    { role: 'admin with official source', admin: true, official: true },
+  ])('blocks read-only previews and gates publisher trust ($role)', async ({ admin, official }) => {
+    if (!admin) permissionSnapshotMock.permissionKeys = ['plugin.view', 'plugin.install']
+    const repositoryUrl = repositorySourceInfo.canonicalSource
+    const preview: PluginRepositoryPreview = {
+      manifest: signedManifest,
+      sourceInfo: { ...repositorySourceInfo, official },
+      previewToken: 'preview-only',
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      checksumStatus: 'verified',
+      signatureStatus: 'not_provided',
+      installEligibility: 'signed-release-required',
+    }
+    const trustPreview: PluginRepositoryPreview = {
+      ...preview,
+      signatureStatus: 'untrusted',
+      installEligibility: 'publisher-trust-required',
+      publisherKeyFingerprint: publisherFingerprint,
+      releaseAttestation: {
+        schemaVersion: '1',
+        pluginId: signedManifest.id,
+        version: signedManifest.version,
+        repository: repositoryUrl,
+        commitSha: repositorySourceInfo.commitSha,
+        rawManifestSha256: 'b'.repeat(64),
+        components: signedManifest.components!,
+      },
+    }
+    const confirmedPreview: PluginRepositoryPreview = {
+      ...trustPreview,
+      signatureStatus: 'verified',
+      installEligibility: 'confirmable',
+      previewToken: 'signed-preview-token',
+    }
+    apiGetMock.mockResolvedValue({ data: [] })
+    apiPostMock
+      .mockResolvedValueOnce({ data: preview })
+      .mockResolvedValueOnce({ data: trustPreview })
+      .mockResolvedValueOnce({ data: confirmedPreview })
+      .mockResolvedValueOnce({ data: { ...repositoryInstallWithSource, status: 'installed' } })
+    await renderPage(<PluginMarketplacePage />, '/plugins/marketplace')
+    await act(async () => buttonWithText(document.body, '从仓库安装').click())
+    await setInputByPlaceholder(document.body, 'https://github.com/owner/repository', repositoryUrl)
+    await act(async () => buttonWithText(document.body, '预览').click())
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('请先为此提交发布签名 Release'),
+    )
+    expect(document.body.textContent).not.toContain('确认安装')
+    expect(document.body.textContent).toContain('Go 对象存储驱动')
+    await act(async () => buttonWithText(document.body, '重新预览').click())
+    await vi.waitFor(() => expect(document.body.textContent).toContain(publisherFingerprint))
+    expect(document.body.textContent).not.toContain('确认安装')
+    if (!admin || official) {
+      expect(document.body.textContent).not.toContain('信任发布者并重新预览')
+      if (official) expect(document.body.textContent).toContain('请先在官方目录登记')
+      expect(apiPostMock.mock.calls).toEqual(
+        Array.from({ length: 2 }, () => ['/plugins/repository/preview', { repositoryUrl }]),
+      )
+      return
+    }
+    const trust = buttonWithText(document.body, '信任发布者并重新预览')
+    expect(trust.disabled).toBe(true)
+    await act(async () =>
+      document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
+    )
+    await act(async () => trust.click())
+    expect(apiPostMock).toHaveBeenCalledTimes(3)
+    expect(apiPostMock).toHaveBeenLastCalledWith('/plugins/repository/preview', {
+      repositoryUrl,
+      trustPublisherFingerprint: publisherFingerprint,
+    })
+    await vi.waitFor(() => expect(document.body.textContent).toContain('发布者签名已验证'))
+    await act(async () => buttonWithText(document.body, '确认安装').click())
+    expect(apiPostMock).toHaveBeenLastCalledWith('/plugins/repository/install', {
+      previewToken: 'signed-preview-token',
+    })
+    await vi.waitFor(() => expect(document.body.textContent).toContain('安装记录已保存'))
+  })
+
+  it.each([false, true])(
+    'protects referenced drivers and gates local rollback on upgrade access (%s)',
+    async (operator) => {
+      permissionSnapshotMock.permissionKeys = [
+        'plugin.view',
+        ...(operator
+          ? [
+              'plugin.upgrade',
+              'plugin.lifecycle',
+              'plugin.remove',
+              'settings.system-integrations.view',
+              'software.package.view',
+            ]
+          : []),
+      ]
+      let installed: InstalledPlugin = {
+        ...repositoryInstallWithSource,
+        manifest: signedManifest,
+        rollbackVersion: '1.0.0',
+        rollbackRequiresPermissionConfirmation: true,
+        runtimeReady: true,
+        referenceCount: 1,
+      }
+      const integrationPath = '/system-integrations?category=storage&providerType=example.blob'
+      apiGetMock.mockImplementation(async (path: string) => {
+        if (path === '/plugins/plugin.repository') return { data: installed }
+        if (path === '/plugins/plugin.repository/manifest') return { data: signedManifest }
+        if (path === '/extensions/runtime') return { data: [] }
+        if (path === integrationPath)
+          return { items: [{ id: 'storage-1', name: 'Archive storage' }] }
+        throw new Error(`Unexpected GET ${path}`)
+      })
+      apiPostMock.mockImplementation(async () => {
+        installed = { ...installed, version: '1.0.0', rollbackVersion: '2.0.0' }
+        return { data: installed }
+      })
+      const container = await renderPage(
+        <Routes>
+          <Route path="/plugins/installed/:pluginId" element={<InstalledPluginDetailPage />} />
+        </Routes>,
+        '/plugins/installed/plugin.repository',
+      )
+      await vi.waitFor(() => expect(container.textContent).toContain('本地可回退版本1.0.0'))
+      expect(container.textContent).toContain('组件运行就绪已就绪')
+      expect(container.textContent).toContain('仍有 1 个存储连接引用此驱动')
+      expect(buttonWithText(container, '停用').disabled).toBe(true)
+      expect(buttonWithText(container, '移除').disabled).toBe(true)
+      const rollback = buttonWithText(container, '回退版本')
+      if (!operator) {
+        expect(rollback.disabled).toBe(true)
+        expect(container.textContent).not.toContain('Archive storage')
+        expect(apiGetMock).not.toHaveBeenCalledWith(integrationPath)
+        return
+      }
+      await vi.waitFor(() => expect(container.textContent).toContain('Archive storage'))
+      expect(container.querySelector('a[href="/internal-workbench/software"]')).not.toBeNull()
+      await act(async () => rollback.click())
+      const confirm = buttonWithText(document.body, '确认回退')
+      expect(confirm.disabled).toBe(true)
+      expect(document.body.textContent).toContain('无需访问 GitHub 或市场')
+      await act(async () =>
+        document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
+      )
+      await act(async () => confirm.click())
+      expect(apiPostMock.mock.calls).toEqual([
+        [
+          '/plugins/plugin.repository/repository/rollback',
+          {
+            expectedVersion: '2.0.0',
+            expectedUpdatedAt: repositoryInstallWithSource.updatedAt,
+            version: '1.0.0',
+            confirmPermissionIncrease: true,
+          },
+        ],
+      ])
+      await vi.waitFor(() => expect(container.textContent).toContain('本地可回退版本2.0.0'))
+    },
+  )
 
   it('stops repository preview failure without falling back to the legacy install route', async () => {
     apiGetMock.mockImplementation(async (path: string) => {
@@ -640,7 +1207,10 @@ describe('plugin list page data boundaries', () => {
     await vi.waitFor(() =>
       expect(container.querySelector(`a[href="${releaseUrl}"]`)).not.toBeNull(),
     )
-    expect(container.querySelectorAll('a[target="_blank"]')).toHaveLength(1)
+    expect(container.querySelectorAll('a[target="_blank"]')).toHaveLength(2)
+    expect(
+      container.querySelector('a[href="http://github.com/example/plugin/releases/tag/v0.1.0"]'),
+    ).toBeNull()
     expect(container.querySelector('time')?.dateTime).toBe(release.publishedAt)
     expect(apiPostMock).toHaveBeenCalledWith(
       '/plugins/repository/refs',
@@ -786,5 +1356,93 @@ describe('plugin list page data boundaries', () => {
       apiPostMock.mock.calls.some(([path]) => path === '/plugins/plugin.repository/upgrade'),
     ).toBe(false)
     await vi.waitFor(() => expect(container.textContent).not.toContain('2.0.0 → 3.0.0'))
+  })
+
+  it('auto-selects the only bound storage connection and wires listPrefix into the sandbox', async () => {
+    permissionSnapshotMock.permissionKeys = [
+      'plugin.view',
+      'settings.system-integrations.view',
+    ]
+    const integrationPath = '/system-integrations?category=storage&providerType=example.blob'
+    const installed: InstalledPlugin = {
+      ...repositoryInstallWithSource,
+      manifest: sandboxManifest,
+      status: 'enabled',
+      referenceCount: 1,
+    }
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path === '/plugins/plugin.repository') return { data: installed }
+      if (path === '/plugins/plugin.repository/manifest') return { data: sandboxManifest }
+      if (path === '/extensions/runtime') return { data: [] }
+      if (path === integrationPath)
+        return { items: [{ id: 'storage-1', name: 'Archive storage' }] }
+      throw new Error(`Unexpected GET ${path}`)
+    })
+    const container = await renderPage(
+      <Routes>
+        <Route path="/plugins/installed/:pluginId" element={<InstalledPluginDetailPage />} />
+      </Routes>,
+      '/plugins/installed/plugin.repository',
+    )
+    await vi.waitFor(() =>
+      expect(
+        (sandboxPropsMock.mock.calls.at(-1)?.[0] as { connectionId?: string } | undefined)
+          ?.connectionId,
+      ).toBe('storage-1'),
+    )
+    const props = sandboxPropsMock.mock.calls.at(-1)![0] as {
+      actions: string[]
+      connectionId?: string
+    }
+    expect(props.actions).toContain('storage.listPrefix')
+    expect(container.querySelector('[aria-label="选择目标存储连接"]')).not.toBeNull()
+    expect(container.textContent).toContain('Archive storage (storage-1)')
+    expect(container.textContent).not.toContain('请选择目标连接后再运行诊断')
+  })
+
+  it('requires an explicit storage connection choice when several are bound', async () => {
+    permissionSnapshotMock.permissionKeys = [
+      'plugin.view',
+      'settings.system-integrations.view',
+    ]
+    const integrationPath = '/system-integrations?category=storage&providerType=example.blob'
+    const installed: InstalledPlugin = {
+      ...repositoryInstallWithSource,
+      manifest: sandboxManifest,
+      status: 'enabled',
+      referenceCount: 2,
+    }
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path === '/plugins/plugin.repository') return { data: installed }
+      if (path === '/plugins/plugin.repository/manifest') return { data: sandboxManifest }
+      if (path === '/extensions/runtime') return { data: [] }
+      if (path === integrationPath)
+        return {
+          items: [
+            { id: 'storage-1', name: 'Archive storage' },
+            { id: 'storage-2', name: 'Reports storage' },
+          ],
+        }
+      throw new Error(`Unexpected GET ${path}`)
+    })
+    const container = await renderPage(
+      <Routes>
+        <Route path="/plugins/installed/:pluginId" element={<InstalledPluginDetailPage />} />
+      </Routes>,
+      '/plugins/installed/plugin.repository',
+    )
+    await vi.waitFor(() =>
+      expect(container.querySelector('[aria-label="选择目标存储连接"]')).not.toBeNull(),
+    )
+    expect(sandboxPropsMock.mock.calls.at(-1)![0].connectionId).toBeUndefined()
+    expect(container.textContent).toContain('请选择目标连接后再运行诊断')
+
+    await chooseAriaSelectOption(container, '选择目标存储连接', 'Reports storage (storage-2)')
+    await vi.waitFor(() =>
+      expect(
+        (sandboxPropsMock.mock.calls.at(-1)![0] as { connectionId?: string }).connectionId,
+      ).toBe('storage-2'),
+    )
+    expect(container.textContent).not.toContain('请选择目标连接后再运行诊断')
   })
 })

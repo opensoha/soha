@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
+import { takeWorkbenchEntryRead } from '@/features/auth'
 import { deliveryApi } from './api'
 import {
   deliveryKeys,
@@ -13,6 +14,9 @@ import {
   normalizeRepositoryListParams,
   normalizeGitReferenceParams,
   normalizeGitCommitParams,
+  normalizeReleaseBoardListParams,
+  normalizeReleaseBundleListParams,
+  normalizeExecutionTaskListParams,
 } from './keys'
 import type {
   DeliveryDocumentKind,
@@ -21,6 +25,9 @@ import type {
   DeliveryDeploymentRef,
   DeliveryGatewayReadinessParams,
   DeliveryListParams,
+  ReleaseBoardListParams,
+  ReleaseBundleListParams,
+  ExecutionTaskListParams,
   DeliveryBatchListParams,
   DeliveryRuntimeKind,
   DeliveryTargetCandidateParams,
@@ -41,10 +48,21 @@ function hasValue(value: string) {
 }
 
 function pollingOptions(options: DeliveryQueryOptions) {
+  const refetchInterval = options.refetchInterval
   return {
     enabled: options.enabled ?? true,
-    ...(options.refetchInterval !== undefined ? { refetchInterval: options.refetchInterval } : {}),
+    ...(refetchInterval !== undefined
+      ? {
+          refetchInterval: stopOnError(refetchInterval),
+          refetchIntervalInBackground: false,
+        }
+      : {}),
   }
+}
+
+function stopOnError(refetchInterval: number | false) {
+  return (query: { state: { status: string } }) =>
+    query.state.status === 'error' ? false : refetchInterval
 }
 
 export const deliveryQueries = {
@@ -62,14 +80,16 @@ export const deliveryQueries = {
         queryKey: deliveryKeys.triggers.list(kind, id, offset),
         queryFn: () => deliveryApi.triggers.list(kind, id, offset),
         enabled: enabled && hasValue(id),
-        refetchInterval: 10000,
+        refetchInterval: stopOnError(10000),
+        refetchIntervalInBackground: false,
       }),
     events: (id: string, offset = 0, enabled = true) =>
       queryOptions({
         queryKey: deliveryKeys.triggers.events(id, offset),
         queryFn: () => deliveryApi.triggers.events(id, offset),
         enabled: enabled && hasValue(id),
-        refetchInterval: 5000,
+        refetchInterval: stopOnError(5000),
+        refetchIntervalInBackground: false,
       }),
   },
   templateSources: {
@@ -102,15 +122,18 @@ export const deliveryQueries = {
         queryKey: deliveryKeys.templateSources.run(id, runId),
         queryFn: () => deliveryApi.templateSources.run(id, runId),
         enabled: Boolean(id && runId),
-        refetchInterval: (query) => (query.state.data?.status === 'running' ? 3000 : false),
+        refetchInterval: (query) =>
+          query.state.status === 'error' || query.state.data?.status !== 'running' ? false : 3000,
+        refetchIntervalInBackground: false,
       }),
   },
   executionHistory: (params: DeliveryExecutionHistoryParams = {}, enabled = true) =>
     queryOptions({
       queryKey: deliveryKeys.executionHistory(params),
-      queryFn: () => deliveryApi.executionHistory.list(params),
+      queryFn: ({ signal }) => deliveryApi.executionHistory.list(params, signal),
       enabled,
       refetchInterval: (query) => (query.state.status === 'error' ? false : 5000),
+      refetchIntervalInBackground: false,
     }),
   workflowCatalog: (params: WorkflowCatalogParams = {}, enabled = true) =>
     queryOptions({
@@ -126,6 +149,17 @@ export const deliveryQueries = {
         enabled: enabled && hasValue(id),
         refetchInterval: (query) =>
           query.state.status === 'error' || query.state.data?.status === 'confirmed' ? false : 2000,
+        refetchIntervalInBackground: false,
+      }),
+    referenceImpact: (id: string, cursor: string) =>
+      queryOptions({
+        queryKey: deliveryKeys.plans.referenceImpact(id, cursor),
+        queryFn: () => deliveryApi.plans.referenceImpact(id, cursor),
+        enabled: hasValue(id),
+        staleTime: 0,
+        gcTime: 0,
+        retry: false,
+        refetchOnMount: 'always',
       }),
   },
   deliveryWorkflows: {
@@ -163,6 +197,7 @@ export const deliveryQueries = {
           )
             ? false
             : 2000,
+        refetchIntervalInBackground: false,
       }),
   },
   repositories: {
@@ -219,7 +254,7 @@ export const deliveryQueries = {
     list: (enabled = true) =>
       queryOptions({
         queryKey: deliveryKeys.applications.list(),
-        queryFn: deliveryApi.applications.list,
+        queryFn: ({ signal }) => deliveryApi.applications.list(signal),
         enabled,
       }),
     detail: (id: string, enabled = true, refetchInterval: number | false = false) => {
@@ -227,8 +262,41 @@ export const deliveryQueries = {
       return queryOptions({
         queryKey: deliveryKeys.applications.detail(applicationId),
         queryFn: () => deliveryApi.applications.detail(applicationId),
-        refetchInterval,
+        refetchInterval: stopOnError(refetchInterval),
+        refetchIntervalInBackground: false,
         enabled: enabled && hasValue(applicationId),
+      })
+    },
+    record: (id: string) => {
+      const applicationId = normalizeDeliveryId(id)
+      return queryOptions({
+        queryKey: deliveryKeys.applications.record(applicationId),
+        queryFn: ({ signal }) =>
+          takeWorkbenchEntryRead(applicationId, 'application', signal) ??
+          deliveryApi.applications.get(applicationId, signal),
+        enabled: hasValue(applicationId),
+      })
+    },
+    environmentNavigation: (id: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(id)
+      return queryOptions({
+        queryKey: deliveryKeys.applications.environmentNavigation(applicationId),
+        queryFn: ({ signal }) =>
+          takeWorkbenchEntryRead(applicationId, 'environments', signal) ??
+          deliveryApi.applications.environmentNavigation(applicationId, signal),
+        enabled: enabled && hasValue(applicationId),
+      })
+    },
+    environmentRuntimeSummary: (id: string, bindingId: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(id)
+      const environmentId = normalizeDeliveryId(bindingId)
+      return queryOptions({
+        queryKey: deliveryKeys.applications.environmentRuntimeSummary(applicationId, environmentId),
+        queryFn: ({ signal }) =>
+          deliveryApi.applications.environmentRuntimeSummary(applicationId, environmentId, signal),
+        enabled: enabled && hasValue(applicationId) && hasValue(environmentId),
+        retry: false,
+        retryOnMount: false,
       })
     },
     runtime: (id: string, enabled = true, refetchInterval: number | false = false) => {
@@ -236,15 +304,37 @@ export const deliveryQueries = {
       return queryOptions({
         queryKey: deliveryKeys.applications.runtime(applicationId),
         queryFn: () => deliveryApi.applications.runtime(applicationId),
-        refetchInterval,
+        refetchInterval: stopOnError(refetchInterval),
+        refetchIntervalInBackground: false,
         enabled: enabled && hasValue(applicationId),
+      })
+    },
+    serviceDirectory: (id: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(id)
+      return queryOptions({
+        queryKey: deliveryKeys.applications.serviceDirectory(applicationId),
+        queryFn: ({ signal }) =>
+          takeWorkbenchEntryRead(applicationId, 'services', signal) ??
+          deliveryApi.applications.serviceDirectory(applicationId, signal),
+        enabled: enabled && hasValue(applicationId),
+        retryOnMount: false,
+      })
+    },
+    service: (id: string, serviceId: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(id)
+      const selectedId = normalizeDeliveryId(serviceId)
+      return queryOptions({
+        queryKey: deliveryKeys.applications.service(applicationId, selectedId),
+        queryFn: ({ signal }) =>
+          deliveryApi.applications.service(applicationId, selectedId, signal),
+        enabled: enabled && hasValue(applicationId) && hasValue(selectedId),
       })
     },
     services: (id: string, enabled = true) => {
       const applicationId = normalizeDeliveryId(id)
       return queryOptions({
         queryKey: deliveryKeys.applications.services(applicationId),
-        queryFn: () => deliveryApi.applications.services(applicationId),
+        queryFn: ({ signal }) => deliveryApi.applications.services(applicationId, signal),
         enabled: enabled && hasValue(applicationId),
       })
     },
@@ -421,7 +511,7 @@ export const deliveryQueries = {
       const normalized = normalizeDeliveryListParams(params)
       return queryOptions({
         queryKey: deliveryKeys.builds.list(normalized),
-        queryFn: () => deliveryApi.builds.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.builds.list(normalized, signal),
         enabled,
       })
     },
@@ -431,7 +521,7 @@ export const deliveryQueries = {
       const normalized = normalizeDeliveryListParams(params)
       return queryOptions({
         queryKey: deliveryKeys.workflows.list(normalized),
-        queryFn: () => deliveryApi.workflows.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.workflows.list(normalized, signal),
         ...pollingOptions(options),
       })
     },
@@ -441,7 +531,7 @@ export const deliveryQueries = {
       const normalized = normalizeDeliveryListParams(params)
       return queryOptions({
         queryKey: deliveryKeys.releases.list(normalized),
-        queryFn: () => deliveryApi.releases.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.releases.list(normalized, signal),
         ...pollingOptions(options),
       })
     },
@@ -455,20 +545,26 @@ export const deliveryQueries = {
       }),
   },
   releaseBoard: {
-    list: (options: DeliveryQueryOptions = {}) =>
-      queryOptions({
-        queryKey: deliveryKeys.releaseBoard.list(),
-        queryFn: deliveryApi.releaseBoard.list,
-        ...pollingOptions(options),
-      }),
+    list: (options: DeliveryQueryOptions & ReleaseBoardListParams = {}) => {
+      const { enabled, refetchInterval, ...params } = options
+      const normalized = normalizeReleaseBoardListParams(params)
+      return queryOptions({
+        queryKey: deliveryKeys.releaseBoard.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.releaseBoard.list(normalized, signal),
+        ...pollingOptions({ enabled, refetchInterval }),
+      })
+    },
   },
   releaseBundles: {
-    list: (options: DeliveryQueryOptions = {}) =>
-      queryOptions({
-        queryKey: deliveryKeys.releaseBundles.list(),
-        queryFn: deliveryApi.releaseBundles.list,
-        ...pollingOptions(options),
-      }),
+    list: (options: DeliveryQueryOptions & ReleaseBundleListParams = {}) => {
+      const { enabled, refetchInterval, ...params } = options
+      const normalized = normalizeReleaseBundleListParams(params)
+      return queryOptions({
+        queryKey: deliveryKeys.releaseBundles.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.releaseBundles.list(normalized, signal),
+        ...pollingOptions({ enabled, refetchInterval }),
+      })
+    },
     artifacts: (id: string, enabled = true) => {
       const bundleId = normalizeDeliveryId(id)
       return queryOptions({
@@ -485,6 +581,7 @@ export const deliveryQueries = {
         queryFn: () => deliveryApi.executionTasks.rollout(id),
         enabled: enabled && hasValue(id),
         refetchInterval: (query) => (enabled && query.state.status !== 'error' ? 3000 : false),
+        refetchIntervalInBackground: false,
         retry: false,
       }),
     detail: (id: string, enabled = true) =>
@@ -493,16 +590,21 @@ export const deliveryQueries = {
         queryFn: () => deliveryApi.executionTasks.get(id),
         enabled: enabled && hasValue(id),
         refetchInterval: (query) =>
+          query.state.status === 'error' ||
           ['completed', 'failed', 'canceled', 'cancelled'].includes(query.state.data?.status ?? '')
             ? false
             : 3000,
+        refetchIntervalInBackground: false,
       }),
-    list: (options: DeliveryQueryOptions = {}) =>
-      queryOptions({
-        queryKey: deliveryKeys.executionTasks.list(),
-        queryFn: deliveryApi.executionTasks.list,
-        ...pollingOptions(options),
-      }),
+    list: (options: DeliveryQueryOptions & ExecutionTaskListParams = {}) => {
+      const { enabled, refetchInterval, ...params } = options
+      const normalized = normalizeExecutionTaskListParams(params)
+      return queryOptions({
+        queryKey: deliveryKeys.executionTasks.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.executionTasks.list(normalized, signal),
+        ...pollingOptions({ enabled, refetchInterval }),
+      })
+    },
     logs: (id: string, options: DeliveryQueryOptions = {}) => {
       const taskId = normalizeDeliveryId(id)
       return queryOptions({
@@ -531,14 +633,35 @@ export const deliveryQueries = {
         queryFn: () => deliveryApi.runtime.detail(kind, recordId),
         enabled: enabled && hasValue(recordId),
         refetchInterval: (query) =>
+          query.state.status !== 'error' &&
           kind === 'execution_task' &&
           ['queued', 'dispatching', 'running'].includes(query.state.data?.object?.status ?? '')
             ? 3000
             : false,
+        refetchIntervalInBackground: false,
       })
     },
   },
   workloads: {
+    servicePods: (app: string, binding: string, service: string, enabled: boolean) => {
+      const applicationId = normalizeDeliveryId(app)
+      const bindingId = normalizeDeliveryId(binding)
+      const serviceId = normalizeDeliveryId(service)
+      return queryOptions({
+        queryKey: deliveryKeys.workloads.servicePods(applicationId, bindingId, serviceId),
+        queryFn: ({ signal }) =>
+          deliveryApi.workloads.servicePods(applicationId, bindingId, serviceId, signal),
+        enabled: enabled && hasValue(applicationId) && hasValue(bindingId) && hasValue(serviceId),
+        retry: false,
+        retryOnMount: false,
+        refetchInterval: ({ state }) =>
+          state.status === 'success' &&
+          (state.data?.status === 'available' || state.data?.status === 'partial')
+            ? 15_000
+            : false,
+        refetchIntervalInBackground: false,
+      })
+    },
     runtime: (
       ref: DeliveryWorkloadRef,
       enabled = true,
@@ -548,7 +671,8 @@ export const deliveryQueries = {
       return queryOptions({
         queryKey: deliveryKeys.workloads.runtime(normalized),
         queryFn: () => deliveryApi.workloads.runtime(normalized),
-        refetchInterval,
+        refetchInterval: stopOnError(refetchInterval),
+        refetchIntervalInBackground: false,
         enabled:
           enabled &&
           hasValue(normalized.applicationId) &&

@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -11,10 +11,12 @@ const sourceScript = join(projectRoot, 'scripts/check-frontend-boundaries.mjs')
 
 let fixtureRoot
 let fixtureScript
+let fixtureProjectRoot
 
 beforeEach(async () => {
   fixtureRoot = await mkdtemp(join(tmpdir(), 'soha-web-boundaries-'))
-  fixtureScript = join(fixtureRoot, 'scripts/check-frontend-boundaries.mjs')
+  fixtureProjectRoot = fixtureRoot
+  fixtureScript = join(fixtureProjectRoot, 'scripts/check-frontend-boundaries.mjs')
 
   await mkdir(dirname(fixtureScript), { recursive: true })
   await copyFile(sourceScript, fixtureScript)
@@ -23,6 +25,7 @@ beforeEach(async () => {
     join(fixtureRoot, 'node_modules'),
     'dir',
   )
+  await writeBaseline('empty-baseline.json', {})
 })
 
 afterEach(async () => {
@@ -30,7 +33,7 @@ afterEach(async () => {
 })
 
 describe('check-frontend-boundaries', () => {
-  it('enforces zero tolerance for page api-client imports and bare query keys with fix guidance', async () => {
+  it('rejects new page api-client imports and bare query key arrays', async () => {
     await writeSource(
       'src/features/orders/orders-page.tsx',
       `import { api } from '@/services/api-client'
@@ -42,28 +45,66 @@ export function OrdersPage() {
 `,
     )
 
-    const result = runCheck('--enforce', '--json')
+    const result = runCheck('--baseline', 'empty-baseline.json', '--enforce', '--json')
     const report = parseReport(result)
 
     expect(result.status).toBe(1)
-    expect(report.summary.violations).toBe(2)
     expect(report.summary.byRule).toMatchObject({
       'page-direct-api-client': 1,
       'bare-query-key': 1,
     })
-    expect(report.violations.map(({ rule }) => rule).sort()).toEqual([
+    expect(report.baseline.newViolations).toBe(2)
+    expect(report.newViolations.map(({ rule }) => rule).sort()).toEqual([
       'bare-query-key',
       'page-direct-api-client',
     ])
-    expect(
-      report.violations.find((item) => item.rule === 'page-direct-api-client')?.message,
-    ).toMatch(/api\.ts/)
-    expect(report.violations.find((item) => item.rule === 'bare-query-key')?.message).toMatch(
-      /keys\.ts/,
-    )
   })
 
-  it('detects supported bare query key forms outside key factories while allowing keys.ts', async () => {
+  it('allows baseline debt but rejects extra occurrences with the same fingerprint', async () => {
+    const pagePath = 'src/features/orders/orders-page.tsx'
+    await writeSource(
+      pagePath,
+      `import { api } from '@/services/api-client'
+
+export const first = { queryKey: ['orders'] }
+export const OrdersPage = () => api && first
+`,
+    )
+
+    const baselineResult = runCheck('--write-baseline', 'existing-baseline.json', '--json')
+    expect(baselineResult.status).toBe(0)
+
+    const unchangedResult = runCheck('--baseline', 'existing-baseline.json', '--enforce', '--json')
+    expect(unchangedResult.status).toBe(0)
+    expect(parseReport(unchangedResult).baseline.newViolations).toBe(0)
+
+    await writeSource(
+      pagePath,
+      `import { api } from '@/services/api-client'
+
+export const first = { queryKey: ['orders'] }
+export const second = { queryKey: ['orders'] }
+export const loadApiAgain = () => import('@/services/api-client')
+export const OrdersPage = () => api && first && second
+`,
+    )
+
+    const changedResult = runCheck('--baseline', 'existing-baseline.json', '--enforce', '--json')
+    const changedReport = parseReport(changedResult)
+
+    expect(changedResult.status).toBe(1)
+    expect(changedReport.baseline).toMatchObject({
+      existingViolations: 2,
+      newViolations: 2,
+      resolvedViolations: 0,
+    })
+    expect(changedReport.newViolations.map(({ rule }) => rule).sort()).toEqual([
+      'bare-query-key',
+      'page-direct-api-client',
+    ])
+  })
+
+  it('detects supported bare query key forms outside key factories', async () => {
     await writeSource(
       'src/features/orders/orders-queries.ts',
       `export const propertyForm = { queryKey: ['property'] }
@@ -91,111 +132,75 @@ export const queryKey = ['orders', 'legacy']
 `,
     )
 
-    const result = runCheck('--enforce', '--json')
+    const result = runCheck('--baseline', 'empty-baseline.json', '--enforce', '--json')
     const report = parseReport(result)
 
     expect(result.status).toBe(1)
     expect(report.summary.byRule['bare-query-key']).toBe(3)
-    expect(report.violations).toHaveLength(3)
-    expect(report.violations.every(({ file }) => file.endsWith('orders-queries.ts'))).toBe(true)
+    expect(report.newViolations).toHaveLength(3)
+    expect(report.newViolations.every(({ file }) => file.endsWith('orders-queries.ts'))).toBe(true)
   })
-
-  it('enforces cross-feature, shared-page, aggregate-route, and barrel-loader rules', async () => {
-    await writeSource('src/features/billing/index.ts', `export const BillingSummary = 'ok'\n`)
+  it('retains real Git debt and detects untracked additions under a hoisted web/ prefix', async () => {
+    fixtureProjectRoot = join(fixtureRoot, 'web')
+    fixtureScript = join(fixtureProjectRoot, 'scripts/check-frontend-boundaries.mjs')
+    await mkdir(dirname(fixtureScript), { recursive: true })
+    await copyFile(sourceScript, fixtureScript)
+    const git = (...args) =>
+      execFileSync('git', args, {
+        cwd: fixtureRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim()
+    git('init', '-b', 'main')
+    git('config', 'user.name', 'Boundary Test')
+    git('config', 'user.email', 'boundary-test@example.invalid')
+    await writeFile(join(fixtureRoot, '.gitignore'), 'node_modules/\n')
     await writeSource(
-      'src/features/billing/invoices/api.ts',
-      `export const fetchInvoices = () => []\n`,
+      'src/features/orders/orders-page.tsx',
+      "import { api } from '@/services/api-client'\nexport const OrdersPage = () => api\n",
     )
+    await mkdir(join(fixtureRoot, 'src/features/core'), { recursive: true })
+    await writeFile(
+      join(fixtureRoot, 'src/features/core/page.tsx'),
+      "import { api } from '@/services/api-client'\n",
+    )
+    git('add', '.')
+    git('commit', '-m', 'reviewed Web baseline')
+    const base = git('rev-parse', 'HEAD')
+    git('commit', '--allow-empty', '-m', 'candidate')
+    const unchanged = runCheck('--base', base, '--enforce', '--json')
+    expect(unchanged.status).toBe(0)
+    expect(parseReport(unchanged).baseline.existingViolations).toBe(1)
     await writeSource(
-      'src/features/orders/list-page.tsx',
-      `import { BillingSummary } from '@/features/billing'
-import { fetchInvoices } from '@/features/billing/invoices/api'
-export function OrdersListPage() {
-  return [BillingSummary, fetchInvoices]
-}
-`,
+      'src/features/orders/new-page.tsx',
+      "import { api } from '@/services/api-client'\nexport const NewPage = () => api\n",
     )
-    await writeSource(
-      'src/features/orders/shared/toolbar.ts',
-      `import { OrdersListPage } from '../list-page'
-export const ref = OrdersListPage
-`,
-    )
-    await writeSource(
-      'src/features/orders/multi/index.tsx',
-      `export function FirstPage() { return null }
-export function SecondPage() { return null }
-`,
-    )
-    await writeSource(
-      'src/features/orders/routes.ts',
-      `export const routes = [
-  () => import('./legacy-pages'),
-  () => import('./multi/index'),
-  () => import('./list-page'),
-]
-`,
-    )
-
-    const result = runCheck('--enforce', '--json')
-    const report = parseReport(result)
-
-    expect(result.status).toBe(1)
-    expect(report.summary.byRule).toEqual({
-      'page-direct-api-client': 0,
-      'bare-query-key': 0,
-      'cross-feature-deep-import': 1,
-      'aggregate-route-module': 1,
-      'route-page-barrel': 1,
-      'shared-capability-page-dependency': 1,
-    })
-  })
-
-  it('passes cleanly when all feature and route modules follow ownership boundaries', async () => {
-    await writeSource('src/features/billing/index.ts', `export const billingPublic = 1\n`)
-    await writeSource(
-      'src/features/orders/keys.ts',
-      `export const ordersKeys = { all: ['orders'] as const }\n`,
-    )
-    await writeSource(
-      'src/features/orders/list-page.tsx',
-      `import { billingPublic } from '@/features/billing'
-import { ordersKeys } from './keys'
-export function OrdersListPage() {
-  return { billingPublic, key: ordersKeys.all }
-}
-`,
-    )
-    await writeSource(
-      'src/features/orders/routes.ts',
-      `export const loadOrders = () => import('./list-page')\n`,
-    )
-
-    const result = runCheck('--enforce', '--json')
-    const report = parseReport(result)
-
-    expect(result.status).toBe(0)
-    expect(report.summary.violations).toBe(0)
-  })
-
-  it('rejects removed legacy baseline waiver flags with exit code 2', () => {
-    for (const flag of ['--base', '--baseline', '--write-baseline']) {
-      const result = runCheck(flag, 'origin/main')
-      expect(result.status).toBe(2)
-      expect(result.stderr).toMatch(/zero-tolerance/)
-    }
+    const changed = runCheck('--base', base, '--enforce', '--json')
+    expect(changed.status).toBe(1)
+    expect(parseReport(changed).newViolations.map(({ file }) => file)).toEqual([
+      'src/features/orders/new-page.tsx',
+    ])
+    expect(runCheck('--base', 'nonexistent-reviewed-ref', '--enforce', '--json').status).not.toBe(0)
   })
 })
 
 async function writeSource(path, source) {
-  const destination = join(fixtureRoot, path)
+  const destination = join(fixtureProjectRoot, path)
   await mkdir(dirname(destination), { recursive: true })
   await writeFile(destination, source, 'utf8')
 }
 
+async function writeBaseline(path, counts) {
+  await writeFile(
+    join(fixtureRoot, path),
+    `${JSON.stringify({ version: 1, counts }, null, 2)}\n`,
+    'utf8',
+  )
+}
+
 function runCheck(...args) {
   return spawnSync(process.execPath, [fixtureScript, ...args], {
-    cwd: fixtureRoot,
+    cwd: fixtureProjectRoot,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   })

@@ -103,6 +103,16 @@ type Service struct {
 	UpdatedAt           time.Time                                `json:"updatedAt"`
 }
 
+// ServiceIdentity is the service directory projection used by delivery reads.
+type ServiceIdentity struct {
+	ID            string
+	ApplicationID string
+	Key           string
+	Name          string
+	ServiceKind   ServiceKind
+	Enabled       bool
+}
+
 type ServiceInput struct {
 	ExpectedVersion     *int64                                   `json:"expectedVersion,omitempty"`
 	DeploymentTemplate  *domaincatalog.DeploymentTemplateBinding `json:"deploymentTemplate,omitempty"`
@@ -146,8 +156,15 @@ type App struct {
 	Metadata            map[string]any `json:"metadata,omitempty"`
 	BuildSources        []BuildSource  `json:"buildSources,omitempty"`
 	EnvironmentCount    int            `json:"environmentCount,omitempty"`
+	ServiceCount        *int           `json:"serviceCount,omitempty"`
+	ServiceKinds        []string       `json:"serviceKinds,omitempty"`
 	CreatedAt           time.Time      `json:"createdAt"`
 	UpdatedAt           time.Time      `json:"updatedAt"`
+}
+
+type ServiceSummary struct {
+	Count int
+	Kinds []string
 }
 
 type UpsertInput struct {
@@ -264,6 +281,7 @@ type Repository interface {
 	Update(context.Context, string, UpsertInput) (App, error)
 	Delete(context.Context, string) error
 	ListServices(context.Context, string) ([]Service, error)
+	ListServiceIdentities(context.Context, string) ([]ServiceIdentity, error)
 	GetService(context.Context, string, string) (Service, error)
 	CreateService(context.Context, string, ServiceInput) (Service, error)
 	UpdateService(context.Context, string, string, ServiceInput) (Service, error)

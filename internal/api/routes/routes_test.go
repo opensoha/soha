@@ -10,7 +10,12 @@ import (
 	"github.com/gin-gonic/gin"
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	accesshandler "github.com/opensoha/soha/internal/api/handlers/access"
+	apphostinghandler "github.com/opensoha/soha/internal/api/handlers/apphosting"
+	backuphandler "github.com/opensoha/soha/internal/api/handlers/backup"
+	portalinboxhandler "github.com/opensoha/soha/internal/api/handlers/portalinbox"
+	portalonboardinghandler "github.com/opensoha/soha/internal/api/handlers/portalonboarding"
 	providerportalhandler "github.com/opensoha/soha/internal/api/handlers/providerportal"
+	spacemaphandler "github.com/opensoha/soha/internal/api/handlers/spacemap"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
@@ -42,6 +47,56 @@ func TestRegisterSettingsRoutesDoesNotExposeGlobalPrometheusSettings(t *testing.
 		if slices.Contains(registered, removed) {
 			t.Fatalf("global Prometheus settings route remains registered: %s", removed)
 		}
+	}
+}
+
+func TestRegisterSettingsRoutesExposeControlPlaneBackup(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	registerSettingsRoutes(router.Group("/api/v1"), routeTestDependencies())
+	registered := routeMethodPaths(router.Routes())
+	for _, route := range []string{
+		"GET /api/v1/settings/backups/config",
+		"PUT /api/v1/settings/backups/config",
+		"POST /api/v1/settings/backups/config/test",
+		"GET /api/v1/settings/backups",
+		"POST /api/v1/settings/backups",
+		"GET /api/v1/settings/backups/:backupId",
+		"POST /api/v1/settings/backups/:backupId/restore",
+		"DELETE /api/v1/settings/backups/:backupId",
+	} {
+		if !slices.Contains(registered, route) {
+			t.Errorf("missing backup route %s", route)
+		}
+	}
+}
+
+func TestApplicationWorkbenchRefreshIsRateLimitedIndependentlyOfRegularRefresh(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	registerPublicRoutes(router.Group("/api/v1"), cfgpkg.Config{}, routeTestDependencies())
+
+	const workbench = "/api/v1/auth/refresh/application-workbench"
+	for i := 0; i < 120; i++ {
+		request := httptest.NewRequest(http.MethodPost, "https://console.example"+workbench, strings.NewReader(`{"applicationId":"app-1"}`))
+		request.Header.Set("Origin", "https://console.example")
+		request.Header.Set("Content-Type", "application/json")
+		result := httptest.NewRecorder()
+		router.ServeHTTP(result, request)
+		if result.Code != http.StatusUnauthorized {
+			t.Fatalf("workbench refresh without cookie after %d attempts returned %d", i+1, result.Code)
+		}
+	}
+	result := httptest.NewRecorder()
+	router.ServeHTTP(result, httptest.NewRequest(http.MethodPost, workbench, nil))
+	if result.Code != http.StatusTooManyRequests || result.Header().Get("Cache-Control") != "no-store" ||
+		result.Header().Get("Retry-After") == "" {
+		t.Fatalf("rate limited refresh returned %d with headers %v", result.Code, result.Header())
+	}
+	result = httptest.NewRecorder()
+	router.ServeHTTP(result, httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil))
+	if result.Code != http.StatusUnauthorized {
+		t.Fatalf("regular refresh without credentials returned %d", result.Code)
 	}
 }
 
@@ -546,6 +601,10 @@ func TestRegisterProviderPortalRoutesExposeIdentityProviderWorkbenchAndOIDCProto
 		registered[route.Method+" "+route.Path] = struct{}{}
 	}
 	for _, route := range []string{
+		"GET /api/v1/portal/inbox",
+		"POST /api/v1/portal/inbox/:itemId/decide",
+		"GET /api/v1/portal/onboarding",
+		"PUT /api/v1/portal/onboarding/state",
 		"GET /api/v1/identity/providers",
 		"POST /api/v1/identity/providers",
 		"PATCH /api/v1/identity/providers/:providerID",
@@ -805,6 +864,7 @@ func TestNonPlatformMutationSecuritySurfaceClassifiesScopedRoutes(t *testing.T) 
 		permission   string
 		scoped       bool
 	}{
+		{name: "access network update", method: "PUT", path: "/api/v1/network-access/access-networks/:accessNetworkId", resourceKind: "NetworkAccessNetwork", action: "update", permission: appaccess.PermNetworkAccessSitesUpdate, scoped: true},
 		{name: "proxy typed command permission is kind dependent", method: "POST", path: "/api/v1/network-access/proxy-instances/:instanceID/commands", resourceKind: "NetworkProxyCommand", action: "execute", permission: "network_access.proxy_instances.<command>", scoped: true},
 		{name: "proxy source deletion updates existing instance", method: "DELETE", path: "/api/v1/network-access/proxy-instances/:instanceID/sources/:sourceID", resourceKind: "NetworkProxyInstance", action: "update", permission: appaccess.PermNetworkAccessProxyInstancesUpdate, scoped: true},
 		{name: "proxy deployment control updates existing instance", method: "POST", path: "/api/v1/network-access/proxy-instances/:instanceID/deployment/control", resourceKind: "NetworkProxyInstance", action: "update", permission: appaccess.PermNetworkAccessProxyInstancesUpdate, scoped: true},
@@ -828,6 +888,13 @@ func TestNonPlatformMutationSecuritySurfaceClassifiesScopedRoutes(t *testing.T) 
 		{name: "legacy scope grant update", method: "PUT", path: "/api/v1/access/scope-grants/:scopeGrantID", resourceKind: "ScopeGrant", action: "update", permission: "access.scope-grants.update"},
 		{name: "access user scope grant update", method: "PUT", path: "/api/v1/access/users/:userID/scope-grants/:scopeGrantID", resourceKind: "ScopeGrant", action: "update", permission: "access.scope-grants.update"},
 		{name: "access team scope grant delete", method: "DELETE", path: "/api/v1/access/teams/:teamID/scope-grants/:scopeGrantID", resourceKind: "ScopeGrant", action: "delete", permission: "access.scope-grants.delete"},
+		{name: "portal inbox decision", method: "POST", path: "/api/v1/portal/inbox/:itemId/decide", resourceKind: "PortalInboxItem", action: "decide", permission: appaccess.PermIdentityPortalView, scoped: true},
+		{name: "portal onboarding state", method: "PUT", path: "/api/v1/portal/onboarding/state", resourceKind: "PortalOnboardingState", action: "update", permission: appaccess.PermIdentityPortalView},
+		{name: "backup config update", method: "PUT", path: "/api/v1/settings/backups/config", resourceKind: "ControlPlaneBackupConfig", action: "update", permission: appaccess.PermSettingsBackupManage},
+		{name: "backup config test", method: "POST", path: "/api/v1/settings/backups/config/test", resourceKind: "ControlPlaneBackupConfig", action: "test", permission: appaccess.PermSettingsBackupManage},
+		{name: "backup create", method: "POST", path: "/api/v1/settings/backups", resourceKind: "ControlPlaneBackup", action: "create", permission: appaccess.PermSettingsBackupManage},
+		{name: "backup restore", method: "POST", path: "/api/v1/settings/backups/:backupId/restore", resourceKind: "ControlPlaneBackup", action: "restore", permission: appaccess.PermSettingsBackupManage},
+		{name: "backup delete", method: "DELETE", path: "/api/v1/settings/backups/:backupId", resourceKind: "ControlPlaneBackup", action: "delete", permission: appaccess.PermSettingsBackupManage},
 		{name: "identity policy update", method: "PATCH", path: "/api/v1/identity/policies/:applicationID", resourceKind: "IdentityPolicy", action: "update", permission: "identity.policies.update"},
 		{name: "identity outpost update", method: "PATCH", path: "/api/v1/identity/outposts/:outpostID", resourceKind: "IdentityOutpost", action: "update", permission: "identity.outposts.update"},
 		{name: "identity outpost runtime binding", method: "PUT", path: "/api/v1/identity/outposts/:outpostID/runtime", resourceKind: "IdentityOutpost", action: "update", permission: "identity.outposts.update"},
@@ -1082,6 +1149,7 @@ func routeTestDependencies() Dependencies {
 		AIGateway:                  &apiHandlers.AIGatewayHandler{},
 		Plugins:                    &apiHandlers.PluginHandler{},
 		Software:                   &apiHandlers.SoftwareHandler{},
+		AppHosting:                 &apphostinghandler.Handler{},
 		Virtualization:             &apiHandlers.VirtualizationHandler{},
 		Docker:                     &apiHandlers.DockerHandler{},
 		NetworkAccess:              &apiHandlers.NetworkAccessHandler{},
@@ -1091,6 +1159,10 @@ func routeTestDependencies() Dependencies {
 		Settings:                   &apiHandlers.SettingsHandler{},
 		SystemIntegrations:         &apiHandlers.SystemIntegrationHandler{},
 		Auth:                       &apiHandlers.AuthHandler{},
+		PortalInbox:                &portalinboxhandler.Handler{},
+		PortalOnboarding:           &portalonboardinghandler.Handler{},
+		SpaceMap:                   &spacemaphandler.Handler{},
+		ControlPlaneBackup:         &backuphandler.Handler{},
 		ProviderPortal:             &providerportalhandler.Handler{},
 	}
 }

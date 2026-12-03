@@ -18,10 +18,82 @@ export const providerPortalRoutes = defineRoutes([
       scopeMode: 'passive',
       workspace: 'system',
     },
-    shell: 'portal',
+    shell: 'app',
     load: async () => {
       const module = await import('./catalog/page')
       return { default: module.SohaProviderPortalPage }
+    },
+  },
+  {
+    meta: {
+      id: 'provider-portal-colleague-works',
+      path: '/portal/colleague-works',
+      title: '同事作品',
+      description: '同事分享的工作区托管应用目录',
+      icon: 'IconGridView',
+      group: 'identity',
+      workbenchId: 'home',
+      requiresAuth: true,
+      tabbar: false,
+      navVisible: false,
+      parentId: 'provider-portal',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./colleague-works/list-page')
+      return { default: module.PortalColleagueWorksPage }
+    },
+  },
+  {
+    meta: {
+      id: 'provider-portal-colleague-author',
+      path: '/portal/colleague-works/authors/:authorId',
+      title: '作者作品',
+      description: '同事公开的托管应用主页',
+      icon: 'IconUser',
+      group: 'identity',
+      workbenchId: 'home',
+      requiresAuth: true,
+      tabbar: false,
+      navVisible: false,
+      parentId: 'provider-portal',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./colleague-works/author-page')
+      return { default: module.PortalColleagueAuthorPage }
+    },
+  },
+  {
+    meta: {
+      id: 'provider-portal-my-apps',
+      path: '/portal/my-apps',
+      title: '我的作品',
+      description: '我拥有或参与协作维护的托管应用',
+      icon: 'IconApps',
+      group: 'identity',
+      workbenchId: 'home',
+      requiresAuth: true,
+      tabbar: false,
+      navVisible: false,
+      parentId: 'provider-portal',
+      menuId: 'home-workbench',
+      permissionKeysAny: ['apphosting.apps.view', 'apphosting.apps.publish'],
+      scopeMode: 'passive',
+      workspace: 'system',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./my-apps/page')
+      return { default: module.PortalMyHostedAppsPage }
     },
   },
   {
@@ -42,7 +114,7 @@ export const providerPortalRoutes = defineRoutes([
       scopeMode: 'passive',
       workspace: 'system',
     },
-    shell: 'portal',
+    shell: 'app',
     load: async () => {
       const module = await import('./application-detail/page')
       return { default: module.PortalApplicationDetailPage }
@@ -66,10 +138,34 @@ export const providerPortalRoutes = defineRoutes([
       scopeMode: 'passive',
       workspace: 'system',
     },
-    shell: 'portal',
+    shell: 'app',
     load: async () => {
       const module = await import('./security/page')
       return { default: module.PortalSecurityPage }
+    },
+  },
+  {
+    meta: {
+      id: 'provider-portal-inbox',
+      path: '/portal/inbox',
+      title: '待办收件箱',
+      description: '全站统一待办与审批收件箱',
+      icon: 'IconInbox',
+      group: 'identity',
+      workbenchId: 'home',
+      requiresAuth: true,
+      tabbar: false,
+      navVisible: false,
+      parentId: 'provider-portal',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./inbox/page')
+      return { default: module.PortalInboxPage }
     },
   },
 ] as const)

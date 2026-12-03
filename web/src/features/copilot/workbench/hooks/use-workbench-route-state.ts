@@ -7,6 +7,7 @@ export function useWorkbenchRouteState() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedSessionId = searchParams.get('session') || undefined
+  const inquiryId = searchParams.get('inquiry') || undefined
   const searchMode = normalizeAIWorkbenchMode(searchParams.get('mode')) || 'general'
   const pathMode = useMemo<WorkbenchMode>(() => {
     if (location.pathname === '/ai-workbench/root-cause') return 'root_cause'
@@ -48,6 +49,7 @@ export function useWorkbenchRouteState() {
     messageSearchQuery: searchParams.get('q') || '',
     draftScope,
     isExplicitRouteMode,
+    inquiryId,
     location,
     pathMode,
     requestedSessionId,

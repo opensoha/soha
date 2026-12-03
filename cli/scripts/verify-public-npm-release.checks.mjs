@@ -103,7 +103,7 @@ test('workflow packs and publishes the exact tar and verifies it before npx; onl
   const workflow = await readFile(new URL('../../.github/workflows/cli-release.yml', import.meta.url), 'utf8');
   const npm = workflow.slice(workflow.indexOf('  npm-publish:'), workflow.indexOf('  image:'));
   const image = workflow.slice(workflow.indexOf('  image:'));
-  assert.ok(npm.includes('npm pack --workspace @opensoha/cli --pack-destination "$RUNNER_TEMP/cli-package" --json'));
+  assert.ok(npm.includes('npm pack ./cli/npm/cli --pack-destination "$RUNNER_TEMP/cli-package" --json'));
   assert.ok(npm.includes('npm publish "$package_file" --access public --provenance'));
   assert.ok(npm.indexOf('verify-public-npm-release.mjs verify') < npm.indexOf('npx -y'));
   assert.ok(npm.includes('.error.code == "E404"'));
@@ -118,7 +118,7 @@ test('actual npm pack descriptor and tar pass candidate identity verification', 
   const directory = await mkdtemp(path.join(tmpdir(), 'cli-npm-actual-pack-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const root = fileURLToPath(new URL('../../', import.meta.url));
-  const packed = spawnSync('npm', ['pack', '--workspace', '@opensoha/cli', '--pack-destination', directory, '--json'], {
+  const packed = spawnSync('npm', ['pack', './cli/npm/cli', '--pack-destination', directory, '--json'], {
     cwd: root, encoding: 'utf8', env: { ...process.env, npm_config_update_notifier: 'false' },
   });
   assert.equal(packed.status, 0, packed.stderr);

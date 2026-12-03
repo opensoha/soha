@@ -40,8 +40,8 @@ type repositoryUpdateCheck struct {
 }
 
 type repositoryRefSource interface {
-	ListReleases(context.Context, string, int) (domainplugin.PluginRepositoryRefList, error)
-	ListBranches(context.Context, string, int) (domainplugin.PluginRepositoryRefList, error)
+	ListReleases(context.Context, string, string, int) (domainplugin.PluginRepositoryRefList, error)
+	ListBranches(context.Context, string, string, int) (domainplugin.PluginRepositoryRefList, error)
 }
 
 func (s *Service) ListRepositoryRefs(ctx context.Context, actor domainidentity.Principal, input domainplugin.PluginRepositoryRefsRequest) (domainplugin.PluginRepositoryRefList, error) {
@@ -61,11 +61,12 @@ func (s *Service) ListRepositoryRefs(ctx context.Context, actor domainidentity.P
 	}
 	var result domainplugin.PluginRepositoryRefList
 	var err error
+	sourceType := string(input.SourceType)
 	switch input.Kind {
 	case "release":
-		result, err = source.ListReleases(ctx, input.RepositoryURL, page)
+		result, err = source.ListReleases(ctx, sourceType, input.RepositoryURL, page)
 	case "branch":
-		result, err = source.ListBranches(ctx, input.RepositoryURL, page)
+		result, err = source.ListBranches(ctx, sourceType, input.RepositoryURL, page)
 	default:
 		return result, apperrors.ErrInvalidArgument
 	}
@@ -173,29 +174,34 @@ func (s *Service) repositoryUpdateCatalog(ctx context.Context, catalogs map[stri
 func (s *Service) checkRepositoryUpdate(ctx context.Context, source repositoryRefSource, item domainplugin.InstalledPlugin, current *semver.Version, catalog marketplaceUpdateCatalog) repositoryUpdateCheck {
 	binding := item.SourceInfo
 	repo := binding.CanonicalSource
+	sourceType := repositorySourceType(binding.Kind)
 	if catalog != nil {
 		repo = binding.RepositoryURL
 		entries, err := catalog()
 		if err != nil {
 			return repositoryUpdateCheck{status: repositoryUpdateUnavailable}
 		}
-		if !slices.ContainsFunc(entries, func(entry domainplugin.MarketplacePlugin) bool {
+		index := slices.IndexFunc(entries, func(entry domainplugin.MarketplacePlugin) bool {
 			return matchesMarketplaceRepositoryRegistration(entry, binding.SourceID, binding.CanonicalSource, item.ID, repo)
-		}) {
+		})
+		if index < 0 {
 			return repositoryUpdateCheck{}
 		}
+		if registrationType := string(entries[index].SourceType); registrationType != "" {
+			sourceType = registrationType
+		}
 	}
-	releases, err := source.ListReleases(ctx, repo, 1)
+	releases, err := source.ListReleases(ctx, sourceType, repo, 1)
 	if err != nil {
 		if repositoryDiscoveryUnavailable(ctx, err) {
 			return repositoryUpdateCheck{status: repositoryUpdateUnavailable}
 		}
 		return repositoryUpdateCheck{}
 	}
-	return s.checkRepositoryReleases(ctx, item, repo, current, releases.Refs)
+	return s.checkRepositoryReleases(ctx, item, sourceType, repo, current, releases.Refs)
 }
 
-func (s *Service) checkRepositoryReleases(ctx context.Context, item domainplugin.InstalledPlugin, repo string, current *semver.Version, releases []domainplugin.PluginRepositoryRef) repositoryUpdateCheck {
+func (s *Service) checkRepositoryReleases(ctx context.Context, item domainplugin.InstalledPlugin, sourceType, repo string, current *semver.Version, releases []domainplugin.PluginRepositoryRef) repositoryUpdateCheck {
 	type releaseCandidate struct {
 		ref     domainplugin.PluginRepositoryRef
 		version *semver.Version
@@ -214,7 +220,7 @@ func (s *Service) checkRepositoryReleases(ctx context.Context, item domainplugin
 	}
 	for _, candidate := range candidates[:min(len(candidates), maxRepositoryReleaseChecks)] {
 		ref := "refs/tags/" + candidate.ref.Name
-		manifest, err := s.readRepositoryUpdateManifest(ctx, repo, ref, item.ID)
+		manifest, err := s.readRepositoryUpdateManifest(ctx, sourceType, repo, ref, item.ID)
 		if ctx.Err() != nil || errors.Is(err, domainplugin.ErrRepositoryRateLimited) {
 			break
 		}
@@ -238,19 +244,38 @@ func (s *Service) checkRepositoryReleases(ctx context.Context, item domainplugin
 
 func repositoryDiscoveryUnavailable(ctx context.Context, err error) bool {
 	return ctx.Err() != nil || (err != nil && !errors.Is(err, apperrors.ErrNotFound) &&
-		!errors.Is(err, apperrors.ErrInvalidArgument) && !errors.Is(err, apperrors.ErrConflict))
+		!errors.Is(err, apperrors.ErrInvalidArgument) && !errors.Is(err, apperrors.ErrConflict) &&
+		!errors.Is(err, apperrors.ErrUnsupportedOperation))
 }
 
-func (s *Service) readRepositoryUpdateManifest(ctx context.Context, repo, ref, pluginID string) (domainplugin.PluginManifest, error) {
-	canonical, resolvedRef, commit, err := s.repositories.source.Resolve(ctx, repo, ref)
+func (s *Service) readRepositoryUpdateManifest(ctx context.Context, sourceType, repo, ref, pluginID string) (domainplugin.PluginManifest, error) {
+	kind, canonical, resolvedRef, commit, err := s.repositories.source.Resolve(ctx, sourceType, repo, ref)
 	if err != nil {
 		return domainplugin.PluginManifest{}, err
 	}
 	if canonical != repo || resolvedRef != ref {
 		return domainplugin.PluginManifest{}, repositorySourceConflict()
 	}
-	resolved, err := s.repositories.fetch(ctx, repositoryPreviewClaims{Repository: canonical, Ref: resolvedRef, Commit: commit, ID: pluginID})
+	resolved, err := s.repositories.fetch(ctx, repositoryPreviewClaims{
+		SourceKind: kind, Repository: canonical, Ref: resolvedRef, Commit: commit, ID: pluginID,
+	})
 	return resolved.Manifest, err
+}
+
+// repositorySourceType maps a pinned source kind to the API source type used
+// to describe it on a new request. Marketplace-installed plugins recover the
+// concrete type from their catalog registration.
+func repositorySourceType(kind domainplugin.PluginSourceInfoKind) string {
+	switch kind {
+	case domainplugin.SourceKindGiteaRepo:
+		return "gitea"
+	case domainplugin.SourceKindGitLabRepo:
+		return "gitlab"
+	case domainplugin.SourceKindHTTPSDescriptor:
+		return "https-descriptor"
+	default:
+		return "github"
+	}
 }
 
 func repositorySemver(value string) (*semver.Version, error) {

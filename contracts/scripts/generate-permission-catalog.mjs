@@ -41,7 +41,7 @@ if (checkOnly) {
   const currentCatalog = await readFile(catalogURL, "utf8");
   const currentGo = await readFile(goURL, "utf8").catch(() => "");
   if (currentCatalog !== catalogText || currentGo !== goText) {
-    throw new Error("permission catalog artifacts are out of date; run npm run generate:permissions");
+    throw new Error("permission catalog artifacts are out of date; run pnpm run generate:permissions");
   }
 } else {
   await writeFile(catalogURL, catalogText);

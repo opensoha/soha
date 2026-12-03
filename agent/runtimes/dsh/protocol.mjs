@@ -91,6 +91,8 @@ export function compileTool(tool) {
   rejectReferences(tool.inputSchema);
   const ajv = new Ajv({ strict: true });
   formats(ajv);
+  // The frozen Core tool schema can include this Go generator annotation.
+  ajv.addKeyword({ keyword: 'x-go-type-skip-optional-pointer', schemaType: 'boolean' });
   let check;
   try {
     check = ajv.compile(tool.inputSchema);

@@ -5,6 +5,9 @@ import type {
   DeliveryDeploymentRef,
   DeliveryGatewayReadinessParams,
   DeliveryListParams,
+  ReleaseBoardListParams,
+  ReleaseBundleListParams,
+  ExecutionTaskListParams,
   DeliveryBatchListParams,
   DeliveryRuntimeKind,
   DeliveryTargetCandidateParams,
@@ -55,6 +58,69 @@ export function normalizeDeliveryListParams(params: DeliveryListParams = {}): De
     ...(params.applicationEnvironmentId?.trim()
       ? { applicationEnvironmentId: params.applicationEnvironmentId.trim() }
       : {}),
+  }
+}
+
+function positiveInteger(value: number | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : undefined
+}
+
+function nonNegativeInteger(value: number | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : undefined
+}
+
+export function normalizeReleaseBoardListParams(
+  params: ReleaseBoardListParams = {},
+): ReleaseBoardListParams {
+  const applicationId = params.applicationId?.trim()
+  const environmentId = params.environmentId?.trim()
+  const limit = positiveInteger(params.limit)
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(environmentId ? { environmentId } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+  }
+}
+
+export function normalizeReleaseBundleListParams(
+  params: ReleaseBundleListParams = {},
+): ReleaseBundleListParams {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const status = params.status?.trim()
+  const offset = nonNegativeInteger(params.offset)
+  const limit = positiveInteger(params.limit)
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+    ...(status ? { status } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+  }
+}
+
+export function normalizeExecutionTaskListParams(
+  params: ExecutionTaskListParams = {},
+): ExecutionTaskListParams {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const releaseBundleId = params.releaseBundleId?.trim()
+  const status = params.status?.trim()
+  const providerKind = params.providerKind?.trim()
+  const offset = nonNegativeInteger(params.offset)
+  const limit = positiveInteger(params.limit)
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(releaseBundleId ? { releaseBundleId } : {}),
+    ...(status ? { status } : {}),
+    ...(providerKind ? { providerKind } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+    ...(limit !== undefined ? { limit } : {}),
   }
 }
 
@@ -185,17 +251,96 @@ export const deliveryKeys = {
     list: () => [...APPLICATIONS, 'list'] as const,
     details: [...APPLICATIONS, 'detail'] as const,
     detail: (id: string) => [...APPLICATIONS, 'detail', normalizeDeliveryId(id)] as const,
+    record: (id: string) => [...APPLICATIONS, 'detail', normalizeDeliveryId(id), 'record'] as const,
+    environmentNavigation: (id: string) =>
+      [...APPLICATIONS, 'detail', normalizeDeliveryId(id), 'environments'] as const,
+    environmentRuntimeSummary: (id: string, bindingId: string) =>
+      [
+        ...APPLICATIONS,
+        'detail',
+        normalizeDeliveryId(id),
+        'runtime-summary',
+        normalizeDeliveryId(bindingId),
+      ] as const,
     runtime: (id: string) =>
       [...APPLICATIONS, 'detail', normalizeDeliveryId(id), 'runtime'] as const,
+    serviceDirectory: (id: string) =>
+      [...APPLICATIONS, 'detail', normalizeDeliveryId(id), 'service-directory'] as const,
+    service: (id: string, serviceId: string) =>
+      [
+        ...APPLICATIONS,
+        'detail',
+        normalizeDeliveryId(id),
+        'services',
+        normalizeDeliveryId(serviceId),
+      ] as const,
     services: (id: string) =>
       [...APPLICATIONS, 'detail', normalizeDeliveryId(id), 'services'] as const,
   },
+  focusedServiceReference: (
+    environmentId: string,
+    serviceId: string,
+    referenceId?: string,
+    revision?: number,
+  ) =>
+    [
+      ...ROOT,
+      'focused-service-reference',
+      environmentId,
+      serviceId,
+      referenceId,
+      revision,
+    ] as const,
+  referenceOwnedPods: (
+    environmentId: string,
+    referenceId: string,
+    revision: number,
+    targetKey?: string,
+  ) => [...ROOT, 'reference-owned-pods', environmentId, referenceId, revision, targetKey] as const,
   environmentCatalog: {
     all: ENVIRONMENT_CATALOG,
     list: () => [...ENVIRONMENT_CATALOG, 'list'] as const,
   },
   environments: {
     all: ENVIRONMENTS,
+    referenceBindings: (applicationId: string) =>
+      [...ENVIRONMENTS, 'reference-bindings', applicationId] as const,
+    serviceReference: (bindingId: string, serviceId: string) =>
+      [...ENVIRONMENTS, 'service-reference', bindingId, serviceId] as const,
+    serviceReferenceIdentities: (bindingId: string, serviceId: string) =>
+      [...ENVIRONMENTS, 'service-reference', bindingId, serviceId, 'identities'] as const,
+    serviceReferenceCandidate: (
+      bindingId: string,
+      serviceId: string,
+      candidateId?: string,
+      revision?: number,
+    ) =>
+      [
+        ...ENVIRONMENTS,
+        'service-reference',
+        bindingId,
+        serviceId,
+        'candidate',
+        candidateId,
+        revision,
+      ] as const,
+    serviceReferenceActive: (
+      bindingId: string,
+      serviceId: string,
+      activeId?: string,
+      revision?: number,
+    ) =>
+      [
+        ...ENVIRONMENTS,
+        'service-reference',
+        bindingId,
+        serviceId,
+        'active',
+        activeId,
+        revision,
+      ] as const,
+    serviceReferencePreview: (bindingId: string, serviceId: string, request?: unknown) =>
+      [...ENVIRONMENTS, 'service-reference', bindingId, serviceId, 'preview', request] as const,
     lists: [...ENVIRONMENTS, 'list'] as const,
     list: () => [...ENVIRONMENTS, 'list'] as const,
     details: [...ENVIRONMENTS, 'detail'] as const,
@@ -269,11 +414,21 @@ export const deliveryKeys = {
   },
   releaseBoard: {
     all: RELEASE_BOARD,
-    list: () => [...RELEASE_BOARD, 'list'] as const,
+    list: (params: ReleaseBoardListParams = {}) => {
+      const normalized = normalizeReleaseBoardListParams(params)
+      return Object.keys(normalized).length
+        ? ([...RELEASE_BOARD, 'list', normalized] as const)
+        : ([...RELEASE_BOARD, 'list'] as const)
+    },
   },
   releaseBundles: {
     all: RELEASE_BUNDLES,
-    list: () => [...RELEASE_BUNDLES, 'list'] as const,
+    list: (params: ReleaseBundleListParams = {}) => {
+      const normalized = normalizeReleaseBundleListParams(params)
+      return Object.keys(normalized).length
+        ? ([...RELEASE_BUNDLES, 'list', normalized] as const)
+        : ([...RELEASE_BUNDLES, 'list'] as const)
+    },
     detail: (id: string) => [...RELEASE_BUNDLES, 'detail', normalizeDeliveryId(id)] as const,
     artifacts: (id: string) =>
       [...RELEASE_BUNDLES, 'detail', normalizeDeliveryId(id), 'artifacts'] as const,
@@ -282,7 +437,12 @@ export const deliveryKeys = {
     all: EXECUTION_TASKS,
     rollout: (id: string) =>
       [...EXECUTION_TASKS, 'detail', normalizeDeliveryId(id), 'rollout'] as const,
-    list: () => [...EXECUTION_TASKS, 'list'] as const,
+    list: (params: ExecutionTaskListParams = {}) => {
+      const normalized = normalizeExecutionTaskListParams(params)
+      return Object.keys(normalized).length
+        ? ([...EXECUTION_TASKS, 'list', normalized] as const)
+        : ([...EXECUTION_TASKS, 'list'] as const)
+    },
     detail: (id: string) => [...EXECUTION_TASKS, 'detail', normalizeDeliveryId(id)] as const,
     logs: (id: string) => [...EXECUTION_TASKS, 'detail', normalizeDeliveryId(id), 'logs'] as const,
     artifacts: (id: string) =>
@@ -295,10 +455,20 @@ export const deliveryKeys = {
   },
   workloads: {
     all: WORKLOADS,
+    servicePods: (applicationId: string, bindingId: string, serviceId: string) =>
+      [
+        ...WORKLOADS,
+        'service-pods',
+        normalizeDeliveryId(applicationId),
+        normalizeDeliveryId(bindingId),
+        normalizeDeliveryId(serviceId),
+      ] as const,
     runtime: (ref: DeliveryWorkloadRef) =>
       [...WORKLOADS, 'runtime', normalizeWorkloadRef(ref)] as const,
     metrics: (ref: DeliveryWorkloadMetricsRef) =>
       [...WORKLOADS, 'metrics', normalizeWorkloadMetricsRef(ref)] as const,
+    podMetricPreview: (baseKey: readonly unknown[], observationScope: string) =>
+      [...baseKey, observationScope] as const,
   },
   deployments: {
     all: DEPLOYMENTS,
@@ -313,6 +483,9 @@ export const deliveryKeys = {
   plans: {
     all: PLANS,
     detail: (id: string) => [...PLANS, 'detail', normalizeDeliveryId(id)] as const,
+    referenceImpacts: [...PLANS, 'reference-impact'] as const,
+    referenceImpact: (id: string, cursor: string) =>
+      [...PLANS, 'reference-impact', normalizeDeliveryId(id), cursor] as const,
   },
   dependencies: {
     all: DEPENDENCIES,

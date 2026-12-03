@@ -6,7 +6,39 @@ describe('deliveryKeys', () => {
     expect(deliveryKeys.applications.list()).toEqual(['delivery', 'applications', 'list'])
     expect(deliveryKeys.environments.list()).toEqual(['delivery', 'environments', 'list'])
     expect(deliveryKeys.releaseBoard.list()).toEqual(['delivery', 'release-board', 'list'])
+    expect(deliveryKeys.releaseBundles.list()).toEqual(['delivery', 'release-bundles', 'list'])
     expect(deliveryKeys.executionTasks.list()).toEqual(['delivery', 'execution-tasks', 'list'])
+  })
+
+  it('adds normalized bounded filters only when list options are provided', () => {
+    expect(
+      deliveryKeys.releaseBoard.list({ applicationId: ' app-1 ', environmentId: ' ', limit: 0 }),
+    ).toEqual(['delivery', 'release-board', 'list', { applicationId: 'app-1' }])
+    expect(
+      deliveryKeys.releaseBundles.list({
+        applicationEnvironmentId: ' binding-1 ',
+        offset: -1,
+        status: ' completed ',
+        limit: 50,
+      }),
+    ).toEqual([
+      'delivery',
+      'release-bundles',
+      'list',
+      { applicationEnvironmentId: 'binding-1', status: 'completed', limit: 50 },
+    ])
+    expect(
+      deliveryKeys.executionTasks.list({
+        releaseBundleId: ' bundle-1 ',
+        providerKind: ' ci_agent_runner ',
+        limit: 100,
+      }),
+    ).toEqual([
+      'delivery',
+      'execution-tasks',
+      'list',
+      { releaseBundleId: 'bundle-1', providerKind: 'ci_agent_runner', limit: 100 },
+    ])
   })
 
   it('normalizes identifiers and application list filters', () => {

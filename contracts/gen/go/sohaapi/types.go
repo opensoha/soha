@@ -14,12 +14,13 @@ import (
 )
 
 const (
-	AgentBearerAuthScopes            agentBearerAuthContextKey            = "agentBearerAuth.Scopes"
-	BearerAuthScopes                 bearerAuthContextKey                 = "bearerAuth.Scopes"
-	NetworkControlMTLSScopes         networkControlMTLSContextKey         = "networkControlMTLS.Scopes"
-	OutpostRuntimeExecutorAuthScopes outpostRuntimeExecutorAuthContextKey = "outpostRuntimeExecutorAuth.Scopes"
-	RuntimeBearerAuthScopes          runtimeBearerAuthContextKey          = "runtimeBearerAuth.Scopes"
-	SohaXAPIKeyScopes                sohaXAPIKeyContextKey                = "sohaXAPIKey.Scopes"
+	AgentBearerAuthScopes             agentBearerAuthContextKey             = "agentBearerAuth.Scopes"
+	AppHostingGatewayBearerAuthScopes appHostingGatewayBearerAuthContextKey = "appHostingGatewayBearerAuth.Scopes"
+	BearerAuthScopes                  bearerAuthContextKey                  = "bearerAuth.Scopes"
+	NetworkControlMTLSScopes          networkControlMTLSContextKey          = "networkControlMTLS.Scopes"
+	OutpostRuntimeExecutorAuthScopes  outpostRuntimeExecutorAuthContextKey  = "outpostRuntimeExecutorAuth.Scopes"
+	RuntimeBearerAuthScopes           runtimeBearerAuthContextKey           = "runtimeBearerAuth.Scopes"
+	SohaXAPIKeyScopes                 sohaXAPIKeyContextKey                 = "sohaXAPIKey.Scopes"
 )
 
 // Defines values for AIEnvironmentTemplateBackend.
@@ -775,6 +776,45 @@ func (e AnnouncementReceiptState) Valid() bool {
 	}
 }
 
+// Defines values for AppHostingOrganizationVisibilityPolicy.
+const (
+	AppHostingOrganizationVisibilityPolicyAllowDirect     AppHostingOrganizationVisibilityPolicy = "allow_direct"
+	AppHostingOrganizationVisibilityPolicyDisabled        AppHostingOrganizationVisibilityPolicy = "disabled"
+	AppHostingOrganizationVisibilityPolicyRequireApproval AppHostingOrganizationVisibilityPolicy = "require_approval"
+)
+
+// Valid indicates whether the value is a known member of the AppHostingOrganizationVisibilityPolicy enum.
+func (e AppHostingOrganizationVisibilityPolicy) Valid() bool {
+	switch e {
+	case AppHostingOrganizationVisibilityPolicyAllowDirect:
+		return true
+	case AppHostingOrganizationVisibilityPolicyDisabled:
+		return true
+	case AppHostingOrganizationVisibilityPolicyRequireApproval:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppHostingQuotaOverrideScope.
+const (
+	AppHostingQuotaOverrideScopeRole AppHostingQuotaOverrideScope = "role"
+	AppHostingQuotaOverrideScopeTeam AppHostingQuotaOverrideScope = "team"
+)
+
+// Valid indicates whether the value is a known member of the AppHostingQuotaOverrideScope enum.
+func (e AppHostingQuotaOverrideScope) Valid() bool {
+	switch e {
+	case AppHostingQuotaOverrideScopeRole:
+		return true
+	case AppHostingQuotaOverrideScopeTeam:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationDeliveryActionKind.
 const (
 	ApplicationDeliveryActionKindBuild       ApplicationDeliveryActionKind = "build"
@@ -799,6 +839,42 @@ func (e ApplicationDeliveryActionKind) Valid() bool {
 	case ApplicationDeliveryActionKindVerify:
 		return true
 	case ApplicationDeliveryActionKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApplicationEnvironmentRuntimeSummaryObservationStatus.
+const (
+	ApplicationEnvironmentRuntimeSummaryObservationStatusAvailable        ApplicationEnvironmentRuntimeSummaryObservationStatus = "available"
+	ApplicationEnvironmentRuntimeSummaryObservationStatusClusterUnready   ApplicationEnvironmentRuntimeSummaryObservationStatus = "cluster_unready"
+	ApplicationEnvironmentRuntimeSummaryObservationStatusForbidden        ApplicationEnvironmentRuntimeSummaryObservationStatus = "forbidden"
+	ApplicationEnvironmentRuntimeSummaryObservationStatusIdentityMismatch ApplicationEnvironmentRuntimeSummaryObservationStatus = "identity_mismatch"
+	ApplicationEnvironmentRuntimeSummaryObservationStatusPartial          ApplicationEnvironmentRuntimeSummaryObservationStatus = "partial"
+	ApplicationEnvironmentRuntimeSummaryObservationStatusTimeout          ApplicationEnvironmentRuntimeSummaryObservationStatus = "timeout"
+	ApplicationEnvironmentRuntimeSummaryObservationStatusUnavailable      ApplicationEnvironmentRuntimeSummaryObservationStatus = "unavailable"
+	ApplicationEnvironmentRuntimeSummaryObservationStatusUnconfigured     ApplicationEnvironmentRuntimeSummaryObservationStatus = "unconfigured"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationEnvironmentRuntimeSummaryObservationStatus enum.
+func (e ApplicationEnvironmentRuntimeSummaryObservationStatus) Valid() bool {
+	switch e {
+	case ApplicationEnvironmentRuntimeSummaryObservationStatusAvailable:
+		return true
+	case ApplicationEnvironmentRuntimeSummaryObservationStatusClusterUnready:
+		return true
+	case ApplicationEnvironmentRuntimeSummaryObservationStatusForbidden:
+		return true
+	case ApplicationEnvironmentRuntimeSummaryObservationStatusIdentityMismatch:
+		return true
+	case ApplicationEnvironmentRuntimeSummaryObservationStatusPartial:
+		return true
+	case ApplicationEnvironmentRuntimeSummaryObservationStatusTimeout:
+		return true
+	case ApplicationEnvironmentRuntimeSummaryObservationStatusUnavailable:
+		return true
+	case ApplicationEnvironmentRuntimeSummaryObservationStatusUnconfigured:
 		return true
 	default:
 		return false
@@ -877,6 +953,30 @@ func (e ApplicationServiceServiceKind) Valid() bool {
 	}
 }
 
+// Defines values for ApplicationServiceDirectoryItemServiceKind.
+const (
+	ApplicationServiceDirectoryItemServiceKindExternalService    ApplicationServiceDirectoryItemServiceKind = "external_service"
+	ApplicationServiceDirectoryItemServiceKindHelmRelease        ApplicationServiceDirectoryItemServiceKind = "helm_release"
+	ApplicationServiceDirectoryItemServiceKindJob                ApplicationServiceDirectoryItemServiceKind = "job"
+	ApplicationServiceDirectoryItemServiceKindKubernetesWorkload ApplicationServiceDirectoryItemServiceKind = "kubernetes_workload"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationServiceDirectoryItemServiceKind enum.
+func (e ApplicationServiceDirectoryItemServiceKind) Valid() bool {
+	switch e {
+	case ApplicationServiceDirectoryItemServiceKindExternalService:
+		return true
+	case ApplicationServiceDirectoryItemServiceKindHelmRelease:
+		return true
+	case ApplicationServiceDirectoryItemServiceKindJob:
+		return true
+	case ApplicationServiceDirectoryItemServiceKindKubernetesWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationServiceInputServiceKind.
 const (
 	ApplicationServiceInputServiceKindExternalService    ApplicationServiceInputServiceKind = "external_service"
@@ -895,6 +995,489 @@ func (e ApplicationServiceInputServiceKind) Valid() bool {
 	case ApplicationServiceInputServiceKindJob:
 		return true
 	case ApplicationServiceInputServiceKindKubernetesWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApplicationServicePodsStatus.
+const (
+	ApplicationServicePodsStatusAvailable    ApplicationServicePodsStatus = "available"
+	ApplicationServicePodsStatusPartial      ApplicationServicePodsStatus = "partial"
+	ApplicationServicePodsStatusRelationOnly ApplicationServicePodsStatus = "relation_only"
+	ApplicationServicePodsStatusUnavailable  ApplicationServicePodsStatus = "unavailable"
+	ApplicationServicePodsStatusUnconfigured ApplicationServicePodsStatus = "unconfigured"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationServicePodsStatus enum.
+func (e ApplicationServicePodsStatus) Valid() bool {
+	switch e {
+	case ApplicationServicePodsStatusAvailable:
+		return true
+	case ApplicationServicePodsStatusPartial:
+		return true
+	case ApplicationServicePodsStatusRelationOnly:
+		return true
+	case ApplicationServicePodsStatusUnavailable:
+		return true
+	case ApplicationServicePodsStatusUnconfigured:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshAssetKind.
+const (
+	AssistantMeshAssetKindExperienceCard AssistantMeshAssetKind = "experience_card"
+	AssistantMeshAssetKindMCP            AssistantMeshAssetKind = "mcp"
+	AssistantMeshAssetKindSkill          AssistantMeshAssetKind = "skill"
+	AssistantMeshAssetKindWorkPulse      AssistantMeshAssetKind = "work_pulse"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshAssetKind enum.
+func (e AssistantMeshAssetKind) Valid() bool {
+	switch e {
+	case AssistantMeshAssetKindExperienceCard:
+		return true
+	case AssistantMeshAssetKindMCP:
+		return true
+	case AssistantMeshAssetKindSkill:
+		return true
+	case AssistantMeshAssetKindWorkPulse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshAssetInputKind.
+const (
+	AssistantMeshAssetInputKindExperienceCard AssistantMeshAssetInputKind = "experience_card"
+	AssistantMeshAssetInputKindMCP            AssistantMeshAssetInputKind = "mcp"
+	AssistantMeshAssetInputKindSkill          AssistantMeshAssetInputKind = "skill"
+	AssistantMeshAssetInputKindWorkPulse      AssistantMeshAssetInputKind = "work_pulse"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshAssetInputKind enum.
+func (e AssistantMeshAssetInputKind) Valid() bool {
+	switch e {
+	case AssistantMeshAssetInputKindExperienceCard:
+		return true
+	case AssistantMeshAssetInputKindMCP:
+		return true
+	case AssistantMeshAssetInputKindSkill:
+		return true
+	case AssistantMeshAssetInputKindWorkPulse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshAssetInputParametersType.
+const (
+	AssistantMeshAssetInputParametersTypeBoolean AssistantMeshAssetInputParametersType = "boolean"
+	AssistantMeshAssetInputParametersTypeInteger AssistantMeshAssetInputParametersType = "integer"
+	AssistantMeshAssetInputParametersTypeNumber  AssistantMeshAssetInputParametersType = "number"
+	AssistantMeshAssetInputParametersTypeString  AssistantMeshAssetInputParametersType = "string"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshAssetInputParametersType enum.
+func (e AssistantMeshAssetInputParametersType) Valid() bool {
+	switch e {
+	case AssistantMeshAssetInputParametersTypeBoolean:
+		return true
+	case AssistantMeshAssetInputParametersTypeInteger:
+		return true
+	case AssistantMeshAssetInputParametersTypeNumber:
+		return true
+	case AssistantMeshAssetInputParametersTypeString:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshAssetPagePublishingDefaultsVisibility.
+const (
+	AssistantMeshAssetPagePublishingDefaultsVisibilityPrivate  AssistantMeshAssetPagePublishingDefaultsVisibility = "private"
+	AssistantMeshAssetPagePublishingDefaultsVisibilityProjects AssistantMeshAssetPagePublishingDefaultsVisibility = "projects"
+	AssistantMeshAssetPagePublishingDefaultsVisibilityTeams    AssistantMeshAssetPagePublishingDefaultsVisibility = "teams"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshAssetPagePublishingDefaultsVisibility enum.
+func (e AssistantMeshAssetPagePublishingDefaultsVisibility) Valid() bool {
+	switch e {
+	case AssistantMeshAssetPagePublishingDefaultsVisibilityPrivate:
+		return true
+	case AssistantMeshAssetPagePublishingDefaultsVisibilityProjects:
+		return true
+	case AssistantMeshAssetPagePublishingDefaultsVisibilityTeams:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshAudienceVisibility.
+const (
+	AssistantMeshAudienceVisibilityOrganization AssistantMeshAudienceVisibility = "organization"
+	AssistantMeshAudienceVisibilityPrivate      AssistantMeshAudienceVisibility = "private"
+	AssistantMeshAudienceVisibilityProjects     AssistantMeshAudienceVisibility = "projects"
+	AssistantMeshAudienceVisibilityTeams        AssistantMeshAudienceVisibility = "teams"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshAudienceVisibility enum.
+func (e AssistantMeshAudienceVisibility) Valid() bool {
+	switch e {
+	case AssistantMeshAudienceVisibilityOrganization:
+		return true
+	case AssistantMeshAudienceVisibilityPrivate:
+		return true
+	case AssistantMeshAudienceVisibilityProjects:
+		return true
+	case AssistantMeshAudienceVisibilityTeams:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshDelegationCapability.
+const (
+	AssistantMeshDelegationCapabilityDesktopOsVersionV1 AssistantMeshDelegationCapability = "desktop.os-version.v1"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshDelegationCapability enum.
+func (e AssistantMeshDelegationCapability) Valid() bool {
+	switch e {
+	case AssistantMeshDelegationCapabilityDesktopOsVersionV1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshDelegationField.
+const (
+	AssistantMeshDelegationFieldBuildVersion   AssistantMeshDelegationField = "buildVersion"
+	AssistantMeshDelegationFieldProductVersion AssistantMeshDelegationField = "productVersion"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshDelegationField enum.
+func (e AssistantMeshDelegationField) Valid() bool {
+	switch e {
+	case AssistantMeshDelegationFieldBuildVersion:
+		return true
+	case AssistantMeshDelegationFieldProductVersion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshDelegationStatus.
+const (
+	AssistantMeshDelegationStatusApproved              AssistantMeshDelegationStatus = "approved"
+	AssistantMeshDelegationStatusAwaitingConfirmation  AssistantMeshDelegationStatus = "awaiting_confirmation"
+	AssistantMeshDelegationStatusAwaitingOwnerApproval AssistantMeshDelegationStatus = "awaiting_owner_approval"
+	AssistantMeshDelegationStatusCompleted             AssistantMeshDelegationStatus = "completed"
+	AssistantMeshDelegationStatusDeclined              AssistantMeshDelegationStatus = "declined"
+	AssistantMeshDelegationStatusExecuting             AssistantMeshDelegationStatus = "executing"
+	AssistantMeshDelegationStatusExpired               AssistantMeshDelegationStatus = "expired"
+	AssistantMeshDelegationStatusFailed                AssistantMeshDelegationStatus = "failed"
+	AssistantMeshDelegationStatusInvalidated           AssistantMeshDelegationStatus = "invalidated"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshDelegationStatus enum.
+func (e AssistantMeshDelegationStatus) Valid() bool {
+	switch e {
+	case AssistantMeshDelegationStatusApproved:
+		return true
+	case AssistantMeshDelegationStatusAwaitingConfirmation:
+		return true
+	case AssistantMeshDelegationStatusAwaitingOwnerApproval:
+		return true
+	case AssistantMeshDelegationStatusCompleted:
+		return true
+	case AssistantMeshDelegationStatusDeclined:
+		return true
+	case AssistantMeshDelegationStatusExecuting:
+		return true
+	case AssistantMeshDelegationStatusExpired:
+		return true
+	case AssistantMeshDelegationStatusFailed:
+		return true
+	case AssistantMeshDelegationStatusInvalidated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshDelegationApproveInputMode.
+const (
+	AssistantMeshDelegationApproveInputModeDirect  AssistantMeshDelegationApproveInputMode = "direct"
+	AssistantMeshDelegationApproveInputModePreview AssistantMeshDelegationApproveInputMode = "preview"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshDelegationApproveInputMode enum.
+func (e AssistantMeshDelegationApproveInputMode) Valid() bool {
+	switch e {
+	case AssistantMeshDelegationApproveInputModeDirect:
+		return true
+	case AssistantMeshDelegationApproveInputModePreview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshDelegationInputCapability.
+const (
+	AssistantMeshDelegationInputCapabilityDesktopOsVersionV1 AssistantMeshDelegationInputCapability = "desktop.os-version.v1"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshDelegationInputCapability enum.
+func (e AssistantMeshDelegationInputCapability) Valid() bool {
+	switch e {
+	case AssistantMeshDelegationInputCapabilityDesktopOsVersionV1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshDelegationInputField.
+const (
+	AssistantMeshDelegationInputFieldBuildVersion   AssistantMeshDelegationInputField = "buildVersion"
+	AssistantMeshDelegationInputFieldProductVersion AssistantMeshDelegationInputField = "productVersion"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshDelegationInputField enum.
+func (e AssistantMeshDelegationInputField) Valid() bool {
+	switch e {
+	case AssistantMeshDelegationInputFieldBuildVersion:
+		return true
+	case AssistantMeshDelegationInputFieldProductVersion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshExtractRequestKind.
+const (
+	AssistantMeshExtractRequestKindExperienceCard AssistantMeshExtractRequestKind = "experience_card"
+	AssistantMeshExtractRequestKindSkill          AssistantMeshExtractRequestKind = "skill"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshExtractRequestKind enum.
+func (e AssistantMeshExtractRequestKind) Valid() bool {
+	switch e {
+	case AssistantMeshExtractRequestKindExperienceCard:
+		return true
+	case AssistantMeshExtractRequestKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshInheritanceAssetKind.
+const (
+	AssistantMeshInheritanceAssetKindExperienceCard AssistantMeshInheritanceAssetKind = "experience_card"
+	AssistantMeshInheritanceAssetKindSkill          AssistantMeshInheritanceAssetKind = "skill"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshInheritanceAssetKind enum.
+func (e AssistantMeshInheritanceAssetKind) Valid() bool {
+	switch e {
+	case AssistantMeshInheritanceAssetKindExperienceCard:
+		return true
+	case AssistantMeshInheritanceAssetKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshInquiryStatus.
+const (
+	AssistantMeshInquiryStatusAnswered    AssistantMeshInquiryStatus = "answered"
+	AssistantMeshInquiryStatusExpired     AssistantMeshInquiryStatus = "expired"
+	AssistantMeshInquiryStatusInvalidated AssistantMeshInquiryStatus = "invalidated"
+	AssistantMeshInquiryStatusPending     AssistantMeshInquiryStatus = "pending"
+	AssistantMeshInquiryStatusProcessing  AssistantMeshInquiryStatus = "processing"
+	AssistantMeshInquiryStatusReplied     AssistantMeshInquiryStatus = "replied"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshInquiryStatus enum.
+func (e AssistantMeshInquiryStatus) Valid() bool {
+	switch e {
+	case AssistantMeshInquiryStatusAnswered:
+		return true
+	case AssistantMeshInquiryStatusExpired:
+		return true
+	case AssistantMeshInquiryStatusInvalidated:
+		return true
+	case AssistantMeshInquiryStatusPending:
+		return true
+	case AssistantMeshInquiryStatusProcessing:
+		return true
+	case AssistantMeshInquiryStatusReplied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshInquiryShareReplyInputKind.
+const (
+	AssistantMeshInquiryShareReplyInputKindExperienceCard AssistantMeshInquiryShareReplyInputKind = "experience_card"
+	AssistantMeshInquiryShareReplyInputKindWorkPulse      AssistantMeshInquiryShareReplyInputKind = "work_pulse"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshInquiryShareReplyInputKind enum.
+func (e AssistantMeshInquiryShareReplyInputKind) Valid() bool {
+	switch e {
+	case AssistantMeshInquiryShareReplyInputKindExperienceCard:
+		return true
+	case AssistantMeshInquiryShareReplyInputKindWorkPulse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshInquiryShareReplyInputMode.
+const (
+	TeamExperienceCard AssistantMeshInquiryShareReplyInputMode = "team_experience_card"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshInquiryShareReplyInputMode enum.
+func (e AssistantMeshInquiryShareReplyInputMode) Valid() bool {
+	switch e {
+	case TeamExperienceCard:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshPublicationReviewStatus.
+const (
+	AssistantMeshPublicationReviewStatusApproved  AssistantMeshPublicationReviewStatus = "approved"
+	AssistantMeshPublicationReviewStatusPending   AssistantMeshPublicationReviewStatus = "pending"
+	AssistantMeshPublicationReviewStatusRejected  AssistantMeshPublicationReviewStatus = "rejected"
+	AssistantMeshPublicationReviewStatusWithdrawn AssistantMeshPublicationReviewStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshPublicationReviewStatus enum.
+func (e AssistantMeshPublicationReviewStatus) Valid() bool {
+	switch e {
+	case AssistantMeshPublicationReviewStatusApproved:
+		return true
+	case AssistantMeshPublicationReviewStatusPending:
+		return true
+	case AssistantMeshPublicationReviewStatusRejected:
+		return true
+	case AssistantMeshPublicationReviewStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshReuseFeedbackOutcome.
+const (
+	AssistantMeshReuseFeedbackOutcomeMissingDiagnostic AssistantMeshReuseFeedbackOutcome = "missing_diagnostic"
+	AssistantMeshReuseFeedbackOutcomeNotApplicable     AssistantMeshReuseFeedbackOutcome = "not_applicable"
+	AssistantMeshReuseFeedbackOutcomeResolved          AssistantMeshReuseFeedbackOutcome = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshReuseFeedbackOutcome enum.
+func (e AssistantMeshReuseFeedbackOutcome) Valid() bool {
+	switch e {
+	case AssistantMeshReuseFeedbackOutcomeMissingDiagnostic:
+		return true
+	case AssistantMeshReuseFeedbackOutcomeNotApplicable:
+		return true
+	case AssistantMeshReuseFeedbackOutcomeResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshSettingsDefaultVisibility.
+const (
+	AssistantMeshSettingsDefaultVisibilityPrivate  AssistantMeshSettingsDefaultVisibility = "private"
+	AssistantMeshSettingsDefaultVisibilityProjects AssistantMeshSettingsDefaultVisibility = "projects"
+	AssistantMeshSettingsDefaultVisibilityTeams    AssistantMeshSettingsDefaultVisibility = "teams"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshSettingsDefaultVisibility enum.
+func (e AssistantMeshSettingsDefaultVisibility) Valid() bool {
+	switch e {
+	case AssistantMeshSettingsDefaultVisibilityPrivate:
+		return true
+	case AssistantMeshSettingsDefaultVisibilityProjects:
+		return true
+	case AssistantMeshSettingsDefaultVisibilityTeams:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshTrialStatus.
+const (
+	AssistantMeshTrialStatusCanceled  AssistantMeshTrialStatus = "canceled"
+	AssistantMeshTrialStatusCompleted AssistantMeshTrialStatus = "completed"
+	AssistantMeshTrialStatusExpired   AssistantMeshTrialStatus = "expired"
+	AssistantMeshTrialStatusFailed    AssistantMeshTrialStatus = "failed"
+	AssistantMeshTrialStatusQueued    AssistantMeshTrialStatus = "queued"
+	AssistantMeshTrialStatusRunning   AssistantMeshTrialStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshTrialStatus enum.
+func (e AssistantMeshTrialStatus) Valid() bool {
+	switch e {
+	case AssistantMeshTrialStatusCanceled:
+		return true
+	case AssistantMeshTrialStatusCompleted:
+		return true
+	case AssistantMeshTrialStatusExpired:
+		return true
+	case AssistantMeshTrialStatusFailed:
+		return true
+	case AssistantMeshTrialStatusQueued:
+		return true
+	case AssistantMeshTrialStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshWorkStatus.
+const (
+	AssistantMeshWorkStatusBlocked    AssistantMeshWorkStatus = "blocked"
+	AssistantMeshWorkStatusDone       AssistantMeshWorkStatus = "done"
+	AssistantMeshWorkStatusInProgress AssistantMeshWorkStatus = "in_progress"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshWorkStatus enum.
+func (e AssistantMeshWorkStatus) Valid() bool {
+	switch e {
+	case AssistantMeshWorkStatusBlocked:
+		return true
+	case AssistantMeshWorkStatusDone:
+		return true
+	case AssistantMeshWorkStatusInProgress:
 		return true
 	default:
 		return false
@@ -2128,6 +2711,66 @@ func (e ComputeTaskVerificationStatus) Valid() bool {
 	}
 }
 
+// Defines values for ControlPlaneBackupEncryptionAlgorithm.
+const (
+	ControlPlaneBackupEncryptionAlgorithmAES256GCM ControlPlaneBackupEncryptionAlgorithm = "AES-256-GCM"
+)
+
+// Valid indicates whether the value is a known member of the ControlPlaneBackupEncryptionAlgorithm enum.
+func (e ControlPlaneBackupEncryptionAlgorithm) Valid() bool {
+	switch e {
+	case ControlPlaneBackupEncryptionAlgorithmAES256GCM:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControlPlaneBackupStatus.
+const (
+	ControlPlaneBackupStatusFailed    ControlPlaneBackupStatus = "failed"
+	ControlPlaneBackupStatusRestored  ControlPlaneBackupStatus = "restored"
+	ControlPlaneBackupStatusRunning   ControlPlaneBackupStatus = "running"
+	ControlPlaneBackupStatusSucceeded ControlPlaneBackupStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ControlPlaneBackupStatus enum.
+func (e ControlPlaneBackupStatus) Valid() bool {
+	switch e {
+	case ControlPlaneBackupStatusFailed:
+		return true
+	case ControlPlaneBackupStatusRestored:
+		return true
+	case ControlPlaneBackupStatusRunning:
+		return true
+	case ControlPlaneBackupStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControlPlaneBackupTriggerType.
+const (
+	ControlPlaneBackupTriggerTypeManual     ControlPlaneBackupTriggerType = "manual"
+	ControlPlaneBackupTriggerTypePreRestore ControlPlaneBackupTriggerType = "pre_restore"
+	ControlPlaneBackupTriggerTypeScheduled  ControlPlaneBackupTriggerType = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the ControlPlaneBackupTriggerType enum.
+func (e ControlPlaneBackupTriggerType) Valid() bool {
+	switch e {
+	case ControlPlaneBackupTriggerTypeManual:
+		return true
+	case ControlPlaneBackupTriggerTypePreRestore:
+		return true
+	case ControlPlaneBackupTriggerTypeScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DLPDataLevel.
 const (
 	DLPDataLevelConfidential DLPDataLevel = "confidential"
@@ -2481,22 +3124,22 @@ func (e DeliveryBatchTemplateDefinitionStages) Valid() bool {
 
 // Defines values for DeliveryBuildVariableSchemaType.
 const (
-	Boolean DeliveryBuildVariableSchemaType = "boolean"
-	Integer DeliveryBuildVariableSchemaType = "integer"
-	Number  DeliveryBuildVariableSchemaType = "number"
-	String  DeliveryBuildVariableSchemaType = "string"
+	DeliveryBuildVariableSchemaTypeBoolean DeliveryBuildVariableSchemaType = "boolean"
+	DeliveryBuildVariableSchemaTypeInteger DeliveryBuildVariableSchemaType = "integer"
+	DeliveryBuildVariableSchemaTypeNumber  DeliveryBuildVariableSchemaType = "number"
+	DeliveryBuildVariableSchemaTypeString  DeliveryBuildVariableSchemaType = "string"
 )
 
 // Valid indicates whether the value is a known member of the DeliveryBuildVariableSchemaType enum.
 func (e DeliveryBuildVariableSchemaType) Valid() bool {
 	switch e {
-	case Boolean:
+	case DeliveryBuildVariableSchemaTypeBoolean:
 		return true
-	case Integer:
+	case DeliveryBuildVariableSchemaTypeInteger:
 		return true
-	case Number:
+	case DeliveryBuildVariableSchemaTypeNumber:
 		return true
-	case String:
+	case DeliveryBuildVariableSchemaTypeString:
 		return true
 	default:
 		return false
@@ -5029,6 +5672,243 @@ func (e HelmReleaseImportResultOwnershipMode) Valid() bool {
 	case HelmReleaseImportResultOwnershipModeManaged:
 		return true
 	case HelmReleaseImportResultOwnershipModeObserveOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppAccessDecisionKind.
+const (
+	HostedAppAccessDecisionKindAllow           HostedAppAccessDecisionKind = "allow"
+	HostedAppAccessDecisionKindForbidden       HostedAppAccessDecisionKind = "forbidden"
+	HostedAppAccessDecisionKindNotFound        HostedAppAccessDecisionKind = "not_found"
+	HostedAppAccessDecisionKindOffline         HostedAppAccessDecisionKind = "offline"
+	HostedAppAccessDecisionKindUnauthenticated HostedAppAccessDecisionKind = "unauthenticated"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppAccessDecisionKind enum.
+func (e HostedAppAccessDecisionKind) Valid() bool {
+	switch e {
+	case HostedAppAccessDecisionKindAllow:
+		return true
+	case HostedAppAccessDecisionKindForbidden:
+		return true
+	case HostedAppAccessDecisionKindNotFound:
+		return true
+	case HostedAppAccessDecisionKindOffline:
+		return true
+	case HostedAppAccessDecisionKindUnauthenticated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppApprovalListScope.
+const (
+	HostedAppApprovalListScopeAll  HostedAppApprovalListScope = "all"
+	HostedAppApprovalListScopeMine HostedAppApprovalListScope = "mine"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppApprovalListScope enum.
+func (e HostedAppApprovalListScope) Valid() bool {
+	switch e {
+	case HostedAppApprovalListScopeAll:
+		return true
+	case HostedAppApprovalListScopeMine:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppKind.
+const (
+	HostedAppKindDynamic HostedAppKind = "dynamic"
+	HostedAppKindStatic  HostedAppKind = "static"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppKind enum.
+func (e HostedAppKind) Valid() bool {
+	switch e {
+	case HostedAppKindDynamic:
+		return true
+	case HostedAppKindStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppListScope.
+const (
+	HostedAppListScopeAll  HostedAppListScope = "all"
+	HostedAppListScopeMine HostedAppListScope = "mine"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppListScope enum.
+func (e HostedAppListScope) Valid() bool {
+	switch e {
+	case HostedAppListScopeAll:
+		return true
+	case HostedAppListScopeMine:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppRevisionLogSource.
+const (
+	HostedAppRevisionLogSourceBuild   HostedAppRevisionLogSource = "build"
+	HostedAppRevisionLogSourceRuntime HostedAppRevisionLogSource = "runtime"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppRevisionLogSource enum.
+func (e HostedAppRevisionLogSource) Valid() bool {
+	switch e {
+	case HostedAppRevisionLogSourceBuild:
+		return true
+	case HostedAppRevisionLogSourceRuntime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppRevisionStatus.
+const (
+	HostedAppRevisionStatusEvicted    HostedAppRevisionStatus = "evicted"
+	HostedAppRevisionStatusFailed     HostedAppRevisionStatus = "failed"
+	HostedAppRevisionStatusReady      HostedAppRevisionStatus = "ready"
+	HostedAppRevisionStatusUploading  HostedAppRevisionStatus = "uploading"
+	HostedAppRevisionStatusValidating HostedAppRevisionStatus = "validating"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppRevisionStatus enum.
+func (e HostedAppRevisionStatus) Valid() bool {
+	switch e {
+	case HostedAppRevisionStatusEvicted:
+		return true
+	case HostedAppRevisionStatusFailed:
+		return true
+	case HostedAppRevisionStatusReady:
+		return true
+	case HostedAppRevisionStatusUploading:
+		return true
+	case HostedAppRevisionStatusValidating:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppRuntimeUsageStatus.
+const (
+	HostedAppRuntimeUsageStatusAvailable   HostedAppRuntimeUsageStatus = "available"
+	HostedAppRuntimeUsageStatusNotEnabled  HostedAppRuntimeUsageStatus = "not_enabled"
+	HostedAppRuntimeUsageStatusUnavailable HostedAppRuntimeUsageStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppRuntimeUsageStatus enum.
+func (e HostedAppRuntimeUsageStatus) Valid() bool {
+	switch e {
+	case HostedAppRuntimeUsageStatusAvailable:
+		return true
+	case HostedAppRuntimeUsageStatusNotEnabled:
+		return true
+	case HostedAppRuntimeUsageStatusUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppStatus.
+const (
+	HostedAppStatusDraft            HostedAppStatus = "draft"
+	HostedAppStatusOffline          HostedAppStatus = "offline"
+	HostedAppStatusOnline           HostedAppStatus = "online"
+	HostedAppStatusSuspendedByAdmin HostedAppStatus = "suspended_by_admin"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppStatus enum.
+func (e HostedAppStatus) Valid() bool {
+	switch e {
+	case HostedAppStatusDraft:
+		return true
+	case HostedAppStatusOffline:
+		return true
+	case HostedAppStatusOnline:
+		return true
+	case HostedAppStatusSuspendedByAdmin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppVisibilityApprovalStatus.
+const (
+	HostedAppVisibilityApprovalStatusApproved    HostedAppVisibilityApprovalStatus = "approved"
+	HostedAppVisibilityApprovalStatusInvalidated HostedAppVisibilityApprovalStatus = "invalidated"
+	HostedAppVisibilityApprovalStatusPending     HostedAppVisibilityApprovalStatus = "pending"
+	HostedAppVisibilityApprovalStatusRejected    HostedAppVisibilityApprovalStatus = "rejected"
+	HostedAppVisibilityApprovalStatusWithdrawn   HostedAppVisibilityApprovalStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppVisibilityApprovalStatus enum.
+func (e HostedAppVisibilityApprovalStatus) Valid() bool {
+	switch e {
+	case HostedAppVisibilityApprovalStatusApproved:
+		return true
+	case HostedAppVisibilityApprovalStatusInvalidated:
+		return true
+	case HostedAppVisibilityApprovalStatusPending:
+		return true
+	case HostedAppVisibilityApprovalStatusRejected:
+		return true
+	case HostedAppVisibilityApprovalStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppVisibilityMode.
+const (
+	HostedAppVisibilityModeOrganization HostedAppVisibilityMode = "organization"
+	HostedAppVisibilityModePrivate      HostedAppVisibilityMode = "private"
+	HostedAppVisibilityModeSelected     HostedAppVisibilityMode = "selected"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppVisibilityMode enum.
+func (e HostedAppVisibilityMode) Valid() bool {
+	switch e {
+	case HostedAppVisibilityModeOrganization:
+		return true
+	case HostedAppVisibilityModePrivate:
+		return true
+	case HostedAppVisibilityModeSelected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostedAppVisitorAttribute.
+const (
+	HostedAppVisitorAttributeDepartment HostedAppVisitorAttribute = "department"
+	HostedAppVisitorAttributeEmail      HostedAppVisitorAttribute = "email"
+)
+
+// Valid indicates whether the value is a known member of the HostedAppVisitorAttribute enum.
+func (e HostedAppVisitorAttribute) Valid() bool {
+	switch e {
+	case HostedAppVisitorAttributeDepartment:
+		return true
+	case HostedAppVisitorAttributeEmail:
 		return true
 	default:
 		return false
@@ -8878,6 +9758,63 @@ func (e NetworkAccessMode) Valid() bool {
 	}
 }
 
+// Defines values for NetworkAccessNetworkKind.
+const (
+	NetworkAccessNetworkKindOpenGuestBootstrap NetworkAccessNetworkKind = "open_guest_bootstrap"
+	NetworkAccessNetworkKindStandard           NetworkAccessNetworkKind = "standard"
+	NetworkAccessNetworkKindStrictOnline       NetworkAccessNetworkKind = "strict_online"
+)
+
+// Valid indicates whether the value is a known member of the NetworkAccessNetworkKind enum.
+func (e NetworkAccessNetworkKind) Valid() bool {
+	switch e {
+	case NetworkAccessNetworkKindOpenGuestBootstrap:
+		return true
+	case NetworkAccessNetworkKindStandard:
+		return true
+	case NetworkAccessNetworkKindStrictOnline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NetworkAccessNetworkPreviewInputAuthenticationMethod.
+const (
+	NetworkAccessNetworkPreviewInputAuthenticationMethodEapTLS     NetworkAccessNetworkPreviewInputAuthenticationMethod = "eap_tls"
+	NetworkAccessNetworkPreviewInputAuthenticationMethodEapTtlsPap NetworkAccessNetworkPreviewInputAuthenticationMethod = "eap_ttls_pap"
+)
+
+// Valid indicates whether the value is a known member of the NetworkAccessNetworkPreviewInputAuthenticationMethod enum.
+func (e NetworkAccessNetworkPreviewInputAuthenticationMethod) Valid() bool {
+	switch e {
+	case NetworkAccessNetworkPreviewInputAuthenticationMethodEapTLS:
+		return true
+	case NetworkAccessNetworkPreviewInputAuthenticationMethodEapTtlsPap:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NetworkAccessNetworkRuleAuthenticationMethods.
+const (
+	NetworkAccessNetworkRuleAuthenticationMethodsEapTLS     NetworkAccessNetworkRuleAuthenticationMethods = "eap_tls"
+	NetworkAccessNetworkRuleAuthenticationMethodsEapTtlsPap NetworkAccessNetworkRuleAuthenticationMethods = "eap_ttls_pap"
+)
+
+// Valid indicates whether the value is a known member of the NetworkAccessNetworkRuleAuthenticationMethods enum.
+func (e NetworkAccessNetworkRuleAuthenticationMethods) Valid() bool {
+	switch e {
+	case NetworkAccessNetworkRuleAuthenticationMethodsEapTLS:
+		return true
+	case NetworkAccessNetworkRuleAuthenticationMethodsEapTtlsPap:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NetworkAccessProfile.
 const (
 	NetworkAccessProfileDeny       NetworkAccessProfile = "deny"
@@ -8971,6 +9908,30 @@ const (
 func (e NetworkConnectionAuthentication) Valid() bool {
 	switch e {
 	case NetworkConnectionAuthenticationRadius8021X:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NetworkConnectionNASSessionState.
+const (
+	NetworkConnectionNASSessionStateEnded    NetworkConnectionNASSessionState = "ended"
+	NetworkConnectionNASSessionStateObserved NetworkConnectionNASSessionState = "observed"
+	NetworkConnectionNASSessionStatePending  NetworkConnectionNASSessionState = "pending"
+	NetworkConnectionNASSessionStateUnknown  NetworkConnectionNASSessionState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the NetworkConnectionNASSessionState enum.
+func (e NetworkConnectionNASSessionState) Valid() bool {
+	switch e {
+	case NetworkConnectionNASSessionStateEnded:
+		return true
+	case NetworkConnectionNASSessionStateObserved:
+		return true
+	case NetworkConnectionNASSessionStatePending:
+		return true
+	case NetworkConnectionNASSessionStateUnknown:
 		return true
 	default:
 		return false
@@ -11934,19 +12895,19 @@ func (e PersonalEnvironmentState) Valid() bool {
 
 // Defines values for PersonalEnvironmentActionRequestAction.
 const (
-	Reconcile PersonalEnvironmentActionRequestAction = "reconcile"
-	Sleep     PersonalEnvironmentActionRequestAction = "sleep"
-	Wake      PersonalEnvironmentActionRequestAction = "wake"
+	PersonalEnvironmentActionRequestActionReconcile PersonalEnvironmentActionRequestAction = "reconcile"
+	PersonalEnvironmentActionRequestActionSleep     PersonalEnvironmentActionRequestAction = "sleep"
+	PersonalEnvironmentActionRequestActionWake      PersonalEnvironmentActionRequestAction = "wake"
 )
 
 // Valid indicates whether the value is a known member of the PersonalEnvironmentActionRequestAction enum.
 func (e PersonalEnvironmentActionRequestAction) Valid() bool {
 	switch e {
-	case Reconcile:
+	case PersonalEnvironmentActionRequestActionReconcile:
 		return true
-	case Sleep:
+	case PersonalEnvironmentActionRequestActionSleep:
 		return true
-	case Wake:
+	case PersonalEnvironmentActionRequestActionWake:
 		return true
 	default:
 		return false
@@ -12174,19 +13135,19 @@ func (e PersonalVMEnvironmentPolicyProvider) Valid() bool {
 
 // Defines values for PersonalWorkspaceRuntimeBrowserControlOwner.
 const (
-	Agent    PersonalWorkspaceRuntimeBrowserControlOwner = "agent"
-	Released PersonalWorkspaceRuntimeBrowserControlOwner = "released"
-	User     PersonalWorkspaceRuntimeBrowserControlOwner = "user"
+	PersonalWorkspaceRuntimeBrowserControlOwnerAgent    PersonalWorkspaceRuntimeBrowserControlOwner = "agent"
+	PersonalWorkspaceRuntimeBrowserControlOwnerReleased PersonalWorkspaceRuntimeBrowserControlOwner = "released"
+	PersonalWorkspaceRuntimeBrowserControlOwnerUser     PersonalWorkspaceRuntimeBrowserControlOwner = "user"
 )
 
 // Valid indicates whether the value is a known member of the PersonalWorkspaceRuntimeBrowserControlOwner enum.
 func (e PersonalWorkspaceRuntimeBrowserControlOwner) Valid() bool {
 	switch e {
-	case Agent:
+	case PersonalWorkspaceRuntimeBrowserControlOwnerAgent:
 		return true
-	case Released:
+	case PersonalWorkspaceRuntimeBrowserControlOwnerReleased:
 		return true
-	case User:
+	case PersonalWorkspaceRuntimeBrowserControlOwnerUser:
 		return true
 	default:
 		return false
@@ -12295,6 +13256,24 @@ func (e PluginArtifactRecordSignatureStatus) Valid() bool {
 	}
 }
 
+// Defines values for PluginBundleMode.
+const (
+	PluginBundleModeDynamic  PluginBundleMode = "dynamic"
+	PluginBundleModePackaged PluginBundleMode = "packaged"
+)
+
+// Valid indicates whether the value is a known member of the PluginBundleMode enum.
+func (e PluginBundleMode) Valid() bool {
+	switch e {
+	case PluginBundleModeDynamic:
+		return true
+	case PluginBundleModePackaged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PluginComputeContainerRuntimeProviderResourceKinds.
 const (
 	PluginComputeContainerRuntimeResourceKindContainer   PluginComputeContainerRuntimeProviderResourceKinds = "container"
@@ -12346,6 +13325,45 @@ func (e PluginComputeVirtualizationProviderResourceKinds) Valid() bool {
 	case PluginComputeVirtualizationResourceKindImage:
 		return true
 	case PluginComputeVirtualizationResourceKindVM:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PluginDesktopComponentPackageExternalRuntimeOwnership.
+const (
+	PluginDesktopComponentPackageExternalRuntimeOwnershipExternal  PluginDesktopComponentPackageExternalRuntimeOwnership = "external"
+	PluginDesktopComponentPackageExternalRuntimeOwnershipSohaOwned PluginDesktopComponentPackageExternalRuntimeOwnership = "soha_owned"
+)
+
+// Valid indicates whether the value is a known member of the PluginDesktopComponentPackageExternalRuntimeOwnership enum.
+func (e PluginDesktopComponentPackageExternalRuntimeOwnership) Valid() bool {
+	switch e {
+	case PluginDesktopComponentPackageExternalRuntimeOwnershipExternal:
+		return true
+	case PluginDesktopComponentPackageExternalRuntimeOwnershipSohaOwned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PluginDesktopComponentPackageTargets.
+const (
+	Linux   PluginDesktopComponentPackageTargets = "linux"
+	Macos   PluginDesktopComponentPackageTargets = "macos"
+	Windows PluginDesktopComponentPackageTargets = "windows"
+)
+
+// Valid indicates whether the value is a known member of the PluginDesktopComponentPackageTargets enum.
+func (e PluginDesktopComponentPackageTargets) Valid() bool {
+	switch e {
+	case Linux:
+		return true
+	case Macos:
+		return true
+	case Windows:
 		return true
 	default:
 		return false
@@ -12466,6 +13484,30 @@ func (e PluginRepositoryRefsRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for PluginRepositorySourceType.
+const (
+	PluginRepositorySourceTypeGitHub          PluginRepositorySourceType = "github"
+	PluginRepositorySourceTypeGitLab          PluginRepositorySourceType = "gitlab"
+	PluginRepositorySourceTypeGitea           PluginRepositorySourceType = "gitea"
+	PluginRepositorySourceTypeHTTPSDescriptor PluginRepositorySourceType = "https-descriptor"
+)
+
+// Valid indicates whether the value is a known member of the PluginRepositorySourceType enum.
+func (e PluginRepositorySourceType) Valid() bool {
+	switch e {
+	case PluginRepositorySourceTypeGitHub:
+		return true
+	case PluginRepositorySourceTypeGitLab:
+		return true
+	case PluginRepositorySourceTypeGitea:
+		return true
+	case PluginRepositorySourceTypeHTTPSDescriptor:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PluginRuntimeSpecMode.
 const (
 	ExecutablePackageV1 PluginRuntimeSpecMode = "executable-package-v1"
@@ -12490,11 +13532,41 @@ func (e PluginRuntimeSpecMode) Valid() bool {
 	}
 }
 
+// Defines values for PluginSlotKind.
+const (
+	PluginSlotKindAIAuthProvider           PluginSlotKind = "ai.auth-provider"
+	PluginSlotKindIdentityCredentialBroker PluginSlotKind = "identity.credential-broker"
+	PluginSlotKindNetworkProxyEngine       PluginSlotKind = "network.proxy-engine"
+	PluginSlotKindObserveSignalProvider    PluginSlotKind = "observe.signal-provider"
+	PluginSlotKindStorageDriver            PluginSlotKind = "storage.driver"
+)
+
+// Valid indicates whether the value is a known member of the PluginSlotKind enum.
+func (e PluginSlotKind) Valid() bool {
+	switch e {
+	case PluginSlotKindAIAuthProvider:
+		return true
+	case PluginSlotKindIdentityCredentialBroker:
+		return true
+	case PluginSlotKindNetworkProxyEngine:
+		return true
+	case PluginSlotKindObserveSignalProvider:
+		return true
+	case PluginSlotKindStorageDriver:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PluginSourceInfoKind.
 const (
-	DirectManifest PluginSourceInfoKind = "direct-manifest"
-	GithubRepo     PluginSourceInfoKind = "github-repo"
-	Marketplace    PluginSourceInfoKind = "marketplace"
+	DirectManifest  PluginSourceInfoKind = "direct-manifest"
+	GiteaRepo       PluginSourceInfoKind = "gitea-repo"
+	GithubRepo      PluginSourceInfoKind = "github-repo"
+	GitlabRepo      PluginSourceInfoKind = "gitlab-repo"
+	HTTPSDescriptor PluginSourceInfoKind = "https-descriptor"
+	Marketplace     PluginSourceInfoKind = "marketplace"
 )
 
 // Valid indicates whether the value is a known member of the PluginSourceInfoKind enum.
@@ -12502,9 +13574,159 @@ func (e PluginSourceInfoKind) Valid() bool {
 	switch e {
 	case DirectManifest:
 		return true
+	case GiteaRepo:
+		return true
 	case GithubRepo:
 		return true
+	case GitlabRepo:
+		return true
+	case HTTPSDescriptor:
+		return true
 	case Marketplace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxCategory.
+const (
+	PortalInboxCategoryAIGateway     PortalInboxCategory = "ai_gateway"
+	PortalInboxCategoryAppHosting    PortalInboxCategory = "app_hosting"
+	PortalInboxCategoryDelivery      PortalInboxCategory = "delivery"
+	PortalInboxCategoryHeya          PortalInboxCategory = "heya"
+	PortalInboxCategoryNetworkAccess PortalInboxCategory = "network_access"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxCategory enum.
+func (e PortalInboxCategory) Valid() bool {
+	switch e {
+	case PortalInboxCategoryAIGateway:
+		return true
+	case PortalInboxCategoryAppHosting:
+		return true
+	case PortalInboxCategoryDelivery:
+		return true
+	case PortalInboxCategoryHeya:
+		return true
+	case PortalInboxCategoryNetworkAccess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxDecisionAction.
+const (
+	PortalInboxDecisionActionApprove PortalInboxDecisionAction = "approve"
+	PortalInboxDecisionActionReject  PortalInboxDecisionAction = "reject"
+	PortalInboxDecisionActionReply   PortalInboxDecisionAction = "reply"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxDecisionAction enum.
+func (e PortalInboxDecisionAction) Valid() bool {
+	switch e {
+	case PortalInboxDecisionActionApprove:
+		return true
+	case PortalInboxDecisionActionReject:
+		return true
+	case PortalInboxDecisionActionReply:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxItemPriority.
+const (
+	PortalInboxItemPriorityHigh   PortalInboxItemPriority = "high"
+	PortalInboxItemPriorityNormal PortalInboxItemPriority = "normal"
+	PortalInboxItemPriorityUrgent PortalInboxItemPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxItemPriority enum.
+func (e PortalInboxItemPriority) Valid() bool {
+	switch e {
+	case PortalInboxItemPriorityHigh:
+		return true
+	case PortalInboxItemPriorityNormal:
+		return true
+	case PortalInboxItemPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxItemRiskLevel.
+const (
+	PortalInboxItemRiskLevelCritical PortalInboxItemRiskLevel = "critical"
+	PortalInboxItemRiskLevelHigh     PortalInboxItemRiskLevel = "high"
+	PortalInboxItemRiskLevelLow      PortalInboxItemRiskLevel = "low"
+	PortalInboxItemRiskLevelMedium   PortalInboxItemRiskLevel = "medium"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxItemRiskLevel enum.
+func (e PortalInboxItemRiskLevel) Valid() bool {
+	switch e {
+	case PortalInboxItemRiskLevelCritical:
+		return true
+	case PortalInboxItemRiskLevelHigh:
+		return true
+	case PortalInboxItemRiskLevelLow:
+		return true
+	case PortalInboxItemRiskLevelMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxItemStatus.
+const (
+	PortalInboxItemStatusApproved    PortalInboxItemStatus = "approved"
+	PortalInboxItemStatusExpired     PortalInboxItemStatus = "expired"
+	PortalInboxItemStatusInvalidated PortalInboxItemStatus = "invalidated"
+	PortalInboxItemStatusPending     PortalInboxItemStatus = "pending"
+	PortalInboxItemStatusRejected    PortalInboxItemStatus = "rejected"
+	PortalInboxItemStatusReplied     PortalInboxItemStatus = "replied"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxItemStatus enum.
+func (e PortalInboxItemStatus) Valid() bool {
+	switch e {
+	case PortalInboxItemStatusApproved:
+		return true
+	case PortalInboxItemStatusExpired:
+		return true
+	case PortalInboxItemStatusInvalidated:
+		return true
+	case PortalInboxItemStatusPending:
+		return true
+	case PortalInboxItemStatusRejected:
+		return true
+	case PortalInboxItemStatusReplied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInboxView.
+const (
+	PortalInboxViewActionable PortalInboxView = "actionable"
+	PortalInboxViewAll        PortalInboxView = "all"
+	PortalInboxViewSubmitted  PortalInboxView = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the PortalInboxView enum.
+func (e PortalInboxView) Valid() bool {
+	switch e {
+	case PortalInboxViewActionable:
+		return true
+	case PortalInboxViewAll:
+		return true
+	case PortalInboxViewSubmitted:
 		return true
 	default:
 		return false
@@ -12538,6 +13760,51 @@ func (e PortalLaunchRequestSurface) Valid() bool {
 	case Desktop:
 		return true
 	case Web:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalOnboardingStepKey.
+const (
+	PortalOnboardingStepKeyAccountMFA       PortalOnboardingStepKey = "account_mfa"
+	PortalOnboardingStepKeyDesktopClient    PortalOnboardingStepKey = "desktop_client"
+	PortalOnboardingStepKeyLaunchFirstApp   PortalOnboardingStepKey = "launch_first_app"
+	PortalOnboardingStepKeyMeetHeya         PortalOnboardingStepKey = "meet_heya"
+	PortalOnboardingStepKeyWorkspaceHosting PortalOnboardingStepKey = "workspace_hosting"
+)
+
+// Valid indicates whether the value is a known member of the PortalOnboardingStepKey enum.
+func (e PortalOnboardingStepKey) Valid() bool {
+	switch e {
+	case PortalOnboardingStepKeyAccountMFA:
+		return true
+	case PortalOnboardingStepKeyDesktopClient:
+		return true
+	case PortalOnboardingStepKeyLaunchFirstApp:
+		return true
+	case PortalOnboardingStepKeyMeetHeya:
+		return true
+	case PortalOnboardingStepKeyWorkspaceHosting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalOnboardingVerificationSource.
+const (
+	PortalOnboardingVerificationSourceManual PortalOnboardingVerificationSource = "manual"
+	PortalOnboardingVerificationSourceSystem PortalOnboardingVerificationSource = "system"
+)
+
+// Valid indicates whether the value is a known member of the PortalOnboardingVerificationSource enum.
+func (e PortalOnboardingVerificationSource) Valid() bool {
+	switch e {
+	case PortalOnboardingVerificationSourceManual:
+		return true
+	case PortalOnboardingVerificationSourceSystem:
 		return true
 	default:
 		return false
@@ -13390,6 +14657,270 @@ func (e SourceFileEncoding) Valid() bool {
 	}
 }
 
+// Defines values for SpaceMapActivityState.
+const (
+	SpaceMapActivityStateActive   SpaceMapActivityState = "active"
+	SpaceMapActivityStateInactive SpaceMapActivityState = "inactive"
+	SpaceMapActivityStateUnknown  SpaceMapActivityState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapActivityState enum.
+func (e SpaceMapActivityState) Valid() bool {
+	switch e {
+	case SpaceMapActivityStateActive:
+		return true
+	case SpaceMapActivityStateInactive:
+		return true
+	case SpaceMapActivityStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAssistantVisitKind.
+const (
+	SpaceMapAssistantVisitKindDelegation SpaceMapAssistantVisitKind = "delegation"
+	SpaceMapAssistantVisitKindInquiry    SpaceMapAssistantVisitKind = "inquiry"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAssistantVisitKind enum.
+func (e SpaceMapAssistantVisitKind) Valid() bool {
+	switch e {
+	case SpaceMapAssistantVisitKindDelegation:
+		return true
+	case SpaceMapAssistantVisitKindInquiry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAssistantVisitScope.
+const (
+	SpaceMapAssistantVisitScopeOrganization SpaceMapAssistantVisitScope = "organization"
+	SpaceMapAssistantVisitScopeSelf         SpaceMapAssistantVisitScope = "self"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAssistantVisitScope enum.
+func (e SpaceMapAssistantVisitScope) Valid() bool {
+	switch e {
+	case SpaceMapAssistantVisitScopeOrganization:
+		return true
+	case SpaceMapAssistantVisitScopeSelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarGenerateInputPreferredStyle.
+const (
+	SpaceMapAvatarPreferredStyleAnime SpaceMapAvatarGenerateInputPreferredStyle = "anime"
+	SpaceMapAvatarPreferredStyleAuto  SpaceMapAvatarGenerateInputPreferredStyle = "auto"
+	SpaceMapAvatarPreferredStylePixel SpaceMapAvatarGenerateInputPreferredStyle = "pixel"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarGenerateInputPreferredStyle enum.
+func (e SpaceMapAvatarGenerateInputPreferredStyle) Valid() bool {
+	switch e {
+	case SpaceMapAvatarPreferredStyleAnime:
+		return true
+	case SpaceMapAvatarPreferredStyleAuto:
+		return true
+	case SpaceMapAvatarPreferredStylePixel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarSpecAccessory.
+const (
+	SpaceMapAvatarAccessoryCap        SpaceMapAvatarSpecAccessory = "cap"
+	SpaceMapAvatarAccessoryCatEars    SpaceMapAvatarSpecAccessory = "cat_ears"
+	SpaceMapAvatarAccessoryGlasses    SpaceMapAvatarSpecAccessory = "glasses"
+	SpaceMapAvatarAccessoryHalo       SpaceMapAvatarSpecAccessory = "halo"
+	SpaceMapAvatarAccessoryHeadphones SpaceMapAvatarSpecAccessory = "headphones"
+	SpaceMapAvatarAccessoryNone       SpaceMapAvatarSpecAccessory = "none"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarSpecAccessory enum.
+func (e SpaceMapAvatarSpecAccessory) Valid() bool {
+	switch e {
+	case SpaceMapAvatarAccessoryCap:
+		return true
+	case SpaceMapAvatarAccessoryCatEars:
+		return true
+	case SpaceMapAvatarAccessoryGlasses:
+		return true
+	case SpaceMapAvatarAccessoryHalo:
+		return true
+	case SpaceMapAvatarAccessoryHeadphones:
+		return true
+	case SpaceMapAvatarAccessoryNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarSpecExpression.
+const (
+	SpaceMapAvatarExpressionCool    SpaceMapAvatarSpecExpression = "cool"
+	SpaceMapAvatarExpressionFocused SpaceMapAvatarSpecExpression = "focused"
+	SpaceMapAvatarExpressionHappy   SpaceMapAvatarSpecExpression = "happy"
+	SpaceMapAvatarExpressionSleepy  SpaceMapAvatarSpecExpression = "sleepy"
+	SpaceMapAvatarExpressionWink    SpaceMapAvatarSpecExpression = "wink"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarSpecExpression enum.
+func (e SpaceMapAvatarSpecExpression) Valid() bool {
+	switch e {
+	case SpaceMapAvatarExpressionCool:
+		return true
+	case SpaceMapAvatarExpressionFocused:
+		return true
+	case SpaceMapAvatarExpressionHappy:
+		return true
+	case SpaceMapAvatarExpressionSleepy:
+		return true
+	case SpaceMapAvatarExpressionWink:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarSpecHairStyle.
+const (
+	SpaceMapAvatarHairCurly     SpaceMapAvatarSpecHairStyle = "curly"
+	SpaceMapAvatarHairCyber     SpaceMapAvatarSpecHairStyle = "cyber"
+	SpaceMapAvatarHairLong      SpaceMapAvatarSpecHairStyle = "long"
+	SpaceMapAvatarHairPonytail  SpaceMapAvatarSpecHairStyle = "ponytail"
+	SpaceMapAvatarHairShort     SpaceMapAvatarSpecHairStyle = "short"
+	SpaceMapAvatarHairTwintails SpaceMapAvatarSpecHairStyle = "twintails"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarSpecHairStyle enum.
+func (e SpaceMapAvatarSpecHairStyle) Valid() bool {
+	switch e {
+	case SpaceMapAvatarHairCurly:
+		return true
+	case SpaceMapAvatarHairCyber:
+		return true
+	case SpaceMapAvatarHairLong:
+		return true
+	case SpaceMapAvatarHairPonytail:
+		return true
+	case SpaceMapAvatarHairShort:
+		return true
+	case SpaceMapAvatarHairTwintails:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarSpecStyle.
+const (
+	SpaceMapAvatarStyleAnime SpaceMapAvatarSpecStyle = "anime"
+	SpaceMapAvatarStylePixel SpaceMapAvatarSpecStyle = "pixel"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarSpecStyle enum.
+func (e SpaceMapAvatarSpecStyle) Valid() bool {
+	switch e {
+	case SpaceMapAvatarStyleAnime:
+		return true
+	case SpaceMapAvatarStylePixel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapFloorKind.
+const (
+	SpaceMapFloorKindMachineRoom SpaceMapFloorKind = "machine_room"
+	SpaceMapFloorKindOffice      SpaceMapFloorKind = "office"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapFloorKind enum.
+func (e SpaceMapFloorKind) Valid() bool {
+	switch e {
+	case SpaceMapFloorKindMachineRoom:
+		return true
+	case SpaceMapFloorKindOffice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapPlacementKind.
+const (
+	SpaceMapPlacementKindNetworkDevice SpaceMapPlacementKind = "network_device"
+	SpaceMapPlacementKindRack          SpaceMapPlacementKind = "rack"
+	SpaceMapPlacementKindSeat          SpaceMapPlacementKind = "seat"
+	SpaceMapPlacementKindServer        SpaceMapPlacementKind = "server"
+	SpaceMapPlacementKindSwitch        SpaceMapPlacementKind = "switch"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapPlacementKind enum.
+func (e SpaceMapPlacementKind) Valid() bool {
+	switch e {
+	case SpaceMapPlacementKindNetworkDevice:
+		return true
+	case SpaceMapPlacementKindRack:
+		return true
+	case SpaceMapPlacementKindSeat:
+		return true
+	case SpaceMapPlacementKindServer:
+		return true
+	case SpaceMapPlacementKindSwitch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapResourceKind.
+const (
+	SpaceMapResourceKindDockerHost SpaceMapResourceKind = "docker_host"
+	SpaceMapResourceKindNasBinding SpaceMapResourceKind = "nas_binding"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapResourceKind enum.
+func (e SpaceMapResourceKind) Valid() bool {
+	switch e {
+	case SpaceMapResourceKindDockerHost:
+		return true
+	case SpaceMapResourceKindNasBinding:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapShowcaseSource.
+const (
+	SpaceMapShowcaseSourceAppHosting    SpaceMapShowcaseSource = "app_hosting"
+	SpaceMapShowcaseSourceAssistantMesh SpaceMapShowcaseSource = "assistant_mesh"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapShowcaseSource enum.
+func (e SpaceMapShowcaseSource) Valid() bool {
+	switch e {
+	case SpaceMapShowcaseSourceAppHosting:
+		return true
+	case SpaceMapShowcaseSourceAssistantMesh:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SystemIntegrationCategory.
 const (
 	SystemIntegrationCategoryAI                SystemIntegrationCategory = "ai"
@@ -14166,16 +15697,16 @@ func (e VirtualizationWorkerPoolSpecOwner) Valid() bool {
 
 // Defines values for WorkbenchAgentRunExecutionOwner.
 const (
-	WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = "external"
-	WorkbenchAgentRunExecutionOwnerNative   WorkbenchAgentRunExecutionOwner = "native"
+	External WorkbenchAgentRunExecutionOwner = "external"
+	Native   WorkbenchAgentRunExecutionOwner = "native"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentRunExecutionOwner enum.
 func (e WorkbenchAgentRunExecutionOwner) Valid() bool {
 	switch e {
-	case WorkbenchAgentRunExecutionOwnerExternal:
+	case External:
 		return true
-	case WorkbenchAgentRunExecutionOwnerNative:
+	case Native:
 		return true
 	default:
 		return false
@@ -15193,6 +16724,24 @@ func (e WorkflowRunScope) Valid() bool {
 	}
 }
 
+// Defines values for WorkspaceHostedAppSourceKind.
+const (
+	WorkspaceHostedAppSourceKindConversationArtifact WorkspaceHostedAppSourceKind = "conversation_artifact"
+	WorkspaceHostedAppSourceKindPersonalEnvironment  WorkspaceHostedAppSourceKind = "personal_environment"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceHostedAppSourceKind enum.
+func (e WorkspaceHostedAppSourceKind) Valid() bool {
+	switch e {
+	case WorkspaceHostedAppSourceKindConversationArtifact:
+		return true
+	case WorkspaceHostedAppSourceKindPersonalEnvironment:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentProviderRolloutAction.
 const (
 	AgentProviderRolloutActionPause    AgentProviderRolloutAction = "pause"
@@ -15264,19 +16813,19 @@ func (e SohaCacheModeHeader) Valid() bool {
 
 // Defines values for DecideAIGatewayApprovalRequestParamsAction.
 const (
-	Approve DecideAIGatewayApprovalRequestParamsAction = "approve"
-	Cancel  DecideAIGatewayApprovalRequestParamsAction = "cancel"
-	Reject  DecideAIGatewayApprovalRequestParamsAction = "reject"
+	DecideAIGatewayApprovalRequestParamsActionApprove DecideAIGatewayApprovalRequestParamsAction = "approve"
+	DecideAIGatewayApprovalRequestParamsActionCancel  DecideAIGatewayApprovalRequestParamsAction = "cancel"
+	DecideAIGatewayApprovalRequestParamsActionReject  DecideAIGatewayApprovalRequestParamsAction = "reject"
 )
 
 // Valid indicates whether the value is a known member of the DecideAIGatewayApprovalRequestParamsAction enum.
 func (e DecideAIGatewayApprovalRequestParamsAction) Valid() bool {
 	switch e {
-	case Approve:
+	case DecideAIGatewayApprovalRequestParamsActionApprove:
 		return true
-	case Cancel:
+	case DecideAIGatewayApprovalRequestParamsActionCancel:
 		return true
-	case Reject:
+	case DecideAIGatewayApprovalRequestParamsActionReject:
 		return true
 	default:
 		return false
@@ -16296,19 +17845,19 @@ func (e ListApplicationEnvironmentTargetCandidatesParamsWorkloadKind) Valid() bo
 
 // Defines values for ExecuteKubernetesWorkloadActionConditionalParamsKind.
 const (
-	ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
-	ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
-	ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
+	DaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
+	Deployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
+	StatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
 )
 
 // Valid indicates whether the value is a known member of the ExecuteKubernetesWorkloadActionConditionalParamsKind enum.
 func (e ExecuteKubernetesWorkloadActionConditionalParamsKind) Valid() bool {
 	switch e {
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet:
+	case DaemonSet:
 		return true
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment:
+	case Deployment:
 		return true
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet:
+	case StatefulSet:
 		return true
 	default:
 		return false
@@ -16354,6 +17903,153 @@ func (e ListComputeTasksParamsSortOrder) Valid() bool {
 	}
 }
 
+// Defines values for ListAssistantMeshAssetsParamsView.
+const (
+	Mine   ListAssistantMeshAssetsParamsView = "mine"
+	Review ListAssistantMeshAssetsParamsView = "review"
+	Shared ListAssistantMeshAssetsParamsView = "shared"
+)
+
+// Valid indicates whether the value is a known member of the ListAssistantMeshAssetsParamsView enum.
+func (e ListAssistantMeshAssetsParamsView) Valid() bool {
+	switch e {
+	case Mine:
+		return true
+	case Review:
+		return true
+	case Shared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAssistantMeshAssetsParamsKind.
+const (
+	ListAssistantMeshAssetsParamsKindExperienceCard ListAssistantMeshAssetsParamsKind = "experience_card"
+	ListAssistantMeshAssetsParamsKindMCP            ListAssistantMeshAssetsParamsKind = "mcp"
+	ListAssistantMeshAssetsParamsKindSkill          ListAssistantMeshAssetsParamsKind = "skill"
+	ListAssistantMeshAssetsParamsKindWorkPulse      ListAssistantMeshAssetsParamsKind = "work_pulse"
+)
+
+// Valid indicates whether the value is a known member of the ListAssistantMeshAssetsParamsKind enum.
+func (e ListAssistantMeshAssetsParamsKind) Valid() bool {
+	switch e {
+	case ListAssistantMeshAssetsParamsKindExperienceCard:
+		return true
+	case ListAssistantMeshAssetsParamsKindMCP:
+		return true
+	case ListAssistantMeshAssetsParamsKindSkill:
+		return true
+	case ListAssistantMeshAssetsParamsKindWorkPulse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAssistantMeshAssetParamsKind.
+const (
+	GetAssistantMeshAssetParamsKindMCP GetAssistantMeshAssetParamsKind = "mcp"
+)
+
+// Valid indicates whether the value is a known member of the GetAssistantMeshAssetParamsKind enum.
+func (e GetAssistantMeshAssetParamsKind) Valid() bool {
+	switch e {
+	case GetAssistantMeshAssetParamsKindMCP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ActOnAssistantMeshAssetParamsKind.
+const (
+	ActOnAssistantMeshAssetParamsKindMCP ActOnAssistantMeshAssetParamsKind = "mcp"
+)
+
+// Valid indicates whether the value is a known member of the ActOnAssistantMeshAssetParamsKind enum.
+func (e ActOnAssistantMeshAssetParamsKind) Valid() bool {
+	switch e {
+	case ActOnAssistantMeshAssetParamsKindMCP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ActOnAssistantMeshAssetParamsAction.
+const (
+	ActOnAssistantMeshAssetParamsActionApprove  ActOnAssistantMeshAssetParamsAction = "approve"
+	ActOnAssistantMeshAssetParamsActionInvoke   ActOnAssistantMeshAssetParamsAction = "invoke"
+	ActOnAssistantMeshAssetParamsActionPublish  ActOnAssistantMeshAssetParamsAction = "publish"
+	ActOnAssistantMeshAssetParamsActionReject   ActOnAssistantMeshAssetParamsAction = "reject"
+	ActOnAssistantMeshAssetParamsActionRevoke   ActOnAssistantMeshAssetParamsAction = "revoke"
+	ActOnAssistantMeshAssetParamsActionRun      ActOnAssistantMeshAssetParamsAction = "run"
+	ActOnAssistantMeshAssetParamsActionTrial    ActOnAssistantMeshAssetParamsAction = "trial"
+	ActOnAssistantMeshAssetParamsActionWithdraw ActOnAssistantMeshAssetParamsAction = "withdraw"
+)
+
+// Valid indicates whether the value is a known member of the ActOnAssistantMeshAssetParamsAction enum.
+func (e ActOnAssistantMeshAssetParamsAction) Valid() bool {
+	switch e {
+	case ActOnAssistantMeshAssetParamsActionApprove:
+		return true
+	case ActOnAssistantMeshAssetParamsActionInvoke:
+		return true
+	case ActOnAssistantMeshAssetParamsActionPublish:
+		return true
+	case ActOnAssistantMeshAssetParamsActionReject:
+		return true
+	case ActOnAssistantMeshAssetParamsActionRevoke:
+		return true
+	case ActOnAssistantMeshAssetParamsActionRun:
+		return true
+	case ActOnAssistantMeshAssetParamsActionTrial:
+		return true
+	case ActOnAssistantMeshAssetParamsActionWithdraw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAssistantMeshDelegationsParamsDirection.
+const (
+	ListAssistantMeshDelegationsParamsDirectionInbox ListAssistantMeshDelegationsParamsDirection = "inbox"
+	ListAssistantMeshDelegationsParamsDirectionSent  ListAssistantMeshDelegationsParamsDirection = "sent"
+)
+
+// Valid indicates whether the value is a known member of the ListAssistantMeshDelegationsParamsDirection enum.
+func (e ListAssistantMeshDelegationsParamsDirection) Valid() bool {
+	switch e {
+	case ListAssistantMeshDelegationsParamsDirectionInbox:
+		return true
+	case ListAssistantMeshDelegationsParamsDirectionSent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAssistantMeshInquiriesParamsDirection.
+const (
+	ListAssistantMeshInquiriesParamsDirectionInbox ListAssistantMeshInquiriesParamsDirection = "inbox"
+	ListAssistantMeshInquiriesParamsDirectionSent  ListAssistantMeshInquiriesParamsDirection = "sent"
+)
+
+// Valid indicates whether the value is a known member of the ListAssistantMeshInquiriesParamsDirection enum.
+func (e ListAssistantMeshInquiriesParamsDirection) Valid() bool {
+	switch e {
+	case ListAssistantMeshInquiriesParamsDirectionInbox:
+		return true
+	case ListAssistantMeshInquiriesParamsDirectionSent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SearchWorkbenchMessagesParamsWorkspace.
 const (
 	SearchWorkbenchMessagesParamsWorkspaceChat SearchWorkbenchMessagesParamsWorkspace = "chat"
@@ -16374,16 +18070,16 @@ func (e SearchWorkbenchMessagesParamsWorkspace) Valid() bool {
 
 // Defines values for ExportDeliveryDocumentParamsFormat.
 const (
-	ExportDeliveryDocumentParamsFormatJSON ExportDeliveryDocumentParamsFormat = "json"
-	ExportDeliveryDocumentParamsFormatYaml ExportDeliveryDocumentParamsFormat = "yaml"
+	JSON ExportDeliveryDocumentParamsFormat = "json"
+	Yaml ExportDeliveryDocumentParamsFormat = "yaml"
 )
 
 // Valid indicates whether the value is a known member of the ExportDeliveryDocumentParamsFormat enum.
 func (e ExportDeliveryDocumentParamsFormat) Valid() bool {
 	switch e {
-	case ExportDeliveryDocumentParamsFormatJSON:
+	case JSON:
 		return true
-	case ExportDeliveryDocumentParamsFormatYaml:
+	case Yaml:
 		return true
 	default:
 		return false
@@ -16573,6 +18269,24 @@ func (e SetWorkbenchRuntimeAssetEnabledParamsKind) Valid() bool {
 	case SetWorkbenchRuntimeAssetEnabledParamsKindMCP:
 		return true
 	case SetWorkbenchRuntimeAssetEnabledParamsKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSpaceMapAssistantVisitsParamsScope.
+const (
+	SpaceMapAssistantVisitQueryScopeOrganization ListSpaceMapAssistantVisitsParamsScope = "organization"
+	SpaceMapAssistantVisitQueryScopeSelf         ListSpaceMapAssistantVisitsParamsScope = "self"
+)
+
+// Valid indicates whether the value is a known member of the ListSpaceMapAssistantVisitsParamsScope enum.
+func (e ListSpaceMapAssistantVisitsParamsScope) Valid() bool {
+	switch e {
+	case SpaceMapAssistantVisitQueryScopeOrganization:
+		return true
+	case SpaceMapAssistantVisitQueryScopeSelf:
 		return true
 	default:
 		return false
@@ -17877,6 +19591,125 @@ type AnthropicModelsResponse struct {
 // AnyValue defines model for AnyValue.
 type AnyValue = any
 
+// AppHostingAudienceCandidates defines model for AppHostingAudienceCandidates.
+type AppHostingAudienceCandidates struct {
+	Teams []AppHostingAudienceTeam `json:"teams"`
+	Users []AppHostingAudienceUser `json:"users"`
+}
+
+// AppHostingAudienceCandidatesResponse defines model for AppHostingAudienceCandidatesResponse.
+type AppHostingAudienceCandidatesResponse struct {
+	Data AppHostingAudienceCandidates `json:"data"`
+}
+
+// AppHostingAudienceTeam defines model for AppHostingAudienceTeam.
+type AppHostingAudienceTeam struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug,omitempty"`
+}
+
+// AppHostingAudienceUser defines model for AppHostingAudienceUser.
+type AppHostingAudienceUser struct {
+	Department  string `json:"department,omitempty"`
+	DisplayName string `json:"displayName"`
+	ID          string `json:"id"`
+	Username    string `json:"username"`
+}
+
+// AppHostingGatewayAccessDecision defines model for AppHostingGatewayAccessDecision.
+type AppHostingGatewayAccessDecision = HostedAppGatewayAccessDecision
+
+// AppHostingGatewayTokenRotateRequest defines model for AppHostingGatewayTokenRotateRequest.
+type AppHostingGatewayTokenRotateRequest struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// AppHostingGatewayTokenRotateResponse defines model for AppHostingGatewayTokenRotateResponse.
+type AppHostingGatewayTokenRotateResponse struct {
+	Data AppHostingGatewayTokenSecret `json:"data"`
+}
+
+// AppHostingGatewayTokenSecret defines model for AppHostingGatewayTokenSecret.
+type AppHostingGatewayTokenSecret struct {
+	RotatedAt time.Time `json:"rotatedAt"`
+	Token     string    `json:"token"`
+}
+
+// AppHostingGovernance defines model for AppHostingGovernance.
+type AppHostingGovernance struct {
+	// DataCapacityWarningMiB Administrative alert threshold per managed application database in MiB.
+	DataCapacityWarningMiB int32                     `json:"dataCapacityWarningMiB"`
+	MaxDynamicAppsPerOwner int32                     `json:"maxDynamicAppsPerOwner"`
+	QuotaOverrides         []AppHostingQuotaOverride `json:"quotaOverrides"`
+	RuntimeLimits          AppHostingRuntimeLimits   `json:"runtimeLimits"`
+}
+
+// AppHostingOrganizationVisibilityPolicy defines model for AppHostingOrganizationVisibilityPolicy.
+type AppHostingOrganizationVisibilityPolicy string
+
+// AppHostingQuotaOverride defines model for AppHostingQuotaOverride.
+type AppHostingQuotaOverride struct {
+	ID             string                       `json:"id"`
+	MaxDynamicApps int32                        `json:"maxDynamicApps,omitempty"`
+	MaxStaticApps  int32                        `json:"maxStaticApps,omitempty"`
+	Scope          AppHostingQuotaOverrideScope `json:"scope"`
+}
+
+// AppHostingQuotaOverrideScope defines model for AppHostingQuotaOverride.Scope.
+type AppHostingQuotaOverrideScope string
+
+// AppHostingRuntimeLimits defines model for AppHostingRuntimeLimits.
+type AppHostingRuntimeLimits struct {
+	CPUMilli         int32 `json:"cpuMilli"`
+	MaxReplicas      int32 `json:"maxReplicas"`
+	MemoryMiB        int32 `json:"memoryMiB"`
+	ScaleDownSeconds int32 `json:"scaleDownSeconds"`
+}
+
+// AppHostingSettings defines model for AppHostingSettings.
+type AppHostingSettings struct {
+	AllowOrganizationVisibility  bool                                   `json:"allowOrganizationVisibility"`
+	AppsDomain                   string                                 `json:"appsDomain"`
+	Enabled                      bool                                   `json:"enabled"`
+	GatewayTokenConfigured       bool                                   `json:"gatewayTokenConfigured"`
+	Governance                   *AppHostingGovernance                  `json:"governance,omitempty"`
+	MaxAppsPerOwner              int32                                  `json:"maxAppsPerOwner"`
+	MaxBundleCompressedBytes     int64                                  `json:"maxBundleCompressedBytes"`
+	MaxBundleFileCount           int32                                  `json:"maxBundleFileCount"`
+	MaxBundleUncompressedBytes   int64                                  `json:"maxBundleUncompressedBytes"`
+	OrganizationVisibilityPolicy AppHostingOrganizationVisibilityPolicy `json:"organizationVisibilityPolicy,omitempty"`
+	PolicyVersion                int64                                  `json:"policyVersion,omitempty"`
+	PublicScheme                 string                                 `json:"publicScheme"`
+	RetainedRevisionsPerApp      int32                                  `json:"retainedRevisionsPerApp"`
+	StorageIntegrationID         string                                 `json:"storageIntegrationId"`
+	StoragePrefix                string                                 `json:"storagePrefix"`
+	UpdatedAt                    *time.Time                             `json:"updatedAt,omitempty"`
+	UpdatedBy                    string                                 `json:"updatedBy,omitempty"`
+}
+
+// AppHostingSettingsResponse defines model for AppHostingSettingsResponse.
+type AppHostingSettingsResponse struct {
+	Data AppHostingSettings `json:"data"`
+}
+
+// AppHostingSettingsUpdateRequest defines model for AppHostingSettingsUpdateRequest.
+type AppHostingSettingsUpdateRequest struct {
+	AllowOrganizationVisibility  *bool                                  `json:"allowOrganizationVisibility,omitempty"`
+	AppsDomain                   string                                 `json:"appsDomain,omitempty"`
+	Enabled                      bool                                   `json:"enabled"`
+	Governance                   *AppHostingGovernance                  `json:"governance,omitempty"`
+	MaxAppsPerOwner              int32                                  `json:"maxAppsPerOwner,omitempty"`
+	MaxBundleCompressedBytes     int64                                  `json:"maxBundleCompressedBytes,omitempty"`
+	MaxBundleFileCount           int32                                  `json:"maxBundleFileCount,omitempty"`
+	MaxBundleUncompressedBytes   int64                                  `json:"maxBundleUncompressedBytes,omitempty"`
+	OrganizationVisibilityPolicy AppHostingOrganizationVisibilityPolicy `json:"organizationVisibilityPolicy,omitempty"`
+	PublicScheme                 string                                 `json:"publicScheme,omitempty"`
+	RetainedRevisionsPerApp      int32                                  `json:"retainedRevisionsPerApp,omitempty"`
+	StorageIntegrationID         string                                 `json:"storageIntegrationId,omitempty"`
+	StoragePrefix                string                                 `json:"storagePrefix,omitempty"`
+}
+
 // Application defines model for Application.
 type Application struct {
 	BuildContextDir     string         `json:"buildContextDir,omitempty"`
@@ -17901,7 +19734,13 @@ type Application struct {
 	RepositoryPath      string         `json:"repositoryPath,omitempty"`
 	RepositoryProjectID string         `json:"repositoryProjectId,omitempty"`
 	RepositoryProvider  string         `json:"repositoryProvider,omitempty"`
-	UpdatedAt           time.Time      `json:"updatedAt"`
+
+	// ServiceCount Count of services in this application when the caller has service read permission.
+	ServiceCount int `json:"serviceCount,omitempty"`
+
+	// ServiceKinds Deduplicated serviceKind values in this application when the caller has service read permission.
+	ServiceKinds []string  `json:"serviceKinds,omitempty"`
+	UpdatedAt    time.Time `json:"updatedAt"`
 
 	// Version Server-maintained configuration version. Read together with repositories and buildSources; use as expectedVersion when updating.
 	Version int64 `json:"version,omitempty"`
@@ -18089,6 +19928,39 @@ type ApplicationEnvironmentListEnvelope struct {
 	Items []ApplicationEnvironment `json:"items,omitempty"`
 }
 
+// ApplicationEnvironmentNavigation defines model for ApplicationEnvironmentNavigation.
+type ApplicationEnvironmentNavigation struct {
+	ActionKind               string `json:"actionKind,omitempty"`
+	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
+	ClusterID                string `json:"clusterId,omitempty"`
+	EnvironmentID            string `json:"environmentId"`
+	EnvironmentKey           string `json:"environmentKey"`
+	EnvironmentName          string `json:"environmentName"`
+	IsProduction             bool   `json:"isProduction"`
+	Namespace                string `json:"namespace,omitempty"`
+	RequiresApproval         bool   `json:"requiresApproval"`
+}
+
+// ApplicationEnvironmentNavigationEnvelope defines model for ApplicationEnvironmentNavigationEnvelope.
+type ApplicationEnvironmentNavigationEnvelope struct {
+	Data []ApplicationEnvironmentNavigation `json:"data"`
+}
+
+// ApplicationEnvironmentRuntimeSummary defines model for ApplicationEnvironmentRuntimeSummary.
+type ApplicationEnvironmentRuntimeSummary struct {
+	Environment       ApplicationRuntimeEnvironment                         `json:"environment"`
+	ObservationStatus ApplicationEnvironmentRuntimeSummaryObservationStatus `json:"observationStatus"`
+	ObservedAt        time.Time                                             `json:"observedAt"`
+}
+
+// ApplicationEnvironmentRuntimeSummaryObservationStatus defines model for ApplicationEnvironmentRuntimeSummary.ObservationStatus.
+type ApplicationEnvironmentRuntimeSummaryObservationStatus string
+
+// ApplicationEnvironmentRuntimeSummaryEnvelope defines model for ApplicationEnvironmentRuntimeSummaryEnvelope.
+type ApplicationEnvironmentRuntimeSummaryEnvelope struct {
+	Data ApplicationEnvironmentRuntimeSummary `json:"data"`
+}
+
 // ApplicationInput defines model for ApplicationInput.
 type ApplicationInput struct {
 	BuildContextDir string             `json:"buildContextDir,omitempty"`
@@ -18161,6 +20033,7 @@ type ApplicationRuntimeWorkload struct {
 	BuildSource              *BuildSource      `json:"buildSource,omitempty"`
 	ClusterID                string            `json:"clusterId"`
 	DesiredReplicas          int               `json:"desiredReplicas"`
+	HealthStatus             string            `json:"healthStatus,omitempty"`
 	Labels                   map[string]string `json:"labels,omitempty"`
 	LatestBuild              *BuildRecord      `json:"latestBuild,omitempty"`
 	LatestBundle             *ReleaseBundle    `json:"latestBundle,omitempty"`
@@ -18170,6 +20043,8 @@ type ApplicationRuntimeWorkload struct {
 	Namespace                string            `json:"namespace"`
 	ReadyReplicas            int               `json:"readyReplicas"`
 	Selector                 map[string]string `json:"selector,omitempty"`
+	ServiceID                string            `json:"serviceId,omitempty"`
+	ServiceKey               string            `json:"serviceKey,omitempty"`
 
 	// Source Safe source identity captured from an authorized live read. No YAML, spec values, annotations or status are persisted here. For native workloads specDigest covers configuration and ownership metadata excluding status/resourceVersion. For CRs it fences the public UID, generation and owner references without hashing secret content; metadata-only edits are outside that fence. CRs without a positive generation are rejected. UID identifies recreation.
 	Source          *KubernetesImportSource                `json:"source,omitempty"`
@@ -18243,6 +20118,24 @@ type ApplicationServiceContainerInput struct {
 	RuntimePorts       []int          `json:"runtimePorts,omitempty"`
 }
 
+// ApplicationServiceDirectoryEnvelope defines model for ApplicationServiceDirectoryEnvelope.
+type ApplicationServiceDirectoryEnvelope struct {
+	Data []ApplicationServiceDirectoryItem `json:"data"`
+}
+
+// ApplicationServiceDirectoryItem defines model for ApplicationServiceDirectoryItem.
+type ApplicationServiceDirectoryItem struct {
+	ApplicationID string                                     `json:"applicationId"`
+	Enabled       bool                                       `json:"enabled"`
+	ID            string                                     `json:"id"`
+	Key           string                                     `json:"key"`
+	Name          string                                     `json:"name"`
+	ServiceKind   ApplicationServiceDirectoryItemServiceKind `json:"serviceKind"`
+}
+
+// ApplicationServiceDirectoryItemServiceKind defines model for ApplicationServiceDirectoryItem.ServiceKind.
+type ApplicationServiceDirectoryItemServiceKind string
+
 // ApplicationServiceEnvelope defines model for ApplicationServiceEnvelope.
 type ApplicationServiceEnvelope struct {
 	Data ApplicationService `json:"data"`
@@ -18279,6 +20172,82 @@ type ApplicationServiceListEnvelope struct {
 	// Items Legacy alias of data; both arrays contain the same authorized rows.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Items []ApplicationService `json:"items,omitempty"`
+}
+
+// ApplicationServicePod defines model for ApplicationServicePod.
+type ApplicationServicePod struct {
+	ClusterID string `json:"clusterId"`
+
+	// Pod Current Pod status with verified immutable UID.
+	Pod struct {
+		AgeSeconds     int64    `json:"ageSeconds"`
+		AllowedActions []string `json:"allowedActions,omitempty"`
+
+		// ContainerStatuses Init containers followed by ordinary containers in spec order, including unknown entries before status is reported. Restartable init containers have kind sidecar. Does not include ephemeral containers.
+		ContainerStatuses      []KubernetesPodContainerStatus `json:"containerStatuses,omitempty"`
+		CPU                    string                         `json:"cpu,omitempty"`
+		CreatedAt              string                         `json:"createdAt,omitempty"`
+		Labels                 *KubernetesStringMap           `json:"labels,omitempty"`
+		Limits                 *KubernetesResourceQuantity    `json:"limits,omitempty"`
+		Memory                 string                         `json:"memory,omitempty"`
+		Name                   string                         `json:"name"`
+		Namespace              string                         `json:"namespace"`
+		NodeName               string                         `json:"nodeName,omitempty"`
+		PersistentVolumeClaims []string                       `json:"persistentVolumeClaims,omitempty"`
+		Phase                  string                         `json:"phase"`
+		PodIP                  string                         `json:"podIp,omitempty"`
+
+		// QosClass Kubernetes status.qosClass, omitted when not reported.
+		QosClass        string                      `json:"qosClass,omitempty"`
+		ReadyContainers string                      `json:"readyContainers"`
+		Requests        *KubernetesResourceQuantity `json:"requests,omitempty"`
+		Restarts        int32                       `json:"restarts"`
+		UID             string                      `json:"uid"`
+	} `json:"pod"`
+	TargetID     string `json:"targetId,omitempty"`
+	WorkloadKind string `json:"workloadKind"`
+	WorkloadName string `json:"workloadName"`
+}
+
+// ApplicationServicePods defines model for ApplicationServicePods.
+type ApplicationServicePods struct {
+	Items []ApplicationServicePod `json:"items"`
+
+	// Reason Stable reason code for an incomplete observation or unverified ownership.
+	Reason string                       `json:"reason,omitempty"`
+	Status ApplicationServicePodsStatus `json:"status"`
+}
+
+// ApplicationServicePodsStatus defines model for ApplicationServicePods.Status.
+type ApplicationServicePodsStatus string
+
+// ApplicationServicePodsEnvelope defines model for ApplicationServicePodsEnvelope.
+type ApplicationServicePodsEnvelope struct {
+	Data ApplicationServicePods `json:"data"`
+}
+
+// ApplicationWorkbenchEntry defines model for ApplicationWorkbenchEntry.
+type ApplicationWorkbenchEntry struct {
+	Application  Application                        `json:"application"`
+	Environments []ApplicationEnvironmentNavigation `json:"environments"`
+	Services     []ApplicationServiceDirectoryItem  `json:"services"`
+}
+
+// ApplicationWorkbenchRefreshEnvelope defines model for ApplicationWorkbenchRefreshEnvelope.
+type ApplicationWorkbenchRefreshEnvelope struct {
+	Data ApplicationWorkbenchRefreshResult `json:"data"`
+}
+
+// ApplicationWorkbenchRefreshRequest defines model for ApplicationWorkbenchRefreshRequest.
+type ApplicationWorkbenchRefreshRequest struct {
+	ApplicationID string `json:"applicationId"`
+}
+
+// ApplicationWorkbenchRefreshResult defines model for ApplicationWorkbenchRefreshResult.
+type ApplicationWorkbenchRefreshResult struct {
+	Entry              *ApplicationWorkbenchEntry `json:"entry,omitempty"`
+	PermissionSnapshot *PermissionSnapshot        `json:"permissionSnapshot,omitempty"`
+	Session            AuthResult                 `json:"session"`
 }
 
 // ApplicationWorkflowInput defines model for ApplicationWorkflowInput.
@@ -18422,6 +20391,632 @@ type ApprovalTrace struct {
 	TeamApprovedCounts     map[string]int          `json:"teamApprovedCounts,omitempty"`
 	WorkflowRunID          string                  `json:"workflowRunId,omitempty"`
 }
+
+// ApproveHostedAppVisibilityRequest defines model for ApproveHostedAppVisibilityRequest.
+type ApproveHostedAppVisibilityRequest struct {
+	Comment string `json:"comment,omitempty"`
+}
+
+// AssistantMeshActionEnvelope defines model for AssistantMeshActionEnvelope.
+type AssistantMeshActionEnvelope struct {
+	Data AssistantMeshActionResult `json:"data"`
+}
+
+// AssistantMeshActionRequest defines model for AssistantMeshActionRequest.
+type AssistantMeshActionRequest struct {
+	Audience *AssistantMeshAudience `json:"audience,omitempty"`
+
+	// ExpectedDigest Use the draft digest for trial and publish, the review candidate digest for approve, reject and withdraw, and the published digest for run, invoke and revoke.
+	ExpectedDigest string `json:"expectedDigest,omitempty"`
+
+	// ExpectedVersion Exact published Skill version required by the run action when supplied alongside expectedDigest.
+	ExpectedVersion *int `json:"expectedVersion,omitempty"`
+	LifetimeDays    int  `json:"lifetimeDays,omitempty"`
+
+	// LifetimeHours Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum.
+	LifetimeHours int                                                                   `json:"lifetimeHours,omitempty"`
+	Parameters    map[string]AssistantMeshActionRequest_Parameters_AdditionalProperties `json:"parameters,omitempty"`
+	Permanent     bool                                                                  `json:"permanent,omitempty"`
+	Prompt        string                                                                `json:"prompt,omitempty"`
+	Reason        string                                                                `json:"reason,omitempty"`
+	RequestID     string                                                                `json:"requestId,omitempty"`
+	ResourceID    openapi_types.UUID                                                    `json:"resourceId,omitempty"`
+	SessionID     openapi_types.UUID                                                    `json:"sessionId,omitempty"`
+}
+
+// AssistantMeshActionRequestParameters0 defines model for .
+type AssistantMeshActionRequestParameters0 = string
+
+// AssistantMeshActionRequestParameters1 defines model for .
+type AssistantMeshActionRequestParameters1 = float32
+
+// AssistantMeshActionRequestParameters2 defines model for .
+type AssistantMeshActionRequestParameters2 = bool
+
+// AssistantMeshActionRequest_Parameters_AdditionalProperties defines model for AssistantMeshActionRequest.parameters.AdditionalProperties.
+type AssistantMeshActionRequest_Parameters_AdditionalProperties struct {
+	union json.RawMessage
+}
+
+// AssistantMeshActionResult defines model for AssistantMeshActionResult.
+type AssistantMeshActionResult struct {
+	Asset   AssistantMeshAsset          `json:"asset"`
+	Project *AssistantMeshProjectResult `json:"project,omitempty"`
+	RunID   string                      `json:"runId,omitempty"`
+}
+
+// AssistantMeshAsset defines model for AssistantMeshAsset.
+type AssistantMeshAsset struct {
+	Draft       *AssistantMeshAssetInput `json:"draft,omitempty"`
+	DraftDigest string                   `json:"draftDigest,omitempty"`
+	Findings    []string                 `json:"findings,omitempty"`
+	ID          openapi_types.UUID       `json:"id"`
+	Kind        AssistantMeshAssetKind   `json:"kind"`
+
+	// OriginalAuthorUserID Original author of an inherited publication.
+	OriginalAuthorUserID openapi_types.UUID              `json:"originalAuthorUserId,omitempty"`
+	OwnerUserID          openapi_types.UUID              `json:"ownerUserId"`
+	Published            *AssistantMeshVersion           `json:"published,omitempty"`
+	Review               *AssistantMeshPublicationReview `json:"review,omitempty"`
+	Trial                *AssistantMeshTrial             `json:"trial,omitempty"`
+}
+
+// AssistantMeshAssetKind defines model for AssistantMeshAsset.Kind.
+type AssistantMeshAssetKind string
+
+// AssistantMeshAssetEnvelope defines model for AssistantMeshAssetEnvelope.
+type AssistantMeshAssetEnvelope struct {
+	Data AssistantMeshAsset `json:"data"`
+}
+
+// AssistantMeshAssetInput defines model for AssistantMeshAssetInput.
+type AssistantMeshAssetInput struct {
+	Applicability string `json:"applicability,omitempty"`
+
+	// BlockerReason Optional short blockers for a work pulse.
+	BlockerReason string `json:"blockerReason,omitempty"`
+	Body          string `json:"body"`
+	Dependencies  []struct {
+		ID      string `json:"id"`
+		Version string `json:"version"`
+	} `json:"dependencies,omitempty"`
+
+	// Files Named UTF-8 text attachments. ZIP attachment values contain base64-encoded ZIP bytes.
+	Files      map[string]string           `json:"files,omitempty"`
+	Kind       AssistantMeshAssetInputKind `json:"kind"`
+	Parameters map[string]struct {
+		Description string                                `json:"description,omitempty"`
+		Required    bool                                  `json:"required,omitempty"`
+		Type        AssistantMeshAssetInputParametersType `json:"type"`
+	} `json:"parameters,omitempty"`
+
+	// SkillRef Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. On draft updates, omit this field to keep the existing reference or send null to clear it.
+	SkillRef   *AssistantMeshSkillReference `json:"skillRef,omitempty"`
+	Title      string                       `json:"title"`
+	WorkStatus AssistantMeshWorkStatus      `json:"workStatus,omitempty"`
+}
+
+// AssistantMeshAssetInputKind defines model for AssistantMeshAssetInput.Kind.
+type AssistantMeshAssetInputKind string
+
+// AssistantMeshAssetInputParametersType defines model for AssistantMeshAssetInput.Parameters.Type.
+type AssistantMeshAssetInputParametersType string
+
+// AssistantMeshAssetPage defines model for AssistantMeshAssetPage.
+type AssistantMeshAssetPage struct {
+	Items              []AssistantMeshAsset `json:"items"`
+	NextOffset         int                  `json:"nextOffset,omitempty"`
+	PublishingDefaults *struct {
+		AllowPermanentExperienceCards bool                                               `json:"allowPermanentExperienceCards"`
+		LifetimeDays                  int                                                `json:"lifetimeDays"`
+		Visibility                    AssistantMeshAssetPagePublishingDefaultsVisibility `json:"visibility"`
+
+		// WorkPulseDefaultLifetimeHours Default Work Pulse lifetime in hours. Core caps it at workPulseMaxLifetimeDays * 24.
+		WorkPulseDefaultLifetimeHours int `json:"workPulseDefaultLifetimeHours,omitempty"`
+
+		// WorkPulseMaxLifetimeDays Maximum Work Pulse lifetime in days for publication and inquiry sharing.
+		WorkPulseMaxLifetimeDays int `json:"workPulseMaxLifetimeDays,omitempty"`
+	} `json:"publishingDefaults,omitempty"`
+}
+
+// AssistantMeshAssetPagePublishingDefaultsVisibility defines model for AssistantMeshAssetPage.PublishingDefaults.Visibility.
+type AssistantMeshAssetPagePublishingDefaultsVisibility string
+
+// AssistantMeshAudience defines model for AssistantMeshAudience.
+type AssistantMeshAudience struct {
+	Projects   []string                        `json:"projects,omitempty"`
+	Teams      []string                        `json:"teams,omitempty"`
+	Visibility AssistantMeshAudienceVisibility `json:"visibility"`
+}
+
+// AssistantMeshAudienceVisibility defines model for AssistantMeshAudience.Visibility.
+type AssistantMeshAudienceVisibility string
+
+// AssistantMeshDelegation defines model for AssistantMeshDelegation.
+type AssistantMeshDelegation struct {
+	CallerID   openapi_types.UUID                `json:"callerId"`
+	CallerName string                            `json:"callerName"`
+	Capability AssistantMeshDelegationCapability `json:"capability"`
+	ClosedAt   *time.Time                        `json:"closedAt,omitempty"`
+	CreatedAt  time.Time                         `json:"createdAt"`
+	ExpiresAt  time.Time                         `json:"expiresAt"`
+	Field      AssistantMeshDelegationField      `json:"field"`
+	ID         openapi_types.UUID                `json:"id"`
+	InputHash  string                            `json:"inputHash"`
+	OwnerID    openapi_types.UUID                `json:"ownerId"`
+	OwnerName  string                            `json:"ownerName"`
+	Result     string                            `json:"result,omitempty"`
+	Status     AssistantMeshDelegationStatus     `json:"status"`
+}
+
+// AssistantMeshDelegationCapability defines model for AssistantMeshDelegation.Capability.
+type AssistantMeshDelegationCapability string
+
+// AssistantMeshDelegationField defines model for AssistantMeshDelegation.Field.
+type AssistantMeshDelegationField string
+
+// AssistantMeshDelegationStatus defines model for AssistantMeshDelegation.Status.
+type AssistantMeshDelegationStatus string
+
+// AssistantMeshDelegationApproval defines model for AssistantMeshDelegationApproval.
+type AssistantMeshDelegationApproval struct {
+	Delegation AssistantMeshDelegation `json:"delegation"`
+	Fence      int                     `json:"fence"`
+	Ticket     string                  `json:"ticket"`
+}
+
+// AssistantMeshDelegationApprovalEnvelope defines model for AssistantMeshDelegationApprovalEnvelope.
+type AssistantMeshDelegationApprovalEnvelope struct {
+	Data AssistantMeshDelegationApproval `json:"data"`
+}
+
+// AssistantMeshDelegationApproveInput defines model for AssistantMeshDelegationApproveInput.
+type AssistantMeshDelegationApproveInput struct {
+	DeviceID  openapi_types.UUID                      `json:"deviceId"`
+	InputHash string                                  `json:"inputHash"`
+	Mode      AssistantMeshDelegationApproveInputMode `json:"mode"`
+	Proof     string                                  `json:"proof"`
+}
+
+// AssistantMeshDelegationApproveInputMode defines model for AssistantMeshDelegationApproveInput.Mode.
+type AssistantMeshDelegationApproveInputMode string
+
+// AssistantMeshDelegationClaimInput defines model for AssistantMeshDelegationClaimInput.
+type AssistantMeshDelegationClaimInput struct {
+	DeviceID  openapi_types.UUID `json:"deviceId"`
+	Fence     int                `json:"fence"`
+	InputHash string             `json:"inputHash"`
+	Proof     string             `json:"proof"`
+	Ticket    string             `json:"ticket"`
+}
+
+// AssistantMeshDelegationDeclineInput defines model for AssistantMeshDelegationDeclineInput.
+type AssistantMeshDelegationDeclineInput = map[string]any
+
+// AssistantMeshDelegationDeliverInput defines model for AssistantMeshDelegationDeliverInput.
+type AssistantMeshDelegationDeliverInput struct {
+	DeviceID  openapi_types.UUID `json:"deviceId"`
+	Fence     int                `json:"fence"`
+	InputHash string             `json:"inputHash"`
+
+	// Nonce Device-held nonce for the preview commitment.
+	Nonce  string `json:"nonce"`
+	Proof  string `json:"proof"`
+	Result string `json:"result"`
+}
+
+// AssistantMeshDelegationEnvelope defines model for AssistantMeshDelegationEnvelope.
+type AssistantMeshDelegationEnvelope struct {
+	Data AssistantMeshDelegation `json:"data"`
+}
+
+// AssistantMeshDelegationInput defines model for AssistantMeshDelegationInput.
+type AssistantMeshDelegationInput struct {
+	Capability AssistantMeshDelegationInputCapability `json:"capability"`
+	Field      AssistantMeshDelegationInputField      `json:"field"`
+	OwnerID    openapi_types.UUID                     `json:"ownerId"`
+	RequestID  openapi_types.UUID                     `json:"requestId"`
+}
+
+// AssistantMeshDelegationInputCapability defines model for AssistantMeshDelegationInput.Capability.
+type AssistantMeshDelegationInputCapability string
+
+// AssistantMeshDelegationInputField defines model for AssistantMeshDelegationInput.Field.
+type AssistantMeshDelegationInputField string
+
+// AssistantMeshDelegationListEnvelope defines model for AssistantMeshDelegationListEnvelope.
+type AssistantMeshDelegationListEnvelope struct {
+	Items []AssistantMeshDelegation `json:"items"`
+}
+
+// AssistantMeshDelegationReportInput defines model for AssistantMeshDelegationReportInput.
+type AssistantMeshDelegationReportInput struct {
+	DeviceID   openapi_types.UUID `json:"deviceId"`
+	Failed     bool               `json:"failed,omitempty"`
+	Fence      int                `json:"fence"`
+	InputHash  string             `json:"inputHash"`
+	Proof      string             `json:"proof"`
+	Result     string             `json:"result,omitempty"`
+	ResultHash string             `json:"resultHash,omitempty"`
+}
+
+// AssistantMeshDiscoveredAssistant defines model for AssistantMeshDiscoveredAssistant.
+type AssistantMeshDiscoveredAssistant struct {
+	Away    bool               `json:"away"`
+	Intro   string             `json:"intro"`
+	Name    string             `json:"name"`
+	OwnerID openapi_types.UUID `json:"ownerId"`
+
+	// Topics Titles of admitted published topics only.
+	Topics []string `json:"topics"`
+}
+
+// AssistantMeshDiscoveredAssistantListEnvelope defines model for AssistantMeshDiscoveredAssistantListEnvelope.
+type AssistantMeshDiscoveredAssistantListEnvelope struct {
+	Items []AssistantMeshDiscoveredAssistant `json:"items"`
+}
+
+// AssistantMeshDiscoveryInput defines model for AssistantMeshDiscoveryInput.
+type AssistantMeshDiscoveryInput struct {
+	Query string `json:"query,omitempty"`
+}
+
+// AssistantMeshDraftUpdate defines model for AssistantMeshDraftUpdate.
+type AssistantMeshDraftUpdate struct {
+	ExpectedDigest string                  `json:"expectedDigest"`
+	Input          AssistantMeshAssetInput `json:"input"`
+}
+
+// AssistantMeshExtractRequest defines model for AssistantMeshExtractRequest.
+type AssistantMeshExtractRequest struct {
+	Kind       AssistantMeshExtractRequestKind `json:"kind"`
+	MessageIDs []openapi_types.UUID            `json:"messageIds,omitempty"`
+	RunID      string                          `json:"runId,omitempty"`
+	SessionID  openapi_types.UUID              `json:"sessionId"`
+	Title      string                          `json:"title"`
+}
+
+// AssistantMeshExtractRequestKind defines model for AssistantMeshExtractRequest.Kind.
+type AssistantMeshExtractRequestKind string
+
+// AssistantMeshInheritanceAsset defines model for AssistantMeshInheritanceAsset.
+type AssistantMeshInheritanceAsset struct {
+	ID               openapi_types.UUID                `json:"id"`
+	Kind             AssistantMeshInheritanceAssetKind `json:"kind"`
+	OriginalAuthorID openapi_types.UUID                `json:"originalAuthorId"`
+	OwnerID          openapi_types.UUID                `json:"ownerId"`
+	Title            string                            `json:"title"`
+	Version          int                               `json:"version"`
+}
+
+// AssistantMeshInheritanceAssetKind defines model for AssistantMeshInheritanceAsset.Kind.
+type AssistantMeshInheritanceAssetKind string
+
+// AssistantMeshInheritanceInput defines model for AssistantMeshInheritanceInput.
+type AssistantMeshInheritanceInput struct {
+	// AssetIDs Omission selects all eligible assets of the owner. An explicit list must be nonempty.
+	AssetIDs []openapi_types.UUID `json:"assetIds,omitempty"`
+	HeirID   openapi_types.UUID   `json:"heirId"`
+	OwnerID  openapi_types.UUID   `json:"ownerId"`
+}
+
+// AssistantMeshInheritancePage defines model for AssistantMeshInheritancePage.
+type AssistantMeshInheritancePage struct {
+	Items     []AssistantMeshInheritanceAsset `json:"items"`
+	NextAfter openapi_types.UUID              `json:"nextAfter,omitempty"`
+}
+
+// AssistantMeshInheritancePageEnvelope defines model for AssistantMeshInheritancePageEnvelope.
+type AssistantMeshInheritancePageEnvelope struct {
+	Data AssistantMeshInheritancePage `json:"data"`
+}
+
+// AssistantMeshInheritanceResult defines model for AssistantMeshInheritanceResult.
+type AssistantMeshInheritanceResult struct {
+	Transferred int `json:"transferred"`
+}
+
+// AssistantMeshInheritanceResultEnvelope defines model for AssistantMeshInheritanceResultEnvelope.
+type AssistantMeshInheritanceResultEnvelope struct {
+	Data AssistantMeshInheritanceResult `json:"data"`
+}
+
+// AssistantMeshInheritanceRetirement defines model for AssistantMeshInheritanceRetirement.
+type AssistantMeshInheritanceRetirement struct {
+	// AssetIDs Omit to retire all eligible assets for the owner.
+	AssetIDs []openapi_types.UUID `json:"assetIds,omitempty"`
+	OwnerID  openapi_types.UUID   `json:"ownerId"`
+}
+
+// AssistantMeshInheritanceRetirementEnvelope defines model for AssistantMeshInheritanceRetirementEnvelope.
+type AssistantMeshInheritanceRetirementEnvelope struct {
+	Data struct {
+		Retired int `json:"retired"`
+	} `json:"data"`
+}
+
+// AssistantMeshInquiry defines model for AssistantMeshInquiry.
+type AssistantMeshInquiry struct {
+	Answer     string                         `json:"answer,omitempty"`
+	CallerID   openapi_types.UUID             `json:"callerId"`
+	CallerName string                         `json:"callerName"`
+	Citations  []AssistantMeshInquiryCitation `json:"citations,omitempty"`
+	ClosedAt   *time.Time                     `json:"closedAt,omitempty"`
+	CreatedAt  time.Time                      `json:"createdAt"`
+	DueAt      time.Time                      `json:"dueAt"`
+	ID         openapi_types.UUID             `json:"id"`
+	OwnerID    openapi_types.UUID             `json:"ownerId"`
+	OwnerName  string                         `json:"ownerName"`
+
+	// Question Empty after content expiry.
+	Question      string                      `json:"question"`
+	ReuseFeedback *AssistantMeshReuseFeedback `json:"reuseFeedback,omitempty"`
+
+	// ReuseFeedbackAvailable Present when the authenticated caller can save reuse feedback for this inquiry.
+	ReuseFeedbackAvailable bool `json:"reuseFeedbackAvailable,omitempty"`
+
+	// SharedExperienceCard Present only for the assignee when a team experience card was published with the reply.
+	SharedExperienceCard bool                       `json:"sharedExperienceCard,omitempty"`
+	Status               AssistantMeshInquiryStatus `json:"status"`
+
+	// SuggestedSkill Immutable reference to an exact published Skill version.
+	SuggestedSkill *AssistantMeshSkillReference `json:"suggestedSkill,omitempty"`
+}
+
+// AssistantMeshInquiryStatus defines model for AssistantMeshInquiry.Status.
+type AssistantMeshInquiryStatus string
+
+// AssistantMeshInquiryAudit defines model for AssistantMeshInquiryAudit.
+type AssistantMeshInquiryAudit struct {
+	Answer     string             `json:"answer"`
+	CallerID   openapi_types.UUID `json:"callerId"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	ID         openapi_types.UUID `json:"id"`
+	OwnerID    openapi_types.UUID `json:"ownerId"`
+	PurgeAfter *time.Time         `json:"purgeAfter,omitempty"`
+	Question   string             `json:"question"`
+	Status     string             `json:"status"`
+}
+
+// AssistantMeshInquiryAuditEnvelope defines model for AssistantMeshInquiryAuditEnvelope.
+type AssistantMeshInquiryAuditEnvelope struct {
+	Data AssistantMeshInquiryAudit `json:"data"`
+}
+
+// AssistantMeshInquiryAuditInput defines model for AssistantMeshInquiryAuditInput.
+type AssistantMeshInquiryAuditInput struct {
+	InquiryID openapi_types.UUID `json:"inquiryId"`
+	Reason    string             `json:"reason"`
+}
+
+// AssistantMeshInquiryCitation defines model for AssistantMeshInquiryCitation.
+type AssistantMeshInquiryCitation struct {
+	AssetID    openapi_types.UUID `json:"assetId"`
+	ObservedAt time.Time          `json:"observedAt"`
+	Title      string             `json:"title"`
+	Version    int                `json:"version"`
+}
+
+// AssistantMeshInquiryEnvelope defines model for AssistantMeshInquiryEnvelope.
+type AssistantMeshInquiryEnvelope struct {
+	Data AssistantMeshInquiry `json:"data"`
+}
+
+// AssistantMeshInquiryInput defines model for AssistantMeshInquiryInput.
+type AssistantMeshInquiryInput struct {
+	OwnerID   openapi_types.UUID `json:"ownerId"`
+	Question  string             `json:"question"`
+	RequestID openapi_types.UUID `json:"requestId"`
+}
+
+// AssistantMeshInquiryListEnvelope defines model for AssistantMeshInquiryListEnvelope.
+type AssistantMeshInquiryListEnvelope struct {
+	Items []AssistantMeshInquiry `json:"items"`
+}
+
+// AssistantMeshInquiryReplyInput defines model for AssistantMeshInquiryReplyInput.
+type AssistantMeshInquiryReplyInput struct {
+	Answer string `json:"answer"`
+}
+
+// AssistantMeshInquiryShareReplyInput defines model for AssistantMeshInquiryShareReplyInput.
+type AssistantMeshInquiryShareReplyInput struct {
+	Answer       string                                  `json:"answer"`
+	Audience     AssistantMeshAudience                   `json:"audience"`
+	Kind         AssistantMeshInquiryShareReplyInputKind `json:"kind"`
+	LifetimeDays int                                     `json:"lifetimeDays,omitempty"`
+
+	// LifetimeHours Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum.
+	LifetimeHours int `json:"lifetimeHours,omitempty"`
+
+	// Mode Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
+	Mode AssistantMeshInquiryShareReplyInputMode `json:"mode,omitempty"`
+
+	// SkillRef Immutable reference to an exact published Skill version.
+	SkillRef   *AssistantMeshSkillReference `json:"skillRef,omitempty"`
+	Summary    string                       `json:"summary"`
+	Title      string                       `json:"title"`
+	WorkStatus AssistantMeshWorkStatus      `json:"workStatus,omitempty"`
+}
+
+// AssistantMeshInquiryShareReplyInputKind defines model for AssistantMeshInquiryShareReplyInput.Kind.
+type AssistantMeshInquiryShareReplyInputKind string
+
+// AssistantMeshInquiryShareReplyInputMode Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
+type AssistantMeshInquiryShareReplyInputMode string
+
+// AssistantMeshManagedDevice defines model for AssistantMeshManagedDevice.
+type AssistantMeshManagedDevice struct {
+	DeviceID openapi_types.UUID `json:"deviceId"`
+	OwnerID  openapi_types.UUID `json:"ownerId"`
+}
+
+// AssistantMeshManagedDeviceEnvelope defines model for AssistantMeshManagedDeviceEnvelope.
+type AssistantMeshManagedDeviceEnvelope struct {
+	Data AssistantMeshManagedDevice `json:"data"`
+}
+
+// AssistantMeshManagedDeviceInput defines model for AssistantMeshManagedDeviceInput.
+type AssistantMeshManagedDeviceInput struct {
+	DeviceID  openapi_types.UUID `json:"deviceId"`
+	ProofHash string             `json:"proofHash"`
+}
+
+// AssistantMeshProjectResult defines model for AssistantMeshProjectResult.
+type AssistantMeshProjectResult struct {
+	ID     openapi_types.UUID `json:"id"`
+	Name   string             `json:"name"`
+	Status string             `json:"status"`
+}
+
+// AssistantMeshPublicationReview defines model for AssistantMeshPublicationReview.
+type AssistantMeshPublicationReview struct {
+	Candidate AssistantMeshVersion                 `json:"candidate"`
+	Reason    string                               `json:"reason,omitempty"`
+	Status    AssistantMeshPublicationReviewStatus `json:"status"`
+}
+
+// AssistantMeshPublicationReviewStatus defines model for AssistantMeshPublicationReview.Status.
+type AssistantMeshPublicationReviewStatus string
+
+// AssistantMeshQuestionInput defines model for AssistantMeshQuestionInput.
+type AssistantMeshQuestionInput struct {
+	Question string `json:"question"`
+}
+
+// AssistantMeshQuestionPreview defines model for AssistantMeshQuestionPreview.
+type AssistantMeshQuestionPreview struct {
+	// Blocked The built-in sensitive-content scan rejects this question when true.
+	Blocked  bool   `json:"blocked"`
+	Question string `json:"question"`
+}
+
+// AssistantMeshQuestionPreviewEnvelope defines model for AssistantMeshQuestionPreviewEnvelope.
+type AssistantMeshQuestionPreviewEnvelope struct {
+	Data AssistantMeshQuestionPreview `json:"data"`
+}
+
+// AssistantMeshReceptionProfile defines model for AssistantMeshReceptionProfile.
+type AssistantMeshReceptionProfile struct {
+	Away          bool   `json:"away"`
+	Intro         string `json:"intro"`
+	Open          bool   `json:"open"`
+	RetentionDays int    `json:"retentionDays"`
+}
+
+// AssistantMeshReceptionProfileEnvelope defines model for AssistantMeshReceptionProfileEnvelope.
+type AssistantMeshReceptionProfileEnvelope struct {
+	Data AssistantMeshReceptionProfile `json:"data"`
+}
+
+// AssistantMeshReceptionProfileInput defines model for AssistantMeshReceptionProfileInput.
+type AssistantMeshReceptionProfileInput struct {
+	Away  bool   `json:"away"`
+	Intro string `json:"intro"`
+	Open  bool   `json:"open"`
+}
+
+// AssistantMeshReuseFeedback defines model for AssistantMeshReuseFeedback.
+type AssistantMeshReuseFeedback struct {
+	// Independent Whether the caller resolved the inquiry independently. Present only for the resolved outcome.
+	Independent *bool                             `json:"independent,omitempty"`
+	Outcome     AssistantMeshReuseFeedbackOutcome `json:"outcome"`
+	ReportedAt  time.Time                         `json:"reportedAt"`
+}
+
+// AssistantMeshReuseFeedbackInput defines model for AssistantMeshReuseFeedbackInput.
+type AssistantMeshReuseFeedbackInput struct {
+	// Independent Required for the resolved outcome and forbidden for other outcomes.
+	Independent *bool                             `json:"independent,omitempty"`
+	Outcome     AssistantMeshReuseFeedbackOutcome `json:"outcome"`
+}
+
+// AssistantMeshReuseFeedbackOutcome defines model for AssistantMeshReuseFeedbackOutcome.
+type AssistantMeshReuseFeedbackOutcome string
+
+// AssistantMeshSettings defines model for AssistantMeshSettings.
+type AssistantMeshSettings struct {
+	AllowPermanentExperienceCards bool `json:"allowPermanentExperienceCards"`
+
+	// DefaultProfileOpen Whether the initial profile is open at the first approved Heya. Omission preserves the existing value on update.
+	DefaultProfileOpen bool `json:"defaultProfileOpen,omitempty"`
+
+	// DefaultVisibility The suggested initial audience kind. Specific teams or projects must be selected during publication.
+	DefaultVisibility AssistantMeshSettingsDefaultVisibility `json:"defaultVisibility"`
+
+	// DelegationLifetimeHours Deadline for newly created L3 delegations. Omission preserves the existing value on update.
+	DelegationLifetimeHours    int  `json:"delegationLifetimeHours,omitempty"`
+	Enabled                    bool `json:"enabled"`
+	ExperienceCardLifetimeDays int  `json:"experienceCardLifetimeDays"`
+
+	// InquiryCallerLimitPerDay Daily limit for a caller across recipients. Omission preserves the existing value on update.
+	InquiryCallerLimitPerDay int `json:"inquiryCallerLimitPerDay,omitempty"`
+
+	// InquiryMergeWindowHours Window for merging equivalent open inquiries. Omission preserves the existing value on update.
+	InquiryMergeWindowHours int `json:"inquiryMergeWindowHours,omitempty"`
+
+	// InquiryPairLimitPerHour Hourly limit for a caller and recipient pair. Omission preserves the existing value on update.
+	InquiryPairLimitPerHour int `json:"inquiryPairLimitPerHour,omitempty"`
+
+	// InquiryPendingLimit Maximum outstanding human inquiries per recipient. Omission preserves the existing value on update.
+	InquiryPendingLimit int `json:"inquiryPendingLimit,omitempty"`
+
+	// InquiryRetentionDays Body retention recorded when inquiries close. Omission preserves the existing value on update.
+	InquiryRetentionDays int `json:"inquiryRetentionDays,omitempty"`
+
+	// InquiryTimeoutHours Deadline applied to new inquiries. Omission preserves the existing value on update.
+	InquiryTimeoutHours int `json:"inquiryTimeoutHours,omitempty"`
+
+	// OrganizationApproverUserIDs Explicit reviewer user IDs. An empty list uses platform administrators.
+	OrganizationApproverUserIDs []openapi_types.UUID `json:"organizationApproverUserIds"`
+
+	// ReceptionMinScore Minimum reception score. Positive thresholds measure normalized title coverage; the deterministic lexical minimum still applies. Omission preserves the existing value on update.
+	ReceptionMinScore float32 `json:"receptionMinScore,omitempty"`
+
+	// WorkPulseDefaultLifetimeHours Default Work Pulse lifetime in hours. Core caps it at workPulseMaxLifetimeDays * 24. Omission preserves the existing value on update.
+	WorkPulseDefaultLifetimeHours int `json:"workPulseDefaultLifetimeHours,omitempty"`
+
+	// WorkPulseMaxLifetimeDays Maximum Work Pulse lifetime in days for publication and inquiry sharing. Omission preserves the existing value on update.
+	WorkPulseMaxLifetimeDays int `json:"workPulseMaxLifetimeDays,omitempty"`
+}
+
+// AssistantMeshSettingsDefaultVisibility The suggested initial audience kind. Specific teams or projects must be selected during publication.
+type AssistantMeshSettingsDefaultVisibility string
+
+// AssistantMeshSettingsEnvelope defines model for AssistantMeshSettingsEnvelope.
+type AssistantMeshSettingsEnvelope struct {
+	Data AssistantMeshSettings `json:"data"`
+}
+
+// AssistantMeshSkillReference Immutable reference to an exact published Skill version.
+type AssistantMeshSkillReference struct {
+	AssetID openapi_types.UUID `json:"assetId"`
+	Digest  string             `json:"digest"`
+	Version int                `json:"version"`
+}
+
+// AssistantMeshTrial defines model for AssistantMeshTrial.
+type AssistantMeshTrial struct {
+	Digest string                   `json:"digest"`
+	RunID  string                   `json:"runId"`
+	Status AssistantMeshTrialStatus `json:"status"`
+}
+
+// AssistantMeshTrialStatus defines model for AssistantMeshTrial.Status.
+type AssistantMeshTrialStatus string
+
+// AssistantMeshVersion defines model for AssistantMeshVersion.
+type AssistantMeshVersion struct {
+	Audience    AssistantMeshAudience   `json:"audience"`
+	Digest      string                  `json:"digest"`
+	ExpiresAt   *time.Time              `json:"expiresAt,omitempty"`
+	Input       AssistantMeshAssetInput `json:"input"`
+	PublishedAt *time.Time              `json:"publishedAt,omitempty"`
+	Version     int                     `json:"version"`
+}
+
+// AssistantMeshWorkStatus defines model for AssistantMeshWorkStatus.
+type AssistantMeshWorkStatus string
 
 // AuditLog defines model for AuditLog.
 type AuditLog struct {
@@ -20028,6 +22623,163 @@ type ConnectionCheckResultEnvelope struct {
 	Data ConnectionCheckResult `json:"data"`
 }
 
+// ControlPlaneBackupConfig defines model for ControlPlaneBackupConfig.
+type ControlPlaneBackupConfig struct {
+	AccessKeyPreview    string                                `json:"accessKeyPreview,omitempty"`
+	Bucket              string                                `json:"bucket"`
+	Enabled             bool                                  `json:"enabled"`
+	EncryptionAlgorithm ControlPlaneBackupEncryptionAlgorithm `json:"encryptionAlgorithm"`
+	Endpoint            string                                `json:"endpoint"`
+	ForcePathStyle      bool                                  `json:"forcePathStyle"`
+	HasCredentials      bool                                  `json:"hasCredentials"`
+	HasEncryptionKey    bool                                  `json:"hasEncryptionKey"`
+	IntervalHours       int                                   `json:"intervalHours"`
+	KeyFingerprint      string                                `json:"keyFingerprint,omitempty"`
+	LastError           string                                `json:"lastError,omitempty"`
+	LastScheduledRunAt  *time.Time                            `json:"lastScheduledRunAt,omitempty"`
+	NextScheduledRunAt  *time.Time                            `json:"nextScheduledRunAt,omitempty"`
+	Prefix              string                                `json:"prefix"`
+	Region              string                                `json:"region"`
+	RetentionCount      int                                   `json:"retentionCount"`
+	ScheduleEnabled     bool                                  `json:"scheduleEnabled"`
+	UpdatedAt           time.Time                             `json:"updatedAt"`
+	UpdatedBy           string                                `json:"updatedBy,omitempty"`
+}
+
+// ControlPlaneBackupConfigEnvelope defines model for ControlPlaneBackupConfigEnvelope.
+type ControlPlaneBackupConfigEnvelope struct {
+	Data ControlPlaneBackupConfig `json:"data"`
+}
+
+// ControlPlaneBackupConfigInput defines model for ControlPlaneBackupConfigInput.
+type ControlPlaneBackupConfigInput struct {
+	AccessKeyID          string `json:"accessKeyId,omitempty"`
+	Bucket               string `json:"bucket"`
+	Enabled              bool   `json:"enabled"`
+	EncryptionPassphrase string `json:"encryptionPassphrase,omitempty"`
+	Endpoint             string `json:"endpoint"`
+	ForcePathStyle       bool   `json:"forcePathStyle"`
+	IntervalHours        int    `json:"intervalHours"`
+	Prefix               string `json:"prefix"`
+	Region               string `json:"region"`
+	RetentionCount       int    `json:"retentionCount"`
+	ScheduleEnabled      bool   `json:"scheduleEnabled"`
+	SecretAccessKey      string `json:"secretAccessKey,omitempty"`
+}
+
+// ControlPlaneBackupConfigTestInput defines model for ControlPlaneBackupConfigTestInput.
+type ControlPlaneBackupConfigTestInput struct {
+	AccessKeyID          string `json:"accessKeyId,omitempty"`
+	Bucket               string `json:"bucket,omitempty"`
+	EncryptionPassphrase string `json:"encryptionPassphrase,omitempty"`
+	Endpoint             string `json:"endpoint,omitempty"`
+	ForcePathStyle       bool   `json:"forcePathStyle,omitempty"`
+	Prefix               string `json:"prefix,omitempty"`
+	Region               string `json:"region,omitempty"`
+	SecretAccessKey      string `json:"secretAccessKey,omitempty"`
+}
+
+// ControlPlaneBackupConnectionTestEnvelope defines model for ControlPlaneBackupConnectionTestEnvelope.
+type ControlPlaneBackupConnectionTestEnvelope struct {
+	Data ControlPlaneBackupConnectionTestResult `json:"data"`
+}
+
+// ControlPlaneBackupConnectionTestResult defines model for ControlPlaneBackupConnectionTestResult.
+type ControlPlaneBackupConnectionTestResult struct {
+	BucketAccessible bool      `json:"bucketAccessible"`
+	CheckedAt        time.Time `json:"checkedAt"`
+	EncryptionReady  bool      `json:"encryptionReady"`
+	Message          string    `json:"message,omitempty"`
+	Reachable        bool      `json:"reachable"`
+	WriteVerified    bool      `json:"writeVerified"`
+}
+
+// ControlPlaneBackupCreateInput defines model for ControlPlaneBackupCreateInput.
+type ControlPlaneBackupCreateInput struct {
+	Note string `json:"note,omitempty"`
+}
+
+// ControlPlaneBackupEncryptionAlgorithm defines model for ControlPlaneBackupEncryptionAlgorithm.
+type ControlPlaneBackupEncryptionAlgorithm string
+
+// ControlPlaneBackupEnvelope defines model for ControlPlaneBackupEnvelope.
+type ControlPlaneBackupEnvelope struct {
+	Data ControlPlaneBackupRecord `json:"data"`
+}
+
+// ControlPlaneBackupListEnvelope defines model for ControlPlaneBackupListEnvelope.
+type ControlPlaneBackupListEnvelope struct {
+	Items []ControlPlaneBackupRecord `json:"items"`
+}
+
+// ControlPlaneBackupRecord defines model for ControlPlaneBackupRecord.
+type ControlPlaneBackupRecord struct {
+	CompletedAt            *time.Time                            `json:"completedAt,omitempty"`
+	CreatedBy              string                                `json:"createdBy,omitempty"`
+	EncryptionAlgorithm    ControlPlaneBackupEncryptionAlgorithm `json:"encryptionAlgorithm"`
+	ErrorMessage           string                                `json:"errorMessage,omitempty"`
+	ID                     string                                `json:"id"`
+	KeyFingerprint         string                                `json:"keyFingerprint,omitempty"`
+	Note                   string                                `json:"note,omitempty"`
+	ObjectKey              string                                `json:"objectKey"`
+	RestoredAt             *time.Time                            `json:"restoredAt,omitempty"`
+	SchemaMigrationVersion int                                   `json:"schemaMigrationVersion"`
+	Sha256Digest           string                                `json:"sha256Digest"`
+	SizeBytes              int64                                 `json:"sizeBytes"`
+	StartedAt              time.Time                             `json:"startedAt"`
+	Status                 ControlPlaneBackupStatus              `json:"status"`
+	TableCounts            []ControlPlaneBackupTableCount        `json:"tableCounts"`
+	TriggerType            ControlPlaneBackupTriggerType         `json:"triggerType"`
+}
+
+// ControlPlaneBackupRestoreEnvelope defines model for ControlPlaneBackupRestoreEnvelope.
+type ControlPlaneBackupRestoreEnvelope struct {
+	Data ControlPlaneBackupRestoreResult `json:"data"`
+}
+
+// ControlPlaneBackupRestoreInput defines model for ControlPlaneBackupRestoreInput.
+type ControlPlaneBackupRestoreInput struct {
+	ConfirmBackupID string `json:"confirmBackupId"`
+	DryRun          bool   `json:"dryRun"`
+}
+
+// ControlPlaneBackupRestoreResult defines model for ControlPlaneBackupRestoreResult.
+type ControlPlaneBackupRestoreResult struct {
+	BackupID               string    `json:"backupId"`
+	CompletedAt            time.Time `json:"completedAt"`
+	DryRun                 bool      `json:"dryRun"`
+	Message                string    `json:"message,omitempty"`
+	PreRestoreBackupID     string    `json:"preRestoreBackupId,omitempty"`
+	RestoredTables         []string  `json:"restoredTables"`
+	SchemaMigrationVersion int       `json:"schemaMigrationVersion"`
+	VerifiedIntegrity      bool      `json:"verifiedIntegrity"`
+}
+
+// ControlPlaneBackupStatus defines model for ControlPlaneBackupStatus.
+type ControlPlaneBackupStatus string
+
+// ControlPlaneBackupTableCount defines model for ControlPlaneBackupTableCount.
+type ControlPlaneBackupTableCount struct {
+	Rows  int    `json:"rows"`
+	Table string `json:"table"`
+}
+
+// ControlPlaneBackupTriggerType defines model for ControlPlaneBackupTriggerType.
+type ControlPlaneBackupTriggerType string
+
+// CreateHostedAppRequest defines model for CreateHostedAppRequest.
+type CreateHostedAppRequest struct {
+	// DeferVisibilityUntilPublication Create a private draft without applying visibility or requesting approval. Use visibility only to match the idempotent app creation request. Attach the intended audience to the subsequent revision upload.
+	DeferVisibilityUntilPublication bool                      `json:"deferVisibilityUntilPublication,omitempty"`
+	Description                     string                    `json:"description,omitempty"`
+	IdempotencyKey                  string                    `json:"idempotencyKey,omitempty"`
+	Kind                            HostedAppKind             `json:"kind,omitempty"`
+	Name                            string                    `json:"name"`
+	Slug                            string                    `json:"slug,omitempty"`
+	SpaFallback                     *bool                     `json:"spaFallback,omitempty"`
+	Visibility                      *HostedAppVisibilityInput `json:"visibility,omitempty"`
+}
+
 // CreatedPersonalAccessToken defines model for CreatedPersonalAccessToken.
 type CreatedPersonalAccessToken struct {
 	Token PersonalAccessToken `json:"token"`
@@ -20112,6 +22864,32 @@ type DLPShadowSample struct {
 	Index     int                `json:"index"`
 	Published *DLPShadowDecision `json:"published,omitempty"`
 	SizeBytes int64              `json:"sizeBytes"`
+}
+
+// DecideHostedAppVisitorAttributesRequest defines model for DecideHostedAppVisitorAttributesRequest.
+type DecideHostedAppVisitorAttributesRequest struct {
+	// Fields Approved subset. Empty fields with a request identifier reject the request.
+	Fields []HostedAppVisitorAttribute `json:"fields"`
+
+	// RequestID Pending request identifier. Omit with empty fields to revoke the existing grant.
+	RequestID string `json:"requestId,omitempty"`
+}
+
+// DeleteHostedAppRequest defines model for DeleteHostedAppRequest.
+type DeleteHostedAppRequest struct {
+	ConfirmationName string `json:"confirmationName"`
+	Reason           string `json:"reason,omitempty"`
+}
+
+// DeleteHostedAppResponse defines model for DeleteHostedAppResponse.
+type DeleteHostedAppResponse struct {
+	Data DeleteHostedAppResult `json:"data"`
+}
+
+// DeleteHostedAppResult defines model for DeleteHostedAppResult.
+type DeleteHostedAppResult struct {
+	AppID   string `json:"appId"`
+	Deleted bool   `json:"deleted"`
 }
 
 // DeliveryAccessResult A deployment entry candidate and optional bounded probe from the Soha control plane. This does not establish reachability from a developer's network or business correctness.
@@ -24044,6 +26822,400 @@ type HelmReleaseImportResultEnvelope struct {
 	Data HelmReleaseImportResult `json:"data"`
 }
 
+// HostedApp defines model for HostedApp.
+type HostedApp struct {
+	ActiveRevisionID          string                       `json:"activeRevisionId,omitempty"`
+	ActiveRevisionNumber      int64                        `json:"activeRevisionNumber,omitempty"`
+	CreatedAt                 time.Time                    `json:"createdAt"`
+	Description               string                       `json:"description,omitempty"`
+	DNSLabel                  string                       `json:"dnsLabel"`
+	Host                      string                       `json:"host"`
+	ID                        string                       `json:"id"`
+	Kind                      HostedAppKind                `json:"kind"`
+	MaintainerUserIDs         []string                     `json:"maintainerUserIds"`
+	Maintainers               []HostedAppUserSummary       `json:"maintainers,omitempty"`
+	Name                      string                       `json:"name"`
+	OwnerProfile              *HostedAppUserSummary        `json:"ownerProfile,omitempty"`
+	OwnerUserID               string                       `json:"ownerUserId"`
+	PendingVisibilityApproval *HostedAppVisibilityApproval `json:"pendingVisibilityApproval,omitempty"`
+	RouteGeneration           int64                        `json:"routeGeneration"`
+	SpaFallback               bool                         `json:"spaFallback"`
+	Status                    HostedAppStatus              `json:"status"`
+	SuspendedReason           string                       `json:"suspendedReason,omitempty"`
+	TotalBytes                int64                        `json:"totalBytes,omitempty"`
+	UpdatedAt                 time.Time                    `json:"updatedAt"`
+	URL                       string                       `json:"url"`
+	Visibility                HostedAppVisibilityScope     `json:"visibility"`
+}
+
+// HostedAppAccessDecisionKind defines model for HostedAppAccessDecisionKind.
+type HostedAppAccessDecisionKind string
+
+// HostedAppApprovalListScope defines model for HostedAppApprovalListScope.
+type HostedAppApprovalListScope string
+
+// HostedAppDeploymentReceipt defines model for HostedAppDeploymentReceipt.
+type HostedAppDeploymentReceipt struct {
+	App                  HostedApp         `json:"app"`
+	ReusedIdempotencyKey bool              `json:"reusedIdempotencyKey"`
+	Revision             HostedAppRevision `json:"revision"`
+}
+
+// HostedAppDeploymentResponse defines model for HostedAppDeploymentResponse.
+type HostedAppDeploymentResponse struct {
+	Data HostedAppDeploymentReceipt `json:"data"`
+}
+
+// HostedAppEnvironmentVariableInput defines model for HostedAppEnvironmentVariableInput.
+type HostedAppEnvironmentVariableInput struct {
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty"`
+}
+
+// HostedAppGatewayAccessCheckRequest defines model for HostedAppGatewayAccessCheckRequest.
+type HostedAppGatewayAccessCheckRequest struct {
+	Host      string `json:"host"`
+	SessionID string `json:"sessionId,omitempty"`
+	UserID    string `json:"userId,omitempty"`
+}
+
+// HostedAppGatewayAccessCheckResponse defines model for HostedAppGatewayAccessCheckResponse.
+type HostedAppGatewayAccessCheckResponse struct {
+	Data HostedAppGatewayAccessDecision `json:"data"`
+}
+
+// HostedAppGatewayAccessDecision defines model for HostedAppGatewayAccessDecision.
+type HostedAppGatewayAccessDecision struct {
+	ActiveRevisionID string                      `json:"activeRevisionId,omitempty"`
+	AppID            string                      `json:"appId,omitempty"`
+	AppStatus        HostedAppStatus             `json:"appStatus,omitempty"`
+	Decision         HostedAppAccessDecisionKind `json:"decision"`
+	DNSLabel         string                      `json:"dnsLabel,omitempty"`
+	Files            []HostedAppManifestFile     `json:"files,omitempty"`
+	Host             string                      `json:"host"`
+	Reason           string                      `json:"reason,omitempty"`
+	RouteGeneration  int64                       `json:"routeGeneration,omitempty"`
+
+	// RuntimeService Cluster-local service name for a dynamic revision, resolved in the gateway's configured runtime namespace.
+	RuntimeService       string                    `json:"runtimeService,omitempty"`
+	SpaFallback          bool                      `json:"spaFallback,omitempty"`
+	StorageIntegrationID string                    `json:"storageIntegrationId,omitempty"`
+	StoragePrefix        string                    `json:"storagePrefix,omitempty"`
+	User                 *HostedAppVisitorIdentity `json:"user,omitempty"`
+}
+
+// HostedAppKind defines model for HostedAppKind.
+type HostedAppKind string
+
+// HostedAppLifecycleActionRequest defines model for HostedAppLifecycleActionRequest.
+type HostedAppLifecycleActionRequest struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// HostedAppList defines model for HostedAppList.
+type HostedAppList struct {
+	Items []HostedApp `json:"items"`
+	Total int         `json:"total"`
+}
+
+// HostedAppListResponse defines model for HostedAppListResponse.
+type HostedAppListResponse struct {
+	Data HostedAppList `json:"data"`
+}
+
+// HostedAppListScope defines model for HostedAppListScope.
+type HostedAppListScope string
+
+// HostedAppManifestFile defines model for HostedAppManifestFile.
+type HostedAppManifestFile struct {
+	ContentType string `json:"contentType"`
+	Etag        string `json:"etag"`
+	ObjectKey   string `json:"objectKey"`
+	Path        string `json:"path"`
+	Sha256      string `json:"sha256"`
+	SizeBytes   int64  `json:"sizeBytes"`
+}
+
+// HostedAppPreflightRequest defines model for HostedAppPreflightRequest.
+type HostedAppPreflightRequest struct {
+	CompressedBytes   *int64        `json:"compressedBytes,omitempty"`
+	FileCount         int32         `json:"fileCount"`
+	FlaggedFiles      []string      `json:"flaggedFiles,omitempty"`
+	HasIndexHTML      bool          `json:"hasIndexHtml"`
+	Kind              HostedAppKind `json:"kind"`
+	SamplePaths       []string      `json:"samplePaths,omitempty"`
+	SpaFallback       *bool         `json:"spaFallback,omitempty"`
+	UncompressedBytes int64         `json:"uncompressedBytes"`
+}
+
+// HostedAppPreflightResponse defines model for HostedAppPreflightResponse.
+type HostedAppPreflightResponse struct {
+	Data HostedAppPreflightResult `json:"data"`
+}
+
+// HostedAppPreflightResult defines model for HostedAppPreflightResult.
+type HostedAppPreflightResult struct {
+	Allowed              bool     `json:"allowed"`
+	AppID                string   `json:"appId"`
+	Blockers             []string `json:"blockers"`
+	MaxCompressedBytes   int64    `json:"maxCompressedBytes"`
+	MaxFileCount         int32    `json:"maxFileCount"`
+	MaxUncompressedBytes int64    `json:"maxUncompressedBytes"`
+	URL                  string   `json:"url"`
+	Warnings             []string `json:"warnings"`
+}
+
+// HostedAppResponse defines model for HostedAppResponse.
+type HostedAppResponse struct {
+	Data HostedApp `json:"data"`
+}
+
+// HostedAppRevision defines model for HostedAppRevision.
+type HostedAppRevision struct {
+	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+	AppID       string     `json:"appId"`
+
+	// BuildPhase Current dynamic deployment phase, when a build or readiness check is in progress.
+	BuildPhase     string    `json:"buildPhase,omitempty"`
+	BundleSha256   string    `json:"bundleSha256"`
+	CreatedAt      time.Time `json:"createdAt"`
+	CreatedBy      string    `json:"createdBy"`
+	Description    string    `json:"description,omitempty"`
+	FailureReason  string    `json:"failureReason,omitempty"`
+	FailureStage   string    `json:"failureStage,omitempty"`
+	FileCount      int32     `json:"fileCount"`
+	ID             string    `json:"id"`
+	IdempotencyKey string    `json:"idempotencyKey,omitempty"`
+
+	// ImageRef Immutable OCI image reference verified for this dynamic revision.
+	ImageRef             string                  `json:"imageRef,omitempty"`
+	Kind                 HostedAppKind           `json:"kind"`
+	RevisionNumber       int64                   `json:"revisionNumber"`
+	SpaFallback          bool                    `json:"spaFallback"`
+	Status               HostedAppRevisionStatus `json:"status"`
+	StorageIntegrationID string                  `json:"storageIntegrationId,omitempty"`
+	StoragePrefix        string                  `json:"storagePrefix,omitempty"`
+	TotalBytes           int64                   `json:"totalBytes"`
+}
+
+// HostedAppRevisionList defines model for HostedAppRevisionList.
+type HostedAppRevisionList struct {
+	Items []HostedAppRevision `json:"items"`
+	Total int                 `json:"total"`
+}
+
+// HostedAppRevisionListResponse defines model for HostedAppRevisionListResponse.
+type HostedAppRevisionListResponse struct {
+	Data HostedAppRevisionList `json:"data"`
+}
+
+// HostedAppRevisionLog defines model for HostedAppRevisionLog.
+type HostedAppRevisionLog struct {
+	At      time.Time                  `json:"at"`
+	Code    string                     `json:"code"`
+	Message string                     `json:"message"`
+	Source  HostedAppRevisionLogSource `json:"source"`
+}
+
+// HostedAppRevisionLogSource defines model for HostedAppRevisionLog.Source.
+type HostedAppRevisionLogSource string
+
+// HostedAppRevisionLogs defines model for HostedAppRevisionLogs.
+type HostedAppRevisionLogs struct {
+	Items []HostedAppRevisionLog `json:"items"`
+}
+
+// HostedAppRevisionLogsResponse defines model for HostedAppRevisionLogsResponse.
+type HostedAppRevisionLogsResponse struct {
+	Data HostedAppRevisionLogs `json:"data"`
+}
+
+// HostedAppRevisionResponse defines model for HostedAppRevisionResponse.
+type HostedAppRevisionResponse struct {
+	Data HostedAppRevision `json:"data"`
+}
+
+// HostedAppRevisionStatus defines model for HostedAppRevisionStatus.
+type HostedAppRevisionStatus string
+
+// HostedAppRollbackRequest defines model for HostedAppRollbackRequest.
+type HostedAppRollbackRequest struct {
+	IdempotencyKey   string `json:"idempotencyKey,omitempty"`
+	Reason           string `json:"reason,omitempty"`
+	TargetRevisionID string `json:"targetRevisionId"`
+}
+
+// HostedAppRuntimeConfig defines model for HostedAppRuntimeConfig.
+type HostedAppRuntimeConfig struct {
+	DataWarningBytes int64 `json:"dataWarningBytes"`
+
+	// EnvironmentKeys Names of configured environment variables. Values are write-only.
+	EnvironmentKeys []string `json:"environmentKeys"`
+
+	// SensitivePublisherIDs Current maintainers explicitly trusted by the application owner to publish with runtime credentials.
+	SensitivePublisherIDs []string `json:"sensitivePublisherIds,omitempty"`
+}
+
+// HostedAppRuntimeConfigResponse defines model for HostedAppRuntimeConfigResponse.
+type HostedAppRuntimeConfigResponse struct {
+	Data HostedAppRuntimeConfig `json:"data"`
+}
+
+// HostedAppRuntimeUsage defines model for HostedAppRuntimeUsage.
+type HostedAppRuntimeUsage struct {
+	Bytes        *int64                      `json:"bytes,omitempty"`
+	SampledAt    *time.Time                  `json:"sampledAt,omitempty"`
+	Status       HostedAppRuntimeUsageStatus `json:"status"`
+	Warning      bool                        `json:"warning"`
+	WarningBytes int64                       `json:"warningBytes"`
+}
+
+// HostedAppRuntimeUsageResponse defines model for HostedAppRuntimeUsageResponse.
+type HostedAppRuntimeUsageResponse struct {
+	Data HostedAppRuntimeUsage `json:"data"`
+}
+
+// HostedAppRuntimeUsageStatus defines model for HostedAppRuntimeUsageStatus.
+type HostedAppRuntimeUsageStatus string
+
+// HostedAppStatus defines model for HostedAppStatus.
+type HostedAppStatus string
+
+// HostedAppSuspendRequest defines model for HostedAppSuspendRequest.
+type HostedAppSuspendRequest struct {
+	Reason string `json:"reason"`
+}
+
+// HostedAppTicketExchangeRequest defines model for HostedAppTicketExchangeRequest.
+type HostedAppTicketExchangeRequest struct {
+	GatewayState string `json:"gatewayState,omitempty"`
+	Host         string `json:"host"`
+	Ticket       string `json:"ticket"`
+}
+
+// HostedAppTicketExchangeResponse defines model for HostedAppTicketExchangeResponse.
+type HostedAppTicketExchangeResponse struct {
+	Data HostedAppTicketExchangeResult `json:"data"`
+}
+
+// HostedAppTicketExchangeResult defines model for HostedAppTicketExchangeResult.
+type HostedAppTicketExchangeResult struct {
+	AppID           string                   `json:"appId"`
+	DNSLabel        string                   `json:"dnsLabel"`
+	ExpiresAt       time.Time                `json:"expiresAt"`
+	Host            string                   `json:"host"`
+	PrincipalUserID string                   `json:"principalUserId"`
+	ReturnPath      string                   `json:"returnPath"`
+	RouteGeneration int64                    `json:"routeGeneration"`
+	SessionID       string                   `json:"sessionId"`
+	User            HostedAppVisitorIdentity `json:"user"`
+}
+
+// HostedAppUserSummary defines model for HostedAppUserSummary.
+type HostedAppUserSummary struct {
+	AvatarURL   string   `json:"avatarUrl,omitempty"`
+	DisplayName string   `json:"displayName"`
+	TeamNames   []string `json:"teamNames"`
+	UserID      string   `json:"userId"`
+}
+
+// HostedAppVisibilityApproval defines model for HostedAppVisibilityApproval.
+type HostedAppVisibilityApproval struct {
+	AppDNSLabel         string                            `json:"appDnsLabel"`
+	AppID               string                            `json:"appId"`
+	AppName             string                            `json:"appName"`
+	BaseRouteGeneration int64                             `json:"baseRouteGeneration"`
+	CreatedAt           time.Time                         `json:"createdAt"`
+	CurrentVisibility   HostedAppVisibilityScope          `json:"currentVisibility"`
+	DecidedAt           *time.Time                        `json:"decidedAt,omitempty"`
+	ID                  string                            `json:"id"`
+	InvalidationReason  string                            `json:"invalidationReason,omitempty"`
+	PolicyVersion       int64                             `json:"policyVersion"`
+	Reason              string                            `json:"reason,omitempty"`
+	RequestedVisibility HostedAppVisibilityScope          `json:"requestedVisibility"`
+	RequesterProfile    *HostedAppUserSummary             `json:"requesterProfile,omitempty"`
+	RequesterUserID     string                            `json:"requesterUserId"`
+	ReviewComment       string                            `json:"reviewComment,omitempty"`
+	ReviewerUserID      string                            `json:"reviewerUserId,omitempty"`
+	Status              HostedAppVisibilityApprovalStatus `json:"status"`
+	UpdatedAt           time.Time                         `json:"updatedAt"`
+}
+
+// HostedAppVisibilityApprovalDecisionResponse defines model for HostedAppVisibilityApprovalDecisionResponse.
+type HostedAppVisibilityApprovalDecisionResponse struct {
+	Data HostedAppVisibilityApprovalDecisionResult `json:"data"`
+}
+
+// HostedAppVisibilityApprovalDecisionResult defines model for HostedAppVisibilityApprovalDecisionResult.
+type HostedAppVisibilityApprovalDecisionResult struct {
+	App      HostedApp                   `json:"app"`
+	Approval HostedAppVisibilityApproval `json:"approval"`
+}
+
+// HostedAppVisibilityApprovalList defines model for HostedAppVisibilityApprovalList.
+type HostedAppVisibilityApprovalList struct {
+	Items []HostedAppVisibilityApproval `json:"items"`
+	Total int                           `json:"total"`
+}
+
+// HostedAppVisibilityApprovalListResponse defines model for HostedAppVisibilityApprovalListResponse.
+type HostedAppVisibilityApprovalListResponse struct {
+	Data HostedAppVisibilityApprovalList `json:"data"`
+}
+
+// HostedAppVisibilityApprovalStatus defines model for HostedAppVisibilityApprovalStatus.
+type HostedAppVisibilityApprovalStatus string
+
+// HostedAppVisibilityInput defines model for HostedAppVisibilityInput.
+type HostedAppVisibilityInput struct {
+	Mode    HostedAppVisibilityMode `json:"mode"`
+	TeamIDs []string                `json:"teamIds,omitempty"`
+	UserIDs []string                `json:"userIds,omitempty"`
+}
+
+// HostedAppVisibilityMode defines model for HostedAppVisibilityMode.
+type HostedAppVisibilityMode string
+
+// HostedAppVisibilityScope defines model for HostedAppVisibilityScope.
+type HostedAppVisibilityScope struct {
+	Mode    HostedAppVisibilityMode `json:"mode"`
+	TeamIDs []string                `json:"teamIds,omitempty"`
+	UserIDs []string                `json:"userIds,omitempty"`
+}
+
+// HostedAppVisitorAttribute defines model for HostedAppVisitorAttribute.
+type HostedAppVisitorAttribute string
+
+// HostedAppVisitorAttributeRequest defines model for HostedAppVisitorAttributeRequest.
+type HostedAppVisitorAttributeRequest struct {
+	Fields      []HostedAppVisitorAttribute `json:"fields"`
+	ID          string                      `json:"id"`
+	Reason      string                      `json:"reason"`
+	RequestedAt time.Time                   `json:"requestedAt"`
+}
+
+// HostedAppVisitorAttributes defines model for HostedAppVisitorAttributes.
+type HostedAppVisitorAttributes struct {
+	Granted []HostedAppVisitorAttribute       `json:"granted"`
+	Pending *HostedAppVisitorAttributeRequest `json:"pending,omitempty"`
+}
+
+// HostedAppVisitorAttributesResponse defines model for HostedAppVisitorAttributesResponse.
+type HostedAppVisitorAttributesResponse struct {
+	Data HostedAppVisitorAttributes `json:"data"`
+}
+
+// HostedAppVisitorIdentity defines model for HostedAppVisitorIdentity.
+type HostedAppVisitorIdentity struct {
+	// Department Present only when the application has an administrator-approved grant.
+	Department  string   `json:"department,omitempty"`
+	DisplayName string   `json:"displayName"`
+	Email       string   `json:"email,omitempty"`
+	ID          string   `json:"id"`
+	Teams       []string `json:"teams,omitempty"`
+	Username    string   `json:"username,omitempty"`
+}
+
 // IdentityApplication defines model for IdentityApplication.
 type IdentityApplication struct {
 	Assignments    []IdentityApplicationAssignment `json:"assignments,omitempty"`
@@ -27144,12 +30316,18 @@ type KubernetesPodArgvInput struct {
 // KubernetesPodContainerStatus defines model for KubernetesPodContainerStatus.
 type KubernetesPodContainerStatus struct {
 	// ExitCode Present only when the current container state is terminated, including a successful zero exit code.
-	ExitCode *int32                            `json:"exitCode,omitempty"`
-	Kind     KubernetesPodContainerStatusKind  `json:"kind"`
-	Name     string                            `json:"name"`
-	Ready    bool                              `json:"ready"`
-	Reason   string                            `json:"reason,omitempty"`
-	State    KubernetesPodContainerStatusState `json:"state"`
+	ExitCode *int32                           `json:"exitCode,omitempty"`
+	Kind     KubernetesPodContainerStatusKind `json:"kind"`
+
+	// LastTerminationExitCode Exit code of the previous terminated container instance, including zero.
+	LastTerminationExitCode *int32 `json:"lastTerminationExitCode,omitempty"`
+
+	// LastTerminationReason Reason reported for the previous terminated container instance.
+	LastTerminationReason string                            `json:"lastTerminationReason,omitempty"`
+	Name                  string                            `json:"name"`
+	Ready                 bool                              `json:"ready"`
+	Reason                string                            `json:"reason,omitempty"`
+	State                 KubernetesPodContainerStatusState `json:"state"`
 }
 
 // KubernetesPodContainerStatusKind defines model for KubernetesPodContainerStatus.Kind.
@@ -30641,6 +33819,7 @@ type MarketplaceCatalog struct {
 // MarketplacePlugin defines model for MarketplacePlugin.
 type MarketplacePlugin struct {
 	Advisories    []MarketplaceAdvisory `json:"advisories,omitempty"`
+	BundleMode    PluginBundleMode      `json:"bundleMode,omitempty"`
 	Categories    []string              `json:"categories,omitempty"`
 	Compatibility *PluginCompatibility  `json:"compatibility,omitempty"`
 	Deprecated    bool                  `json:"deprecated,omitempty"`
@@ -30656,13 +33835,15 @@ type MarketplacePlugin struct {
 	PublisherKeys []string `json:"publisherKeys,omitempty"`
 
 	// RepositoryURL Public GitHub repository registered by the marketplace catalog. Release data is queried separately.
-	RepositoryURL string `json:"repositoryUrl,omitempty"`
-	RiskLevel     string `json:"riskLevel,omitempty"`
-	Source        string `json:"source"`
-	SourceID      string `json:"sourceId,omitempty"`
+	RepositoryURL string           `json:"repositoryUrl,omitempty"`
+	RiskLevel     string           `json:"riskLevel,omitempty"`
+	Slots         []PluginSlotKind `json:"slots,omitempty"`
+	Source        string           `json:"source"`
+	SourceID      string           `json:"sourceId,omitempty"`
 
 	// SourceInfo Server-computed distribution source. Never use author-provided catalog or manifest claims as trust evidence.
 	SourceInfo *PluginSourceInfo          `json:"sourceInfo,omitempty"`
+	SourceType PluginRepositorySourceType `json:"sourceType,omitempty"`
 	SourceURL  string                     `json:"sourceUrl,omitempty"`
 	Summary    string                     `json:"summary,omitempty"`
 	Suspended  bool                       `json:"suspended,omitempty"`
@@ -30825,6 +34006,16 @@ type MultiAgentSubtaskCompletionInput struct {
 // NativeProviderObject Native provider-compatible JSON. Unknown fields are preserved and responses are not wrapped in an OpenSoha envelope.
 type NativeProviderObject map[string]any
 
+// NetworkAccessBootstrapOption Wi-Fi bootstrap metadata without RADIUS material. Returned only for explicitly requested authorized callers.
+type NetworkAccessBootstrapOption struct {
+	AccessNetworkID string `json:"accessNetworkId"`
+	AutoConnect     bool   `json:"autoConnect"`
+	Name            string `json:"name"`
+	Priority        int    `json:"priority"`
+	SiteID          string `json:"siteId"`
+	Ssid            string `json:"ssid"`
+}
+
 // NetworkAccessDeviceType defines model for NetworkAccessDeviceType.
 type NetworkAccessDeviceType string
 
@@ -30896,6 +34087,107 @@ type NetworkAccessMedium string
 
 // NetworkAccessMode defines model for NetworkAccessMode.
 type NetworkAccessMode string
+
+// NetworkAccessNetwork defines model for NetworkAccessNetwork.
+type NetworkAccessNetwork struct {
+	Configuration NetworkAccessNetworkInput `json:"configuration"`
+	CreatedAt     time.Time                 `json:"createdAt"`
+	ID            string                    `json:"id"`
+	UpdatedAt     time.Time                 `json:"updatedAt"`
+}
+
+// NetworkAccessNetworkDecision defines model for NetworkAccessNetworkDecision.
+type NetworkAccessNetworkDecision struct {
+	AccessNetworkID string               `json:"accessNetworkId"`
+	AccessProfile   NetworkAccessProfile `json:"accessProfile,omitempty"`
+	Allowed         bool                 `json:"allowed"`
+
+	// MatchedRuleIndex One-based index of the first matching rule that determined the decision, when applicable.
+	MatchedRuleIndex int    `json:"matchedRuleIndex,omitempty"`
+	Name             string `json:"name"`
+	ReasonCode       string `json:"reasonCode"`
+}
+
+// NetworkAccessNetworkDecisionListEnvelope defines model for NetworkAccessNetworkDecisionListEnvelope.
+type NetworkAccessNetworkDecisionListEnvelope struct {
+	Items []NetworkAccessNetworkDecision `json:"items"`
+}
+
+// NetworkAccessNetworkEnvelope defines model for NetworkAccessNetworkEnvelope.
+type NetworkAccessNetworkEnvelope struct {
+	Data NetworkAccessNetwork `json:"data"`
+}
+
+// NetworkAccessNetworkInput defines model for NetworkAccessNetworkInput.
+type NetworkAccessNetworkInput struct {
+	AccessMedium NetworkAccessMedium `json:"accessMedium"`
+	AutoConnect  bool                `json:"autoConnect"`
+
+	// Bssids Wi-Fi BSSIDs. Core restricts this to Wi-Fi access networks.
+	Bssids   []string `json:"bssids,omitempty"`
+	Enabled  bool     `json:"enabled"`
+	FilterID string   `json:"filterId,omitempty"`
+
+	// Kind strict_online is persisted for B1 but unavailable for enforcement. open_guest_bootstrap is a Wi-Fi bootstrap network without RADIUS entitlement.
+	Kind          NetworkAccessNetworkKind `json:"kind"`
+	Name          string                   `json:"name"`
+	NasBindingIDs []string                 `json:"nasBindingIds"`
+
+	// PortEnd Wired port range end. Core restricts this to wired access networks and validates the range order.
+	PortEnd *int64 `json:"portEnd,omitempty"`
+
+	// PortIDs Wired port identifiers. Core restricts this to wired access networks.
+	PortIDs []string `json:"portIds,omitempty"`
+
+	// PortStart Wired port range start. Core restricts this to wired access networks and validates the range order.
+	PortStart             *int64                     `json:"portStart,omitempty"`
+	Priority              int                        `json:"priority"`
+	Rules                 []NetworkAccessNetworkRule `json:"rules"`
+	SessionTimeoutSeconds int                        `json:"sessionTimeoutSeconds,omitempty"`
+	SiteID                string                     `json:"siteId"`
+
+	// Ssid Wi-Fi SSID. Core restricts this to Wi-Fi access networks.
+	Ssid   string `json:"ssid,omitempty"`
+	VlanID int    `json:"vlanId,omitempty"`
+}
+
+// NetworkAccessNetworkKind strict_online is persisted for B1 but unavailable for enforcement. open_guest_bootstrap is a Wi-Fi bootstrap network without RADIUS entitlement.
+type NetworkAccessNetworkKind string
+
+// NetworkAccessNetworkListEnvelope defines model for NetworkAccessNetworkListEnvelope.
+type NetworkAccessNetworkListEnvelope struct {
+	Items []NetworkAccessNetwork `json:"items"`
+}
+
+// NetworkAccessNetworkPreviewInput defines model for NetworkAccessNetworkPreviewInput.
+type NetworkAccessNetworkPreviewInput struct {
+	AuthenticationMethod NetworkAccessNetworkPreviewInputAuthenticationMethod `json:"authenticationMethod,omitempty"`
+	DeviceID             string                                               `json:"deviceId"`
+	Draft                *NetworkAccessNetworkInput                           `json:"draft,omitempty"`
+	SiteID               string                                               `json:"siteId"`
+	UserID               string                                               `json:"userId"`
+}
+
+// NetworkAccessNetworkPreviewInputAuthenticationMethod defines model for NetworkAccessNetworkPreviewInput.AuthenticationMethod.
+type NetworkAccessNetworkPreviewInputAuthenticationMethod string
+
+// NetworkAccessNetworkRule Empty subject arrays match any subject. Core applies deny precedence before allow.
+type NetworkAccessNetworkRule struct {
+	AuthenticationMethods []NetworkAccessNetworkRuleAuthenticationMethods `json:"authenticationMethods,omitempty"`
+	DeviceIDs             []string                                        `json:"deviceIds,omitempty"`
+	DeviceStatuses        []EndpointDeviceStatus                          `json:"deviceStatuses,omitempty"`
+	Effect                NetworkPolicyEffect                             `json:"effect"`
+	FilterID              string                                          `json:"filterId,omitempty"`
+	PostureStatuses       []EndpointDevicePostureStatus                   `json:"postureStatuses,omitempty"`
+	ScheduleEndMinute     *int                                            `json:"scheduleEndMinute,omitempty"`
+	ScheduleStartMinute   *int                                            `json:"scheduleStartMinute,omitempty"`
+	SessionTimeoutSeconds int                                             `json:"sessionTimeoutSeconds,omitempty"`
+	Subjects              NetworkPolicySubjects                           `json:"subjects"`
+	VlanID                int                                             `json:"vlanId,omitempty"`
+}
+
+// NetworkAccessNetworkRuleAuthenticationMethods defines model for NetworkAccessNetworkRule.AuthenticationMethods.
+type NetworkAccessNetworkRuleAuthenticationMethods string
 
 // NetworkAccessPolicy defines model for NetworkAccessPolicy.
 type NetworkAccessPolicy struct {
@@ -31018,24 +34310,48 @@ type NetworkConflictSourceType string
 // NetworkConnectionAuthentication defines model for NetworkConnectionAuthentication.
 type NetworkConnectionAuthentication string
 
+// NetworkConnectionNASSession Last Core observation of the NAS session bound to this access network and registered device.
+type NetworkConnectionNASSession struct {
+	LastReceivedAt *time.Time `json:"lastReceivedAt,omitempty"`
+
+	// State Pending awaits accounting, observed has an active accounting record, ended records a stop or expired authorization, and unknown means accounting cannot confirm the session.
+	State NetworkConnectionNASSessionState `json:"state"`
+}
+
+// NetworkConnectionNASSessionState Pending awaits accounting, observed has an active accounting record, ended records a stop or expired authorization, and unknown means accounting cannot confirm the session.
+type NetworkConnectionNASSessionState string
+
 // NetworkConnectionOption defines model for NetworkConnectionOption.
 type NetworkConnectionOption struct {
-	AccessMedium          NetworkAccessMedium             `json:"accessMedium"`
-	AccessProfile         NetworkAccessProfile            `json:"accessProfile"`
-	Authentication        NetworkConnectionAuthentication `json:"authentication"`
-	PolicyVersion         int                             `json:"policyVersion"`
-	ProvisioningAvailable bool                            `json:"provisioningAvailable,omitempty"`
-	ProvisioningReason    string                          `json:"provisioningReason,omitempty"`
-	SiteID                string                          `json:"siteId"`
-	SiteName              string                          `json:"siteName"`
+	AccessMedium    NetworkAccessMedium             `json:"accessMedium"`
+	AccessNetworkID string                          `json:"accessNetworkId,omitempty"`
+	AccessProfile   NetworkAccessProfile            `json:"accessProfile"`
+	Authentication  NetworkConnectionAuthentication `json:"authentication"`
+	AutoConnect     bool                            `json:"autoConnect,omitempty"`
+
+	// NasSession Last Core observation of the NAS session bound to this access network and registered device.
+	NasSession             *NetworkConnectionNASSession `json:"nasSession,omitempty"`
+	NetworkName            string                       `json:"networkName,omitempty"`
+	PolicyVersion          int                          `json:"policyVersion"`
+	ProvisioningAvailable  bool                         `json:"provisioningAvailable,omitempty"`
+	ProvisioningReason     string                       `json:"provisioningReason,omitempty"`
+	RecommendationPriority int                          `json:"recommendationPriority,omitempty"`
+	SiteID                 string                       `json:"siteId"`
+	SiteName               string                       `json:"siteName"`
 
 	// Ssid Present only for Wi-Fi options.
 	Ssid string `json:"ssid,omitempty"`
+
+	// StrictOnline Present for strict networks when bootstrap details are requested. Lease expiry reflects the current bound device and account.
+	StrictOnline *struct {
+		LeaseUntil *time.Time `json:"leaseUntil,omitempty"`
+	} `json:"strictOnline,omitempty"`
 }
 
 // NetworkConnectionOptionListEnvelope defines model for NetworkConnectionOptionListEnvelope.
 type NetworkConnectionOptionListEnvelope struct {
-	Items []NetworkConnectionOption `json:"items"`
+	BootstrapNetworks []NetworkAccessBootstrapOption `json:"bootstrapNetworks,omitempty"`
+	Items             []NetworkConnectionOption      `json:"items"`
 }
 
 // NetworkDeviceGovernanceMode Explicit site governance rollout. Legacy preserves existing behavior; managed_only requires managed devices; restricted_unmanaged limits other devices to explicitly authorized unprotected resource ZTNA or restricted admission profiles.
@@ -34323,6 +37639,13 @@ type PermissionRiskLevel string
 // PermissionScopeKind defines model for PermissionScopeKind.
 type PermissionScopeKind string
 
+// PermissionSnapshot defines model for PermissionSnapshot.
+type PermissionSnapshot struct {
+	PermissionKeys []string      `json:"permissionKeys"`
+	VisibleMenuIDs []string      `json:"visibleMenuIds"`
+	VisibleMenus   []VisibleMenu `json:"visibleMenus"`
+}
+
 // PermissionStatus defines model for PermissionStatus.
 type PermissionStatus string
 
@@ -34881,6 +38204,27 @@ type PluginAIExtensions struct {
 	ToolProviders     []PluginExtensionContribution `json:"toolProviders,omitempty"`
 }
 
+// PluginActionInvokeEnvelope defines model for PluginActionInvokeEnvelope.
+type PluginActionInvokeEnvelope struct {
+	Data PluginActionInvokeResult `json:"data"`
+}
+
+// PluginActionInvokeRequest defines model for PluginActionInvokeRequest.
+type PluginActionInvokeRequest struct {
+	ActionID     string         `json:"actionId"`
+	ConnectionID string         `json:"connectionId,omitempty"`
+	Payload      map[string]any `json:"payload,omitempty"`
+	Version      string         `json:"version"`
+}
+
+// PluginActionInvokeResult defines model for PluginActionInvokeResult.
+type PluginActionInvokeResult struct {
+	ActionID string         `json:"actionId"`
+	PluginID string         `json:"pluginId"`
+	Result   map[string]any `json:"result,omitempty"`
+	Version  string         `json:"version"`
+}
+
 // PluginAlertExtensions defines model for PluginAlertExtensions.
 type PluginAlertExtensions struct {
 	Enrichers            []PluginExtensionContribution `json:"enrichers,omitempty"`
@@ -34916,6 +38260,7 @@ type PluginAssetSnapshot struct {
 	AgentProfiles      []string `json:"agentProfiles,omitempty"`
 	AIProviderAdapters []string `json:"aiProviderAdapters,omitempty"`
 	Connectors         []string `json:"connectors,omitempty"`
+	DshHooks           []string `json:"dshHooks,omitempty"`
 	GatewayPolicyPacks []string `json:"gatewayPolicyPacks,omitempty"`
 	MCPPresets         []string `json:"mcpPresets,omitempty"`
 	Skills             []string `json:"skills,omitempty"`
@@ -34928,12 +38273,18 @@ type PluginAuthExtensions struct {
 	Sources        []PluginExtensionContribution `json:"sources,omitempty"`
 }
 
+// PluginBundleMode defines model for PluginBundleMode.
+type PluginBundleMode string
+
 // PluginCapabilityRequest defines model for PluginCapabilityRequest.
 type PluginCapabilityRequest struct {
-	Prompts   []string `json:"prompts,omitempty"`
-	Resources []string `json:"resources,omitempty"`
-	Skills    []string `json:"skills,omitempty"`
-	Tools     []string `json:"tools,omitempty"`
+	DshHooks   []string         `json:"dshHooks,omitempty"`
+	MCPPresets []string         `json:"mcpPresets,omitempty"`
+	Prompts    []string         `json:"prompts,omitempty"`
+	Resources  []string         `json:"resources,omitempty"`
+	Skills     []string         `json:"skills,omitempty"`
+	Slots      []PluginSlotKind `json:"slots,omitempty"`
+	Tools      []string         `json:"tools,omitempty"`
 }
 
 // PluginCompatibility defines model for PluginCompatibility.
@@ -34996,6 +38347,24 @@ type PluginDeliveryExtensions struct {
 	ReleaseGates     []PluginExtensionContribution `json:"releaseGates,omitempty"`
 	ScanProviders    []PluginExtensionContribution `json:"scanProviders,omitempty"`
 }
+
+// PluginDesktopComponentPackage defines model for PluginDesktopComponentPackage.
+type PluginDesktopComponentPackage struct {
+	BundleMode      PluginBundleMode `json:"bundleMode"`
+	ExternalRuntime *struct {
+		Ownership PluginDesktopComponentPackageExternalRuntimeOwnership `json:"ownership"`
+		Protocol  string                                                `json:"protocol,omitempty"`
+	} `json:"externalRuntime,omitempty"`
+	Platforms map[string]PluginReleaseArtifact       `json:"platforms,omitempty"`
+	Targets   []PluginDesktopComponentPackageTargets `json:"targets,omitempty"`
+	Web       *PluginReleaseArtifact                 `json:"web,omitempty"`
+}
+
+// PluginDesktopComponentPackageExternalRuntimeOwnership defines model for PluginDesktopComponentPackage.ExternalRuntime.Ownership.
+type PluginDesktopComponentPackageExternalRuntimeOwnership string
+
+// PluginDesktopComponentPackageTargets defines model for PluginDesktopComponentPackage.Targets.
+type PluginDesktopComponentPackageTargets string
 
 // PluginExtensionContribution defines model for PluginExtensionContribution.
 type PluginExtensionContribution struct {
@@ -35064,6 +38433,7 @@ type PluginIntegrity struct {
 // PluginManifest defines model for PluginManifest.
 type PluginManifest struct {
 	Assets          *PluginAssetSnapshot     `json:"assets,omitempty"`
+	BundleMode      PluginBundleMode         `json:"bundleMode,omitempty"`
 	Capabilities    *PluginCapabilityRequest `json:"capabilities,omitempty"`
 	CompanionPack   *CompanionPackManifest   `json:"companionPack,omitempty"`
 	Compatibility   *PluginCompatibility     `json:"compatibility,omitempty"`
@@ -35121,8 +38491,9 @@ type PluginObservabilityProviderSignals string
 
 // PluginPackageComponents defines model for PluginPackageComponents.
 type PluginPackageComponents struct {
-	Backend *PluginStorageDriverPackage `json:"backend,omitempty"`
-	Web     *PluginReleaseArtifact      `json:"web,omitempty"`
+	Backend *PluginStorageDriverPackage    `json:"backend,omitempty"`
+	Desktop *PluginDesktopComponentPackage `json:"desktop,omitempty"`
+	Web     *PluginReleaseArtifact         `json:"web,omitempty"`
 }
 
 // PluginPackageDescriptor defines model for PluginPackageDescriptor.
@@ -35235,8 +38606,9 @@ type PluginRepositoryPreviewRequest struct {
 	// Ref Optional branch, tag or commit. A ref in the URL must match this value if both are supplied. A bare URL selects the latest stable release, or asks the caller to explicitly select a branch when no stable release exists.
 	Ref string `json:"ref,omitempty"`
 
-	// RepositoryURL Public GitHub repository, tree revision, or published release tag URL. The manifest must be at the repository root.
-	RepositoryURL string `json:"repositoryUrl"`
+	// RepositoryURL Public GitHub, self-hosted Gitea, GitLab, or HTTPS single-plugin descriptor URL. The manifest must be at the repository root.
+	RepositoryURL string                     `json:"repositoryUrl"`
+	SourceType    PluginRepositorySourceType `json:"sourceType,omitempty"`
 
 	// TrustPublisherFingerprint Administrator acknowledgement of the exact publisher key shown by a read-only preview.
 	TrustPublisherFingerprint string `json:"trustPublisherFingerprint,omitempty"`
@@ -35285,6 +38657,7 @@ type PluginRepositoryRefsRequest struct {
 	Kind          PluginRepositoryRefsRequestKind `json:"kind"`
 	Page          *int                            `json:"page,omitempty"`
 	RepositoryURL string                          `json:"repositoryUrl"`
+	SourceType    PluginRepositorySourceType      `json:"sourceType,omitempty"`
 }
 
 // PluginRepositoryRefsRequestKind defines model for PluginRepositoryRefsRequest.Kind.
@@ -35302,6 +38675,9 @@ type PluginRepositoryRollbackRequest struct {
 	// Version The retained verified version shown to the operator.
 	Version string `json:"version"`
 }
+
+// PluginRepositorySourceType defines model for PluginRepositorySourceType.
+type PluginRepositorySourceType string
 
 // PluginRepositoryUpgradeRequest defines model for PluginRepositoryUpgradeRequest.
 type PluginRepositoryUpgradeRequest struct {
@@ -35323,6 +38699,7 @@ type PluginResourceExtensions struct {
 // PluginRuntimeSpec defines model for PluginRuntimeSpec.
 type PluginRuntimeSpec struct {
 	ActionPath     string                `json:"actionPath,omitempty"`
+	BundleMode     PluginBundleMode      `json:"bundleMode,omitempty"`
 	Endpoint       string                `json:"endpoint,omitempty"`
 	HealthPath     string                `json:"healthPath,omitempty"`
 	ManifestPath   string                `json:"manifestPath,omitempty"`
@@ -35336,6 +38713,21 @@ type PluginRuntimeSpec struct {
 // PluginRuntimeSpecMode defines model for PluginRuntimeSpec.Mode.
 type PluginRuntimeSpecMode string
 
+// PluginSandboxSession defines model for PluginSandboxSession.
+type PluginSandboxSession struct {
+	// EntryPath Same-origin path in the form /api/v1/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/index.html.
+	EntryPath string    `json:"entryPath"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	PluginID  string    `json:"pluginId"`
+	Version   string    `json:"version"`
+}
+
+// PluginSandboxSessionEnvelope defines model for PluginSandboxSessionEnvelope.
+type PluginSandboxSessionEnvelope struct {
+	Data PluginSandboxSession `json:"data"`
+	Meta *ResponseMeta        `json:"meta,omitempty"`
+}
+
 // PluginSecretRequirement defines model for PluginSecretRequirement.
 type PluginSecretRequirement struct {
 	Description string `json:"description,omitempty"`
@@ -35343,6 +38735,9 @@ type PluginSecretRequirement struct {
 	Required    bool   `json:"required,omitempty"`
 	SecretRef   string `json:"secretRef,omitempty"`
 }
+
+// PluginSlotKind defines model for PluginSlotKind.
+type PluginSlotKind string
 
 // PluginSourceInfo Server-computed distribution source. Never use author-provided catalog or manifest claims as trust evidence.
 type PluginSourceInfo struct {
@@ -35444,6 +38839,146 @@ type PortalBootstrapEnvelope struct {
 	Data PortalBootstrap `json:"data"`
 }
 
+// PortalHostedAppAuthorSummary defines model for PortalHostedAppAuthorSummary.
+type PortalHostedAppAuthorSummary struct {
+	AvatarURL       string   `json:"avatarUrl,omitempty"`
+	DisplayName     string   `json:"displayName"`
+	TeamNames       []string `json:"teamNames"`
+	UserID          string   `json:"userId"`
+	VisibleAppCount int      `json:"visibleAppCount"`
+}
+
+// PortalHostedAppCatalog defines model for PortalHostedAppCatalog.
+type PortalHostedAppCatalog struct {
+	Authors        []PortalHostedAppAuthorSummary `json:"authors"`
+	Items          []PortalHostedAppItem          `json:"items"`
+	MyAppsCount    int                            `json:"myAppsCount"`
+	SelectedAuthor *PortalHostedAppAuthorSummary  `json:"selectedAuthor,omitempty"`
+	Total          int                            `json:"total"`
+}
+
+// PortalHostedAppCatalogResponse defines model for PortalHostedAppCatalogResponse.
+type PortalHostedAppCatalogResponse struct {
+	Data PortalHostedAppCatalog `json:"data"`
+}
+
+// PortalHostedAppItem defines model for PortalHostedAppItem.
+type PortalHostedAppItem struct {
+	Author      HostedAppUserSummary `json:"author"`
+	Description string               `json:"description"`
+	DNSLabel    string               `json:"dnsLabel"`
+	Host        string               `json:"host"`
+	ID          string               `json:"id"`
+	Kind        HostedAppKind        `json:"kind"`
+	Name        string               `json:"name"`
+	UpdatedAt   time.Time            `json:"updatedAt"`
+	URL         string               `json:"url"`
+}
+
+// PortalInboxCategory defines model for PortalInboxCategory.
+type PortalInboxCategory string
+
+// PortalInboxCounts defines model for PortalInboxCounts.
+type PortalInboxCounts struct {
+	AIGateway        int `json:"aiGateway"`
+	AppHosting       int `json:"appHosting"`
+	Delivery         int `json:"delivery"`
+	Heya             int `json:"heya"`
+	NetworkAccess    int `json:"networkAccess"`
+	SubmittedPending int `json:"submittedPending"`
+	TotalActionable  int `json:"totalActionable"`
+}
+
+// PortalInboxDecisionAction defines model for PortalInboxDecisionAction.
+type PortalInboxDecisionAction string
+
+// PortalInboxDecisionEnvelope defines model for PortalInboxDecisionEnvelope.
+type PortalInboxDecisionEnvelope struct {
+	Data PortalInboxDecisionResult `json:"data"`
+}
+
+// PortalInboxDecisionInput defines model for PortalInboxDecisionInput.
+type PortalInboxDecisionInput struct {
+	Decision       PortalInboxDecisionAction `json:"decision"`
+	ExpectedDigest string                    `json:"expectedDigest,omitempty"`
+	Reason         string                    `json:"reason,omitempty"`
+	ReplyContent   string                    `json:"replyContent,omitempty"`
+}
+
+// PortalInboxDecisionResult defines model for PortalInboxDecisionResult.
+type PortalInboxDecisionResult struct {
+	Category  PortalInboxCategory       `json:"category"`
+	DecidedAt time.Time                 `json:"decidedAt"`
+	Decision  PortalInboxDecisionAction `json:"decision"`
+	ID        string                    `json:"id"`
+	Message   string                    `json:"message,omitempty"`
+	Status    PortalInboxItemStatus     `json:"status"`
+}
+
+// PortalInboxDegradedSource defines model for PortalInboxDegradedSource.
+type PortalInboxDegradedSource struct {
+	Category PortalInboxCategory `json:"category"`
+	Reason   string              `json:"reason"`
+}
+
+// PortalInboxItem defines model for PortalInboxItem.
+type PortalInboxItem struct {
+	CanApprove             bool                       `json:"canApprove"`
+	CanReject              bool                       `json:"canReject"`
+	CanReply               bool                       `json:"canReply,omitempty"`
+	Category               PortalInboxCategory        `json:"category"`
+	CreatedAt              time.Time                  `json:"createdAt"`
+	EnvironmentOrScope     string                     `json:"environmentOrScope,omitempty"`
+	ExpectedDigest         string                     `json:"expectedDigest,omitempty"`
+	ExpiresAt              *time.Time                 `json:"expiresAt,omitempty"`
+	ID                     string                     `json:"id"`
+	Metadata               []PortalInboxMetadataEntry `json:"metadata,omitempty"`
+	Priority               PortalInboxItemPriority    `json:"priority"`
+	RequesterDepartment    string                     `json:"requesterDepartment,omitempty"`
+	RequesterID            string                     `json:"requesterId,omitempty"`
+	RequesterName          string                     `json:"requesterName,omitempty"`
+	RequiresReasonOnReject bool                       `json:"requiresReasonOnReject"`
+	ResourceName           string                     `json:"resourceName,omitempty"`
+	RiskLevel              PortalInboxItemRiskLevel   `json:"riskLevel,omitempty"`
+	SourceID               string                     `json:"sourceId"`
+	Status                 PortalInboxItemStatus      `json:"status"`
+	SubKind                string                     `json:"subKind"`
+	Summary                string                     `json:"summary"`
+	TargetPath             string                     `json:"targetPath"`
+	Title                  string                     `json:"title"`
+}
+
+// PortalInboxItemPriority defines model for PortalInboxItemPriority.
+type PortalInboxItemPriority string
+
+// PortalInboxItemRiskLevel defines model for PortalInboxItemRiskLevel.
+type PortalInboxItemRiskLevel string
+
+// PortalInboxItemStatus defines model for PortalInboxItemStatus.
+type PortalInboxItemStatus string
+
+// PortalInboxList defines model for PortalInboxList.
+type PortalInboxList struct {
+	Counts          PortalInboxCounts           `json:"counts"`
+	DegradedSources []PortalInboxDegradedSource `json:"degradedSources"`
+	Items           []PortalInboxItem           `json:"items"`
+}
+
+// PortalInboxListEnvelope defines model for PortalInboxListEnvelope.
+type PortalInboxListEnvelope struct {
+	Data PortalInboxList `json:"data"`
+}
+
+// PortalInboxMetadataEntry defines model for PortalInboxMetadataEntry.
+type PortalInboxMetadataEntry struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// PortalInboxView defines model for PortalInboxView.
+type PortalInboxView string
+
 // PortalLaunchDecision defines model for PortalLaunchDecision.
 type PortalLaunchDecision struct {
 	Application      IdentityApplication             `json:"application"`
@@ -35468,6 +39003,47 @@ type PortalLaunchRequest struct {
 
 // PortalLaunchRequestSurface defines model for PortalLaunchRequest.Surface.
 type PortalLaunchRequestSurface string
+
+// PortalOnboardingChecklist defines model for PortalOnboardingChecklist.
+type PortalOnboardingChecklist struct {
+	AllCompleted   bool                   `json:"allCompleted"`
+	CompletedCount int                    `json:"completedCount"`
+	Dismissed      bool                   `json:"dismissed"`
+	Steps          []PortalOnboardingStep `json:"steps"`
+	TotalCount     int                    `json:"totalCount"`
+	UpdatedAt      time.Time              `json:"updatedAt"`
+}
+
+// PortalOnboardingEnvelope defines model for PortalOnboardingEnvelope.
+type PortalOnboardingEnvelope struct {
+	Data PortalOnboardingChecklist `json:"data"`
+}
+
+// PortalOnboardingStateInput defines model for PortalOnboardingStateInput.
+type PortalOnboardingStateInput struct {
+	Dismissed         bool                    `json:"dismissed,omitempty"`
+	MarkStepCompleted PortalOnboardingStepKey `json:"markStepCompleted,omitempty"`
+	ResetDismissed    bool                    `json:"resetDismissed,omitempty"`
+}
+
+// PortalOnboardingStep defines model for PortalOnboardingStep.
+type PortalOnboardingStep struct {
+	ActionLabel        string                             `json:"actionLabel"`
+	ActionPath         string                             `json:"actionPath"`
+	Completed          bool                               `json:"completed"`
+	CompletedAt        *time.Time                         `json:"completedAt,omitempty"`
+	Description        string                             `json:"description"`
+	Key                PortalOnboardingStepKey            `json:"key"`
+	Optional           bool                               `json:"optional"`
+	Title              string                             `json:"title"`
+	VerificationSource PortalOnboardingVerificationSource `json:"verificationSource"`
+}
+
+// PortalOnboardingStepKey defines model for PortalOnboardingStepKey.
+type PortalOnboardingStepKey string
+
+// PortalOnboardingVerificationSource defines model for PortalOnboardingVerificationSource.
+type PortalOnboardingVerificationSource string
 
 // PortalSecuritySummary defines model for PortalSecuritySummary.
 type PortalSecuritySummary struct {
@@ -35666,6 +39242,40 @@ type RegistryConnectionMetadata struct {
 	CaCertificate    string `json:"caCertificate,omitempty"`
 	SecretConfigured bool   `json:"secretConfigured"`
 	SecretStorage    string `json:"secretStorage"`
+}
+
+// RejectHostedAppVisibilityRequest defines model for RejectHostedAppVisibilityRequest.
+type RejectHostedAppVisibilityRequest struct {
+	Comment string `json:"comment"`
+}
+
+// ReleaseBoardEntry defines model for ReleaseBoardEntry.
+type ReleaseBoardEntry struct {
+	ActionKind               string          `json:"actionKind,omitempty"`
+	ApplicationEnvironmentID string          `json:"applicationEnvironmentId"`
+	ApplicationID            string          `json:"applicationId"`
+	ApplicationName          string          `json:"applicationName"`
+	BuildPolicy              *BuildPolicy    `json:"buildPolicy,omitempty"`
+	BuildSource              *BuildSource    `json:"buildSource,omitempty"`
+	BuildSourceID            string          `json:"buildSourceId,omitempty"`
+	BusinessLineID           string          `json:"businessLineId,omitempty"`
+	EnvironmentID            string          `json:"environmentId"`
+	EnvironmentKey           string          `json:"environmentKey,omitempty"`
+	EnvironmentName          string          `json:"environmentName,omitempty"`
+	LatestBuild              *BuildRecord    `json:"latestBuild,omitempty"`
+	LatestBundle             *ReleaseBundle  `json:"latestBundle,omitempty"`
+	LatestExecutionTask      *ExecutionTask  `json:"latestExecutionTask,omitempty"`
+	LatestRelease            *ReleaseRecord  `json:"latestRelease,omitempty"`
+	LatestWorkflow           *WorkflowRun    `json:"latestWorkflow,omitempty"`
+	RequiresApproval         bool            `json:"requiresApproval"`
+	Targets                  []ReleaseTarget `json:"targets,omitempty"`
+	WorkflowTemplateID       string          `json:"workflowTemplateId,omitempty"`
+	WorkflowTemplateName     string          `json:"workflowTemplateName,omitempty"`
+}
+
+// ReleaseBoardListEnvelope defines model for ReleaseBoardListEnvelope.
+type ReleaseBoardListEnvelope struct {
+	Items []ReleaseBoardEntry `json:"items"`
 }
 
 // ReleaseBundle defines model for ReleaseBundle.
@@ -35918,6 +39528,12 @@ type RepositoryProtocol string
 // RepositoryProvider defines model for RepositoryProvider.
 type RepositoryProvider string
 
+// RequestHostedAppVisitorAttributesRequest defines model for RequestHostedAppVisitorAttributesRequest.
+type RequestHostedAppVisitorAttributesRequest struct {
+	Fields []HostedAppVisitorAttribute `json:"fields"`
+	Reason string                      `json:"reason"`
+}
+
 // ResourceCapability defines model for ResourceCapability.
 type ResourceCapability struct {
 	ContextSchema  JSONSchema `json:"contextSchema,omitempty"`
@@ -36130,6 +39746,11 @@ type ResourceRelationsView struct {
 // ResourceSelector defines model for ResourceSelector.
 type ResourceSelector struct {
 	MatchLabels map[string]string `json:"matchLabels,omitempty"`
+}
+
+// ResponseMeta defines model for ResponseMeta.
+type ResponseMeta struct {
+	RequestID string `json:"requestId,omitempty"`
 }
 
 // RiskLevel defines model for RiskLevel.
@@ -37066,6 +40687,327 @@ type SourceTagListEnvelope struct {
 	Items []SourceTag `json:"items"`
 }
 
+// SpaceMapActivityState Activity derived from the server clock and a five-minute foreground window. Recent foreground use is active; absent recent activity is inactive; unavailable evidence is unknown.
+type SpaceMapActivityState string
+
+// SpaceMapAssistantVisitDirection Exact directional visit count for one visitor and recipient pair in the queried window.
+type SpaceMapAssistantVisitDirection struct {
+	Count           int                `json:"count"`
+	RecipientUserID openapi_types.UUID `json:"recipientUserId"`
+	VisitorUserID   openapi_types.UUID `json:"visitorUserId"`
+}
+
+// SpaceMapAssistantVisitEnvelope defines model for SpaceMapAssistantVisitEnvelope.
+type SpaceMapAssistantVisitEnvelope struct {
+	// Data Scoped assistant-visit graph metadata and one timeline page for the server-resolved queried window.
+	Data SpaceMapAssistantVisitPage `json:"data"`
+}
+
+// SpaceMapAssistantVisitKind Persisted cross-user Assistant Mesh event kind. Inquiry and delegation reflect creation only; replies, retries, aliases, and status changes do not create additional visits.
+type SpaceMapAssistantVisitKind string
+
+// SpaceMapAssistantVisitPage Scoped assistant-visit graph metadata and one timeline page for the server-resolved queried window.
+type SpaceMapAssistantVisitPage struct {
+	// CanViewOrganization True only when the caller may query organization-wide assistant visits.
+	CanViewOrganization bool `json:"canViewOrganization"`
+
+	// Directions Exact directional counts for the queried window, sorted by count descending and then both stable user IDs.
+	Directions []SpaceMapAssistantVisitDirection `json:"directions"`
+
+	// From Inclusive start of the queried window, resolved by the server when omitted.
+	From time.Time `json:"from"`
+
+	// GraphTruncated True when additional directions exist beyond the returned graph.
+	GraphTruncated bool `json:"graphTruncated"`
+
+	// NextCursor Opaque cursor for the next record page under the same scope, filters, and window; absent on the last page.
+	NextCursor string `json:"nextCursor,omitempty"`
+
+	// People Active users referenced by the scoped directions and records, plus any matching visitor query person.
+	People []SpaceMapAssistantVisitPerson `json:"people"`
+
+	// Records Current timeline page, stably ordered by visitedAt, kind, and id.
+	Records []SpaceMapAssistantVisitRecord `json:"records"`
+
+	// Scope Visibility scope of an assistant-visit query. Self is limited to the caller's outbound visits; organization requires space_map.assistant_visits.view_all.
+	Scope SpaceMapAssistantVisitScope `json:"scope"`
+
+	// Until Exclusive end of the queried window, resolved by the server when omitted.
+	Until        time.Time          `json:"until"`
+	ViewerUserID openapi_types.UUID `json:"viewerUserId"`
+}
+
+// SpaceMapAssistantVisitPerson Active user metadata for a person referenced by a scoped assistant-visit result.
+type SpaceMapAssistantVisitPerson struct {
+	DisplayName string             `json:"displayName"`
+	UserID      openapi_types.UUID `json:"userId"`
+}
+
+// SpaceMapAssistantVisitRecord One persisted cross-user Assistant Mesh inquiry or delegation creation. It contains historical metadata only and never message content or execution details.
+type SpaceMapAssistantVisitRecord struct {
+	ID string `json:"id"`
+
+	// Kind Persisted cross-user Assistant Mesh event kind. Inquiry and delegation reflect creation only; replies, retries, aliases, and status changes do not create additional visits.
+	Kind            SpaceMapAssistantVisitKind `json:"kind"`
+	RecipientUserID openapi_types.UUID         `json:"recipientUserId"`
+
+	// VisitedAt Original persisted visit creation time.
+	VisitedAt     time.Time          `json:"visitedAt"`
+	VisitorUserID openapi_types.UUID `json:"visitorUserId"`
+}
+
+// SpaceMapAssistantVisitScope Visibility scope of an assistant-visit query. Self is limited to the caller's outbound visits; organization requires space_map.assistant_visits.view_all.
+type SpaceMapAssistantVisitScope string
+
+// SpaceMapAvatarGenerateEnvelope defines model for SpaceMapAvatarGenerateEnvelope.
+type SpaceMapAvatarGenerateEnvelope struct {
+	Avatar    SpaceMapAvatarSpec `json:"avatar"`
+	Model     string             `json:"model,omitempty"`
+	RequestID string             `json:"requestId,omitempty"`
+}
+
+// SpaceMapAvatarGenerateInput defines model for SpaceMapAvatarGenerateInput.
+type SpaceMapAvatarGenerateInput struct {
+	PreferredStyle SpaceMapAvatarGenerateInputPreferredStyle `json:"preferredStyle,omitempty"`
+
+	// Prompt Natural-language description of the employee's desired pixel or anime character.
+	Prompt string `json:"prompt"`
+}
+
+// SpaceMapAvatarGenerateInputPreferredStyle defines model for SpaceMapAvatarGenerateInput.PreferredStyle.
+type SpaceMapAvatarGenerateInputPreferredStyle string
+
+// SpaceMapAvatarSpec defines model for SpaceMapAvatarSpec.
+type SpaceMapAvatarSpec struct {
+	AccentColor string                       `json:"accentColor"`
+	Accessory   SpaceMapAvatarSpecAccessory  `json:"accessory"`
+	Expression  SpaceMapAvatarSpecExpression `json:"expression"`
+	HairColor   string                       `json:"hairColor"`
+	HairStyle   SpaceMapAvatarSpecHairStyle  `json:"hairStyle"`
+	OutfitColor string                       `json:"outfitColor"`
+	PantsColor  string                       `json:"pantsColor"`
+	SkinColor   string                       `json:"skinColor"`
+	StatusText  string                       `json:"statusText,omitempty"`
+	Style       SpaceMapAvatarSpecStyle      `json:"style"`
+}
+
+// SpaceMapAvatarSpecAccessory defines model for SpaceMapAvatarSpec.Accessory.
+type SpaceMapAvatarSpecAccessory string
+
+// SpaceMapAvatarSpecExpression defines model for SpaceMapAvatarSpec.Expression.
+type SpaceMapAvatarSpecExpression string
+
+// SpaceMapAvatarSpecHairStyle defines model for SpaceMapAvatarSpec.HairStyle.
+type SpaceMapAvatarSpecHairStyle string
+
+// SpaceMapAvatarSpecStyle defines model for SpaceMapAvatarSpec.Style.
+type SpaceMapAvatarSpecStyle string
+
+// SpaceMapDemo defines model for SpaceMapDemo.
+type SpaceMapDemo struct {
+	// AccessURL Access URL of an authorized application published with Soha App Hosting.
+	AccessURL string `json:"accessUrl"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+}
+
+// SpaceMapFloor defines model for SpaceMapFloor.
+type SpaceMapFloor struct {
+	// Depth Positive floor depth in meters; zero is rejected by the server.
+	Depth float32 `json:"depth"`
+	ID    string  `json:"id"`
+
+	// Kind Physical floor category. A floor's kind is immutable after creation.
+	Kind       SpaceMapFloorKind   `json:"kind"`
+	Name       string              `json:"name"`
+	People     []SpaceMapPerson    `json:"people"`
+	Placements []SpaceMapPlacement `json:"placements"`
+	Version    int                 `json:"version"`
+
+	// Width Positive floor width in meters; zero is rejected by the server.
+	Width float32 `json:"width"`
+}
+
+// SpaceMapFloorEnvelope defines model for SpaceMapFloorEnvelope.
+type SpaceMapFloorEnvelope struct {
+	Item SpaceMapFloor `json:"item"`
+}
+
+// SpaceMapFloorInput Floor dimensions are positive meters and placement x/y are nonnegative meters. A version of 0 creates a floor with version 1. A positive version must equal the stored version. The path supplies the floor id and kind cannot change after creation. At most 500 placements are accepted. Person-seat, rack, overlap, and resource-binding rules are validated atomically.
+type SpaceMapFloorInput struct {
+	// Depth Positive floor depth in meters; zero is rejected by the server.
+	Depth float32 `json:"depth"`
+
+	// Kind Physical floor category. A floor's kind is immutable after creation.
+	Kind       SpaceMapFloorKind        `json:"kind"`
+	Name       string                   `json:"name"`
+	Placements []SpaceMapPlacementInput `json:"placements"`
+	Version    int                      `json:"version"`
+
+	// Width Positive floor width in meters; zero is rejected by the server.
+	Width float32 `json:"width"`
+}
+
+// SpaceMapFloorKind Physical floor category. A floor's kind is immutable after creation.
+type SpaceMapFloorKind string
+
+// SpaceMapFloorListEnvelope defines model for SpaceMapFloorListEnvelope.
+type SpaceMapFloorListEnvelope struct {
+	// CanManage True only when the principal has space_map.layouts.manage.
+	CanManage bool `json:"canManage"`
+
+	// CanViewMachineRoom True only when the principal has space_map.machine_room.view; management permission does not imply this.
+	CanViewMachineRoom bool                   `json:"canViewMachineRoom"`
+	Floors             []SpaceMapFloorSummary `json:"floors"`
+}
+
+// SpaceMapFloorSummary defines model for SpaceMapFloorSummary.
+type SpaceMapFloorSummary struct {
+	ID string `json:"id"`
+
+	// Kind Physical floor category. A floor's kind is immutable after creation.
+	Kind    SpaceMapFloorKind `json:"kind"`
+	Name    string            `json:"name"`
+	Version int               `json:"version"`
+}
+
+// SpaceMapKnowledgeItem defines model for SpaceMapKnowledgeItem.
+type SpaceMapKnowledgeItem struct {
+	ID      string `json:"id"`
+	Summary string `json:"summary,omitempty"`
+	Title   string `json:"title"`
+}
+
+// SpaceMapPerson defines model for SpaceMapPerson.
+type SpaceMapPerson struct {
+	// Activity Activity derived from the server clock and a five-minute foreground window. Recent foreground use is active; absent recent activity is inactive; unavailable evidence is unknown.
+	Activity SpaceMapActivityState `json:"activity"`
+
+	// AvatarURL Optional avatar URL for the organization employee. It is not a session or credential value.
+	AvatarURL   string `json:"avatarUrl,omitempty"`
+	DisplayName string `json:"displayName"`
+	UserID      string `json:"userId"`
+}
+
+// SpaceMapPersonListEnvelope defines model for SpaceMapPersonListEnvelope.
+type SpaceMapPersonListEnvelope struct {
+	// Items Bounded active organization employees for layout assignment.
+	Items []SpaceMapPerson `json:"items"`
+}
+
+// SpaceMapPlacement A visible placement. Rack-mounted assets report parent-rack geometry. When the principal lacks read authorization for a bound source, resourceKind and resourceId are omitted and no href is emitted.
+type SpaceMapPlacement struct {
+	ID string `json:"id"`
+
+	// Kind Floor placement category. Seats may reference one person; racks contain measurable rack-mounted assets.
+	Kind      SpaceMapPlacementKind `json:"kind"`
+	Label     string                `json:"label"`
+	RackID    string                `json:"rackId,omitempty"`
+	RackUnits int                   `json:"rackUnits,omitempty"`
+
+	// ResourceHref Existing built-UI link for the authorized owning resource, either /compute/runtimes/hosts/{id} or /network-access/nas-bindings. Omitted when the source read authorization check fails.
+	ResourceHref string `json:"resourceHref,omitempty"`
+	ResourceID   string `json:"resourceId,omitempty"`
+
+	// ResourceKind Existing resource kinds that may be linked from a placement. Other resource kinds and external hosting links are rejected.
+	ResourceKind SpaceMapResourceKind `json:"resourceKind,omitempty"`
+
+	// ResourceStatus Optional redacted status for a resource the principal may read. Omitted with the binding identifiers when source visibility is unavailable.
+	ResourceStatus string  `json:"resourceStatus,omitempty"`
+	StartUnit      int     `json:"startUnit,omitempty"`
+	UnitHeight     int     `json:"unitHeight,omitempty"`
+	UserID         string  `json:"userId,omitempty"`
+	X              float32 `json:"x"`
+	Y              float32 `json:"y"`
+}
+
+// SpaceMapPlacementInput One placement in floor meters. x and y are nonnegative. userId is permitted only for a seat and must identify at most one active person seat across all floors. rackId is permitted only for a rack-mounted asset, whose position and footprint come from the parent rack. rackUnits is 1..60; startUnit and unitHeight must be positive. Rack-mounted ranges must not overlap. A resource binding is allowed only when resourceKind matches the placement kind and is unique across the map.
+type SpaceMapPlacementInput struct {
+	ID string `json:"id"`
+
+	// Kind Floor placement category. Seats may reference one person; racks contain measurable rack-mounted assets.
+	Kind  SpaceMapPlacementKind `json:"kind"`
+	Label string                `json:"label"`
+
+	// RackID Parent rack placement id for a rack-mounted server, switch, or network_device. The parent rack supplies geometry and overlap is rejected.
+	RackID    string `json:"rackId,omitempty"`
+	RackUnits int    `json:"rackUnits,omitempty"`
+
+	// ResourceID Existing docker_host or nas_binding identifier. The server verifies the placement kind and map-wide uniqueness and omits the binding identifier when the principal lacks source read authorization.
+	ResourceID string `json:"resourceId,omitempty"`
+
+	// ResourceKind Existing resource kinds that may be linked from a placement. Other resource kinds and external hosting links are rejected.
+	ResourceKind SpaceMapResourceKind `json:"resourceKind,omitempty"`
+	StartUnit    int                  `json:"startUnit,omitempty"`
+	UnitHeight   int                  `json:"unitHeight,omitempty"`
+
+	// UserID Optional active organization employee assigned to a seat. Rejected for non-seat placements and reused by another active seat.
+	UserID string  `json:"userId,omitempty"`
+	X      float32 `json:"x"`
+	Y      float32 `json:"y"`
+}
+
+// SpaceMapPlacementKind Floor placement category. Seats may reference one person; racks contain measurable rack-mounted assets.
+type SpaceMapPlacementKind string
+
+// SpaceMapResourceKind Existing resource kinds that may be linked from a placement. Other resource kinds and external hosting links are rejected.
+type SpaceMapResourceKind string
+
+// SpaceMapResourceLocationEnvelope defines model for SpaceMapResourceLocationEnvelope.
+type SpaceMapResourceLocationEnvelope struct {
+	FloorID     string `json:"floorId"`
+	PlacementID string `json:"placementId"`
+}
+
+// SpaceMapSeatMapImportEnvelope defines model for SpaceMapSeatMapImportEnvelope.
+type SpaceMapSeatMapImportEnvelope struct {
+	// Depth Suggested positive floor depth in meters.
+	Depth float32 `json:"depth"`
+
+	// Model Public model identifier from AI Workbench used for conversion.
+	Model      string                   `json:"model,omitempty"`
+	Name       string                   `json:"name"`
+	Placements []SpaceMapPlacementInput `json:"placements"`
+
+	// RequestID AI Gateway relay request identifier for traceability.
+	RequestID string   `json:"requestId,omitempty"`
+	Warnings  []string `json:"warnings"`
+
+	// Width Suggested positive floor width in meters.
+	Width float32 `json:"width"`
+}
+
+// SpaceMapSeatMapImportInput Enterprise office seating map image submitted to the AI Workbench model for conversion into a 3D office seat layout draft.
+type SpaceMapSeatMapImportInput struct {
+	// DepthHint Optional floor depth in meters used to calibrate extracted seat coordinates.
+	DepthHint float32 `json:"depthHint,omitempty"`
+
+	// FloorName Optional floor name hint to preserve in the generated draft.
+	FloorName string `json:"floorName,omitempty"`
+
+	// ImageDataURL Base64 data URL (PNG, JPEG, or WebP) of the office seating chart image.
+	ImageDataURL string `json:"imageDataUrl"`
+
+	// Notes Optional layout hints such as row naming or seating zones.
+	Notes string `json:"notes,omitempty"`
+
+	// WidthHint Optional floor width in meters used to calibrate extracted seat coordinates.
+	WidthHint float32 `json:"widthHint,omitempty"`
+}
+
+// SpaceMapSeatShowcaseEnvelope defines model for SpaceMapSeatShowcaseEnvelope.
+type SpaceMapSeatShowcaseEnvelope struct {
+	Demos           []SpaceMapDemo          `json:"demos"`
+	ExperienceCards []SpaceMapKnowledgeItem `json:"experienceCards"`
+	Skills          []SpaceMapKnowledgeItem `json:"skills"`
+
+	// UnavailableSources Sources whose existing visibility check or read failed. Other sources remain populated independently.
+	UnavailableSources []SpaceMapShowcaseSource `json:"unavailableSources"`
+}
+
+// SpaceMapShowcaseSource Showcase sources with existing visibility rules. Wi-Fi collection and external hosting are not sources.
+type SpaceMapShowcaseSource string
+
 // StorageDriverDescriptor defines model for StorageDriverDescriptor.
 type StorageDriverDescriptor struct {
 	ConfigSchema JSONSchema `json:"configSchema"`
@@ -37619,6 +41561,12 @@ type ToolInvocationResultEnvelope struct {
 	Data ToolInvocationResult `json:"data"`
 }
 
+// TransferHostedAppOwnershipRequest defines model for TransferHostedAppOwnershipRequest.
+type TransferHostedAppOwnershipRequest struct {
+	NewOwnerUserID string `json:"newOwnerUserId"`
+	Reason         string `json:"reason,omitempty"`
+}
+
 // UpdateAISkillsRequest defines model for UpdateAISkillsRequest.
 type UpdateAISkillsRequest struct {
 	SkillsRegistry []AISkillSettings `json:"skillsRegistry"`
@@ -37628,6 +41576,9 @@ type UpdateAISkillsRequest struct {
 type UpdateAIWorkbenchModelRequest struct {
 	WorkbenchModel AIWorkbenchModelSettings `json:"workbenchModel"`
 }
+
+// UpdateAppHostingSettingsRequest defines model for UpdateAppHostingSettingsRequest.
+type UpdateAppHostingSettingsRequest = AppHostingSettingsUpdateRequest
 
 // UpdateBrandingSettingsRequest defines model for UpdateBrandingSettingsRequest.
 type UpdateBrandingSettingsRequest struct {
@@ -37644,6 +41595,36 @@ type UpdateBrandingSettingsRequest struct {
 	LoginLogoURL        string `json:"loginLogoUrl"`
 	SidebarTitle        string `json:"sidebarTitle"`
 	Slogan              string `json:"slogan,omitempty"`
+}
+
+// UpdateHostedAppMaintainersRequest defines model for UpdateHostedAppMaintainersRequest.
+type UpdateHostedAppMaintainersRequest struct {
+	MaintainerUserIDs []string `json:"maintainerUserIds"`
+}
+
+// UpdateHostedAppRequest defines model for UpdateHostedAppRequest.
+type UpdateHostedAppRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+	SpaFallback *bool   `json:"spaFallback,omitempty"`
+}
+
+// UpdateHostedAppRuntimeConfigRequest defines model for UpdateHostedAppRuntimeConfigRequest.
+type UpdateHostedAppRuntimeConfigRequest struct {
+	// AcknowledgeSensitiveAccess Required when granting any maintainer access to application data and runtime secrets through publishing.
+	AcknowledgeSensitiveAccess bool     `json:"acknowledgeSensitiveAccess,omitempty"`
+	DataWarningBytes           *int64   `json:"dataWarningBytes,omitempty"`
+	RemoveEnvironment          []string `json:"removeEnvironment,omitempty"`
+
+	// SensitivePublisherIDs Replace the current owner-consented set. An empty list clears all consent.
+	SensitivePublisherIDs []string                            `json:"sensitivePublisherIds,omitzero"`
+	SetEnvironment        []HostedAppEnvironmentVariableInput `json:"setEnvironment,omitempty"`
+}
+
+// UpdateHostedAppVisibilityRequest defines model for UpdateHostedAppVisibilityRequest.
+type UpdateHostedAppVisibilityRequest struct {
+	Reason     string                   `json:"reason,omitempty"`
+	Visibility HostedAppVisibilityInput `json:"visibility"`
 }
 
 // UpdateLoginProvidersSettingsRequest defines model for UpdateLoginProvidersSettingsRequest.
@@ -38570,6 +42551,19 @@ type VirtualizationWorkerPoolSpecOsProfile string
 
 // VirtualizationWorkerPoolSpecOwner defines model for VirtualizationWorkerPoolSpec.Owner.
 type VirtualizationWorkerPoolSpecOwner string
+
+// VisibleMenu defines model for VisibleMenu.
+type VisibleMenu struct {
+	Enabled   bool   `json:"enabled"`
+	IconKey   string `json:"iconKey"`
+	ID        string `json:"id"`
+	LabelEn   string `json:"labelEn"`
+	LabelZh   string `json:"labelZh"`
+	ParentID  string `json:"parentId,omitempty"`
+	Path      string `json:"path"`
+	Section   string `json:"section"`
+	SortOrder int    `json:"sortOrder"`
+}
 
 // WorkbenchAdapter defines model for WorkbenchAdapter.
 type WorkbenchAdapter struct {
@@ -40199,6 +44193,46 @@ type WorkflowTriggerRequest struct {
 	WorkflowName             string                   `json:"workflowName,omitempty"`
 }
 
+// WorkspaceHostedAppDeploymentRequest defines model for WorkspaceHostedAppDeploymentRequest.
+type WorkspaceHostedAppDeploymentRequest struct {
+	AppID            string                    `json:"appId,omitempty"`
+	Description      string                    `json:"description,omitempty"`
+	IdempotencyKey   string                    `json:"idempotencyKey"`
+	Kind             HostedAppKind             `json:"kind,omitempty"`
+	Name             string                    `json:"name,omitempty"`
+	Slug             string                    `json:"slug,omitempty"`
+	Source           WorkspaceHostedAppSource  `json:"source"`
+	SpaFallback      *bool                     `json:"spaFallback,omitempty"`
+	Visibility       *HostedAppVisibilityInput `json:"visibility,omitempty"`
+	VisibilityReason string                    `json:"visibilityReason,omitempty"`
+}
+
+// WorkspaceHostedAppDeploymentResponse defines model for WorkspaceHostedAppDeploymentResponse.
+type WorkspaceHostedAppDeploymentResponse struct {
+	Data WorkspaceHostedAppDeploymentResult `json:"data"`
+}
+
+// WorkspaceHostedAppDeploymentResult defines model for WorkspaceHostedAppDeploymentResult.
+type WorkspaceHostedAppDeploymentResult struct {
+	App      HostedApp         `json:"app"`
+	Created  bool              `json:"created"`
+	Revision HostedAppRevision `json:"revision"`
+}
+
+// WorkspaceHostedAppSource defines model for WorkspaceHostedAppSource.
+type WorkspaceHostedAppSource struct {
+	ArtifactID         string                       `json:"artifactId,omitempty"`
+	AssistantID        string                       `json:"assistantId,omitempty"`
+	EntryFileName      string                       `json:"entryFileName,omitempty"`
+	EnvironmentVersion int64                        `json:"environmentVersion,omitempty"`
+	Kind               WorkspaceHostedAppSourceKind `json:"kind"`
+	SessionID          string                       `json:"sessionId,omitempty"`
+	SourcePath         string                       `json:"sourcePath,omitempty"`
+}
+
+// WorkspaceHostedAppSourceKind defines model for WorkspaceHostedAppSourceKind.
+type WorkspaceHostedAppSourceKind string
+
 // AIClientID defines model for AIClientID.
 type AIClientID = string
 
@@ -40283,6 +44317,9 @@ type ComputeResourceID = string
 // ComputeTaskID defines model for ComputeTaskID.
 type ComputeTaskID = string
 
+// ControlPlaneBackupID defines model for ControlPlaneBackupID.
+type ControlPlaneBackupID = string
+
 // CopilotRunID defines model for CopilotRunID.
 type CopilotRunID = string
 
@@ -40312,6 +44349,15 @@ type EvaluationRunID = string
 
 // GitLabProjectIDQuery defines model for GitLabProjectIDQuery.
 type GitLabProjectIDQuery = string
+
+// HostedAppApprovalID defines model for HostedAppApprovalID.
+type HostedAppApprovalID = string
+
+// HostedAppID defines model for HostedAppID.
+type HostedAppID = string
+
+// HostedAppRevisionID defines model for HostedAppRevisionID.
+type HostedAppRevisionID = string
 
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
@@ -40517,6 +44563,9 @@ type PluginID = string
 // PortalApplicationID defines model for PortalApplicationID.
 type PortalApplicationID = string
 
+// PortalInboxItemID defines model for PortalInboxItemID.
+type PortalInboxItemID = string
+
 // ProviderID defines model for ProviderID.
 type ProviderID = string
 
@@ -40621,6 +44670,9 @@ type IdentityError = IdentityErrorEnvelope
 
 // agentBearerAuthContextKey is the context key for agentBearerAuth security scheme
 type agentBearerAuthContextKey string
+
+// appHostingGatewayBearerAuthContextKey is the context key for appHostingGatewayBearerAuth security scheme
+type appHostingGatewayBearerAuthContextKey string
 
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
@@ -41248,6 +45300,67 @@ type ListAnnouncementReceiptsParams struct {
 	State    AnnouncementReceiptState `form:"state,omitempty" json:"state,omitempty"`
 	Page     int                      `form:"page,omitempty" json:"page,omitempty"`
 	PageSize int                      `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// ListHostedAppVisibilityApprovalsParams defines parameters for ListHostedAppVisibilityApprovals.
+type ListHostedAppVisibilityApprovalsParams struct {
+	Scope  HostedAppApprovalListScope        `form:"scope,omitempty" json:"scope,omitempty"`
+	Status HostedAppVisibilityApprovalStatus `form:"status,omitempty" json:"status,omitempty"`
+	AppID  string                            `form:"appId,omitempty" json:"appId,omitempty"`
+	Limit  int                               `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset int                               `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListHostedAppsParams defines parameters for ListHostedApps.
+type ListHostedAppsParams struct {
+	Scope       HostedAppListScope `form:"scope,omitempty" json:"scope,omitempty"`
+	Query       string             `form:"query,omitempty" json:"query,omitempty"`
+	Status      HostedAppStatus    `form:"status,omitempty" json:"status,omitempty"`
+	OwnerUserID string             `form:"ownerUserId,omitempty" json:"ownerUserId,omitempty"`
+	TeamID      string             `form:"teamId,omitempty" json:"teamId,omitempty"`
+	Limit       int                `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset      int                `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListHostedAppRevisionsParams defines parameters for ListHostedAppRevisions.
+type ListHostedAppRevisionsParams struct {
+	Limit  int `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// UploadHostedAppRevisionMultipartBody defines parameters for UploadHostedAppRevision.
+type UploadHostedAppRevisionMultipartBody struct {
+	Bundle            openapi_types.File               `json:"bundle"`
+	PublishVisibility UpdateHostedAppVisibilityRequest `json:"publishVisibility"`
+}
+
+// UploadHostedAppRevisionParams defines parameters for UploadHostedAppRevision.
+type UploadHostedAppRevisionParams struct {
+	IdempotencyKey string `form:"idempotencyKey,omitempty" json:"idempotencyKey,omitempty"`
+	SpaFallback    *bool  `form:"spaFallback,omitempty" json:"spaFallback,omitempty"`
+	Description    string `form:"description,omitempty" json:"description,omitempty"`
+}
+
+// ListAppHostingAudienceCandidatesParams defines parameters for ListAppHostingAudienceCandidates.
+type ListAppHostingAudienceCandidatesParams struct {
+	Query string `form:"query,omitempty" json:"query,omitempty"`
+	Limit int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// StartHostedAppBrowserAuthParams defines parameters for StartHostedAppBrowserAuth.
+type StartHostedAppBrowserAuthParams struct {
+	Host         string `form:"host" json:"host"`
+	ReturnPath   string `form:"returnPath,omitempty" json:"returnPath,omitempty"`
+	GatewayState string `form:"gatewayState,omitempty" json:"gatewayState,omitempty"`
+}
+
+// ListPortalHostedAppsParams defines parameters for ListPortalHostedApps.
+type ListPortalHostedAppsParams struct {
+	Query        string        `form:"query,omitempty" json:"query,omitempty"`
+	Kind         HostedAppKind `form:"kind,omitempty" json:"kind,omitempty"`
+	AuthorUserID string        `form:"authorUserId,omitempty" json:"authorUserId,omitempty"`
+	Limit        int           `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset       int           `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // ListApplicationEnvironmentsParams defines parameters for ListApplicationEnvironments.
@@ -42188,6 +46301,11 @@ type GetKubernetesPodLogsParams struct {
 
 // GetClusterPodMetricsParams defines parameters for GetClusterPodMetrics.
 type GetClusterPodMetricsParams struct {
+	// ExpectedUID Restrict samples to the reviewed Pod UID. A replaced Pod returns conflict. Samples without verified UID evidence are omitted.
+	ExpectedUID string `form:"expectedUid,omitempty" json:"expectedUid,omitempty"`
+
+	// Container Optional container filter for UID-scoped CPU and memory. Requires expectedUid.
+	Container    string `form:"container,omitempty" json:"container,omitempty"`
 	Namespace    string `form:"namespace,omitempty" json:"namespace,omitempty"`
 	RangeMinutes int    `form:"rangeMinutes,omitempty" json:"rangeMinutes,omitempty"`
 
@@ -42424,6 +46542,68 @@ type ListWorkbenchAnalysisRunsParams struct {
 	Limit     int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListAssistantMeshAssetsParams defines parameters for ListAssistantMeshAssets.
+type ListAssistantMeshAssetsParams struct {
+	View   ListAssistantMeshAssetsParamsView `form:"view,omitempty" json:"view,omitempty"`
+	Kind   ListAssistantMeshAssetsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Offset int                               `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListAssistantMeshAssetsParamsView defines parameters for ListAssistantMeshAssets.
+type ListAssistantMeshAssetsParamsView string
+
+// ListAssistantMeshAssetsParamsKind defines parameters for ListAssistantMeshAssets.
+type ListAssistantMeshAssetsParamsKind string
+
+// GetAssistantMeshAssetParams defines parameters for GetAssistantMeshAsset.
+type GetAssistantMeshAssetParams struct {
+	// Kind Select the managed MCP proposal collection.
+	Kind GetAssistantMeshAssetParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// ExpectedVersion Exact published Skill version, supplied together with expectedDigest.
+	ExpectedVersion int `form:"expectedVersion,omitempty" json:"expectedVersion,omitempty"`
+
+	// ExpectedDigest Exact published Skill digest, supplied together with expectedVersion.
+	ExpectedDigest string `form:"expectedDigest,omitempty" json:"expectedDigest,omitempty"`
+}
+
+// GetAssistantMeshAssetParamsKind defines parameters for GetAssistantMeshAsset.
+type GetAssistantMeshAssetParamsKind string
+
+// ActOnAssistantMeshAssetParams defines parameters for ActOnAssistantMeshAsset.
+type ActOnAssistantMeshAssetParams struct {
+	// Kind Select the managed MCP proposal collection.
+	Kind ActOnAssistantMeshAssetParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// ActOnAssistantMeshAssetParamsKind defines parameters for ActOnAssistantMeshAsset.
+type ActOnAssistantMeshAssetParamsKind string
+
+// ActOnAssistantMeshAssetParamsAction defines parameters for ActOnAssistantMeshAsset.
+type ActOnAssistantMeshAssetParamsAction string
+
+// ListAssistantMeshDelegationsParams defines parameters for ListAssistantMeshDelegations.
+type ListAssistantMeshDelegationsParams struct {
+	Direction ListAssistantMeshDelegationsParamsDirection `form:"direction,omitempty" json:"direction,omitempty"`
+}
+
+// ListAssistantMeshDelegationsParamsDirection defines parameters for ListAssistantMeshDelegations.
+type ListAssistantMeshDelegationsParamsDirection string
+
+// ListAssistantMeshInheritanceParams defines parameters for ListAssistantMeshInheritance.
+type ListAssistantMeshInheritanceParams struct {
+	OwnerID openapi_types.UUID `form:"ownerId" json:"ownerId"`
+	After   openapi_types.UUID `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// ListAssistantMeshInquiriesParams defines parameters for ListAssistantMeshInquiries.
+type ListAssistantMeshInquiriesParams struct {
+	Direction ListAssistantMeshInquiriesParamsDirection `form:"direction,omitempty" json:"direction,omitempty"`
+}
+
+// ListAssistantMeshInquiriesParamsDirection defines parameters for ListAssistantMeshInquiries.
+type ListAssistantMeshInquiriesParamsDirection string
+
 // ListPersonalFeedParams defines parameters for ListPersonalFeed.
 type ListPersonalFeedParams struct {
 	Before string `form:"before,omitempty" json:"before,omitempty"`
@@ -42538,6 +46718,7 @@ type ListDeliveryExecutionTasksParams struct {
 	ReleaseBundleID          string `form:"releaseBundleId,omitempty" json:"releaseBundleId,omitempty"`
 	Status                   string `form:"status,omitempty" json:"status,omitempty"`
 	ProviderKind             string `form:"providerKind,omitempty" json:"providerKind,omitempty"`
+	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -42594,10 +46775,19 @@ type GetDeliveryPlanServiceReferenceImpactParams struct {
 	Cursor string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListDeliveryReleaseBoardParams defines parameters for ListDeliveryReleaseBoard.
+type ListDeliveryReleaseBoardParams struct {
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	EnvironmentID string `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListReleaseBundlesParams defines parameters for ListReleaseBundles.
 type ListReleaseBundlesParams struct {
 	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
 	ApplicationEnvironmentID string `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
+	Status                   string `form:"status,omitempty" json:"status,omitempty"`
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -42790,9 +46980,20 @@ type ListNetworkAccessGrantsParams struct {
 	Limit     int                      `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListNetworkAccessNetworksParams defines parameters for ListNetworkAccessNetworks.
+type ListNetworkAccessNetworksParams struct {
+	SiteID string `form:"siteId" json:"siteId"`
+}
+
 // ListCurrentNetworkConnectionOptionsParams defines parameters for ListCurrentNetworkConnectionOptions.
 type ListCurrentNetworkConnectionOptionsParams struct {
 	DeviceID string `form:"deviceId" json:"deviceId"`
+
+	// IncludeBootstrap When true, an explicitly authorized caller may also receive bootstrap Wi-Fi options.
+	IncludeBootstrap bool `form:"includeBootstrap,omitempty" json:"includeBootstrap,omitempty"`
+
+	// IncludeNasSession Include the latest NAS accounting status for authorized access networks and the current user's registered device.
+	IncludeNasSession bool `form:"includeNasSession,omitempty" json:"includeNasSession,omitempty"`
 }
 
 // ListManagedContentCasesParams defines parameters for ListManagedContentCases.
@@ -43139,12 +47340,14 @@ type SummarizePlatformOperationLogsParams struct {
 
 // ListMarketplacePluginsParams defines parameters for ListMarketplacePlugins.
 type ListMarketplacePluginsParams struct {
-	Q              string `form:"q,omitempty" json:"q,omitempty"`
-	Type           string `form:"type,omitempty" json:"type,omitempty"`
-	Publisher      string `form:"publisher,omitempty" json:"publisher,omitempty"`
-	SourceID       string `form:"sourceId,omitempty" json:"sourceId,omitempty"`
-	MarketplaceURL string `form:"marketplaceUrl,omitempty" json:"marketplaceUrl,omitempty"`
-	Version        string `form:"version,omitempty" json:"version,omitempty"`
+	Q              string           `form:"q,omitempty" json:"q,omitempty"`
+	Type           string           `form:"type,omitempty" json:"type,omitempty"`
+	Publisher      string           `form:"publisher,omitempty" json:"publisher,omitempty"`
+	SourceID       string           `form:"sourceId,omitempty" json:"sourceId,omitempty"`
+	MarketplaceURL string           `form:"marketplaceUrl,omitempty" json:"marketplaceUrl,omitempty"`
+	Version        string           `form:"version,omitempty" json:"version,omitempty"`
+	Slot           PluginSlotKind   `form:"slot,omitempty" json:"slot,omitempty"`
+	BundleMode     PluginBundleMode `form:"bundleMode,omitempty" json:"bundleMode,omitempty"`
 }
 
 // GetMarketplacePluginParams defines parameters for GetMarketplacePlugin.
@@ -43167,6 +47370,14 @@ type ActivateInstalledPluginParams struct {
 // RollbackInstalledPluginParams defines parameters for RollbackInstalledPlugin.
 type RollbackInstalledPluginParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ListPortalInboxItemsParams defines parameters for ListPortalInboxItems.
+type ListPortalInboxItemsParams struct {
+	Category PortalInboxCategory `form:"category,omitempty" json:"category,omitempty"`
+	View     PortalInboxView     `form:"view,omitempty" json:"view,omitempty"`
+	Query    string              `form:"query,omitempty" json:"query,omitempty"`
+	Limit    int                 `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListPortalRecentLaunchesParams defines parameters for ListPortalRecentLaunches.
@@ -43210,6 +47421,11 @@ type ListSecretsParams struct {
 // SetWorkbenchRuntimeAssetEnabledParamsKind defines parameters for SetWorkbenchRuntimeAssetEnabled.
 type SetWorkbenchRuntimeAssetEnabledParamsKind string
 
+// ListControlPlaneBackupsParams defines parameters for ListControlPlaneBackups.
+type ListControlPlaneBackupsParams struct {
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListSoftwarePackagesParams defines parameters for ListSoftwarePackages.
 type ListSoftwarePackagesParams struct {
 	Platform             string `form:"platform,omitempty" json:"platform,omitempty"`
@@ -43242,6 +47458,40 @@ type ListSourceRepositoriesParams struct {
 type GetSourceRepositoryFileParams struct {
 	Ref  string `form:"ref" json:"ref"`
 	Path string `form:"path" json:"path"`
+}
+
+// ListSpaceMapAssistantVisitsParams defines parameters for ListSpaceMapAssistantVisits.
+type ListSpaceMapAssistantVisitsParams struct {
+	// Scope Self limits results to the caller's outbound visits. Organization requires space_map.assistant_visits.view_all.
+	Scope ListSpaceMapAssistantVisitsParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// VisitorUserID Visitor user UUID. A visitor other than the caller requires space_map.assistant_visits.view_all.
+	VisitorUserID openapi_types.UUID `form:"visitorUserId,omitempty" json:"visitorUserId,omitempty"`
+
+	// RecipientUserID Recipient user UUID.
+	RecipientUserID openapi_types.UUID `form:"recipientUserId,omitempty" json:"recipientUserId,omitempty"`
+
+	// VisitorQuery Organization-only case-insensitive name or username filter for visitors. It is invalid with self scope.
+	VisitorQuery string `form:"visitorQuery,omitempty" json:"visitorQuery,omitempty"`
+
+	// From Inclusive RFC3339 start of the queried window. Supply together with until. Defaults with until to the last rolling seven days.
+	From time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// Until Exclusive RFC3339 end of the queried window. Supply together with from. Defaults to server time; the maximum window is 30 days.
+	Until time.Time `form:"until,omitempty" json:"until,omitempty"`
+	Limit int       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque scoped cursor returned by this operation for the same filters and window.
+	Cursor string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSpaceMapAssistantVisitsParamsScope defines parameters for ListSpaceMapAssistantVisits.
+type ListSpaceMapAssistantVisitsParamsScope string
+
+// SearchSpaceMapPeopleParams defines parameters for SearchSpaceMapPeople.
+type SearchSpaceMapPeopleParams struct {
+	// Query Case-insensitive display-name or employee identifier search. Empty returns the bounded active roster.
+	Query string `form:"query,omitempty" json:"query,omitempty"`
 }
 
 // ListSystemIntegrationsParams defines parameters for ListSystemIntegrations.
@@ -43665,6 +47915,78 @@ type ValidateAlertRuleJSONRequestBody = AlertRuleInput
 // AssignAlertOwnershipJSONRequestBody defines body for AssignAlertOwnership for application/json ContentType.
 type AssignAlertOwnershipJSONRequestBody = AlertOwnershipInput
 
+// ApproveHostedAppVisibilityJSONRequestBody defines body for ApproveHostedAppVisibility for application/json ContentType.
+type ApproveHostedAppVisibilityJSONRequestBody = ApproveHostedAppVisibilityRequest
+
+// RejectHostedAppVisibilityJSONRequestBody defines body for RejectHostedAppVisibility for application/json ContentType.
+type RejectHostedAppVisibilityJSONRequestBody = RejectHostedAppVisibilityRequest
+
+// CreateHostedAppJSONRequestBody defines body for CreateHostedApp for application/json ContentType.
+type CreateHostedAppJSONRequestBody = CreateHostedAppRequest
+
+// UpdateHostedAppJSONRequestBody defines body for UpdateHostedApp for application/json ContentType.
+type UpdateHostedAppJSONRequestBody = UpdateHostedAppRequest
+
+// DeleteHostedAppJSONRequestBody defines body for DeleteHostedApp for application/json ContentType.
+type DeleteHostedAppJSONRequestBody = DeleteHostedAppRequest
+
+// PreflightHostedAppDeploymentJSONRequestBody defines body for PreflightHostedAppDeployment for application/json ContentType.
+type PreflightHostedAppDeploymentJSONRequestBody = HostedAppPreflightRequest
+
+// UpdateHostedAppMaintainersJSONRequestBody defines body for UpdateHostedAppMaintainers for application/json ContentType.
+type UpdateHostedAppMaintainersJSONRequestBody = UpdateHostedAppMaintainersRequest
+
+// TakeHostedAppOfflineJSONRequestBody defines body for TakeHostedAppOffline for application/json ContentType.
+type TakeHostedAppOfflineJSONRequestBody = HostedAppLifecycleActionRequest
+
+// BringHostedAppOnlineJSONRequestBody defines body for BringHostedAppOnline for application/json ContentType.
+type BringHostedAppOnlineJSONRequestBody = HostedAppLifecycleActionRequest
+
+// UploadHostedAppRevisionMultipartRequestBody defines body for UploadHostedAppRevision for multipart/form-data ContentType.
+type UploadHostedAppRevisionMultipartRequestBody UploadHostedAppRevisionMultipartBody
+
+// RollbackHostedAppJSONRequestBody defines body for RollbackHostedApp for application/json ContentType.
+type RollbackHostedAppJSONRequestBody = HostedAppRollbackRequest
+
+// UpdateHostedAppRuntimeConfigJSONRequestBody defines body for UpdateHostedAppRuntimeConfig for application/json ContentType.
+type UpdateHostedAppRuntimeConfigJSONRequestBody = UpdateHostedAppRuntimeConfigRequest
+
+// SuspendHostedAppJSONRequestBody defines body for SuspendHostedApp for application/json ContentType.
+type SuspendHostedAppJSONRequestBody = HostedAppSuspendRequest
+
+// TransferHostedAppOwnershipJSONRequestBody defines body for TransferHostedAppOwnership for application/json ContentType.
+type TransferHostedAppOwnershipJSONRequestBody = TransferHostedAppOwnershipRequest
+
+// UnsuspendHostedAppJSONRequestBody defines body for UnsuspendHostedApp for application/json ContentType.
+type UnsuspendHostedAppJSONRequestBody = HostedAppLifecycleActionRequest
+
+// UpdateHostedAppVisibilityJSONRequestBody defines body for UpdateHostedAppVisibility for application/json ContentType.
+type UpdateHostedAppVisibilityJSONRequestBody = UpdateHostedAppVisibilityRequest
+
+// WithdrawHostedAppVisibilityApprovalJSONRequestBody defines body for WithdrawHostedAppVisibilityApproval for application/json ContentType.
+type WithdrawHostedAppVisibilityApprovalJSONRequestBody = HostedAppLifecycleActionRequest
+
+// RequestHostedAppVisitorAttributesJSONRequestBody defines body for RequestHostedAppVisitorAttributes for application/json ContentType.
+type RequestHostedAppVisitorAttributesJSONRequestBody = RequestHostedAppVisitorAttributesRequest
+
+// DecideHostedAppVisitorAttributesJSONRequestBody defines body for DecideHostedAppVisitorAttributes for application/json ContentType.
+type DecideHostedAppVisitorAttributesJSONRequestBody = DecideHostedAppVisitorAttributesRequest
+
+// CheckHostedAppGatewayAccessJSONRequestBody defines body for CheckHostedAppGatewayAccess for application/json ContentType.
+type CheckHostedAppGatewayAccessJSONRequestBody = HostedAppGatewayAccessCheckRequest
+
+// ExchangeHostedAppGatewayTicketJSONRequestBody defines body for ExchangeHostedAppGatewayTicket for application/json ContentType.
+type ExchangeHostedAppGatewayTicketJSONRequestBody = HostedAppTicketExchangeRequest
+
+// UpdateAppHostingSettingsJSONRequestBody defines body for UpdateAppHostingSettings for application/json ContentType.
+type UpdateAppHostingSettingsJSONRequestBody = AppHostingSettingsUpdateRequest
+
+// RotateAppHostingGatewayTokenJSONRequestBody defines body for RotateAppHostingGatewayToken for application/json ContentType.
+type RotateAppHostingGatewayTokenJSONRequestBody = AppHostingGatewayTokenRotateRequest
+
+// DeployHostedAppFromWorkspaceJSONRequestBody defines body for DeployHostedAppFromWorkspace for application/json ContentType.
+type DeployHostedAppFromWorkspaceJSONRequestBody = WorkspaceHostedAppDeploymentRequest
+
 // CreateApplicationEnvironmentJSONRequestBody defines body for CreateApplicationEnvironment for application/json ContentType.
 type CreateApplicationEnvironmentJSONRequestBody = ApplicationEnvironmentInput
 
@@ -43778,6 +48100,9 @@ type ChangeCurrentUserPasswordJSONRequestBody = ChangePasswordRequest
 
 // RefreshAuthSessionJSONRequestBody defines body for RefreshAuthSession for application/json ContentType.
 type RefreshAuthSessionJSONRequestBody = RefreshRequest
+
+// RefreshApplicationWorkbenchJSONRequestBody defines body for RefreshApplicationWorkbench for application/json ContentType.
+type RefreshApplicationWorkbenchJSONRequestBody = ApplicationWorkbenchRefreshRequest
 
 // IssueStreamTicketJSONRequestBody defines body for IssueStreamTicket for application/json ContentType.
 type IssueStreamTicketJSONRequestBody = StreamTicketRequest
@@ -43949,6 +48274,69 @@ type UpdateWorkbenchAnalysisProfileJSONRequestBody = WorkbenchAnalysisProfileInp
 
 // UpdatePersonalAssistantJSONRequestBody defines body for UpdatePersonalAssistant for application/json ContentType.
 type UpdatePersonalAssistantJSONRequestBody = PersonalAssistantUpdateRequest
+
+// CreateAssistantMeshAssetJSONRequestBody defines body for CreateAssistantMeshAsset for application/json ContentType.
+type CreateAssistantMeshAssetJSONRequestBody = AssistantMeshAssetInput
+
+// ExtractAssistantMeshAssetJSONRequestBody defines body for ExtractAssistantMeshAsset for application/json ContentType.
+type ExtractAssistantMeshAssetJSONRequestBody = AssistantMeshExtractRequest
+
+// UpdateAssistantMeshDraftJSONRequestBody defines body for UpdateAssistantMeshDraft for application/json ContentType.
+type UpdateAssistantMeshDraftJSONRequestBody = AssistantMeshDraftUpdate
+
+// ActOnAssistantMeshAssetJSONRequestBody defines body for ActOnAssistantMeshAsset for application/json ContentType.
+type ActOnAssistantMeshAssetJSONRequestBody = AssistantMeshActionRequest
+
+// SearchAssistantMeshAssistantsJSONRequestBody defines body for SearchAssistantMeshAssistants for application/json ContentType.
+type SearchAssistantMeshAssistantsJSONRequestBody = AssistantMeshDiscoveryInput
+
+// CreateAssistantMeshDelegationJSONRequestBody defines body for CreateAssistantMeshDelegation for application/json ContentType.
+type CreateAssistantMeshDelegationJSONRequestBody = AssistantMeshDelegationInput
+
+// RegisterAssistantMeshManagedDeviceJSONRequestBody defines body for RegisterAssistantMeshManagedDevice for application/json ContentType.
+type RegisterAssistantMeshManagedDeviceJSONRequestBody = AssistantMeshManagedDeviceInput
+
+// ApproveAssistantMeshDelegationJSONRequestBody defines body for ApproveAssistantMeshDelegation for application/json ContentType.
+type ApproveAssistantMeshDelegationJSONRequestBody = AssistantMeshDelegationApproveInput
+
+// ClaimAssistantMeshDelegationJSONRequestBody defines body for ClaimAssistantMeshDelegation for application/json ContentType.
+type ClaimAssistantMeshDelegationJSONRequestBody = AssistantMeshDelegationClaimInput
+
+// DeclineAssistantMeshDelegationJSONRequestBody defines body for DeclineAssistantMeshDelegation for application/json ContentType.
+type DeclineAssistantMeshDelegationJSONRequestBody = AssistantMeshDelegationDeclineInput
+
+// DeliverAssistantMeshDelegationJSONRequestBody defines body for DeliverAssistantMeshDelegation for application/json ContentType.
+type DeliverAssistantMeshDelegationJSONRequestBody = AssistantMeshDelegationDeliverInput
+
+// ReportAssistantMeshDelegationJSONRequestBody defines body for ReportAssistantMeshDelegation for application/json ContentType.
+type ReportAssistantMeshDelegationJSONRequestBody = AssistantMeshDelegationReportInput
+
+// TransferAssistantMeshInheritanceJSONRequestBody defines body for TransferAssistantMeshInheritance for application/json ContentType.
+type TransferAssistantMeshInheritanceJSONRequestBody = AssistantMeshInheritanceInput
+
+// RetireAssistantMeshInheritanceJSONRequestBody defines body for RetireAssistantMeshInheritance for application/json ContentType.
+type RetireAssistantMeshInheritanceJSONRequestBody = AssistantMeshInheritanceRetirement
+
+// ReadAssistantMeshInquiryAuditJSONRequestBody defines body for ReadAssistantMeshInquiryAudit for application/json ContentType.
+type ReadAssistantMeshInquiryAuditJSONRequestBody = AssistantMeshInquiryAuditInput
+
+// CreateAssistantMeshInquiryJSONRequestBody defines body for CreateAssistantMeshInquiry for application/json ContentType.
+type CreateAssistantMeshInquiryJSONRequestBody = AssistantMeshInquiryInput
+
+// PreviewAssistantMeshInquiryJSONRequestBody defines body for PreviewAssistantMeshInquiry for application/json ContentType.
+type PreviewAssistantMeshInquiryJSONRequestBody = AssistantMeshQuestionInput
+
+// ReplyAssistantMeshInquiryJSONRequestBody defines body for ReplyAssistantMeshInquiry for application/json ContentType.
+type ReplyAssistantMeshInquiryJSONRequestBody = AssistantMeshInquiryReplyInput
+
+// ReplyAndPublishAssistantMeshInquiryJSONRequestBody defines body for ReplyAndPublishAssistantMeshInquiry for application/json ContentType.
+type ReplyAndPublishAssistantMeshInquiryJSONRequestBody = AssistantMeshInquiryShareReplyInput
+
+// SaveAssistantMeshInquiryReuseFeedbackJSONRequestBody defines body for SaveAssistantMeshInquiryReuseFeedback for application/json ContentType.
+type SaveAssistantMeshInquiryReuseFeedbackJSONRequestBody = AssistantMeshReuseFeedbackInput
+
+// UpdateAssistantMeshReceptionProfileJSONRequestBody defines body for UpdateAssistantMeshReceptionProfile for application/json ContentType.
+type UpdateAssistantMeshReceptionProfileJSONRequestBody = AssistantMeshReceptionProfileInput
 
 // DecidePersonalAgentAccessJSONRequestBody defines body for DecidePersonalAgentAccess for application/json ContentType.
 type DecidePersonalAgentAccessJSONRequestBody = PersonalAgentAccessDecision
@@ -44370,6 +48758,15 @@ type UpdateMenuJSONRequestBody = MenuInput
 // CreateNetworkAccessGrantJSONRequestBody defines body for CreateNetworkAccessGrant for application/json ContentType.
 type CreateNetworkAccessGrantJSONRequestBody = NetworkAccessGrantInput
 
+// CreateNetworkAccessNetworkJSONRequestBody defines body for CreateNetworkAccessNetwork for application/json ContentType.
+type CreateNetworkAccessNetworkJSONRequestBody = NetworkAccessNetworkInput
+
+// PreviewNetworkAccessNetworksJSONRequestBody defines body for PreviewNetworkAccessNetworks for application/json ContentType.
+type PreviewNetworkAccessNetworksJSONRequestBody = NetworkAccessNetworkPreviewInput
+
+// UpdateNetworkAccessNetworkJSONRequestBody defines body for UpdateNetworkAccessNetwork for application/json ContentType.
+type UpdateNetworkAccessNetworkJSONRequestBody = NetworkAccessNetworkInput
+
 // PreviewNetworkAdmissionJSONRequestBody defines body for PreviewNetworkAdmission for application/json ContentType.
 type PreviewNetworkAdmissionJSONRequestBody = NetworkAdmissionPreviewRequest
 
@@ -44643,6 +49040,9 @@ type PreviewRepositoryPluginJSONRequestBody = PluginRepositoryPreviewRequest
 // ListPluginRepositoryRefsJSONRequestBody defines body for ListPluginRepositoryRefs for application/json ContentType.
 type ListPluginRepositoryRefsJSONRequestBody = PluginRepositoryRefsRequest
 
+// InvokeInstalledPluginActionJSONRequestBody defines body for InvokeInstalledPluginAction for application/json ContentType.
+type InvokeInstalledPluginActionJSONRequestBody = PluginActionInvokeRequest
+
 // ActivateInstalledPluginJSONRequestBody defines body for ActivateInstalledPlugin for application/json ContentType.
 type ActivateInstalledPluginJSONRequestBody = CompanionActivationRequest
 
@@ -44663,6 +49063,12 @@ type UpgradeInstalledPluginJSONRequestBody = PluginInstallRequest
 
 // LaunchPortalApplicationJSONRequestBody defines body for LaunchPortalApplication for application/json ContentType.
 type LaunchPortalApplicationJSONRequestBody = PortalLaunchRequest
+
+// DecidePortalInboxItemJSONRequestBody defines body for DecidePortalInboxItem for application/json ContentType.
+type DecidePortalInboxItemJSONRequestBody = PortalInboxDecisionInput
+
+// UpdatePortalOnboardingStateJSONRequestBody defines body for UpdatePortalOnboardingState for application/json ContentType.
+type UpdatePortalOnboardingStateJSONRequestBody = PortalOnboardingStateInput
 
 // CreateRegistryConnectionJSONRequestBody defines body for CreateRegistryConnection for application/json ContentType.
 type CreateRegistryConnectionJSONRequestBody = RegistryConnectionInput
@@ -44694,6 +49100,9 @@ type UpdateSecretJSONRequestBody = SecretUpdateRequest
 // RotateSecretJSONRequestBody defines body for RotateSecret for application/json ContentType.
 type RotateSecretJSONRequestBody = SecretRotateRequest
 
+// UpdateAssistantMeshSettingsJSONRequestBody defines body for UpdateAssistantMeshSettings for application/json ContentType.
+type UpdateAssistantMeshSettingsJSONRequestBody = AssistantMeshSettings
+
 // UpdateAISkillsRegistryJSONRequestBody defines body for UpdateAISkillsRegistry for application/json ContentType.
 type UpdateAISkillsRegistryJSONRequestBody = UpdateAISkillsRequest
 
@@ -44708,6 +49117,18 @@ type SetWorkbenchRuntimeAssetEnabledJSONRequestBody = WorkbenchRuntimeAssetEnabl
 
 // PublishWorkbenchRuntimeProfileJSONRequestBody defines body for PublishWorkbenchRuntimeProfile for application/json ContentType.
 type PublishWorkbenchRuntimeProfileJSONRequestBody = WorkbenchRuntimeProfileUpdate
+
+// CreateControlPlaneBackupJSONRequestBody defines body for CreateControlPlaneBackup for application/json ContentType.
+type CreateControlPlaneBackupJSONRequestBody = ControlPlaneBackupCreateInput
+
+// UpdateControlPlaneBackupConfigJSONRequestBody defines body for UpdateControlPlaneBackupConfig for application/json ContentType.
+type UpdateControlPlaneBackupConfigJSONRequestBody = ControlPlaneBackupConfigInput
+
+// TestControlPlaneBackupConfigJSONRequestBody defines body for TestControlPlaneBackupConfig for application/json ContentType.
+type TestControlPlaneBackupConfigJSONRequestBody = ControlPlaneBackupConfigTestInput
+
+// RestoreControlPlaneBackupJSONRequestBody defines body for RestoreControlPlaneBackup for application/json ContentType.
+type RestoreControlPlaneBackupJSONRequestBody = ControlPlaneBackupRestoreInput
 
 // UpdateBrandingSettingsJSONRequestBody defines body for UpdateBrandingSettings for application/json ContentType.
 type UpdateBrandingSettingsJSONRequestBody = UpdateBrandingSettingsRequest
@@ -44732,6 +49153,15 @@ type UploadSoftwarePackageMultipartRequestBody = SoftwarePackageUploadRequest
 
 // ImportSoftwarePackageJSONRequestBody defines body for ImportSoftwarePackage for application/json ContentType.
 type ImportSoftwarePackageJSONRequestBody = SoftwarePackageURLImportRequest
+
+// GenerateSpaceMapAvatarJSONRequestBody defines body for GenerateSpaceMapAvatar for application/json ContentType.
+type GenerateSpaceMapAvatarJSONRequestBody = SpaceMapAvatarGenerateInput
+
+// ImportSpaceMapSeatMapJSONRequestBody defines body for ImportSpaceMapSeatMap for application/json ContentType.
+type ImportSpaceMapSeatMapJSONRequestBody = SpaceMapSeatMapImportInput
+
+// SaveSpaceMapFloorJSONRequestBody defines body for SaveSpaceMapFloor for application/json ContentType.
+type SaveSpaceMapFloorJSONRequestBody = SpaceMapFloorInput
 
 // PrepareAgentSSHSessionJSONRequestBody defines body for PrepareAgentSSHSession for application/json ContentType.
 type PrepareAgentSSHSessionJSONRequestBody = AgentSSHSessionRequest
@@ -50235,6 +54665,94 @@ func (t *AgentRunCallbackWorkbenchStreamEvent) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsAssistantMeshActionRequestParameters0 returns the union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties as a AssistantMeshActionRequestParameters0
+func (t AssistantMeshActionRequest_Parameters_AdditionalProperties) AsAssistantMeshActionRequestParameters0() (AssistantMeshActionRequestParameters0, error) {
+	var body AssistantMeshActionRequestParameters0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAssistantMeshActionRequestParameters0 overwrites any union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties as the provided AssistantMeshActionRequestParameters0
+func (t *AssistantMeshActionRequest_Parameters_AdditionalProperties) FromAssistantMeshActionRequestParameters0(v AssistantMeshActionRequestParameters0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAssistantMeshActionRequestParameters0 performs a merge with any union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties, using the provided AssistantMeshActionRequestParameters0
+func (t *AssistantMeshActionRequest_Parameters_AdditionalProperties) MergeAssistantMeshActionRequestParameters0(v AssistantMeshActionRequestParameters0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAssistantMeshActionRequestParameters1 returns the union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties as a AssistantMeshActionRequestParameters1
+func (t AssistantMeshActionRequest_Parameters_AdditionalProperties) AsAssistantMeshActionRequestParameters1() (AssistantMeshActionRequestParameters1, error) {
+	var body AssistantMeshActionRequestParameters1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAssistantMeshActionRequestParameters1 overwrites any union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties as the provided AssistantMeshActionRequestParameters1
+func (t *AssistantMeshActionRequest_Parameters_AdditionalProperties) FromAssistantMeshActionRequestParameters1(v AssistantMeshActionRequestParameters1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAssistantMeshActionRequestParameters1 performs a merge with any union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties, using the provided AssistantMeshActionRequestParameters1
+func (t *AssistantMeshActionRequest_Parameters_AdditionalProperties) MergeAssistantMeshActionRequestParameters1(v AssistantMeshActionRequestParameters1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAssistantMeshActionRequestParameters2 returns the union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties as a AssistantMeshActionRequestParameters2
+func (t AssistantMeshActionRequest_Parameters_AdditionalProperties) AsAssistantMeshActionRequestParameters2() (AssistantMeshActionRequestParameters2, error) {
+	var body AssistantMeshActionRequestParameters2
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAssistantMeshActionRequestParameters2 overwrites any union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties as the provided AssistantMeshActionRequestParameters2
+func (t *AssistantMeshActionRequest_Parameters_AdditionalProperties) FromAssistantMeshActionRequestParameters2(v AssistantMeshActionRequestParameters2) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAssistantMeshActionRequestParameters2 performs a merge with any union data inside the AssistantMeshActionRequest_Parameters_AdditionalProperties, using the provided AssistantMeshActionRequestParameters2
+func (t *AssistantMeshActionRequest_Parameters_AdditionalProperties) MergeAssistantMeshActionRequestParameters2(v AssistantMeshActionRequestParameters2) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AssistantMeshActionRequest_Parameters_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AssistantMeshActionRequest_Parameters_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsBuildSourceConfigBuildArgs0 returns the union data inside the BuildSourceConfig_BuildArgs_AdditionalProperties as a BuildSourceConfigBuildArgs0
 func (t BuildSourceConfig_BuildArgs_AdditionalProperties) AsBuildSourceConfigBuildArgs0() (BuildSourceConfigBuildArgs0, error) {
 	var body BuildSourceConfigBuildArgs0
@@ -53089,6 +57607,15 @@ const ObserveOnly PersonalEnvironmentTemplateMode = "observe-only"
 const RestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
 
 // Retained for Go SDK source compatibility.
+const Wake PersonalEnvironmentActionRequestAction = "wake"
+
+// Retained for Go SDK source compatibility.
+const Sleep PersonalEnvironmentActionRequestAction = "sleep"
+
+// Retained for Go SDK source compatibility.
+const Reconcile PersonalEnvironmentActionRequestAction = "reconcile"
+
+// Retained for Go SDK source compatibility.
 const Browser PersonalGuestRuntimeInputKind = "browser"
 
 // Retained for Go SDK source compatibility.
@@ -53104,10 +57631,10 @@ const FileRead PersonalGuestRuntimeInputKind = "file_read"
 const FileWrite PersonalGuestRuntimeInputKind = "file_write"
 
 // Retained for Go SDK source compatibility.
-const JSON ExportDeliveryDocumentParamsFormat = "json"
+const ExportDeliveryDocumentParamsFormatJSON ExportDeliveryDocumentParamsFormat = "json"
 
 // Retained for Go SDK source compatibility.
-const Yaml ExportDeliveryDocumentParamsFormat = "yaml"
+const ExportDeliveryDocumentParamsFormatYaml ExportDeliveryDocumentParamsFormat = "yaml"
 
 // Retained for Go SDK source compatibility.
 const ExternalService DeliveryDraftServiceServiceKind = "external_service"
@@ -53137,13 +57664,22 @@ const Container PersonalEnvironmentTemplateBackend = "container"
 const VM PersonalEnvironmentTemplateBackend = "vm"
 
 // Retained for Go SDK source compatibility.
-const PersonalWorkspaceRuntimeBrowserControlOwnerAgent PersonalWorkspaceRuntimeBrowserControlOwner = "agent"
+const Agent PersonalWorkspaceRuntimeBrowserControlOwner = "agent"
 
 // Retained for Go SDK source compatibility.
-const PersonalWorkspaceRuntimeBrowserControlOwnerReleased PersonalWorkspaceRuntimeBrowserControlOwner = "released"
+const Released PersonalWorkspaceRuntimeBrowserControlOwner = "released"
 
 // Retained for Go SDK source compatibility.
-const PersonalWorkspaceRuntimeBrowserControlOwnerUser PersonalWorkspaceRuntimeBrowserControlOwner = "user"
+const User PersonalWorkspaceRuntimeBrowserControlOwner = "user"
+
+// Retained for Go SDK source compatibility.
+const Approve DecideAIGatewayApprovalRequestParamsAction = "approve"
+
+// Retained for Go SDK source compatibility.
+const Cancel DecideAIGatewayApprovalRequestParamsAction = "cancel"
+
+// Retained for Go SDK source compatibility.
+const Reject DecideAIGatewayApprovalRequestParamsAction = "reject"
 
 // Retained for Go SDK source compatibility.
 const Active ListAIGatewayRelayUpstreamsParamsStatus = "active"
@@ -53203,10 +57739,19 @@ const Chat SearchWorkbenchMessagesParamsWorkspace = "chat"
 const Heya SearchWorkbenchMessagesParamsWorkspace = "heya"
 
 // Retained for Go SDK source compatibility.
-const External WorkbenchAgentRunExecutionOwner = "external"
+const WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = "external"
 
 // Retained for Go SDK source compatibility.
-const Native WorkbenchAgentRunExecutionOwner = "native"
+const WorkbenchAgentRunExecutionOwnerNative WorkbenchAgentRunExecutionOwner = "native"
+
+// Retained for Go SDK source compatibility.
+const ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
+
+// Retained for Go SDK source compatibility.
+const ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
+
+// Retained for Go SDK source compatibility.
+const ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
 
 // Retained for Go SDK source compatibility.
 const Restart ExecuteKubernetesWorkloadActionConditionalParamsAction = "restart"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -17,22 +17,23 @@ function fixture(t) {
   };
   const packageJson = { name: "@opensoha/contracts", version: "0.2.0", repository: { type: "git", url: "https://github.com/opensoha/soha", directory: "contracts" } };
   write("contracts/package.json", JSON.stringify(packageJson));
-  write("package-lock.json", JSON.stringify({ version: "9.9.9", packages: {
-    "": { version: "9.9.9", workspaces: ["contracts", "web"] },
-    contracts: { name: "@opensoha/contracts", version: "0.2.0" },
-  } }));
+  write("package.json", JSON.stringify({ version: "9.9.9" }));
+  const sdkLink = { specifier: "workspace:*", version: "link:../contracts" };
+  const writeLock = (importers = { contracts: {}, web: { dependencies: { "@opensoha/contracts": sdkLink } } }) =>
+    write("pnpm-lock.yaml", JSON.stringify({ lockfileVersion: "9.0", importers }));
+  writeLock();
   write("contracts/openapi/soha-api.yaml", 'info:\n  version: 0.2.0\n');
   write("contracts/openapi/soha-api.json", '{"info":{"version":"0.2.0"}}');
   write("contracts/go.mod", "module github.com/opensoha/soha/contracts\n");
   write("contracts/gen/go/sohaapi/client.go", 'const defaultUserAgent = "opensoha-contracts/0.2.0"\n');
-  return { root, sdk, write, packageJson };
+  return { root, sdk, write, writeLock, sdkLink, packageJson };
 }
 function check(f, tag = "", env = {}) {
   return spawnSync(process.execPath, [script], { cwd: f.sdk, encoding: "utf8", env: {
     ...process.env, GITHUB_REF_TYPE: tag ? "tag" : "branch", GITHUB_REF_NAME: tag, GITHUB_REF: tag ? `refs/tags/${tag}` : "", ...env,
   } });
 }
-test("version sync binds root lock's SDK entry, independently of root project version", (t) => {
+test("version sync binds Web and the SDK to the same source, independently of root project version", (t) => {
   const f = fixture(t); const result = check(f);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(check(f, "contracts/v0.2.0").status, 0);
@@ -48,17 +49,18 @@ test("namespace migration requires the 0.2.x source stream", (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /version must stay on the 0\.2\.x stream/);
 });
-for (const invalid of ["missing-root", "missing-sdk", "wrong-name", "wrong-version", "wrong-sdk-name", "yaml", "json", "module", "client", "repository-url", "repository-directory"]) {
+for (const invalid of ["missing-root", "missing-sdk", "wrong-name", "wrong-link", "wrong-specifier", "wrong-sdk-name", "yaml", "json", "module", "client", "repository-url", "repository-directory"]) {
   test(`version sync rejects ${invalid} without accepting a stale child lock`, (t) => {
     const f = fixture(t);
-    f.write("contracts/package-lock.json", '{"version":"0.2.0","packages":{"":{"name":"@opensoha/contracts","version":"0.2.0"}}}');
-    if (invalid === "missing-root") rmSync(join(f.root, "package-lock.json"));
-    if (invalid === "missing-sdk") f.write("package-lock.json", '{"packages":{}}');
-    if (invalid === "wrong-name") f.write("package-lock.json", '{"packages":{"contracts":{"name":"other-sdk","version":"0.2.0"}}}');
-    if (invalid === "wrong-version") f.write("package-lock.json", '{"packages":{"contracts":{"name":"@opensoha/contracts","version":"0.2.1"}}}');
+    f.write("contracts/pnpm-lock.yaml", readFileSync(join(f.root, "pnpm-lock.yaml"), "utf8"));
+    if (invalid === "missing-root") rmSync(join(f.root, "pnpm-lock.yaml"));
+    if (invalid === "missing-sdk") f.writeLock({ web: { dependencies: { "@opensoha/contracts": f.sdkLink } } });
+    if (invalid === "wrong-name") f.writeLock({ contracts: {}, web: { dependencies: { "other-sdk": f.sdkLink } } });
+    if (invalid === "wrong-link") f.writeLock({ contracts: {}, web: { dependencies: { "@opensoha/contracts": { ...f.sdkLink, version: "0.2.0" } } } });
+    if (invalid === "wrong-specifier") f.writeLock({ contracts: {}, web: { dependencies: { "@opensoha/contracts": { ...f.sdkLink, specifier: "file:../contracts" } } } });
     if (invalid === "wrong-sdk-name") {
       f.write("contracts/package.json", JSON.stringify({ ...f.packageJson, name: "other-sdk" }));
-      f.write("package-lock.json", '{"packages":{"contracts":{"name":"other-sdk","version":"0.2.0"}}}');
+      f.writeLock({ contracts: {}, web: { dependencies: { "other-sdk": f.sdkLink } } });
     }
     if (invalid === "yaml") f.write("contracts/openapi/soha-api.yaml", 'info:\n  version: 0.2.1\n');
     if (invalid === "json") f.write("contracts/openapi/soha-api.json", '{"info":{"version":"0.2.1"}}');

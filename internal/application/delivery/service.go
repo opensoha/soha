@@ -34,13 +34,18 @@ type ApplicationReader interface {
 	Create(context.Context, domainidentity.Principal, domainapp.UpsertInput) (domainapp.App, error)
 	Update(context.Context, domainidentity.Principal, string, domainapp.UpsertInput) (domainapp.App, error)
 	ListServices(context.Context, domainidentity.Principal, string) ([]domainapp.Service, error)
+	ListServiceIdentities(context.Context, domainidentity.Principal, string) ([]domainapp.ServiceIdentity, error)
+	GetService(context.Context, domainidentity.Principal, string, string) (domainapp.Service, error)
 	CreateService(context.Context, domainidentity.Principal, string, domainapp.ServiceInput) (domainapp.Service, error)
 	UpdateService(context.Context, domainidentity.Principal, string, string, domainapp.ServiceInput) (domainapp.Service, error)
 }
 
 type CatalogReader interface {
+	ListEnvironmentNavigation(context.Context, domainidentity.Principal, string) ([]domaincatalog.EnvironmentNavigationRow, error)
 	ListEnvironments(context.Context, domainidentity.Principal) ([]domaincatalog.Environment, error)
+	GetEnvironment(context.Context, domainidentity.Principal, string) (domaincatalog.Environment, error)
 	ListApplicationEnvironments(context.Context, domainidentity.Principal) ([]domaincatalog.ApplicationEnvironment, error)
+	ListApplicationEnvironmentsByApplication(context.Context, domainidentity.Principal, string) ([]domaincatalog.ApplicationEnvironment, error)
 	GetApplicationEnvironment(context.Context, domainidentity.Principal, string) (domaincatalog.ApplicationEnvironment, error)
 	AuthorizeApplicationEnvironmentPermission(context.Context, domainidentity.Principal, string, string) (domaincatalog.ApplicationEnvironment, error)
 	CreateApplicationEnvironment(context.Context, domainidentity.Principal, domaincatalog.ApplicationEnvironmentInput) (domaincatalog.ApplicationEnvironment, error)
@@ -304,7 +309,7 @@ func (s *Service) GetApplicationRuntimeDetail(ctx context.Context, principal dom
 			if workloadsErr == nil {
 				workloads, workloadsErr = s.listRuntimeWorkloadsForBinding(ctx, principal, app, runtimeBinding, bundles, tasks, builds, workflows, releases)
 			}
-			if workloadsErr != nil && !errors.Is(workloadsErr, apperrors.ErrClusterUnready) && !errors.Is(workloadsErr, context.DeadlineExceeded) {
+			if workloadsErr != nil && !isRuntimeObservationFailure(workloadsErr) {
 				errs[index] = workloadsErr
 				return
 			}
@@ -341,6 +346,14 @@ func (s *Service) GetApplicationRuntimeDetail(ctx context.Context, principal dom
 		return domaindelivery.ApplicationRuntimeDetail{}, err
 	}
 	return detail, nil
+}
+
+func isRuntimeObservationFailure(err error) bool {
+	return errors.Is(err, apperrors.ErrClusterUnready) ||
+		errors.Is(err, apperrors.ErrServiceUnavailable) ||
+		errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, apperrors.ErrAccessDenied) ||
+		errors.Is(err, apperrors.ErrUnauthorized)
 }
 
 func (s *Service) GetApplicationWorkloadRuntimeDetail(ctx context.Context, principal domainidentity.Principal, applicationID, bindingID, workloadName string) (domaindelivery.ApplicationWorkloadRuntimeDetail, error) {
@@ -464,7 +477,7 @@ func (s *Service) GetApplicationEnvironmentDetail(ctx context.Context, principal
 	}, nil
 }
 
-func (s *Service) ListReleaseBoard(ctx context.Context, principal domainidentity.Principal) ([]domaindelivery.ReleaseBoardEntry, error) {
+func (s *Service) ListReleaseBoard(ctx context.Context, principal domainidentity.Principal, filter domaindelivery.ReleaseBoardFilter) ([]domaindelivery.ReleaseBoardEntry, error) {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermDeliveryReleaseBoardView); err != nil {
 		return nil, err
 	}
@@ -484,22 +497,20 @@ func (s *Service) ListReleaseBoard(ctx context.Context, principal domainidentity
 	for _, item := range environments {
 		envByID[item.ID] = item
 	}
-	appByID := make(map[string]domainapp.App, len(apps))
-	for _, item := range apps {
-		appByID[item.ID] = item
-	}
+	bindingByID := releaseBoardBindingByID(bindings)
+	bindings, appByID := filterReleaseBoardBindings(bindings, apps, filter)
+	applicationIDs := releaseBoardApplicationIDs(bindings)
+	bundles := s.releaseBoardBundles(ctx, applicationIDs)
+	tasks := domaindelivery.PublicExecutionTasks(domaindelivery.WithOperationStates(s.releaseBoardTasks(ctx, applicationIDs), time.Now().UTC()))
+	builds := s.releaseBoardBuilds(ctx, principal, appByID, applicationIDs)
+	workflows := s.releaseBoardWorkflows(ctx, principal, appByID, bindingByID, applicationIDs)
+	releases := s.releaseBoardReleases(ctx, principal, appByID, applicationIDs)
 	items := make([]domaindelivery.ReleaseBoardEntry, 0, len(bindings))
 	for _, binding := range bindings {
 		app, ok := appByID[binding.ApplicationID]
 		if !ok {
 			continue
 		}
-		bundles, _ := s.repository.ListReleaseBundles(ctx, domaindelivery.ReleaseBundleFilter{ApplicationID: app.ID, Limit: 20})
-		tasks, _ := s.repository.ListExecutionTasks(ctx, domaindelivery.ExecutionTaskFilter{ApplicationID: app.ID, Limit: 20})
-		tasks = domaindelivery.PublicExecutionTasks(domaindelivery.WithOperationStates(tasks, time.Now().UTC()))
-		builds, _ := s.builds.List(ctx, principal, domainbuild.Filter{ApplicationID: app.ID, Limit: 20})
-		workflows, _ := s.workflows.List(ctx, principal, app.ID, "", 20)
-		releases, _ := s.releases.List(ctx, principal, domainrelease.Filter{ApplicationID: app.ID, Limit: 20})
 		environment := envByID[binding.EnvironmentID]
 		items = append(items, domaindelivery.ReleaseBoardEntry{
 			ApplicationEnvironmentID: binding.ID,
@@ -524,7 +535,197 @@ func (s *Service) ListReleaseBoard(ctx context.Context, principal domainidentity
 			LatestRelease:            latestReleaseForBinding(binding, releases),
 		})
 	}
+	if filter.Limit > 0 && len(items) > filter.Limit {
+		items = items[:filter.Limit]
+	}
 	return items, nil
+}
+
+func filterReleaseBoardBindings(bindings []domaincatalog.ApplicationEnvironment, apps []domainapp.App, filter domaindelivery.ReleaseBoardFilter) ([]domaincatalog.ApplicationEnvironment, map[string]domainapp.App) {
+	appByID := make(map[string]domainapp.App, len(apps))
+	for _, item := range apps {
+		appByID[item.ID] = item
+	}
+	applicationID := strings.TrimSpace(filter.ApplicationID)
+	environmentID := strings.TrimSpace(filter.EnvironmentID)
+	filtered := make([]domaincatalog.ApplicationEnvironment, 0, len(bindings))
+	for _, binding := range bindings {
+		if _, ok := appByID[binding.ApplicationID]; !ok {
+			continue
+		}
+		if applicationID != "" && binding.ApplicationID != applicationID {
+			continue
+		}
+		if environmentID != "" && binding.EnvironmentID != environmentID && binding.ID != environmentID {
+			continue
+		}
+		filtered = append(filtered, binding)
+	}
+	return filtered, appByID
+}
+
+func releaseBoardBindingByID(bindings []domaincatalog.ApplicationEnvironment) map[string]domaincatalog.ApplicationEnvironment {
+	byID := make(map[string]domaincatalog.ApplicationEnvironment, len(bindings))
+	for _, binding := range bindings {
+		byID[binding.ID] = binding
+	}
+	return byID
+}
+
+func releaseBoardApplicationIDs(bindings []domaincatalog.ApplicationEnvironment) []string {
+	seen := make(map[string]struct{}, len(bindings))
+	ids := make([]string, 0, len(bindings))
+	for _, binding := range bindings {
+		if binding.ApplicationID == "" {
+			continue
+		}
+		if _, ok := seen[binding.ApplicationID]; ok {
+			continue
+		}
+		seen[binding.ApplicationID] = struct{}{}
+		ids = append(ids, binding.ApplicationID)
+	}
+	return ids
+}
+
+func (s *Service) releaseBoardBundles(ctx context.Context, applicationIDs []string) []domaindelivery.ReleaseBundle {
+	if len(applicationIDs) == 0 {
+		return nil
+	}
+	if reader, ok := s.repository.(interface {
+		ListLatestReleaseBundlesForApplications(context.Context, []string) ([]domaindelivery.ReleaseBundle, error)
+	}); ok {
+		items, _ := reader.ListLatestReleaseBundlesForApplications(ctx, applicationIDs)
+		return items
+	}
+	items := make([]domaindelivery.ReleaseBundle, 0, len(applicationIDs))
+	for _, applicationID := range applicationIDs {
+		rows, _ := s.repository.ListReleaseBundles(ctx, domaindelivery.ReleaseBundleFilter{ApplicationID: applicationID, Limit: 20})
+		items = append(items, rows...)
+	}
+	return items
+}
+
+func (s *Service) releaseBoardTasks(ctx context.Context, applicationIDs []string) []domaindelivery.ExecutionTask {
+	if len(applicationIDs) == 0 {
+		return nil
+	}
+	if reader, ok := s.repository.(interface {
+		ListLatestExecutionTasksForApplications(context.Context, []string) ([]domaindelivery.ExecutionTask, error)
+	}); ok {
+		items, _ := reader.ListLatestExecutionTasksForApplications(ctx, applicationIDs)
+		return items
+	}
+	items := make([]domaindelivery.ExecutionTask, 0, len(applicationIDs))
+	for _, applicationID := range applicationIDs {
+		rows, _ := s.repository.ListExecutionTasks(ctx, domaindelivery.ExecutionTaskFilter{ApplicationID: applicationID, Limit: 20})
+		items = append(items, rows...)
+	}
+	return items
+}
+
+//nolint:dupl // Build and release adapters stay parallel over distinct service interfaces.
+func (s *Service) releaseBoardBuilds(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string) []domainbuild.Record {
+	return releaseBoardLatest(applicationIDs,
+		func(ids []string) ([]domainbuild.Record, bool) {
+			reader, ok := s.builds.(interface {
+				ListLatestForApplicationsWithScope(context.Context, domainidentity.Principal, map[string]domainapp.App, []string) ([]domainbuild.Record, error)
+			})
+			if !ok {
+				return nil, false
+			}
+			items, _ := reader.ListLatestForApplicationsWithScope(ctx, principal, apps, ids)
+			return items, true
+		},
+		func(ids []string) ([]domainbuild.Record, bool) {
+			reader, ok := s.builds.(interface {
+				ListLatestForApplications(context.Context, domainidentity.Principal, []string) ([]domainbuild.Record, error)
+			})
+			if !ok {
+				return nil, false
+			}
+			items, _ := reader.ListLatestForApplications(ctx, principal, ids)
+			return items, true
+		},
+		func(applicationID string) ([]domainbuild.Record, error) {
+			return s.builds.List(ctx, principal, domainbuild.Filter{ApplicationID: applicationID, Limit: 20})
+		})
+}
+
+func (s *Service) releaseBoardWorkflows(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, bindings map[string]domaincatalog.ApplicationEnvironment, applicationIDs []string) []domainworkflow.Run {
+	return releaseBoardLatest(applicationIDs,
+		func(ids []string) ([]domainworkflow.Run, bool) {
+			reader, ok := s.workflows.(interface {
+				ListLatestForApplicationsWithScope(context.Context, domainidentity.Principal, map[string]domainapp.App, map[string]domaincatalog.ApplicationEnvironment, []string) ([]domainworkflow.Run, error)
+			})
+			if !ok {
+				return nil, false
+			}
+			items, _ := reader.ListLatestForApplicationsWithScope(ctx, principal, apps, bindings, ids)
+			return items, true
+		},
+		func(ids []string) ([]domainworkflow.Run, bool) {
+			reader, ok := s.workflows.(interface {
+				ListLatestForApplications(context.Context, domainidentity.Principal, []string) ([]domainworkflow.Run, error)
+			})
+			if !ok {
+				return nil, false
+			}
+			items, _ := reader.ListLatestForApplications(ctx, principal, ids)
+			return items, true
+		},
+		func(applicationID string) ([]domainworkflow.Run, error) {
+			return s.workflows.List(ctx, principal, applicationID, "", 20)
+		})
+}
+
+//nolint:dupl // Build and release adapters stay parallel over distinct service interfaces.
+func (s *Service) releaseBoardReleases(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string) []domainrelease.Record {
+	return releaseBoardLatest(applicationIDs,
+		func(ids []string) ([]domainrelease.Record, bool) {
+			reader, ok := s.releases.(interface {
+				ListLatestForApplicationsWithScope(context.Context, domainidentity.Principal, map[string]domainapp.App, []string) ([]domainrelease.Record, error)
+			})
+			if !ok {
+				return nil, false
+			}
+			items, _ := reader.ListLatestForApplicationsWithScope(ctx, principal, apps, ids)
+			return items, true
+		},
+		func(ids []string) ([]domainrelease.Record, bool) {
+			reader, ok := s.releases.(interface {
+				ListLatestForApplications(context.Context, domainidentity.Principal, []string) ([]domainrelease.Record, error)
+			})
+			if !ok {
+				return nil, false
+			}
+			items, _ := reader.ListLatestForApplications(ctx, principal, ids)
+			return items, true
+		},
+		func(applicationID string) ([]domainrelease.Record, error) {
+			return s.releases.List(ctx, principal, domainrelease.Filter{ApplicationID: applicationID, Limit: 20})
+		})
+}
+
+func releaseBoardLatest[T any](applicationIDs []string, scoped, batch func([]string) ([]T, bool), perApplication func(string) ([]T, error)) []T {
+	if len(applicationIDs) == 0 {
+		return nil
+	}
+	if items, ok := scoped(applicationIDs); ok {
+		return items
+	}
+	if items, ok := batch(applicationIDs); ok {
+		return items
+	}
+	items := make([]T, 0, len(applicationIDs))
+	for _, applicationID := range applicationIDs {
+		rows, err := perApplication(applicationID)
+		if err != nil {
+			continue
+		}
+		items = append(items, rows...)
+	}
+	return items
 }
 
 func (s *Service) ListReleaseBundles(ctx context.Context, principal domainidentity.Principal, filter domaindelivery.ReleaseBundleFilter) ([]domaindelivery.ReleaseBundle, error) {
@@ -2921,7 +3122,9 @@ func (s *Service) loadDeliveryContext(ctx context.Context, principal domainident
 		errs         [7]error
 		group        sync.WaitGroup
 	)
-	group.Go(func() { bindings, errs[0] = s.catalog.ListApplicationEnvironments(ctx, principal) })
+	group.Go(func() {
+		bindings, errs[0] = s.catalog.ListApplicationEnvironmentsByApplication(ctx, principal, applicationID)
+	})
 	group.Go(func() { environments, errs[1] = s.catalog.ListEnvironments(ctx, principal) })
 	group.Go(func() {
 		bundles, errs[2] = s.repository.ListReleaseBundles(ctx, domaindelivery.ReleaseBundleFilter{ApplicationID: applicationID, Limit: 20})
@@ -3180,9 +3383,33 @@ func (s *Service) listRuntimeWorkloadsForBinding(
 	workflows []domainworkflow.Run,
 	releases []domainrelease.Record,
 ) ([]domaindelivery.ApplicationRuntimeWorkload, error) {
+	return s.collectRuntimeWorkloadsForBinding(ctx, principal, app, binding, bundles, tasks, builds, workflows, releases, false)
+}
+
+func (s *Service) collectRuntimeWorkloadsForBinding(
+	ctx context.Context,
+	principal domainidentity.Principal,
+	app domainapp.App,
+	binding domaincatalog.ApplicationEnvironment,
+	bundles []domaindelivery.ReleaseBundle,
+	tasks []domaindelivery.ExecutionTask,
+	builds []domainbuild.Record,
+	workflows []domainworkflow.Run,
+	releases []domainrelease.Record,
+	allowPartial bool,
+) ([]domaindelivery.ApplicationRuntimeWorkload, error) {
+	type namespaceRead struct {
+		items []domainresource.DeploymentView
+		err   error
+	}
+	reads := make(map[[2]string]namespaceRead)
+	var observationErr error
 	workloads := make([]domaindelivery.ApplicationRuntimeWorkload, 0)
 	seen := make(map[string]struct{})
-	imported := s.importedRuntimeWorkloads(ctx, principal, binding)
+	imported, importErr := s.importedRuntimeWorkloads(ctx, principal, binding)
+	if allowPartial {
+		observationErr = importErr
+	}
 	for _, target := range binding.Targets {
 		clusterID := strings.TrimSpace(target.ClusterID)
 		namespace := strings.TrimSpace(target.Namespace)
@@ -3197,22 +3424,25 @@ func (s *Service) listRuntimeWorkloadsForBinding(
 			workloads = append(workloads, imported[target.ID])
 			continue
 		}
-		items, err := s.targets.ListDeployments(ctx, principal, clusterID, namespace)
-		if err != nil {
-			return nil, err
+		key := [2]string{clusterID, namespace}
+		read, cached := reads[key]
+		if !cached {
+			read.items, read.err = s.targets.ListDeployments(ctx, principal, clusterID, namespace)
+			reads[key] = read
+			observationErr = errors.Join(observationErr, read.err)
 		}
-		for _, item := range items {
-			if target.ExecutorKind == "manifest_inventory" {
-				if item.Name != target.WorkloadName {
-					continue
-				}
-			} else if len(binding.ResourceSelector.MatchLabels) > 0 {
-				if !selectorMatchesLabels(binding.ResourceSelector.MatchLabels, item.Labels) {
-					continue
-				}
-			} else if strings.TrimSpace(item.Name) != strings.TrimSpace(target.WorkloadName) {
+		if read.err != nil {
+			if !allowPartial {
+				return nil, read.err
+			}
+			continue
+		}
+		matched := false
+		for _, item := range read.items {
+			if !matchesRuntimeDeployment(binding, target, item, allowPartial) {
 				continue
 			}
+			matched = true
 			key := fmt.Sprintf("%s/%s/%s", clusterID, namespace, item.Name)
 			if _, ok := seen[key]; ok {
 				continue
@@ -3224,7 +3454,7 @@ func (s *Service) listRuntimeWorkloadsForBinding(
 				Namespace:                namespace,
 				WorkloadKind:             "Deployment",
 				WorkloadName:             item.Name,
-				ServiceID:                metadataString(target.Metadata, "serviceId"),
+				ServiceID:                target.ResolvedServiceID(),
 				Labels:                   item.Labels,
 				DesiredReplicas:          item.DesiredReplicas,
 				ReadyReplicas:            item.ReadyReplicas,
@@ -3238,8 +3468,28 @@ func (s *Service) listRuntimeWorkloadsForBinding(
 				LatestRelease:            latestReleaseForBinding(binding, releases),
 			})
 		}
+		if allowPartial && !matched {
+			observationErr = errors.Join(observationErr, apperrors.ErrNotFound)
+		}
 	}
-	return workloads, nil
+	return workloads, observationErr
+}
+
+const runtimeInventoryUID = "runtimeInventoryUid"
+
+func matchesRuntimeDeployment(binding domaincatalog.ApplicationEnvironment, target domaincatalog.ReleaseTarget, item domainresource.DeploymentView, scoped bool) bool {
+	if target.ExecutorKind == "manifest_inventory" {
+		return target.WorkloadName == item.Name &&
+			(!scoped || (item.UID != "" && metadataString(target.Metadata, runtimeInventoryUID) == item.UID))
+	}
+	name := strings.TrimSpace(target.WorkloadName)
+	if scoped && target.WorkloadKind != "" && !strings.EqualFold(target.WorkloadKind, "Deployment") {
+		return false
+	}
+	if len(binding.ResourceSelector.MatchLabels) > 0 && (!scoped || name == "") {
+		return selectorMatchesLabels(binding.ResourceSelector.MatchLabels, item.Labels)
+	}
+	return name == strings.TrimSpace(item.Name)
 }
 
 func matchesBindingTarget(binding domaincatalog.ApplicationEnvironment, clusterID, namespace, workloadName string) bool {
@@ -3248,22 +3498,6 @@ func matchesBindingTarget(binding domaincatalog.ApplicationEnvironment, clusterI
 			continue
 		}
 		if item.ClusterID == clusterID && item.Namespace == namespace && item.WorkloadName == workloadName && strings.EqualFold(item.WorkloadKind, "deployment") {
-			return true
-		}
-	}
-	return false
-}
-
-func matchesSearch(item domainresource.DeploymentView, search string) bool {
-	search = strings.ToLower(strings.TrimSpace(search))
-	if search == "" {
-		return true
-	}
-	if strings.Contains(strings.ToLower(item.Name), search) {
-		return true
-	}
-	for key, value := range item.Labels {
-		if strings.Contains(strings.ToLower(key), search) || strings.Contains(strings.ToLower(value), search) {
 			return true
 		}
 	}

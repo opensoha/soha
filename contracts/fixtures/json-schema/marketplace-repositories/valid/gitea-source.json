@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "marketplace.opensoha.io/repositories/v1",
+  "sourceId": "gitea-source",
+  "repositories": [
+    {
+      "id": "example.gitea",
+      "name": "Example Gitea Plugin",
+      "publisher": "example",
+      "type": "connector",
+      "repositoryUrl": "https://gitea.example.com/team/plugin",
+      "sourceType": "gitea",
+      "slots": ["network.proxy-engine"],
+      "bundleMode": "packaged",
+      "compatibility": {
+        "soha": ">=0.1.0"
+      }
+    }
+  ]
+}

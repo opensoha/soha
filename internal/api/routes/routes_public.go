@@ -13,6 +13,7 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 	registerOutpostExecutorRoutes(v1, deps)
 	registerProxyExecutorRoutes(v1, deps)
 	registerRadiusExecutorRoutes(v1, deps)
+	registerPublicAppHostingRoutes(v1, deps)
 	_ = cfg
 	limits := apiMiddleware.NewBoundedRateLimiter(10_000)
 	provider := func(c *gin.Context) string { return c.Param("providerID") }
@@ -38,6 +39,9 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 	}
 	v1.POST("/auth/login", deps.Auth.Login)
 	v1.POST("/auth/refresh", deps.Auth.Refresh)
+	v1.POST("/auth/refresh/application-workbench", limits.Middleware("application-workbench-refresh", 120, time.Minute, nil, func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+	}), deps.Auth.RefreshApplicationWorkbench)
 	v1.GET("/auth/oidc/login", deps.Auth.OIDCLogin)
 	v1.GET("/auth/oidc/callback", deps.Auth.OIDCCallback)
 	v1.GET("/auth/providers/:providerID/login", deps.Auth.ProviderLogin)
@@ -57,6 +61,9 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 	} else {
 		v1.GET("/kubernetes/agent-installations/:installTicket/manifest.yaml", agentConnectionUnavailable)
 		v1.GET("/agent-sessions/connect", agentConnectionUnavailable)
+	}
+	if deps.Plugins != nil {
+		v1.GET("/plugins/:pluginID/sandbox/sessions/:sessionToken/assets/*assetPath", deps.Plugins.GetSandboxSessionAsset)
 	}
 	if deps.SystemIntegrations != nil {
 		v1.GET("/system-integrations/oauth/gitlab/callback", deps.SystemIntegrations.CompleteGitLabOAuth)

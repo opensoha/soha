@@ -181,6 +181,9 @@ const (
 	PermSecretRotate                       = "secret.rotate"
 	PermSecretUpdate                       = "secret.update"
 	PermIdentityPortalView                 = "identity.portal.view"
+	PermSpaceMapLayoutsManage              = "space_map.layouts.manage"
+	PermSpaceMapMachineRoomView            = "space_map.machine_room.view"
+	PermSpaceMapAssistantVisitsViewAll     = "space_map.assistant_visits.view_all"
 	PermIdentityApplicationsView           = "identity.applications.view"
 	PermIdentityApplicationsManage         = "identity.applications.manage"
 	PermIdentityProvidersView              = "identity.providers.view"
@@ -266,6 +269,7 @@ const (
 	PermDockerOperationsView               = "docker.operations.view"
 	PermDockerOperationsManage             = "docker.operations.manage"
 	PermAccessUsersView                    = "access.users.view"
+	PermAccessUsersInheritHeyaAssets       = "access.users.inherit-heya-assets"
 	PermAccessUsersManage                  = "access.users.manage"
 	PermAccessRolesView                    = "access.roles.view"
 	PermAccessRolesManage                  = "access.roles.manage"
@@ -296,11 +300,17 @@ const (
 	PermSettingsBrandingManage             = "settings.branding.manage"
 	PermSettingsRuntimeConfigView          = "settings.runtime-config.view"
 	PermSettingsRuntimeConfigManage        = "settings.runtime-config.manage"
+	PermSettingsBackupView                 = "settings.backup.view"
+	PermSettingsBackupManage               = "settings.backup.manage"
 	PermSettingsSystemIntegrationsView     = "settings.system-integrations.view"
 	PermSettingsSystemIntegrationsManage   = "settings.system-integrations.manage"
 	PermSoftwarePackageCreate              = "software.package.create"
 	PermSoftwarePackageDelete              = "software.package.delete"
 	PermSoftwarePackageView                = "software.package.view"
+	PermAppHostingAdminManage              = "apphosting.admin.manage"
+	PermAppHostingAdminView                = "apphosting.admin.view"
+	PermAppHostingAppsPublish              = "apphosting.apps.publish"
+	PermAppHostingAppsView                 = "apphosting.apps.view"
 	PermDockerDLPPolicyView                = "docker.dlp-policy.view"
 	PermDockerDLPPolicyUpdate              = "docker.dlp-policy.update"
 	PermDockerDLPPolicyPublish             = "docker.dlp-policy.publish"
@@ -323,6 +333,10 @@ var resourceMonitoringPermissionKeys = []string{
 }
 
 var allPermissionKeySet = []string{
+	PermAppHostingAdminManage,
+	PermAppHostingAdminView,
+	PermAppHostingAppsPublish,
+	PermAppHostingAppsView,
 	PermNetworkAccessNASBindingsView,
 	PermNetworkAccessNASBindingsCreate,
 	PermNetworkAccessNASBindingsUpdate,
@@ -492,6 +506,8 @@ var allPermissionKeySet = []string{
 	PermSecretRotate,
 	PermSecretUpdate,
 	PermIdentityPortalView,
+	PermSpaceMapLayoutsManage,
+	PermSpaceMapMachineRoomView,
 	PermIdentityApplicationsView,
 	PermIdentityApplicationsManage,
 	PermIdentityProvidersView,
@@ -567,6 +583,8 @@ var allPermissionKeySet = []string{
 	PermSettingsBrandingManage,
 	PermSettingsRuntimeConfigView,
 	PermSettingsRuntimeConfigManage,
+	PermSettingsBackupView,
+	PermSettingsBackupManage,
 	PermSettingsSystemIntegrationsView,
 	PermSettingsSystemIntegrationsManage,
 	PermSoftwarePackageCreate,
@@ -836,8 +854,16 @@ var opsRolePermissionKeys = []string{
 	PermSettingsBrandingView,
 	PermSettingsBrandingManage,
 	PermSettingsRuntimeConfigView,
+	PermSettingsBackupView,
+	PermSettingsBackupManage,
+	PermAppHostingAdminView,
+	PermAppHostingAdminManage,
+	PermAppHostingAppsView,
+	PermAppHostingAppsPublish,
 }
 var developerRolePermissionKeys = []string{
+	PermAppHostingAppsView,
+	PermAppHostingAppsPublish,
 	PermDeliveryTriggersView,
 	PermDeliveryTemplateSourcesView,
 	PermWorkbenchAIView,
@@ -1005,11 +1031,15 @@ var auditorRolePermissionKeys = []string{
 	PermPluginView,
 	PermIdentityPortalView,
 	PermIdentityAuditView,
+	PermAppHostingAdminView,
 }
 
 func defaultRolePermissions() map[string][]string {
+	adminPermissions := slices.DeleteFunc(allPermissionKeys(), func(key string) bool {
+		return key == PermSpaceMapAssistantVisitsViewAll
+	})
 	return map[string][]string{
-		"admin":     allPermissionKeys(),
+		"admin":     adminPermissions,
 		"ops":       append(append([]string(nil), opsRolePermissionKeys...), resourceMonitoringPermissionKeys...),
 		"developer": append([]string(nil), developerRolePermissionKeys...),
 		"tester":    append([]string(nil), testerRolePermissionKeys...),

@@ -8,19 +8,11 @@ import {
 import { baselineResponse } from './baseline-data'
 import { runContext } from '../../scripts/e2e-run-context.mjs'
 
-export type ApiTraceEntry = {
-  method: string
-  path: string
-  status: number
-}
-
 export type BrowserEvidence = {
   fatal: string[]
   failures: string[]
   missing: string[]
   requests: string[]
-  navigations?: string[]
-  apiTrace?: ApiTraceEntry[]
 }
 type MockResponse = { body: unknown; status?: number } | undefined
 export type MockResolver = (
@@ -29,63 +21,65 @@ export type MockResolver = (
   request: Request,
 ) => MockResponse | Promise<MockResponse>
 
-const traceSyncers = new WeakMap<BrowserEvidence, () => void>()
-
-export function serializeBrowserTrace(evidence: BrowserEvidence) {
-  return {
-    navigations: evidence.navigations ?? [],
-    apiTrace: evidence.apiTrace ?? [],
-    fatalCount: evidence.fatal.length,
-    failureCount: evidence.failures.length,
-    missingCount: evidence.missing.length,
-  }
-}
-
-function bindTraceSync(evidence: BrowserEvidence) {
-  let annotation: { type: string; description?: string } | undefined
-  const sync = () => {
-    try {
-      const info = base.info()
-      if (!annotation) {
-        annotation = { type: 'soha-runtime-trace', description: '' }
-        info.annotations.push(annotation)
-      }
-      annotation.description = JSON.stringify(serializeBrowserTrace(evidence))
-    } catch {
-      // Called outside active Playwright test execution context.
+function defaultHeyaReads(url: URL, method: string): MockResponse {
+  if (method !== 'GET') return undefined
+  const location = url.pathname + url.search
+  if (location === '/api/v1/announcements/inbox?limit=10')
+    return { body: { data: { items: [], unreadCount: 0 } } }
+  if (url.pathname === '/api/v1/portal/inbox')
+    return {
+      body: {
+        data: {
+          items: [],
+          counts: {
+            totalActionable: 0,
+            submittedPending: 0,
+            delivery: 0,
+            appHosting: 0,
+            networkAccess: 0,
+            heya: 0,
+            aiGateway: 0,
+          },
+          degradedSources: [],
+        },
+      },
     }
-  }
-  traceSyncers.set(evidence, sync)
-  return sync
+  if (url.pathname === '/api/v1/portal/onboarding')
+    return {
+      body: {
+        data: {
+          dismissed: true,
+          completedCount: 5,
+          totalCount: 5,
+          allCompleted: true,
+          steps: [],
+          updatedAt: '2026-10-16T01:00:00Z',
+        },
+      },
+    }
+  if (
+    location === '/api/v1/copilot/assistant-mesh/assets?view=mine&offset=0' ||
+    location === '/api/v1/copilot/assistant-mesh/profile'
+  )
+    return {
+      status: 403,
+      body: { error: { code: 'access_denied', message: 'Assistant mesh is disabled' } },
+    }
+  return undefined
 }
 
 export async function installMocks(context: BrowserContext, page: Page, resolve?: MockResolver) {
-  const evidence: BrowserEvidence = {
-    fatal: [],
-    failures: [],
-    missing: [],
-    requests: [],
-    navigations: [],
-    apiTrace: [],
-  }
-  const syncTrace = bindTraceSync(evidence)
-  syncTrace()
-  page.on('framenavigated', (frame) => {
-    if (frame !== page.mainFrame()) return
-    try {
-      const url = new URL(frame.url())
-      if (url.origin !== runContext().baseURL) return
-      const route = (url.pathname || '/') + url.search
-      const navs = (evidence.navigations ??= [])
-      if (navs.length < 30 && navs[navs.length - 1] !== route) {
-        navs.push(route)
-        syncTrace()
-      }
-    } catch {
-      // Ignore transient about:blank navigations.
-    }
-  })
+  const evidence: BrowserEvidence = { fatal: [], failures: [], missing: [], requests: [] }
   page.on('pageerror', (error) => {
+    // Playwright's `serviceWorkers: 'block'` init script touches `navigator.serviceWorker` in every frame,
+    // which Chromium forbids inside opaque-origin `<iframe sandbox="allow-scripts">` frames.
+    if (
+      error.name === 'SecurityError' &&
+      error.message.includes("Failed to read the 'serviceWorker' property from 'Navigator'") &&
+      error.message.includes("lacks the 'allow-same-origin' flag")
+    ) {
+      return
+    }
     evidence.fatal.push(
       `pageerror ${JSON.stringify({
         name: error.name,
@@ -95,7 +89,6 @@ export async function installMocks(context: BrowserContext, page: Page, resolve?
         time: new Date().toISOString(),
       })}`,
     )
-    syncTrace()
   })
   page.on('console', (message) => {
     if (
@@ -103,7 +96,7 @@ export async function installMocks(context: BrowserContext, page: Page, resolve?
       /Uncaught|Failed to load module script|Minified React error|Error:.*React/i.test(
         message.text(),
       )
-    ) {
+    )
       evidence.fatal.push(
         `fatal console ${JSON.stringify({
           message: message.text(),
@@ -112,21 +105,16 @@ export async function installMocks(context: BrowserContext, page: Page, resolve?
           time: new Date().toISOString(),
         })}`,
       )
-      syncTrace()
-    }
   })
   page.on('requestfailed', (request) => {
-    if (!request.failure()?.errorText.includes('ERR_ABORTED')) {
+    if (!request.failure()?.errorText.includes('ERR_ABORTED'))
       evidence.failures.push(new URL(request.url()).pathname)
-      syncTrace()
-    }
   })
   await context.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     if (url.origin !== runContext().baseURL) {
       evidence.missing.push('external origin blocked')
-      syncTrace()
       return route.abort('blockedbyclient')
     }
     if (!url.pathname.startsWith('/api/')) return route.continue()
@@ -142,28 +130,24 @@ export async function installMocks(context: BrowserContext, page: Page, resolve?
           ? url.search === ''
           : !url.pathname.includes('/workloads/deployments/api/') ||
             url.searchParams.get('namespace') === 'monitoring'
+    const isRefresh =
+      url.pathname === '/api/v1/auth/refresh' ||
+      url.pathname === '/api/v1/auth/refresh/application-workbench'
+    const ambientPost: MockResponse =
+      url.pathname === '/api/v1/space-map/activity' && request.method() === 'POST'
+        ? { status: 204, body: {} }
+        : undefined
     const response =
-      selected ?? (body && scoped && request.method() === 'GET' ? { body } : undefined)
+      selected ??
+      (body && scoped && !isRefresh && request.method() === 'GET' ? { body } : undefined) ??
+      defaultHeyaReads(url, request.method()) ??
+      ambientPost
     // Refresh is POST in the actual API client; mock authentication never proves real login.
-    const refresh: MockResponse =
-      url.pathname === '/api/v1/auth/refresh' && request.method() === 'POST' ? { body } : undefined
+    const refresh: MockResponse = isRefresh && request.method() === 'POST' ? { body } : undefined
     if (!response && !refresh)
       evidence.missing.push(`${request.method()} ${url.pathname}${url.search}`)
-    const status = (response ?? refresh)?.status ?? (response || refresh ? 200 : 500)
-    const traceList = (evidence.apiTrace ??= [])
-    const lastApi = traceList[traceList.length - 1]
-    if (
-      traceList.length < 40 &&
-      (!lastApi ||
-        lastApi.method !== request.method() ||
-        lastApi.path !== url.pathname ||
-        lastApi.status !== status)
-    ) {
-      traceList.push({ method: request.method(), path: url.pathname, status })
-    }
-    syncTrace()
     await route.fulfill({
-      status,
+      status: (response ?? refresh)?.status ?? (response || refresh ? 200 : 500),
       json: (response ?? refresh)?.body ?? {
         error: { code: 'mock_missing', message: 'Undefined mock' },
       },
@@ -173,7 +157,6 @@ export async function installMocks(context: BrowserContext, page: Page, resolve?
 }
 
 export function verifyBrowserEvidence(evidence: BrowserEvidence) {
-  traceSyncers.get(evidence)?.()
   expect(evidence.fatal, `fatal console/runtime\n${evidence.fatal.join('\n')}`).toEqual([])
   expect(evidence.failures, 'network failures').toEqual([])
   expect(evidence.missing, 'missing mocks or forbidden egress').toEqual([])
@@ -190,7 +173,6 @@ export const test = base.extend<{ evidence: BrowserEvidence }>({
     async ({ context, page }, use) => {
       const evidence = await installMocks(context, page)
       await use(evidence)
-      traceSyncers.get(evidence)?.()
       verifyBrowserEvidence(evidence)
     },
     { auto: true },

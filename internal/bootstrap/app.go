@@ -33,6 +33,27 @@ func New(ctx context.Context) (*App, error) {
 		infra.cancel()
 		return nil, err
 	}
+	storageRegistry := storageDriverRegistry(core.systemIntegrationService, core.secretService)
+	staticDrivers, err := startStorageDrivers(infra.lifecycleCtx, cfg.Plugins.Storage, storageRegistry)
+	if err != nil {
+		infra.cancel()
+		return nil, err
+	}
+	storageDrivers := &storageDriverRuntimes{static: staticDrivers}
+	initialized := false
+	defer func() {
+		if !initialized {
+			closeStorageDrivers(storageDrivers)
+		}
+	}()
+	storageDrivers.managed, err = startExecutablePlugins(infra.lifecycleCtx, cfg.Plugins, core, storageRegistry)
+	if err != nil {
+		infra.cancel()
+		return nil, err
+	}
+	if err := core.pluginService.RestoreExecutablePlugins(infra.lifecycleCtx); err != nil {
+		infra.logger.Named("plugins").Warn("could not restore all executable plugins", zap.Error(err))
+	}
 	delivery := newDeliveryServices(infra.lifecycleCtx, cfg, infra, repos, core)
 	gateway, err := newGatewayServices(infra.lifecycleCtx, cfg, repos, core, delivery)
 	if err != nil {
@@ -44,7 +65,6 @@ func New(ctx context.Context) (*App, error) {
 		infra.cancel()
 		return nil, err
 	}
-	initialized := false
 	defer func() {
 		if !initialized {
 			_ = optionalRuntimes.Close(context.Background())
@@ -68,12 +88,14 @@ func New(ctx context.Context) (*App, error) {
 		return nil, err
 	}
 	handlers.deps.PersonalGuestPreparation = apiHandlers.NewPersonalGuestPreparationHandler(guestPreparation)
+	backupService := newControlPlaneBackup(cfg, infra.databaseStore.DB(), core)
+	wireControlPlaneBackup(&handlers.deps, backupService)
 	httpServer := newHTTPServer(cfg, infra.logger, handlers)
 	startPrivateExecutionMonitors(infra.lifecycleCtx, cfg.Runtime, core.executionService)
 	core.runtimeConfigService.Start(infra.lifecycleCtx, 0)
-	startCLIAuthCleanup(infra.lifecycleCtx, core.identityService, infra.logger)
+	startCLIAuthCleanup(infra.lifecycleCtx, cfg.Auth.CLI.Enabled, core.identityService, infra.logger)
 	startPlatformReceiptCleanup(infra.lifecycleCtx, repos.podExecutionRepository, infra.logger, "platform.pod.execution.cleanup.failed")
-	startPlatformReceiptCleanup(infra.lifecycleCtx, repos.podTerminalRepository, infra.logger, "platform.pod.execution.cleanup.failed")
+	startPlatformReceiptCleanup(infra.lifecycleCtx, repos.podTerminalRepository, infra.logger, "platform.pod.terminal.cleanup.failed")
 	startPlatformReceiptCleanup(infra.lifecycleCtx, repos.dockerTerminalRepository, infra.logger, "docker.native.terminal.cleanup.failed")
 	startPlatformReceiptCleanup(infra.lifecycleCtx, repos.conditionalMutationRepository, infra.logger, "platform.resource.mutation.cleanup.failed")
 	go core.networkEndpointResponseService.Run(infra.lifecycleCtx, func(err error) {
@@ -83,12 +105,17 @@ func New(ctx context.Context) (*App, error) {
 		infra.logger.Named("network-endpoint-response").Warn("endpoint notification delivery failed", zap.Error(err))
 	})
 
+	if core.runtimeConfigService.ModuleEnabled("virtualization") {
+		delivery.virtualizationService.Start(infra.lifecycleCtx)
+	}
 	if core.runtimeConfigService.ModuleEnabled("ai") {
 		delivery.copilotService.Start(infra.lifecycleCtx)
 	}
 	optionalRuntimes.Start(infra.lifecycleCtx, infra.logger)
+	backupDone := startBackupScheduler(infra.lifecycleCtx, backupService, infra.logger)
+	hostingDone := startHostedDynamicWorker(infra.lifecycleCtx, core.appHostingService, core.monitoringService, infra.logger)
 	initialized = true
-	return &App{
+	app := &App{
 		OptionalRuntimes:      optionalRuntimes,
 		CopilotService:        delivery.copilotService,
 		PodTerminals:          core.resourceService.PodTerminals(),
@@ -103,5 +130,11 @@ func New(ctx context.Context) (*App, error) {
 		HTTP:                  httpServer,
 		PersonalGuest:         guestServer,
 		cancel:                infra.cancel,
-	}, nil
+		appHostingDone:        hostingDone,
+		backupDone:            backupDone,
+	}
+	if storageDrivers != nil {
+		app.StorageDrivers = storageDrivers
+	}
+	return app, nil
 }

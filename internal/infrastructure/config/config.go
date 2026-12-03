@@ -188,6 +188,7 @@ type AIGatewayConfig struct {
 	ConnectorRuntime   AIGatewayConnectorRuntimeConfig   `mapstructure:"connector_runtime"`
 	ConnectorRuntimes  []AIGatewayConnectorRuntimeConfig `mapstructure:"connector_runtimes"`
 	ConnectorEventSink AIGatewayConnectorEventSinkConfig `mapstructure:"connector_event_sink"`
+	FeishuMesh         AIGatewayFeishuMeshConfig         `mapstructure:"feishu_mesh"`
 }
 
 type AIGatewayRelayConfig struct {
@@ -226,6 +227,18 @@ type AIGatewayConnectorRuntimeConfig struct {
 	ConnectorID string `mapstructure:"connector_id"`
 }
 
+// AIGatewayFeishuMeshConfig binds the private channel to one app and directory.
+type AIGatewayFeishuMeshConfig struct {
+	Enabled      bool   `mapstructure:"enabled"`
+	AppID        string `mapstructure:"app_id"`
+	TenantKey    string `mapstructure:"tenant_key"`
+	BotOpenID    string `mapstructure:"bot_open_id"`
+	ConnectionID string `mapstructure:"connection_id"`
+	Endpoint     string `mapstructure:"endpoint"`
+	IngressToken string `mapstructure:"ingress_token"`
+	RuntimeToken string `mapstructure:"runtime_token"`
+}
+
 type AIGatewayConnectorEventSinkConfig struct {
 	Token string `mapstructure:"token"`
 }
@@ -234,11 +247,44 @@ type PluginsConfig struct {
 	Marketplace PluginMarketplaceConfig `mapstructure:"marketplace"`
 	Companion   PluginCompanionConfig   `mapstructure:"companion"`
 	Repository  PluginRepositoryConfig  `mapstructure:"repository"`
+	Storage     PluginStorageConfig     `mapstructure:"storage"`
+	Executable  PluginExecutableConfig  `mapstructure:"executable"`
+}
+
+type PluginExecutableConfig struct {
+	PackageRoot          string                               `mapstructure:"package_root"`
+	RuntimeRoot          string                               `mapstructure:"runtime_root"`
+	StorageAccounts      map[string][]PluginExecutableAccount `mapstructure:"-"`
+	TrustedPublisherKeys map[string]string                    `mapstructure:"-"`
+}
+
+type PluginExecutableAccount struct {
+	UID uint32 `mapstructure:"uid"`
+	GID uint32 `mapstructure:"gid"`
+}
+
+type PluginStorageConfig struct {
+	PackageRoot string                      `mapstructure:"package_root"`
+	RuntimeRoot string                      `mapstructure:"runtime_root"`
+	Drivers     []PluginStorageDriverConfig `mapstructure:"drivers"`
+}
+
+type PluginStorageDriverConfig struct {
+	PluginID      string `mapstructure:"plugin_id"`
+	Version       string `mapstructure:"version"`
+	Repository    string `mapstructure:"repository"`
+	Commit        string `mapstructure:"commit"`
+	PublicKeyPath string `mapstructure:"public_key_path"`
+	UID           uint32 `mapstructure:"uid"`
+	GID           uint32 `mapstructure:"gid"`
 }
 
 type PluginRepositoryConfig struct {
-	GitHubToken       string `mapstructure:"github_token"`
-	PreviewSigningKey string `mapstructure:"preview_signing_key"`
+	GitHubToken       string   `mapstructure:"github_token"`
+	GiteaToken        string   `mapstructure:"gitea_token"`
+	GitLabToken       string   `mapstructure:"gitlab_token"`
+	AllowedHosts      []string `mapstructure:"allowed_hosts"`
+	PreviewSigningKey string   `mapstructure:"preview_signing_key"`
 }
 
 type PluginCompanionConfig struct {
@@ -371,6 +417,20 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("unmarshal config: %w", err)
 	}
 
+	// Decode these maps as values so Viper does not split dots in plugin IDs
+	// and repository URLs into nested configuration keys.
+	if err := v.UnmarshalKey("plugins.executable.storage_accounts", &cfg.Plugins.Executable.StorageAccounts); err != nil {
+		return Config{}, fmt.Errorf("decode executable storage accounts: %w", err)
+	}
+	if err := v.UnmarshalKey("plugins.executable.trusted_publisher_keys", &cfg.Plugins.Executable.TrustedPublisherKeys); err != nil {
+		return Config{}, fmt.Errorf("decode executable trusted publisher keys: %w", err)
+	}
+	// Enterprise intranet allowlists are commonly supplied as one comma-separated
+	// environment value; YAML lists continue to work through the normal decode.
+	if raw, ok := os.LookupEnv("SOHA_PLUGINS_REPOSITORY_ALLOWED_HOSTS"); ok && strings.TrimSpace(raw) != "" {
+		cfg.Plugins.Repository.AllowedHosts = splitPluginRepositoryAllowedHosts(raw)
+	}
+
 	cfg.expandEnv()
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -428,12 +488,16 @@ func (c *Config) expandEnv() {
 		c.AIGateway.ConnectorRuntimes[i].expandEnv()
 	}
 	c.AIGateway.ConnectorEventSink.Token = os.ExpandEnv(c.AIGateway.ConnectorEventSink.Token)
+	c.AIGateway.FeishuMesh.IngressToken = os.ExpandEnv(c.AIGateway.FeishuMesh.IngressToken)
+	c.AIGateway.FeishuMesh.RuntimeToken = os.ExpandEnv(c.AIGateway.FeishuMesh.RuntimeToken)
 	c.Plugins.Marketplace.URL = os.ExpandEnv(c.Plugins.Marketplace.URL)
 	for i := range c.Plugins.Marketplace.Sources {
 		c.Plugins.Marketplace.Sources[i].URL = os.ExpandEnv(c.Plugins.Marketplace.Sources[i].URL)
 	}
 	c.Plugins.Companion.StorageDir = os.ExpandEnv(c.Plugins.Companion.StorageDir)
 	c.Plugins.Repository.GitHubToken = os.ExpandEnv(c.Plugins.Repository.GitHubToken)
+	c.Plugins.Repository.GiteaToken = os.ExpandEnv(c.Plugins.Repository.GiteaToken)
+	c.Plugins.Repository.GitLabToken = os.ExpandEnv(c.Plugins.Repository.GitLabToken)
 	c.Plugins.Repository.PreviewSigningKey = os.ExpandEnv(c.Plugins.Repository.PreviewSigningKey)
 	for keyID, encoded := range c.Plugins.Companion.TrustedPublicKeys {
 		c.Plugins.Companion.TrustedPublicKeys[keyID] = os.ExpandEnv(encoded)
@@ -513,6 +577,7 @@ func (c Config) staticProblems() []string {
 	if key := c.Plugins.Repository.PreviewSigningKey; key != "" && len(key) < 32 {
 		problems = append(problems, "plugins.repository.preview_signing_key must contain at least 32 bytes")
 	}
+	problems = append(problems, validatePluginRepositoryConfig(c.Plugins.Repository)...)
 	problems = append(problems, validateOutpostRuntimeConfig(c.Runtime)...)
 	problems = append(problems, validateProxyRuntimeConfig(c.Runtime)...)
 	problems = append(problems, validateRadiusRuntimeConfig(c.Runtime)...)
@@ -526,6 +591,38 @@ func (c Config) staticProblems() []string {
 		problems = append(problems, err.Error())
 	}
 	problems = append(problems, validateSharedConfigProblems(c)...)
+	return problems
+}
+
+func splitPluginRepositoryAllowedHosts(raw string) []string {
+	hosts := make([]string, 0, 4)
+	for _, host := range strings.Split(raw, ",") {
+		if host = strings.TrimSpace(host); host != "" {
+			hosts = append(hosts, host)
+		}
+	}
+	return hosts
+}
+
+func validatePluginRepositoryConfig(repository PluginRepositoryConfig) []string {
+	problems := []string{}
+	for _, raw := range repository.AllowedHosts {
+		host := strings.TrimSpace(raw)
+		if host == "" || strings.ContainsAny(host, "/?#@") || strings.Contains(host, "://") {
+			problems = append(problems, fmt.Sprintf("plugins.repository.allowed_hosts contains invalid host %q", raw))
+			continue
+		}
+		if strings.Contains(host, ":") {
+			if _, port, err := net.SplitHostPort(host); err != nil {
+				if ip := net.ParseIP(host); ip == nil || ip.To4() != nil {
+					problems = append(problems, fmt.Sprintf("plugins.repository.allowed_hosts contains invalid host %q", raw))
+				}
+				continue
+			} else if port == "" {
+				problems = append(problems, fmt.Sprintf("plugins.repository.allowed_hosts contains invalid host %q", raw))
+			}
+		}
+	}
 	return problems
 }
 
@@ -921,10 +1018,21 @@ var configDefaults = []struct {
 	{"ai_gateway.connector_runtime.connector_id", ""},
 	{"ai_gateway.connector_runtimes", []map[string]any{}},
 	{"ai_gateway.connector_event_sink.token", ""},
+	{"ai_gateway.feishu_mesh.enabled", false},
+	{"ai_gateway.feishu_mesh.app_id", ""},
+	{"ai_gateway.feishu_mesh.tenant_key", ""},
+	{"ai_gateway.feishu_mesh.bot_open_id", ""},
+	{"ai_gateway.feishu_mesh.connection_id", ""},
+	{"ai_gateway.feishu_mesh.endpoint", ""},
+	{"ai_gateway.feishu_mesh.ingress_token", ""},
+	{"ai_gateway.feishu_mesh.runtime_token", ""},
 	{"plugins.marketplace.url", DefaultMarketplaceURL},
 	{"plugins.marketplace.source_id", DefaultMarketplaceSourceID},
 	{"plugins.marketplace.sources", []map[string]any{}},
 	{"plugins.repository.github_token", ""},
+	{"plugins.repository.gitea_token", ""},
+	{"plugins.repository.gitlab_token", ""},
+	{"plugins.repository.allowed_hosts", []string{}},
 	{"plugins.repository.preview_signing_key", ""},
 	{"plugins.companion.storage_dir", ".data/companion"},
 	{"plugins.companion.max_package_bytes", 268435456},
@@ -946,7 +1054,7 @@ var configDefaults = []struct {
 	{"assets.docs.mode", "external"},
 	{"assets.docs.dir", "../soha-docs/build"},
 	{"assets.docs.proxy_url", "http://localhost:3000"},
-	{"assets.docs.external_url", "https://docs.opensoha.dev/"},
+	{"assets.docs.external_url", "https://docs.opensoha.com/"},
 	{"security.credential_encryption_key", defaultSystemSecret},
 	{"security.docker_runtime_identity_v1", false},
 	{"security.secret_provider", ""},

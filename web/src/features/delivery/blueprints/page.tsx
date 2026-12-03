@@ -1746,10 +1746,10 @@ export function DeliveryBlueprintsPage() {
             <MetadataTag label={`模板 ${item.fileCount}`} />
             {item.isDraft ? <MetadataTag tone="gold" label="草稿" /> : null}
           </span>
-          <Text type="secondary" className="text-xs">
+          <Text type="secondary">
             {item.applicationName}
           </Text>
-          <Text type="secondary" className="text-xs">
+          <Text type="secondary">
             {item.updatedAt ? formatDateTime(item.updatedAt) : '尚未保存'}
           </Text>
         </>

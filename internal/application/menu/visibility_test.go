@@ -402,6 +402,16 @@ func TestRuntimeConfigurationMenuRequiresRuntimeConfigViewPermission(t *testing.
 	}
 }
 
+func TestBackupMenuRequiresBackupViewPermission(t *testing.T) {
+	item := domainmenu.Record{ID: "settings-backup", Path: "/settings/backup"}
+	if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSettingsView, appaccess.PermSettingsRuntimeConfigView}) {
+		t.Fatal("runtime configuration permission exposed the backup menu")
+	}
+	if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSettingsView, appaccess.PermSettingsBackupView}) {
+		t.Fatal("backup view permission did not expose the backup menu")
+	}
+}
+
 func TestSettingsOverviewVisibleWithManagementPermission(t *testing.T) {
 	item := domainmenu.Record{ID: "settings-overview", Path: "/settings/overview"}
 	if isVisibleByPermissions(item, nil) {
@@ -414,6 +424,7 @@ func TestSettingsOverviewVisibleWithManagementPermission(t *testing.T) {
 		t.Fatal("settings overview should be visible with secret view permission")
 	}
 	for _, permission := range []string{
+		appaccess.PermSettingsBackupView,
 		appaccess.PermSystemOnlineUsersView,
 		appaccess.PermSystemAuditView,
 		appaccess.PermSystemOperationsView,
@@ -477,6 +488,23 @@ func TestSoftwareMenusRequirePackageViewPermission(t *testing.T) {
 	}
 	if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSecurityView, appaccess.PermSoftwarePackageView}) {
 		t.Fatal("identity-software should be visible with software package view permission")
+	}
+}
+
+func TestAppHostingGovernanceMenuRequiresAdminPermissionAndExcludesOrdinaryPublisher(t *testing.T) {
+	item := domainmenu.Record{ID: "identity-app-hosting", Path: "/internal-workbench/app-hosting"}
+	parent := domainmenu.Record{ID: "identity", Path: "/internal-workbench"}
+	publisherPerms := []string{
+		appaccess.PermWorkbenchHomeView,
+		appaccess.PermIdentityPortalView,
+		appaccess.PermAppHostingAppsView,
+		appaccess.PermAppHostingAppsPublish,
+	}
+	if isVisibleByPermissions(item, publisherPerms) || isVisibleByPermissions(parent, publisherPerms) {
+		t.Fatal("ordinary app publisher must not see internal-workbench or identity-app-hosting governance menu")
+	}
+	if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSecurityView, appaccess.PermAppHostingAdminView}) {
+		t.Fatal("identity-app-hosting should be visible with security workbench and admin view permission")
 	}
 }
 

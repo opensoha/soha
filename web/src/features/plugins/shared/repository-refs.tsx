@@ -5,11 +5,12 @@ import { formatDateTime } from '@/utils/time'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Form, Select, Space, Typography } from 'antd'
 import { useId, useState } from 'react'
-import type { PluginRepositoryRefsRequest } from '../plugin-model'
+import type { PluginRepositoryRefsRequest, PluginRepositorySourceType } from '../plugin-model'
 import { pluginQueries } from '../queries'
 
 interface RepositoryRefsProps {
   repositoryUrl: string
+  sourceType?: PluginRepositorySourceType
   kind: PluginRepositoryRefsRequest['kind']
   disabled?: boolean
   selectedBranch?: string
@@ -18,6 +19,7 @@ interface RepositoryRefsProps {
 
 export function RepositoryRefs({
   repositoryUrl,
+  sourceType,
   kind,
   disabled,
   selectedBranch,
@@ -27,7 +29,9 @@ export function RepositoryRefs({
   const [page, setPage] = useState(1)
   const isBranch = kind === 'branch'
   const label = isBranch ? '仓库分支' : '发布历史'
-  const query = useQuery(pluginQueries.repositoryRefs({ repositoryUrl, kind, page }))
+  const query = useQuery(
+    pluginQueries.repositoryRefs({ repositoryUrl, sourceType, kind, page }),
+  )
   const data = readableQueryData(query)
 
   return (
@@ -75,9 +79,9 @@ export function RepositoryRefs({
                     <time dateTime={publishedAt}>{formatDateTime(publishedAt)}</time>
                   </Typography.Text>
                 ) : null}
-                {releaseUrl?.startsWith('https://github.com/') ? (
+                {releaseUrl?.startsWith('https://') ? (
                   <Typography.Link href={releaseUrl} target="_blank" rel="noreferrer">
-                    GitHub Release
+                    Release
                   </Typography.Link>
                 ) : null}
                 {!disabled ? (

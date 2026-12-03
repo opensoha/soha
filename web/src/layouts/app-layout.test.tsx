@@ -11,14 +11,17 @@ import { WORKBENCH_ENTRY_PERMISSION_KEYS } from '@/routes/meta'
 import type { PermissionSnapshot } from '@/types'
 
 const workbenchEntryPermissions = Object.values(WORKBENCH_ENTRY_PERMISSION_KEYS)
-const { sessionRuntimeMock } = vi.hoisted(() => ({ sessionRuntimeMock: vi.fn() }))
+const environmentNavigationMock = vi.hoisted(() => vi.fn())
 vi.mock('@/features/delivery/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/delivery/api')>()
   return {
     ...actual,
     deliveryApi: {
       ...actual.deliveryApi,
-      applications: { ...actual.deliveryApi.applications, runtime: sessionRuntimeMock },
+      applications: {
+        ...actual.deliveryApi.applications,
+        environmentNavigation: environmentNavigationMock,
+      },
     },
   }
 })
@@ -30,14 +33,16 @@ const testState = vi.hoisted(() => ({
   },
   prefs: {
     currentWorkspace: 'resource' as string | null,
+    dualRailStage: 'expanded' as 'expanded' | 'rail-only',
     localeCode: 'zh_CN',
     setCurrentWorkspace: vi.fn((workspace: string | null) => {
       testState.prefs.currentWorkspace = workspace
     }),
+    setDualRailStage: vi.fn((stage: 'expanded' | 'rail-only') => {
+      testState.prefs.dualRailStage = stage
+    }),
     setLocaleCode: vi.fn(),
-    setSidebarCollapsed: vi.fn(),
     setThemeMode: vi.fn(),
-    sidebarCollapsed: false,
     themeMode: 'light',
   },
   snapshot: {
@@ -173,12 +178,12 @@ vi.mock('@/stores/preferences-store', () => ({
   usePreferencesStore: (selector: (state: any) => unknown) =>
     selector({
       currentWorkspace: testState.prefs.currentWorkspace,
+      dualRailStage: testState.prefs.dualRailStage,
       localeCode: testState.prefs.localeCode,
       setCurrentWorkspace: testState.prefs.setCurrentWorkspace,
+      setDualRailStage: testState.prefs.setDualRailStage,
       setLocaleCode: testState.prefs.setLocaleCode,
-      setSidebarCollapsed: testState.prefs.setSidebarCollapsed,
       setThemeMode: testState.prefs.setThemeMode,
-      sidebarCollapsed: testState.prefs.sidebarCollapsed,
       themeMode: testState.prefs.themeMode,
     }),
 }))
@@ -246,16 +251,18 @@ async function renderWithProviders(route: string, snapshotOverrides?: Partial<Pe
 
 describe('app layout workspace navigation', () => {
   beforeEach(() => {
-    sessionRuntimeMock.mockReset().mockResolvedValue({
-      environments: [
-        {
-          applicationEnvironmentId: 'binding-test',
-          environmentId: 'test',
-          requiresApproval: false,
-        },
-      ],
-    })
+    environmentNavigationMock.mockReset().mockResolvedValue([
+      {
+        applicationEnvironmentId: 'binding-test',
+        environmentId: 'test',
+        environmentName: 'Test',
+        environmentKey: 'test',
+        isProduction: false,
+        requiresApproval: false,
+      },
+    ])
   })
+
   it.each([
     ['/applications/demo?applicationEnvironmentId=binding-test', true],
     ['/applications/demo?applicationEnvironmentId=removed', false],
@@ -302,10 +309,10 @@ describe('app layout workspace navigation', () => {
     testState.auth.clearAuth.mockClear()
     testState.auth.user = { userName: 'Admin', email: 'admin@example.com', roles: ['ops'] }
     testState.prefs.currentWorkspace = 'resource'
+    testState.prefs.dualRailStage = 'expanded'
     testState.prefs.localeCode = 'zh_CN'
-    testState.prefs.sidebarCollapsed = false
     testState.prefs.themeMode = 'light'
-    testState.prefs.setSidebarCollapsed.mockClear()
+    testState.prefs.setDualRailStage.mockClear()
     testState.prefs.setCurrentWorkspace.mockClear()
     testState.snapshot = {
       permissionKeys: [
@@ -415,7 +422,7 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.querySelector('.soha-workbench-switcher__label')?.textContent).toBe(
+    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe(
       'k8s工作台',
     )
     expect(container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
@@ -595,13 +602,13 @@ describe('app layout workspace navigation', () => {
   it('filters the business menu by the current application workspace', async () => {
     const container = await renderWithProviders('/applications')
 
-    expect(container.querySelector('.soha-workbench-switcher__label')?.textContent).toBe(
+    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe(
       '持续交付工作台',
     )
     expect(container.querySelector('[data-testid="platform-scope-trigger"]')).toBeNull()
     expect(container.textContent).toContain('应用中心')
     expect(container.textContent).not.toContain('概览')
-    expect(container.querySelector('.soha-nav-business')).not.toBeNull()
+    expect(container.querySelector('.soha-dual-rail__subnav')).not.toBeNull()
     expect(testState.prefs.setCurrentWorkspace).toHaveBeenCalledWith('application')
   })
 
@@ -739,11 +746,11 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.querySelector('.soha-workbench-switcher__label')?.textContent).toBe(
+    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe(
       '可观测性工作台',
     )
     expect(
-      Array.from(container.querySelectorAll('.ant-menu-item-group-title')).map((item) =>
+      Array.from(container.querySelectorAll('.soha-rail-group__title')).map((item) =>
         item.textContent?.trim(),
       ),
     ).toEqual(['探索', '数据与集成', '仪表盘', '告警与响应'])
@@ -756,7 +763,7 @@ describe('app layout workspace navigation', () => {
     expect(container.textContent).toContain('告警规则')
     expect(container.textContent).toContain('值班协同')
     expect(container.textContent).toContain('值班设置')
-    expect(container.querySelector('.ant-menu-item-selected')?.textContent).toContain('日志')
+    expect(container.querySelector('.soha-rail-nav-item.is-active')?.textContent).toContain('日志')
     expect(container.querySelector('[data-testid="platform-scope-trigger"]')).toBeNull()
   })
 
@@ -896,11 +903,11 @@ describe('app layout workspace navigation', () => {
     })
 
     expect(
-      Array.from(container.querySelectorAll('.ant-menu-item-group-title')).map((item) =>
+      Array.from(container.querySelectorAll('.soha-rail-group__title')).map((item) =>
         item.textContent?.trim(),
       ),
     ).toEqual(['终端', '网络准入', '零信任网络与 VPN', '代理'])
-    expect(container.querySelector('.ant-menu-item-selected')?.textContent).toContain('网关')
+    expect(container.querySelector('.soha-rail-nav-item.is-active')?.textContent).toContain('网关')
     expect(container.textContent).toContain('终端资产')
     expect(container.textContent).toContain('用户入网')
     expect(container.querySelector('.ant-menu-submenu-title')).toBeNull()
@@ -916,16 +923,12 @@ describe('app layout workspace navigation', () => {
   it('switches the left nav into system workspace mode while visiting system pages', async () => {
     const container = await renderWithProviders('/system/menus')
 
-    expect(container.querySelector('.soha-workbench-switcher-shell')).not.toBeNull()
-    expect(container.querySelector('.soha-workbench-switcher__label')?.textContent).toBe('设置中心')
+    expect(container.querySelector('.soha-dual-rail__subhead')).not.toBeNull()
+    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe('设置中心')
     expect(container.textContent).toContain('菜单管理')
     expect(container.textContent).not.toContain('概览')
-    expect(container.querySelector('.soha-nav-business')?.className).toBe('soha-nav-business')
-    const menuModifierClasses = Array.from(
-      container.querySelector('.soha-nav-menu')?.classList ?? [],
-    ).filter((className) => className.startsWith('soha-nav-menu--'))
-    expect(menuModifierClasses).toEqual([])
-    expect(container.querySelector('.soha-sider-topbar > button.soha-sider-brand')).not.toBeNull()
+    expect(container.querySelector('.soha-dual-rail__subnav')).not.toBeNull()
+    expect(container.querySelector('.soha-dual-rail__top > button.soha-dual-rail__brand')).not.toBeNull()
     expect(container.querySelector('button[aria-label="系统设置"]')).toBeNull()
     expect(testState.prefs.setCurrentWorkspace).not.toHaveBeenCalled()
   })
@@ -963,29 +966,48 @@ describe('app layout workspace navigation', () => {
     expect(center.querySelector('.soha-application-navigation')).toBeNull()
   })
 
-  it('renders account utilities in a dedicated personal settings workbench', async () => {
-    const container = await renderWithProviders('/account/settings')
+  it('renders personal settings inside portal and places about at the bottom of settings', async () => {
+    const portalContainer = await renderWithProviders('/portal/profile', {
+      permissionKeys: [...testState.snapshot.permissionKeys, 'identity.portal.view'],
+      visibleMenuIds: [...testState.snapshot.visibleMenuIds, 'home-workbench'],
+      visibleMenus: [
+        ...testState.snapshot.visibleMenus,
+        {
+          id: 'home-workbench',
+          path: '/portal',
+          labelZh: '门户',
+          labelEn: 'Portal',
+          iconKey: 'home',
+          section: '',
+          sortOrder: 1,
+          enabled: true,
+        },
+      ],
+    })
 
-    expect(container.querySelector('.soha-sider')).not.toBeNull()
-    expect(container.querySelector('.soha-shell')?.classList.contains('ant-layout-has-sider')).toBe(
-      true,
-    )
-    expect(container.querySelector('.soha-workbench-switcher__label')?.textContent).toBe('个人设置')
-    expect(container.textContent).toContain('个人中心')
-    expect(container.textContent).toContain('关于')
-    expect(container.querySelector('.soha-header-sider-toggle')).not.toBeNull()
-    expect(container.querySelector('.soha-account-brand')).toBeNull()
-    expect(container.querySelector('[data-testid="platform-scope-trigger"]')).toBeNull()
-    expect(container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
+    expect(portalContainer.querySelector('.soha-sider')).not.toBeNull()
+    expect(portalContainer.querySelector('.soha-dual-rail__subnav')?.textContent).toContain(
       '个人设置',
+    )
+    expect(portalContainer.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
+      '个人设置',
+    )
+
+    const aboutContainer = await renderWithProviders('/about')
+    expect(aboutContainer.querySelector('.soha-sider')).not.toBeNull()
+    expect(
+      aboutContainer.querySelector('.soha-rail-grouped-nav__bottom')?.textContent,
+    ).toContain('关于')
+    expect(aboutContainer.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
+      '关于',
     )
     expect(testState.prefs.setCurrentWorkspace).not.toHaveBeenCalled()
   })
 
   it.each([
-    ['/account/profile', '个人中心'],
+    ['/portal/profile', '个人设置'],
     ['/about', '关于'],
-  ])('keeps %s in the hidden account shell', async (route, breadcrumb) => {
+  ])('keeps %s in the app shell with expected breadcrumb', async (route, breadcrumb) => {
     const container = await renderWithProviders(route)
 
     expect(container.querySelector('.soha-sider')).not.toBeNull()
@@ -1277,14 +1299,14 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    const menu = container.querySelector('.soha-nav-menu')
+    const menu = container.querySelector('.soha-dual-rail__subnav')
     const menuText = menu?.textContent ?? ''
     expect(menuText).not.toContain('provider')
     expect(menuText).toContain('用户管理')
     expect(menuText).toContain('operations')
     expect(menuText).not.toContain('总览')
     expect(menuText).not.toContain('个人中心')
-    expect(menuText).not.toContain('关于')
+    expect(menu?.querySelector('.soha-rail-grouped-nav__bottom')?.textContent).toContain('关于')
     expect(menuText).not.toContain('应用目录')
     expect(menuText).toContain('用户')
     expect(menuText).toContain('角色')
@@ -1363,25 +1385,38 @@ describe('app layout workspace navigation', () => {
 
   it.each([false, true])('uses the dark brand with collapsed=%s', async (collapsed) => {
     testState.prefs.themeMode = 'dark'
-    testState.prefs.sidebarCollapsed = collapsed
+    testState.prefs.dualRailStage = collapsed ? 'rail-only' : 'expanded'
     const container = await renderWithProviders('/')
-    expect(container.querySelector('.soha-brand-logo')?.getAttribute('src')).toBe(
+    expect(container.querySelector('.soha-dual-rail__logo')?.getAttribute('src')).toBe(
+      '/dark-compact.svg',
+    )
+    const appContainer = await renderWithProviders(
+      '/applications/app-1?tab=services&applicationEnvironmentId=env-1',
+    )
+    expect(appContainer.querySelector('.soha-brand-logo')?.getAttribute('src')).toBe(
       collapsed ? '/dark-compact.svg' : '/dark-expanded.svg',
     )
   })
 
-  it('renders the workbench switcher below the brand bar and above the business menu', async () => {
+  it('renders the dual-rail master dock beside the grouped business sub-menu', async () => {
     const container = await renderWithProviders('/')
-    const brandBar = container.querySelector('.soha-sider-topbar')
-    const workbenchShell = container.querySelector('.soha-workbench-switcher-shell')
-    const businessNav = container.querySelector('.soha-nav-business')
+    const leftCol = container.querySelector('.soha-dual-rail__left-col')
+    const dock = container.querySelector('.soha-dual-rail__dock')
+    const brandBar = container.querySelector('.soha-dual-rail__top')
+    const workbenchCenter = container.querySelector('.soha-dual-rail__center')
+    const userPod = container.querySelector('.soha-dual-rail__user-pod')
+    const subnav = container.querySelector('.soha-dual-rail__subnav')
 
+    expect(leftCol).not.toBeNull()
+    expect(dock).not.toBeNull()
     expect(brandBar).not.toBeNull()
-    expect(workbenchShell).not.toBeNull()
-    expect(businessNav).not.toBeNull()
+    expect(workbenchCenter).not.toBeNull()
+    expect(userPod).not.toBeNull()
+    expect(subnav).not.toBeNull()
     expect(container.querySelector('.soha-workspace-switcher-shell')).toBeNull()
-    expect(brandBar?.nextElementSibling).toBe(workbenchShell)
-    expect(workbenchShell?.nextElementSibling).toBe(businessNav)
+    expect(brandBar?.nextElementSibling).toBe(workbenchCenter)
+    expect(dock?.nextElementSibling).toBe(userPod)
+    expect(leftCol?.nextElementSibling).toBe(subnav)
   })
 
   it.each([true, false])(
@@ -1395,17 +1430,14 @@ describe('app layout workspace navigation', () => {
       )
       if (chat) testState.snapshot.permissionKeys.push('observe.ai.chat')
       const container = await renderWithProviders('/')
-      await act(async () =>
-        container.querySelector<HTMLButtonElement>('.soha-workbench-switcher')?.click(),
-      )
-      const labels = Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).map(
-        (item) => item.textContent,
-      )
-      expect(labels.some((label) => label?.includes('Heya'))).toBe(chat)
-      expect(labels.some((label) => label?.includes('AI工作台'))).toBe(true)
+      const labels = Array.from(
+        container.querySelectorAll('.soha-dual-rail__wb-list button'),
+      ).map((item) => item.getAttribute('aria-label') ?? '')
+      expect(labels.some((label) => label.includes('Heya'))).toBe(chat)
+      expect(labels.some((label) => label.includes('AI工作台'))).toBe(true)
       if (chat)
-        expect(labels.findIndex((label) => label?.includes('Heya'))).toBe(
-          labels.findIndex((label) => label?.includes('门户')) + 1,
+        expect(labels.findIndex((label) => label.includes('Heya'))).toBe(
+          labels.findIndex((label) => label.includes('门户')) + 1,
         )
     },
   )
@@ -1419,25 +1451,22 @@ describe('app layout workspace navigation', () => {
     'keeps navigation named in %s with collapsed=%s',
     async (locale, collapsed, name, toggleLabel) => {
       testState.prefs.localeCode = locale
-      testState.prefs.sidebarCollapsed = collapsed
+      testState.prefs.dualRailStage = collapsed ? 'rail-only' : 'expanded'
       const container = await renderWithProviders('/')
-      const switcher = container.querySelector<HTMLButtonElement>('.soha-workbench-switcher')!
+      const activeWb = container.querySelector<HTMLButtonElement>(
+        '.soha-dual-rail__wb-btn.is-active',
+      )!
       const toggle = container.querySelector<HTMLButtonElement>('.soha-header-sider-toggle')!
 
-      expect(switcher.getAttribute('aria-label')).toBe(name)
-      expect(switcher.hasAttribute('title')).toBe(false)
+      expect(activeWb.getAttribute('aria-label')).toBe(name)
       expect(toggle.getAttribute('aria-label')).toBe(toggleLabel)
       expect(toggle.getAttribute('aria-expanded')).toBe(String(!collapsed))
-      expect(testState.prefs.setSidebarCollapsed).not.toHaveBeenCalled()
+      expect(testState.prefs.setDualRailStage).not.toHaveBeenCalled()
       await act(async () => {
         toggle.click()
       })
-      expect(testState.prefs.setSidebarCollapsed).toHaveBeenCalledWith(!collapsed)
-      await act(async () => {
-        switcher.click()
-      })
-      expect(document.querySelector('.ant-dropdown-menu-item-selected')?.textContent).toContain(
-        name,
+      expect(testState.prefs.setDualRailStage).toHaveBeenCalledWith(
+        collapsed ? 'expanded' : 'rail-only',
       )
     },
   )
@@ -1445,7 +1474,7 @@ describe('app layout workspace navigation', () => {
   it.each([false, true])(
     'preserves desktop collapsed=%s while opening and closing narrow-screen navigation',
     async (preferredCollapsed) => {
-      testState.prefs.sidebarCollapsed = preferredCollapsed
+      testState.prefs.dualRailStage = preferredCollapsed ? 'rail-only' : 'expanded'
       const originalMatchMedia = window.matchMedia
       let changeBreakpoint!: (event: MediaQueryListEvent) => void
       window.matchMedia = (query) => {
@@ -1473,7 +1502,7 @@ describe('app layout workspace navigation', () => {
           changeBreakpoint({ matches: false } as MediaQueryListEvent)
         })
         expect(toggle.getAttribute('aria-expanded')).toBe(String(!preferredCollapsed))
-        expect(testState.prefs.setSidebarCollapsed).not.toHaveBeenCalled()
+        expect(testState.prefs.setDualRailStage).not.toHaveBeenCalled()
       } finally {
         window.matchMedia = originalMatchMedia
       }
@@ -1493,17 +1522,13 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    await act(async () => {
-      ;(container.querySelector('.soha-workbench-switcher') as HTMLButtonElement).click()
-      await Promise.resolve()
-    })
-
     expect(
-      Array.from(document.querySelectorAll('.soha-workspace-option__label')).map(
-        (item) => item.textContent,
+      Array.from(container.querySelectorAll('.soha-dual-rail__wb-list button')).map((item) =>
+        item.getAttribute('aria-label'),
       ),
     ).toEqual([
       '门户',
+      '空间工作台',
       'k8s工作台',
       '持续交付工作台',
       '可观测性工作台',
@@ -1600,7 +1625,7 @@ describe('app layout workspace navigation', () => {
     expect(container.textContent).toContain('概览')
     expect(container.textContent).toContain('工作负载')
     expect(container.textContent).not.toContain('platform')
-    expect(container.querySelector('.ant-menu-item-group-title')).toBeNull()
+    expect(container.querySelector('.soha-rail-group__title')).toBeNull()
   })
 
   it('shows AI workbench menus in the standard business sidebar when the AI workbench is active', async () => {
@@ -1723,8 +1748,8 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.querySelector('.soha-workbench-switcher__label')?.textContent).toBe('AI工作台')
-    expect(container.querySelector('.soha-nav-business')).not.toBeNull()
+    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe('AI工作台')
+    expect(container.querySelector('.soha-dual-rail__subnav')).not.toBeNull()
     expect(container.textContent).toContain('通用聊天')
     expect(container.textContent).toContain('巡检')
     expect(container.textContent).not.toContain('监控工作台')
@@ -1917,9 +1942,9 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.querySelector('.soha-workbench-switcher__label')?.textContent).toBe('AI工作台')
-    expect(container.querySelector('.soha-nav-business')).not.toBeNull()
-    const businessMenu = container.querySelector('.soha-nav-menu')
+    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe('AI工作台')
+    const businessMenu = container.querySelector('.soha-dual-rail__subnav')
+    expect(businessMenu).not.toBeNull()
     expect(businessMenu?.querySelector('.ant-menu-submenu')).toBeNull()
     expect(businessMenu?.textContent).not.toContain('AI Gateway')
     expect(businessMenu?.textContent).toContain('能力清单')
@@ -2258,12 +2283,14 @@ describe('app layout workspace navigation', () => {
     })
 
     expect(container.querySelector('button[aria-label="系统设置"]')).toBeNull()
-    expect(container.querySelector('.soha-nav-business')).not.toBeNull()
+    expect(container.querySelector('.soha-dual-rail__subnav')).not.toBeNull()
   })
 
   it('opens personal settings from the avatar dropdown', async () => {
     const container = await renderWithProviders('/')
-    const userButton = container.querySelector('.soha-user-trigger') as HTMLButtonElement | null
+    const userButton = container.querySelector(
+      '.soha-dual-rail__user-btn',
+    ) as HTMLButtonElement | null
     expect(userButton).not.toBeNull()
 
     await act(async () => {
@@ -2282,14 +2309,16 @@ describe('app layout workspace navigation', () => {
     })
 
     expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
-      '/account/settings',
+      '/portal/profile',
     )
     expect(testState.auth.clearAuth).not.toHaveBeenCalled()
   })
 
   it('does not expose profile and about as separate avatar actions', async () => {
     const container = await renderWithProviders('/')
-    const userButton = container.querySelector('.soha-user-trigger') as HTMLButtonElement | null
+    const userButton = container.querySelector(
+      '.soha-dual-rail__user-btn',
+    ) as HTMLButtonElement | null
 
     await act(async () => {
       userButton?.click()
@@ -2309,33 +2338,7 @@ describe('app layout workspace navigation', () => {
     expect(testState.auth.clearAuth).not.toHaveBeenCalled()
   })
 
-  it('opens password change from the avatar dropdown', async () => {
-    const container = await renderWithProviders('/')
-    const userButton = container.querySelector('.soha-user-trigger') as HTMLButtonElement | null
-    expect(userButton).not.toBeNull()
-
-    await act(async () => {
-      userButton?.click()
-      await Promise.resolve()
-    })
-
-    const passwordItem = Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).find(
-      (item) => item.textContent?.includes('修改密码'),
-    ) as HTMLElement | undefined
-    expect(passwordItem).not.toBeUndefined()
-
-    await act(async () => {
-      passwordItem?.click()
-      await Promise.resolve()
-    })
-
-    const page = container.querySelector('[data-testid="page"]')
-    expect(page?.getAttribute('data-pathname')).toBe('/account/profile')
-    expect(page?.getAttribute('data-search')).toBe('?changePassword=1')
-    expect(testState.auth.clearAuth).not.toHaveBeenCalled()
-  })
-
-  it('shows portal and personal settings in the avatar dropdown', async () => {
+  it('omits portal and password shortcuts from the avatar dropdown while keeping personal settings', async () => {
     const container = await renderWithProviders('/', {
       permissionKeys: [...testState.snapshot.permissionKeys, 'identity.portal.view'],
       visibleMenuIds: [...testState.snapshot.visibleMenuIds, 'home-workbench'],
@@ -2353,7 +2356,9 @@ describe('app layout workspace navigation', () => {
         },
       ],
     })
-    const userButton = container.querySelector('.soha-user-trigger') as HTMLButtonElement | null
+    const userButton = container.querySelector(
+      '.soha-dual-rail__user-btn',
+    ) as HTMLButtonElement | null
     expect(userButton).not.toBeNull()
 
     await act(async () => {
@@ -2361,30 +2366,21 @@ describe('app layout workspace navigation', () => {
       await Promise.resolve()
     })
 
-    const portalItem = Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).find(
-      (item) => item.textContent?.includes('门户首页'),
-    ) as HTMLElement | undefined
-    expect(portalItem).not.toBeUndefined()
-    expect(
-      Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).some((item) =>
-        item.textContent?.includes('个人设置'),
-      ),
-    ).toBe(true)
-
-    await act(async () => {
-      portalItem?.click()
-      await Promise.resolve()
-    })
-
-    expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
-      '/portal',
+    const itemTexts = Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).map(
+      (item) => item.textContent ?? '',
     )
+    expect(itemTexts.some((text) => text.includes('个人设置'))).toBe(true)
+    expect(itemTexts.some((text) => text.includes('门户首页'))).toBe(false)
+    expect(itemTexts.some((text) => text.includes('修改密码'))).toBe(false)
     expect(testState.auth.clearAuth).not.toHaveBeenCalled()
   })
 
   it('hides the portal shortcut when the home workbench menu is disabled', async () => {
     const container = await renderWithProviders('/')
-    const userButton = container.querySelector('.soha-user-trigger') as HTMLButtonElement | null
+    expect(container.querySelector('.soha-header button[aria-label^="待办收件箱"]')).toBeNull()
+    const userButton = container.querySelector(
+      '.soha-dual-rail__user-btn',
+    ) as HTMLButtonElement | null
 
     await act(async () => {
       userButton?.click()
@@ -2397,4 +2393,101 @@ describe('app layout workspace navigation', () => {
       ),
     ).toBe(false)
   })
+
+  it('unifies portal inside dual-rail sidebar with global Heya shortcut, group sub-menu, and header breadcrumb', async () => {
+    const container = await renderWithProviders('/portal?tag=AI%20%E4%B8%8E%E5%A4%A7%E6%A8%A1%E5%9E%8B', {
+      permissionKeys: [
+        ...testState.snapshot.permissionKeys,
+        'identity.portal.view',
+        'apphosting.apps.publish',
+        'observe.ai.view',
+        'observe.ai.chat',
+      ],
+      visibleMenuIds: [...testState.snapshot.visibleMenuIds, 'home-workbench'],
+      visibleMenus: [
+        ...testState.snapshot.visibleMenus,
+        {
+          id: 'home-workbench',
+          path: '/portal',
+          labelZh: '门户',
+          labelEn: 'Portal',
+          iconKey: 'home',
+          section: '',
+          sortOrder: 1,
+          enabled: true,
+        },
+      ],
+    })
+
+    const masterLabels = Array.from(
+      container.querySelectorAll('.soha-dual-rail__wb-list button'),
+    ).map((btn) => btn.getAttribute('aria-label') ?? '')
+    expect(masterLabels[0]).toBe('门户')
+    expect(masterLabels[1]).toBe('打开 Heya')
+    expect(masterLabels[2]).toBe('空间工作台')
+
+    const subnav = container.querySelector('.soha-dual-rail__subnav')
+    const subnavText = subnav?.textContent ?? ''
+    expect(subnavText).toContain('企业应用')
+    expect(subnavText).not.toContain('空间地图')
+    expect(subnavText).toContain('同事作品')
+    expect(subnavText).toContain('我的作品')
+    expect(subnavText).toContain('待办收件箱')
+    expect(subnavText).toContain('收藏')
+    expect(subnavText).toContain('账户安全')
+
+    const breadcrumbText =
+      container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent ?? ''
+    expect(breadcrumbText).toContain('门户')
+    expect(breadcrumbText).toContain('AI 与大模型')
+    expect(container.querySelector('[data-testid="announcement-bell"]')).not.toBeNull()
+
+    const shortcut = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="待办收件箱"]',
+    )
+    expect(shortcut).not.toBeNull()
+    await act(async () => shortcut?.click())
+    expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
+      '/portal/inbox',
+    )
+    expect(subnav?.querySelector('[aria-current="page"]')?.textContent).toContain('待办收件箱')
+  })
+
+  it('opens the office under the space workbench and filters its room navigation by permission', async () => {
+    const container = await renderWithProviders('/portal', {
+      permissionKeys: [...testState.snapshot.permissionKeys, 'identity.portal.view'],
+    })
+    const spaceButton = container.querySelector<HTMLButtonElement>(
+      '.soha-dual-rail__wb-list button[aria-label="空间工作台"]',
+    )
+    expect(spaceButton).not.toBeNull()
+    await act(async () => spaceButton?.click())
+    expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
+      '/space/office',
+    )
+    const subnav = container.querySelector('.soha-dual-rail__subnav')
+    expect(subnav?.querySelector('[aria-current="page"]')?.textContent).toContain('办公区')
+    expect(subnav?.textContent).not.toContain('机房')
+    expect(subnav?.textContent?.includes('公司网络')).toBe(
+      import.meta.env.VITE_SOHA_SPACE_NETWORK_PREVIEW === '1',
+    )
+    expect(subnav?.textContent).not.toContain('个人助手')
+  })
+
+  it.each(['observe.ai.chat', 'space_map.assistant_visits.view_all'])(
+    'opens assistant visits with the Portal and %s permissions',
+    async (assistantPermission) => {
+      const container = await renderWithProviders('/space/office', {
+        permissionKeys: [...testState.snapshot.permissionKeys, 'identity.portal.view', assistantPermission],
+      })
+      const subnav = container.querySelector('.soha-dual-rail__subnav')
+      const item = Array.from(subnav?.querySelectorAll('button') ?? [])
+        .find((button) => button.textContent?.includes('个人助手'))
+      expect(item).toBeDefined()
+      await act(async () => item?.click())
+      expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
+        '/space/assistants',
+      )
+    },
+  )
 })

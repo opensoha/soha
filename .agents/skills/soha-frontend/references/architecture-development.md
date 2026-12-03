@@ -7,7 +7,7 @@ types or state, CSS ownership, lazy loading, architecture checks, and Graphify b
 
 The active frontend is Root `web/`, built with Vite, React, React Router, Ant Design 6,
 TanStack Query, and Zustand. Code paths and component commands here are relative to `web/`.
-Install from Root `soha/` with its single lockfile; use `npm run <script> --workspace web`
+Run `pnpm install --frozen-lockfile` from Root `soha/`. Use `pnpm --filter soha-web run <script>`
 from Root or run that component script from `web/`.
 
 ```text
@@ -83,7 +83,7 @@ and loader behavior.
 - Derive AI `sourceRoute` from React Router location. Explicit resource target routes may remain
   in row actions and AI context payloads.
 
-Run `npm run check:routes` after any path, redirect, permission, menu, shell, metadata, or loader
+Run `pnpm run check:routes` after any path, redirect, permission, menu, shell, metadata, or loader
 change. Add route-manifest and deep-link tests near the affected feature.
 
 ## 4. Data Layer
@@ -91,7 +91,7 @@ change. Add route-manifest and deep-link tests near the affected feature.
 ### Transport
 
 `src/services/api-client.ts` owns shared request mechanics, authentication headers, envelope
-handling, and common errors (ESLint blocks direct route/page imports).
+handling, and common errors. Ordinary pages must not import it.
 
 ### API
 
@@ -101,7 +101,7 @@ to change endpoints or payloads.
 
 ### Query Keys
 
-Build hierarchical factories in `keys.ts` (ESLint blocks inline `queryKey` arrays outside key modules):
+Build hierarchical factories in `keys.ts`:
 
 ```ts
 export const exampleKeys = {
@@ -114,6 +114,8 @@ export const exampleKeys = {
 ```
 
 - Normalize whitespace, optional filters, scopes, and IDs before adding them to a key.
+- Do not create query keys inline in pages.
+- Do not use unrelated bare array keys.
 - Make prefix keys available for invalidation.
 
 ### Queries
@@ -166,9 +168,12 @@ Co-locate tests with their ownership:
 
 ## 7. CSS And Theme Ownership
 
-- Import capability CSS from its leaf page or UI component entry (ESLint blocks `.css` imports in API, key, query, mutation, type, model, and utility modules).
+- Import capability CSS from its page or capability entry.
+- Do not import CSS from API, key, query, mutation, type, model, or utility modules.
 - Keep selectors scoped to the capability root class.
-- Put shared structural surfaces in existing global/shared component styles, and business-specific states or scene layout in capability CSS; split large domain CSS when independent capabilities can load without it.
+- Put shared structural surfaces in existing global/shared component styles.
+- Put business-specific states and scene layout in capability CSS.
+- Split large domain CSS when independent capabilities can load without it.
 - Use Soha tokens and Ant Design semantic APIs; read [theme-system.md](./theme-system.md) for
   styling ownership and [product-experience.md](./product-experience.md) for product composition.
 
@@ -190,11 +195,16 @@ document evidence for an accepted exception instead of raising thresholds silent
 
 ## 9. Automated Boundaries
 
-Single-file `eslint` (`web/eslint.config.js`) and zero-tolerance `npm run check:frontend-boundaries`
-enforce ownership boundaries (`page-direct-api-client`, `bare-query-key`, `cross-feature-deep-import`,
-`aggregate-route-module`, `route-page-barrel`, `shared-capability-page-dependency`, non-UI CSS imports,
-and restricted Ant Design primitives); `scripts/check-table-boundaries.mjs` enforces the downward
-`AdminTable` ratchet without Git baseline waivers.
+`pnpm run check:frontend-boundaries` must remain at zero for:
+
+- ordinary pages importing `api-client` directly;
+- bare query keys;
+- cross-feature private deep imports;
+- aggregate route modules;
+- route loaders importing page barrels;
+- shared modules depending on capability route pages.
+
+Do not weaken the checker or rewrite its baseline to conceal new debt.
 
 ## 10. Graphify
 
@@ -221,16 +231,16 @@ From `web/`, with dependencies installed at Root and active gates defined by
 [Root Web CI](../../../../.github/workflows/web-ci.yml):
 
 ```bash
-npm run format:check
-npm run typecheck
-npm run lint
-npm test
-npm run test:coverage
-npm run check:routes
-npm run check:frontend-boundaries
-npm run check:release-workflow
-npm run build
-npm run check:bundle-budget
+pnpm run format:check
+pnpm run typecheck
+pnpm run lint
+pnpm test
+pnpm run test:coverage
+pnpm run check:routes
+pnpm run check:frontend-boundaries
+pnpm run check:release-workflow
+pnpm run build
+pnpm run check:bundle-budget
 antd lint src --format json
 git diff --check
 ```

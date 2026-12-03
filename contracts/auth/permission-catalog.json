@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:132db706644d454f3706998f29f1ca9d7de4fece9a7adaeb00acc6597386104a",
+  "contentHash": "sha256:14eabc58a670d6de07f80eb2fb634568399d0ee7258f958f3b2f7a973654b17d",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -622,6 +622,21 @@
       "legacyAliases": [
         "access.users.manage"
       ]
+    },
+    {
+      "key": "access.users.inherit-heya-assets",
+      "domain": "access",
+      "resource": "users",
+      "action": "inherit-heya-assets",
+      "displayName": "处置离职员工的 Heya 资产",
+      "riskLevel": "high",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "eligible",
+      "status": "active",
+      "assignable": true
     },
     {
       "key": "access.users.manage",
@@ -2458,6 +2473,68 @@
       "resource": "operations",
       "action": "view",
       "displayName": "查看 AI 操作记录",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "apphosting.admin.manage",
+      "domain": "apphosting",
+      "resource": "admin",
+      "action": "manage",
+      "displayName": "管理应用托管平台配置与治理",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "apphosting.admin.view",
+      "domain": "apphosting",
+      "resource": "admin",
+      "action": "view",
+      "displayName": "查看应用托管平台配置与全局台账",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "apphosting.apps.publish",
+      "domain": "apphosting",
+      "resource": "apps",
+      "action": "publish",
+      "displayName": "创建、发布、回滚与管理托管应用",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "apphosting.apps.view",
+      "domain": "apphosting",
+      "resource": "apps",
+      "action": "view",
+      "displayName": "查看所维护的托管应用与版本",
       "riskLevel": "read",
       "scopeKinds": [
         "tenant",
@@ -11515,6 +11592,36 @@
       "assignable": true
     },
     {
+      "key": "settings.backup.manage",
+      "domain": "settings",
+      "resource": "backup",
+      "action": "manage",
+      "displayName": "管理控制面备份与恢复",
+      "riskLevel": "high",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "eligible",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "settings.backup.view",
+      "domain": "settings",
+      "resource": "backup",
+      "action": "view",
+      "displayName": "查看控制面备份与恢复",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
       "key": "settings.branding.create",
       "domain": "settings",
       "resource": "branding",
@@ -11953,6 +12060,50 @@
         "tenant",
         "workspace",
         "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "space_map.assistant_visits.view_all",
+      "domain": "space_map",
+      "resource": "assistant_visits",
+      "action": "view_all",
+      "displayName": "查看组织助手互访关系",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "space_map.layouts.manage",
+      "domain": "space_map",
+      "resource": "layouts",
+      "action": "manage",
+      "displayName": "管理空间地图布局",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "space_map.machine_room.view",
+      "domain": "space_map",
+      "resource": "machine_room",
+      "action": "view",
+      "displayName": "查看空间地图机房",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
       ],
       "approvalPolicy": "never",
       "status": "active",

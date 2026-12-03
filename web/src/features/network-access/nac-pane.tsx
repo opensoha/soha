@@ -1,13 +1,17 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { ManagementIconButton } from '@/components/management-list'
 import { operationModalStyles } from '@/components/modal-styles'
 import { BooleanTag, StatusTag } from '@/components/status-tag'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
+import { hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { useSpaceMapLocateAction } from '@/features/space-map'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
+import { tableColumnPresets } from '@/utils/table-columns'
 import {
   DeleteOutlined,
   EditOutlined,
+  EnvironmentOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons'
@@ -28,6 +32,7 @@ import type {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
+  App,
   Button,
   Descriptions,
   Divider,
@@ -35,13 +40,13 @@ import {
   Input,
   InputNumber,
   Modal,
-  Popconfirm,
   Select,
   Space,
   Switch,
   Typography,
 } from 'antd'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { formatDateTime } from '@/utils/time'
 import { networkAccessMutations } from './mutations'
 import { networkAccessQueries } from './queries'
@@ -73,17 +78,40 @@ interface NASBindingValues {
 }
 interface NetworkNASBindingsPaneProps {
   canManage: boolean
-  view?: 'network-device' | 'ssid' | 'user-admission'
+  siteId?: string
+  view?: 'network-device' | 'user-admission'
 }
 export function NetworkNASBindingsPane({
   canManage,
+  siteId,
   view = 'network-device',
 }: NetworkNASBindingsPaneProps) {
+  const { modal } = App.useApp()
   const { t, localeCode } = useI18n()
   const text = (zh: string, en: string) => (localeCode === 'zh_CN' ? zh : en)
   const queryClient = useQueryClient()
-  const query = useQuery(networkAccessQueries.nasBindings(LIST_FILTER))
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedBindingId = searchParams.get('bindingId')?.trim() || undefined
+  const permissionQuery = usePermissionSnapshot()
+  const permission = readableQueryData(permissionQuery)?.data
+  const canLocate = hasPermission(permission, 'identity.portal.view')
+  const locate = useSpaceMapLocateAction()
+  const targetHandled = useRef<string>()
+  const [targetMissing, setTargetMissing] = useState(false)
+  const query = useQuery(
+    networkAccessQueries.nasBindings(siteId ? { ...LIST_FILTER, siteId } : LIST_FILTER),
+  )
   const visibleQueryData = query.isEnabled === false ? undefined : readableQueryData(query)
+  const listedTarget = requestedBindingId
+    ? visibleQueryData?.find((item) => item.id === requestedBindingId)
+    : undefined
+  const loadTarget = !listedTarget && hasPermission(permission, 'network_access.nas_bindings.view')
+  const targetQuery = useQuery(networkAccessQueries.nasBinding(requestedBindingId ?? '', loadTarget))
+  const bindingDetail = requestedBindingId && loadTarget ? readableQueryData(targetQuery) : undefined
+  const detailTarget = bindingDetail && (!siteId || bindingDetail.siteId === siteId)
+    ? bindingDetail
+    : undefined
+  const target = listedTarget ?? detailTarget
   const create = useOperationMutation(networkAccessMutations.nasBindings.create(queryClient), {
     label: ['创建 NAS绑定', 'Create NAS binding'],
     target: (v) => v.nasId,
@@ -106,40 +134,26 @@ export function NetworkNASBindingsPane({
   const selectedMedium = Form.useWatch('accessMedium', form)
   const configureEAP = Form.useWatch('configureEAP', form)
   const eapMethod = Form.useWatch(['eapServerTrust', 'eapMethod'], form)
-  const fixedMedium: NetworkAccessMedium | undefined = view === 'ssid' ? 'wifi' : undefined
-  const items = fixedMedium
-    ? visibleQueryData?.filter((item) => item.accessMedium === fixedMedium)
-    : visibleQueryData
   const addLabel =
     view === 'user-admission'
       ? t('networkAccess.add.admission', '新增入网配置')
-      : view === 'ssid'
-        ? t('networkAccess.add.ssid', '新增 SSID')
-        : t('networkAccess.add.networkDevice', '新增网络设备')
+      : t('networkAccess.add.networkDevice', '新增网络设备')
   const editLabel =
     view === 'user-admission'
       ? t('networkAccess.edit.admission', '编辑入网配置')
-      : view === 'ssid'
-        ? t('networkAccess.edit.ssid', '编辑 SSID')
-        : t('networkAccess.edit.networkDevice', '编辑网络设备')
+      : t('networkAccess.edit.networkDevice', '编辑网络设备')
   const deleteLabel =
     view === 'user-admission'
       ? t('networkAccess.delete.admission', '删除入网配置')
-      : view === 'ssid'
-        ? t('networkAccess.delete.ssid', '删除 SSID')
-        : t('networkAccess.delete.networkDevice', '删除网络设备')
+      : t('networkAccess.delete.networkDevice', '删除网络设备')
   const confirmDeleteLabel =
     view === 'user-admission'
       ? t('networkAccess.confirmDelete.admission', '确认删除入网配置？')
-      : view === 'ssid'
-        ? t('networkAccess.confirmDelete.ssid', '确认删除 SSID？')
-        : t('networkAccess.confirmDelete.networkDevice', '确认删除网络设备？')
+      : t('networkAccess.confirmDelete.networkDevice', '确认删除网络设备？')
   const searchPlaceholder =
     view === 'user-admission'
       ? t('networkAccess.search.admission', '搜索 Wi-Fi、有线、SSID、NAS、运行时或站点')
-      : view === 'ssid'
-        ? t('networkAccess.search.ssids', '搜索 SSID、无线设备、NAS、运行时或站点')
-        : t('networkAccess.search.networkDevices', '搜索设备、SSID、NAS、运行时或站点')
+      : t('networkAccess.search.networkDevices', '搜索设备、SSID、NAS、运行时或站点')
   function openEditor(record: NetworkNASBinding | null) {
     create.reset()
     update.reset()
@@ -155,12 +169,12 @@ export function NetworkNASBindingsPane({
     })
     form.setFieldsValue(
       record ?? {
-        accessMedium: fixedMedium ?? 'wired',
+        accessMedium: 'wired',
         name: '',
         nasId: '',
         runtimeId: '',
-        siteId: '',
-        deviceType: fixedMedium === 'wifi' ? 'wireless_controller' : 'switch',
+        siteId: siteId ?? '',
+        deviceType: 'switch',
         status: 'active',
         coaSupported: false,
         disconnectSupported: false,
@@ -172,6 +186,40 @@ export function NetworkNASBindingsPane({
     setEditing(undefined)
     form.resetFields()
   }
+
+  useEffect(() => {
+    if (!requestedBindingId) {
+      targetHandled.current = undefined
+      setTargetMissing(false)
+      return
+    }
+    if (!target) {
+      if (visibleQueryData && (!loadTarget || targetQuery.isError || targetQuery.isSuccess)) {
+        setTargetMissing(true)
+      }
+      return
+    }
+    setTargetMissing(false)
+    if (targetHandled.current === requestedBindingId) return
+    targetHandled.current = requestedBindingId
+    if (canManage) {
+      openEditor(target)
+      const next = new URLSearchParams(searchParams)
+      next.delete('bindingId')
+      setSearchParams(next, { replace: true })
+    }
+  }, [
+    canManage,
+    openEditor,
+    requestedBindingId,
+    searchParams,
+    setSearchParams,
+    loadTarget,
+    target,
+    targetQuery.isError,
+    targetQuery.isSuccess,
+    visibleQueryData,
+  ])
   async function submit() {
     if (!canManage || operationBlocked) return
     try {
@@ -181,7 +229,7 @@ export function NetworkNASBindingsPane({
         nasId: values.nasId.trim(),
         runtimeId: values.runtimeId.trim(),
         siteId: values.siteId.trim(),
-        accessMedium: fixedMedium ?? values.accessMedium,
+        accessMedium: values.accessMedium,
         deviceType: values.deviceType,
         ...(selectedMedium === 'wifi' && values.ssid?.trim() ? { ssid: values.ssid.trim() } : {}),
         ...(values.managementAddress?.trim()
@@ -271,31 +319,46 @@ export function NetworkNASBindingsPane({
     ...(canManage
       ? [
           {
+            ...tableColumnPresets.action,
             key: 'actions',
-            width: 96,
             render: (_: unknown, record: NetworkNASBinding) => (
-              <Space className="soha-row-action-icons">
-                <ManagementIconButton
-                  aria-label={editLabel}
-                  icon={<EditOutlined />}
-                  tooltip={t('common.edit', '编辑')}
-                  onClick={() => openEditor(record)}
-                  disabled={operationBlocked}
-                />
-                <Popconfirm
-                  title={confirmDeleteLabel}
-                  onConfirm={() => remove.mutate(record.id)}
-                  okButtonProps={{ disabled: operationBlocked }}
-                  disabled={operationBlocked}
-                >
-                  <ManagementIconButton
-                    aria-label={deleteLabel}
-                    danger
-                    icon={<DeleteOutlined />}
-                    tooltip={t('common.delete', '删除')}
-                  />
-                </Popconfirm>
-              </Space>
+              <TableRowActionMenu
+                targetLabel={record.name}
+                items={[
+                  {
+                    key: 'edit',
+                    icon: <EditOutlined />,
+                    label: editLabel,
+                    disabled: operationBlocked,
+                    onClick: () => openEditor(record),
+                  },
+                  ...(canLocate
+                    ? [
+                        {
+                          key: 'locate',
+                          icon: <EnvironmentOutlined />,
+                          label: text('在地图中定位', 'Locate on map'),
+                          onClick: () => void locate('nas_binding', record.id),
+                        },
+                        { type: 'divider' as const },
+                      ]
+                    : [{ type: 'divider' as const }]),
+                  {
+                    key: 'delete',
+                    icon: <DeleteOutlined />,
+                    label: deleteLabel,
+                    danger: true,
+                    disabled: operationBlocked,
+                    onClick: () => {
+                      modal.confirm({
+                        title: confirmDeleteLabel,
+                        okButtonProps: { danger: true },
+                        onOk: () => remove.mutateAsync(record.id).catch(() => undefined),
+                      })
+                    },
+                  },
+                ]}
+              />
             ),
           },
         ]
@@ -312,9 +375,28 @@ export function NetworkNASBindingsPane({
         </>
       )}
 
+      {targetMissing ? (
+        <ContextFeedback
+          type="warning"
+          showIcon
+          title={t('networkAccess.locateMissing', '未找到该网络设备')}
+          description={t(
+            'networkAccess.locateMissing.description',
+            '链接中的 NAS 绑定不存在，或当前账号无权查看该项。',
+          )}
+          closable
+          onClose={() => {
+            setTargetMissing(false)
+            const next = new URLSearchParams(searchParams)
+            next.delete('bindingId')
+            setSearchParams(next, { replace: true })
+          }}
+        />
+      ) : null}
       <TablePane
         columns={columns}
-        items={items}
+        items={detailTarget ? [detailTarget, ...(visibleQueryData ?? [])] : visibleQueryData}
+        selectedRowKey={canManage ? undefined : requestedBindingId}
         loading={query.isLoading}
         refreshing={query.isFetching}
         error={query.isEnabled === false ? null : query.error}
@@ -387,7 +469,10 @@ export function NetworkNASBindingsPane({
                 },
               ]}
             >
-              <Input maxLength={name === 'name' ? 200 : 128} />
+              <Input
+                disabled={name === 'siteId' && Boolean(siteId)}
+                maxLength={name === 'name' ? 200 : 128}
+              />
             </Form.Item>
           ))}
           <Form.Item
@@ -396,7 +481,7 @@ export function NetworkNASBindingsPane({
             rules={[{ required: true }]}
           >
             <Select
-              disabled={operationBlocked || Boolean(fixedMedium)}
+              disabled={operationBlocked}
               options={[
                 { value: 'wifi', label: 'Wi-Fi' },
                 { value: 'wired', label: t('networkAccess.wired', '有线') },
@@ -594,6 +679,7 @@ interface SiteProfileValues {
   vlanId?: number
 }
 export function NetworkSiteProfileBindingsPane({ canManage }: { canManage: boolean }) {
+  const { modal } = App.useApp()
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const query = useQuery(networkAccessQueries.siteProfileBindings(LIST_FILTER))
@@ -663,31 +749,36 @@ export function NetworkSiteProfileBindingsPane({ canManage }: { canManage: boole
     ...(canManage
       ? [
           {
+            ...tableColumnPresets.action,
             key: 'actions',
-            width: 96,
             render: (_: unknown, record: NetworkSiteProfileBinding) => (
-              <Space className="soha-row-action-icons">
-                <ManagementIconButton
-                  aria-label={t('networkAccess.edit.siteProfile', '编辑接入等级')}
-                  icon={<EditOutlined />}
-                  tooltip={t('common.edit', '编辑')}
-                  onClick={() => openEditor(record)}
-                  disabled={operationBlocked}
-                />
-                <Popconfirm
-                  title={t('networkAccess.confirmDelete.siteProfile', '确认删除接入等级？')}
-                  onConfirm={() => remove.mutate(record.id)}
-                  okButtonProps={{ disabled: operationBlocked }}
-                  disabled={operationBlocked}
-                >
-                  <ManagementIconButton
-                    aria-label={t('networkAccess.delete.siteProfile', '删除接入等级')}
-                    danger
-                    icon={<DeleteOutlined />}
-                    tooltip={t('common.delete', '删除')}
-                  />
-                </Popconfirm>
-              </Space>
+              <TableRowActionMenu
+                targetLabel={`${record.siteId} / ${record.accessProfile}`}
+                items={[
+                  {
+                    key: 'edit',
+                    icon: <EditOutlined />,
+                    label: t('networkAccess.edit.siteProfile', '编辑接入等级'),
+                    disabled: operationBlocked,
+                    onClick: () => openEditor(record),
+                  },
+                  { type: 'divider' as const },
+                  {
+                    key: 'delete',
+                    icon: <DeleteOutlined />,
+                    label: t('networkAccess.delete.siteProfile', '删除接入等级'),
+                    danger: true,
+                    disabled: operationBlocked,
+                    onClick: () => {
+                      modal.confirm({
+                        title: t('networkAccess.confirmDelete.siteProfile', '确认删除接入等级？'),
+                        okButtonProps: { danger: true },
+                        onOk: () => remove.mutateAsync(record.id).catch(() => undefined),
+                      })
+                    },
+                  },
+                ]}
+              />
             ),
           },
         ]
@@ -938,15 +1029,20 @@ export function NetworkSessionsPane({ canManage }: { canManage: boolean }) {
     ...(canManage
       ? [
           {
+            ...tableColumnPresets.action,
             key: 'actions',
-            width: 64,
             render: (_: unknown, record: NetworkSession) => (
-              <ManagementIconButton
-                aria-label={t('networkAccess.sessionAction', '调整会话访问')}
-                disabled={record.status !== 'active'}
-                icon={<SafetyCertificateOutlined />}
-                tooltip={t('networkAccess.sessionAction', '调整会话访问')}
-                onClick={() => openAction(record)}
+              <TableRowActionMenu
+                targetLabel={record.id}
+                items={[
+                  {
+                    key: 'session-action',
+                    icon: <SafetyCertificateOutlined />,
+                    label: t('networkAccess.sessionAction', '调整会话访问'),
+                    disabled: record.status !== 'active',
+                    onClick: () => openAction(record),
+                  },
+                ]}
               />
             ),
           },

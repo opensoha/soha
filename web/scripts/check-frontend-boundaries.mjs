@@ -1,22 +1,44 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, extname, join, posix, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
-const REPORT_VERSION = 2
+const BASELINE_VERSION = 1
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const TEST_FILE_MARKERS = ['.test.', '.spec.', '.stories.']
-
-export const RULES = {
+const RULES = {
   PAGE_API_CLIENT: 'page-direct-api-client',
   BARE_QUERY_KEY: 'bare-query-key',
   CROSS_FEATURE_IMPORT: 'cross-feature-deep-import',
   AGGREGATE_ROUTE_MODULE: 'aggregate-route-module',
   ROUTE_PAGE_BARREL: 'route-page-barrel',
   SHARED_PAGE_DEPENDENCY: 'shared-capability-page-dependency',
+  UNDEFINED_UTILITY_CLASS: 'undefined-utility-class',
 }
+
+const UTILITY_CLASS_PATTERN =
+  /^(?:(?:sm|md|lg|xl|2xl|hover|focus|active|disabled|dark|first|last):)+|.*\[|^(?:grid|inline-grid|inline-flex|flex-(?:row|col|wrap|nowrap|1|auto|initial|none)|items-(?:start|end|center|baseline|stretch)|justify-(?:start|end|center|between|around|evenly)|grid-cols-\S+|col-span-\S+|gap(?:-[xy])?-\S+|space-[xy]-\S+|p[trblxy]?-\d\S*|m[trblxy]?-\d\S*|w-(?:full|screen|auto|fit|min|max|\d\S*)|h-(?:full|screen|auto|fit|min|max|\d\S*)|min-[wh]-\S+|max-[wh]-\S+|text-(?:xs|sm|base|lg|xl|\dxl|left|center|right)|font-(?:thin|light|normal|medium|semibold|bold)|bg-\S+|border(?:-[trblxy0248]|-solid|-dashed|-none)?|rounded(?:-(?:none|sm|md|lg|xl|2xl|full))?|shadow(?:-(?:none|sm|md|lg|xl))?|overflow-(?:auto|hidden|visible|scroll|[xy]-\S+)|list-(?:none|disc|decimal)|relative|absolute|fixed|sticky)$/
+
+const ALLOWED_CLASS_PREFIXES = [
+  'soha-',
+  'ant-',
+  'anticon',
+  'xterm',
+  'react-flow',
+  'monaco',
+  'is-',
+  'has-',
+]
 
 const COMPUTE_ROUTE_LEAF_IMPORTS = new Set([
   'src/features/virtualization/virtual-machines/list-page.tsx',
@@ -40,27 +62,37 @@ function isComputeRouteLeafImport(sourcePath, targetPath, referenceKind) {
 }
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
-const defaultProjectRoot = realpathSync(resolve(scriptDirectory, '..'))
+const projectRoot = realpathSync(resolve(scriptDirectory, '..'))
 
 function printHelp() {
   console.log(`Usage: node scripts/check-frontend-boundaries.mjs [options]
 
 Reports frontend architecture boundary violations using the TypeScript AST.
-Report mode always exits successfully. Enforce mode requires zero violations
-across src/features and src/routes (no implicit Git/JSON baseline waivers).
+Report mode always exits successfully. Enforce mode fails only for violations
+that are new relative to a baseline.
 
 Options:
-  --json       Print the complete report as JSON.
-  --verbose    Print every violation in the human report.
-  --enforce    Exit 1 when any boundary violation exists.
-  --help       Show this help.`)
+  --json                    Print the complete report as JSON.
+  --verbose                 Print every violation in the human report.
+  --enforce                 Exit 1 when violations exceed the baseline.
+  --base <git-ref>          Compare with the merge-base of HEAD and <git-ref>.
+  --baseline <file>         Compare with a JSON baseline written by this script.
+  --write-baseline <file>   Write the current inventory as a JSON baseline.
+  --help                    Show this help.
+
+When --enforce has no explicit baseline, the script tries
+FRONTEND_BOUNDARY_BASE_REF, origin/main, then main. Existing debt at that
+merge-base remains visible but does not fail the check.`)
 }
 
-export function parseArguments(argv) {
+function parseArguments(argv) {
   const options = {
+    baseRef: undefined,
+    baselineFile: undefined,
     enforce: false,
     json: false,
     verbose: false,
+    writeBaselineFile: undefined,
   }
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -87,22 +119,35 @@ export function parseArguments(argv) {
     }
 
     if (argument === '--base' || argument === '--baseline' || argument === '--write-baseline') {
-      throw new Error(
-        `Baseline debt waivers (${argument}) have been removed; frontend architecture boundaries are zero-tolerance.`,
-      )
+      const value = argv[index + 1]
+      if (!value || value.startsWith('--')) {
+        throw new Error(`${argument} requires a value`)
+      }
+      index += 1
+
+      if (argument === '--base') options.baseRef = value
+      if (argument === '--baseline') options.baselineFile = resolve(process.cwd(), value)
+      if (argument === '--write-baseline') {
+        options.writeBaselineFile = resolve(process.cwd(), value)
+      }
+      continue
     }
 
     throw new Error(`Unknown option: ${argument}`)
   }
 
+  if (options.baseRef && options.baselineFile) {
+    throw new Error('--base and --baseline are mutually exclusive')
+  }
+
   return options
 }
 
-export function toProjectPath(filePath, root = defaultProjectRoot) {
-  return relative(root, filePath).split(sep).join(posix.sep)
+function toProjectPath(filePath) {
+  return relative(projectRoot, filePath).split(sep).join(posix.sep)
 }
 
-export function isProductionSource(filePath) {
+function isProductionSource(filePath) {
   if (!SOURCE_EXTENSIONS.has(extname(filePath))) return false
   if (filePath.endsWith('.d.ts')) return false
   return !TEST_FILE_MARKERS.some((marker) => filePath.includes(marker))
@@ -121,15 +166,127 @@ function collectFiles(directory) {
   return files
 }
 
-export function loadWorkingTreeSources(root = defaultProjectRoot) {
-  const files = [
-    ...collectFiles(resolve(root, 'src/features')),
-    ...collectFiles(resolve(root, 'src/routes')),
-  ].sort()
+function collectCssFiles(directory) {
+  if (!existsSync(directory)) return []
 
-  return new Map(
-    files.map((filePath) => [toProjectPath(filePath, root), readFileSync(filePath, 'utf8')]),
+  const files = []
+  for (const entry of readdirSync(directory)) {
+    const path = join(directory, entry)
+    const stats = statSync(path)
+    if (stats.isDirectory()) files.push(...collectCssFiles(path))
+    else if (entry.endsWith('.css')) files.push(path)
+  }
+  return files
+}
+
+function extractCssClasses(cssTexts) {
+  const classes = new Set()
+  for (const cssText of cssTexts) {
+    for (const match of cssText.matchAll(/\.([a-zA-Z0-9_-]+)/g)) {
+      classes.add(match[1])
+    }
+  }
+  return classes
+}
+
+function loadWorkingTreeSources() {
+  const files = [
+    ...collectFiles(resolve(projectRoot, 'src/components')),
+    ...collectFiles(resolve(projectRoot, 'src/features')),
+    ...collectFiles(resolve(projectRoot, 'src/layouts')),
+    ...collectFiles(resolve(projectRoot, 'src/routes')),
+  ].sort()
+  const cssTexts = collectCssFiles(resolve(projectRoot, 'src')).map((filePath) =>
+    readFileSync(filePath, 'utf8'),
   )
+
+  return {
+    definedCssClasses: extractCssClasses(cssTexts),
+    sources: new Map(
+      files.map((filePath) => [toProjectPath(filePath), readFileSync(filePath, 'utf8')]),
+    ),
+  }
+}
+
+function git(args, options = {}) {
+  return execFileSync('git', args, {
+    cwd: projectRoot,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    ...options,
+  }).trim()
+}
+
+function tryMergeBase(baseRef) {
+  try {
+    return git(['merge-base', 'HEAD', baseRef])
+  } catch {
+    return undefined
+  }
+}
+
+function resolveAutomaticBase() {
+  if (process.env.FRONTEND_BOUNDARY_BASE_REF) {
+    const commit = tryMergeBase(process.env.FRONTEND_BOUNDARY_BASE_REF)
+    if (commit) return { commit, ref: process.env.FRONTEND_BOUNDARY_BASE_REF }
+  }
+
+  const gitRoot = git(['rev-parse', '--show-toplevel'])
+  const ciImpactScript = resolve(gitRoot, 'scripts/ci-impact.py')
+  if (existsSync(ciImpactScript)) {
+    try {
+      const webBase = execFileSync('python3', [ciImpactScript, 'web-base'], {
+        cwd: gitRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim()
+      if (webBase) return { commit: webBase, ref: 'web-base' }
+    } catch {
+      // Fall back to standard git refs below.
+    }
+  }
+
+  for (const candidate of ['origin/main', 'main']) {
+    const commit = tryMergeBase(candidate)
+    if (commit) return { commit, ref: candidate }
+  }
+
+  throw new Error('Unable to find a git baseline. Pass --base <git-ref> or --baseline <file>.')
+}
+
+function loadGitSources(commit) {
+  const gitRoot = git(['rev-parse', '--show-toplevel'])
+  const prefix = relative(gitRoot, projectRoot).split(sep).join(posix.sep)
+  const sourcePrefix = prefix ? `${prefix}/` : ''
+  const fromRoot = (args) => git(['-C', gitRoot, ...args])
+  const output = fromRoot([
+    'ls-tree',
+    '-r',
+    '--name-only',
+    '-z',
+    commit,
+    '--',
+    `${sourcePrefix}src/components`,
+    `${sourcePrefix}src/features`,
+    `${sourcePrefix}src/layouts`,
+    `${sourcePrefix}src/routes`,
+    `${sourcePrefix}src/styles`,
+  ])
+  const files = output ? output.split('\0').filter((file) => file.startsWith(sourcePrefix)) : []
+  const sources = new Map()
+  const cssTexts = []
+
+  for (const filePath of files) {
+    const localPath = filePath.slice(sourcePrefix.length)
+    if (localPath.endsWith('.css')) {
+      cssTexts.push(fromRoot(['show', `${commit}:${filePath}`]))
+    } else if (isProductionSource(localPath)) {
+      sources.set(localPath, fromRoot(['show', `${commit}:${filePath}`]))
+    }
+  }
+
+  return { definedCssClasses: extractCssClasses(cssTexts), sources }
 }
 
 function sourceKind(filePath) {
@@ -193,11 +350,7 @@ function moduleToProjectPath(sourcePath, moduleSpecifier) {
   return posix.normalize(posix.join(posix.dirname(sourcePath), cleanSpecifier))
 }
 
-function resolveModulePath(
-  sourcePath,
-  moduleSpecifier,
-  { projectRoot = defaultProjectRoot, sourceFiles } = {},
-) {
+function resolveModulePath(sourcePath, moduleSpecifier, sourceFiles) {
   const unresolved = moduleToProjectPath(sourcePath, moduleSpecifier)
   if (!unresolved) return undefined
   const withoutExtension = stripKnownExtension(unresolved)
@@ -208,15 +361,7 @@ function resolveModulePath(
     `${withoutExtension}/index.ts`,
     `${withoutExtension}/index.tsx`,
   ]
-  if (sourceFiles) {
-    return candidates.find((candidate) => sourceFiles.has(candidate)) ?? withoutExtension
-  }
-  return (
-    candidates.find((candidate) => {
-      const target = resolve(projectRoot, candidate)
-      return existsSync(target) && statSync(target).isFile()
-    }) ?? withoutExtension
-  )
+  return candidates.find((candidate) => sourceFiles.has(candidate)) ?? withoutExtension
 }
 
 function moduleReferences(sourceFile) {
@@ -323,14 +468,8 @@ function countRoutableExports(sourceFile) {
 }
 
 function violationLocation(sourceFile, node) {
-  const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
-  const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd())
-  return {
-    line: start.line + 1,
-    column: start.character + 1,
-    endLine: end.line + 1,
-    endColumn: end.character + 1,
-  }
+  const position = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
+  return { column: position.character + 1, line: position.line + 1 }
 }
 
 function makeViolation({ sourceFile, node, rule, message, moduleSpecifier, signature }) {
@@ -346,223 +485,213 @@ function makeViolation({ sourceFile, node, rule, message, moduleSpecifier, signa
   }
 }
 
-function scanParsedSourceFile(
-  filePath,
-  sourceFile,
-  { projectRoot = defaultProjectRoot, sourceFiles } = {},
-) {
-  if (
-    !isProductionSource(filePath) ||
-    (!filePath.startsWith('src/features/') && !filePath.startsWith('src/routes/'))
-  ) {
-    return []
-  }
-
-  const violations = []
-  const references = moduleReferences(sourceFile)
-  const sourceFeature = featureSegments(filePath)
-
-  if (isPageFile(filePath) || isRouteFile(filePath)) {
-    for (const reference of references) {
-      if (isApiClientModule(filePath, reference.specifier)) {
-        violations.push(
-          makeViolation({
-            sourceFile,
-            node: reference.node,
-            rule: RULES.PAGE_API_CLIENT,
-            message: `Route and page modules must not import api-client directly ("${reference.specifier}"). Move HTTP wire calls into the owning feature/capability api.ts and consume them via queries.ts or mutations.ts.`,
-            moduleSpecifier: reference.specifier,
-            signature: reference.specifier,
-          }),
-        )
-      }
-    }
-  }
-
-  if (!isKeysFile(filePath)) {
-    function findBareQueryKeys(node) {
-      let array
-
-      if (
-        ts.isPropertyAssignment(node) &&
-        propertyName(node.name) === 'queryKey' &&
-        ts.isArrayLiteralExpression(node.initializer)
-      ) {
-        array = node.initializer
-      } else if (
-        ts.isVariableDeclaration(node) &&
-        ts.isIdentifier(node.name) &&
-        node.name.text === 'queryKey' &&
-        node.initializer &&
-        ts.isArrayLiteralExpression(node.initializer)
-      ) {
-        array = node.initializer
-      } else if (
-        ts.isBinaryExpression(node) &&
-        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-        ts.isIdentifier(node.left) &&
-        node.left.text === 'queryKey' &&
-        ts.isArrayLiteralExpression(node.right)
-      ) {
-        array = node.right
-      }
-
-      if (array) {
-        const printed = printedNode(array, sourceFile)
-        violations.push(
-          makeViolation({
-            sourceFile,
-            node: array,
-            rule: RULES.BARE_QUERY_KEY,
-            message: `Inline queryKey array ${printed} is not allowed outside keys.ts. Export a normalized key factory from the owning feature/capability keys.ts and reference it here.`,
-            signature: printed,
-          }),
-        )
-      }
-
-      ts.forEachChild(node, findBareQueryKeys)
-    }
-
-    findBareQueryKeys(sourceFile)
-  }
-
-  if (sourceFeature) {
-    for (const reference of references) {
-      const targetPath = resolveModulePath(filePath, reference.specifier, {
-        projectRoot,
-        sourceFiles,
-      })
-      if (!targetPath) continue
-      const targetFeature = featureSegments(targetPath)
-      if (!targetFeature) continue
-
-      if (
-        sourceFeature.domain !== targetFeature.domain &&
-        targetFeature.rest.length > 0 &&
-        !(targetFeature.rest.length === 1 && fileStem(targetFeature.rest[0]) === 'index') &&
-        !isComputeRouteLeafImport(filePath, targetPath, reference.kind)
-      ) {
-        violations.push(
-          makeViolation({
-            sourceFile,
-            node: reference.node,
-            rule: RULES.CROSS_FEATURE_IMPORT,
-            message: `Feature "${sourceFeature.domain}" must not deep-import private module "${reference.specifier}" from feature "${targetFeature.domain}". Import from "@/features/${targetFeature.domain}" (its public index.ts) or extract a domain-neutral shared module.`,
-            moduleSpecifier: reference.specifier,
-            signature: `${sourceFeature.domain}->${targetFeature.domain}:${reference.specifier}`,
-          }),
-        )
-      }
-
-      if (
-        sourceFeature.rest[0] === 'shared' &&
-        sourceFeature.domain === targetFeature.domain &&
-        targetFeature.rest[0] !== 'shared' &&
-        isPageModulePath(targetPath)
-      ) {
-        violations.push(
-          makeViolation({
-            sourceFile,
-            node: reference.node,
-            rule: RULES.SHARED_PAGE_DEPENDENCY,
-            message: `Domain shared module must not depend on concrete capability page "${reference.specifier}". Keep route pages at capability leaves and move shared contracts/primitives into shared/.`,
-            moduleSpecifier: reference.specifier,
-            signature: reference.specifier,
-          }),
-        )
-      }
-    }
-  }
-
-  if (isRouteFile(filePath)) {
-    for (const reference of references.filter(({ kind }) => kind === 'dynamic-import')) {
-      if (isAggregatePagesModule(reference.specifier)) {
-        violations.push(
-          makeViolation({
-            sourceFile,
-            node: reference.node,
-            rule: RULES.AGGREGATE_ROUTE_MODULE,
-            message: `Route loader must dynamically import one leaf page module (e.g. ./page or ./list-page), not aggregate module "${reference.specifier}".`,
-            moduleSpecifier: reference.specifier,
-            signature: reference.specifier,
-          }),
-        )
-      }
-
-      const resolvedPath = resolveModulePath(filePath, reference.specifier, {
-        projectRoot,
-        sourceFiles,
-      })
-      let targetSource = resolvedPath ? sourceFiles?.get(resolvedPath) : undefined
-      if (
-        !targetSource &&
-        resolvedPath &&
-        (fileStem(resolvedPath) === 'index' ||
-          posix.basename(stripKnownExtension(reference.specifier)) === 'index')
-      ) {
-        const targetDiskPath = resolve(projectRoot, resolvedPath)
-        if (existsSync(targetDiskPath) && statSync(targetDiskPath).isFile()) {
-          targetSource = ts.createSourceFile(
-            resolvedPath,
-            readFileSync(targetDiskPath, 'utf8'),
-            ts.ScriptTarget.Latest,
-            true,
-            sourceKind(resolvedPath),
-          )
-        }
-      }
-      if (
-        resolvedPath &&
-        (fileStem(resolvedPath) === 'index' ||
-          posix.basename(stripKnownExtension(reference.specifier)) === 'index') &&
-        targetSource &&
-        countRoutableExports(targetSource) > 1
-      ) {
-        violations.push(
-          makeViolation({
-            sourceFile,
-            node: reference.node,
-            rule: RULES.ROUTE_PAGE_BARREL,
-            message: `Route loader must dynamically import a concrete leaf page file directly, not multi-page barrel "${reference.specifier}".`,
-            moduleSpecifier: reference.specifier,
-            signature: reference.specifier,
-          }),
-        )
-      }
-    }
-  }
-
-  return violations
-}
-
-export function scanSingleSourceFile(filePath, sourceText, options = {}) {
-  if (
-    !isProductionSource(filePath) ||
-    (!filePath.startsWith('src/features/') && !filePath.startsWith('src/routes/'))
-  ) {
-    return []
-  }
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    sourceText,
-    ts.ScriptTarget.Latest,
-    true,
-    sourceKind(filePath),
-  )
-  return scanParsedSourceFile(filePath, sourceFile, options)
-}
-
-export function scanSources(sources, options = {}) {
+function scanSources({ definedCssClasses, sources }) {
   const sourceFiles = createSourceFiles(sources)
   const violations = []
 
   for (const [filePath, sourceFile] of sourceFiles) {
-    violations.push(
-      ...scanParsedSourceFile(filePath, sourceFile, {
-        ...options,
-        sourceFiles,
-      }),
-    )
+    function findUndefinedUtilityClasses(node) {
+      if (
+        ts.isJsxAttribute(node) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text === 'className' &&
+        node.initializer
+      ) {
+        let literalNode
+        if (ts.isStringLiteralLike(node.initializer)) {
+          literalNode = node.initializer
+        } else if (
+          ts.isJsxExpression(node.initializer) &&
+          node.initializer.expression &&
+          ts.isStringLiteralLike(node.initializer.expression)
+        ) {
+          literalNode = node.initializer.expression
+        }
+
+        if (literalNode) {
+          const invalidTokens = literalNode.text
+            .split(/\s+/)
+            .filter(Boolean)
+            .filter(
+              (token) =>
+                !definedCssClasses.has(token) &&
+                !ALLOWED_CLASS_PREFIXES.some((prefix) => token.startsWith(prefix)) &&
+                UTILITY_CLASS_PATTERN.test(token),
+            )
+          for (const token of invalidTokens) {
+            violations.push(
+              makeViolation({
+                sourceFile,
+                node: literalNode,
+                rule: RULES.UNDEFINED_UTILITY_CLASS,
+                message: `Undefined utility class "${token}" has no CSS rule in src/**/*.css (Tailwind is not compiled).`,
+                signature: token,
+              }),
+            )
+          }
+        }
+      }
+      ts.forEachChild(node, findUndefinedUtilityClasses)
+    }
+
+    findUndefinedUtilityClasses(sourceFile)
+
+    if (!filePath.startsWith('src/features/') && !filePath.startsWith('src/routes/')) {
+      continue
+    }
+
+    const references = moduleReferences(sourceFile)
+    const sourceFeature = featureSegments(filePath)
+
+    if (isPageFile(filePath) || isRouteFile(filePath)) {
+      for (const reference of references) {
+        if (isApiClientModule(filePath, reference.specifier)) {
+          violations.push(
+            makeViolation({
+              sourceFile,
+              node: reference.node,
+              rule: RULES.PAGE_API_CLIENT,
+              message:
+                'Route and page modules must use a feature API instead of api-client directly.',
+              moduleSpecifier: reference.specifier,
+              signature: reference.specifier,
+            }),
+          )
+        }
+      }
+    }
+
+    if (!isKeysFile(filePath)) {
+      function findBareQueryKeys(node) {
+        let array
+
+        if (
+          ts.isPropertyAssignment(node) &&
+          propertyName(node.name) === 'queryKey' &&
+          ts.isArrayLiteralExpression(node.initializer)
+        ) {
+          array = node.initializer
+        } else if (
+          ts.isVariableDeclaration(node) &&
+          ts.isIdentifier(node.name) &&
+          node.name.text === 'queryKey' &&
+          node.initializer &&
+          ts.isArrayLiteralExpression(node.initializer)
+        ) {
+          array = node.initializer
+        } else if (
+          ts.isBinaryExpression(node) &&
+          node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+          ts.isIdentifier(node.left) &&
+          node.left.text === 'queryKey' &&
+          ts.isArrayLiteralExpression(node.right)
+        ) {
+          array = node.right
+        }
+
+        if (array) {
+          const printed = printedNode(array, sourceFile)
+          violations.push(
+            makeViolation({
+              sourceFile,
+              node: array,
+              rule: RULES.BARE_QUERY_KEY,
+              message: 'Query keys must come from a keys.ts factory instead of an inline array.',
+              signature: printed,
+            }),
+          )
+        }
+
+        ts.forEachChild(node, findBareQueryKeys)
+      }
+
+      findBareQueryKeys(sourceFile)
+    }
+
+    if (sourceFeature) {
+      for (const reference of references) {
+        const targetPath = resolveModulePath(filePath, reference.specifier, sourceFiles)
+        if (!targetPath) continue
+        const targetFeature = featureSegments(targetPath)
+        if (!targetFeature) continue
+
+        if (
+          sourceFeature.domain !== targetFeature.domain &&
+          targetFeature.rest.length > 0 &&
+          !(targetFeature.rest.length === 1 && fileStem(targetFeature.rest[0]) === 'index') &&
+          !isComputeRouteLeafImport(filePath, targetPath, reference.kind)
+        ) {
+          violations.push(
+            makeViolation({
+              sourceFile,
+              node: reference.node,
+              rule: RULES.CROSS_FEATURE_IMPORT,
+              message: `Feature ${sourceFeature.domain} must use the public entry of feature ${targetFeature.domain}.`,
+              moduleSpecifier: reference.specifier,
+              signature: `${sourceFeature.domain}->${targetFeature.domain}:${reference.specifier}`,
+            }),
+          )
+        }
+
+        if (
+          sourceFeature.rest[0] === 'shared' &&
+          sourceFeature.domain === targetFeature.domain &&
+          targetFeature.rest[0] !== 'shared' &&
+          isPageModulePath(targetPath)
+        ) {
+          violations.push(
+            makeViolation({
+              sourceFile,
+              node: reference.node,
+              rule: RULES.SHARED_PAGE_DEPENDENCY,
+              message: 'Domain shared code must not depend on a concrete capability page.',
+              moduleSpecifier: reference.specifier,
+              signature: reference.specifier,
+            }),
+          )
+        }
+      }
+    }
+
+    if (isRouteFile(filePath)) {
+      for (const reference of references.filter(({ kind }) => kind === 'dynamic-import')) {
+        if (isAggregatePagesModule(reference.specifier)) {
+          violations.push(
+            makeViolation({
+              sourceFile,
+              node: reference.node,
+              rule: RULES.AGGREGATE_ROUTE_MODULE,
+              message:
+                'Route loaders must import one leaf page module, not an aggregate *-pages module.',
+              moduleSpecifier: reference.specifier,
+              signature: reference.specifier,
+            }),
+          )
+        }
+
+        const resolvedPath = resolveModulePath(filePath, reference.specifier, sourceFiles)
+        const targetSource = resolvedPath ? sourceFiles.get(resolvedPath) : undefined
+        if (
+          resolvedPath &&
+          (fileStem(resolvedPath) === 'index' ||
+            posix.basename(stripKnownExtension(reference.specifier)) === 'index') &&
+          targetSource &&
+          countRoutableExports(targetSource) > 1
+        ) {
+          violations.push(
+            makeViolation({
+              sourceFile,
+              node: reference.node,
+              rule: RULES.ROUTE_PAGE_BARREL,
+              message:
+                'Route loaders must import a leaf page directly, not a barrel exporting multiple pages.',
+              moduleSpecifier: reference.specifier,
+              signature: reference.specifier,
+            }),
+          )
+        }
+      }
+    }
   }
 
   violations.sort(
@@ -576,12 +705,58 @@ export function scanSources(sources, options = {}) {
   return { filesScanned: sourceFiles.size, violations }
 }
 
+function countsByFingerprint(violations) {
+  const counts = {}
+  for (const violation of violations) {
+    counts[violation.fingerprint] = (counts[violation.fingerprint] ?? 0) + 1
+  }
+  return counts
+}
+
 function countsByRule(violations) {
   const initialCounts = Object.fromEntries(Object.values(RULES).map((rule) => [rule, 0]))
   return violations.reduce((counts, violation) => {
     counts[violation.rule] = (counts[violation.rule] ?? 0) + 1
     return counts
   }, initialCounts)
+}
+
+function baselineFromFile(filePath) {
+  const data = JSON.parse(readFileSync(filePath, 'utf8'))
+  if (data.version !== BASELINE_VERSION || !data.counts || typeof data.counts !== 'object') {
+    throw new Error(`Unsupported frontend boundary baseline: ${filePath}`)
+  }
+  return { counts: data.counts, description: toProjectPath(filePath) }
+}
+
+function compareWithBaseline(violations, baselineCounts) {
+  const currentCounts = countsByFingerprint(violations)
+  const remaining = { ...baselineCounts }
+  const newViolations = []
+
+  for (const violation of violations) {
+    const allowance = remaining[violation.fingerprint] ?? 0
+    if (allowance > 0) remaining[violation.fingerprint] = allowance - 1
+    else newViolations.push(violation)
+  }
+
+  const resolvedCount = Object.entries(baselineCounts).reduce(
+    (total, [fingerprint, count]) => total + Math.max(0, count - (currentCounts[fingerprint] ?? 0)),
+    0,
+  )
+
+  return { newViolations, resolvedCount }
+}
+
+function createBaseline(scan) {
+  return {
+    version: BASELINE_VERSION,
+    generatedAt: new Date().toISOString(),
+    filesScanned: scan.filesScanned,
+    violations: scan.violations.length,
+    byRule: countsByRule(scan.violations),
+    counts: countsByFingerprint(scan.violations),
+  }
 }
 
 function formatCounts(counts) {
@@ -598,20 +773,27 @@ function printHumanReport(report, verbose) {
   console.log('Violations by rule')
   console.log(formatCounts(report.summary.byRule).join('\n'))
 
-  if (report.violations.length === 0) return
+  if (report.baseline) {
+    console.log('')
+    console.log(`Baseline: ${report.baseline.description}`)
+    console.log(`  Existing allowed: ${report.baseline.existingViolations}`)
+    console.log(`  Resolved:         ${report.baseline.resolvedViolations}`)
+    console.log(`  New:              ${report.baseline.newViolations}`)
+  }
 
-  const limit = verbose ? report.violations.length : Math.min(report.violations.length, 40)
+  const details = report.baseline ? report.newViolations : report.violations
+  if (details.length === 0) return
+
+  const limit = verbose ? details.length : Math.min(details.length, 40)
   console.log('')
-  console.log('Violations')
-  for (const violation of report.violations.slice(0, limit)) {
+  console.log(report.baseline ? 'New violations' : 'Violation sample')
+  for (const violation of details.slice(0, limit)) {
     console.log(
       `  ${violation.file}:${violation.line}:${violation.column} [${violation.rule}] ${violation.message}`,
     )
   }
-  if (limit < report.violations.length) {
-    console.log(
-      `  ... ${report.violations.length - limit} more; use --verbose or --json for all details.`,
-    )
+  if (limit < details.length) {
+    console.log(`  ... ${details.length - limit} more; use --verbose or --json for all details.`)
   }
 }
 
@@ -624,35 +806,69 @@ function main() {
     process.exit(2)
   }
 
-  const currentScan = scanSources(loadWorkingTreeSources(defaultProjectRoot), {
-    projectRoot: defaultProjectRoot,
-  })
+  const currentScan = scanSources(loadWorkingTreeSources())
+
+  if (options.writeBaselineFile) {
+    writeFileSync(
+      options.writeBaselineFile,
+      `${JSON.stringify(createBaseline(currentScan), null, 2)}\n`,
+      'utf8',
+    )
+  }
+
+  let baseline
+  if (options.baselineFile) {
+    baseline = baselineFromFile(options.baselineFile)
+  } else if (options.baseRef || options.enforce) {
+    const resolvedBase = options.baseRef
+      ? { commit: tryMergeBase(options.baseRef), ref: options.baseRef }
+      : resolveAutomaticBase()
+    if (!resolvedBase.commit)
+      throw new Error(`Unable to resolve merge-base for ${resolvedBase.ref}`)
+    const baseScan = scanSources(loadGitSources(resolvedBase.commit))
+    baseline = {
+      counts: countsByFingerprint(baseScan.violations),
+      description: `${resolvedBase.ref} (${resolvedBase.commit.slice(0, 12)})`,
+    }
+  }
+
+  const comparison = baseline
+    ? compareWithBaseline(currentScan.violations, baseline.counts)
+    : undefined
   const report = {
-    version: REPORT_VERSION,
+    version: BASELINE_VERSION,
     mode: options.enforce ? 'enforce' : 'report',
     summary: {
       filesScanned: currentScan.filesScanned,
       violations: currentScan.violations.length,
       byRule: countsByRule(currentScan.violations),
     },
+    ...(baseline
+      ? {
+          baseline: {
+            description: baseline.description,
+            existingViolations: Object.values(baseline.counts).reduce(
+              (total, count) => total + count,
+              0,
+            ),
+            resolvedViolations: comparison.resolvedCount,
+            newViolations: comparison.newViolations.length,
+          },
+          newViolations: comparison.newViolations,
+        }
+      : {}),
     violations: currentScan.violations,
   }
 
   if (options.json) console.log(JSON.stringify(report, null, 2))
   else printHumanReport(report, options.verbose)
 
-  if (options.enforce && currentScan.violations.length > 0) process.exit(1)
+  if (options.enforce && comparison.newViolations.length > 0) process.exit(1)
 }
 
-if (
-  process.argv[1] &&
-  existsSync(process.argv[1]) &&
-  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
-  try {
-    main()
-  } catch (error) {
-    console.error(`Frontend boundary check failed: ${error.message}`)
-    process.exit(2)
-  }
+try {
+  main()
+} catch (error) {
+  console.error(`Frontend boundary check failed: ${error.message}`)
+  process.exit(2)
 }

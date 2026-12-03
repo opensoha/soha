@@ -6,6 +6,7 @@ import {
 } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import {
@@ -90,11 +91,12 @@ import type { AISettingsPageProps } from '../types'
 import './styles.css'
 import { RuntimeAssetsSettings } from './runtime-assets'
 import { RuntimeProfilesSettings } from './runtime-profiles'
+import { AssistantMeshSettings } from './assistant-mesh-settings'
 
 const { Paragraph, Text } = Typography
 
 export function AISettingsPage({ embedded = false, section = 'model' }: AISettingsPageProps = {}) {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
   const companionOwner = useAuthStore((state) => state.user?.userId ?? '')
   const companionOwnerRef = useRef(companionOwner)
@@ -377,7 +379,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
 
   if (isPageLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="soha-section-center">
         <Spin size="large" />
       </div>
     )
@@ -414,7 +416,30 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
   )
 
   const dataSourceColumns: TableColumnsType<DataSource> = [
-    { title: '名称', dataIndex: 'name' },
+    {
+      title: '名称',
+      dataIndex: 'name',
+      render: (_value: string, record: DataSource) =>
+        canUpdateDataSources &&
+        !blocked &&
+        !isRetiredAIDataSource(record) &&
+        AI_DATA_SOURCE_BACKENDS.get(record.sourceKind) === record.backendType ? (
+          <Button
+            type="link"
+            style={{ padding: 0, height: 'auto', fontWeight: 600 }}
+            onClick={() => {
+              setEditingDataSource(record)
+              setDataSourceSourceKind(record.sourceKind)
+              dataSourceMutation.reset()
+              setDataSourceModalVisible(true)
+            }}
+          >
+            {record.name}
+          </Button>
+        ) : (
+          <Text strong>{record.name}</Text>
+        ),
+    },
     { title: '能力层', dataIndex: 'mcpAdapter' },
     {
       title: '源类型',
@@ -435,10 +460,10 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
         const normalized = value.toLowerCase()
         const label = normalized === 'success' ? '已通过' : normalized === 'error' ? '失败' : value
         return (
-          <div className="flex max-w-[240px] flex-col gap-1">
+          <div className="soha-stack-xs" style={{ maxWidth: 240 }}>
             <StatusTag value={normalized} label={label} />
             {record.validationMessage && normalized === 'error' ? (
-              <div className="text-xs text-[var(--ant-colorTextSecondary)]">
+              <div className="soha-secondary-caption">
                 {record.validationMessage}
               </div>
             ) : null}
@@ -462,79 +487,109 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
       dataIndex: 'id',
       render: (_: unknown, record: DataSource) => {
         if (isRetiredAIDataSource(record)) {
-          if (!canUpdateDataSources || !record.enabled) return '-'
           return (
-            <Popconfirm
-              title={`停用 AI 数据源 ${record.name}？`}
-              okText="停用"
-              cancelText="取消"
-              disabled={blocked}
-              onConfirm={() => {
-                const { name, sourceKind, backendType } = record
-                dataSourceMutation.mutate({
-                  id: record.id,
-                  values: { name, sourceKind, backendType, enabled: false },
-                })
-              }}
-            >
-              <ManagementIconButton
-                aria-label="停用旧 AI 数据源"
-                disabled={blocked}
-                icon={<PoweroffOutlined />}
-                size="small"
-                tooltip="停用"
-              />
-            </Popconfirm>
+            <TableRowActionMenu
+              ariaLabel={`更多操作 ${record.name}`}
+              items={
+                canUpdateDataSources && record.enabled
+                  ? [
+                      {
+                        key: 'disable',
+                        label: '停用',
+                        icon: <PoweroffOutlined />,
+                        danger: true,
+                        disabled: blocked,
+                        onClick: () =>
+                          modal.confirm({
+                            title: `停用 AI 数据源 ${record.name}？`,
+                            okText: '停用',
+                            cancelText: '取消',
+                            okButtonProps: { danger: true },
+                            onOk: () => {
+                              const { name, sourceKind, backendType } = record
+                              return dataSourceMutation.mutateAsync({
+                                id: record.id,
+                                values: { name, sourceKind, backendType, enabled: false },
+                              })
+                            },
+                          }),
+                      },
+                    ]
+                  : []
+              }
+            />
           )
         }
-        if (AI_DATA_SOURCE_BACKENDS.get(record.sourceKind) !== record.backendType) return '-'
-        return canValidateDataSources || canUpdateDataSources ? (
-          <Space className="soha-row-action-icons">
-            {canValidateDataSources ? (
-              <ManagementIconButton
-                disabled={blocked}
-                aria-label="校验数据源连接"
-                tooltip="校验连接"
-                icon={<CheckCircleOutlined />}
-                loading={
-                  validateDataSourceMutation.isPending &&
-                  validateDataSourceMutation.variables === record.id
-                }
-                size="small"
-                onClick={() => validateDataSource(record.id)}
-              />
-            ) : null}
-            {canUpdateDataSources ? (
-              <ManagementIconButton
-                disabled={blocked}
-                aria-label="编辑数据源"
-                tooltip="编辑"
-                icon={<EditOutlined />}
-                size="small"
-                onClick={() => {
-                  setEditingDataSource(record)
-                  setDataSourceSourceKind(record.sourceKind)
-                  dataSourceMutation.reset()
-                  setDataSourceModalVisible(true)
-                }}
-              />
-            ) : null}
-          </Space>
-        ) : (
-          '-'
+        const backendMatched = AI_DATA_SOURCE_BACKENDS.get(record.sourceKind) === record.backendType
+        return (
+          <TableRowActionMenu
+            ariaLabel={`更多操作 ${record.name}`}
+            items={
+              backendMatched
+                ? [
+                    ...(canValidateDataSources
+                      ? [
+                          {
+                            key: 'validate',
+                            label: '校验连接',
+                            icon: <CheckCircleOutlined />,
+                            disabled: blocked,
+                            onClick: () => validateDataSource(record.id),
+                          },
+                        ]
+                      : []),
+                    ...(canUpdateDataSources
+                      ? [
+                          {
+                            key: 'edit',
+                            label: '编辑',
+                            icon: <EditOutlined />,
+                            disabled: blocked,
+                            onClick: () => {
+                              setEditingDataSource(record)
+                              setDataSourceSourceKind(record.sourceKind)
+                              dataSourceMutation.reset()
+                              setDataSourceModalVisible(true)
+                            },
+                          },
+                        ]
+                      : []),
+                  ]
+                : []
+            }
+          />
         )
       },
     },
   ]
 
   const profileColumns: TableColumnsType<AnalysisProfile> = [
-    { title: '名称', dataIndex: 'name' },
+    {
+      title: '名称',
+      dataIndex: 'name',
+      render: (_value: string, record: AnalysisProfile) =>
+        canManageAISettings && !blocked ? (
+          <Button
+            type="link"
+            style={{ padding: 0, height: 'auto', fontWeight: 600 }}
+            onClick={() => {
+              setEditingProfile(record)
+              profileMutation.reset()
+              setProfileModalVisible(true)
+            }}
+          >
+            {record.name}
+          </Button>
+        ) : (
+          <Text strong>{record.name}</Text>
+        ),
+    },
     { title: '模式', dataIndex: 'mode' },
     {
       title: '数据源',
       dataIndex: 'enabledSources',
       render: (value: string[]) => (
-        <div className="flex flex-wrap gap-1">
+        <div className="soha-inline-wrap soha-inline-wrap--tight">
           {(value ?? []).map((item) => (
             <MetadataTag key={item} label={item} />
           ))}
@@ -545,7 +600,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
       title: 'Playbooks',
       dataIndex: 'enabledPlaybooks',
       render: (value: string[]) => (
-        <div className="flex flex-wrap gap-1">
+        <div className="soha-inline-wrap soha-inline-wrap--tight">
           {(value ?? []).map((item) => (
             <MetadataTag key={item} label={item} />
           ))}
@@ -557,23 +612,28 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
       ...tableColumnPresets.action,
       title: '操作',
       dataIndex: 'id',
-      render: (_: unknown, record: AnalysisProfile) =>
-        canManageAISettings ? (
-          <ManagementIconButton
-            disabled={blocked}
-            aria-label="编辑分析模板"
-            tooltip="编辑"
-            icon={<EditOutlined />}
-            size="small"
-            onClick={() => {
-              setEditingProfile(record)
-              profileMutation.reset()
-              setProfileModalVisible(true)
-            }}
-          />
-        ) : (
-          '-'
-        ),
+      render: (_: unknown, record: AnalysisProfile) => (
+        <TableRowActionMenu
+          ariaLabel={`更多操作 ${record.name}`}
+          items={
+            canManageAISettings
+              ? [
+                  {
+                    key: 'edit',
+                    label: '编辑',
+                    icon: <EditOutlined />,
+                    disabled: blocked,
+                    onClick: () => {
+                      setEditingProfile(record)
+                      profileMutation.reset()
+                      setProfileModalVisible(true)
+                    },
+                  },
+                ]
+              : []
+          }
+        />
+      ),
     },
   ]
 
@@ -656,7 +716,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
               </Form.Item>
             </Col>
           </Row>
-          <div className="mb-4 flex flex-wrap gap-2">
+          <div className="soha-mb-lg soha-inline-wrap">
             <MetadataTag
               label={selectedRoute ? `route: ${selectedRoute.id}` : '未选择 route'}
               tone={selectedRoute ? 'cyan' : 'default'}
@@ -842,6 +902,9 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
       {!dataSourceModalVisible ? dataSourceMutation.feedback : null}
       {!profileModalVisible ? profileMutation.feedback : null}
       {showModel ? workbenchModelCard : null}
+      {showModel && canManageAISettings && companionOwner && (
+        <AssistantMeshSettings key={companionOwner} owner={companionOwner} />
+      )}
       {showModel && canViewAISettings && companionOwner && (
         <RuntimeAssetsSettings
           key={`runtime-assets:${companionOwner}`}
@@ -1179,7 +1242,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
             <Form.Item name="enabled" label="启用" valuePropName="checked">
               <Switch disabled={blocked} />
             </Form.Item>
-            <div className="text-sm text-[var(--ant-colorTextSecondary)]">
+            <div className="soha-secondary-note">
               ID 需要在全局 registry 中唯一；作用域用于提示这个 skill
               主要服务于哪些工作区或资源，不直接替代权限判断。
             </div>

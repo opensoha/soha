@@ -24,6 +24,7 @@ import (
 	domain "github.com/opensoha/soha/internal/domain/systemintegration"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/netguard"
+	"github.com/opensoha/soha/internal/platform/s3endpoint"
 )
 
 type ConnectionResolver interface {
@@ -31,19 +32,20 @@ type ConnectionResolver interface {
 }
 
 type Config struct {
-	IntegrationID string
-	Endpoint      string
-	Bucket        string
-	Region        string
-	Prefix        string
-	PathStyle     bool
-	Insecure      bool
-	AllowPrivate  bool
-	AccessKeyID   string
-	SecretKey     string
-	SessionToken  string
-	HealthStatus  string
-	LastCheckedAt *time.Time
+	IntegrationID  string
+	Endpoint       string
+	Bucket         string
+	Region         string
+	Prefix         string
+	PathStyle      bool
+	BucketEndpoint bool
+	Insecure       bool
+	AllowPrivate   bool
+	AccessKeyID    string
+	SecretKey      string
+	SessionToken   string
+	HealthStatus   string
+	LastCheckedAt  *time.Time
 }
 
 type s3Operations interface {
@@ -129,20 +131,32 @@ func buildStore(item domain.Integration, values map[string]string) (*Store, erro
 	if err != nil {
 		return nil, err
 	}
+	httpClient := storageHTTPClient(config.AllowPrivate)
+	if config.BucketEndpoint {
+		httpClient.CheckRedirect = s3endpoint.RejectRedirect
+	}
+	client := newS3Client(config, httpClient)
+	return newStore(config, client, transfermanager.New(client)), nil
+}
+
+func newS3Client(config Config, httpClient *http.Client, configure ...func(*s3.Options)) *s3.Client {
 	awsConfig := aws.Config{
 		Region:                     config.Region,
 		Credentials:                aws.NewCredentialsCache(credentials.NewStaticCredentialsProvider(config.AccessKeyID, config.SecretKey, config.SessionToken)),
-		HTTPClient:                 storageHTTPClient(config.AllowPrivate),
+		HTTPClient:                 httpClient,
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
 	}
-	client := s3.NewFromConfig(awsConfig, func(options *s3.Options) {
+	options := []func(*s3.Options){func(options *s3.Options) {
 		options.UsePathStyle = config.PathStyle
 		if config.Endpoint != "" {
 			options.BaseEndpoint = aws.String(config.Endpoint)
 		}
-	})
-	return newStore(config, client, transfermanager.New(client)), nil
+		if config.BucketEndpoint {
+			s3endpoint.ConfigureBucketEndpoint(options, config.Bucket)
+		}
+	}}
+	return s3.NewFromConfig(awsConfig, append(options, configure...)...)
 }
 
 func newStore(config Config, client s3Operations, uploader objectUploader) *Store {
@@ -178,6 +192,9 @@ func parseConnectionFlags(config *Config, fields map[string]string) error {
 	if config.PathStyle, err = optionalBool(fields["path_style"]); err != nil {
 		return fmt.Errorf("%w: invalid s3 path_style", apperrors.ErrInvalidArgument)
 	}
+	if config.BucketEndpoint, err = optionalBool(fields["bucket_endpoint"]); err != nil {
+		return fmt.Errorf("%w: invalid s3 bucket_endpoint", apperrors.ErrInvalidArgument)
+	}
 	if config.Insecure, err = optionalBool(fields["insecure"]); err != nil {
 		return fmt.Errorf("%w: invalid s3 insecure", apperrors.ErrInvalidArgument)
 	}
@@ -188,6 +205,11 @@ func parseConnectionFlags(config *Config, fields map[string]string) error {
 }
 
 func validateConnectionConfig(config Config) error {
+	if config.BucketEndpoint {
+		if err := s3endpoint.ValidateBucketEndpoint(config.Endpoint, config.PathStyle, config.Insecure); err != nil {
+			return fmt.Errorf("%w: %w", apperrors.ErrInvalidArgument, err)
+		}
+	}
 	if config.Endpoint != "" {
 		parsed, err := url.Parse(config.Endpoint)
 		if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Scheme == "http" && !config.Insecure {
@@ -271,12 +293,16 @@ func (s *Store) cleanup(ctx context.Context, objectKey string) error {
 }
 
 func storageHTTPClient(allowPrivate bool) *http.Client {
+	return &http.Client{Transport: storageHTTPTransport(allowPrivate)}
+}
+
+func storageHTTPTransport(allowPrivate bool) *http.Transport {
 	transport := cloneHTTPTransport(http.DefaultTransport)
 	transport.Proxy = nil
 	if !allowPrivate {
 		transport.DialContext = dialPublicAddress
 	}
-	return &http.Client{Transport: transport}
+	return transport
 }
 
 func dialPublicAddress(ctx context.Context, network, address string) (net.Conn, error) {

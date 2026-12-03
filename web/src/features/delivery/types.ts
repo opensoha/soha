@@ -34,6 +34,7 @@ import type {
   RegistryConnection,
   RegistryConnectionInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
+export type { ApplicationServicePods } from '@opensoha/contracts/gen/ts/sohaapi'
 
 export type * from './domain-types'
 
@@ -102,6 +103,30 @@ export interface DeliveryListParams {
   buildSourceId?: string
   applicationEnvironmentId?: string
   applicationId?: string
+  limit?: number
+}
+
+export interface ReleaseBoardListParams {
+  applicationId?: string
+  environmentId?: string
+  limit?: number
+}
+
+export interface ReleaseBundleListParams {
+  applicationId?: string
+  applicationEnvironmentId?: string
+  offset?: number
+  status?: string
+  limit?: number
+}
+
+export interface ExecutionTaskListParams {
+  applicationId?: string
+  applicationEnvironmentId?: string
+  releaseBundleId?: string
+  status?: string
+  providerKind?: string
+  offset?: number
   limit?: number
 }
 

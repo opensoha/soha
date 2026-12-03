@@ -1,0 +1,15 @@
+{
+  "id": "example.slots",
+  "name": "Example Slot Pack",
+  "publisher": "example",
+  "version": "1.0.0",
+  "type": "observability-provider",
+  "capabilities": {
+    "slots": ["observe.signal-provider", "network.proxy-engine"],
+    "mcpPresets": ["example.observe"],
+    "dshHooks": ["before-query"]
+  },
+  "assets": {
+    "dshHooks": ["before-query"]
+  }
+}

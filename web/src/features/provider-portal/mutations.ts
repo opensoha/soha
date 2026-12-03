@@ -1,13 +1,36 @@
 import { mutationOptions, type QueryClient } from '@tanstack/react-query'
+import { appHostingKeys } from '@/features/app-hosting'
 import type { IdentityApplication } from '@/features/identity'
 import { providerPortalApi } from './api'
 import { providerPortalKeys } from './keys'
+import type { PortalInboxCategory, PortalInboxDecisionInput } from './shared/types'
 
 export function invalidateProviderPortalQueries(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: providerPortalKeys.all })
 }
 
 export const providerPortalMutations = {
+  decideInboxItem: (queryClient: QueryClient) =>
+    mutationOptions({
+      mutationKey: [...providerPortalKeys.inboxAll(), 'decide'] as const,
+      mutationFn: ({
+        itemId,
+        input,
+      }: {
+        itemId: string
+        category: PortalInboxCategory
+        title: string
+        input: PortalInboxDecisionInput
+      }) => providerPortalApi.decidePortalInboxItem(itemId, input),
+      onSettled: async (_result, _error, { category }) => {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: providerPortalKeys.inboxAll() }),
+          ...(category === 'app_hosting'
+            ? [queryClient.invalidateQueries({ queryKey: appHostingKeys.all })]
+            : []),
+        ])
+      },
+    }),
   revokeMFACredential: (queryClient: QueryClient) =>
     mutationOptions({
       mutationKey: [...providerPortalKeys.all, 'mutation', 'revoke-mfa'] as const,

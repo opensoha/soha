@@ -369,6 +369,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/refresh/application-workbench": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Refresh a browser session using its HttpOnly refresh cookie. The permission snapshot and named application entry are optional. The entry requires delivery workbench and application view permissions, enabled delivery, and authorization for all three scoped reads. Missing or denied entry data does not invalidate the session. */
+        post: operations["refreshApplicationWorkbench"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/oidc/login": {
         parameters: {
             query?: never;
@@ -705,6 +722,398 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/copilot/assistant-mesh/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAssistantMeshAssets"];
+        put?: never;
+        post: operations["createAssistantMeshAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/assets/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["extractAssistantMeshAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description With expectedVersion and expectedDigest, returns only the exact published Skill if it is still current, unexpired, and visible to the caller, including to its owner. Both parameters are required for this lookup and cannot be combined with kind=mcp. The exact lookup uses Cache-Control no-store. Omit both for the usual asset detail. */
+        get: operations["getAssistantMeshAsset"];
+        put: operations["updateAssistantMeshDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/assets/{assetId}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["actOnAssistantMeshAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAssistantMeshReceptionProfile"];
+        put: operations["updateAssistantMeshReceptionProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/assistants/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["searchAssistantMeshAssistants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/inquiries/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewAssistantMeshInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAssistantMeshInquiries"];
+        put?: never;
+        post: operations["createAssistantMeshInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/inquiries/{inquiryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Looks up one inquiry by its original ID. Only the requester or the assignee of an escalated inquiry can read it. Invalidated, expired, overdue open and purged inquiries return the same not-found response as inquiries outside that scope. */
+        get: operations["getAssistantMeshInquiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/inquiries/{inquiryId}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["replyAssistantMeshInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/inquiries/{inquiryId}/reply-and-publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For team_experience_card mode, sensitive content in the private answer or the experience card returns HTTP 400 with code assistant_mesh_sensitive_content. Both writes roll back on failure. */
+        post: operations["replyAndPublishAssistantMeshInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/inquiries/{inquiryId}/reuse-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Saves feedback for a retained inquiry automatically answered by an experience card that remains visible to the original caller. Only that caller may write feedback. Repeating the same outcome and independent value preserves the reported timestamp. Feedback does not extend inquiry content retention. */
+        put: operations["saveAssistantMeshInquiryReuseFeedback"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/delegations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAssistantMeshDelegations"];
+        put?: never;
+        post: operations["createAssistantMeshDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/delegations/native-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registerAssistantMeshManagedDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/delegations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAssistantMeshDelegation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/delegations/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["declineAssistantMeshDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/delegations/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveAssistantMeshDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/delegations/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claimAssistantMeshDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/delegations/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportAssistantMeshDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/delegations/{id}/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deliverAssistantMeshDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/governance/inquiry-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires platform audit permission. A reason is recorded before retained content is returned. */
+        post: operations["readAssistantMeshInquiryAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/governance/inheritance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires the dedicated access.users.inherit-heya-assets permission. Returns metadata for published assets eligible for reassignment. */
+        get: operations["listAssistantMeshInheritance"];
+        put?: never;
+        /** @description Requires the dedicated access.users.inherit-heya-assets permission. Reassigns published Skills or experience cards from an inactive owner to an active heir, preserving their published versions and audiences. */
+        post: operations["transferAssistantMeshInheritance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/governance/inheritance/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires the dedicated access.users.inherit-heya-assets permission. Retires published assets of a disabled employee without transferring ownership. */
+        post: operations["retireAssistantMeshInheritance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/assistant-mesh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAssistantMeshSettings"];
+        put: operations["updateAssistantMeshSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ai/workbench-model": {
         parameters: {
             query?: never;
@@ -909,6 +1318,90 @@ export interface paths {
         get: operations["getRuntimeConfigApplication"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getControlPlaneBackupConfig"];
+        put: operations["updateControlPlaneBackupConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups/config/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testControlPlaneBackupConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listControlPlaneBackups"];
+        put?: never;
+        post: operations["createControlPlaneBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups/{backupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        get: operations["getControlPlaneBackup"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteControlPlaneBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups/{backupId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restoreControlPlaneBackup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1206,6 +1699,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{applicationID}/application-environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listApplicationEnvironmentNavigation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/runtime-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApplicationEnvironmentRuntimeSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/pods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApplicationServicePods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/workflow": {
         parameters: {
             query?: never;
@@ -1215,6 +1756,23 @@ export interface paths {
         };
         get?: never;
         put: operations["saveApplicationEnvironmentWorkflow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/service-directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the identity fields needed to navigate an application's services. */
+        get: operations["listApplicationServiceDirectory"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3088,6 +3646,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["confirmDeliveryPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/release-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Authorized release-board entries with their latest observed delivery records. Filters are optional and remain bounded by the caller's visible application and environment scopes. */
+        get: operations["listDeliveryReleaseBoard"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10303,6 +10878,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plugins/{pluginID}/sandbox/assets/{assetPath}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getInstalledPluginSandboxAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/sandbox/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createInstalledPluginSandboxSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/{assetPath}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Serve an asset from the release bound to a short-lived sandbox session. */
+        get: operations["getPluginSandboxSessionAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.manage. Callers must also hold every permission declared by the plugin in permissions.required. */
+        post: operations["invokeInstalledPluginAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companion/profile": {
         parameters: {
             query?: never;
@@ -11510,6 +12151,234 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPortalInboxItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/inbox/{itemId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["PortalInboxItemID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decidePortalInboxItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPortalOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/onboarding/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePortalOnboardingState"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/floors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists floor summaries for the organization portal principal. Requires identity.portal.view. Machine-room summaries are included only when the principal also has space_map.machine_room.view. canManage reflects space_map.layouts.manage and never implies machine-room visibility. */
+        get: operations["listSpaceMapFloors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/floors/import-seat-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Converts an uploaded enterprise office seating map image into a previewable 3D floor draft using the model configured in AI Workbench. Requires identity.portal.view, space_map.layouts.manage, and observe.ai.chat. Never persists changes automatically; callers review the generated seats in 3D and save through PUT /space-map/floors/{floorId}. */
+        post: operations["importSpaceMapSeatMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/avatar/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Generates a personalized pixel or chibi anime 3D character specification from a natural-language prompt using the model configured in AI Workbench. Available to authenticated portal employees. */
+        post: operations["generateSpaceMapAvatar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/floors/{floorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                floorId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Returns one floor and its placements and people. Requires identity.portal.view. A machine_room floor additionally requires space_map.machine_room.view; management permission does not grant it. */
+        get: operations["getSpaceMapFloor"];
+        /** @description Creates or replaces the floor named by floorId. Version 0 creates a floor with version 1. On creation, use an office- or room- floor ID prefix matching the floor kind. Office floors contain seats, and machine rooms contain racks and equipment. Floor kind is immutable after creation. A machine_room write also requires space_map.machine_room.view. Version mismatches and cross-floor uniqueness conflicts return 409. Invalid placements and rack ranges return 400. */
+        put: operations["saveSpaceMapFloor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/floors/{floorId}/seats/{seatId}/showcase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                floorId: string;
+                seatId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Returns knowledge, experience cards, demos, and per-source availability for an office seat. Requires identity.portal.view. Only assistant_mesh and app_hosting sources are queried under each source's existing visibility rules. A failing source appears in unavailableSources without hiding successful sources. No Wi-Fi collection or external hosting source is queried. */
+        get: operations["getSpaceMapSeatShowcase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Searches a bounded set of active organization employees for layout assignment. Requires identity.portal.view and space_map.layouts.manage. Results never include inactive employees, service principals, session tokens, or activity logs. */
+        get: operations["searchSpaceMapPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/assistant-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns historical cross-user Assistant Mesh visit metadata for active users in the current standalone deployment. Each visit is one persisted Assistant Mesh inquiry or delegation creation; retries and aliases are coalesced, and replies or status changes do not create a visit. Self scope is limited to the caller's outbound visits. Selecting another visitor or using organization scope additionally requires space_map.assistant_visits.view_all and never discloses whether a person or visit exists. Direction counts cover the queried window and are independent of timeline pagination. At most 100 directions are returned, ordered by count descending and then both stable user IDs; graphTruncated marks additional directions. Records are stably ordered by created timestamp, kind, and ID, and nextCursor resumes the same scoped query. The response contains no message bodies, citations, request input, results, or internal execution information; the graph is historical metadata only. */
+        get: operations["listSpaceMapAssistantVisits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records foreground activity for the authenticated organization portal principal using the server clock and a five-minute foreground window. The server exposes only active for recent foreground use, inactive otherwise, or unknown when activity cannot be established. Session tokens and logs are never returned. */
+        post: operations["recordSpaceMapActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/space-map/resources/{resourceKind}/{resourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceKind: components["schemas"]["SpaceMapResourceKind"];
+                resourceId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Locates a map placement for an existing docker_host or nas_binding resource after checking the current principal's ordinary read authorization for that source. Requires identity.portal.view; a machine-room placement also requires space_map.machine_room.view. Returns 404 when the resource is unbound or not visible. Links target the existing /compute/runtimes/hosts/{id} or /network-access/nas-bindings item rather than exposing a source API through this endpoint. */
+        get: operations["locateSpaceMapResource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/identity/applications": {
         parameters: {
             query?: never;
@@ -12611,6 +13480,54 @@ export interface paths {
         put: operations["updateNetworkSiteProfileBinding"];
         post?: never;
         delete: operations["deleteNetworkSiteProfileBinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/access-networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNetworkAccessNetworks"];
+        put?: never;
+        post: operations["createNetworkAccessNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/access-networks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewNetworkAccessNetworks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/access-networks/{accessNetworkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateNetworkAccessNetwork"];
+        post?: never;
+        delete: operations["deleteNetworkAccessNetwork"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15816,6 +16733,523 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-hosting/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get workspace App Hosting platform settings and governance limits */
+        get: operations["getAppHostingSettings"];
+        /** Update workspace App Hosting platform settings and governance limits */
+        put: operations["updateAppHostingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/settings/gateway-token/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rotate the dedicated App Hosting gateway bearer token */
+        post: operations["rotateAppHostingGatewayToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/audience-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search sanitized user and team audience candidates for hosted app sharing */
+        get: operations["listAppHostingAudienceCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/portal/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List online non-private hosted applications visible to the current portal visitor */
+        get: operations["listPortalHostedApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List hosted applications visible in maintainer or administrator scope */
+        get: operations["listHostedApps"];
+        put?: never;
+        /** Create a hosted application and allocate its immutable subdomain label */
+        post: operations["createHostedApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get hosted application metadata and current active revision binding */
+        get: operations["getHostedApp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update hosted application display metadata or SPA fallback mode */
+        patch: operations["updateHostedApp"];
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace hosted application audience visibility scope and advance route generation */
+        put: operations["updateHostedAppVisibility"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/offline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a hosted application offline and advance route generation */
+        post: operations["takeHostedAppOffline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/online": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring an offline hosted application with a ready active revision back online */
+        post: operations["bringHostedAppOnline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Administratively suspend a hosted application and immediately revoke visitor access */
+        post: operations["suspendHostedApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lift administrative suspension on a hosted application */
+        post: operations["unsuspendHostedApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/maintainers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace collaborator maintainers for a hosted application */
+        put: operations["updateHostedAppMaintainers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transfer ownership of a hosted application to another user and advance route generation */
+        post: operations["transferHostedAppOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Permanently delete a hosted application and purge its stored revision objects after name confirmation */
+        post: operations["deleteHostedApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/visibility-approval/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw the pending organization visibility approval request for a hosted application */
+        post: operations["withdrawHostedAppVisibilityApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List organization visibility approval requests in requester or administrator scope */
+        get: operations["listHostedAppVisibilityApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/approvals/{approvalId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a pending organization visibility request and switch the hosted application to organization visibility */
+        post: operations["approveHostedAppVisibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/approvals/{approvalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a pending organization visibility request while keeping the hosted application's current visibility */
+        post: operations["rejectHostedAppVisibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/workspace-deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Package and publish a hosted application directly from the caller's personal assistant workspace or conversation artifact */
+        post: operations["deployHostedAppFromWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/deployments/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate bundle limits, entrypoint presence, and flagged file checks before upload */
+        post: operations["preflightHostedAppDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable revisions of a hosted application */
+        get: operations["listHostedAppRevisions"];
+        put?: never;
+        /** Upload a tar.gz bundle for static activation or dynamic build */
+        post: operations["uploadHostedAppRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/revisions/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get detail of a specific hosted application revision */
+        get: operations["getHostedAppRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/runtime-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read masked dynamic application configuration */
+        get: operations["getHostedAppRuntimeConfig"];
+        /** Update dynamic application configuration for subsequent revisions */
+        put: operations["updateHostedAppRuntimeConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/runtime-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read bounded managed database usage and warning state */
+        get: operations["getHostedAppRuntimeUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/visitor-attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the application visitor attribute grant and pending request */
+        get: operations["getHostedAppVisitorAttributes"];
+        /** Review a pending request or revoke granted visitor attributes as an administrator */
+        put: operations["decideHostedAppVisitorAttributes"];
+        /** Request additional visitor attributes as the application owner */
+        post: operations["requestHostedAppVisitorAttributes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/revisions/{revisionId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read redacted platform build and runtime events for a revision */
+        get: operations["getHostedAppRevisionLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/apps/{appId}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Atomically switch the active revision of a hosted application to an earlier ready revision */
+        post: operations["rollbackHostedApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/auth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start browser SSO handoff for a hosted application subdomain */
+        get: operations["startHostedAppBrowserAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/gateway/tickets/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange a one-time host-bound SSO ticket from standalone app-gateway */
+        post: operations["exchangeHostedAppGatewayTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-hosting/gateway/access-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluate real-time visitor access, route generation, and manifest files for standalone app-gateway */
+        post: operations["checkHostedAppGatewayAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -16729,6 +18163,268 @@ export interface components {
         };
         BrowserHandoffCompletionEnvelope: {
             data: components["schemas"]["BrowserHandoffCompletion"];
+        };
+        /**
+         * @description Physical floor category. A floor's kind is immutable after creation.
+         * @enum {string}
+         */
+        SpaceMapFloorKind: "office" | "machine_room";
+        /**
+         * @description Floor placement category. Seats may reference one person; racks contain measurable rack-mounted assets.
+         * @enum {string}
+         */
+        SpaceMapPlacementKind: "seat" | "rack" | "server" | "switch" | "network_device";
+        /**
+         * @description Existing resource kinds that may be linked from a placement. Other resource kinds and external hosting links are rejected.
+         * @enum {string}
+         */
+        SpaceMapResourceKind: "docker_host" | "nas_binding";
+        /**
+         * @description Activity derived from the server clock and a five-minute foreground window. Recent foreground use is active; absent recent activity is inactive; unavailable evidence is unknown.
+         * @enum {string}
+         */
+        SpaceMapActivityState: "active" | "inactive" | "unknown";
+        /**
+         * @description Visibility scope of an assistant-visit query. Self is limited to the caller's outbound visits; organization requires space_map.assistant_visits.view_all.
+         * @enum {string}
+         */
+        SpaceMapAssistantVisitScope: "self" | "organization";
+        /**
+         * @description Persisted cross-user Assistant Mesh event kind. Inquiry and delegation reflect creation only; replies, retries, aliases, and status changes do not create additional visits.
+         * @enum {string}
+         */
+        SpaceMapAssistantVisitKind: "inquiry" | "delegation";
+        /**
+         * @description Showcase sources with existing visibility rules. Wi-Fi collection and external hosting are not sources.
+         * @enum {string}
+         */
+        SpaceMapShowcaseSource: "assistant_mesh" | "app_hosting";
+        SpaceMapPerson: {
+            userId: string;
+            displayName: string;
+            /** @description Optional avatar URL for the organization employee. It is not a session or credential value. */
+            avatarUrl?: string;
+            activity: components["schemas"]["SpaceMapActivityState"];
+        };
+        SpaceMapKnowledgeItem: {
+            id: string;
+            title: string;
+            summary?: string;
+        };
+        SpaceMapDemo: {
+            id: string;
+            title: string;
+            /**
+             * Format: uri-reference
+             * @description Access URL of an authorized application published with Soha App Hosting.
+             */
+            accessUrl: string;
+        };
+        SpaceMapFloorSummary: {
+            id: string;
+            name: string;
+            kind: components["schemas"]["SpaceMapFloorKind"];
+            version: number;
+        };
+        /** @description One placement in floor meters. x and y are nonnegative. userId is permitted only for a seat and must identify at most one active person seat across all floors. rackId is permitted only for a rack-mounted asset, whose position and footprint come from the parent rack. rackUnits is 1..60; startUnit and unitHeight must be positive. Rack-mounted ranges must not overlap. A resource binding is allowed only when resourceKind matches the placement kind and is unique across the map. */
+        SpaceMapPlacementInput: {
+            id: string;
+            label: string;
+            kind: components["schemas"]["SpaceMapPlacementKind"];
+            x: number;
+            y: number;
+            /** @description Optional active organization employee assigned to a seat. Rejected for non-seat placements and reused by another active seat. */
+            userId?: string;
+            /** @description Parent rack placement id for a rack-mounted server, switch, or network_device. The parent rack supplies geometry and overlap is rejected. */
+            rackId?: string;
+            rackUnits?: number;
+            startUnit?: number;
+            unitHeight?: number;
+            resourceKind?: components["schemas"]["SpaceMapResourceKind"];
+            /** @description Existing docker_host or nas_binding identifier. The server verifies the placement kind and map-wide uniqueness and omits the binding identifier when the principal lacks source read authorization. */
+            resourceId?: string;
+        };
+        /** @description A visible placement. Rack-mounted assets report parent-rack geometry. When the principal lacks read authorization for a bound source, resourceKind and resourceId are omitted and no href is emitted. */
+        SpaceMapPlacement: {
+            id: string;
+            label: string;
+            kind: components["schemas"]["SpaceMapPlacementKind"];
+            x: number;
+            y: number;
+            userId?: string;
+            rackId?: string;
+            rackUnits?: number;
+            startUnit?: number;
+            unitHeight?: number;
+            resourceKind?: components["schemas"]["SpaceMapResourceKind"];
+            resourceId?: string;
+            /** @description Optional redacted status for a resource the principal may read. Omitted with the binding identifiers when source visibility is unavailable. */
+            resourceStatus?: string;
+            /**
+             * Format: uri-reference
+             * @description Existing built-UI link for the authorized owning resource, either /compute/runtimes/hosts/{id} or /network-access/nas-bindings. Omitted when the source read authorization check fails.
+             */
+            resourceHref?: string;
+        };
+        /** @description Floor dimensions are positive meters and placement x/y are nonnegative meters. A version of 0 creates a floor with version 1. A positive version must equal the stored version. The path supplies the floor id and kind cannot change after creation. At most 500 placements are accepted. Person-seat, rack, overlap, and resource-binding rules are validated atomically. */
+        SpaceMapFloorInput: {
+            name: string;
+            kind: components["schemas"]["SpaceMapFloorKind"];
+            version: number;
+            /** @description Positive floor width in meters; zero is rejected by the server. */
+            width: number;
+            /** @description Positive floor depth in meters; zero is rejected by the server. */
+            depth: number;
+            placements: components["schemas"]["SpaceMapPlacementInput"][];
+        };
+        SpaceMapFloor: {
+            id: string;
+            name: string;
+            kind: components["schemas"]["SpaceMapFloorKind"];
+            version: number;
+            /** @description Positive floor width in meters; zero is rejected by the server. */
+            width: number;
+            /** @description Positive floor depth in meters; zero is rejected by the server. */
+            depth: number;
+            placements: components["schemas"]["SpaceMapPlacement"][];
+            people: components["schemas"]["SpaceMapPerson"][];
+        };
+        SpaceMapFloorEnvelope: {
+            item: components["schemas"]["SpaceMapFloor"];
+        };
+        /** @description Enterprise office seating map image submitted to the AI Workbench model for conversion into a 3D office seat layout draft. */
+        SpaceMapSeatMapImportInput: {
+            /** @description Base64 data URL (PNG, JPEG, or WebP) of the office seating chart image. */
+            imageDataUrl: string;
+            /** @description Optional floor name hint to preserve in the generated draft. */
+            floorName?: string;
+            /** @description Optional floor width in meters used to calibrate extracted seat coordinates. */
+            widthHint?: number;
+            /** @description Optional floor depth in meters used to calibrate extracted seat coordinates. */
+            depthHint?: number;
+            /** @description Optional layout hints such as row naming or seating zones. */
+            notes?: string;
+        };
+        SpaceMapSeatMapImportEnvelope: {
+            name: string;
+            /** @description Suggested positive floor width in meters. */
+            width: number;
+            /** @description Suggested positive floor depth in meters. */
+            depth: number;
+            placements: components["schemas"]["SpaceMapPlacementInput"][];
+            warnings: string[];
+            /** @description Public model identifier from AI Workbench used for conversion. */
+            model?: string;
+            /** @description AI Gateway relay request identifier for traceability. */
+            requestId?: string;
+        };
+        SpaceMapAvatarGenerateInput: {
+            /** @description Natural-language description of the employee's desired pixel or anime character. */
+            prompt: string;
+            /** @enum {string} */
+            preferredStyle?: "auto" | "pixel" | "anime";
+        };
+        SpaceMapAvatarSpec: {
+            /** @enum {string} */
+            style: "pixel" | "anime";
+            /** @enum {string} */
+            hairStyle: "short" | "long" | "twintails" | "ponytail" | "curly" | "cyber";
+            hairColor: string;
+            skinColor: string;
+            outfitColor: string;
+            pantsColor: string;
+            accentColor: string;
+            /** @enum {string} */
+            accessory: "none" | "glasses" | "headphones" | "cap" | "cat_ears" | "halo";
+            /** @enum {string} */
+            expression: "happy" | "focused" | "wink" | "cool" | "sleepy";
+            statusText?: string;
+        };
+        SpaceMapAvatarGenerateEnvelope: {
+            avatar: components["schemas"]["SpaceMapAvatarSpec"];
+            model?: string;
+            requestId?: string;
+        };
+        SpaceMapFloorListEnvelope: {
+            floors: components["schemas"]["SpaceMapFloorSummary"][];
+            /** @description True only when the principal has space_map.layouts.manage. */
+            canManage: boolean;
+            /** @description True only when the principal has space_map.machine_room.view; management permission does not imply this. */
+            canViewMachineRoom: boolean;
+        };
+        SpaceMapSeatShowcaseEnvelope: {
+            skills: components["schemas"]["SpaceMapKnowledgeItem"][];
+            experienceCards: components["schemas"]["SpaceMapKnowledgeItem"][];
+            demos: components["schemas"]["SpaceMapDemo"][];
+            /** @description Sources whose existing visibility check or read failed. Other sources remain populated independently. */
+            unavailableSources: components["schemas"]["SpaceMapShowcaseSource"][];
+        };
+        SpaceMapPersonListEnvelope: {
+            /** @description Bounded active organization employees for layout assignment. */
+            items: components["schemas"]["SpaceMapPerson"][];
+        };
+        /** @description Active user metadata for a person referenced by a scoped assistant-visit result. */
+        SpaceMapAssistantVisitPerson: {
+            /** Format: uuid */
+            userId: string;
+            displayName: string;
+        };
+        /** @description Exact directional visit count for one visitor and recipient pair in the queried window. */
+        SpaceMapAssistantVisitDirection: {
+            /** Format: uuid */
+            visitorUserId: string;
+            /** Format: uuid */
+            recipientUserId: string;
+            count: number;
+        };
+        /** @description One persisted cross-user Assistant Mesh inquiry or delegation creation. It contains historical metadata only and never message content or execution details. */
+        SpaceMapAssistantVisitRecord: {
+            id: string;
+            kind: components["schemas"]["SpaceMapAssistantVisitKind"];
+            /** Format: uuid */
+            visitorUserId: string;
+            /** Format: uuid */
+            recipientUserId: string;
+            /**
+             * Format: date-time
+             * @description Original persisted visit creation time.
+             */
+            visitedAt: string;
+        };
+        /** @description Scoped assistant-visit graph metadata and one timeline page for the server-resolved queried window. */
+        SpaceMapAssistantVisitPage: {
+            /** Format: uuid */
+            viewerUserId: string;
+            /** @description True only when the caller may query organization-wide assistant visits. */
+            canViewOrganization: boolean;
+            scope: components["schemas"]["SpaceMapAssistantVisitScope"];
+            /**
+             * Format: date-time
+             * @description Inclusive start of the queried window, resolved by the server when omitted.
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Exclusive end of the queried window, resolved by the server when omitted.
+             */
+            until: string;
+            /** @description Active users referenced by the scoped directions and records, plus any matching visitor query person. */
+            people: components["schemas"]["SpaceMapAssistantVisitPerson"][];
+            /** @description Exact directional counts for the queried window, sorted by count descending and then both stable user IDs. */
+            directions: components["schemas"]["SpaceMapAssistantVisitDirection"][];
+            /** @description Current timeline page, stably ordered by visitedAt, kind, and id. */
+            records: components["schemas"]["SpaceMapAssistantVisitRecord"][];
+            /** @description True when additional directions exist beyond the returned graph. */
+            graphTruncated: boolean;
+            /** @description Opaque cursor for the next record page under the same scope, filters, and window; absent on the last page. */
+            nextCursor?: string;
+        };
+        SpaceMapAssistantVisitEnvelope: {
+            data: components["schemas"]["SpaceMapAssistantVisitPage"];
+        };
+        SpaceMapResourceLocationEnvelope: {
+            floorId: string;
+            placementId: string;
         };
         /** @enum {string} */
         IdentityProviderType: "oidc" | "proxy" | "saml";
@@ -19542,6 +21238,530 @@ export interface components {
         AIContextInspectionEnvelope: {
             data: components["schemas"]["AIContextInspection"];
         };
+        /** @description Immutable reference to an exact published Skill version. */
+        AssistantMeshSkillReference: {
+            /** Format: uuid */
+            assetId: string;
+            version: number;
+            digest: string;
+        };
+        AssistantMeshAssetInput: {
+            /** @enum {string} */
+            kind: "skill" | "experience_card" | "work_pulse" | "mcp";
+            title: string;
+            body: string;
+            applicability?: string;
+            /** @description Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. On draft updates, omit this field to keep the existing reference or send null to clear it. */
+            skillRef?: components["schemas"]["AssistantMeshSkillReference"] | null;
+            workStatus?: components["schemas"]["AssistantMeshWorkStatus"];
+            /** @description Optional short blockers for a work pulse. */
+            blockerReason?: string;
+            /** @description Named UTF-8 text attachments. ZIP attachment values contain base64-encoded ZIP bytes. */
+            files?: {
+                [key: string]: string;
+            };
+            dependencies?: {
+                id: string;
+                version: string;
+            }[];
+            parameters?: {
+                [key: string]: {
+                    /** @enum {string} */
+                    type: "string" | "integer" | "number" | "boolean";
+                    description?: string;
+                    required?: boolean;
+                };
+            };
+        };
+        AssistantMeshDraftUpdate: {
+            input: components["schemas"]["AssistantMeshAssetInput"];
+            expectedDigest: string;
+        };
+        AssistantMeshAudience: {
+            /** @enum {string} */
+            visibility: "private" | "teams" | "projects" | "organization";
+            teams?: string[];
+            projects?: string[];
+        };
+        AssistantMeshVersion: {
+            input: components["schemas"]["AssistantMeshAssetInput"];
+            digest: string;
+            version: number;
+            audience: components["schemas"]["AssistantMeshAudience"];
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+        };
+        AssistantMeshTrial: {
+            runId: string;
+            digest: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "completed" | "failed" | "canceled" | "expired";
+        };
+        AssistantMeshPublicationReview: {
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "withdrawn";
+            reason?: string;
+            candidate: components["schemas"]["AssistantMeshVersion"];
+        };
+        AssistantMeshAsset: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ownerUserId: string;
+            /**
+             * Format: uuid
+             * @description Original author of an inherited publication.
+             */
+            originalAuthorUserId?: string;
+            /** @enum {string} */
+            kind: "skill" | "experience_card" | "work_pulse" | "mcp";
+            draft?: components["schemas"]["AssistantMeshAssetInput"];
+            draftDigest?: string;
+            published?: components["schemas"]["AssistantMeshVersion"];
+            review?: components["schemas"]["AssistantMeshPublicationReview"];
+            trial?: components["schemas"]["AssistantMeshTrial"];
+            findings?: string[];
+        };
+        AssistantMeshAssetPage: {
+            publishingDefaults?: {
+                /** @enum {string} */
+                visibility: "private" | "teams" | "projects";
+                lifetimeDays: number;
+                allowPermanentExperienceCards: boolean;
+                /**
+                 * @description Default Work Pulse lifetime in hours. Core caps it at workPulseMaxLifetimeDays * 24.
+                 * @default 24
+                 */
+                workPulseDefaultLifetimeHours?: number;
+                /**
+                 * @description Maximum Work Pulse lifetime in days for publication and inquiry sharing.
+                 * @default 14
+                 */
+                workPulseMaxLifetimeDays?: number;
+            };
+            items: components["schemas"]["AssistantMeshAsset"][];
+            nextOffset?: number;
+        };
+        AssistantMeshAssetEnvelope: {
+            data: components["schemas"]["AssistantMeshAsset"];
+        };
+        AssistantMeshExtractRequest: {
+            /** @enum {string} */
+            kind: "skill" | "experience_card";
+            title: string;
+            /** Format: uuid */
+            sessionId: string;
+            messageIds?: string[];
+            runId?: string;
+        };
+        AssistantMeshActionRequest: {
+            /** @description Use the draft digest for trial and publish, the review candidate digest for approve, reject and withdraw, and the published digest for run, invoke and revoke. */
+            expectedDigest?: string;
+            /** @description Exact published Skill version required by the run action when supplied alongside expectedDigest. */
+            expectedVersion?: number;
+            audience?: components["schemas"]["AssistantMeshAudience"];
+            lifetimeDays?: number;
+            /** @description Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum. */
+            lifetimeHours?: number;
+            permanent?: boolean;
+            reason?: string;
+            /** Format: uuid */
+            sessionId?: string;
+            requestId?: string;
+            prompt?: string;
+            parameters?: {
+                [key: string]: string | number | boolean;
+            };
+            /** Format: uuid */
+            resourceId?: string;
+        };
+        AssistantMeshProjectResult: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            status: string;
+        };
+        AssistantMeshActionResult: {
+            asset: components["schemas"]["AssistantMeshAsset"];
+            runId?: string;
+            project?: components["schemas"]["AssistantMeshProjectResult"];
+        };
+        AssistantMeshActionEnvelope: {
+            data: components["schemas"]["AssistantMeshActionResult"];
+        };
+        AssistantMeshSettings: {
+            enabled: boolean;
+            /** @description Explicit reviewer user IDs. An empty list uses platform administrators. */
+            organizationApproverUserIds: string[];
+            /**
+             * @description The suggested initial audience kind. Specific teams or projects must be selected during publication.
+             * @enum {string}
+             */
+            defaultVisibility: "private" | "teams" | "projects";
+            experienceCardLifetimeDays: number;
+            allowPermanentExperienceCards: boolean;
+            /**
+             * @description Deadline for newly created L3 delegations. Omission preserves the existing value on update.
+             * @default 4
+             */
+            delegationLifetimeHours?: number;
+            /**
+             * @description Hourly limit for a caller and recipient pair. Omission preserves the existing value on update.
+             * @default 5
+             */
+            inquiryPairLimitPerHour?: number;
+            /**
+             * @description Daily limit for a caller across recipients. Omission preserves the existing value on update.
+             * @default 30
+             */
+            inquiryCallerLimitPerDay?: number;
+            /**
+             * @description Window for merging equivalent open inquiries. Omission preserves the existing value on update.
+             * @default 24
+             */
+            inquiryMergeWindowHours?: number;
+            /**
+             * @description Maximum outstanding human inquiries per recipient. Omission preserves the existing value on update.
+             * @default 20
+             */
+            inquiryPendingLimit?: number;
+            /**
+             * @description Deadline applied to new inquiries. Omission preserves the existing value on update.
+             * @default 72
+             */
+            inquiryTimeoutHours?: number;
+            /**
+             * @description Body retention recorded when inquiries close. Omission preserves the existing value on update.
+             * @default 7
+             */
+            inquiryRetentionDays?: number;
+            /**
+             * @description Whether the initial profile is open at the first approved Heya. Omission preserves the existing value on update.
+             * @default false
+             */
+            defaultProfileOpen?: boolean;
+            /**
+             * @description Default Work Pulse lifetime in hours. Core caps it at workPulseMaxLifetimeDays * 24. Omission preserves the existing value on update.
+             * @default 24
+             */
+            workPulseDefaultLifetimeHours?: number;
+            /**
+             * @description Maximum Work Pulse lifetime in days for publication and inquiry sharing. Omission preserves the existing value on update.
+             * @default 14
+             */
+            workPulseMaxLifetimeDays?: number;
+            /**
+             * @description Minimum reception score. Positive thresholds measure normalized title coverage; the deterministic lexical minimum still applies. Omission preserves the existing value on update.
+             * @default 0
+             */
+            receptionMinScore?: number;
+        };
+        AssistantMeshInquiryAuditInput: {
+            /** Format: uuid */
+            inquiryId: string;
+            reason: string;
+        };
+        AssistantMeshInquiryAudit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            callerId: string;
+            /** Format: uuid */
+            ownerId: string;
+            status: string;
+            question: string;
+            answer: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            purgeAfter?: string;
+        };
+        AssistantMeshInquiryAuditEnvelope: {
+            data: components["schemas"]["AssistantMeshInquiryAudit"];
+        };
+        AssistantMeshInheritanceAsset: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ownerId: string;
+            /** Format: uuid */
+            originalAuthorId: string;
+            /** @enum {string} */
+            kind: "skill" | "experience_card";
+            title: string;
+            version: number;
+        };
+        AssistantMeshInheritancePage: {
+            items: components["schemas"]["AssistantMeshInheritanceAsset"][];
+            /** Format: uuid */
+            nextAfter?: string;
+        };
+        AssistantMeshInheritancePageEnvelope: {
+            data: components["schemas"]["AssistantMeshInheritancePage"];
+        };
+        AssistantMeshInheritanceInput: {
+            /** Format: uuid */
+            ownerId: string;
+            /** Format: uuid */
+            heirId: string;
+            /** @description Omission selects all eligible assets of the owner. An explicit list must be nonempty. */
+            assetIds?: string[];
+        };
+        AssistantMeshInheritanceResult: {
+            transferred: number;
+        };
+        AssistantMeshInheritanceResultEnvelope: {
+            data: components["schemas"]["AssistantMeshInheritanceResult"];
+        };
+        AssistantMeshInheritanceRetirement: {
+            /** Format: uuid */
+            ownerId: string;
+            /** @description Omit to retire all eligible assets for the owner. */
+            assetIds?: string[];
+        };
+        AssistantMeshInheritanceRetirementEnvelope: {
+            data: {
+                retired: number;
+            };
+        };
+        AssistantMeshSettingsEnvelope: {
+            data: components["schemas"]["AssistantMeshSettings"];
+        };
+        AssistantMeshReceptionProfile: {
+            open: boolean;
+            away: boolean;
+            intro: string;
+            retentionDays: number;
+        };
+        AssistantMeshReceptionProfileInput: {
+            open: boolean;
+            away: boolean;
+            intro: string;
+        };
+        AssistantMeshReceptionProfileEnvelope: {
+            data: components["schemas"]["AssistantMeshReceptionProfile"];
+        };
+        AssistantMeshDiscoveryInput: {
+            query?: string;
+        };
+        AssistantMeshDiscoveredAssistant: {
+            /** Format: uuid */
+            ownerId: string;
+            name: string;
+            intro: string;
+            away: boolean;
+            /** @description Titles of admitted published topics only. */
+            topics: string[];
+        };
+        AssistantMeshDiscoveredAssistantListEnvelope: {
+            items: components["schemas"]["AssistantMeshDiscoveredAssistant"][];
+        };
+        AssistantMeshQuestionInput: {
+            question: string;
+        };
+        AssistantMeshQuestionPreview: {
+            question: string;
+            /** @description The built-in sensitive-content scan rejects this question when true. */
+            blocked: boolean;
+        };
+        AssistantMeshQuestionPreviewEnvelope: {
+            data: components["schemas"]["AssistantMeshQuestionPreview"];
+        };
+        AssistantMeshInquiryCitation: {
+            /** Format: uuid */
+            assetId: string;
+            version: number;
+            title: string;
+            /** Format: date-time */
+            observedAt: string;
+        };
+        /** @enum {string} */
+        AssistantMeshReuseFeedbackOutcome: "resolved" | "not_applicable" | "missing_diagnostic";
+        AssistantMeshReuseFeedbackInput: {
+            outcome: components["schemas"]["AssistantMeshReuseFeedbackOutcome"];
+            /** @description Required for the resolved outcome and forbidden for other outcomes. */
+            independent?: boolean;
+        };
+        AssistantMeshReuseFeedback: {
+            outcome: components["schemas"]["AssistantMeshReuseFeedbackOutcome"];
+            /** @description Whether the caller resolved the inquiry independently. Present only for the resolved outcome. */
+            independent?: boolean;
+            /** Format: date-time */
+            reportedAt: string;
+        };
+        AssistantMeshInquiry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            callerId: string;
+            /** Format: uuid */
+            ownerId: string;
+            callerName: string;
+            ownerName: string;
+            /** @description Empty after content expiry. */
+            question: string;
+            /** @enum {string} */
+            status: "answered" | "processing" | "pending" | "replied" | "expired" | "invalidated";
+            answer?: string;
+            citations?: components["schemas"]["AssistantMeshInquiryCitation"][];
+            /** @description Available only when the original caller can access both the current experience card and its exact Skill version. Execution requires an explicit request. */
+            suggestedSkill?: components["schemas"]["AssistantMeshSkillReference"];
+            /**
+             * @description Present when the authenticated caller can save reuse feedback for this inquiry.
+             * @constant
+             */
+            reuseFeedbackAvailable?: true;
+            reuseFeedback?: components["schemas"]["AssistantMeshReuseFeedback"];
+            /**
+             * @description Present only for the assignee when a team experience card was published with the reply.
+             * @constant
+             */
+            sharedExperienceCard?: true;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: date-time */
+            closedAt?: string;
+        };
+        AssistantMeshInquiryEnvelope: {
+            data: components["schemas"]["AssistantMeshInquiry"];
+        };
+        AssistantMeshInquiryListEnvelope: {
+            items: components["schemas"]["AssistantMeshInquiry"][];
+        };
+        AssistantMeshInquiryInput: {
+            /** Format: uuid */
+            ownerId: string;
+            /** Format: uuid */
+            requestId: string;
+            question: string;
+        };
+        /** @enum {string} */
+        AssistantMeshWorkStatus: "in_progress" | "blocked" | "done";
+        AssistantMeshInquiryShareReplyInput: {
+            answer: string;
+            title: string;
+            summary: string;
+            /** @enum {string} */
+            kind: "experience_card" | "work_pulse";
+            audience: components["schemas"]["AssistantMeshAudience"];
+            /**
+             * @description Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
+             * @enum {string}
+             */
+            mode?: "team_experience_card";
+            /** @description Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum. */
+            lifetimeHours?: number;
+            lifetimeDays?: number;
+            /** @description Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. */
+            skillRef?: components["schemas"]["AssistantMeshSkillReference"];
+            workStatus?: components["schemas"]["AssistantMeshWorkStatus"];
+        };
+        AssistantMeshInquiryReplyInput: {
+            answer: string;
+        };
+        AssistantMeshDelegation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            callerId: string;
+            callerName: string;
+            /** Format: uuid */
+            ownerId: string;
+            ownerName: string;
+            /** @enum {string} */
+            capability: "desktop.os-version.v1";
+            /** @enum {string} */
+            field: "productVersion" | "buildVersion";
+            inputHash: string;
+            /** @enum {string} */
+            status: "awaiting_owner_approval" | "approved" | "executing" | "awaiting_confirmation" | "completed" | "declined" | "invalidated" | "expired" | "failed";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            result?: string;
+            /** Format: date-time */
+            closedAt?: string;
+        };
+        AssistantMeshDelegationEnvelope: {
+            data: components["schemas"]["AssistantMeshDelegation"];
+        };
+        AssistantMeshDelegationListEnvelope: {
+            items: components["schemas"]["AssistantMeshDelegation"][];
+        };
+        AssistantMeshDelegationInput: {
+            /** Format: uuid */
+            ownerId: string;
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {string} */
+            capability: "desktop.os-version.v1";
+            /** @enum {string} */
+            field: "productVersion" | "buildVersion";
+        };
+        AssistantMeshDelegationDeclineInput: Record<string, never>;
+        AssistantMeshManagedDeviceInput: {
+            /** Format: uuid */
+            deviceId: string;
+            proofHash: string;
+        };
+        AssistantMeshManagedDevice: {
+            /** Format: uuid */
+            ownerId: string;
+            /** Format: uuid */
+            deviceId: string;
+        };
+        AssistantMeshManagedDeviceEnvelope: {
+            data: components["schemas"]["AssistantMeshManagedDevice"];
+        };
+        AssistantMeshDelegationApproveInput: {
+            /** Format: uuid */
+            deviceId: string;
+            proof: string;
+            inputHash: string;
+            /** @enum {string} */
+            mode: "preview" | "direct";
+        };
+        AssistantMeshDelegationClaimInput: {
+            /** Format: uuid */
+            deviceId: string;
+            proof: string;
+            inputHash: string;
+            fence: number;
+            ticket: string;
+        };
+        AssistantMeshDelegationReportInput: {
+            /** Format: uuid */
+            deviceId: string;
+            proof: string;
+            inputHash: string;
+            fence: number;
+            resultHash?: string;
+            result?: string;
+            failed?: boolean;
+        };
+        AssistantMeshDelegationDeliverInput: {
+            /** Format: uuid */
+            deviceId: string;
+            proof: string;
+            inputHash: string;
+            fence: number;
+            /** @description Device-held nonce for the preview commitment. */
+            nonce: string;
+            result: string;
+        };
+        AssistantMeshDelegationApproval: {
+            delegation: components["schemas"]["AssistantMeshDelegation"];
+            ticket: string;
+            fence: number;
+        };
+        AssistantMeshDelegationApprovalEnvelope: {
+            data: components["schemas"]["AssistantMeshDelegationApproval"];
+        };
         AIWorkbenchModelSettings: {
             /** @description Public model name exposed by AI Gateway model routes and used as the Workbench default. */
             defaultPublicModel?: string;
@@ -21429,6 +23649,38 @@ export interface components {
         AuthResultEnvelope: {
             data: components["schemas"]["AuthResult"];
         };
+        ApplicationWorkbenchRefreshRequest: {
+            applicationId: string;
+        };
+        ApplicationWorkbenchRefreshEnvelope: {
+            data: components["schemas"]["ApplicationWorkbenchRefreshResult"];
+        };
+        ApplicationWorkbenchRefreshResult: {
+            session: components["schemas"]["AuthResult"];
+            permissionSnapshot?: components["schemas"]["PermissionSnapshot"];
+            entry?: components["schemas"]["ApplicationWorkbenchEntry"];
+        };
+        ApplicationWorkbenchEntry: {
+            application: components["schemas"]["Application"];
+            environments: components["schemas"]["ApplicationEnvironmentNavigation"][];
+            services: components["schemas"]["ApplicationServiceDirectoryItem"][];
+        };
+        PermissionSnapshot: {
+            permissionKeys: string[];
+            visibleMenuIds: string[];
+            visibleMenus: components["schemas"]["VisibleMenu"][];
+        };
+        VisibleMenu: {
+            id: string;
+            parentId?: string;
+            path: string;
+            labelZh: string;
+            labelEn: string;
+            iconKey: string;
+            section: string;
+            sortOrder: number;
+            enabled: boolean;
+        };
         AuthProviderListEnvelope: {
             items: components["schemas"]["AuthProvider"][];
         };
@@ -21769,6 +24021,10 @@ export interface components {
             };
             buildSources?: components["schemas"]["BuildSource"][];
             environmentCount?: number;
+            /** @description Count of services in this application when the caller has service read permission. */
+            serviceCount?: number;
+            /** @description Deduplicated serviceKind values in this application when the caller has service read permission. */
+            serviceKinds?: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -21849,6 +24105,18 @@ export interface components {
             metadata?: {
                 [key: string]: unknown;
             };
+        };
+        ApplicationServiceDirectoryItem: {
+            id: string;
+            applicationId: string;
+            key: string;
+            name: string;
+            /** @enum {string} */
+            serviceKind: "kubernetes_workload" | "helm_release" | "external_service" | "job";
+            enabled: boolean;
+        };
+        ApplicationServiceDirectoryEnvelope: {
+            data: components["schemas"]["ApplicationServiceDirectoryItem"][];
         };
         ApplicationService: {
             deploymentTemplate?: components["schemas"]["ServiceDeploymentTemplateBinding"];
@@ -23799,6 +26067,28 @@ export interface components {
             latestWorkflow?: components["schemas"]["WorkflowRun"];
             latestRelease?: components["schemas"]["ReleaseRecord"];
         };
+        ReleaseBoardEntry: {
+            applicationEnvironmentId: string;
+            applicationId: string;
+            applicationName: string;
+            businessLineId?: string;
+            environmentId: string;
+            environmentName?: string;
+            environmentKey?: string;
+            actionKind?: string;
+            requiresApproval: boolean;
+            workflowTemplateId?: string;
+            workflowTemplateName?: string;
+            buildSourceId?: string;
+            buildSource?: components["schemas"]["BuildSource"];
+            buildPolicy?: components["schemas"]["BuildPolicy"];
+            latestBundle?: components["schemas"]["ReleaseBundle"];
+            latestExecutionTask?: components["schemas"]["ExecutionTask"];
+            targets?: components["schemas"]["ReleaseTarget"][];
+            latestBuild?: components["schemas"]["BuildRecord"];
+            latestWorkflow?: components["schemas"]["WorkflowRun"];
+            latestRelease?: components["schemas"]["ReleaseRecord"];
+        };
         ApplicationDeliveryDetail: {
             application: components["schemas"]["Application"];
             bindings?: components["schemas"]["ApplicationBindingSummary"][];
@@ -23814,6 +26104,9 @@ export interface components {
             /** @enum {string} */
             sourceStatus?: "linked" | "changed" | "replaced" | "missing" | "unavailable" | "forbidden";
             applicationEnvironmentId: string;
+            serviceId?: string;
+            serviceKey?: string;
+            healthStatus?: string;
             clusterId: string;
             namespace: string;
             workloadKind: string;
@@ -23834,6 +26127,50 @@ export interface components {
             latestBuild?: components["schemas"]["BuildRecord"];
             latestWorkflow?: components["schemas"]["WorkflowRun"];
             latestRelease?: components["schemas"]["ReleaseRecord"];
+        };
+        ApplicationEnvironmentNavigation: {
+            applicationEnvironmentId: string;
+            environmentId: string;
+            environmentName: string;
+            environmentKey: string;
+            isProduction: boolean;
+            requiresApproval: boolean;
+            actionKind?: string;
+            clusterId?: string;
+            namespace?: string;
+        };
+        ApplicationEnvironmentNavigationEnvelope: {
+            data: components["schemas"]["ApplicationEnvironmentNavigation"][];
+        };
+        ApplicationEnvironmentRuntimeSummary: {
+            environment: components["schemas"]["ApplicationRuntimeEnvironment"];
+            /** @enum {string} */
+            observationStatus: "available" | "partial" | "timeout" | "cluster_unready" | "forbidden" | "identity_mismatch" | "unconfigured" | "unavailable";
+            /** Format: date-time */
+            observedAt: string;
+        };
+        ApplicationEnvironmentRuntimeSummaryEnvelope: {
+            data: components["schemas"]["ApplicationEnvironmentRuntimeSummary"];
+        };
+        ApplicationServicePod: {
+            clusterId: string;
+            targetId?: string;
+            workloadKind: string;
+            workloadName: string;
+            /** @description Current Pod status with verified immutable UID. */
+            pod: components["schemas"]["KubernetesPod"] & {
+                uid: string;
+            };
+        };
+        ApplicationServicePods: {
+            /** @enum {string} */
+            status: "available" | "partial" | "relation_only" | "unconfigured" | "unavailable";
+            /** @description Stable reason code for an incomplete observation or unverified ownership. */
+            reason?: string;
+            items: components["schemas"]["ApplicationServicePod"][];
+        };
+        ApplicationServicePodsEnvelope: {
+            data: components["schemas"]["ApplicationServicePods"];
         };
         ApplicationRuntimeEnvironment: {
             applicationEnvironmentId: string;
@@ -25076,6 +27413,9 @@ export interface components {
         };
         ReleaseBundleListEnvelope: {
             data: components["schemas"]["ReleaseBundle"][];
+        };
+        ReleaseBoardListEnvelope: {
+            items: components["schemas"]["ReleaseBoardEntry"][];
         };
         /** @description Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients. */
         ExecutionArtifactListEnvelope: {
@@ -29330,6 +31670,244 @@ export interface components {
             data: components["schemas"]["KubernetesHelmChartDetail"];
         };
         /** @enum {string} */
+        PortalInboxCategory: "delivery" | "app_hosting" | "network_access" | "heya" | "ai_gateway";
+        /** @enum {string} */
+        PortalInboxView: "actionable" | "submitted" | "all";
+        /** @enum {string} */
+        PortalInboxItemStatus: "pending" | "approved" | "rejected" | "replied" | "invalidated" | "expired";
+        /** @enum {string} */
+        PortalInboxItemPriority: "normal" | "high" | "urgent";
+        /** @enum {string} */
+        PortalInboxItemRiskLevel: "low" | "medium" | "high" | "critical";
+        /** @enum {string} */
+        PortalInboxDecisionAction: "approve" | "reject" | "reply";
+        PortalInboxMetadataEntry: {
+            key: string;
+            label: string;
+            value: string;
+        };
+        PortalInboxItem: {
+            id: string;
+            sourceId: string;
+            category: components["schemas"]["PortalInboxCategory"];
+            subKind: string;
+            title: string;
+            summary: string;
+            status: components["schemas"]["PortalInboxItemStatus"];
+            priority: components["schemas"]["PortalInboxItemPriority"];
+            canApprove: boolean;
+            canReject: boolean;
+            requiresReasonOnReject: boolean;
+            targetPath: string;
+            /** Format: date-time */
+            createdAt: string;
+            requesterId?: string;
+            requesterName?: string;
+            requesterDepartment?: string;
+            resourceName?: string;
+            environmentOrScope?: string;
+            riskLevel?: components["schemas"]["PortalInboxItemRiskLevel"];
+            canReply?: boolean;
+            expectedDigest?: string;
+            metadata?: components["schemas"]["PortalInboxMetadataEntry"][];
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        PortalInboxCounts: {
+            totalActionable: number;
+            submittedPending: number;
+            delivery: number;
+            appHosting: number;
+            networkAccess: number;
+            heya: number;
+            aiGateway: number;
+        };
+        PortalInboxDegradedSource: {
+            category: components["schemas"]["PortalInboxCategory"];
+            reason: string;
+        };
+        PortalInboxList: {
+            items: components["schemas"]["PortalInboxItem"][];
+            counts: components["schemas"]["PortalInboxCounts"];
+            degradedSources: components["schemas"]["PortalInboxDegradedSource"][];
+        };
+        PortalInboxListEnvelope: {
+            data: components["schemas"]["PortalInboxList"];
+        };
+        PortalInboxDecisionInput: {
+            decision: components["schemas"]["PortalInboxDecisionAction"];
+            reason?: string;
+            replyContent?: string;
+            expectedDigest?: string;
+        };
+        PortalInboxDecisionResult: {
+            id: string;
+            category: components["schemas"]["PortalInboxCategory"];
+            decision: components["schemas"]["PortalInboxDecisionAction"];
+            status: components["schemas"]["PortalInboxItemStatus"];
+            /** Format: date-time */
+            decidedAt: string;
+            message?: string;
+        };
+        PortalInboxDecisionEnvelope: {
+            data: components["schemas"]["PortalInboxDecisionResult"];
+        };
+        /** @enum {string} */
+        PortalOnboardingStepKey: "account_mfa" | "desktop_client" | "launch_first_app" | "meet_heya" | "workspace_hosting";
+        /** @enum {string} */
+        PortalOnboardingVerificationSource: "system" | "manual";
+        PortalOnboardingStep: {
+            key: components["schemas"]["PortalOnboardingStepKey"];
+            title: string;
+            description: string;
+            completed: boolean;
+            verificationSource: components["schemas"]["PortalOnboardingVerificationSource"];
+            actionLabel: string;
+            actionPath: string;
+            optional: boolean;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        PortalOnboardingChecklist: {
+            dismissed: boolean;
+            completedCount: number;
+            totalCount: number;
+            allCompleted: boolean;
+            steps: components["schemas"]["PortalOnboardingStep"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PortalOnboardingEnvelope: {
+            data: components["schemas"]["PortalOnboardingChecklist"];
+        };
+        PortalOnboardingStateInput: {
+            dismissed?: boolean;
+            markStepCompleted?: components["schemas"]["PortalOnboardingStepKey"];
+            resetDismissed?: boolean;
+        };
+        /** @enum {string} */
+        ControlPlaneBackupEncryptionAlgorithm: "AES-256-GCM";
+        /** @enum {string} */
+        ControlPlaneBackupTriggerType: "manual" | "scheduled" | "pre_restore";
+        /** @enum {string} */
+        ControlPlaneBackupStatus: "running" | "succeeded" | "failed" | "restored";
+        ControlPlaneBackupConfig: {
+            enabled: boolean;
+            scheduleEnabled: boolean;
+            intervalHours: number;
+            retentionCount: number;
+            endpoint: string;
+            bucket: string;
+            prefix: string;
+            region: string;
+            forcePathStyle: boolean;
+            hasCredentials: boolean;
+            hasEncryptionKey: boolean;
+            encryptionAlgorithm: components["schemas"]["ControlPlaneBackupEncryptionAlgorithm"];
+            /** Format: date-time */
+            updatedAt: string;
+            accessKeyPreview?: string;
+            keyFingerprint?: string;
+            /** Format: date-time */
+            lastScheduledRunAt?: string;
+            /** Format: date-time */
+            nextScheduledRunAt?: string;
+            lastError?: string;
+            updatedBy?: string;
+        };
+        ControlPlaneBackupConfigEnvelope: {
+            data: components["schemas"]["ControlPlaneBackupConfig"];
+        };
+        ControlPlaneBackupConfigInput: {
+            enabled: boolean;
+            scheduleEnabled: boolean;
+            intervalHours: number;
+            retentionCount: number;
+            endpoint: string;
+            bucket: string;
+            prefix: string;
+            region: string;
+            forcePathStyle: boolean;
+            accessKeyId?: string;
+            secretAccessKey?: string;
+            encryptionPassphrase?: string;
+        };
+        ControlPlaneBackupConfigTestInput: {
+            endpoint?: string;
+            bucket?: string;
+            prefix?: string;
+            region?: string;
+            forcePathStyle?: boolean;
+            accessKeyId?: string;
+            secretAccessKey?: string;
+            encryptionPassphrase?: string;
+        };
+        ControlPlaneBackupConnectionTestResult: {
+            reachable: boolean;
+            bucketAccessible: boolean;
+            writeVerified: boolean;
+            encryptionReady: boolean;
+            /** Format: date-time */
+            checkedAt: string;
+            message?: string;
+        };
+        ControlPlaneBackupConnectionTestEnvelope: {
+            data: components["schemas"]["ControlPlaneBackupConnectionTestResult"];
+        };
+        ControlPlaneBackupTableCount: {
+            table: string;
+            rows: number;
+        };
+        ControlPlaneBackupRecord: {
+            id: string;
+            triggerType: components["schemas"]["ControlPlaneBackupTriggerType"];
+            status: components["schemas"]["ControlPlaneBackupStatus"];
+            objectKey: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            sha256Digest: string;
+            encryptionAlgorithm: components["schemas"]["ControlPlaneBackupEncryptionAlgorithm"];
+            schemaMigrationVersion: number;
+            tableCounts: components["schemas"]["ControlPlaneBackupTableCount"][];
+            /** Format: date-time */
+            startedAt: string;
+            note?: string;
+            keyFingerprint?: string;
+            errorMessage?: string;
+            createdBy?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            restoredAt?: string;
+        };
+        ControlPlaneBackupListEnvelope: {
+            items: components["schemas"]["ControlPlaneBackupRecord"][];
+        };
+        ControlPlaneBackupCreateInput: {
+            note?: string;
+        };
+        ControlPlaneBackupEnvelope: {
+            data: components["schemas"]["ControlPlaneBackupRecord"];
+        };
+        ControlPlaneBackupRestoreInput: {
+            dryRun: boolean;
+            confirmBackupId: string;
+        };
+        ControlPlaneBackupRestoreResult: {
+            backupId: string;
+            dryRun: boolean;
+            verifiedIntegrity: boolean;
+            schemaMigrationVersion: number;
+            restoredTables: string[];
+            /** Format: date-time */
+            completedAt: string;
+            preRestoreBackupId?: string;
+            message?: string;
+        };
+        ControlPlaneBackupRestoreEnvelope: {
+            data: components["schemas"]["ControlPlaneBackupRestoreResult"];
+        };
+        /** @enum {string} */
         RiskLevel: "read" | "analyze" | "mutate" | "execute" | "high";
         /** @enum {string} */
         ClusterCapabilityStatus: "available" | "partial" | "unsupported";
@@ -31800,6 +34378,7 @@ export interface components {
             aiProviderAdapters?: string[];
             agentProfiles?: string[];
             gatewayPolicyPacks?: string[];
+            dshHooks?: string[];
         };
         CompanionAsset: {
             path: string;
@@ -31914,11 +34493,20 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @enum {string} */
+        PluginSlotKind: "storage.driver" | "ai.auth-provider" | "observe.signal-provider" | "identity.credential-broker" | "network.proxy-engine";
+        /** @enum {string} */
+        PluginBundleMode: "dynamic" | "packaged";
+        /** @enum {string} */
+        PluginRepositorySourceType: "github" | "gitea" | "gitlab" | "https-descriptor";
         PluginCapabilityRequest: {
             tools?: string[];
             resources?: string[];
             prompts?: string[];
             skills?: string[];
+            slots?: components["schemas"]["PluginSlotKind"][];
+            mcpPresets?: string[];
+            dshHooks?: string[];
         };
         PluginPermissionRequest: {
             required?: string[];
@@ -31939,6 +34527,7 @@ export interface components {
         PluginRuntimeSpec: {
             /** @enum {string} */
             mode: "manifest-only" | "external-http" | "managed-container" | "executable-package-v1";
+            bundleMode?: components["schemas"]["PluginBundleMode"];
             endpoint?: string;
             healthPath?: string;
             manifestPath?: string;
@@ -32136,15 +34725,62 @@ export interface components {
         };
         PluginStorageDriverPackage: {
             driverId: string;
-            /** @constant */
-            protocol: "object-storage/v1";
+            protocol: string | "object-storage/v1" | "plugin-rpc/v1" | "ai.auth-provider/v1" | "observe.signal-provider/v1" | "identity.credential-broker/v1" | "network.proxy-engine/v1";
             platforms: {
                 [key: string]: components["schemas"]["PluginReleaseArtifact"];
+            };
+        };
+        PluginDesktopComponentPackage: {
+            bundleMode: components["schemas"]["PluginBundleMode"];
+            targets?: ("macos" | "windows" | "linux")[];
+            web?: components["schemas"]["PluginReleaseArtifact"];
+            platforms?: {
+                [key: string]: components["schemas"]["PluginReleaseArtifact"];
+            };
+            externalRuntime?: {
+                /** @enum {string} */
+                ownership: "external" | "soha_owned";
+                protocol?: string;
             };
         };
         PluginPackageComponents: {
             backend?: components["schemas"]["PluginStorageDriverPackage"];
             web?: components["schemas"]["PluginReleaseArtifact"];
+            desktop?: components["schemas"]["PluginDesktopComponentPackage"];
+        };
+        PluginActionInvokeRequest: {
+            actionId: string;
+            version: string;
+            connectionId?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+        };
+        PluginActionInvokeResult: {
+            pluginId: string;
+            version: string;
+            actionId: string;
+            result?: {
+                [key: string]: unknown;
+            };
+        };
+        ResponseMeta: {
+            requestId?: string;
+        };
+        PluginSandboxSession: {
+            pluginId: string;
+            version: string;
+            /** @description Same-origin path in the form /api/v1/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/index.html. */
+            entryPath: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        PluginSandboxSessionEnvelope: {
+            data: components["schemas"]["PluginSandboxSession"];
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        PluginActionInvokeEnvelope: {
+            data: components["schemas"]["PluginActionInvokeResult"];
         };
         PluginReleaseAttestation: {
             /** @constant */
@@ -32161,6 +34797,7 @@ export interface components {
             name: string;
             version: string;
             publisher: string;
+            bundleMode?: components["schemas"]["PluginBundleMode"];
             /** @enum {string} */
             type: "skill" | "skill-pack" | "mcp-preset" | "connector" | "ai-provider-adapter" | "agent-profile" | "gateway-policy-pack" | "diagnostic" | "resource-extension" | "observability-provider" | "metric-extension" | "notification-channel" | "identity-template" | "ui-extension" | "companion-pack";
             description?: string;
@@ -32224,6 +34861,9 @@ export interface components {
             publisherInfo?: components["schemas"]["MarketplacePublisher"];
             sourceInfo?: components["schemas"]["PluginSourceInfo"];
             compatibility?: components["schemas"]["PluginCompatibility"];
+            slots?: components["schemas"]["PluginSlotKind"][];
+            bundleMode?: components["schemas"]["PluginBundleMode"];
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             versions?: components["schemas"]["MarketplacePluginVersion"][];
             advisories?: components["schemas"]["MarketplaceAdvisory"][];
             deprecated?: boolean;
@@ -32339,7 +34979,7 @@ export interface components {
         /** @description Server-computed distribution source. Never use author-provided catalog or manifest claims as trust evidence. */
         PluginSourceInfo: {
             /** @enum {string} */
-            kind: "marketplace" | "github-repo" | "direct-manifest";
+            kind: "marketplace" | "github-repo" | "direct-manifest" | "gitea-repo" | "gitlab-repo" | "https-descriptor";
             canonicalSource: string;
             sourceId?: string;
             /** @description Selected repository revision, including a qualified release tag when available. Use commitSha for the immutable revision. */
@@ -32357,8 +34997,9 @@ export interface components {
             official: boolean;
         };
         PluginRepositoryPreviewRequest: {
-            /** @description Public GitHub repository, tree revision, or published release tag URL. The manifest must be at the repository root. */
+            /** @description Public GitHub, self-hosted Gitea, GitLab, or HTTPS single-plugin descriptor URL. The manifest must be at the repository root. */
             repositoryUrl: string;
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             /** @description Optional branch, tag or commit. A ref in the URL must match this value if both are supplied. A bare URL selects the latest stable release, or asks the caller to explicitly select a branch when no stable release exists. */
             ref?: string;
             /** @description Marketplace plugin identity. Supply with marketplaceSourceId for a registered repository preview. */
@@ -32370,6 +35011,7 @@ export interface components {
         };
         PluginRepositoryRefsRequest: {
             repositoryUrl: string;
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             /** @enum {string} */
             kind: "release" | "branch";
             page?: number;
@@ -32403,8 +35045,7 @@ export interface components {
             items: components["schemas"]["PluginUpdate"][];
         };
         PluginRepositoryPreviewSource: {
-            /** @constant */
-            kind: "github-repo";
+            kind: string | "github-repo" | "gitea-repo" | "gitlab-repo" | "https-descriptor";
             canonicalSource: string;
             /** @description Selected repository revision, including a qualified release tag when available. */
             pinnedRef?: string;
@@ -33589,6 +36230,92 @@ export interface components {
         NetworkNASBindingStatus: "active" | "disabled";
         /** @enum {string} */
         NetworkAccessMedium: "wifi" | "wired";
+        /**
+         * @description strict_online is persisted for B1 but unavailable for enforcement. open_guest_bootstrap is a Wi-Fi bootstrap network without RADIUS entitlement.
+         * @enum {string}
+         */
+        NetworkAccessNetworkKind: "standard" | "strict_online" | "open_guest_bootstrap";
+        /** @description Empty subject arrays match any subject. Core applies deny precedence before allow. */
+        NetworkAccessNetworkRule: {
+            effect: components["schemas"]["NetworkPolicyEffect"];
+            subjects: components["schemas"]["NetworkPolicySubjects"];
+            deviceIds?: string[];
+            deviceStatuses?: components["schemas"]["EndpointDeviceStatus"][];
+            postureStatuses?: components["schemas"]["EndpointDevicePostureStatus"][];
+            authenticationMethods?: ("eap_tls" | "eap_ttls_pap")[];
+            scheduleStartMinute?: number;
+            scheduleEndMinute?: number;
+            vlanId?: number;
+            filterId?: string;
+            sessionTimeoutSeconds?: number;
+        };
+        NetworkAccessNetworkInput: {
+            siteId: string;
+            name: string;
+            accessMedium: components["schemas"]["NetworkAccessMedium"];
+            kind: components["schemas"]["NetworkAccessNetworkKind"];
+            enabled: boolean;
+            nasBindingIds: string[];
+            priority: number;
+            autoConnect: boolean;
+            /** @description Wi-Fi SSID. Core restricts this to Wi-Fi access networks. */
+            ssid?: string;
+            /** @description Wi-Fi BSSIDs. Core restricts this to Wi-Fi access networks. */
+            bssids?: string[];
+            /** @description Wired port identifiers. Core restricts this to wired access networks. */
+            portIds?: string[];
+            /**
+             * Format: int64
+             * @description Wired port range start. Core restricts this to wired access networks and validates the range order.
+             */
+            portStart?: number;
+            /**
+             * Format: int64
+             * @description Wired port range end. Core restricts this to wired access networks and validates the range order.
+             */
+            portEnd?: number;
+            vlanId?: number;
+            filterId?: string;
+            sessionTimeoutSeconds?: number;
+            rules: components["schemas"]["NetworkAccessNetworkRule"][];
+        };
+        NetworkAccessNetwork: {
+            id: string;
+            configuration: components["schemas"]["NetworkAccessNetworkInput"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        NetworkAccessNetworkEnvelope: {
+            data: components["schemas"]["NetworkAccessNetwork"];
+        };
+        NetworkAccessNetworkListEnvelope: {
+            items: components["schemas"]["NetworkAccessNetwork"][];
+        };
+        NetworkAccessNetworkPreviewInput: {
+            siteId: string;
+            userId: string;
+            deviceId: string;
+            /**
+             * @default eap_tls
+             * @enum {string}
+             */
+            authenticationMethod?: "eap_tls" | "eap_ttls_pap";
+            draft?: components["schemas"]["NetworkAccessNetworkInput"];
+        };
+        NetworkAccessNetworkDecision: {
+            accessNetworkId: string;
+            name: string;
+            allowed: boolean;
+            reasonCode: string;
+            accessProfile?: components["schemas"]["NetworkAccessProfile"];
+            /** @description One-based index of the first matching rule that determined the decision, when applicable. */
+            matchedRuleIndex?: number;
+        };
+        NetworkAccessNetworkDecisionListEnvelope: {
+            items: components["schemas"]["NetworkAccessNetworkDecision"][];
+        };
         /** @enum {string} */
         NetworkAccessDeviceType: "wireless_controller" | "access_point" | "switch" | "other";
         /** @enum {string} */
@@ -33604,9 +36331,39 @@ export interface components {
             policyVersion: number;
             provisioningAvailable?: boolean;
             provisioningReason?: string;
+            accessNetworkId?: string;
+            networkName?: string;
+            recommendationPriority?: number;
+            autoConnect?: boolean;
+            nasSession?: components["schemas"]["NetworkConnectionNASSession"];
+            /** @description Present for strict networks when bootstrap details are requested. Lease expiry reflects the current bound device and account. */
+            strictOnline?: {
+                /** Format: date-time */
+                leaseUntil?: string;
+            };
+        };
+        /** @description Last Core observation of the NAS session bound to this access network and registered device. */
+        NetworkConnectionNASSession: {
+            /**
+             * @description Pending awaits accounting, observed has an active accounting record, ended records a stop or expired authorization, and unknown means accounting cannot confirm the session.
+             * @enum {string}
+             */
+            state: "pending" | "observed" | "ended" | "unknown";
+            /** Format: date-time */
+            lastReceivedAt?: string;
         };
         NetworkConnectionOptionListEnvelope: {
             items: components["schemas"]["NetworkConnectionOption"][];
+            bootstrapNetworks?: components["schemas"]["NetworkAccessBootstrapOption"][];
+        };
+        /** @description Wi-Fi bootstrap metadata without RADIUS material. Returned only for explicitly requested authorized callers. */
+        NetworkAccessBootstrapOption: {
+            accessNetworkId: string;
+            siteId: string;
+            name: string;
+            ssid: string;
+            priority: number;
+            autoConnect: boolean;
         };
         NetworkNASBindingInput: {
             nasId: string;
@@ -35318,6 +38075,13 @@ export interface components {
              * @description Present only when the current container state is terminated, including a successful zero exit code.
              */
             exitCode?: number;
+            /** @description Reason reported for the previous terminated container instance. */
+            lastTerminationReason?: string;
+            /**
+             * Format: int32
+             * @description Exit code of the previous terminated container instance, including zero.
+             */
+            lastTerminationExitCode?: number;
         };
         KubernetesObservedResourceYamlInput: {
             content: string;
@@ -36017,6 +38781,571 @@ export interface components {
             groups: components["schemas"]["NetworkProxyGroup"][];
             rules: components["schemas"]["NetworkProxyRule"][];
         };
+        /** @enum {string} */
+        AppHostingOrganizationVisibilityPolicy: "allow_direct" | "require_approval" | "disabled";
+        AppHostingQuotaOverride: {
+            /** @enum {string} */
+            scope: "team" | "role";
+            id: string;
+            /** Format: int32 */
+            maxStaticApps?: number;
+            /** Format: int32 */
+            maxDynamicApps?: number;
+        };
+        AppHostingRuntimeLimits: {
+            /** Format: int32 */
+            cpuMilli: number;
+            /** Format: int32 */
+            memoryMiB: number;
+            /** Format: int32 */
+            maxReplicas: number;
+            /** Format: int32 */
+            scaleDownSeconds: number;
+        };
+        AppHostingGovernance: {
+            /** Format: int32 */
+            maxDynamicAppsPerOwner: number;
+            quotaOverrides: components["schemas"]["AppHostingQuotaOverride"][];
+            runtimeLimits: components["schemas"]["AppHostingRuntimeLimits"];
+            /**
+             * Format: int32
+             * @description Administrative alert threshold per managed application database in MiB.
+             */
+            dataCapacityWarningMiB: number;
+        };
+        AppHostingSettings: {
+            governance?: components["schemas"]["AppHostingGovernance"];
+            enabled: boolean;
+            appsDomain: string;
+            publicScheme: string;
+            storageIntegrationId: string;
+            storagePrefix: string;
+            gatewayTokenConfigured: boolean;
+            allowOrganizationVisibility: boolean;
+            organizationVisibilityPolicy?: components["schemas"]["AppHostingOrganizationVisibilityPolicy"];
+            /** Format: int64 */
+            policyVersion?: number;
+            /** Format: int64 */
+            maxBundleCompressedBytes: number;
+            /** Format: int64 */
+            maxBundleUncompressedBytes: number;
+            /** Format: int32 */
+            maxBundleFileCount: number;
+            /** Format: int32 */
+            maxAppsPerOwner: number;
+            /** Format: int32 */
+            retainedRevisionsPerApp: number;
+            updatedBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AppHostingSettingsResponse: {
+            data: components["schemas"]["AppHostingSettings"];
+        };
+        AppHostingSettingsUpdateRequest: {
+            governance?: components["schemas"]["AppHostingGovernance"];
+            enabled: boolean;
+            appsDomain?: string;
+            publicScheme?: string;
+            storageIntegrationId?: string;
+            storagePrefix?: string;
+            allowOrganizationVisibility?: boolean;
+            organizationVisibilityPolicy?: components["schemas"]["AppHostingOrganizationVisibilityPolicy"];
+            /** Format: int64 */
+            maxBundleCompressedBytes?: number;
+            /** Format: int64 */
+            maxBundleUncompressedBytes?: number;
+            /** Format: int32 */
+            maxBundleFileCount?: number;
+            /** Format: int32 */
+            maxAppsPerOwner?: number;
+            /** Format: int32 */
+            retainedRevisionsPerApp?: number;
+        };
+        UpdateAppHostingSettingsRequest: components["schemas"]["AppHostingSettingsUpdateRequest"];
+        AppHostingGatewayTokenRotateRequest: {
+            reason?: string;
+        };
+        AppHostingGatewayTokenSecret: {
+            /** Format: password */
+            token: string;
+            /** Format: date-time */
+            rotatedAt: string;
+        };
+        AppHostingGatewayTokenRotateResponse: {
+            data: components["schemas"]["AppHostingGatewayTokenSecret"];
+        };
+        AppHostingAudienceUser: {
+            id: string;
+            username: string;
+            displayName: string;
+            department?: string;
+        };
+        AppHostingAudienceTeam: {
+            id: string;
+            name: string;
+            slug?: string;
+        };
+        AppHostingAudienceCandidates: {
+            users: components["schemas"]["AppHostingAudienceUser"][];
+            teams: components["schemas"]["AppHostingAudienceTeam"][];
+        };
+        AppHostingAudienceCandidatesResponse: {
+            data: components["schemas"]["AppHostingAudienceCandidates"];
+        };
+        /** @enum {string} */
+        HostedAppListScope: "mine" | "all";
+        /** @enum {string} */
+        HostedAppKind: "static" | "dynamic";
+        /** @enum {string} */
+        HostedAppStatus: "draft" | "online" | "offline" | "suspended_by_admin";
+        /** @enum {string} */
+        HostedAppVisibilityMode: "private" | "selected" | "organization";
+        HostedAppVisibilityScope: {
+            mode: components["schemas"]["HostedAppVisibilityMode"];
+            userIds?: string[];
+            teamIds?: string[];
+        };
+        HostedAppVisibilityInput: {
+            mode: components["schemas"]["HostedAppVisibilityMode"];
+            userIds?: string[];
+            teamIds?: string[];
+        };
+        HostedAppUserSummary: {
+            userId: string;
+            displayName: string;
+            avatarUrl?: string;
+            teamNames: string[];
+        };
+        /** @enum {string} */
+        HostedAppVisibilityApprovalStatus: "pending" | "approved" | "rejected" | "withdrawn" | "invalidated";
+        HostedAppVisibilityApproval: {
+            id: string;
+            appId: string;
+            appName: string;
+            appDnsLabel: string;
+            requesterUserId: string;
+            requesterProfile?: components["schemas"]["HostedAppUserSummary"];
+            currentVisibility: components["schemas"]["HostedAppVisibilityScope"];
+            requestedVisibility: components["schemas"]["HostedAppVisibilityScope"];
+            /** Format: int64 */
+            baseRouteGeneration: number;
+            /** Format: int64 */
+            policyVersion: number;
+            status: components["schemas"]["HostedAppVisibilityApprovalStatus"];
+            reason?: string;
+            reviewerUserId?: string;
+            reviewComment?: string;
+            invalidationReason?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            decidedAt?: string;
+        };
+        HostedAppVisibilityApprovalList: {
+            items: components["schemas"]["HostedAppVisibilityApproval"][];
+            total: number;
+        };
+        HostedAppVisibilityApprovalListResponse: {
+            data: components["schemas"]["HostedAppVisibilityApprovalList"];
+        };
+        /** @enum {string} */
+        HostedAppApprovalListScope: "mine" | "all";
+        HostedApp: {
+            id: string;
+            name: string;
+            description?: string;
+            kind: components["schemas"]["HostedAppKind"];
+            dnsLabel: string;
+            host: string;
+            /** Format: uri */
+            url: string;
+            spaFallback: boolean;
+            ownerUserId: string;
+            ownerProfile?: components["schemas"]["HostedAppUserSummary"];
+            maintainerUserIds: string[];
+            maintainers?: components["schemas"]["HostedAppUserSummary"][];
+            visibility: components["schemas"]["HostedAppVisibilityScope"];
+            pendingVisibilityApproval?: components["schemas"]["HostedAppVisibilityApproval"];
+            status: components["schemas"]["HostedAppStatus"];
+            suspendedReason?: string;
+            activeRevisionId?: string;
+            /** Format: int64 */
+            activeRevisionNumber?: number;
+            /** Format: int64 */
+            totalBytes?: number;
+            /** Format: int64 */
+            routeGeneration: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        HostedAppResponse: {
+            data: components["schemas"]["HostedApp"];
+        };
+        HostedAppList: {
+            items: components["schemas"]["HostedApp"][];
+            total: number;
+        };
+        HostedAppListResponse: {
+            data: components["schemas"]["HostedAppList"];
+        };
+        CreateHostedAppRequest: {
+            name: string;
+            slug?: string;
+            description?: string;
+            kind?: components["schemas"]["HostedAppKind"];
+            spaFallback?: boolean;
+            visibility?: components["schemas"]["HostedAppVisibilityInput"];
+            /** @description Create a private draft without applying visibility or requesting approval. Use visibility only to match the idempotent app creation request. Attach the intended audience to the subsequent revision upload. */
+            deferVisibilityUntilPublication?: boolean;
+            idempotencyKey?: string;
+        };
+        UpdateHostedAppRequest: {
+            name?: string;
+            description?: string;
+            spaFallback?: boolean;
+        };
+        UpdateHostedAppVisibilityRequest: {
+            visibility: components["schemas"]["HostedAppVisibilityInput"];
+            reason?: string;
+        };
+        UpdateHostedAppMaintainersRequest: {
+            maintainerUserIds: string[];
+        };
+        TransferHostedAppOwnershipRequest: {
+            newOwnerUserId: string;
+            reason?: string;
+        };
+        DeleteHostedAppRequest: {
+            confirmationName: string;
+            reason?: string;
+        };
+        DeleteHostedAppResult: {
+            appId: string;
+            deleted: boolean;
+        };
+        DeleteHostedAppResponse: {
+            data: components["schemas"]["DeleteHostedAppResult"];
+        };
+        ApproveHostedAppVisibilityRequest: {
+            comment?: string;
+        };
+        RejectHostedAppVisibilityRequest: {
+            comment: string;
+        };
+        HostedAppVisibilityApprovalDecisionResult: {
+            approval: components["schemas"]["HostedAppVisibilityApproval"];
+            app: components["schemas"]["HostedApp"];
+        };
+        HostedAppVisibilityApprovalDecisionResponse: {
+            data: components["schemas"]["HostedAppVisibilityApprovalDecisionResult"];
+        };
+        PortalHostedAppItem: {
+            id: string;
+            name: string;
+            description: string;
+            kind: components["schemas"]["HostedAppKind"];
+            dnsLabel: string;
+            host: string;
+            /** Format: uri */
+            url: string;
+            author: components["schemas"]["HostedAppUserSummary"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PortalHostedAppAuthorSummary: {
+            userId: string;
+            displayName: string;
+            avatarUrl?: string;
+            teamNames: string[];
+            visibleAppCount: number;
+        };
+        PortalHostedAppCatalog: {
+            items: components["schemas"]["PortalHostedAppItem"][];
+            authors: components["schemas"]["PortalHostedAppAuthorSummary"][];
+            selectedAuthor?: components["schemas"]["PortalHostedAppAuthorSummary"];
+            myAppsCount: number;
+            total: number;
+        };
+        PortalHostedAppCatalogResponse: {
+            data: components["schemas"]["PortalHostedAppCatalog"];
+        };
+        /** @enum {string} */
+        WorkspaceHostedAppSourceKind: "personal_environment" | "conversation_artifact";
+        WorkspaceHostedAppSource: {
+            kind: components["schemas"]["WorkspaceHostedAppSourceKind"];
+            sourcePath?: string;
+            assistantId?: string;
+            /** Format: int64 */
+            environmentVersion?: number;
+            sessionId?: string;
+            artifactId?: string;
+            entryFileName?: string;
+        };
+        WorkspaceHostedAppDeploymentRequest: {
+            /** @description Application kind for a new workspace deployment. Defaults to static. Dynamic deployments require a personal environment source. */
+            kind?: components["schemas"]["HostedAppKind"];
+            appId?: string;
+            name?: string;
+            slug?: string;
+            description?: string;
+            spaFallback?: boolean;
+            visibility?: components["schemas"]["HostedAppVisibilityInput"];
+            visibilityReason?: string;
+            source: components["schemas"]["WorkspaceHostedAppSource"];
+            idempotencyKey: string;
+        };
+        WorkspaceHostedAppDeploymentResult: {
+            app: components["schemas"]["HostedApp"];
+            revision: components["schemas"]["HostedAppRevision"];
+            created: boolean;
+        };
+        WorkspaceHostedAppDeploymentResponse: {
+            data: components["schemas"]["WorkspaceHostedAppDeploymentResult"];
+        };
+        HostedAppLifecycleActionRequest: {
+            reason?: string;
+        };
+        HostedAppSuspendRequest: {
+            reason: string;
+        };
+        HostedAppPreflightRequest: {
+            kind: components["schemas"]["HostedAppKind"];
+            /** Format: int64 */
+            compressedBytes?: number;
+            /** Format: int64 */
+            uncompressedBytes: number;
+            /** Format: int32 */
+            fileCount: number;
+            hasIndexHtml: boolean;
+            spaFallback?: boolean;
+            samplePaths?: string[];
+            flaggedFiles?: string[];
+        };
+        HostedAppPreflightResult: {
+            allowed: boolean;
+            appId: string;
+            /** Format: uri */
+            url: string;
+            blockers: string[];
+            warnings: string[];
+            /** Format: int64 */
+            maxCompressedBytes: number;
+            /** Format: int64 */
+            maxUncompressedBytes: number;
+            /** Format: int32 */
+            maxFileCount: number;
+        };
+        HostedAppPreflightResponse: {
+            data: components["schemas"]["HostedAppPreflightResult"];
+        };
+        /** @enum {string} */
+        HostedAppRevisionStatus: "uploading" | "validating" | "ready" | "failed" | "evicted";
+        HostedAppManifestFile: {
+            path: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            sha256: string;
+            contentType: string;
+            etag: string;
+            objectKey: string;
+        };
+        HostedAppRevision: {
+            id: string;
+            appId: string;
+            /** Format: int64 */
+            revisionNumber: number;
+            description?: string;
+            kind: components["schemas"]["HostedAppKind"];
+            status: components["schemas"]["HostedAppRevisionStatus"];
+            bundleSha256: string;
+            /** @description Immutable OCI image reference verified for this dynamic revision. */
+            imageRef?: string;
+            /** @description Current dynamic deployment phase, when a build or readiness check is in progress. */
+            buildPhase?: string;
+            /** Format: int32 */
+            fileCount: number;
+            /** Format: int64 */
+            totalBytes: number;
+            spaFallback: boolean;
+            storageIntegrationId?: string;
+            storagePrefix?: string;
+            failureStage?: string;
+            failureReason?: string;
+            idempotencyKey?: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            activatedAt?: string;
+        };
+        HostedAppRevisionResponse: {
+            data: components["schemas"]["HostedAppRevision"];
+        };
+        HostedAppRevisionList: {
+            items: components["schemas"]["HostedAppRevision"][];
+            total: number;
+        };
+        HostedAppRevisionListResponse: {
+            data: components["schemas"]["HostedAppRevisionList"];
+        };
+        HostedAppDeploymentReceipt: {
+            app: components["schemas"]["HostedApp"];
+            revision: components["schemas"]["HostedAppRevision"];
+            reusedIdempotencyKey: boolean;
+        };
+        HostedAppDeploymentResponse: {
+            data: components["schemas"]["HostedAppDeploymentReceipt"];
+        };
+        HostedAppRollbackRequest: {
+            targetRevisionId: string;
+            idempotencyKey?: string;
+            reason?: string;
+        };
+        HostedAppRuntimeConfig: {
+            /** @description Names of configured environment variables. Values are write-only. */
+            environmentKeys: string[];
+            /** @description Current maintainers explicitly trusted by the application owner to publish with runtime credentials. */
+            sensitivePublisherIds?: string[];
+            /** Format: int64 */
+            dataWarningBytes: number;
+        };
+        HostedAppEnvironmentVariableInput: {
+            name: string;
+            value: string;
+        };
+        UpdateHostedAppRuntimeConfigRequest: {
+            setEnvironment?: components["schemas"]["HostedAppEnvironmentVariableInput"][];
+            removeEnvironment?: string[];
+            /** @description Replace the current owner-consented set. An empty list clears all consent. */
+            sensitivePublisherIds?: string[];
+            /** @description Required when granting any maintainer access to application data and runtime secrets through publishing. */
+            acknowledgeSensitiveAccess?: boolean;
+            /** Format: int64 */
+            dataWarningBytes?: number;
+        };
+        /** @enum {string} */
+        HostedAppRuntimeUsageStatus: "available" | "not_enabled" | "unavailable";
+        HostedAppRuntimeUsage: {
+            status: components["schemas"]["HostedAppRuntimeUsageStatus"];
+            /** Format: int64 */
+            bytes?: number;
+            /** Format: int64 */
+            warningBytes: number;
+            warning: boolean;
+            /** Format: date-time */
+            sampledAt?: string;
+        };
+        /** @enum {string} */
+        HostedAppVisitorAttribute: "email" | "department";
+        HostedAppVisitorAttributeRequest: {
+            id: string;
+            reason: string;
+            fields: components["schemas"]["HostedAppVisitorAttribute"][];
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        HostedAppVisitorAttributes: {
+            granted: components["schemas"]["HostedAppVisitorAttribute"][];
+            pending?: components["schemas"]["HostedAppVisitorAttributeRequest"];
+        };
+        RequestHostedAppVisitorAttributesRequest: {
+            fields: components["schemas"]["HostedAppVisitorAttribute"][];
+            reason: string;
+        };
+        DecideHostedAppVisitorAttributesRequest: {
+            /** @description Pending request identifier. Omit with empty fields to revoke the existing grant. */
+            requestId?: string;
+            /** @description Approved subset. Empty fields with a request identifier reject the request. */
+            fields: components["schemas"]["HostedAppVisitorAttribute"][];
+        };
+        HostedAppRevisionLog: {
+            /** @enum {string} */
+            source: "build" | "runtime";
+            code: string;
+            message: string;
+            /** Format: date-time */
+            at: string;
+        };
+        HostedAppRevisionLogs: {
+            items: components["schemas"]["HostedAppRevisionLog"][];
+        };
+        HostedAppRuntimeConfigResponse: {
+            data: components["schemas"]["HostedAppRuntimeConfig"];
+        };
+        HostedAppRuntimeUsageResponse: {
+            data: components["schemas"]["HostedAppRuntimeUsage"];
+        };
+        HostedAppVisitorAttributesResponse: {
+            data: components["schemas"]["HostedAppVisitorAttributes"];
+        };
+        HostedAppRevisionLogsResponse: {
+            data: components["schemas"]["HostedAppRevisionLogs"];
+        };
+        HostedAppVisitorIdentity: {
+            id: string;
+            username?: string;
+            displayName: string;
+            /** @description Present only when the application has an administrator-approved grant. */
+            department?: string;
+            email?: string;
+            teams?: string[];
+        };
+        HostedAppTicketExchangeRequest: {
+            /** Format: password */
+            ticket: string;
+            host: string;
+            gatewayState?: string;
+        };
+        HostedAppTicketExchangeResult: {
+            sessionId: string;
+            principalUserId: string;
+            appId: string;
+            dnsLabel: string;
+            host: string;
+            /** Format: int64 */
+            routeGeneration: number;
+            returnPath: string;
+            /** Format: date-time */
+            expiresAt: string;
+            user: components["schemas"]["HostedAppVisitorIdentity"];
+        };
+        HostedAppTicketExchangeResponse: {
+            data: components["schemas"]["HostedAppTicketExchangeResult"];
+        };
+        HostedAppGatewayAccessCheckRequest: {
+            host: string;
+            userId?: string;
+            sessionId?: string;
+        };
+        /** @enum {string} */
+        HostedAppAccessDecisionKind: "allow" | "unauthenticated" | "forbidden" | "offline" | "not_found";
+        HostedAppGatewayAccessDecision: {
+            decision: components["schemas"]["HostedAppAccessDecisionKind"];
+            appId?: string;
+            dnsLabel?: string;
+            host: string;
+            appStatus?: components["schemas"]["HostedAppStatus"];
+            /** Format: int64 */
+            routeGeneration?: number;
+            spaFallback?: boolean;
+            activeRevisionId?: string;
+            /** @description Cluster-local service name for a dynamic revision, resolved in the gateway's configured runtime namespace. */
+            runtimeService?: string;
+            storageIntegrationId?: string;
+            storagePrefix?: string;
+            files?: components["schemas"]["HostedAppManifestFile"][];
+            user?: components["schemas"]["HostedAppVisitorIdentity"];
+            reason?: string;
+        };
+        AppHostingGatewayAccessDecision: components["schemas"]["HostedAppGatewayAccessDecision"];
+        HostedAppGatewayAccessCheckResponse: {
+            data: components["schemas"]["HostedAppGatewayAccessDecision"];
+        };
     };
     responses: {
         /** @description Stable redacted Identity protocol or management error. */
@@ -36048,6 +39377,9 @@ export interface components {
         };
     };
     parameters: {
+        HostedAppID: string;
+        HostedAppRevisionID: string;
+        HostedAppApprovalID: string;
         MenuID: string;
         AccessRoleID: string;
         UserID: string;
@@ -36056,6 +39388,8 @@ export interface components {
         ScopeGrantID: string;
         IdentityApplicationID: string;
         PortalApplicationID: string;
+        PortalInboxItemID: string;
+        ControlPlaneBackupID: string;
         BrowserHandoffID: string;
         IdentityProviderID: string;
         IdentityPolicyID: string;
@@ -36347,6 +39681,36 @@ export type BrowserHandoff = components['schemas']['BrowserHandoff'];
 export type BrowserHandoffEnvelope = components['schemas']['BrowserHandoffEnvelope'];
 export type BrowserHandoffCompletion = components['schemas']['BrowserHandoffCompletion'];
 export type BrowserHandoffCompletionEnvelope = components['schemas']['BrowserHandoffCompletionEnvelope'];
+export type SpaceMapFloorKind = components['schemas']['SpaceMapFloorKind'];
+export type SpaceMapPlacementKind = components['schemas']['SpaceMapPlacementKind'];
+export type SpaceMapResourceKind = components['schemas']['SpaceMapResourceKind'];
+export type SpaceMapActivityState = components['schemas']['SpaceMapActivityState'];
+export type SpaceMapAssistantVisitScope = components['schemas']['SpaceMapAssistantVisitScope'];
+export type SpaceMapAssistantVisitKind = components['schemas']['SpaceMapAssistantVisitKind'];
+export type SpaceMapShowcaseSource = components['schemas']['SpaceMapShowcaseSource'];
+export type SpaceMapPerson = components['schemas']['SpaceMapPerson'];
+export type SpaceMapKnowledgeItem = components['schemas']['SpaceMapKnowledgeItem'];
+export type SpaceMapDemo = components['schemas']['SpaceMapDemo'];
+export type SpaceMapFloorSummary = components['schemas']['SpaceMapFloorSummary'];
+export type SpaceMapPlacementInput = components['schemas']['SpaceMapPlacementInput'];
+export type SpaceMapPlacement = components['schemas']['SpaceMapPlacement'];
+export type SpaceMapFloorInput = components['schemas']['SpaceMapFloorInput'];
+export type SpaceMapFloor = components['schemas']['SpaceMapFloor'];
+export type SpaceMapFloorEnvelope = components['schemas']['SpaceMapFloorEnvelope'];
+export type SpaceMapSeatMapImportInput = components['schemas']['SpaceMapSeatMapImportInput'];
+export type SpaceMapSeatMapImportEnvelope = components['schemas']['SpaceMapSeatMapImportEnvelope'];
+export type SpaceMapAvatarGenerateInput = components['schemas']['SpaceMapAvatarGenerateInput'];
+export type SpaceMapAvatarSpec = components['schemas']['SpaceMapAvatarSpec'];
+export type SpaceMapAvatarGenerateEnvelope = components['schemas']['SpaceMapAvatarGenerateEnvelope'];
+export type SpaceMapFloorListEnvelope = components['schemas']['SpaceMapFloorListEnvelope'];
+export type SpaceMapSeatShowcaseEnvelope = components['schemas']['SpaceMapSeatShowcaseEnvelope'];
+export type SpaceMapPersonListEnvelope = components['schemas']['SpaceMapPersonListEnvelope'];
+export type SpaceMapAssistantVisitPerson = components['schemas']['SpaceMapAssistantVisitPerson'];
+export type SpaceMapAssistantVisitDirection = components['schemas']['SpaceMapAssistantVisitDirection'];
+export type SpaceMapAssistantVisitRecord = components['schemas']['SpaceMapAssistantVisitRecord'];
+export type SpaceMapAssistantVisitPage = components['schemas']['SpaceMapAssistantVisitPage'];
+export type SpaceMapAssistantVisitEnvelope = components['schemas']['SpaceMapAssistantVisitEnvelope'];
+export type SpaceMapResourceLocationEnvelope = components['schemas']['SpaceMapResourceLocationEnvelope'];
 export type IdentityProviderType = components['schemas']['IdentityProviderType'];
 export type SAMLNameIDFormat = components['schemas']['SAMLNameIDFormat'];
 export type SAMLAttributeMapping = components['schemas']['SAMLAttributeMapping'];
@@ -36739,6 +40103,68 @@ export type KnowledgeSyncRunListEnvelope = components['schemas']['KnowledgeSyncR
 export type KnowledgeIndexRevisionListEnvelope = components['schemas']['KnowledgeIndexRevisionListEnvelope'];
 export type KnowledgeSearchResultEnvelope = components['schemas']['KnowledgeSearchResultEnvelope'];
 export type AIContextInspectionEnvelope = components['schemas']['AIContextInspectionEnvelope'];
+export type AssistantMeshSkillReference = components['schemas']['AssistantMeshSkillReference'];
+export type AssistantMeshAssetInput = components['schemas']['AssistantMeshAssetInput'];
+export type AssistantMeshDraftUpdate = components['schemas']['AssistantMeshDraftUpdate'];
+export type AssistantMeshAudience = components['schemas']['AssistantMeshAudience'];
+export type AssistantMeshVersion = components['schemas']['AssistantMeshVersion'];
+export type AssistantMeshTrial = components['schemas']['AssistantMeshTrial'];
+export type AssistantMeshPublicationReview = components['schemas']['AssistantMeshPublicationReview'];
+export type AssistantMeshAsset = components['schemas']['AssistantMeshAsset'];
+export type AssistantMeshAssetPage = components['schemas']['AssistantMeshAssetPage'];
+export type AssistantMeshAssetEnvelope = components['schemas']['AssistantMeshAssetEnvelope'];
+export type AssistantMeshExtractRequest = components['schemas']['AssistantMeshExtractRequest'];
+export type AssistantMeshActionRequest = components['schemas']['AssistantMeshActionRequest'];
+export type AssistantMeshProjectResult = components['schemas']['AssistantMeshProjectResult'];
+export type AssistantMeshActionResult = components['schemas']['AssistantMeshActionResult'];
+export type AssistantMeshActionEnvelope = components['schemas']['AssistantMeshActionEnvelope'];
+export type AssistantMeshSettings = components['schemas']['AssistantMeshSettings'];
+export type AssistantMeshInquiryAuditInput = components['schemas']['AssistantMeshInquiryAuditInput'];
+export type AssistantMeshInquiryAudit = components['schemas']['AssistantMeshInquiryAudit'];
+export type AssistantMeshInquiryAuditEnvelope = components['schemas']['AssistantMeshInquiryAuditEnvelope'];
+export type AssistantMeshInheritanceAsset = components['schemas']['AssistantMeshInheritanceAsset'];
+export type AssistantMeshInheritancePage = components['schemas']['AssistantMeshInheritancePage'];
+export type AssistantMeshInheritancePageEnvelope = components['schemas']['AssistantMeshInheritancePageEnvelope'];
+export type AssistantMeshInheritanceInput = components['schemas']['AssistantMeshInheritanceInput'];
+export type AssistantMeshInheritanceResult = components['schemas']['AssistantMeshInheritanceResult'];
+export type AssistantMeshInheritanceResultEnvelope = components['schemas']['AssistantMeshInheritanceResultEnvelope'];
+export type AssistantMeshInheritanceRetirement = components['schemas']['AssistantMeshInheritanceRetirement'];
+export type AssistantMeshInheritanceRetirementEnvelope = components['schemas']['AssistantMeshInheritanceRetirementEnvelope'];
+export type AssistantMeshSettingsEnvelope = components['schemas']['AssistantMeshSettingsEnvelope'];
+export type AssistantMeshReceptionProfile = components['schemas']['AssistantMeshReceptionProfile'];
+export type AssistantMeshReceptionProfileInput = components['schemas']['AssistantMeshReceptionProfileInput'];
+export type AssistantMeshReceptionProfileEnvelope = components['schemas']['AssistantMeshReceptionProfileEnvelope'];
+export type AssistantMeshDiscoveryInput = components['schemas']['AssistantMeshDiscoveryInput'];
+export type AssistantMeshDiscoveredAssistant = components['schemas']['AssistantMeshDiscoveredAssistant'];
+export type AssistantMeshDiscoveredAssistantListEnvelope = components['schemas']['AssistantMeshDiscoveredAssistantListEnvelope'];
+export type AssistantMeshQuestionInput = components['schemas']['AssistantMeshQuestionInput'];
+export type AssistantMeshQuestionPreview = components['schemas']['AssistantMeshQuestionPreview'];
+export type AssistantMeshQuestionPreviewEnvelope = components['schemas']['AssistantMeshQuestionPreviewEnvelope'];
+export type AssistantMeshInquiryCitation = components['schemas']['AssistantMeshInquiryCitation'];
+export type AssistantMeshReuseFeedbackOutcome = components['schemas']['AssistantMeshReuseFeedbackOutcome'];
+export type AssistantMeshReuseFeedbackInput = components['schemas']['AssistantMeshReuseFeedbackInput'];
+export type AssistantMeshReuseFeedback = components['schemas']['AssistantMeshReuseFeedback'];
+export type AssistantMeshInquiry = components['schemas']['AssistantMeshInquiry'];
+export type AssistantMeshInquiryEnvelope = components['schemas']['AssistantMeshInquiryEnvelope'];
+export type AssistantMeshInquiryListEnvelope = components['schemas']['AssistantMeshInquiryListEnvelope'];
+export type AssistantMeshInquiryInput = components['schemas']['AssistantMeshInquiryInput'];
+export type AssistantMeshWorkStatus = components['schemas']['AssistantMeshWorkStatus'];
+export type AssistantMeshInquiryShareReplyInput = components['schemas']['AssistantMeshInquiryShareReplyInput'];
+export type AssistantMeshInquiryReplyInput = components['schemas']['AssistantMeshInquiryReplyInput'];
+export type AssistantMeshDelegation = components['schemas']['AssistantMeshDelegation'];
+export type AssistantMeshDelegationEnvelope = components['schemas']['AssistantMeshDelegationEnvelope'];
+export type AssistantMeshDelegationListEnvelope = components['schemas']['AssistantMeshDelegationListEnvelope'];
+export type AssistantMeshDelegationInput = components['schemas']['AssistantMeshDelegationInput'];
+export type AssistantMeshDelegationDeclineInput = components['schemas']['AssistantMeshDelegationDeclineInput'];
+export type AssistantMeshManagedDeviceInput = components['schemas']['AssistantMeshManagedDeviceInput'];
+export type AssistantMeshManagedDevice = components['schemas']['AssistantMeshManagedDevice'];
+export type AssistantMeshManagedDeviceEnvelope = components['schemas']['AssistantMeshManagedDeviceEnvelope'];
+export type AssistantMeshDelegationApproveInput = components['schemas']['AssistantMeshDelegationApproveInput'];
+export type AssistantMeshDelegationClaimInput = components['schemas']['AssistantMeshDelegationClaimInput'];
+export type AssistantMeshDelegationReportInput = components['schemas']['AssistantMeshDelegationReportInput'];
+export type AssistantMeshDelegationDeliverInput = components['schemas']['AssistantMeshDelegationDeliverInput'];
+export type AssistantMeshDelegationApproval = components['schemas']['AssistantMeshDelegationApproval'];
+export type AssistantMeshDelegationApprovalEnvelope = components['schemas']['AssistantMeshDelegationApprovalEnvelope'];
 export type AIWorkbenchModelSettings = components['schemas']['AIWorkbenchModelSettings'];
 export type AISkillSettings = components['schemas']['AISkillSettings'];
 export type AISettings = components['schemas']['AISettings'];
@@ -36955,6 +40381,12 @@ export type StreamTicket = components['schemas']['StreamTicket'];
 export type PrincipalEnvelope = components['schemas']['PrincipalEnvelope'];
 export type UserProfileEnvelope = components['schemas']['UserProfileEnvelope'];
 export type AuthResultEnvelope = components['schemas']['AuthResultEnvelope'];
+export type ApplicationWorkbenchRefreshRequest = components['schemas']['ApplicationWorkbenchRefreshRequest'];
+export type ApplicationWorkbenchRefreshEnvelope = components['schemas']['ApplicationWorkbenchRefreshEnvelope'];
+export type ApplicationWorkbenchRefreshResult = components['schemas']['ApplicationWorkbenchRefreshResult'];
+export type ApplicationWorkbenchEntry = components['schemas']['ApplicationWorkbenchEntry'];
+export type PermissionSnapshot = components['schemas']['PermissionSnapshot'];
+export type VisibleMenu = components['schemas']['VisibleMenu'];
 export type AuthProviderListEnvelope = components['schemas']['AuthProviderListEnvelope'];
 export type LoginOptionsEnvelope = components['schemas']['LoginOptionsEnvelope'];
 export type AuthBootstrapEnvelope = components['schemas']['AuthBootstrapEnvelope'];
@@ -36993,6 +40425,8 @@ export type Application = components['schemas']['Application'];
 export type ApplicationInput = components['schemas']['ApplicationInput'];
 export type ApplicationServiceContainer = components['schemas']['ApplicationServiceContainer'];
 export type ApplicationServiceContainerInput = components['schemas']['ApplicationServiceContainerInput'];
+export type ApplicationServiceDirectoryItem = components['schemas']['ApplicationServiceDirectoryItem'];
+export type ApplicationServiceDirectoryEnvelope = components['schemas']['ApplicationServiceDirectoryEnvelope'];
 export type ApplicationService = components['schemas']['ApplicationService'];
 export type ApplicationServiceInput = components['schemas']['ApplicationServiceInput'];
 export type BuildPolicy = components['schemas']['BuildPolicy'];
@@ -37179,8 +40613,16 @@ export type ExecutionArtifact = components['schemas']['ExecutionArtifact'];
 export type ReleaseBundle = components['schemas']['ReleaseBundle'];
 export type OperationState = components['schemas']['OperationState'];
 export type ApplicationBindingSummary = components['schemas']['ApplicationBindingSummary'];
+export type ReleaseBoardEntry = components['schemas']['ReleaseBoardEntry'];
 export type ApplicationDeliveryDetail = components['schemas']['ApplicationDeliveryDetail'];
 export type ApplicationRuntimeWorkload = components['schemas']['ApplicationRuntimeWorkload'];
+export type ApplicationEnvironmentNavigation = components['schemas']['ApplicationEnvironmentNavigation'];
+export type ApplicationEnvironmentNavigationEnvelope = components['schemas']['ApplicationEnvironmentNavigationEnvelope'];
+export type ApplicationEnvironmentRuntimeSummary = components['schemas']['ApplicationEnvironmentRuntimeSummary'];
+export type ApplicationEnvironmentRuntimeSummaryEnvelope = components['schemas']['ApplicationEnvironmentRuntimeSummaryEnvelope'];
+export type ApplicationServicePod = components['schemas']['ApplicationServicePod'];
+export type ApplicationServicePods = components['schemas']['ApplicationServicePods'];
+export type ApplicationServicePodsEnvelope = components['schemas']['ApplicationServicePodsEnvelope'];
 export type ApplicationRuntimeEnvironment = components['schemas']['ApplicationRuntimeEnvironment'];
 export type ApplicationRuntimeDetail = components['schemas']['ApplicationRuntimeDetail'];
 export type ApplicationEnvironmentDeliveryDetail = components['schemas']['ApplicationEnvironmentDeliveryDetail'];
@@ -37316,6 +40758,7 @@ export type DeliveryPlanEnvelope = components['schemas']['DeliveryPlanEnvelope']
 export type DeliveryPlanConfirmResultEnvelope = components['schemas']['DeliveryPlanConfirmResultEnvelope'];
 export type ReleaseBundleEnvelope = components['schemas']['ReleaseBundleEnvelope'];
 export type ReleaseBundleListEnvelope = components['schemas']['ReleaseBundleListEnvelope'];
+export type ReleaseBoardListEnvelope = components['schemas']['ReleaseBoardListEnvelope'];
 export type ExecutionArtifactListEnvelope = components['schemas']['ExecutionArtifactListEnvelope'];
 export type ExecutionTaskListEnvelope = components['schemas']['ExecutionTaskListEnvelope'];
 export type ExecutionTaskControlInput = components['schemas']['ExecutionTaskControlInput'];
@@ -37784,6 +41227,44 @@ export type KubernetesHelmChartLink = components['schemas']['KubernetesHelmChart
 export type KubernetesHelmChartVersion = components['schemas']['KubernetesHelmChartVersion'];
 export type KubernetesHelmChartDetail = components['schemas']['KubernetesHelmChartDetail'];
 export type KubernetesHelmChartDetailEnvelope = components['schemas']['KubernetesHelmChartDetailEnvelope'];
+export type PortalInboxCategory = components['schemas']['PortalInboxCategory'];
+export type PortalInboxView = components['schemas']['PortalInboxView'];
+export type PortalInboxItemStatus = components['schemas']['PortalInboxItemStatus'];
+export type PortalInboxItemPriority = components['schemas']['PortalInboxItemPriority'];
+export type PortalInboxItemRiskLevel = components['schemas']['PortalInboxItemRiskLevel'];
+export type PortalInboxDecisionAction = components['schemas']['PortalInboxDecisionAction'];
+export type PortalInboxMetadataEntry = components['schemas']['PortalInboxMetadataEntry'];
+export type PortalInboxItem = components['schemas']['PortalInboxItem'];
+export type PortalInboxCounts = components['schemas']['PortalInboxCounts'];
+export type PortalInboxDegradedSource = components['schemas']['PortalInboxDegradedSource'];
+export type PortalInboxList = components['schemas']['PortalInboxList'];
+export type PortalInboxListEnvelope = components['schemas']['PortalInboxListEnvelope'];
+export type PortalInboxDecisionInput = components['schemas']['PortalInboxDecisionInput'];
+export type PortalInboxDecisionResult = components['schemas']['PortalInboxDecisionResult'];
+export type PortalInboxDecisionEnvelope = components['schemas']['PortalInboxDecisionEnvelope'];
+export type PortalOnboardingStepKey = components['schemas']['PortalOnboardingStepKey'];
+export type PortalOnboardingVerificationSource = components['schemas']['PortalOnboardingVerificationSource'];
+export type PortalOnboardingStep = components['schemas']['PortalOnboardingStep'];
+export type PortalOnboardingChecklist = components['schemas']['PortalOnboardingChecklist'];
+export type PortalOnboardingEnvelope = components['schemas']['PortalOnboardingEnvelope'];
+export type PortalOnboardingStateInput = components['schemas']['PortalOnboardingStateInput'];
+export type ControlPlaneBackupEncryptionAlgorithm = components['schemas']['ControlPlaneBackupEncryptionAlgorithm'];
+export type ControlPlaneBackupTriggerType = components['schemas']['ControlPlaneBackupTriggerType'];
+export type ControlPlaneBackupStatus = components['schemas']['ControlPlaneBackupStatus'];
+export type ControlPlaneBackupConfig = components['schemas']['ControlPlaneBackupConfig'];
+export type ControlPlaneBackupConfigEnvelope = components['schemas']['ControlPlaneBackupConfigEnvelope'];
+export type ControlPlaneBackupConfigInput = components['schemas']['ControlPlaneBackupConfigInput'];
+export type ControlPlaneBackupConfigTestInput = components['schemas']['ControlPlaneBackupConfigTestInput'];
+export type ControlPlaneBackupConnectionTestResult = components['schemas']['ControlPlaneBackupConnectionTestResult'];
+export type ControlPlaneBackupConnectionTestEnvelope = components['schemas']['ControlPlaneBackupConnectionTestEnvelope'];
+export type ControlPlaneBackupTableCount = components['schemas']['ControlPlaneBackupTableCount'];
+export type ControlPlaneBackupRecord = components['schemas']['ControlPlaneBackupRecord'];
+export type ControlPlaneBackupListEnvelope = components['schemas']['ControlPlaneBackupListEnvelope'];
+export type ControlPlaneBackupCreateInput = components['schemas']['ControlPlaneBackupCreateInput'];
+export type ControlPlaneBackupEnvelope = components['schemas']['ControlPlaneBackupEnvelope'];
+export type ControlPlaneBackupRestoreInput = components['schemas']['ControlPlaneBackupRestoreInput'];
+export type ControlPlaneBackupRestoreResult = components['schemas']['ControlPlaneBackupRestoreResult'];
+export type ControlPlaneBackupRestoreEnvelope = components['schemas']['ControlPlaneBackupRestoreEnvelope'];
 export type RiskLevel = components['schemas']['RiskLevel'];
 export type ClusterCapabilityStatus = components['schemas']['ClusterCapabilityStatus'];
 export type ClusterCapabilityModeSupport = components['schemas']['ClusterCapabilityModeSupport'];
@@ -38101,6 +41582,9 @@ export type PluginPackageDescriptor = components['schemas']['PluginPackageDescri
 export type PluginProvenanceStatement = components['schemas']['PluginProvenanceStatement'];
 export type PluginArtifactRecord = components['schemas']['PluginArtifactRecord'];
 export type PluginCompatibility = components['schemas']['PluginCompatibility'];
+export type PluginSlotKind = components['schemas']['PluginSlotKind'];
+export type PluginBundleMode = components['schemas']['PluginBundleMode'];
+export type PluginRepositorySourceType = components['schemas']['PluginRepositorySourceType'];
 export type PluginCapabilityRequest = components['schemas']['PluginCapabilityRequest'];
 export type PluginPermissionRequest = components['schemas']['PluginPermissionRequest'];
 export type PluginSecretRequirement = components['schemas']['PluginSecretRequirement'];
@@ -38128,7 +41612,14 @@ export type MarketplaceAdvisory = components['schemas']['MarketplaceAdvisory'];
 export type MarketplaceCatalog = components['schemas']['MarketplaceCatalog'];
 export type PluginReleaseArtifact = components['schemas']['PluginReleaseArtifact'];
 export type PluginStorageDriverPackage = components['schemas']['PluginStorageDriverPackage'];
+export type PluginDesktopComponentPackage = components['schemas']['PluginDesktopComponentPackage'];
 export type PluginPackageComponents = components['schemas']['PluginPackageComponents'];
+export type PluginActionInvokeRequest = components['schemas']['PluginActionInvokeRequest'];
+export type PluginActionInvokeResult = components['schemas']['PluginActionInvokeResult'];
+export type ResponseMeta = components['schemas']['ResponseMeta'];
+export type PluginSandboxSession = components['schemas']['PluginSandboxSession'];
+export type PluginSandboxSessionEnvelope = components['schemas']['PluginSandboxSessionEnvelope'];
+export type PluginActionInvokeEnvelope = components['schemas']['PluginActionInvokeEnvelope'];
 export type PluginReleaseAttestation = components['schemas']['PluginReleaseAttestation'];
 export type PluginManifest = components['schemas']['PluginManifest'];
 export type CloudExtensionPointKind = components['schemas']['CloudExtensionPointKind'];
@@ -38299,10 +41790,21 @@ export type NetworkTelemetrySummary = components['schemas']['NetworkTelemetrySum
 export type NetworkTelemetrySummaryEnvelope = components['schemas']['NetworkTelemetrySummaryEnvelope'];
 export type NetworkNASBindingStatus = components['schemas']['NetworkNASBindingStatus'];
 export type NetworkAccessMedium = components['schemas']['NetworkAccessMedium'];
+export type NetworkAccessNetworkKind = components['schemas']['NetworkAccessNetworkKind'];
+export type NetworkAccessNetworkRule = components['schemas']['NetworkAccessNetworkRule'];
+export type NetworkAccessNetworkInput = components['schemas']['NetworkAccessNetworkInput'];
+export type NetworkAccessNetwork = components['schemas']['NetworkAccessNetwork'];
+export type NetworkAccessNetworkEnvelope = components['schemas']['NetworkAccessNetworkEnvelope'];
+export type NetworkAccessNetworkListEnvelope = components['schemas']['NetworkAccessNetworkListEnvelope'];
+export type NetworkAccessNetworkPreviewInput = components['schemas']['NetworkAccessNetworkPreviewInput'];
+export type NetworkAccessNetworkDecision = components['schemas']['NetworkAccessNetworkDecision'];
+export type NetworkAccessNetworkDecisionListEnvelope = components['schemas']['NetworkAccessNetworkDecisionListEnvelope'];
 export type NetworkAccessDeviceType = components['schemas']['NetworkAccessDeviceType'];
 export type NetworkConnectionAuthentication = components['schemas']['NetworkConnectionAuthentication'];
 export type NetworkConnectionOption = components['schemas']['NetworkConnectionOption'];
+export type NetworkConnectionNASSession = components['schemas']['NetworkConnectionNASSession'];
 export type NetworkConnectionOptionListEnvelope = components['schemas']['NetworkConnectionOptionListEnvelope'];
+export type NetworkAccessBootstrapOption = components['schemas']['NetworkAccessBootstrapOption'];
 export type NetworkNASBindingInput = components['schemas']['NetworkNASBindingInput'];
 export type NetworkNASBinding = components['schemas']['NetworkNASBinding'];
 export type NetworkNASBindingEnvelope = components['schemas']['NetworkNASBindingEnvelope'];
@@ -38587,9 +42089,103 @@ export type NetworkProxyBundleReadback = components['schemas']['NetworkProxyBund
 export type NetworkProxyIngressCheckInput = components['schemas']['NetworkProxyIngressCheckInput'];
 export type NetworkProxyIngressCheckResult = components['schemas']['NetworkProxyIngressCheckResult'];
 export type NetworkProxyDirectProjection = components['schemas']['NetworkProxyDirectProjection'];
+export type AppHostingOrganizationVisibilityPolicy = components['schemas']['AppHostingOrganizationVisibilityPolicy'];
+export type AppHostingQuotaOverride = components['schemas']['AppHostingQuotaOverride'];
+export type AppHostingRuntimeLimits = components['schemas']['AppHostingRuntimeLimits'];
+export type AppHostingGovernance = components['schemas']['AppHostingGovernance'];
+export type AppHostingSettings = components['schemas']['AppHostingSettings'];
+export type AppHostingSettingsResponse = components['schemas']['AppHostingSettingsResponse'];
+export type AppHostingSettingsUpdateRequest = components['schemas']['AppHostingSettingsUpdateRequest'];
+export type UpdateAppHostingSettingsRequest = components['schemas']['UpdateAppHostingSettingsRequest'];
+export type AppHostingGatewayTokenRotateRequest = components['schemas']['AppHostingGatewayTokenRotateRequest'];
+export type AppHostingGatewayTokenSecret = components['schemas']['AppHostingGatewayTokenSecret'];
+export type AppHostingGatewayTokenRotateResponse = components['schemas']['AppHostingGatewayTokenRotateResponse'];
+export type AppHostingAudienceUser = components['schemas']['AppHostingAudienceUser'];
+export type AppHostingAudienceTeam = components['schemas']['AppHostingAudienceTeam'];
+export type AppHostingAudienceCandidates = components['schemas']['AppHostingAudienceCandidates'];
+export type AppHostingAudienceCandidatesResponse = components['schemas']['AppHostingAudienceCandidatesResponse'];
+export type HostedAppListScope = components['schemas']['HostedAppListScope'];
+export type HostedAppKind = components['schemas']['HostedAppKind'];
+export type HostedAppStatus = components['schemas']['HostedAppStatus'];
+export type HostedAppVisibilityMode = components['schemas']['HostedAppVisibilityMode'];
+export type HostedAppVisibilityScope = components['schemas']['HostedAppVisibilityScope'];
+export type HostedAppVisibilityInput = components['schemas']['HostedAppVisibilityInput'];
+export type HostedAppUserSummary = components['schemas']['HostedAppUserSummary'];
+export type HostedAppVisibilityApprovalStatus = components['schemas']['HostedAppVisibilityApprovalStatus'];
+export type HostedAppVisibilityApproval = components['schemas']['HostedAppVisibilityApproval'];
+export type HostedAppVisibilityApprovalList = components['schemas']['HostedAppVisibilityApprovalList'];
+export type HostedAppVisibilityApprovalListResponse = components['schemas']['HostedAppVisibilityApprovalListResponse'];
+export type HostedAppApprovalListScope = components['schemas']['HostedAppApprovalListScope'];
+export type HostedApp = components['schemas']['HostedApp'];
+export type HostedAppResponse = components['schemas']['HostedAppResponse'];
+export type HostedAppList = components['schemas']['HostedAppList'];
+export type HostedAppListResponse = components['schemas']['HostedAppListResponse'];
+export type CreateHostedAppRequest = components['schemas']['CreateHostedAppRequest'];
+export type UpdateHostedAppRequest = components['schemas']['UpdateHostedAppRequest'];
+export type UpdateHostedAppVisibilityRequest = components['schemas']['UpdateHostedAppVisibilityRequest'];
+export type UpdateHostedAppMaintainersRequest = components['schemas']['UpdateHostedAppMaintainersRequest'];
+export type TransferHostedAppOwnershipRequest = components['schemas']['TransferHostedAppOwnershipRequest'];
+export type DeleteHostedAppRequest = components['schemas']['DeleteHostedAppRequest'];
+export type DeleteHostedAppResult = components['schemas']['DeleteHostedAppResult'];
+export type DeleteHostedAppResponse = components['schemas']['DeleteHostedAppResponse'];
+export type ApproveHostedAppVisibilityRequest = components['schemas']['ApproveHostedAppVisibilityRequest'];
+export type RejectHostedAppVisibilityRequest = components['schemas']['RejectHostedAppVisibilityRequest'];
+export type HostedAppVisibilityApprovalDecisionResult = components['schemas']['HostedAppVisibilityApprovalDecisionResult'];
+export type HostedAppVisibilityApprovalDecisionResponse = components['schemas']['HostedAppVisibilityApprovalDecisionResponse'];
+export type PortalHostedAppItem = components['schemas']['PortalHostedAppItem'];
+export type PortalHostedAppAuthorSummary = components['schemas']['PortalHostedAppAuthorSummary'];
+export type PortalHostedAppCatalog = components['schemas']['PortalHostedAppCatalog'];
+export type PortalHostedAppCatalogResponse = components['schemas']['PortalHostedAppCatalogResponse'];
+export type WorkspaceHostedAppSourceKind = components['schemas']['WorkspaceHostedAppSourceKind'];
+export type WorkspaceHostedAppSource = components['schemas']['WorkspaceHostedAppSource'];
+export type WorkspaceHostedAppDeploymentRequest = components['schemas']['WorkspaceHostedAppDeploymentRequest'];
+export type WorkspaceHostedAppDeploymentResult = components['schemas']['WorkspaceHostedAppDeploymentResult'];
+export type WorkspaceHostedAppDeploymentResponse = components['schemas']['WorkspaceHostedAppDeploymentResponse'];
+export type HostedAppLifecycleActionRequest = components['schemas']['HostedAppLifecycleActionRequest'];
+export type HostedAppSuspendRequest = components['schemas']['HostedAppSuspendRequest'];
+export type HostedAppPreflightRequest = components['schemas']['HostedAppPreflightRequest'];
+export type HostedAppPreflightResult = components['schemas']['HostedAppPreflightResult'];
+export type HostedAppPreflightResponse = components['schemas']['HostedAppPreflightResponse'];
+export type HostedAppRevisionStatus = components['schemas']['HostedAppRevisionStatus'];
+export type HostedAppManifestFile = components['schemas']['HostedAppManifestFile'];
+export type HostedAppRevision = components['schemas']['HostedAppRevision'];
+export type HostedAppRevisionResponse = components['schemas']['HostedAppRevisionResponse'];
+export type HostedAppRevisionList = components['schemas']['HostedAppRevisionList'];
+export type HostedAppRevisionListResponse = components['schemas']['HostedAppRevisionListResponse'];
+export type HostedAppDeploymentReceipt = components['schemas']['HostedAppDeploymentReceipt'];
+export type HostedAppDeploymentResponse = components['schemas']['HostedAppDeploymentResponse'];
+export type HostedAppRollbackRequest = components['schemas']['HostedAppRollbackRequest'];
+export type HostedAppRuntimeConfig = components['schemas']['HostedAppRuntimeConfig'];
+export type HostedAppEnvironmentVariableInput = components['schemas']['HostedAppEnvironmentVariableInput'];
+export type UpdateHostedAppRuntimeConfigRequest = components['schemas']['UpdateHostedAppRuntimeConfigRequest'];
+export type HostedAppRuntimeUsageStatus = components['schemas']['HostedAppRuntimeUsageStatus'];
+export type HostedAppRuntimeUsage = components['schemas']['HostedAppRuntimeUsage'];
+export type HostedAppVisitorAttribute = components['schemas']['HostedAppVisitorAttribute'];
+export type HostedAppVisitorAttributeRequest = components['schemas']['HostedAppVisitorAttributeRequest'];
+export type HostedAppVisitorAttributes = components['schemas']['HostedAppVisitorAttributes'];
+export type RequestHostedAppVisitorAttributesRequest = components['schemas']['RequestHostedAppVisitorAttributesRequest'];
+export type DecideHostedAppVisitorAttributesRequest = components['schemas']['DecideHostedAppVisitorAttributesRequest'];
+export type HostedAppRevisionLog = components['schemas']['HostedAppRevisionLog'];
+export type HostedAppRevisionLogs = components['schemas']['HostedAppRevisionLogs'];
+export type HostedAppRuntimeConfigResponse = components['schemas']['HostedAppRuntimeConfigResponse'];
+export type HostedAppRuntimeUsageResponse = components['schemas']['HostedAppRuntimeUsageResponse'];
+export type HostedAppVisitorAttributesResponse = components['schemas']['HostedAppVisitorAttributesResponse'];
+export type HostedAppRevisionLogsResponse = components['schemas']['HostedAppRevisionLogsResponse'];
+export type HostedAppVisitorIdentity = components['schemas']['HostedAppVisitorIdentity'];
+export type HostedAppTicketExchangeRequest = components['schemas']['HostedAppTicketExchangeRequest'];
+export type HostedAppTicketExchangeResult = components['schemas']['HostedAppTicketExchangeResult'];
+export type HostedAppTicketExchangeResponse = components['schemas']['HostedAppTicketExchangeResponse'];
+export type HostedAppGatewayAccessCheckRequest = components['schemas']['HostedAppGatewayAccessCheckRequest'];
+export type HostedAppAccessDecisionKind = components['schemas']['HostedAppAccessDecisionKind'];
+export type HostedAppGatewayAccessDecision = components['schemas']['HostedAppGatewayAccessDecision'];
+export type AppHostingGatewayAccessDecision = components['schemas']['AppHostingGatewayAccessDecision'];
+export type HostedAppGatewayAccessCheckResponse = components['schemas']['HostedAppGatewayAccessCheckResponse'];
 export type ResponseIdentityError = components['responses']['IdentityError'];
 export type ResponseError = components['responses']['Error'];
 export type ResponseComputeError = components['responses']['ComputeError'];
+export type ParameterHostedAppId = components['parameters']['HostedAppID'];
+export type ParameterHostedAppRevisionId = components['parameters']['HostedAppRevisionID'];
+export type ParameterHostedAppApprovalId = components['parameters']['HostedAppApprovalID'];
 export type ParameterMenuId = components['parameters']['MenuID'];
 export type ParameterAccessRoleId = components['parameters']['AccessRoleID'];
 export type ParameterUserId = components['parameters']['UserID'];
@@ -38598,6 +42194,8 @@ export type ParameterTeamId = components['parameters']['TeamID'];
 export type ParameterScopeGrantId = components['parameters']['ScopeGrantID'];
 export type ParameterIdentityApplicationId = components['parameters']['IdentityApplicationID'];
 export type ParameterPortalApplicationId = components['parameters']['PortalApplicationID'];
+export type ParameterPortalInboxItemId = components['parameters']['PortalInboxItemID'];
+export type ParameterControlPlaneBackupId = components['parameters']['ControlPlaneBackupID'];
 export type ParameterBrowserHandoffId = components['parameters']['BrowserHandoffID'];
 export type ParameterIdentityProviderId = components['parameters']['IdentityProviderID'];
 export type ParameterIdentityPolicyId = components['parameters']['IdentityPolicyID'];
@@ -39609,6 +43207,48 @@ export interface operations {
             401: components["responses"]["Error"];
         };
     };
+    refreshApplicationWorkbench: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationWorkbenchRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Refreshed session with optional startup reads. The response is not cacheable. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationWorkbenchRefreshEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            /** @description Too many refresh requests from this client address. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        error: "rate_limited";
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     beginOIDCLogin: {
         parameters: {
             query?: never;
@@ -40167,6 +43807,920 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    listAssistantMeshAssets: {
+        parameters: {
+            query?: {
+                view?: "mine" | "shared" | "review";
+                kind?: "skill" | "experience_card" | "work_pulse" | "mcp";
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Heya Assistant Mesh result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshAssetPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createAssistantMeshAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshAssetInput"];
+            };
+        };
+        responses: {
+            /** @description Heya Assistant Mesh result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshAssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    extractAssistantMeshAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshExtractRequest"];
+            };
+        };
+        responses: {
+            /** @description Heya Assistant Mesh result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshAssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAssistantMeshAsset: {
+        parameters: {
+            query?: {
+                /** @description Select the managed MCP proposal collection. */
+                kind?: "mcp";
+                /** @description Exact published Skill version, supplied together with expectedDigest. */
+                expectedVersion?: number;
+                /** @description Exact published Skill digest, supplied together with expectedVersion. */
+                expectedDigest?: string;
+            };
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Heya Assistant Mesh result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshAssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAssistantMeshDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Heya Assistant Mesh result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshAssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    actOnAssistantMeshAsset: {
+        parameters: {
+            query?: {
+                /** @description Select the managed MCP proposal collection. */
+                kind?: "mcp";
+            };
+            header?: never;
+            path: {
+                assetId: string;
+                action: "publish" | "trial" | "run" | "approve" | "reject" | "withdraw" | "revoke" | "invoke";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Heya Assistant Mesh result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshActionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAssistantMeshReceptionProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assistant Mesh reception profile for the current caller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshReceptionProfileEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateAssistantMeshReceptionProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshReceptionProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Saved Assistant Mesh reception profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshReceptionProfileEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    searchAssistantMeshAssistants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshDiscoveryInput"];
+            };
+        };
+        responses: {
+            /** @description Admitted assistants matching the discovery input. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDiscoveredAssistantListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    previewAssistantMeshInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshQuestionInput"];
+            };
+        };
+        responses: {
+            /** @description Question preview after the built-in sensitive-content scan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshQuestionPreviewEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    listAssistantMeshInquiries: {
+        parameters: {
+            query?: {
+                direction?: "sent" | "inbox";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inquiries sent by the caller, or received in the caller's inbox. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssistantMeshInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshInquiryInput"];
+            };
+        };
+        responses: {
+            /** @description Created inquiry, or the original item for a pending duplicate request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    getAssistantMeshInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current inquiry detail for an authorized participant. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    replyAssistantMeshInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshInquiryReplyInput"];
+            };
+        };
+        responses: {
+            /** @description Replied inquiry. Only the exact assignee may reply to a pending, unexpired inquiry with one private answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    replyAndPublishAssistantMeshInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshInquiryShareReplyInput"];
+            };
+        };
+        responses: {
+            /** @description Privately replied to the original requester and submitted a separate, explicitly scoped publication in the same transaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    saveAssistantMeshInquiryReuseFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshReuseFeedbackInput"];
+            };
+        };
+        responses: {
+            /** @description Inquiry with its current reuse feedback. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    listAssistantMeshDelegations: {
+        parameters: {
+            query?: {
+                direction?: "inbox" | "sent";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delegations visible to the authenticated participant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDelegationListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    createAssistantMeshDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshDelegationInput"];
+            };
+        };
+        responses: {
+            /** @description Durable, idempotent request with frozen capability inputs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDelegationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    registerAssistantMeshManagedDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshManagedDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description The current owner enabled this device for future delegations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshManagedDeviceEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getAssistantMeshDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delegation visible to the authenticated participant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDelegationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    declineAssistantMeshDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshDelegationDeclineInput"];
+            };
+        };
+        responses: {
+            /** @description The owner declined this request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDelegationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    approveAssistantMeshDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshDelegationApproveInput"];
+            };
+        };
+        responses: {
+            /** @description Short-lived, single-use ticket issued after owner approval to the registered device. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDelegationApprovalEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    claimAssistantMeshDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshDelegationClaimInput"];
+            };
+        };
+        responses: {
+            /** @description Only the first valid owner claim can move the delegation to execution. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDelegationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    reportAssistantMeshDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshDelegationReportInput"];
+            };
+        };
+        responses: {
+            /** @description State receipt for the report. With preview, the device sends a digest with a device-held random nonce. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDelegationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deliverAssistantMeshDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshDelegationDeliverInput"];
+            };
+        };
+        responses: {
+            /** @description Private result returned to the requesting participant after owner confirmation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshDelegationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    readAssistantMeshInquiryAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshInquiryAuditInput"];
+            };
+        };
+        responses: {
+            /** @description Retained inquiry content for audit. The response must not be cached. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryAuditEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+        };
+    };
+    listAssistantMeshInheritance: {
+        parameters: {
+            query: {
+                ownerId: string;
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of up to 50 eligible assets. Use nextAfter to fetch the next page when present. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInheritancePageEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    transferAssistantMeshInheritance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshInheritanceInput"];
+            };
+        };
+        responses: {
+            /** @description Transactionally reassigned assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInheritanceResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    retireAssistantMeshInheritance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshInheritanceRetirement"];
+            };
+        };
+        responses: {
+            /** @description Transactionally retired assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInheritanceRetirementEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getAssistantMeshSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Organization settings for Heya Assistant Mesh. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshSettingsEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateAssistantMeshSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved settings. The experience card lifetime applies to future publications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshSettingsEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     updateAIWorkbenchModelSettings: {
         parameters: {
             query?: never;
@@ -40554,6 +45108,221 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getControlPlaneBackupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Control-plane backup configuration with credentials and encryption material redacted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupConfigEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateControlPlaneBackupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlPlaneBackupConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Updated control-plane backup configuration with credentials and encryption material redacted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupConfigEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    testControlPlaneBackupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ControlPlaneBackupConfigTestInput"];
+            };
+        };
+        responses: {
+            /** @description Control-plane backup destination and encryption connectivity check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupConnectionTestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listControlPlaneBackups: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Control-plane backups newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ControlPlaneBackupCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Control-plane backup completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupEnvelope"];
+                };
+            };
+            /** @description Control-plane backup accepted or completed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Control-plane backup record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Control-plane backup deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    restoreControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["ControlPlaneBackupID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlPlaneBackupRestoreInput"];
+            };
+        };
+        responses: {
+            /** @description Control-plane restore verification or execution result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackupRestoreEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listSystemIntegrations: {
@@ -41178,6 +45947,82 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    listApplicationEnvironmentNavigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible environment navigation for one application. Reads configuration only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationEnvironmentNavigationEnvelope"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getApplicationEnvironmentRuntimeSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Observed runtime for one authorized application environment. Downstream observation errors are represented in the result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationEnvironmentRuntimeSummaryEnvelope"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getApplicationServicePods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified Pods owned by the selected service in this application environment. Provider and ownership gaps are represented in the result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationServicePodsEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     saveApplicationEnvironmentWorkflow: {
         parameters: {
             query?: never;
@@ -41204,6 +46049,30 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listApplicationServiceDirectory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service identities visible to a principal authorized to read the application and its services. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationServiceDirectoryEnvelope"];
+                };
+            };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
@@ -45441,11 +50310,39 @@ export interface operations {
             400: components["responses"]["Error"];
         };
     };
+    listDeliveryReleaseBoard: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                environmentId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized release-board entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseBoardListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     listReleaseBundles: {
         parameters: {
             query?: {
                 applicationId?: string;
                 applicationEnvironmentId?: string;
+                offset?: number;
+                status?: string;
                 limit?: number;
             };
             header?: never;
@@ -45518,6 +50415,7 @@ export interface operations {
                 releaseBundleId?: string;
                 status?: string;
                 providerKind?: string;
+                offset?: number;
                 limit?: number;
             };
             header?: never;
@@ -54616,6 +59514,10 @@ export interface operations {
     getClusterPodMetrics: {
         parameters: {
             query?: {
+                /** @description Restrict samples to the reviewed Pod UID. A replaced Pod returns conflict. Samples without verified UID evidence are omitted. */
+                expectedUid?: string;
+                /** @description Optional container filter for UID-scoped CPU and memory. Requires expectedUid. */
+                container?: string;
                 namespace?: string;
                 rangeMinutes?: number;
                 /** @description Requested step. The server may increase it to keep the response below 1440 points per series. */
@@ -54642,6 +59544,7 @@ export interface operations {
             400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -58754,6 +63657,8 @@ export interface operations {
                 sourceId?: string;
                 marketplaceUrl?: string;
                 version?: string;
+                slot?: components["schemas"]["PluginSlotKind"];
+                bundleMode?: components["schemas"]["PluginBundleMode"];
             };
             header?: never;
             path?: never;
@@ -59474,6 +64379,139 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getInstalledPluginSandboxAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+                /** @description Slash-separated relative path declared by the active companion pack. */
+                assetPath: components["parameters"]["PluginAssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified sandbox web asset served for the installed plugin. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "text/html": string;
+                    "text/javascript": string;
+                    "application/javascript": string;
+                    "text/css": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createInstalledPluginSandboxSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Short-lived session for the verified installed plugin web bundle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSandboxSessionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPluginSandboxSessionAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+                sessionToken: string;
+                /** @description Slash-separated relative path declared by the active companion pack. */
+                assetPath: components["parameters"]["PluginAssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified sandbox web asset served for the installed plugin. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "text/html": string;
+                    "text/javascript": string;
+                    "application/javascript": string;
+                    "text/css": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    invokeInstalledPluginAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginActionInvokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Controlled plugin action result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginActionInvokeEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getCompanionProfile: {
@@ -62210,6 +67248,387 @@ export interface operations {
             401: components["responses"]["Error"];
         };
     };
+    listPortalInboxItems: {
+        parameters: {
+            query?: {
+                category?: components["schemas"]["PortalInboxCategory"];
+                view?: components["schemas"]["PortalInboxView"];
+                query?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unified provider portal inbox with per-source counts and degraded-source indicators. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInboxListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    decidePortalInboxItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["PortalInboxItemID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalInboxDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Decision applied to the provider portal inbox item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInboxDecisionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getPortalOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description New-employee onboarding checklist progress and next actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOnboardingEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updatePortalOnboardingState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalOnboardingStateInput"];
+            };
+        };
+        responses: {
+            /** @description Updated new-employee onboarding checklist progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOnboardingEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listSpaceMapFloors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible floor summaries and the current principal's space-map capabilities. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapFloorListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    importSpaceMapSeatMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpaceMapSeatMapImportInput"];
+            };
+        };
+        responses: {
+            /** @description Normalized office floor draft extracted by the AI Workbench model. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapSeatMapImportEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    generateSpaceMapAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpaceMapAvatarGenerateInput"];
+            };
+        };
+        responses: {
+            /** @description Normalized 3D character appearance generated by the AI Workbench model. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapAvatarGenerateEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getSpaceMapFloor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                floorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Floor detail visible to the current organization portal principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapFloorEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    saveSpaceMapFloor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                floorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpaceMapFloorInput"];
+            };
+        };
+        responses: {
+            /** @description Saved floor with its current version and visible resource metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapFloorEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getSpaceMapSeatShowcase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                floorId: string;
+                seatId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Seat showcase with independent source availability. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapSeatShowcaseEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    searchSpaceMapPeople: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive display-name or employee identifier search. Empty returns the bounded active roster. */
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded active employee results for layout assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapPersonListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listSpaceMapAssistantVisits: {
+        parameters: {
+            query?: {
+                /** @description Self limits results to the caller's outbound visits. Organization requires space_map.assistant_visits.view_all. */
+                scope?: "self" | "organization";
+                /** @description Visitor user UUID. A visitor other than the caller requires space_map.assistant_visits.view_all. */
+                visitorUserId?: string;
+                /** @description Recipient user UUID. */
+                recipientUserId?: string;
+                /** @description Organization-only case-insensitive name or username filter for visitors. It is invalid with self scope. */
+                visitorQuery?: string;
+                /** @description Inclusive RFC3339 start of the queried window. Supply together with until. Defaults with until to the last rolling seven days. */
+                from?: string;
+                /** @description Exclusive RFC3339 end of the queried window. Supply together with from. Defaults to server time; the maximum window is 30 days. */
+                until?: string;
+                limit?: number;
+                /** @description Opaque scoped cursor returned by this operation for the same filters and window. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped Assistant Mesh visit directions and page. */
+            200: {
+                headers: {
+                    /** @description no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapAssistantVisitEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    recordSpaceMapActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity recorded; no session or activity-log data is returned. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    locateSpaceMapResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceKind: components["schemas"]["SpaceMapResourceKind"];
+                resourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bound floor and placement identifiers after source visibility checks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceMapResourceLocationEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     listIdentityApplications: {
         parameters: {
             query?: never;
@@ -64684,6 +70103,10 @@ export interface operations {
         parameters: {
             query: {
                 deviceId: string;
+                /** @description When true, an explicitly authorized caller may also receive bootstrap Wi-Fi options. */
+                includeBootstrap?: boolean;
+                /** @description Include the latest NAS accounting status for authorized access networks and the current user's registered device. */
+                includeNasSession?: boolean;
             };
             header?: never;
             path?: never;
@@ -64967,6 +70390,140 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listNetworkAccessNetworks: {
+        parameters: {
+            query: {
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Access networks configured for the requested site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkAccessNetworkListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createNetworkAccessNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NetworkAccessNetworkInput"];
+            };
+        };
+        responses: {
+            /** @description Created access network. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkAccessNetworkEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    previewNetworkAccessNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NetworkAccessNetworkPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Read-only per-network allow or deny decisions for the requested user and device. No access network is mutated. */
+            200: {
+                headers: {
+                    /** @description Always no-store because the result is user and device scoped. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkAccessNetworkDecisionListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateNetworkAccessNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accessNetworkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NetworkAccessNetworkInput"];
+            };
+        };
+        responses: {
+            /** @description Updated access network. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkAccessNetworkEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteNetworkAccessNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accessNetworkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Access network deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listNetworkSessions: {
@@ -69128,35 +74685,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69183,35 +74750,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69240,35 +74817,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69301,42 +74888,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69369,42 +74968,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69435,42 +75046,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69501,42 +75124,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69566,35 +75201,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69627,42 +75272,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69695,42 +75352,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69763,42 +75432,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69828,35 +75509,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69885,35 +75576,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -69945,35 +75646,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -70006,42 +75717,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -70074,42 +75797,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -70142,42 +75877,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -70210,42 +75957,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -70278,42 +76037,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description JSON request body exceeds 512 KiB */
             413: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -70342,42 +76113,54 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Record or network hold not found in the authorized scope */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -70404,35 +76187,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Authentication required */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Permission or object scope denied */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Version, identity or single-use conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Dependency or reliable recording unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -72128,6 +77921,1170 @@ export interface operations {
                 };
             };
             403: components["responses"]["Error"];
+        };
+    };
+    getAppHostingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current App Hosting platform settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppHostingSettingsResponse"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAppHostingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppHostingSettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated App Hosting platform settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppHostingSettingsResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rotateAppHostingGatewayToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AppHostingGatewayTokenRotateRequest"];
+            };
+        };
+        responses: {
+            /** @description Newly rotated gateway bearer token secret, returned once. */
+            200: {
+                headers: {
+                    /** @description no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppHostingGatewayTokenRotateResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAppHostingAudienceCandidates: {
+        parameters: {
+            query?: {
+                query?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sanitized shareable users and teams matching the query. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppHostingAudienceCandidatesResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPortalHostedApps: {
+        parameters: {
+            query?: {
+                query?: string;
+                kind?: components["schemas"]["HostedAppKind"];
+                authorUserId?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audience-filtered colleague hosted applications catalog and sanitized author summaries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalHostedAppCatalogResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listHostedApps: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["HostedAppListScope"];
+                query?: string;
+                status?: components["schemas"]["HostedAppStatus"];
+                ownerUserId?: string;
+                teamId?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated hosted applications list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppListResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createHostedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHostedAppRequest"];
+            };
+        };
+        responses: {
+            /** @description Existing hosted application returned for a matching idempotencyKey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            /** @description Newly created hosted application. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHostedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hosted application detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateHostedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHostedAppRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated hosted application detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateHostedAppVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHostedAppVisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Hosted application with updated visibility scope and bumped routeGeneration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeHostedAppOffline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HostedAppLifecycleActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Hosted application transitioned to offline. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    bringHostedAppOnline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HostedAppLifecycleActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Hosted application transitioned to online. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    suspendHostedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostedAppSuspendRequest"];
+            };
+        };
+        responses: {
+            /** @description Hosted application suspended by administrator. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    unsuspendHostedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HostedAppLifecycleActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Administrative suspension lifted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateHostedAppMaintainers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHostedAppMaintainersRequest"];
+            };
+        };
+        responses: {
+            /** @description Hosted application with updated collaborator maintainers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    transferHostedAppOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferHostedAppOwnershipRequest"];
+            };
+        };
+        responses: {
+            /** @description Hosted application transferred to the new owner. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteHostedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteHostedAppRequest"];
+            };
+        };
+        responses: {
+            /** @description Hosted application permanently deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteHostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawHostedAppVisibilityApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HostedAppLifecycleActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Pending organization visibility approval withdrawn; effective visibility unchanged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listHostedAppVisibilityApprovals: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["HostedAppApprovalListScope"];
+                status?: components["schemas"]["HostedAppVisibilityApprovalStatus"];
+                appId?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated organization visibility approval requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppVisibilityApprovalListResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    approveHostedAppVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: components["parameters"]["HostedAppApprovalID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveHostedAppVisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Organization visibility approval granted and hosted application updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppVisibilityApprovalDecisionResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rejectHostedAppVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: components["parameters"]["HostedAppApprovalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectHostedAppVisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Organization visibility request rejected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppVisibilityApprovalDecisionResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deployHostedAppFromWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceHostedAppDeploymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated existing hosted application or returned existing deployment for a matching idempotencyKey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceHostedAppDeploymentResponse"];
+                };
+            };
+            /** @description Newly created hosted application and activated revision from workspace or artifact source. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceHostedAppDeploymentResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    preflightHostedAppDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostedAppPreflightRequest"];
+            };
+        };
+        responses: {
+            /** @description Preflight evaluation result with blockers, warnings, and active limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppPreflightResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listHostedAppRevisions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated hosted application revisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppRevisionListResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    uploadHostedAppRevision: {
+        parameters: {
+            query?: {
+                idempotencyKey?: string;
+                spaFallback?: boolean;
+                description?: string;
+            };
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/gzip": string;
+                "multipart/form-data": {
+                    /** @description Send this JSON part before the bundle. Requires idempotencyKey and application ownership. The server applies the audience, or requests required approval, only when the revision activates and the application's routing generation has not changed since upload. Idempotent replays leave the current audience untouched. */
+                    publishVisibility: components["schemas"]["UpdateHostedAppVisibilityRequest"];
+                    /** Format: binary */
+                    bundle: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Existing deployment receipt returned for a matching idempotencyKey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppDeploymentResponse"];
+                };
+            };
+            /** @description Uploaded a new hosted application revision. Static revisions activate immediately; dynamic revisions are queued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppDeploymentResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHostedAppRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+                revisionId: components["parameters"]["HostedAppRevisionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hosted application revision detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppRevisionResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHostedAppRuntimeConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Application hosting management result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppRuntimeConfigResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateHostedAppRuntimeConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHostedAppRuntimeConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description Application hosting management result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppRuntimeConfigResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHostedAppRuntimeUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Application hosting management result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppRuntimeUsageResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHostedAppVisitorAttributes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Application hosting management result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppVisitorAttributesResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    decideHostedAppVisitorAttributes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideHostedAppVisitorAttributesRequest"];
+            };
+        };
+        responses: {
+            /** @description Application hosting management result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppVisitorAttributesResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    requestHostedAppVisitorAttributes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestHostedAppVisitorAttributesRequest"];
+            };
+        };
+        responses: {
+            /** @description Application hosting management result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppVisitorAttributesResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getHostedAppRevisionLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+                revisionId: components["parameters"]["HostedAppRevisionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Application hosting management result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppRevisionLogsResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rollbackHostedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: components["parameters"]["HostedAppID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostedAppRollbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Rollback completed without altering visibilityScope or administrative suspension. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppDeploymentResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startHostedAppBrowserAuth: {
+        parameters: {
+            query: {
+                host: string;
+                returnPath?: string;
+                gatewayState?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirects authenticated visitors to the hosted app callback with a one-time host-bound ticket, or redirects unauthenticated visitors to Soha login. */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exchangeHostedAppGatewayTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostedAppTicketExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Validated host-bound session identity and current route generation. */
+            200: {
+                headers: {
+                    /** @description no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppTicketExchangeResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    checkHostedAppGatewayAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostedAppGatewayAccessCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Real-time access decision and active revision manifest metadata. */
+            200: {
+                headers: {
+                    /** @description no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedAppGatewayAccessCheckResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
 }

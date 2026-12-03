@@ -7,6 +7,8 @@ import type {
 import type {
   InstalledPlugin,
   MarketplacePlugin,
+  PluginActionInvokeRequest,
+  PluginActionInvokeResult,
   PluginConfigRequest,
   PluginExtensionRecord,
   PluginInstallRequest,
@@ -17,6 +19,7 @@ import type {
   PluginRepositoryPreviewRequest,
   PluginRepositoryRefList,
   PluginRepositoryRefsRequest,
+  PluginRepositoryRollbackRequest,
   PluginRepositoryUpgradeRequest,
 } from './plugin-model'
 import { normalizePluginMarketplaceFilters } from './plugin-model'
@@ -26,6 +29,8 @@ function withQuery(path: string, filters: PluginMarketplaceFilters = {}) {
   const normalized = normalizePluginMarketplaceFilters(filters)
   if (normalized.query) params.set('q', normalized.query)
   if (normalized.type) params.set('type', normalized.type)
+  if (normalized.slot) params.set('slot', normalized.slot)
+  if (normalized.bundleMode) params.set('bundleMode', normalized.bundleMode)
   if (normalized.publisher) params.set('publisher', normalized.publisher)
   if (normalized.sourceId) params.set('sourceId', normalized.sourceId)
   if (normalized.marketplaceUrl) params.set('marketplaceUrl', normalized.marketplaceUrl)
@@ -37,6 +42,15 @@ function withQuery(path: string, filters: PluginMarketplaceFilters = {}) {
 async function unwrap<T>(request: Promise<ApiResponse<T>>): Promise<T> {
   const response = await request
   return response.data
+}
+
+export function invokePluginAction(pluginId: string, body: PluginActionInvokeRequest) {
+  return unwrap(
+    api.post<ApiResponse<PluginActionInvokeResult>>(
+      `/plugins/${encodeURIComponent(pluginId)}/actions`,
+      body,
+    ),
+  )
 }
 
 export const pluginApi = {
@@ -88,6 +102,13 @@ export const pluginApi = {
         input,
       ),
     ),
+  repositoryRollback: (pluginId: string, input: PluginRepositoryRollbackRequest) =>
+    unwrap(
+      api.post<ApiResponse<InstalledPlugin>>(
+        `/plugins/${encodeURIComponent(pluginId)}/repository/rollback`,
+        input,
+      ),
+    ),
   enable: (pluginId: string) =>
     unwrap(
       api.post<ApiResponse<InstalledPlugin>>(`/plugins/${encodeURIComponent(pluginId)}/enable`),
@@ -110,6 +131,7 @@ export const pluginApi = {
         input,
       ),
     ),
+  invokeAction: invokePluginAction,
   remove: (pluginId: string) =>
     unwrap(api.delete<ApiResponse<{ status: string }>>(`/plugins/${encodeURIComponent(pluginId)}`)),
   extensions: (scope = 'runtime') =>

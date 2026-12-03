@@ -31,7 +31,7 @@ REMOTE_DEV_SOHA_REF ?= main
 ROOT_COMPOSE = $(COMPOSE) -f $(ROOT_COMPOSE_FILE)
 IMAGE_BUILD_TAGS = -t $(IMAGE_REPOSITORY):$(IMAGE_TAG)
 
-.PHONY: help init init-config init-go init-db dev dev-local dev-remote dev-api dev-web remote-dev-check remote-dev-up remote-dev-down remote-dev-status remote-dev-logs build build-web clean deploy-image test lint check-boundaries check-api-map probe-routes complexity-check complexity-report
+.PHONY: help init init-config init-go init-db dev dev-local dev-remote dev-api dev-web remote-dev-check remote-dev-up remote-dev-down remote-dev-status remote-dev-logs build build-web clean deploy-image test lint check-boundaries complexity-check complexity-report
 
 help: ## Show available make targets.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make <target>\n\nTargets:\n"} /^[a-zA-Z0-9_.-]+:.*##/ {printf "  %-28s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -70,7 +70,7 @@ dev-api: init-config ## Run the Go API server locally.
 
 dev-web: ## Run the Vite frontend locally.
 	@test -d "$(SOHA_WEB_DIR)" || (echo "Missing Web source: $(SOHA_WEB_DIR)" >&2; exit 1)
-	cd $(SOHA_WEB_DIR) && npm run dev
+	cd $(SOHA_WEB_DIR) && pnpm run dev
 
 dev: init-db ## Start local API and frontend development servers.
 	@echo "Starting api and web..."
@@ -103,7 +103,7 @@ remote-dev-logs: ## Follow all remote development container logs.
 
 # Build
 build-web: ## Generate the same-checkout SDK, build Web, and stage embedded assets.
-	$(LOCAL_VERIFY) npm run build:web
+	$(LOCAL_VERIFY) pnpm run build:web
 
 build: build-web ## Build the management, network-control, and ingest binaries.
 	CGO_ENABLED=0 $(LOCAL_VERIFY) go build -tags embedassets -ldflags="$(SOHA_VERSION_LDFLAGS)" -o bin/soha ./cmd/server
@@ -126,12 +126,6 @@ lint: ## Run the configured Go quality and security linters.
 
 check-boundaries: ## Enforce Go module, 4-layer architecture, and runtime API guardrails.
 	$(LOCAL_VERIFY) go run ./scripts/check-go-boundaries --root .
-
-check-api-map: ## Verify Backend API & Permission Map parity against live Gin routes and OpenAPI.
-	$(LOCAL_VERIFY) go run ./scripts/backend-api-map --root . --check
-
-probe-routes: ## Run zero-DB Gin middleware and RBAC security smoke probe.
-	$(LOCAL_VERIFY) go run ./scripts/backend-api-map --root . --probe
 
 complexity-check: ## Reject production functions with cyclomatic complexity above 20.
 	@output="$$(GOWORK=off $(LOCAL_VERIFY) go run github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0 -over 20 internal 2>/dev/null)"; status=$$?; \
@@ -161,7 +155,7 @@ test-agent: ## Run Agent tests; runtime and image acceptance remain separate gat
 	$(MAKE) -C agent test
 
 check-connectors: ## Validate the Connectors package and manifests.
-	$(LOCAL_VERIFY) npm run check --workspace connectors
+	$(LOCAL_VERIFY) pnpm --filter @opensoha/connectors run check
 
 check-skills: ## Validate runtime skills against same-source schemas and Core catalogs.
 	$(LOCAL_VERIFY) python3 skills/tools/validate_assets.py

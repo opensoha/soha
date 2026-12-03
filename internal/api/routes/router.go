@@ -13,10 +13,15 @@ import (
 	"github.com/gin-gonic/gin"
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	accesshandler "github.com/opensoha/soha/internal/api/handlers/access"
+	apphostinghandler "github.com/opensoha/soha/internal/api/handlers/apphosting"
+	backuphandler "github.com/opensoha/soha/internal/api/handlers/backup"
 	directorysynchandler "github.com/opensoha/soha/internal/api/handlers/directorysync"
 	outpostruntimehandler "github.com/opensoha/soha/internal/api/handlers/outpostruntime"
+	portalinboxhandler "github.com/opensoha/soha/internal/api/handlers/portalinbox"
+	portalonboardinghandler "github.com/opensoha/soha/internal/api/handlers/portalonboarding"
 	providerportalhandler "github.com/opensoha/soha/internal/api/handlers/providerportal"
 	radiushandler "github.com/opensoha/soha/internal/api/handlers/radiusdeployment"
+	spacemaphandler "github.com/opensoha/soha/internal/api/handlers/spacemap"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	swaggerinfra "github.com/opensoha/soha/internal/infrastructure/swagger"
@@ -70,6 +75,7 @@ type Dependencies struct {
 	Registries                 *apiHandlers.RegistryHandler
 	Releases                   *apiHandlers.ReleaseHandler
 	Copilot                    *apiHandlers.CopilotHandler
+	AssistantMesh              *apiHandlers.AssistantMeshHandler
 	PersonalGuestPreparation   *apiHandlers.PersonalGuestPreparationHandler
 	Knowledge                  *apiHandlers.KnowledgeHandler
 	Evaluation                 *apiHandlers.EvaluationHandler
@@ -79,6 +85,7 @@ type Dependencies struct {
 	AIGateway                  *apiHandlers.AIGatewayHandler
 	Plugins                    *apiHandlers.PluginHandler
 	Software                   *apiHandlers.SoftwareHandler
+	AppHosting                 *apphostinghandler.Handler
 	ContentDLP                 *apiHandlers.ContentDLPHandler
 	ContentDLPWorkflow         *apiHandlers.ContentDLPWorkflowHandler
 	Companion                  *apiHandlers.CompanionHandler
@@ -105,6 +112,10 @@ type Dependencies struct {
 	ModuleState                apiMiddleware.ModuleState
 	Auth                       *apiHandlers.AuthHandler
 	MFA                        *apiHandlers.MFAHandler
+	PortalInbox                *portalinboxhandler.Handler
+	PortalOnboarding           *portalonboardinghandler.Handler
+	SpaceMap                   *spacemaphandler.Handler
+	ControlPlaneBackup         *backuphandler.Handler
 	ProviderPortal             *providerportalhandler.Handler
 	Authn                      apiMiddleware.AccessTokenParser
 }
@@ -313,13 +324,13 @@ func registerSPAFS(router *gin.Engine, distFS fs.FS) {
 		requestPath := c.Request.URL.Path
 		f, err := fs.Stat(distFS, strings.TrimPrefix(requestPath, "/"))
 		if err == nil && !f.IsDir() {
-			fileServer.ServeHTTP(c.Writer, c.Request)
+			serveSPAAsset(fileServer, distFS, c.Writer, c.Request)
 			return
 		}
 
-		// SPA fallback: serve index.html for all other routes
-		c.Request.URL.Path = "/"
-		fileServer.ServeHTTP(c.Writer, c.Request)
+		request := c.Request.Clone(c.Request.Context())
+		request.URL.Path = spaEntryPath(distFS, requestPath)
+		fileServer.ServeHTTP(c.Writer, request)
 	})
 }
 

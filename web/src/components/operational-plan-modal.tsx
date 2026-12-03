@@ -40,8 +40,12 @@ export function OperationalPlanModal({
     onConfirm()
   }
 
+  const isHighRisk =
+    approvalRequired || plan?.riskLevel === 'mutate' || plan?.riskLevel === 'execute'
+
   return (
     <Modal
+      className={`soha-operational-plan-modal ${isHighRisk ? 'is-risk-high' : 'is-risk-normal'}`}
       style={{ top: 32, paddingBottom: 0 }}
       styles={{
         container: { display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 64px)' },
@@ -140,7 +144,7 @@ export function OperationalPlanModal({
           {resourceUpdate && resourceUpdate.conflicts.length > 0 ? (
             <ContextFeedback
               description={
-                <ul className="list-disc pl-5">
+                <ul className="soha-disc-list">
                   {resourceUpdate.conflicts.map((conflict) => (
                     <li key={`${conflict.field}-${conflict.manager ?? ''}`}>
                       {`${conflict.field}${conflict.manager ? ` · ${conflict.manager}` : ''}: ${conflict.message}`}
@@ -156,7 +160,7 @@ export function OperationalPlanModal({
           {warnings.length > 0 ? (
             <ContextFeedback
               description={
-                <ul className="list-disc pl-5">
+                <ul className="soha-disc-list">
                   {warnings.map((warning) => (
                     <li key={warning}>{warning}</li>
                   ))}

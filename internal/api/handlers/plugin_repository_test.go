@@ -21,9 +21,12 @@ type pluginRepositoryHandlerStub struct {
 	updateIDs      []string
 	previewMaxTime time.Duration
 	installs       int
+	previewRequest domainplugin.PluginRepositoryPreviewRequest
+	refsRequest    domainplugin.PluginRepositoryRefsRequest
 }
 
-func (s *pluginRepositoryHandlerStub) PreviewRepository(ctx context.Context, _ domainidentity.Principal, _ domainplugin.PluginRepositoryPreviewRequest) (domainplugin.PluginRepositoryPreview, error) {
+func (s *pluginRepositoryHandlerStub) PreviewRepository(ctx context.Context, _ domainidentity.Principal, input domainplugin.PluginRepositoryPreviewRequest) (domainplugin.PluginRepositoryPreview, error) {
+	s.previewRequest = input
 	if deadline, ok := ctx.Deadline(); ok {
 		s.previewMaxTime = time.Until(deadline)
 	}
@@ -39,7 +42,8 @@ func (s *pluginRepositoryHandlerStub) UpgradeRepository(context.Context, domaini
 	return domainplugin.InstalledPlugin{}, nil
 }
 
-func (s *pluginRepositoryHandlerStub) ListRepositoryRefs(context.Context, domainidentity.Principal, domainplugin.PluginRepositoryRefsRequest) (domainplugin.PluginRepositoryRefList, error) {
+func (s *pluginRepositoryHandlerStub) ListRepositoryRefs(_ context.Context, _ domainidentity.Principal, input domainplugin.PluginRepositoryRefsRequest) (domainplugin.PluginRepositoryRefList, error) {
+	s.refsRequest = input
 	return domainplugin.PluginRepositoryRefList{}, s.previewErr
 }
 
@@ -116,4 +120,24 @@ func TestRepositoryPluginHTTPBoundary(t *testing.T) {
 	updates = httptest.NewRecorder()
 	router.ServeHTTP(updates, httptest.NewRequest(http.MethodGet, "/updates", nil))
 	require.Equal(t, http.StatusServiceUnavailable, updates.Code, "upstream outage should be visible on updates")
+}
+
+func TestRepositoryHandlerPropagatesSourceType(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	stub := &pluginRepositoryHandlerStub{}
+	handler := &PluginHandler{repository: stub}
+	router := gin.New()
+	router.POST("/preview", handler.PreviewRepository)
+	router.POST("/refs", handler.ListRepositoryRefs)
+	send := func(path, body string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+		return response
+	}
+	require.Equal(t, http.StatusOK, send("/preview", `{"repositoryUrl":"https://gitea.corp/acme/demo","sourceType":"gitea"}`).Code)
+	require.Equal(t, domainplugin.PluginRepositorySourceType("gitea"), stub.previewRequest.SourceType)
+	require.Equal(t, "https://gitea.corp/acme/demo", stub.previewRequest.RepositoryURL)
+	require.Equal(t, http.StatusOK, send("/refs", `{"repositoryUrl":"https://gitlab.corp/acme/demo","kind":"branch","sourceType":"gitlab"}`).Code)
+	require.Equal(t, domainplugin.PluginRepositorySourceType("gitlab"), stub.refsRequest.SourceType)
+	require.Equal(t, "branch", string(stub.refsRequest.Kind))
 }

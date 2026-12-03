@@ -34,6 +34,7 @@
     },
     "description": { "type": "string" },
     "homepage": { "type": "string", "format": "uri" },
+    "bundleMode": { "$ref": "#/$defs/pluginBundleMode" },
     "compatibility": {
       "type": "object",
       "properties": {
@@ -50,7 +51,8 @@
         "connectors": { "type": "array", "items": { "type": "string" } },
         "aiProviderAdapters": { "type": "array", "items": { "type": "string" } },
         "agentProfiles": { "type": "array", "items": { "type": "string" } },
-        "gatewayPolicyPacks": { "type": "array", "items": { "type": "string" } }
+        "gatewayPolicyPacks": { "type": "array", "items": { "type": "string" } },
+        "dshHooks": { "type": "array", "items": { "type": "string" } }
       },
       "additionalProperties": false
     },
@@ -60,7 +62,14 @@
         "tools": { "type": "array", "items": { "type": "string" } },
         "resources": { "type": "array", "items": { "type": "string" } },
         "prompts": { "type": "array", "items": { "type": "string" } },
-        "skills": { "type": "array", "items": { "type": "string" } }
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "slots": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/pluginSlotKind" }
+        },
+        "mcpPresets": { "type": "array", "items": { "type": "string" } },
+        "dshHooks": { "type": "array", "items": { "type": "string" } }
       },
       "additionalProperties": false
     },
@@ -110,6 +119,7 @@
           "type": "string",
           "enum": ["manifest-only", "external-http", "managed-container", "executable-package-v1"]
         },
+        "bundleMode": { "$ref": "#/$defs/pluginBundleMode" },
         "endpoint": { "type": "string" },
         "healthPath": { "type": "string" },
         "manifestPath": { "type": "string" },
@@ -171,8 +181,14 @@
             "properties": {
               "x-soha-test-connection-action": {
                 "type": "string",
-                "const": "storage.testConnection",
-                "description": "Request the host storage connection test for the edited binding. Core authorizes the action."
+                "enum": [
+                  "storage.testConnection",
+                  "ai.testConnection",
+                  "observe.testConnection",
+                  "identity.testConnection",
+                  "network.testConnection"
+                ],
+                "description": "Request the host connection test for the edited binding. Core authorizes the action."
               }
             }
           }
@@ -183,6 +199,94 @@
           "required": [
             "components"
           ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "bundleMode": { "const": "dynamic" }
+        },
+        "required": ["bundleMode"]
+      },
+      "then": {
+        "properties": {
+          "runtime": {
+            "properties": { "bundleMode": { "const": "dynamic" } }
+          },
+          "components": {
+            "properties": {
+              "desktop": {
+                "properties": { "bundleMode": { "const": "dynamic" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "bundleMode": { "const": "packaged" }
+        },
+        "required": ["bundleMode"]
+      },
+      "then": {
+        "properties": {
+          "runtime": {
+            "properties": { "bundleMode": { "const": "packaged" } }
+          },
+          "components": {
+            "properties": {
+              "desktop": {
+                "properties": { "bundleMode": { "const": "packaged" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "runtime": {
+            "properties": { "bundleMode": { "const": "dynamic" } },
+            "required": ["bundleMode"]
+          }
+        },
+        "required": ["runtime"]
+      },
+      "then": {
+        "properties": {
+          "components": {
+            "properties": {
+              "desktop": {
+                "properties": { "bundleMode": { "const": "dynamic" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "runtime": {
+            "properties": { "bundleMode": { "const": "packaged" } },
+            "required": ["bundleMode"]
+          }
+        },
+        "required": ["runtime"]
+      },
+      "then": {
+        "properties": {
+          "components": {
+            "properties": {
+              "desktop": {
+                "properties": { "bundleMode": { "const": "packaged" } }
+              }
+            }
+          }
         }
       }
     },
@@ -276,6 +380,52 @@
     }
   ],
   "$defs": {
+    "pluginSlotKind": {
+      "type": "string",
+      "enum": [
+        "storage.driver",
+        "ai.auth-provider",
+        "observe.signal-provider",
+        "identity.credential-broker",
+        "network.proxy-engine"
+      ]
+    },
+    "pluginBundleMode": {
+      "type": "string",
+      "enum": ["dynamic", "packaged"]
+    },
+    "desktopComponentPackage": {
+      "type": "object",
+      "required": ["bundleMode"],
+      "properties": {
+        "bundleMode": { "$ref": "#/$defs/pluginBundleMode" },
+        "targets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["macos", "windows", "linux"] }
+        },
+        "web": { "$ref": "#/$defs/releaseArtifact" },
+        "platforms": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+/[a-z0-9]+$"
+          },
+          "additionalProperties": { "$ref": "#/$defs/releaseArtifact" }
+        },
+        "externalRuntime": {
+          "type": "object",
+          "required": ["ownership"],
+          "properties": {
+            "ownership": { "type": "string", "enum": ["external", "soha_owned"] },
+            "protocol": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "releaseArtifact": {
       "type": "object",
       "required": [
@@ -315,7 +465,14 @@
         },
         "protocol": {
           "type": "string",
-          "const": "object-storage/v1"
+          "enum": [
+            "object-storage/v1",
+            "plugin-rpc/v1",
+            "ai.auth-provider/v1",
+            "observe.signal-provider/v1",
+            "identity.credential-broker/v1",
+            "network.proxy-engine/v1"
+          ]
         },
         "platforms": {
           "type": "object",
@@ -339,6 +496,9 @@
         },
         "web": {
           "$ref": "#/$defs/releaseArtifact"
+        },
+        "desktop": {
+          "$ref": "#/$defs/desktopComponentPackage"
         }
       },
       "additionalProperties": false,

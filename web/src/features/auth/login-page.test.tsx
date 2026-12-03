@@ -9,6 +9,7 @@ import { App } from 'antd'
 import { LoginPage } from './login-page'
 import { OIDCCallbackPage } from './oidc-callback-page'
 import {
+  fetchAuthProviders,
   fetchLoginOptions,
   fetchPermissionSnapshot,
   restoreAuthSession,
@@ -87,7 +88,11 @@ async function flushReact() {
 }
 
 async function renderLoginPage(
-  options: { prefetchLoginOptions?: boolean; startAtOIDCCallback?: boolean } = {},
+  options: {
+    prefetchLoginOptions?: boolean
+    startAtOIDCCallback?: boolean
+    previewThirdPartyLogin?: boolean
+  } = {},
 ) {
   const container = document.createElement('div')
   document.body.appendChild(container)
@@ -112,12 +117,15 @@ async function renderLoginPage(
     })
   }
 
+  const loginPath = options.previewThirdPartyLogin ? '/login?preview-sso=1' : '/login'
   await act(async () => {
     root.render(
       <QueryClientProvider client={queryClient}>
         <App>
           <MemoryRouter
-            initialEntries={[options.startAtOIDCCallback ? '/login/callback?error=access_denied' : '/login']}
+            initialEntries={[
+              options.startAtOIDCCallback ? '/login/callback?error=access_denied' : loginPath,
+            ]}
           >
             <Routes>
               <Route path="/login" element={<LoginPage />} />
@@ -155,24 +163,6 @@ describe('login page', () => {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
         dispatchEvent: vi.fn(),
-      })),
-    })
-
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      value: vi.fn(() => ({
-        arc: vi.fn(),
-        beginPath: vi.fn(),
-        clearRect: vi.fn(),
-        createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-        fill: vi.fn(),
-        fillRect: vi.fn(),
-        lineTo: vi.fn(),
-        moveTo: vi.fn(),
-        restore: vi.fn(),
-        save: vi.fn(),
-        setTransform: vi.fn(),
-        stroke: vi.fn(),
       })),
     })
 
@@ -226,20 +216,78 @@ describe('login page', () => {
     )
   })
 
-  it('presents the brand story and keeps the locally configured slogan', async () => {
+  it('shows the official wordmark above the single login form without particles', async () => {
     const container = await renderLoginPage()
 
-    expect(container.querySelector('h1')?.textContent).toBe('Soha')
+    expect(container.querySelector('main header h1 img')).toMatchObject({
+      alt: 'OpenSoha',
+      src: expect.stringMatching(/\/opensoha-wordmark-blue\.svg$/),
+    })
     expect(container.querySelectorAll('h1')).toHaveLength(1)
-    expect(container.querySelector('.soha-auth-flow-subtitle')?.textContent).toBe(
-      '让平台协作更简单',
+    expect(container.querySelector('main header p')?.textContent).toBe('让平台协作更简单')
+    expect(container.querySelectorAll('form')).toHaveLength(1)
+    expect(container.querySelector('canvas')).toBeNull()
+    expect(container.querySelector('.soha-auth-provider-list')).toBeNull()
+  })
+
+  it('shows disabled provider icons with accessible names only in the preview', async () => {
+    const container = await renderLoginPage({ previewThirdPartyLogin: true })
+    const providerButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.soha-auth-provider-list button'),
     )
-    expect(
-      Array.from(container.querySelectorAll('.soha-auth-value dt'), (node) => node.textContent),
-    ).toEqual(['统一管理', '协同处理', '持续扩展'])
-    expect(container.querySelector('.soha-auth-flow img')).toBeNull()
-    expect(container.querySelector('figure')).toBeNull()
-    expect(container.querySelector('canvas')?.getAttribute('aria-hidden')).toBe('true')
+
+    expect(providerButtons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      '飞书（未配置）',
+      '钉钉（未配置）',
+      '企业微信（未配置）',
+    ])
+    for (const button of providerButtons) {
+      expect(button.disabled).toBe(true)
+      expect(button.querySelector('svg')).not.toBeNull()
+      expect(button.textContent).toBe('')
+    }
+  })
+
+  it('shows visible names for generic providers, repeated brands, and custom-icon providers', async () => {
+    const iconUrl = '/icons/workforce.svg'
+    const dingTalkIconUrl = '/icons/company-dingtalk.svg'
+    vi.mocked(fetchAuthProviders).mockResolvedValueOnce([
+      { id: 'workforce', type: 'oidc', name: 'Workforce SSO', enabled: true, iconUrl },
+      { id: 'partner', type: 'oidc', name: 'Partner SSO', enabled: true },
+      { id: 'legacy', type: 'saml', name: 'Legacy SSO', enabled: true },
+      { id: 'platform', type: 'feishu', name: 'Platform Feishu', enabled: true },
+      { id: 'support', type: 'feishu', name: 'Support Feishu', enabled: true },
+      {
+        id: 'company-dingtalk',
+        type: 'dingtalk',
+        name: 'Company DingTalk',
+        enabled: true,
+        iconUrl: dingTalkIconUrl,
+      },
+    ])
+
+    const container = await renderLoginPage()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    const providerButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.soha-auth-provider-list button'),
+    )
+
+    expect(providerButtons.map((button) => button.textContent)).toEqual([
+      'Workforce SSO',
+      'Partner SSO',
+      'Legacy SSO',
+      'Platform Feishu',
+      'Support Feishu',
+      'Company DingTalk',
+    ])
+    for (const button of providerButtons) {
+      expect(button.disabled).toBe(false)
+      expect(button.getAttribute('aria-label')).toBe(button.textContent)
+    }
+    expect(providerButtons[0]?.querySelector('img')?.getAttribute('src')).toBe(iconUrl)
+    expect(providerButtons[5]?.querySelector('img')?.getAttribute('src')).toBe(dingTalkIconUrl)
   })
 
   it('uses the default positioning when the server slogan is empty', async () => {
@@ -253,8 +301,8 @@ describe('login page', () => {
 
     const container = await renderLoginPage({ prefetchLoginOptions: true })
 
-    expect(container.querySelector('h1')?.textContent).toBe('Soha')
-    expect(container.querySelector('.soha-auth-flow-subtitle')?.textContent).toBe(
+    expect(container.querySelector('h1 img')?.getAttribute('alt')).toBe('OpenSoha')
+    expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe(
       '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
     )
   })
@@ -283,7 +331,7 @@ describe('login page', () => {
       expect(fetchLoginOptions).toHaveBeenCalledOnce()
       expect(container.querySelector('h1')?.textContent).toBe('shanchui')
       expect(container.querySelector('.soha-auth-brand-name')?.textContent).toBe('shanchui')
-      expect(container.querySelector('.soha-auth-flow-subtitle')?.textContent).toBe('shanshui')
+      expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe('shanshui')
       expect(container.textContent).not.toContain('shanchui console')
       expect(container.querySelectorAll('h1')).toHaveLength(1)
       expect(container.querySelector<HTMLImageElement>('.soha-auth-brand-logo-img')).toMatchObject({
@@ -315,10 +363,12 @@ describe('login page', () => {
     )
 
     expect(container.querySelector('h1')?.textContent).toBe(name)
-    expect(container.querySelector('.soha-auth-flow-subtitle')?.textContent).toBe(slogan)
+    expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe(slogan)
     expect(container.querySelector('h1 span')).toBeNull()
     expect(container.querySelector('.soha-auth-brand-name')?.textContent).toBe(name)
-    expect(container.querySelectorAll('img')).toHaveLength(1)
+    expect(container.querySelector('.soha-auth-brand-logo-img')).toMatchObject({
+      src: expect.stringMatching(/\/opensoha-mark-blue\.svg$/),
+    })
     expect(username).not.toBeNull()
     expect(password?.type).toBe('password')
     expect(container.querySelector(`label[for="${username?.id}"]`)?.textContent).toBe('用户名')
@@ -344,9 +394,10 @@ describe('login page', () => {
       await vi.advanceTimersByTimeAsync(10)
     })
 
-    expect(document.querySelector('.soha-read-feedback-notification')?.textContent).toContain(
-      '重试',
+    const retry = document.querySelector(
+      '.soha-read-feedback-notification button[aria-label="重试读取登录选项"]',
     )
+    expect(retry).not.toBeNull()
     expect(
       container.querySelector<HTMLInputElement>('input[autocomplete="username"]')?.disabled,
     ).toBe(true)
@@ -394,6 +445,29 @@ describe('login page', () => {
       expect(container.textContent).toContain('landing page')
     })
   }, 20_000)
+
+  it('keeps the form hidden when login remounts with an active session before redirect', async () => {
+    // The session query provider remounts its children after the new session is committed.
+    useAuthStore.getState().setUser(user)
+    useAuthStore.getState().setTokens('new-access-token')
+    vi.mocked(fetchPermissionSnapshot).mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 1_000))
+      return { permissionKeys: [], visibleMenuIds: [], visibleMenus: [] }
+    })
+
+    const container = await renderLoginPage({ previewThirdPartyLogin: true })
+
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('正在进入控制台')
+    expect(container.querySelector('form')).toBeNull()
+    expect(container.querySelector('.soha-auth-provider-list')).toBeNull()
+    expect(container.textContent).not.toContain('landing page')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000)
+    })
+
+    expect(container.textContent).toContain('landing page')
+  })
 
   it('uses the portal as the default landing page when it is accessible', async () => {
     vi.mocked(fetchPermissionSnapshot).mockResolvedValue({

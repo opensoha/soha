@@ -23,6 +23,30 @@ type Store struct {
 	driver string
 }
 
+// legacyMigrationBasenames maps renumbered post-v0.1.15 migrations to the
+// basename some development and staging databases already recorded.
+var legacyMigrationBasenames = map[string]string{
+	"0159_app_hosting_publication_visibility.sql":      "0158_app_hosting_publication_visibility.sql",
+	"0160_app_hosting_static_artifact_cleanup.sql":     "0159_app_hosting_static_artifact_cleanup.sql",
+	"0161_app_hosting_managed_images.sql":              "0160_app_hosting_managed_images.sql",
+	"0162_app_hosting_governance.sql":                  "0161_app_hosting_governance.sql",
+	"0163_network_access_networks.sql":                 "0154_network_access_networks.sql",
+	"0164_network_access_radius.sql":                   "0155_network_access_radius.sql",
+	"0165_network_access_nas_readback.sql":             "0156_network_access_nas_readback.sql",
+	"0166_endpoint_strict_ui_leases.sql":               "0157_endpoint_strict_ui_leases.sql",
+	"0167_plugin_previous_release.sql":                 "0159_plugin_previous_release.sql",
+	"0168_personal_announcements.sql":                  "0162_personal_announcements.sql",
+	"0169_assistant_mesh_assets.sql":                   "0154_assistant_mesh_assets.sql",
+	"0170_assistant_mesh_reception.sql":                "0155_assistant_mesh_reception.sql",
+	"0171_assistant_mesh_work_pulse.sql":               "0156_assistant_mesh_work_pulse.sql",
+	"0172_assistant_mesh_delegations.sql":              "0157_assistant_mesh_delegations.sql",
+	"0173_assistant_mesh_feishu.sql":                   "0158_assistant_mesh_feishu.sql",
+	"0174_assistant_mesh_inquiry_retention.sql":        "0159_assistant_mesh_inquiry_retention.sql",
+	"0175_assistant_mesh_inheritance_delete_guard.sql": "0160_assistant_mesh_inheritance_delete_guard.sql",
+	"0176_assistant_mesh_disposition_permission.sql":   "0161_assistant_mesh_disposition_permission.sql",
+	"0177_assistant_mesh_profile_defaults.sql":         "0163_assistant_mesh_profile_defaults.sql",
+}
+
 func New(cfg cfgpkg.DatabaseConfig, logger *zap.Logger) (*Store, error) {
 	driver := strings.ToLower(strings.TrimSpace(cfg.Driver))
 	if driver == "" {
@@ -152,7 +176,14 @@ func (s *Store) ensureMigrationTable(ctx context.Context) error {
 
 func (s *Store) migrationApplied(ctx context.Context, filename string) (bool, error) {
 	var count int
-	if err := s.sqlDB.QueryRowContext(ctx, `SELECT COUNT(1) FROM public.schema_migrations WHERE filename = $1`, filename).Scan(&count); err != nil {
+	legacy, renamed := legacyMigrationBasenames[filepath.Base(filename)]
+	if !renamed {
+		if err := s.sqlDB.QueryRowContext(ctx, `SELECT COUNT(1) FROM public.schema_migrations WHERE filename = $1`, filename).Scan(&count); err != nil {
+			return false, fmt.Errorf("query schema migrations: %w", err)
+		}
+		return count > 0, nil
+	}
+	if err := s.sqlDB.QueryRowContext(ctx, `SELECT COUNT(1) FROM public.schema_migrations WHERE filename = $1 OR filename = $2 OR filename LIKE $3`, filename, legacy, "%/"+legacy).Scan(&count); err != nil {
 		return false, fmt.Errorf("query schema migrations: %w", err)
 	}
 	return count > 0, nil

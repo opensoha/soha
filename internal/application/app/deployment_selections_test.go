@@ -11,7 +11,7 @@ import (
 )
 
 type selectionAppRepository struct {
-	domainapp.Repository
+	Repository
 	service domainapp.Service
 }
 

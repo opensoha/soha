@@ -21,6 +21,10 @@ import (
 )
 
 func (s *Service) holdToolInvocation(ctx context.Context, principal domainidentity.Principal, input domainaigateway.ToolInvocationRequest, tool domainaigateway.ToolCapability, decision gatewayRiskDecision, redactionSummary gatewayRedactionAuditSummary) (domainaigateway.ToolInvocationResult, error) {
+	if assistantMeshProjectGrantRequired(ctx) {
+		_ = s.recordToolAuditWithRedaction(ctx, principal, input, tool, "deny", "shared project read requires immediate authorization", nil, redactionSummary)
+		return domainaigateway.ToolInvocationResult{}, apperrors.ErrAccessDenied
+	}
 	if nativeUnownedApproval(ctx) {
 		err := fmt.Errorf("%w: Native approval requires an owning CapabilityTask", apperrors.ErrUnsupportedOperation)
 		_ = s.recordToolAuditWithRedaction(ctx, principal, input, tool, "deny", err.Error(), nil, redactionSummary)
@@ -336,6 +340,21 @@ func (s *Service) GetApprovalTimeline(ctx context.Context, principal domainident
 		Events:  gatewayApprovalTimelineEvents(request, audits),
 	}, nil
 }
+
+// ApprovalDecisionAvailability applies the same permission and routing gates as the write path.
+func (s *Service) ApprovalDecisionAvailability(ctx context.Context, principal domainidentity.Principal, request domainaigateway.ApprovalRequest) (approve, reject bool) {
+	now := time.Now().UTC()
+	if request.Status != "pending" || (request.ExpiresAt != nil && !now.Before(*request.ExpiresAt)) {
+		return false, false
+	}
+	allows := func(action string) bool {
+		key := appaccess.ManagedActionPermission(appaccess.PermAIGatewayApprovalsManage, action)
+		return appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, key) == nil &&
+			authorizeGatewayApprovalDecision(principal, request, action, now) == nil
+	}
+	return allows("approve"), allows("reject")
+}
+
 func (s *Service) ApproveApprovalRequest(ctx context.Context, principal domainidentity.Principal, requestID string, input domainaigateway.ApprovalDecisionInput) (domainaigateway.ApprovalDecisionResult, error) {
 	return s.resolveApprovalRequest(ctx, principal, requestID, "approve", input)
 }
