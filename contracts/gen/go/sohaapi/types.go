@@ -1352,6 +1352,21 @@ func (e AssistantMeshInquiryShareReplyInputKind) Valid() bool {
 	}
 }
 
+// Defines values for AssistantMeshInquiryShareReplyInputMode.
+const (
+	TeamExperienceCard AssistantMeshInquiryShareReplyInputMode = "team_experience_card"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshInquiryShareReplyInputMode enum.
+func (e AssistantMeshInquiryShareReplyInputMode) Valid() bool {
+	switch e {
+	case TeamExperienceCard:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssistantMeshPublicationReviewStatus.
 const (
 	AssistantMeshPublicationReviewStatusApproved  AssistantMeshPublicationReviewStatus = "approved"
@@ -1370,6 +1385,27 @@ func (e AssistantMeshPublicationReviewStatus) Valid() bool {
 	case AssistantMeshPublicationReviewStatusRejected:
 		return true
 	case AssistantMeshPublicationReviewStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantMeshReuseFeedbackOutcome.
+const (
+	AssistantMeshReuseFeedbackOutcomeMissingDiagnostic AssistantMeshReuseFeedbackOutcome = "missing_diagnostic"
+	AssistantMeshReuseFeedbackOutcomeNotApplicable     AssistantMeshReuseFeedbackOutcome = "not_applicable"
+	AssistantMeshReuseFeedbackOutcomeResolved          AssistantMeshReuseFeedbackOutcome = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the AssistantMeshReuseFeedbackOutcome enum.
+func (e AssistantMeshReuseFeedbackOutcome) Valid() bool {
+	switch e {
+	case AssistantMeshReuseFeedbackOutcomeMissingDiagnostic:
+		return true
+	case AssistantMeshReuseFeedbackOutcomeNotApplicable:
+		return true
+	case AssistantMeshReuseFeedbackOutcomeResolved:
 		return true
 	default:
 		return false
@@ -20090,7 +20126,10 @@ type AssistantMeshActionRequest struct {
 
 	// ExpectedDigest Use the draft digest for trial and publish, the review candidate digest for approve, reject and withdraw, and the published digest for run, invoke and revoke.
 	ExpectedDigest string `json:"expectedDigest,omitempty"`
-	LifetimeDays   int    `json:"lifetimeDays,omitempty"`
+
+	// ExpectedVersion Exact published Skill version required by the run action when supplied alongside expectedDigest.
+	ExpectedVersion *int `json:"expectedVersion,omitempty"`
+	LifetimeDays    int  `json:"lifetimeDays,omitempty"`
 
 	// LifetimeHours Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum.
 	LifetimeHours int                                                                   `json:"lifetimeHours,omitempty"`
@@ -20168,8 +20207,11 @@ type AssistantMeshAssetInput struct {
 		Required    bool                                  `json:"required,omitempty"`
 		Type        AssistantMeshAssetInputParametersType `json:"type"`
 	} `json:"parameters,omitempty"`
-	Title      string                  `json:"title"`
-	WorkStatus AssistantMeshWorkStatus `json:"workStatus,omitempty"`
+
+	// SkillRef Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. On draft updates, omit this field to keep the existing reference or send null to clear it.
+	SkillRef   *AssistantMeshSkillReference `json:"skillRef,omitempty"`
+	Title      string                       `json:"title"`
+	WorkStatus AssistantMeshWorkStatus      `json:"workStatus,omitempty"`
 }
 
 // AssistantMeshAssetInputKind defines model for AssistantMeshAssetInput.Kind.
@@ -20425,8 +20467,18 @@ type AssistantMeshInquiry struct {
 	OwnerName  string                         `json:"ownerName"`
 
 	// Question Empty after content expiry.
-	Question string                     `json:"question"`
-	Status   AssistantMeshInquiryStatus `json:"status"`
+	Question      string                      `json:"question"`
+	ReuseFeedback *AssistantMeshReuseFeedback `json:"reuseFeedback,omitempty"`
+
+	// ReuseFeedbackAvailable Present when the authenticated caller can save reuse feedback for this inquiry.
+	ReuseFeedbackAvailable bool `json:"reuseFeedbackAvailable,omitempty"`
+
+	// SharedExperienceCard Present only for the assignee when a team experience card was published with the reply.
+	SharedExperienceCard bool                       `json:"sharedExperienceCard,omitempty"`
+	Status               AssistantMeshInquiryStatus `json:"status"`
+
+	// SuggestedSkill Immutable reference to an exact published Skill version.
+	SuggestedSkill *AssistantMeshSkillReference `json:"suggestedSkill,omitempty"`
 }
 
 // AssistantMeshInquiryStatus defines model for AssistantMeshInquiry.Status.
@@ -20493,14 +20545,23 @@ type AssistantMeshInquiryShareReplyInput struct {
 	LifetimeDays int                                     `json:"lifetimeDays,omitempty"`
 
 	// LifetimeHours Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum.
-	LifetimeHours int                     `json:"lifetimeHours,omitempty"`
-	Summary       string                  `json:"summary"`
-	Title         string                  `json:"title"`
-	WorkStatus    AssistantMeshWorkStatus `json:"workStatus,omitempty"`
+	LifetimeHours int `json:"lifetimeHours,omitempty"`
+
+	// Mode Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
+	Mode AssistantMeshInquiryShareReplyInputMode `json:"mode,omitempty"`
+
+	// SkillRef Immutable reference to an exact published Skill version.
+	SkillRef   *AssistantMeshSkillReference `json:"skillRef,omitempty"`
+	Summary    string                       `json:"summary"`
+	Title      string                       `json:"title"`
+	WorkStatus AssistantMeshWorkStatus      `json:"workStatus,omitempty"`
 }
 
 // AssistantMeshInquiryShareReplyInputKind defines model for AssistantMeshInquiryShareReplyInput.Kind.
 type AssistantMeshInquiryShareReplyInputKind string
+
+// AssistantMeshInquiryShareReplyInputMode Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
+type AssistantMeshInquiryShareReplyInputMode string
 
 // AssistantMeshManagedDevice defines model for AssistantMeshManagedDevice.
 type AssistantMeshManagedDevice struct {
@@ -20573,6 +20634,24 @@ type AssistantMeshReceptionProfileInput struct {
 	Open  bool   `json:"open"`
 }
 
+// AssistantMeshReuseFeedback defines model for AssistantMeshReuseFeedback.
+type AssistantMeshReuseFeedback struct {
+	// Independent Whether the caller resolved the inquiry independently. Present only for the resolved outcome.
+	Independent *bool                             `json:"independent,omitempty"`
+	Outcome     AssistantMeshReuseFeedbackOutcome `json:"outcome"`
+	ReportedAt  time.Time                         `json:"reportedAt"`
+}
+
+// AssistantMeshReuseFeedbackInput defines model for AssistantMeshReuseFeedbackInput.
+type AssistantMeshReuseFeedbackInput struct {
+	// Independent Required for the resolved outcome and forbidden for other outcomes.
+	Independent *bool                             `json:"independent,omitempty"`
+	Outcome     AssistantMeshReuseFeedbackOutcome `json:"outcome"`
+}
+
+// AssistantMeshReuseFeedbackOutcome defines model for AssistantMeshReuseFeedbackOutcome.
+type AssistantMeshReuseFeedbackOutcome string
+
 // AssistantMeshSettings defines model for AssistantMeshSettings.
 type AssistantMeshSettings struct {
 	AllowPermanentExperienceCards bool `json:"allowPermanentExperienceCards"`
@@ -20625,6 +20704,13 @@ type AssistantMeshSettingsDefaultVisibility string
 // AssistantMeshSettingsEnvelope defines model for AssistantMeshSettingsEnvelope.
 type AssistantMeshSettingsEnvelope struct {
 	Data AssistantMeshSettings `json:"data"`
+}
+
+// AssistantMeshSkillReference Immutable reference to an exact published Skill version.
+type AssistantMeshSkillReference struct {
+	AssetID openapi_types.UUID `json:"assetId"`
+	Digest  string             `json:"digest"`
+	Version int                `json:"version"`
 }
 
 // AssistantMeshTrial defines model for AssistantMeshTrial.
@@ -45870,6 +45956,12 @@ type ListAssistantMeshAssetsParamsKind string
 type GetAssistantMeshAssetParams struct {
 	// Kind Select the managed MCP proposal collection.
 	Kind GetAssistantMeshAssetParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// ExpectedVersion Exact published Skill version, supplied together with expectedDigest.
+	ExpectedVersion int `form:"expectedVersion,omitempty" json:"expectedVersion,omitempty"`
+
+	// ExpectedDigest Exact published Skill digest, supplied together with expectedVersion.
+	ExpectedDigest string `form:"expectedDigest,omitempty" json:"expectedDigest,omitempty"`
 }
 
 // GetAssistantMeshAssetParamsKind defines parameters for GetAssistantMeshAsset.
@@ -47602,6 +47694,9 @@ type ReplyAssistantMeshInquiryJSONRequestBody = AssistantMeshInquiryReplyInput
 
 // ReplyAndPublishAssistantMeshInquiryJSONRequestBody defines body for ReplyAndPublishAssistantMeshInquiry for application/json ContentType.
 type ReplyAndPublishAssistantMeshInquiryJSONRequestBody = AssistantMeshInquiryShareReplyInput
+
+// SaveAssistantMeshInquiryReuseFeedbackJSONRequestBody defines body for SaveAssistantMeshInquiryReuseFeedback for application/json ContentType.
+type SaveAssistantMeshInquiryReuseFeedbackJSONRequestBody = AssistantMeshReuseFeedbackInput
 
 // UpdateAssistantMeshReceptionProfileJSONRequestBody defines body for UpdateAssistantMeshReceptionProfile for application/json ContentType.
 type UpdateAssistantMeshReceptionProfileJSONRequestBody = AssistantMeshReceptionProfileInput

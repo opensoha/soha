@@ -68,7 +68,7 @@ const inquiry: PortalInboxItem = {
   canReject: false,
   requiresReasonOnReject: false,
   canReply: true,
-  targetPath: '/heya',
+  targetPath: '/heya?inquiry=00000000-0000-4000-8000-000000000013',
 }
 
 let root: Root
@@ -268,6 +268,7 @@ describe('PortalInboxPage', () => {
     await click(container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!)
     const drawer = document.querySelector('[role="dialog"]')
     expect(drawer?.querySelector('h2')?.textContent).toBe(inquiry.title)
+    expect(drawer?.querySelector('a')?.getAttribute('href')).toBe(inquiry.targetPath)
     await click(button('Reply'))
     expect(button('Send reply').disabled).toBe(true)
     await typeInto(drawer!.querySelector('textarea')!, 'Review scheduled for Tuesday.')

@@ -22,15 +22,14 @@ type ReceptionStore interface {
 	PutProfile(context.Context, domain.Profile, time.Time, time.Duration) error
 	ListProfiles(context.Context, string, int) ([]domain.Profile, error)
 	GetInquiry(context.Context, string, string) (domain.Inquiry, error)
+	GetInquiryByID(context.Context, string, string) (domain.Inquiry, error)
+	FindVisibleInquiry(context.Context, string, string, time.Time) (domain.Inquiry, error)
 	CreateInquiry(context.Context, domain.Inquiry, domain.InquiryLimits) (domain.Inquiry, error)
 	CompleteInquiry(context.Context, domain.Inquiry) error
 	FallbackInquiry(context.Context, domain.Inquiry, int, time.Time, time.Duration) (domain.Inquiry, error)
 	ListInquiries(context.Context, string, bool, time.Time, time.Duration) ([]domain.Inquiry, error)
-	ReplyInquiry(context.Context, string, string, string, time.Time, time.Duration) (domain.Inquiry, error)
-}
-
-type ReceptionIdentity interface {
-	CurrentPrincipal(context.Context, string) (identity.Principal, error)
+	ReplyInquiry(ctx context.Context, ownerID, inquiryID, answer string, now time.Time, retention time.Duration, sharedExperienceCard bool) (domain.Inquiry, error)
+	PutReuseFeedback(context.Context, string, string, domain.ReuseFeedback) (domain.Inquiry, error)
 }
 
 type ReceptionAccess interface {
@@ -40,12 +39,12 @@ type ReceptionAccess interface {
 type Reception struct {
 	assets     *Service
 	store      ReceptionStore
-	identities ReceptionIdentity
+	identities CurrentPrincipalReader
 	access     ReceptionAccess
 	model      ReceptionModel
 }
 
-func NewReception(assets *Service, store ReceptionStore, identities ReceptionIdentity, access ReceptionAccess, model ReceptionModel) *Reception {
+func NewReception(assets *Service, store ReceptionStore, identities CurrentPrincipalReader, access ReceptionAccess, model ReceptionModel) *Reception {
 	return &Reception{assets: assets, store: store, identities: identities, access: access, model: model}
 }
 
@@ -76,8 +75,12 @@ type QuestionPreview struct {
 
 type InquiryView struct {
 	domain.Inquiry
-	CallerName string `json:"callerName"`
-	OwnerName  string `json:"ownerName"`
+	CallerName             string                 `json:"callerName"`
+	OwnerName              string                 `json:"ownerName"`
+	SuggestedSkill         *domain.SkillReference `json:"suggestedSkill,omitempty"`
+	SharedExperienceCard   bool                   `json:"sharedExperienceCard,omitempty"`
+	ReuseFeedbackAvailable bool                   `json:"reuseFeedbackAvailable,omitempty"`
+	ReuseFeedback          *domain.ReuseFeedback  `json:"reuseFeedback,omitempty"`
 }
 
 func (s *Reception) prepare(ctx context.Context, p identity.Principal) (identity.Principal, error) {

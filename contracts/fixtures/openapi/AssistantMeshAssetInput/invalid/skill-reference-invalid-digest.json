@@ -1,0 +1,10 @@
+{
+  "kind": "experience_card",
+  "title": "Check internal DNS",
+  "body": "Verify the resolver configured by the VPN.",
+  "skillRef": {
+    "assetId": "0f9c2b5e-4a1d-4c3e-9f2a-7b6d8e1c0a3f",
+    "version": 2,
+    "digest": "latest"
+  }
+}

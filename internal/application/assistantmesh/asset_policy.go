@@ -242,11 +242,11 @@ func (s *Service) canReview(ctx context.Context, settings domainsettings.Assista
 	return appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermSettingsAIManage, "update")) == nil
 }
 
-func (s *Service) ownerAsset(record domain.Record, value payload) Asset {
+func (s *Service) ownerAsset(ctx context.Context, principal domainidentity.Principal, record domain.Record, value payload) Asset {
 	asset := Asset{
 		ID: record.ID, OwnerUserID: record.OwnerID, OriginalAuthorUserID: value.OriginalAuthorID, Kind: record.Kind,
-		Draft: value.Draft, DraftDigest: value.DraftDigest,
-		Published: value.Published, Review: value.Review, Trial: value.Trial,
+		Draft: s.visibleAssetInput(ctx, principal, value.Draft), DraftDigest: value.DraftDigest,
+		Published: s.visibleVersion(ctx, principal, value.Published), Review: s.visibleReview(ctx, principal, value.Review), Trial: value.Trial,
 	}
 	if len(value.Findings) > 0 {
 		asset.Findings = append([]string(nil), value.Findings...)
@@ -254,8 +254,20 @@ func (s *Service) ownerAsset(record domain.Record, value payload) Asset {
 	return asset
 }
 
-func (s *Service) reviewAsset(record domain.Record, value payload) Asset {
-	return Asset{ID: record.ID, OwnerUserID: record.OwnerID, OriginalAuthorUserID: value.OriginalAuthorID, Kind: record.Kind, Review: value.Review}
+func (s *Service) reviewAsset(ctx context.Context, principal domainidentity.Principal, record domain.Record, value payload) Asset {
+	return Asset{ID: record.ID, OwnerUserID: record.OwnerID, OriginalAuthorUserID: value.OriginalAuthorID, Kind: record.Kind,
+		Review: s.visibleReview(ctx, principal, value.Review)}
+}
+
+func (s *Service) visibleReview(ctx context.Context, principal domainidentity.Principal, review *Review) *Review {
+	if review == nil {
+		return nil
+	}
+	value := *review
+	candidate := value.Candidate
+	candidate.Input = *s.visibleAssetInput(ctx, principal, &candidate.Input)
+	value.Candidate = candidate
+	return &value
 }
 
 func (s *Service) sharedAsset(ctx context.Context, principal domainidentity.Principal, record domain.Record, value payload) (Asset, error) {
@@ -268,7 +280,12 @@ func (s *Service) sharedAsset(ctx context.Context, principal domainidentity.Prin
 	if !domain.AudienceAllows(record.OwnerID, value.Published.Audience, principal) {
 		return Asset{}, apperrors.ErrNotFound
 	}
-	return Asset{ID: record.ID, OwnerUserID: record.OwnerID, OriginalAuthorUserID: value.OriginalAuthorID, Kind: record.Kind, Published: value.Published}, nil
+	return s.publishedAsset(ctx, principal, record, value), nil
+}
+
+func (s *Service) publishedAsset(ctx context.Context, principal domainidentity.Principal, record domain.Record, value payload) Asset {
+	return Asset{ID: record.ID, OwnerUserID: record.OwnerID, OriginalAuthorUserID: value.OriginalAuthorID, Kind: record.Kind,
+		Published: s.visibleVersion(ctx, principal, value.Published)}
 }
 
 func (s *Service) audit(ctx context.Context, principal domainidentity.Principal, action, id, result string, metadata map[string]any) error {

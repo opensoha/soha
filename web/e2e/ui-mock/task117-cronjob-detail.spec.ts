@@ -327,7 +327,9 @@ test('CronJob paused empty execution, readonly permission and narrow layout', as
   await expect(page.getByRole('button', { name: '删除', exact: true })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Jobs', exact: true }).click()
   await expect(
-    page.getByText('暂无保留的 Job，可能尚未调度或已按保留策略清理', { exact: true }),
+    page
+      .getByRole('tabpanel', { name: 'Jobs', exact: true })
+      .getByText('暂无保留的 Job，可能尚未调度或已按保留策略清理', { exact: true }),
   ).toBeVisible()
   await page.getByRole('tab', { name: '交付联动', exact: true }).click()
   await expect(page.getByText('无权查看交付联动', { exact: true })).toBeVisible()

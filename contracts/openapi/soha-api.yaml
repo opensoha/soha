@@ -1711,6 +1711,11 @@ paths:
       tags:
         - assistant-mesh
       operationId: getAssistantMeshAsset
+      description: >-
+        With expectedVersion and expectedDigest, returns only the exact published Skill
+        if it is still current, unexpired, and visible to the caller, including to its owner.
+        Both parameters are required for this lookup and cannot be combined with kind=mcp.
+        The exact lookup uses Cache-Control no-store. Omit both for the usual asset detail.
       parameters:
         - name: assetId
           in: path
@@ -1726,6 +1731,20 @@ paths:
             enum:
               - mcp
           description: Select the managed MCP proposal collection.
+        - name: expectedVersion
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Exact published Skill version, supplied together with expectedDigest.
+        - name: expectedDigest
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^[a-f0-9]{64}$
+          description: Exact published Skill digest, supplied together with expectedVersion.
       responses:
         "200":
           description: Heya Assistant Mesh result.
@@ -1996,6 +2015,40 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
+  /copilot/assistant-mesh/inquiries/{inquiryId}:
+    get:
+      tags:
+        - assistant-mesh
+      operationId: getAssistantMeshInquiry
+      description: >-
+        Looks up one inquiry by its original ID. Only the requester or the assignee of
+        an escalated inquiry can read it. Invalidated, expired, overdue open and purged
+        inquiries return the same not-found response as inquiries outside that scope.
+      parameters:
+        - name: inquiryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Current inquiry detail for an authorized participant.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantMeshInquiryEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /copilot/assistant-mesh/inquiries/{inquiryId}/reply:
     post:
       tags:
@@ -2038,6 +2091,9 @@ paths:
       tags:
         - assistant-mesh
       operationId: replyAndPublishAssistantMeshInquiry
+      description: >-
+        For team_experience_card mode, sensitive content in the private answer or the experience card
+        returns HTTP 400 with code assistant_mesh_sensitive_content. Both writes roll back on failure.
       parameters:
         - name: inquiryId
           in: path
@@ -2054,6 +2110,48 @@ paths:
       responses:
         "200":
           description: Privately replied to the original requester and submitted a separate, explicitly scoped publication in the same transaction.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantMeshInquiryEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+  /copilot/assistant-mesh/inquiries/{inquiryId}/reuse-feedback:
+    put:
+      tags:
+        - assistant-mesh
+      operationId: saveAssistantMeshInquiryReuseFeedback
+      description: >-
+        Saves feedback for a retained inquiry automatically answered by an experience card
+        that remains visible to the original caller. Only that caller may write feedback.
+        Repeating the same outcome and independent value preserves the reported timestamp.
+        Feedback does not extend inquiry content retention.
+      parameters:
+        - name: inquiryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantMeshReuseFeedbackInput"
+      responses:
+        "200":
+          description: Inquiry with its current reuse feedback.
           content:
             application/json:
               schema:
@@ -40551,6 +40649,15 @@ components:
       properties:
         data: { $ref: "#/components/schemas/AIContextInspection" }
       additionalProperties: false
+    AssistantMeshSkillReference:
+      type: object
+      description: Immutable reference to an exact published Skill version.
+      required: [assetId, version, digest]
+      properties:
+        assetId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+      additionalProperties: false
     AssistantMeshAssetInput:
       type: object
       required:
@@ -40576,6 +40683,15 @@ components:
         applicability:
           type: string
           maxLength: 4096
+        skillRef:
+          description: >-
+            Only experience cards can reference a Skill. The reference must identify a
+            currently published, successfully trialed Skill version that the publishing user is authorized to use.
+            On draft updates, omit this field to keep the existing reference or send null to clear it.
+          oneOf:
+            - $ref: "#/components/schemas/AssistantMeshSkillReference"
+            - type: "null"
+          x-go-type: "*AssistantMeshSkillReference"
         workStatus:
           $ref: "#/components/schemas/AssistantMeshWorkStatus"
         blockerReason:
@@ -40863,6 +40979,11 @@ components:
           type: string
           pattern: ^[a-f0-9]{64}$
           description: Use the draft digest for trial and publish, the review candidate digest for approve, reject and withdraw, and the published digest for run, invoke and revoke.
+        expectedVersion:
+          type: integer
+          minimum: 1
+          description: Exact published Skill version required by the run action when supplied alongside expectedDigest.
+          x-go-type-skip-optional-pointer: false
         audience:
           $ref: "#/components/schemas/AssistantMeshAudience"
         lifetimeDays:
@@ -41247,6 +41368,41 @@ components:
           type: string
           format: date-time
       additionalProperties: false
+    AssistantMeshReuseFeedbackOutcome:
+      type: string
+      enum: [resolved, not_applicable, missing_diagnostic]
+      x-enum-varnames: [AssistantMeshReuseFeedbackOutcomeResolved, AssistantMeshReuseFeedbackOutcomeNotApplicable, AssistantMeshReuseFeedbackOutcomeMissingDiagnostic]
+    AssistantMeshReuseFeedbackInput:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/AssistantMeshReuseFeedbackOutcome"
+        independent:
+          type: boolean
+          description: Required for the resolved outcome and forbidden for other outcomes.
+          x-go-type-skip-optional-pointer: false
+      if:
+        properties:
+          outcome: { const: resolved }
+      then:
+        required: [independent]
+      else:
+        not:
+          required: [independent]
+      additionalProperties: false
+    AssistantMeshReuseFeedback:
+      type: object
+      required: [outcome, reportedAt]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/AssistantMeshReuseFeedbackOutcome"
+        independent:
+          type: boolean
+          description: Whether the caller resolved the inquiry independently. Present only for the resolved outcome.
+          x-go-type-skip-optional-pointer: false
+        reportedAt: { type: string, format: date-time }
+      additionalProperties: false
     AssistantMeshInquiry:
       type: object
       required:
@@ -41291,6 +41447,21 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AssistantMeshInquiryCitation"
+        suggestedSkill:
+          $ref: "#/components/schemas/AssistantMeshSkillReference"
+          description: Available only when the original caller can access both the current experience card and its exact Skill version. Execution requires an explicit request.
+          x-go-pointer: true
+        reuseFeedbackAvailable:
+          type: boolean
+          const: true
+          description: Present when the authenticated caller can save reuse feedback for this inquiry.
+        reuseFeedback:
+          $ref: "#/components/schemas/AssistantMeshReuseFeedback"
+          x-go-pointer: true
+        sharedExperienceCard:
+          type: boolean
+          const: true
+          description: Present only for the assignee when a team experience card was published with the reply.
         createdAt:
           type: string
           format: date-time
@@ -41346,14 +41517,34 @@ components:
         kind: { type: string, enum: [experience_card, work_pulse] }
         audience:
           $ref: "#/components/schemas/AssistantMeshAudience"
+        mode:
+          type: string
+          enum: [team_experience_card]
+          description: Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
         lifetimeHours:
           type: integer
           minimum: 1
           maximum: 2160
           description: Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum.
         lifetimeDays: { type: integer, minimum: 7, maximum: 365 }
+        skillRef:
+          $ref: "#/components/schemas/AssistantMeshSkillReference"
+          description: Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use.
+          x-go-pointer: true
         workStatus:
           $ref: "#/components/schemas/AssistantMeshWorkStatus"
+      if:
+        required: [mode]
+      then:
+        properties:
+          kind: { const: experience_card }
+          audience:
+            type: object
+            required: [teams]
+            properties:
+              visibility: { const: teams }
+              teams: { type: array, minItems: 1 }
+              projects: { type: array, maxItems: 0 }
       additionalProperties: false
     AssistantMeshInquiryReplyInput:
       type: object

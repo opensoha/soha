@@ -761,6 +761,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description With expectedVersion and expectedDigest, returns only the exact published Skill if it is still current, unexpired, and visible to the caller, including to its owner. Both parameters are required for this lookup and cannot be combined with kind=mcp. The exact lookup uses Cache-Control no-store. Omit both for the usual asset detail. */
         get: operations["getAssistantMeshAsset"];
         put: operations["updateAssistantMeshDraft"];
         post?: never;
@@ -850,6 +851,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/copilot/assistant-mesh/inquiries/{inquiryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Looks up one inquiry by its original ID. Only the requester or the assignee of an escalated inquiry can read it. Invalidated, expired, overdue open and purged inquiries return the same not-found response as inquiries outside that scope. */
+        get: operations["getAssistantMeshInquiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/copilot/assistant-mesh/inquiries/{inquiryId}/reply": {
         parameters: {
             query?: never;
@@ -875,7 +893,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description For team_experience_card mode, sensitive content in the private answer or the experience card returns HTTP 400 with code assistant_mesh_sensitive_content. Both writes roll back on failure. */
         post: operations["replyAndPublishAssistantMeshInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/inquiries/{inquiryId}/reuse-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Saves feedback for a retained inquiry automatically answered by an experience card that remains visible to the original caller. Only that caller may write feedback. Repeating the same outcome and independent value preserves the reported timestamp. Feedback does not extend inquiry content retention. */
+        put: operations["saveAssistantMeshInquiryReuseFeedback"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20778,12 +20814,21 @@ export interface components {
         AIContextInspectionEnvelope: {
             data: components["schemas"]["AIContextInspection"];
         };
+        /** @description Immutable reference to an exact published Skill version. */
+        AssistantMeshSkillReference: {
+            /** Format: uuid */
+            assetId: string;
+            version: number;
+            digest: string;
+        };
         AssistantMeshAssetInput: {
             /** @enum {string} */
             kind: "skill" | "experience_card" | "work_pulse" | "mcp";
             title: string;
             body: string;
             applicability?: string;
+            /** @description Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. On draft updates, omit this field to keep the existing reference or send null to clear it. */
+            skillRef?: components["schemas"]["AssistantMeshSkillReference"] | null;
             workStatus?: components["schemas"]["AssistantMeshWorkStatus"];
             /** @description Optional short blockers for a work pulse. */
             blockerReason?: string;
@@ -20890,6 +20935,8 @@ export interface components {
         AssistantMeshActionRequest: {
             /** @description Use the draft digest for trial and publish, the review candidate digest for approve, reject and withdraw, and the published digest for run, invoke and revoke. */
             expectedDigest?: string;
+            /** @description Exact published Skill version required by the run action when supplied alongside expectedDigest. */
+            expectedVersion?: number;
             audience?: components["schemas"]["AssistantMeshAudience"];
             lifetimeDays?: number;
             /** @description Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum. */
@@ -21106,6 +21153,20 @@ export interface components {
             /** Format: date-time */
             observedAt: string;
         };
+        /** @enum {string} */
+        AssistantMeshReuseFeedbackOutcome: "resolved" | "not_applicable" | "missing_diagnostic";
+        AssistantMeshReuseFeedbackInput: {
+            outcome: components["schemas"]["AssistantMeshReuseFeedbackOutcome"];
+            /** @description Required for the resolved outcome and forbidden for other outcomes. */
+            independent?: boolean;
+        };
+        AssistantMeshReuseFeedback: {
+            outcome: components["schemas"]["AssistantMeshReuseFeedbackOutcome"];
+            /** @description Whether the caller resolved the inquiry independently. Present only for the resolved outcome. */
+            independent?: boolean;
+            /** Format: date-time */
+            reportedAt: string;
+        };
         AssistantMeshInquiry: {
             /** Format: uuid */
             id: string;
@@ -21121,6 +21182,19 @@ export interface components {
             status: "answered" | "processing" | "pending" | "replied" | "expired" | "invalidated";
             answer?: string;
             citations?: components["schemas"]["AssistantMeshInquiryCitation"][];
+            /** @description Available only when the original caller can access both the current experience card and its exact Skill version. Execution requires an explicit request. */
+            suggestedSkill?: components["schemas"]["AssistantMeshSkillReference"];
+            /**
+             * @description Present when the authenticated caller can save reuse feedback for this inquiry.
+             * @constant
+             */
+            reuseFeedbackAvailable?: true;
+            reuseFeedback?: components["schemas"]["AssistantMeshReuseFeedback"];
+            /**
+             * @description Present only for the assignee when a team experience card was published with the reply.
+             * @constant
+             */
+            sharedExperienceCard?: true;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -21150,9 +21224,16 @@ export interface components {
             /** @enum {string} */
             kind: "experience_card" | "work_pulse";
             audience: components["schemas"]["AssistantMeshAudience"];
+            /**
+             * @description Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
+             * @enum {string}
+             */
+            mode?: "team_experience_card";
             /** @description Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum. */
             lifetimeHours?: number;
             lifetimeDays?: number;
+            /** @description Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. */
+            skillRef?: components["schemas"]["AssistantMeshSkillReference"];
             workStatus?: components["schemas"]["AssistantMeshWorkStatus"];
         };
         AssistantMeshInquiryReplyInput: {
@@ -39568,6 +39649,7 @@ export type KnowledgeSyncRunListEnvelope = components['schemas']['KnowledgeSyncR
 export type KnowledgeIndexRevisionListEnvelope = components['schemas']['KnowledgeIndexRevisionListEnvelope'];
 export type KnowledgeSearchResultEnvelope = components['schemas']['KnowledgeSearchResultEnvelope'];
 export type AIContextInspectionEnvelope = components['schemas']['AIContextInspectionEnvelope'];
+export type AssistantMeshSkillReference = components['schemas']['AssistantMeshSkillReference'];
 export type AssistantMeshAssetInput = components['schemas']['AssistantMeshAssetInput'];
 export type AssistantMeshDraftUpdate = components['schemas']['AssistantMeshDraftUpdate'];
 export type AssistantMeshAudience = components['schemas']['AssistantMeshAudience'];
@@ -39605,6 +39687,9 @@ export type AssistantMeshQuestionInput = components['schemas']['AssistantMeshQue
 export type AssistantMeshQuestionPreview = components['schemas']['AssistantMeshQuestionPreview'];
 export type AssistantMeshQuestionPreviewEnvelope = components['schemas']['AssistantMeshQuestionPreviewEnvelope'];
 export type AssistantMeshInquiryCitation = components['schemas']['AssistantMeshInquiryCitation'];
+export type AssistantMeshReuseFeedbackOutcome = components['schemas']['AssistantMeshReuseFeedbackOutcome'];
+export type AssistantMeshReuseFeedbackInput = components['schemas']['AssistantMeshReuseFeedbackInput'];
+export type AssistantMeshReuseFeedback = components['schemas']['AssistantMeshReuseFeedback'];
 export type AssistantMeshInquiry = components['schemas']['AssistantMeshInquiry'];
 export type AssistantMeshInquiryEnvelope = components['schemas']['AssistantMeshInquiryEnvelope'];
 export type AssistantMeshInquiryListEnvelope = components['schemas']['AssistantMeshInquiryListEnvelope'];
@@ -43366,6 +43451,10 @@ export interface operations {
             query?: {
                 /** @description Select the managed MCP proposal collection. */
                 kind?: "mcp";
+                /** @description Exact published Skill version, supplied together with expectedDigest. */
+                expectedVersion?: number;
+                /** @description Exact published Skill digest, supplied together with expectedVersion. */
+                expectedDigest?: string;
             };
             header?: never;
             path: {
@@ -43624,6 +43713,33 @@ export interface operations {
             429: components["responses"]["Error"];
         };
     };
+    getAssistantMeshInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current inquiry detail for an authorized participant. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     replyAssistantMeshInquiry: {
         parameters: {
             query?: never;
@@ -43672,6 +43788,38 @@ export interface operations {
         };
         responses: {
             /** @description Privately replied to the original requester and submitted a separate, explicitly scoped publication in the same transaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    saveAssistantMeshInquiryReuseFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshReuseFeedbackInput"];
+            };
+        };
+        responses: {
+            /** @description Inquiry with its current reuse feedback. */
             200: {
                 headers: {
                     [name: string]: unknown;

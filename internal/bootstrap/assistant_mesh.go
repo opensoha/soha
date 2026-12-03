@@ -27,7 +27,7 @@ func (r assistantMeshRunner) MeshRunStatus(ctx context.Context, principal identi
 func wireAssistantMeshRoutes(cfg cfgpkg.Config, deps *apiroutes.Dependencies, infra *infrastructure, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices) (*portalHeyaSource, error) {
 	runner := assistantMeshRunner{copilot: delivery.copilotService}
 	store := meshrepo.New(infra.databaseStore.DB())
-	service := appmesh.New(store, core.settingsService, runner, repos.identityRepository, core.permissionResolver, core.auditService)
+	service := appmesh.New(store, core.settingsService, runner, repos.identityRepository, core.identityService, core.permissionResolver, core.auditService)
 	sharedMCP := appmesh.NewMCPService(store, core.settingsService, core.permissionResolver, gateway.aiGatewayService, core.auditService, repos.identityRepository)
 	delivery.copilotService.SetAssistantMeshSkills(service)
 	delivery.copilotService.SetAssistantMeshMCP(sharedMCP)

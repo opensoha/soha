@@ -1490,7 +1490,9 @@ test('full control schemas remain authoritative at parent callback bounds', asyn
     c.callbackURL = await listen(core);
     rt = await createRuntime(c, executor);
     const base = await listen(rt.server);
-    for (const [index, selectedTool] of [controlTool, discoveryTool].entries()) {
+    const annotatedTool = structuredClone(controlTool);
+    annotatedTool.inputSchema.properties.question['x-go-type-skip-optional-pointer'] = false;
+    for (const [index, selectedTool] of [annotatedTool, discoveryTool].entries()) {
       const s = start('full-schema-' + index, {
         tools: [selectedTool],
         toolGrant: grant,
@@ -1500,16 +1502,21 @@ test('full control schemas remain authoritative at parent callback bounds', asyn
       assert.equal((await done(base, s.runId)).status, 'completed');
     }
     assert.equal(calls, 2);
-    const invalid = await api(
-      base,
-      '/v1/runs',
-      start('unknown-schema', {
-        tools: [{ ...controlTool, inputSchema: { type: 'object', inventedValidation: true } }],
-        toolGrant: grant,
-      }),
-    );
-    assert.equal(invalid.code, 400);
-    assert.equal(invalid.body.error, 'invalid_tool_schema');
+    for (const [runId, annotation] of [
+      ['unknown-schema', { 'x-unrelated': true }],
+      ['invalid-annotation', { 'x-go-type-skip-optional-pointer': 'false' }],
+    ]) {
+      const invalid = await api(
+        base,
+        '/v1/runs',
+        start(runId, {
+          tools: [{ ...controlTool, inputSchema: { type: 'object', ...annotation } }],
+          toolGrant: grant,
+        }),
+      );
+      assert.equal(invalid.code, 400);
+      assert.equal(invalid.body.error, 'invalid_tool_schema');
+    }
     const remote = await api(
       base,
       '/v1/runs',

@@ -20,11 +20,12 @@ func (s *policyReceptionStore) CreateInquiry(ctx context.Context, item domain.In
 	return s.receptionTestStore.CreateInquiry(ctx, item, limits)
 }
 
-func (s *policyReceptionStore) ReplyInquiry(_ context.Context, owner, id, answer string, now time.Time, retention time.Duration) (domain.Inquiry, error) {
+func (s *policyReceptionStore) ReplyInquiry(_ context.Context, owner, id, answer string, now time.Time, retention time.Duration, sharedExperienceCard bool) (domain.Inquiry, error) {
 	for key, item := range s.inquiries {
 		if item.ID == id && item.OwnerID == owner {
 			purge := now.Add(retention)
 			item.Answer, item.Status, item.ClosedAt, item.PurgeAfter = answer, domain.InquiryReplied, &now, &purge
+			item.SharedExperienceCard = sharedExperienceCard
 			s.inquiries[key] = item
 			return item, nil
 		}
