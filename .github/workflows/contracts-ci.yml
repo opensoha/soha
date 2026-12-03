@@ -278,15 +278,24 @@ jobs:
           go-version: "1.27.4"
           cache: true
           cache-dependency-path: source/contracts/go.sum
-      - name: Install exact source workspace
+      - name: Prepare source workspace check environment
         id: consumer-setup
         working-directory: source
+        env:
+          CONSUMER: ${{ matrix.consumer }}
         run: |
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            npm ci
-          fi
+          case "$CONSUMER" in
+            soha|soha-cli|soha-agent)
+              echo "Go consumer checker uses only Node built-ins and local scripts."
+              ;;
+            *)
+              if [ -f pnpm-lock.yaml ]; then
+                pnpm install --frozen-lockfile
+              else
+                npm ci
+              fi
+              ;;
+          esac
       - name: Verify declared consumer dependency without source substitution
         id: declared
         env:
@@ -295,10 +304,15 @@ jobs:
           SOHA_CONSUMER_ROOT: ${{ github.workspace }}/consumers
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'
         run: |
-          checker=(npm run check:consumers --)
-          if [ -f ../pnpm-lock.yaml ]; then
-            checker=(pnpm --filter @opensoha/contracts run check:consumers)
-          fi
+          case "$CONSUMER" in
+            soha|soha-cli|soha-agent) checker=(node scripts/check-consumers.mjs) ;;
+            *)
+              checker=(npm run check:consumers --)
+              if [ -f ../pnpm-lock.yaml ]; then
+                checker=(pnpm --filter @opensoha/contracts run check:consumers)
+              fi
+              ;;
+          esac
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
@@ -313,10 +327,15 @@ jobs:
           SOHA_CONSUMER_ROOT: ${{ github.workspace }}/consumers
           OPENSOHA_KEEP_VERIFY_ARTIFACTS: '1'
         run: |
-          checker=(npm run check:consumers --)
-          if [ -f ../pnpm-lock.yaml ]; then
-            checker=(pnpm --filter @opensoha/contracts run check:consumers)
-          fi
+          case "$CONSUMER" in
+            soha|soha-cli|soha-agent) checker=(node scripts/check-consumers.mjs) ;;
+            *)
+              checker=(npm run check:consumers --)
+              if [ -f ../pnpm-lock.yaml ]; then
+                checker=(pnpm --filter @opensoha/contracts run check:consumers)
+              fi
+              ;;
+          esac
           if [ -n "$RECOVERY_CONTROL_SHA" ]; then
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
@@ -439,7 +458,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$CONTRACTS_SHA"
       # The Go checker uses the committed SDK. The verify job checks its freshness.
       - name: Install exact source workspace
-        if: env.PARALLEL_GO_CONSUMER != 'true'
+        if: inputs.parallel_checks && env.PARALLEL_GO_CONSUMER != 'true'
         run: |
           if [ -f pnpm-lock.yaml ]; then
             pnpm install --frozen-lockfile
@@ -447,7 +466,7 @@ jobs:
             npm ci
           fi
       - name: Generate SDK from exact source
-        if: env.PARALLEL_GO_CONSUMER != 'true'
+        if: inputs.parallel_checks && env.PARALLEL_GO_CONSUMER != 'true'
         run: |
           if [ -f pnpm-lock.yaml ]; then
             pnpm --filter @opensoha/contracts run generate
@@ -466,13 +485,15 @@ jobs:
             checker=(node "$CONTRACTS_TOOL_ROOT/contracts/scripts/check-consumers.mjs" --contracts-root "$GITHUB_WORKSPACE/source/contracts" --control-sha "$RECOVERY_CONTROL_SHA")
           fi
           selection=()
+          preparation=()
           if [ "$PARALLEL_CHECKS" = true ]; then
             [[ -n "$CONSUMER" && "$CONSUMER" != soha ]] || exit 1
             selection=(--consumer "$CONSUMER")
           else
             test "$CONSUMER" = all
+            preparation=(--prepare-internal-web)
           fi
-          "${checker[@]}" --internal-source --require-all "${selection[@]}" --contracts-sha "$CONTRACTS_SHA" --out "$GITHUB_WORKSPACE/internal-source-report.json"
+          "${checker[@]}" --internal-source --require-all "${preparation[@]}" "${selection[@]}" --contracts-sha "$CONTRACTS_SHA" --out "$GITHUB_WORKSPACE/internal-source-report.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
