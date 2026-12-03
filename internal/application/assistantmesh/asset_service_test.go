@@ -276,14 +276,7 @@ func TestLinkedSkillRequiresCurrentVisiblePublishedVersion(t *testing.T) {
 	}
 	ref := domain.SkillReference{AssetID: asset.ID, Version: first.Asset.Published.Version, Digest: first.Asset.Published.Digest}
 	for _, principal := range []domainidentity.Principal{owner, reader} {
-		got, err := f.service.GetLinkedSkill(ctx, principal, ref)
-		if err != nil || got.ID != ref.AssetID || got.Published == nil || got.Published.Version != ref.Version || got.Published.Digest != ref.Digest ||
-			got.Draft != nil || got.DraftDigest != "" || got.Trial != nil || got.Review != nil || len(got.Findings) != 0 {
-			t.Fatalf("linked projection for %q = %+v, %v", principal.UserID, got, err)
-		}
-		if _, err := f.service.GetLinkedSkill(ctx, employee(principal.UserID), ref); !errors.Is(err, apperrors.ErrConflict) {
-			t.Fatalf("linked access after %q leaves team = %v", principal.UserID, err)
-		}
+		assertLinkedSkillVisibility(t, f.service, principal, ref)
 	}
 	second, err := f.service.Act(ctx, owner, asset.ID, "publish", publish)
 	if err != nil || second.Asset.Published == nil || second.Asset.Published.Version == ref.Version || second.Asset.Published.Digest != ref.Digest {
@@ -309,6 +302,18 @@ func TestLinkedSkillRequiresCurrentVisiblePublishedVersion(t *testing.T) {
 	}
 	if got, err := f.service.Get(ctx, owner, asset.ID); err != nil || got.Draft == nil || got.Published == nil {
 		t.Fatalf("legacy owner management detail = %+v, %v", got, err)
+	}
+}
+
+func assertLinkedSkillVisibility(t *testing.T, service *Service, principal domainidentity.Principal, ref domain.SkillReference) {
+	t.Helper()
+	got, err := service.GetLinkedSkill(t.Context(), principal, ref)
+	if err != nil || got.ID != ref.AssetID || got.Published == nil || got.Published.Version != ref.Version || got.Published.Digest != ref.Digest ||
+		got.Draft != nil || got.DraftDigest != "" || got.Trial != nil || got.Review != nil || len(got.Findings) != 0 {
+		t.Fatalf("linked projection for %q = %+v, %v", principal.UserID, got, err)
+	}
+	if _, err := service.GetLinkedSkill(t.Context(), employee(principal.UserID), ref); !errors.Is(err, apperrors.ErrConflict) {
+		t.Fatalf("linked access after %q leaves team = %v", principal.UserID, err)
 	}
 }
 
