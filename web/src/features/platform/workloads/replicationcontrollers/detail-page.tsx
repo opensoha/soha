@@ -163,6 +163,7 @@ export function ReplicationControllerDetailPage() {
         yamlLast
         header={
           <WorkloadDetailHeader
+            clusterId={scope.clusterId}
             kind="ReplicationController"
             name={name}
             namespace={detail.namespace}

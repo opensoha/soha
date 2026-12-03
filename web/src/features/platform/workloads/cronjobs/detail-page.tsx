@@ -145,6 +145,7 @@ export function CronJobDetailPage() {
         yamlLast
         header={
           <WorkloadDetailHeader
+            clusterId={scope.clusterId}
             kind="CronJob"
             name={name}
             namespace={detail.namespace}

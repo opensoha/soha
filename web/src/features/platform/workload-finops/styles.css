@@ -1,0 +1,71 @@
+.soha-workload-finops,
+.soha-workload-finops-signals {
+  display: grid;
+  gap: 12px;
+}
+
+.soha-workload-finops-toolbar,
+.soha-workload-finops-heading,
+.soha-workload-finops-loading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.soha-workload-finops-toolbar {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+.soha-workload-finops-section {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-lg);
+}
+
+.soha-workload-finops-section h3,
+.soha-workload-finops-signal h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.soha-workload-finops-signals {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 8px;
+}
+
+.soha-workload-finops-metrics {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 6px;
+}
+
+.soha-workload-finops-metrics > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.soha-workload-finops-metrics dt,
+.soha-workload-finops-reasons {
+  color: var(--soha-text-secondary);
+}
+
+.soha-workload-finops-metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.soha-workload-finops-reasons {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+}
+
+@media (max-width: 640px) {
+  .soha-workload-finops-signals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

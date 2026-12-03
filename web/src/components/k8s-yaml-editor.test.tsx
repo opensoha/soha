@@ -146,6 +146,22 @@ describe('Kubernetes YAML diff editor', () => {
     expect(container.textContent).not.toContain('Reset')
   })
 
+  it('opens a two-sided read-only comparison without an edit mode or mutation controls', () => {
+    render({ value: 'replicas: 2', readOnly: true })
+    expect(monaco.props.options).toMatchObject({
+      readOnly: true,
+      originalEditable: false,
+      renderSideBySide: true,
+    })
+    expect(container.querySelector('[data-testid="plain-editor"]')).toBeNull()
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(2)
+    expect(container.textContent).toContain('Left resource · Read-only')
+    expect(container.textContent).toContain('Right resource · Read-only')
+    expect(container.textContent).not.toContain('Save Draft')
+    expect(container.textContent).not.toContain('Apply')
+    expect(container.textContent).not.toContain('Reset')
+  })
+
   it('keeps the baseline read-only and disallows applying unchanged existing resources', () => {
     render()
     expect(container.querySelector<HTMLInputElement>('input[type="radio"]')?.checked).toBe(true)

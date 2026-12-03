@@ -1,0 +1,18 @@
+{
+  "data": {
+    "kind": "deployments",
+    "name": "api",
+    "namespace": "team-a",
+    "windowStart": "2026-11-18T00:00:00Z",
+    "windowEnd": "2026-12-02T00:00:00Z",
+    "stepSeconds": 300,
+    "minimumCoverage": 0.9,
+    "containers": [{
+      "name": "api",
+      "cpu": {"request": 500, "limit": 750, "percentile": 100, "coverage": 1.01, "suggestedRequest": 130, "estimatedRelease": 370, "reductionFraction": 0.74},
+      "memory": {"request": 268435456, "coverage": 0.75, "reason": "insufficient_coverage"}
+    }],
+    "replicas": {"current": 3, "confidence": "none", "reason": "hpa_present"},
+    "reasons": []
+  }
+}

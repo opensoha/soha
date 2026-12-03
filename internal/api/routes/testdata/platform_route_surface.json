@@ -1173,6 +1173,11 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/clusters/:clusterID/workloads/:kind/:name/finops",
+      "classification": "public"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/clusters/:clusterID/workloads/cronjobs",
       "classification": "public"
     },

@@ -241,6 +241,7 @@ export function DeploymentDetailPage() {
         yamlLast
         header={
           <WorkloadDetailHeader
+            clusterId={scope.clusterId}
             kind="Deployment"
             name={detail.name}
             namespace={detail.namespace}

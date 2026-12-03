@@ -28,6 +28,7 @@ type Workloads struct {
 	direct            DirectWorkloads
 	network           DirectNetworkReader
 	snapshot          WorkloadSnapshotBuilder
+	finOpsYAML        finOpsResourceYAMLReader
 	yaml              resourceYAMLApplier
 	executions        PodExecutionRepository
 	executionIdentity PodExecutionIdentity
@@ -252,7 +253,7 @@ func newServiceCapabilities(deps Dependencies) *Service {
 		resourceAccess: access, metricsSupport: metrics,
 		agent:         deps.Agents.Workloads,
 		configuration: deps.Agents.Configuration, directPods: deps.DirectPods, direct: deps.DirectWorkloads,
-		directConfig: deps.DirectConfiguration, network: deps.DirectNetwork, snapshot: deps.WorkloadSnapshot, yaml: genericResources,
+		directConfig: deps.DirectConfiguration, network: deps.DirectNetwork, snapshot: deps.WorkloadSnapshot, yaml: genericResources, finOpsYAML: genericResources,
 	}
 	logs := &Logs{
 		resourceAccess: access, agent: deps.Agents.Logs, direct: deps.DirectLogs, durable: deps.DurableLogs, tickets: deps.StreamTickets,

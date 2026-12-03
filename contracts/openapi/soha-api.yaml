@@ -11191,6 +11191,46 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
+  /clusters/{clusterID}/workloads/{kind}/{name}/finops:
+    get:
+      tags: [ Platform ]
+      operationId: getKubernetesWorkloadFinOps
+      description: >-
+        Read-only recommendations for the current workload UID. The caller needs view permission for the selected kind, cluster and namespace.
+        Recommendation history needs a configured cluster metric label, time-aligned Pod usage and UID-labelled controller ownership.
+        Deployment replica trials also require UID-labelled historical replica counts and permission to read workload protections.
+      x-soha-permissions:
+        mode: resource
+        keys:
+          - platform.deployment.view
+          - platform.workloads.daemon-sets.view
+          - platform.workloads.stateful-sets.view
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+        - name: kind
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/KubernetesWorkloadFinOpsKind" }
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 253 }
+        - name: namespace
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 63 }
+      responses:
+        "200":
+          description: Bounded 14-day recommendations with explicit data and guardrail gaps. No resources are modified.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KubernetesWorkloadFinOpsEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /clusters/{clusterID}/workloads/overview:
     get:
       tags: [ Platform ]
@@ -56764,6 +56804,71 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/KubernetesSubjectAccessReviewResult" }
+      additionalProperties: false
+    KubernetesWorkloadFinOpsKind:
+      type: string
+      enum: [ deployments, statefulsets, daemonsets ]
+      x-enum-varnames: [ FinOpsKindDeployments, FinOpsKindStatefulSets, FinOpsKindDaemonSets ]
+    KubernetesFinOpsResourceSignal:
+      type: object
+      description: Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.
+      properties:
+        request: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        limit: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        percentile: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        coverage: { type: number, format: double, minimum: 0, maximum: 1, x-go-type-skip-optional-pointer: false }
+        suggestedRequest: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        estimatedRelease: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        reductionFraction: { type: number, format: double, minimum: 0, maximum: 1, x-go-type-skip-optional-pointer: false }
+        reason: { type: string, x-go-type-skip-optional-pointer: false }
+      additionalProperties: false
+    KubernetesFinOpsContainer:
+      type: object
+      required: [ name, cpu, memory ]
+      properties:
+        name: { type: string }
+        cpu: { $ref: "#/components/schemas/KubernetesFinOpsResourceSignal" }
+        memory: { $ref: "#/components/schemas/KubernetesFinOpsResourceSignal" }
+      additionalProperties: false
+    KubernetesFinOpsReplicaTrial:
+      type: object
+      required: [ confidence ]
+      properties:
+        confidence: { type: string, enum: [ none, low ], x-enum-varnames: [ FinOpsConfidenceNone, FinOpsConfidenceLow ] }
+        current: { type: integer, format: int32, minimum: 0, x-go-type-skip-optional-pointer: false }
+        suggested: { type: integer, format: int32, minimum: 2, x-go-type-skip-optional-pointer: false }
+        pdbMinimum: { type: integer, format: int32, minimum: 0, x-go-type-skip-optional-pointer: false }
+        cpuP99Millicores: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        memoryP99Bytes: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        cpuRequestMillicores: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        memoryRequestBytes: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        coverage: { type: number, format: double, minimum: 0, maximum: 1, x-go-type-skip-optional-pointer: false }
+        reason: { type: string, x-go-type-skip-optional-pointer: false }
+      additionalProperties: false
+    KubernetesWorkloadFinOps:
+      type: object
+      required: [ kind, name, namespace, windowStart, windowEnd, stepSeconds, minimumCoverage, containers, replicas, reasons ]
+      properties:
+        kind: { $ref: "#/components/schemas/KubernetesWorkloadFinOpsKind" }
+        name: { type: string }
+        namespace: { type: string }
+        windowStart: { type: string, format: date-time }
+        windowEnd: { type: string, format: date-time }
+        stepSeconds: { type: integer, minimum: 1 }
+        minimumCoverage: { type: number, format: double, minimum: 0, maximum: 1 }
+        containers:
+          type: array
+          items: { $ref: "#/components/schemas/KubernetesFinOpsContainer" }
+        replicas: { $ref: "#/components/schemas/KubernetesFinOpsReplicaTrial" }
+        reasons:
+          type: array
+          items: { type: string }
+      additionalProperties: false
+    KubernetesWorkloadFinOpsEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/KubernetesWorkloadFinOps" }
       additionalProperties: false
     KubernetesResourceMetrics:
       type: object

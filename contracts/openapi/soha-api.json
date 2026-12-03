@@ -37246,6 +37246,154 @@
         ],
         "type": "object"
       },
+      "KubernetesFinOpsContainer": {
+        "additionalProperties": false,
+        "properties": {
+          "cpu": {
+            "$ref": "#/components/schemas/KubernetesFinOpsResourceSignal"
+          },
+          "memory": {
+            "$ref": "#/components/schemas/KubernetesFinOpsResourceSignal"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cpu",
+          "memory"
+        ],
+        "type": "object"
+      },
+      "KubernetesFinOpsReplicaTrial": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "enum": [
+              "none",
+              "low"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "FinOpsConfidenceNone",
+              "FinOpsConfidenceLow"
+            ]
+          },
+          "coverage": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "cpuP99Millicores": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "cpuRequestMillicores": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "current": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "memoryP99Bytes": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "memoryRequestBytes": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "pdbMinimum": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "reason": {
+            "type": "string",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "suggested": {
+            "format": "int32",
+            "minimum": 2,
+            "type": "integer",
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "required": [
+          "confidence"
+        ],
+        "type": "object"
+      },
+      "KubernetesFinOpsResourceSignal": {
+        "additionalProperties": false,
+        "description": "Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.",
+        "properties": {
+          "coverage": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "estimatedRelease": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "limit": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "percentile": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "reason": {
+            "type": "string",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "reductionFraction": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "request": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "suggestedRequest": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "type": "object"
+      },
       "KubernetesGateway": {
         "additionalProperties": false,
         "properties": {
@@ -47247,6 +47395,91 @@
           "restartCount"
         ],
         "type": "object"
+      },
+      "KubernetesWorkloadFinOps": {
+        "additionalProperties": false,
+        "properties": {
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/KubernetesFinOpsContainer"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KubernetesWorkloadFinOpsKind"
+          },
+          "minimumCoverage": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "replicas": {
+            "$ref": "#/components/schemas/KubernetesFinOpsReplicaTrial"
+          },
+          "stepSeconds": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "windowEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "windowStart": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "namespace",
+          "windowStart",
+          "windowEnd",
+          "stepSeconds",
+          "minimumCoverage",
+          "containers",
+          "replicas",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "KubernetesWorkloadFinOpsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/KubernetesWorkloadFinOps"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "KubernetesWorkloadFinOpsKind": {
+        "enum": [
+          "deployments",
+          "statefulsets",
+          "daemonsets"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "FinOpsKindDeployments",
+          "FinOpsKindStatefulSets",
+          "FinOpsKindDaemonSets"
+        ]
       },
       "KubernetesWorkloadImportInput": {
         "additionalProperties": false,
@@ -114398,6 +114631,84 @@
             "platform.storage.storage-classes.view"
           ],
           "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/workloads/{kind}/{name}/finops": {
+      "get": {
+        "description": "Read-only recommendations for the current workload UID. The caller needs view permission for the selected kind, cluster and namespace. Recommendation history needs a configured cluster metric label, time-aligned Pod usage and UID-labelled controller ownership. Deployment replica trials also require UID-labelled historical replica counts and permission to read workload protections.",
+        "operationId": "getKubernetesWorkloadFinOps",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/KubernetesWorkloadFinOpsKind"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "namespace",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesWorkloadFinOpsEnvelope"
+                }
+              }
+            },
+            "description": "Bounded 14-day recommendations with explicit data and guardrail gaps. No resources are modified."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.deployment.view",
+            "platform.workloads.daemon-sets.view",
+            "platform.workloads.stateful-sets.view"
+          ],
+          "mode": "resource"
         }
       }
     },

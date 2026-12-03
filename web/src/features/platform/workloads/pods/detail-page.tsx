@@ -669,6 +669,7 @@ export function PodDetailPage() {
   }
   const header = (
     <WorkloadDetailHeader
+      clusterId={podDetail ? clusterId : undefined}
       kind="Pod"
       name={podName}
       namespace={podDetail?.namespace || detailNamespace}

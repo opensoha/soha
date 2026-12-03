@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	appresource "github.com/opensoha/soha/internal/application/resource"
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
@@ -153,7 +154,7 @@ func completeResourceServices(resources *stubPlatformResourceService) ResourceSe
 		DeploymentReader: resources, DeploymentEditor: resources,
 		StatefulSetReader: resources, StatefulSetEditor: resources,
 		DaemonSetReader: resources, DaemonSetEditor: resources,
-		Jobs: resources, CronJobs: resources, WorkloadInventory: resources,
+		Jobs: resources, CronJobs: resources, WorkloadInventory: resources, WorkloadFinOps: resources,
 		Creator: resources, ResourceCreation: resources, WorkloadSnapshots: resources, ConfigMaps: resources, Secrets: resources, ConfigurationInventory: resources,
 		NetworkOverview: resources, NetworkInventory: resources, GatewayRouting: resources, GatewayPolicy: resources,
 		PersistentVolumeClaims: resources, PersistentVolumes: resources, StorageClasses: resources,
@@ -1086,4 +1087,8 @@ func TestPlatformGetReplicationControllerMetricsBoundsAndScopesQuery(t *testing.
 	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"namespace":"team-a"`) || !strings.Contains(recorder.Body.String(), `"resourceName":"rs-a"`) || !strings.Contains(recorder.Body.String(), `"rangeMinutes":1440`) || !strings.Contains(recorder.Body.String(), `"stepSeconds":61`) {
 		t.Fatalf("unexpected scoped metrics: %s", recorder.Body.String())
 	}
+}
+
+func (s *stubPlatformResourceService) GetWorkloadFinOps(_ context.Context, _ domainidentity.Principal, _, _, _, _ string) (sohaapi.KubernetesWorkloadFinOps, error) {
+	return sohaapi.KubernetesWorkloadFinOps{}, nil
 }

@@ -176,6 +176,7 @@ export function JobDetailPage() {
         yamlLast
         header={
           <WorkloadDetailHeader
+            clusterId={scope.clusterId}
             kind="Job"
             name={name}
             namespace={detail.namespace}

@@ -67,6 +67,7 @@ func agentConnectionUnavailable(c *gin.Context) {
 }
 
 func registerPlatformWorkloadRoutes(protected gin.IRoutes, deps Dependencies) {
+	protected.GET("/clusters/:clusterID/workloads/:kind/:name/finops", deps.Platform.GetWorkloadFinOps)
 	protected.GET("/clusters/:clusterID/workloads/overview", deps.Platform.GetWorkloadOverview)
 	protected.GET("/clusters/:clusterID/workloads/pods", deps.Platform.ListPods)
 	protected.GET("/clusters/:clusterID/workloads/pods/:podName/detail", deps.Platform.GetPodDetail)

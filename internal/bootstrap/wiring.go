@@ -1553,7 +1553,7 @@ func newPlatformResourceServices(service *appresource.Service) apiHandlers.Resou
 		DeploymentReader: workloads, DeploymentEditor: workloads,
 		StatefulSetReader: workloads, StatefulSetEditor: workloads,
 		DaemonSetReader: workloads, DaemonSetEditor: workloads,
-		Jobs: workloads, CronJobs: workloads, WorkloadInventory: workloads,
+		Jobs: workloads, CronJobs: workloads, WorkloadInventory: workloads, WorkloadFinOps: workloads,
 		Creator: configuration, ConfigMaps: configuration, Secrets: configuration,
 		ResourceCreation:       service.ResourceCreation(),
 		WorkloadSnapshots:      workloads,

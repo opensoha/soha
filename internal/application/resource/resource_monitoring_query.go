@@ -21,6 +21,7 @@ type monitoringResult struct {
 	series          []monitoringRawSeries
 	quality, reason string
 	age             []monitoringRawSeries
+	warnings        bool
 }
 
 func (i *Inventory) queryMonitoringDefinitions(ctx context.Context, clusterID string, settings domainsettings.PrometheusSettings, definitions []monitoringDefinition, window monitoringWindow) map[string]monitoringResult {
@@ -62,7 +63,7 @@ func (i *Inventory) queryMonitoringDefinitions(ctx context.Context, clusterID st
 	return results
 }
 
-func (i *Inventory) queryMonitoringRange(ctx context.Context, settings domainsettings.PrometheusSettings, query string, window monitoringWindow) monitoringResult {
+func (i *metricsSupport) queryMonitoringRange(ctx context.Context, settings domainsettings.PrometheusSettings, query string, window monitoringWindow) monitoringResult {
 	result := monitoringResult{quality: "valid"}
 	endpoint, err := url.Parse(strings.TrimRight(settings.BaseURL, "/") + "/api/v1/query_range")
 	if err != nil {
@@ -100,8 +101,9 @@ func (i *Inventory) queryMonitoringRange(ctx context.Context, settings domainset
 		return monitoringResult{quality: "partial", reason: "response_budget"}
 	}
 	var payload struct {
-		Status string `json:"status"`
-		Data   struct {
+		Status   string   `json:"status"`
+		Warnings []string `json:"warnings"`
+		Data     struct {
 			ResultType string                `json:"resultType"`
 			Result     []monitoringRawSeries `json:"result"`
 		} `json:"data"`
@@ -109,6 +111,7 @@ func (i *Inventory) queryMonitoringRange(ctx context.Context, settings domainset
 	if json.Unmarshal(raw, &payload) != nil || payload.Status != "success" || payload.Data.ResultType != "matrix" {
 		return monitoringResult{quality: "error", reason: "invalid_response"}
 	}
+	result.warnings = len(payload.Warnings) != 0
 	if len(payload.Data.Result) > 4096 {
 		payload.Data.Result = payload.Data.Result[:4096]
 		result.quality = "partial"

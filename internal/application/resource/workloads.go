@@ -37,9 +37,9 @@ func (w *Workloads) GetDeploymentDetail(ctx context.Context, principal domainide
 		agent: func(client WorkloadAgent) (domainresource.DeploymentDetailView, error) {
 			return client.GetDeploymentDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.DeploymentDetailView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.DeploymentDetailView, string, error) {
 			return liveWorkload(func() (domainresource.DeploymentDetailView, error) {
-				return w.direct.GetDeploymentDetail(ctx, clusterID, namespace, name)
+				return w.direct.GetDeploymentDetail(readCtx, clusterID, namespace, name)
 			})
 		},
 		finalize: func(item *domainresource.DeploymentDetailView, _ domainaccess.Decision, connection domaincluster.Connection) {
@@ -49,16 +49,18 @@ func (w *Workloads) GetDeploymentDetail(ctx context.Context, principal domainide
 }
 
 func (w *Workloads) GetDeploymentYAML(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ResourceYAMLView, error) {
+	ctx = namedResourceReadContext(ctx, name)
 	return getWorkloadResource(ctx, w, principal, clusterID, namespace, name, workloadGetSpec[domainresource.ResourceYAMLView]{
 		kind: "Deployment", auditText: "viewed deployment yaml",
 		agent: func(client WorkloadAgent) (domainresource.ResourceYAMLView, error) {
 			return client.GetDeploymentYAML(ctx, namespace, name)
 		},
-		direct: func() (domainresource.ResourceYAMLView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.ResourceYAMLView, string, error) {
 			return liveWorkload(func() (domainresource.ResourceYAMLView, error) {
-				return w.direct.GetDeploymentYAML(ctx, clusterID, namespace, name)
+				return w.direct.GetDeploymentYAML(readCtx, clusterID, namespace, name)
 			})
 		},
+		bindDirectConnection: true,
 	})
 }
 
@@ -72,9 +74,9 @@ func (w *Workloads) GetStatefulSetDetail(ctx context.Context, principal domainid
 		agent: func(client WorkloadAgent) (domainresource.StatefulSetDetailView, error) {
 			return client.GetStatefulSetDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.StatefulSetDetailView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.StatefulSetDetailView, string, error) {
 			return liveWorkload(func() (domainresource.StatefulSetDetailView, error) {
-				return w.direct.GetStatefulSetDetail(ctx, clusterID, namespace, name)
+				return w.direct.GetStatefulSetDetail(readCtx, clusterID, namespace, name)
 			})
 		},
 		finalize: func(item *domainresource.StatefulSetDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {
@@ -84,16 +86,18 @@ func (w *Workloads) GetStatefulSetDetail(ctx context.Context, principal domainid
 }
 
 func (w *Workloads) GetStatefulSetYAML(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ResourceYAMLView, error) {
+	ctx = namedResourceReadContext(ctx, name)
 	return getWorkloadResource(ctx, w, principal, clusterID, namespace, name, workloadGetSpec[domainresource.ResourceYAMLView]{
 		kind: "StatefulSet", auditText: "viewed statefulset yaml",
 		agent: func(client WorkloadAgent) (domainresource.ResourceYAMLView, error) {
 			return client.GetStatefulSetYAML(ctx, namespace, name)
 		},
-		direct: func() (domainresource.ResourceYAMLView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.ResourceYAMLView, string, error) {
 			return liveWorkload(func() (domainresource.ResourceYAMLView, error) {
-				return w.direct.GetStatefulSetYAML(ctx, clusterID, namespace, name)
+				return w.direct.GetStatefulSetYAML(readCtx, clusterID, namespace, name)
 			})
 		},
+		bindDirectConnection: true,
 	})
 }
 
@@ -107,9 +111,9 @@ func (w *Workloads) GetDaemonSetDetail(ctx context.Context, principal domainiden
 		agent: func(client WorkloadAgent) (domainresource.DaemonSetDetailView, error) {
 			return client.GetDaemonSetDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.DaemonSetDetailView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.DaemonSetDetailView, string, error) {
 			return liveWorkload(func() (domainresource.DaemonSetDetailView, error) {
-				return w.direct.GetDaemonSetDetail(ctx, clusterID, namespace, name)
+				return w.direct.GetDaemonSetDetail(readCtx, clusterID, namespace, name)
 			})
 		},
 		finalize: func(item *domainresource.DaemonSetDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {
@@ -119,16 +123,18 @@ func (w *Workloads) GetDaemonSetDetail(ctx context.Context, principal domainiden
 }
 
 func (w *Workloads) GetDaemonSetYAML(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ResourceYAMLView, error) {
+	ctx = namedResourceReadContext(ctx, name)
 	return getWorkloadResource(ctx, w, principal, clusterID, namespace, name, workloadGetSpec[domainresource.ResourceYAMLView]{
 		kind: "DaemonSet", auditText: "viewed daemonset yaml",
 		agent: func(client WorkloadAgent) (domainresource.ResourceYAMLView, error) {
 			return client.GetDaemonSetYAML(ctx, namespace, name)
 		},
-		direct: func() (domainresource.ResourceYAMLView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.ResourceYAMLView, string, error) {
 			return liveWorkload(func() (domainresource.ResourceYAMLView, error) {
-				return w.direct.GetDaemonSetYAML(ctx, clusterID, namespace, name)
+				return w.direct.GetDaemonSetYAML(readCtx, clusterID, namespace, name)
 			})
 		},
+		bindDirectConnection: true,
 	})
 }
 
@@ -142,9 +148,9 @@ func (w *Workloads) GetJobDetail(ctx context.Context, principal domainidentity.P
 		agent: func(client WorkloadAgent) (domainresource.JobDetailView, error) {
 			return client.GetJobDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.JobDetailView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.JobDetailView, string, error) {
 			return liveWorkload(func() (domainresource.JobDetailView, error) {
-				return w.direct.GetJobDetail(ctx, clusterID, namespace, name)
+				return w.direct.GetJobDetail(readCtx, clusterID, namespace, name)
 			})
 		},
 		finalize: func(item *domainresource.JobDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {
@@ -154,16 +160,18 @@ func (w *Workloads) GetJobDetail(ctx context.Context, principal domainidentity.P
 }
 
 func (w *Workloads) GetJobYAML(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ResourceYAMLView, error) {
+	ctx = namedResourceReadContext(ctx, name)
 	return getWorkloadResource(ctx, w, principal, clusterID, namespace, name, workloadGetSpec[domainresource.ResourceYAMLView]{
 		kind: "Job", auditText: "viewed job yaml",
 		agent: func(client WorkloadAgent) (domainresource.ResourceYAMLView, error) {
 			return client.GetJobYAML(ctx, namespace, name)
 		},
-		direct: func() (domainresource.ResourceYAMLView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.ResourceYAMLView, string, error) {
 			return liveWorkload(func() (domainresource.ResourceYAMLView, error) {
-				return w.direct.GetJobYAML(ctx, clusterID, namespace, name)
+				return w.direct.GetJobYAML(readCtx, clusterID, namespace, name)
 			})
 		},
+		bindDirectConnection: true,
 	})
 }
 
@@ -177,9 +185,9 @@ func (w *Workloads) GetCronJobDetail(ctx context.Context, principal domainidenti
 		agent: func(client WorkloadAgent) (domainresource.CronJobDetailView, error) {
 			return client.GetCronJobDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.CronJobDetailView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.CronJobDetailView, string, error) {
 			return liveWorkload(func() (domainresource.CronJobDetailView, error) {
-				return w.direct.GetCronJobDetail(ctx, clusterID, namespace, name)
+				return w.direct.GetCronJobDetail(readCtx, clusterID, namespace, name)
 			})
 		},
 		finalize: func(item *domainresource.CronJobDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {
@@ -189,16 +197,18 @@ func (w *Workloads) GetCronJobDetail(ctx context.Context, principal domainidenti
 }
 
 func (w *Workloads) GetCronJobYAML(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ResourceYAMLView, error) {
+	ctx = namedResourceReadContext(ctx, name)
 	return getWorkloadResource(ctx, w, principal, clusterID, namespace, name, workloadGetSpec[domainresource.ResourceYAMLView]{
 		kind: "CronJob", auditText: "viewed cronjob yaml",
 		agent: func(client WorkloadAgent) (domainresource.ResourceYAMLView, error) {
 			return client.GetCronJobYAML(ctx, namespace, name)
 		},
-		direct: func() (domainresource.ResourceYAMLView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.ResourceYAMLView, string, error) {
 			return liveWorkload(func() (domainresource.ResourceYAMLView, error) {
-				return w.direct.GetCronJobYAML(ctx, clusterID, namespace, name)
+				return w.direct.GetCronJobYAML(readCtx, clusterID, namespace, name)
 			})
 		},
+		bindDirectConnection: true,
 	})
 }
 
@@ -234,9 +244,9 @@ func (w *Workloads) GetDeploymentRolloutStatus(ctx context.Context, principal do
 		agent: func(client WorkloadAgent) (domainresource.DeploymentRolloutStatusView, error) {
 			return client.GetDeploymentRolloutStatus(ctx, namespace, name)
 		},
-		direct: func() (domainresource.DeploymentRolloutStatusView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.DeploymentRolloutStatusView, string, error) {
 			return liveWorkload(func() (domainresource.DeploymentRolloutStatusView, error) {
-				return w.direct.GetDeploymentRolloutStatus(ctx, clusterID, namespace, name)
+				return w.direct.GetDeploymentRolloutStatus(readCtx, clusterID, namespace, name)
 			})
 		},
 	})
@@ -248,9 +258,9 @@ func (w *Workloads) ListDeploymentRolloutHistory(ctx context.Context, principal 
 		agent: func(client WorkloadAgent) ([]domainresource.RolloutHistoryView, error) {
 			return client.ListDeploymentRolloutHistory(ctx, namespace, name)
 		},
-		direct: func() ([]domainresource.RolloutHistoryView, string, error) {
+		direct: func(readCtx context.Context) ([]domainresource.RolloutHistoryView, string, error) {
 			return liveWorkload(func() ([]domainresource.RolloutHistoryView, error) {
-				return w.direct.ListDeploymentRolloutHistory(ctx, clusterID, namespace, name)
+				return w.direct.ListDeploymentRolloutHistory(readCtx, clusterID, namespace, name)
 			})
 		},
 	})
@@ -364,9 +374,9 @@ func (w *Workloads) GetReplicaSetDetail(ctx context.Context, principal domainide
 		agent: func(client WorkloadAgent) (domainresource.ReplicaSetDetailView, error) {
 			return client.GetReplicaSetDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.ReplicaSetDetailView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.ReplicaSetDetailView, string, error) {
 			return liveWorkload(func() (domainresource.ReplicaSetDetailView, error) {
-				return w.direct.GetReplicaSetDetail(ctx, clusterID, namespace, name)
+				return w.direct.GetReplicaSetDetail(readCtx, clusterID, namespace, name)
 			})
 		},
 		finalize: func(item *domainresource.ReplicaSetDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {
@@ -396,9 +406,9 @@ func (w *Workloads) GetHorizontalPodAutoscalerDetail(ctx context.Context, princi
 		agent: func(client WorkloadAgent) (domainresource.HorizontalPodAutoscalerDetailView, error) {
 			return client.GetHorizontalPodAutoscalerDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.HorizontalPodAutoscalerDetailView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.HorizontalPodAutoscalerDetailView, string, error) {
 			return liveWorkload(func() (domainresource.HorizontalPodAutoscalerDetailView, error) {
-				return w.direct.GetHorizontalPodAutoscalerDetail(ctx, clusterID, namespace, name)
+				return w.direct.GetHorizontalPodAutoscalerDetail(readCtx, clusterID, namespace, name)
 			})
 		},
 		finalize: func(item *domainresource.HorizontalPodAutoscalerDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {
@@ -428,9 +438,9 @@ func (w *Workloads) GetPodDisruptionBudgetDetail(ctx context.Context, principal 
 		agent: func(client WorkloadAgent) (domainresource.PodDisruptionBudgetDetailView, error) {
 			return client.GetPodDisruptionBudgetDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.PodDisruptionBudgetDetailView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.PodDisruptionBudgetDetailView, string, error) {
 			return liveWorkload(func() (domainresource.PodDisruptionBudgetDetailView, error) {
-				return w.direct.GetPodDisruptionBudgetDetail(ctx, clusterID, namespace, name)
+				return w.direct.GetPodDisruptionBudgetDetail(readCtx, clusterID, namespace, name)
 			})
 		},
 		finalize: func(item *domainresource.PodDisruptionBudgetDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {

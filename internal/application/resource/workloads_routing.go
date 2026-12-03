@@ -40,11 +40,12 @@ func listWorkloadResources[T any](ctx context.Context, w *Workloads, principal d
 }
 
 type workloadGetSpec[T any] struct {
-	kind      string
-	auditText string
-	agent     func(WorkloadAgent) (T, error)
-	direct    func() (T, string, error)
-	finalize  func(*T, domainaccess.Decision, domaincluster.Connection)
+	kind                 string
+	auditText            string
+	agent                func(WorkloadAgent) (T, error)
+	direct               func(context.Context) (T, string, error)
+	bindDirectConnection bool
+	finalize             func(*T, domainaccess.Decision, domaincluster.Connection)
 }
 
 func getWorkloadResource[T any](ctx context.Context, w *Workloads, principal domainidentity.Principal, clusterID, namespace, name string, spec workloadGetSpec[T]) (T, error) {
@@ -57,7 +58,16 @@ func getWorkloadResource[T any](ctx context.Context, w *Workloads, principal dom
 	if err != nil {
 		return zero, err
 	}
-	item, source, err := routeWorkload(ctx, w, connection, spec.agent, spec.direct)
+	directCtx := ctx
+	if spec.bindDirectConnection && connection.Summary.ConnectionMode != domaincluster.ConnectionModeAgent {
+		directCtx, _, err = bindPodExecutionConnection(ctx, connection)
+		if err != nil {
+			return zero, err
+		}
+	}
+	item, source, err := routeWorkload(ctx, w, connection, spec.agent, func() (T, string, error) {
+		return spec.direct(directCtx)
+	})
 	if err != nil {
 		return zero, err
 	}

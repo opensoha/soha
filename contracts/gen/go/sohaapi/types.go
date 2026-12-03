@@ -7116,6 +7116,24 @@ func (e KubernetesCustomResourceAccessAllowedActions) Valid() bool {
 	}
 }
 
+// Defines values for KubernetesFinOpsReplicaTrialConfidence.
+const (
+	FinOpsConfidenceLow  KubernetesFinOpsReplicaTrialConfidence = "low"
+	FinOpsConfidenceNone KubernetesFinOpsReplicaTrialConfidence = "none"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesFinOpsReplicaTrialConfidence enum.
+func (e KubernetesFinOpsReplicaTrialConfidence) Valid() bool {
+	switch e {
+	case FinOpsConfidenceLow:
+		return true
+	case FinOpsConfidenceNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for KubernetesImportCandidateWorkloadKind.
 const (
 	KubernetesImportCandidateWorkloadKindCronJob        KubernetesImportCandidateWorkloadKind = "CronJob"
@@ -8253,6 +8271,27 @@ func (e KubernetesTopologyResolution) Valid() bool {
 	case KubernetesTopologyResolutionUnresolved:
 		return true
 	case KubernetesTopologyResolutionUnsupportedFragment:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesWorkloadFinOpsKind.
+const (
+	FinOpsKindDaemonSets   KubernetesWorkloadFinOpsKind = "daemonsets"
+	FinOpsKindDeployments  KubernetesWorkloadFinOpsKind = "deployments"
+	FinOpsKindStatefulSets KubernetesWorkloadFinOpsKind = "statefulsets"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesWorkloadFinOpsKind enum.
+func (e KubernetesWorkloadFinOpsKind) Valid() bool {
+	switch e {
+	case FinOpsKindDaemonSets:
+		return true
+	case FinOpsKindDeployments:
+		return true
+	case FinOpsKindStatefulSets:
 		return true
 	default:
 		return false
@@ -29573,6 +29612,45 @@ type KubernetesFieldConflict struct {
 	Message string `json:"message"`
 }
 
+// KubernetesFinOpsContainer defines model for KubernetesFinOpsContainer.
+type KubernetesFinOpsContainer struct {
+	// CPU Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.
+	CPU KubernetesFinOpsResourceSignal `json:"cpu"`
+
+	// Memory Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.
+	Memory KubernetesFinOpsResourceSignal `json:"memory"`
+	Name   string                         `json:"name"`
+}
+
+// KubernetesFinOpsReplicaTrial defines model for KubernetesFinOpsReplicaTrial.
+type KubernetesFinOpsReplicaTrial struct {
+	Confidence           KubernetesFinOpsReplicaTrialConfidence `json:"confidence"`
+	Coverage             *float64                               `json:"coverage,omitempty"`
+	CPUP99Millicores     *float64                               `json:"cpuP99Millicores,omitempty"`
+	CPURequestMillicores *float64                               `json:"cpuRequestMillicores,omitempty"`
+	Current              *int32                                 `json:"current,omitempty"`
+	MemoryP99Bytes       *float64                               `json:"memoryP99Bytes,omitempty"`
+	MemoryRequestBytes   *float64                               `json:"memoryRequestBytes,omitempty"`
+	PdbMinimum           *int32                                 `json:"pdbMinimum,omitempty"`
+	Reason               *string                                `json:"reason,omitempty"`
+	Suggested            *int32                                 `json:"suggested,omitempty"`
+}
+
+// KubernetesFinOpsReplicaTrialConfidence defines model for KubernetesFinOpsReplicaTrial.Confidence.
+type KubernetesFinOpsReplicaTrialConfidence string
+
+// KubernetesFinOpsResourceSignal Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.
+type KubernetesFinOpsResourceSignal struct {
+	Coverage          *float64 `json:"coverage,omitempty"`
+	EstimatedRelease  *float64 `json:"estimatedRelease,omitempty"`
+	Limit             *float64 `json:"limit,omitempty"`
+	Percentile        *float64 `json:"percentile,omitempty"`
+	Reason            *string  `json:"reason,omitempty"`
+	ReductionFraction *float64 `json:"reductionFraction,omitempty"`
+	Request           *float64 `json:"request,omitempty"`
+	SuggestedRequest  *float64 `json:"suggestedRequest,omitempty"`
+}
+
 // KubernetesGRPCRoute defines model for KubernetesGRPCRoute.
 type KubernetesGRPCRoute struct {
 	AgeSeconds      int64    `json:"ageSeconds"`
@@ -32386,6 +32464,28 @@ type KubernetesWorkloadContainer struct {
 	StartedAt    string `json:"startedAt,omitempty"`
 	State        string `json:"state,omitempty"`
 }
+
+// KubernetesWorkloadFinOps defines model for KubernetesWorkloadFinOps.
+type KubernetesWorkloadFinOps struct {
+	Containers      []KubernetesFinOpsContainer  `json:"containers"`
+	Kind            KubernetesWorkloadFinOpsKind `json:"kind"`
+	MinimumCoverage float64                      `json:"minimumCoverage"`
+	Name            string                       `json:"name"`
+	Namespace       string                       `json:"namespace"`
+	Reasons         []string                     `json:"reasons"`
+	Replicas        KubernetesFinOpsReplicaTrial `json:"replicas"`
+	StepSeconds     int                          `json:"stepSeconds"`
+	WindowEnd       time.Time                    `json:"windowEnd"`
+	WindowStart     time.Time                    `json:"windowStart"`
+}
+
+// KubernetesWorkloadFinOpsEnvelope defines model for KubernetesWorkloadFinOpsEnvelope.
+type KubernetesWorkloadFinOpsEnvelope struct {
+	Data KubernetesWorkloadFinOps `json:"data"`
+}
+
+// KubernetesWorkloadFinOpsKind defines model for KubernetesWorkloadFinOpsKind.
+type KubernetesWorkloadFinOpsKind string
 
 // KubernetesWorkloadImportInput defines model for KubernetesWorkloadImportInput.
 type KubernetesWorkloadImportInput struct {
@@ -47105,6 +47205,11 @@ type GetKubernetesStatefulSetRevisionYamlParams struct {
 type GetKubernetesStatefulSetYamlParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
+// GetKubernetesWorkloadFinOpsParams defines parameters for GetKubernetesWorkloadFinOps.
+type GetKubernetesWorkloadFinOpsParams struct {
+	Namespace string `form:"namespace" json:"namespace"`
 }
 
 // RecordCompanionInteractionParams defines parameters for RecordCompanionInteraction.

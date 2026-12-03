@@ -95,6 +95,15 @@ func validateResourceYAMLNamespace(kind, namespace string) error {
 }
 
 func (g *GenericResources) GetResourceYAML(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, kind, name string) (domainresource.ResourceYAMLView, error) {
+	bindDirectConnection := false
+	if definition, ok := contractresource.LookupKubernetesResourceKind(kind); ok {
+		switch definition.Kind {
+		case "ReplicaSet", "ReplicationController", "ConfigMap", "Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Pod":
+			namespace = strings.TrimSpace(namespace)
+			ctx = namedResourceReadContext(ctx, name)
+			bindDirectConnection = true
+		}
+	}
 	connection, _, err := g.authorize(ctx, principal, clusterID, namespace, kind, domainaccess.ActionView)
 	if err != nil {
 		return domainresource.ResourceYAMLView{}, err
@@ -116,7 +125,14 @@ func (g *GenericResources) GetResourceYAML(ctx context.Context, principal domain
 		if g.direct == nil {
 			return domainresource.ResourceYAMLView{}, fmt.Errorf("%w: direct generic resource adapter is not configured", apperrors.ErrClusterUnready)
 		}
-		item, err = g.direct.GetResourceYAML(ctx, clusterID, namespace, kind, name)
+		directCtx := ctx
+		if bindDirectConnection {
+			directCtx, _, err = bindPodExecutionConnection(ctx, connection)
+			if err != nil {
+				return domainresource.ResourceYAMLView{}, err
+			}
+		}
+		item, err = g.direct.GetResourceYAML(directCtx, clusterID, namespace, kind, name)
 		if err != nil {
 			return domainresource.ResourceYAMLView{}, err
 		}

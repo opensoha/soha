@@ -39,6 +39,10 @@ func graphResourceName(ctx context.Context, name string) context.Context {
 	return context.WithValue(ctx, graphResourceNameKey{}, name)
 }
 
+func namedResourceReadContext(ctx context.Context, name string) context.Context {
+	return graphResourceName(context.WithValue(ctx, graphNamespacePolicyKey{}, true), name)
+}
+
 func resolveAgentClient[T any](factory AgentClientFactory[T], connection domaincluster.Connection) (T, error) {
 	var zero T
 	if factory == nil {

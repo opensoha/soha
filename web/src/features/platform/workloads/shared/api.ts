@@ -28,9 +28,11 @@ export async function getWorkloadYAML(
   kind: WorkloadKind,
   scope: ScopeKey,
   name: string,
+  ...request: [options?: Pick<RequestInit, 'signal'>]
 ): Promise<ResourceYAMLView> {
   const response = await api.get<ApiResponse<ResourceYAMLView>>(
     buildWorkloadYAMLPath(kind, scope, name),
+    ...request,
   )
   return response.data
 }

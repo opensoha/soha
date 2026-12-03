@@ -1,3 +1,4 @@
+import { ResourceComparisonEntry } from '../../resource-comparison/entry'
 import {
   getResourceName,
   getNamespacedResourceKey,
@@ -324,6 +325,7 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
             columnSettingPlacement={'header'}
             headerExtra={
               <ManagementTableToolbar>
+                {kind === 'configmaps' ? <ResourceComparisonEntry kind="configmaps" /> : null}
                 {canCreate ? (
                   <CreateEntry
                     context={{

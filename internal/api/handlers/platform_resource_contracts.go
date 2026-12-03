@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	contractresource "github.com/opensoha/soha/contracts/resource"
 	appresource "github.com/opensoha/soha/internal/application/resource"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -88,6 +89,10 @@ type CronJobService interface {
 	GetCronJobYAML(context.Context, domainidentity.Principal, string, string, string) (domainresource.ResourceYAMLView, error)
 	ApplyCronJobYAML(context.Context, domainidentity.Principal, string, string, string, string) (domainresource.ResourceYAMLView, error)
 	SetCronJobSuspend(context.Context, domainidentity.Principal, string, string, string, bool) (domainresource.CronJobDetailView, error)
+}
+
+type WorkloadFinOpsService interface {
+	GetWorkloadFinOps(context.Context, domainidentity.Principal, string, string, string, string) (sohaapi.KubernetesWorkloadFinOps, error)
 }
 
 type WorkloadSnapshotService interface {
@@ -358,6 +363,7 @@ type ResourceServices struct {
 	Jobs                   JobService
 	CronJobs               CronJobService
 	WorkloadInventory      WorkloadInventoryService
+	WorkloadFinOps         WorkloadFinOpsService
 	Creator                ResourceCreator
 	ResourceCreation       ResourceCreationService
 	WorkloadSnapshots      WorkloadSnapshotService

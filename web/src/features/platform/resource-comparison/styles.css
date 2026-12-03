@@ -1,0 +1,74 @@
+.soha-resource-comparison {
+  display: grid;
+  gap: 16px;
+}
+
+.soha-resource-comparison-sides,
+.soha-resource-comparison-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.soha-resource-comparison-kind,
+.soha-resource-comparison-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.soha-resource-comparison-kind {
+  width: min(100%, 280px);
+}
+
+.soha-resource-comparison-side,
+.soha-resource-comparison-empty {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-lg);
+}
+
+.soha-resource-comparison-side h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.soha-resource-comparison-side-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.soha-resource-comparison-result {
+  margin-bottom: 8px;
+}
+
+.soha-resource-comparison-empty {
+  text-align: center;
+  color: var(--soha-text-secondary);
+}
+
+.soha-resource-comparison-rules {
+  overflow-wrap: anywhere;
+  color: var(--soha-text-secondary);
+}
+
+.soha-resource-comparison-rules summary {
+  cursor: pointer;
+}
+
+@media (max-width: 820px) {
+  .soha-resource-comparison-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 460px) {
+  .soha-resource-comparison-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

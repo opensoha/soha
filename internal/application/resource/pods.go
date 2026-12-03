@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
+	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -198,10 +199,17 @@ func (w *Workloads) StreamPodTerminal(ctx context.Context, principal domainident
 }
 
 func (w *Workloads) GetPodYAML(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ResourceYAMLView, error) {
+	ctx = namedResourceReadContext(ctx, name)
 	s := w
 	connection, _, err := s.authorize(ctx, principal, clusterID, namespace, "Pod", domainaccess.ActionView)
 	if err != nil {
 		return domainresource.ResourceYAMLView{}, err
+	}
+	if connection.Summary.ConnectionMode != domaincluster.ConnectionModeAgent {
+		ctx, _, err = bindPodExecutionConnection(ctx, connection)
+		if err != nil {
+			return domainresource.ResourceYAMLView{}, err
+		}
 	}
 	route, err := s.routePods(connection, clusterID)
 	if err != nil {

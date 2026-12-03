@@ -205,6 +205,7 @@ export function DaemonSetDetailPage() {
         yamlLast
         header={
           <WorkloadDetailHeader
+            clusterId={scope.clusterId}
             kind="DaemonSet"
             name={name}
             namespace={detail.namespace}

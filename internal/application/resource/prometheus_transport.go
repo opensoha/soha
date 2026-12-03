@@ -22,6 +22,9 @@ func (s *metricsSupport) doPrometheusRequest(ctx context.Context, request *http.
 		if err != nil {
 			return nil, err
 		}
+		if domaincluster.VerifyExecutionConnection(ctx, connection) != nil {
+			return nil, apperrors.ErrClusterUnready
+		}
 		if metadataValue(connection.Metadata, "prometheus_transport") == "agent" {
 			if connection.Summary.ConnectionMode != domaincluster.ConnectionModeAgent || s.agent == nil {
 				return nil, fmt.Errorf("%w: Prometheus Agent transport is unavailable", apperrors.ErrUnsupportedOperation)

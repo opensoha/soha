@@ -170,6 +170,7 @@ export function ReplicaSetDetailPage() {
         yamlLast
         header={
           <WorkloadDetailHeader
+            clusterId={scope.clusterId}
             kind="ReplicaSet"
             name={name}
             namespace={detail.namespace}

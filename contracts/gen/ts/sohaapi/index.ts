@@ -6355,6 +6355,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clusters/{clusterID}/workloads/{kind}/{name}/finops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read-only recommendations for the current workload UID. The caller needs view permission for the selected kind, cluster and namespace. Recommendation history needs a configured cluster metric label, time-aligned Pod usage and UID-labelled controller ownership. Deployment replica trials also require UID-labelled historical replica counts and permission to read workload protections. */
+        get: operations["getKubernetesWorkloadFinOps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clusters/{clusterID}/workloads/overview": {
         parameters: {
             query?: never;
@@ -30126,6 +30143,70 @@ export interface components {
         KubernetesSubjectAccessReviewResultEnvelope: {
             data: components["schemas"]["KubernetesSubjectAccessReviewResult"];
         };
+        /** @enum {string} */
+        KubernetesWorkloadFinOpsKind: "deployments" | "statefulsets" | "daemonsets";
+        /** @description Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one. */
+        KubernetesFinOpsResourceSignal: {
+            /** Format: double */
+            request?: number;
+            /** Format: double */
+            limit?: number;
+            /** Format: double */
+            percentile?: number;
+            /** Format: double */
+            coverage?: number;
+            /** Format: double */
+            suggestedRequest?: number;
+            /** Format: double */
+            estimatedRelease?: number;
+            /** Format: double */
+            reductionFraction?: number;
+            reason?: string;
+        };
+        KubernetesFinOpsContainer: {
+            name: string;
+            cpu: components["schemas"]["KubernetesFinOpsResourceSignal"];
+            memory: components["schemas"]["KubernetesFinOpsResourceSignal"];
+        };
+        KubernetesFinOpsReplicaTrial: {
+            /** @enum {string} */
+            confidence: "none" | "low";
+            /** Format: int32 */
+            current?: number;
+            /** Format: int32 */
+            suggested?: number;
+            /** Format: int32 */
+            pdbMinimum?: number;
+            /** Format: double */
+            cpuP99Millicores?: number;
+            /** Format: double */
+            memoryP99Bytes?: number;
+            /** Format: double */
+            cpuRequestMillicores?: number;
+            /** Format: double */
+            memoryRequestBytes?: number;
+            /** Format: double */
+            coverage?: number;
+            reason?: string;
+        };
+        KubernetesWorkloadFinOps: {
+            kind: components["schemas"]["KubernetesWorkloadFinOpsKind"];
+            name: string;
+            namespace: string;
+            /** Format: date-time */
+            windowStart: string;
+            /** Format: date-time */
+            windowEnd: string;
+            stepSeconds: number;
+            /** Format: double */
+            minimumCoverage: number;
+            containers: components["schemas"]["KubernetesFinOpsContainer"][];
+            replicas: components["schemas"]["KubernetesFinOpsReplicaTrial"];
+            reasons: string[];
+        };
+        KubernetesWorkloadFinOpsEnvelope: {
+            data: components["schemas"]["KubernetesWorkloadFinOps"];
+        };
         KubernetesResourceMetrics: {
             resourceKind: string;
             resourceName: string;
@@ -41534,6 +41615,12 @@ export type KubernetesSubjectAccessReviewInput = components['schemas']['Kubernet
 export type KubernetesAccessReviewDecision = components['schemas']['KubernetesAccessReviewDecision'];
 export type KubernetesSubjectAccessReviewResult = components['schemas']['KubernetesSubjectAccessReviewResult'];
 export type KubernetesSubjectAccessReviewResultEnvelope = components['schemas']['KubernetesSubjectAccessReviewResultEnvelope'];
+export type KubernetesWorkloadFinOpsKind = components['schemas']['KubernetesWorkloadFinOpsKind'];
+export type KubernetesFinOpsResourceSignal = components['schemas']['KubernetesFinOpsResourceSignal'];
+export type KubernetesFinOpsContainer = components['schemas']['KubernetesFinOpsContainer'];
+export type KubernetesFinOpsReplicaTrial = components['schemas']['KubernetesFinOpsReplicaTrial'];
+export type KubernetesWorkloadFinOps = components['schemas']['KubernetesWorkloadFinOps'];
+export type KubernetesWorkloadFinOpsEnvelope = components['schemas']['KubernetesWorkloadFinOpsEnvelope'];
 export type KubernetesResourceMetrics = components['schemas']['KubernetesResourceMetrics'];
 export type KubernetesResourceMetricsEnvelope = components['schemas']['KubernetesResourceMetricsEnvelope'];
 export type KubernetesDeploymentRolloutStatus = components['schemas']['KubernetesDeploymentRolloutStatus'];
@@ -56157,6 +56244,37 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesWorkloadFinOps: {
+        parameters: {
+            query: {
+                namespace: string;
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                kind: components["schemas"]["KubernetesWorkloadFinOpsKind"];
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded 14-day recommendations with explicit data and guardrail gaps. No resources are modified. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesWorkloadFinOpsEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
