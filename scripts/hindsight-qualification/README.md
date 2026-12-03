@@ -3,8 +3,9 @@
 This directory has no Core imports, bootstrap wiring, production defaults, or Go dependencies. It is a disposable qualification harness, not a memory adapter.
 
 Historical run summaries and logs are retained in Git history and the internal
-qualification archive. New execution evidence belongs in the assigned temporary
-or internal task directory, rather than this source directory.
+Task123 archive. Save new execution evidence in the assigned temporary directory.
+For an authorized continuation of an existing run, restore its evidence JSON
+there before running the command.
 
 ## Fixed candidate
 
@@ -96,7 +97,7 @@ When configuring the separate Hindsight service, its OpenAI-compatible embedding
 ```sh
 opensoha-verify run -- "$HQ_ENV_DIR/venv/bin/python" scripts/hindsight-qualification/run_gateway.py \
   --attempt A05 --core-check --manual-models --production-guard --chat-limit 16 --embedding-limit 48 \
-  --evidence ../docs/tasks/123-dsh-hindsight-unification/evidence/hindsight-real-gateway.json
+  --evidence "$HQ_ENV_DIR/hindsight-real-gateway.json"
 ```
 
 The parent alone holds the real PAT. Hindsight receives a random local capability and separate `/chat/v1` and `/embed/v1` proxy URLs. The proxy accepts only the selected chat/embedding model on its matching provider endpoint, defaults to 12 chat / 30 embedding / 600 seconds. The registered A04 manual-model qualification may raise the total to 16 chat / 48 embedding; non-manual lifecycle/Core calls remain capped at 12/30, so the extra allowance cannot fund unrelated operations. It caps generation at 2048 tokens, and verifies embedding input remains string/list-of-strings and the result contains 1024 finite nonzero dimensions. It transparently verifies `encoding_format=float` and text inputs without rewriting them. The official `HINDSIGHT_API_EMBEDDINGS_OPENAI_EXTRA_BODY={"encoding_format":"float"}` setting controls the actual Hindsight/OpenAI SDK wire format; an offline native-SDK HTTP test verifies this path. Remote trace collection and vendor LLM trace persistence are disabled; model/Gateway credentials and raw upstream errors are never logged. HTTP proxy settings reject other configured HTTP egress and Hugging Face is offline; this is not an OS-level production egress proof.

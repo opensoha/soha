@@ -3,8 +3,8 @@
   "schemaVersion": "opensoha.dev/ai-platform-capability-catalog/v1",
   "version": "0.1.0",
   "source": {
-    "repository": "github.com/opensoha/soha",
-    "path": "docs/tasks/24-ai-production-rag-evaluation-memory-evolution/plan.md#7-api-草案",
+    "repository": "github.com/opensoha/docs",
+    "path": "history/README.md#ai-生产化能力基线",
     "syncStrategy": "Promote baseline entries to stable-runtime only after the protected route, permission check, public contract, and integration test are released."
   },
   "capabilities": [
