@@ -134,3 +134,17 @@ func clashObservationFixture(t *testing.T, failing *string) *httptest.Server {
 		}
 	}))
 }
+
+func TestConfigRejectsRetiredEngine(t *testing.T) {
+	for _, engine := range []string{domain.EngineSingBox, domain.EngineV2Ray} {
+		t.Run(engine, func(t *testing.T) {
+			config := Config{RuntimeID: "proxy-1", Engine: engine, ControlURL: "https://control.example", ControlCertFile: "/cert", ControlKeyFile: "/key", ControlCAFile: "/ca", ControllerURL: "http://127.0.0.1:9090", EngineBinary: "/engine", ConfigFile: "/config", StateDir: t.TempDir(), IngestURL: "https://ingest.example", IngestCertFile: "/cert", IngestKeyFile: "/key", IngestCAFile: "/ca", ControllerSecretFile: "/secret"}
+			if err := config.validate(); err == nil || !strings.Contains(err.Error(), "retired") {
+				t.Fatalf("retired runtime config error = %v", err)
+			}
+			if _, err := NewRunner(config); err == nil || !strings.Contains(err.Error(), "retired") {
+				t.Fatalf("retired runtime startup error = %v", err)
+			}
+		})
+	}
+}

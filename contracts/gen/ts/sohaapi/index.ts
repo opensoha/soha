@@ -36737,9 +36737,12 @@ export interface components {
         NetworkSiteProfileBindingListEnvelope: {
             items: components["schemas"]["NetworkSiteProfileBinding"][];
         };
-        /** @enum {string} */
+        /**
+         * @description sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
+         * @enum {string}
+         */
         NetworkProxyEngine: "mihomo" | "sing-box" | "v2ray" | "external";
-        /** @description External engine requires engineDescriptor; adapter selected by descriptor.engineId/adapterId, never legacy engine dispatch. */
+        /** @description Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection. */
         NetworkProxyInstanceInput: {
             id: string;
             name: string;

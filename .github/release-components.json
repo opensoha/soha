@@ -28,15 +28,11 @@
           "tagPrefix": "v"
         },
         {
+          "repository": "opensoha/soha-network-relay",
+          "tagPrefix": "v"
+        },
+        {
           "repository": "opensoha/soha-proxy-mihomo",
-          "tagPrefix": "v"
-        },
-        {
-          "repository": "opensoha/soha-proxy-sing-box",
-          "tagPrefix": "v"
-        },
-        {
-          "repository": "opensoha/soha-proxy-v2ray",
           "tagPrefix": "v"
         },
         {

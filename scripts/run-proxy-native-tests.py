@@ -498,7 +498,7 @@ class Resources:
 
 
 def install_kernel_metadata(resources, container, engines):
-    names = ('mihomo', 'sing-box', 'v2ray')
+    names = ('mihomo',)
     if set(engines) != set(names) or any(not re.fullmatch(r'[0-9a-f]{64}',
             engines[name].get('binary_sha256', '')) for name in names):
         raise ValueError('Invalid pinned kernel installation inputs')
@@ -719,7 +719,7 @@ def execute(args, report):
                 failed_profiles.append(profile)
         if failed_profiles:
             raise ValueError('Native profiles failed: ' + ', '.join(failed_profiles))
-        report['terminalTests'] = 26
+        report['terminalTests'] = sum(profile['evidence']['terminalTests'] for profile in report['profiles'].values())
     except Exception as exc:
         execution_error = exc
         report['executionError'] = error_message(exc)

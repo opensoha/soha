@@ -43,7 +43,9 @@ import { createEnrollment, createInstance, updateConfiguration } from './api'
 import { proxyKeys, proxyQueries } from './queries'
 import './styles.css'
 import { ProxyConfigurationHistoryModal } from './history'
-const engines: NetworkProxyEngine[] = ['mihomo', 'sing-box', 'v2ray', 'external']
+import { isRetiredEngine } from './engines'
+const supportedEngines: NetworkProxyInstanceInput['engine'][] = ['mihomo', 'external']
+const filterEngines: NetworkProxyEngine[] = ['mihomo', 'sing-box', 'v2ray', 'external']
 export default function ProxyInstancesPage() {
   const navigate = useNavigate()
   const { t, localeCode } = useI18n()
@@ -153,11 +155,16 @@ export default function ProxyInstancesPage() {
     {
       title: t('networkAccess.proxyRuntime.engine', '引擎'),
       dataIndex: 'engine',
-      width: 105,
+      width: 170,
       render: (value: string, item) => (
-        <MetadataTag
-          label={value === 'external' ? (item.engineDescriptor?.engineId ?? value) : value}
-        />
+        <Space orientation="vertical" size={4}>
+          <MetadataTag
+            label={value === 'external' ? (item.engineDescriptor?.engineId ?? value) : value}
+          />
+          {isRetiredEngine(item.engine) ? (
+            <MetadataTag label={text('旧版 · 只读', 'Legacy · read-only')} />
+          ) : null}
+        </Space>
       ),
     },
     {
@@ -259,7 +266,7 @@ export default function ProxyInstancesPage() {
                     key: 'configure',
                     icon: <SettingOutlined />,
                     label: t('networkAccess.proxyRuntime.configure', '配置'),
-                    disabled: operationBlocked,
+                    disabled: operationBlocked || isRetiredEngine(item.engine),
                     onClick: () => {
                       setConfigurationTarget(item)
                       configurationForm.setFieldsValue({
@@ -273,7 +280,7 @@ export default function ProxyInstancesPage() {
                   },
                 ]
               : []),
-            ...(canEnroll
+            ...(canEnroll && !isRetiredEngine(item.engine)
               ? [
                   {
                     key: 'enroll',
@@ -312,7 +319,7 @@ export default function ProxyInstancesPage() {
       <Typography.Text type="secondary">
         {t(
           'networkAccess.proxyRuntime.instanceScope',
-          '管理服务器上的 Mihomo、sing-box 与 V2Ray 实例。配置保存后由已登记的 Linux 运行时拉取并应用。',
+          '管理服务器上的 Mihomo 和已登记的外部内核实例。配置由已登记的 Linux 运行时拉取并应用。历史 sing-box 和 V2Ray 实例可查看和停止。',
         )}
       </Typography.Text>
       <ContextFeedback
@@ -352,7 +359,7 @@ export default function ProxyInstancesPage() {
             placeholder={t('networkAccess.proxyRuntime.allEngines', '全部引擎')}
             value={draftEngine}
             onChange={setDraftEngine}
-            options={engines.map((value) => ({ value, label: value }))}
+            options={filterEngines.map((value) => ({ value, label: value }))}
           />
         </ManagementQueryField>
       </ManagementQueryPanel>
@@ -392,7 +399,7 @@ export default function ProxyInstancesPage() {
       />
       <ProxyConfigurationHistoryModal
         instance={historyTarget}
-        canUpdate={canUpdate}
+        canUpdate={canUpdate && !isRetiredEngine(historyTarget?.engine)}
         disabled={operationBlocked}
         open={Boolean(historyTarget)}
         onClose={() => setHistoryTarget(undefined)}
@@ -409,7 +416,8 @@ export default function ProxyInstancesPage() {
         }}
         onOk={() => {
           if (canCreate && !readDenied)
-            void createForm.validateFields().then((values) =>
+            void createForm.validateFields().then((values) => {
+              if (isRetiredEngine(values.engine)) return
               create.mutate({
                 ...values,
                 engineDescriptor:
@@ -421,8 +429,8 @@ export default function ProxyInstancesPage() {
                         capabilities: [],
                       }
                     : undefined,
-              }),
-            )
+              })
+            })
         }}
         closable={!operationBlocked}
         cancelButtonProps={{ disabled: operationBlocked }}
@@ -452,7 +460,7 @@ export default function ProxyInstancesPage() {
             label={t('networkAccess.proxyRuntime.engine', '引擎')}
             rules={[{ required: true }]}
           >
-            <Select options={engines.map((value) => ({ value, label: value }))} />
+            <Select options={supportedEngines.map((value) => ({ value, label: value }))} />
           </Form.Item>
           {createEngine === 'external' && (
             <>
@@ -496,7 +504,12 @@ export default function ProxyInstancesPage() {
             ? `${t('networkAccess.proxyRuntime.configure', '配置')} · ${configurationTarget.name}`
             : ''
         }
-        open={canUpdate && Boolean(configurationTarget) && !readDenied}
+        open={
+          canUpdate &&
+          Boolean(configurationTarget) &&
+          !readDenied &&
+          !isRetiredEngine(configurationTarget?.engine)
+        }
         destroyOnHidden
         width={760}
         confirmLoading={configure.isPending}
@@ -504,7 +517,13 @@ export default function ProxyInstancesPage() {
           if (!operationBlocked) (() => setConfigurationTarget(undefined))()
         }}
         onOk={() => {
-          if (!configurationTarget || !canUpdate || readDenied) return
+          if (
+            !configurationTarget ||
+            !canUpdate ||
+            readDenied ||
+            isRetiredEngine(configurationTarget.engine)
+          )
+            return
           void configurationForm.validateFields().then((input) => {
             if (!input.content?.trim()) delete input.content
             if (input.clearBinding) delete input.binding
@@ -554,8 +573,8 @@ export default function ProxyInstancesPage() {
             type="info"
             showIcon
             title={text(
-              '绑定只标识管理范围，不授予资源访问权。三引擎将优先拒绝已发布的受保护目标，资源访问请使用 VPN/ZTNA。',
-              'Bindings identify administrative scope and do not grant access. All three engines reject published protected destinations before user rules; use VPN/ZTNA for resource access.',
+              '绑定只标识管理范围，不授予资源访问权。受管引擎将优先拒绝已发布的受保护目标，资源访问请使用 VPN/ZTNA。',
+              'Bindings identify administrative scope and do not grant access. Managed engines reject published protected destinations before user rules; use VPN/ZTNA for resource access.',
             )}
           />
           <Form.Item

@@ -664,7 +664,7 @@ var decoy = `
         container = self.container()
         container.update(Name='/' + item['name'], NetworkSettings={'Networks': {'bridge': {}}})
         container['HostConfig']['NetworkMode'] = 'bridge'
-        content = {name: ('public fixture ' + name).encode() for name in ('mihomo', 'sing-box', 'v2ray')}
+        content = {'mihomo': b'public fixture mihomo'}
         engines = {name: {'binary_sha256': hashlib.sha256(raw).hexdigest()} for name, raw in content.items()}
         metadata = {'/gate/engines': [501, 20, stat.S_IFDIR | 0o700, 4096]}
         metadata.update(('/gate/engines/' + name, [501, 20, stat.S_IFREG | 0o700, len(raw)])

@@ -43,19 +43,19 @@ afterEach(async () => {
   client?.clear()
   container?.remove()
 })
-async function render() {
+async function render(retired = false) {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await paint()
+  await paint(true, retired)
 }
-async function paint(canUpdate = true) {
+async function paint(canUpdate = true, retired = false) {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
         <App>
-          <DeploymentPanel id="a" canUpdate={canUpdate} />
+          <DeploymentPanel id="a" canUpdate={canUpdate} retired={retired} />
         </App>
       </QueryClientProvider>,
     ),
@@ -69,6 +69,15 @@ const button = (name: string) =>
     (b) => b.textContent?.replace(/\s/g, '') === name,
   )
 describe('controlled deployment upgrade guidance', () => {
+  it('allows stopping a retired deployment while blocking start, scale and rebind', async () => {
+    api.deployment.mockResolvedValue({ ...bound, state: 'ready', reasonCode: undefined })
+    await render(true)
+    expect(button('停止')?.disabled).toBe(false)
+    expect(button('核对原操作')?.disabled).toBe(false)
+    expect(button('启动')?.disabled).toBe(true)
+    expect(button('调整副本')?.disabled).toBe(true)
+    expect(button('绑定安装者批准的目标')?.disabled).toBe(true)
+  })
   it('shows the accepted pin and blocks start/scale when rebind is required', async () => {
     await render()
     expect(container.textContent).toContain('uid-accepted')

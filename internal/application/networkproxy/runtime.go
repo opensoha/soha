@@ -66,7 +66,14 @@ func (s *Runtime) authenticate(ctx context.Context, identity networkidentity.Ide
 	if credential.RuntimeID != identity.ID || credential.RuntimeKind != "proxy" || credential.CertificateFingerprint != identity.CertificateFingerprint {
 		return domain.Instance{}, apperrors.ErrUnauthorized
 	}
-	return s.store.Get(ctx, identity.ID)
+	item, err := s.store.Get(ctx, identity.ID)
+	if err != nil {
+		return domain.Instance{}, err
+	}
+	if domain.RetiredEngine(item.Engine) {
+		return domain.Instance{}, engineRetired()
+	}
+	return item, nil
 }
 
 func (s *Runtime) Configuration(ctx context.Context, identity networkidentity.Identity) (*domain.Configuration, error) {
@@ -150,9 +157,6 @@ func validateObservation(item domain.Instance, now, at time.Time, observation do
 	if err := validateObservationValues(item, now, at, observation); err != nil {
 		return err
 	}
-	if item.Engine == domain.EngineV2Ray && observation.ActiveConnections != nil {
-		return invalid("V2Ray connection count is unsupported")
-	}
 	if observation.ProcessEpoch != "" && (!identifier.MatchString(observation.ProcessEpoch) || observation.SampleSequence < 1 || observation.SampleSequence > 9007199254740991) {
 		return invalid("invalid sample epoch or sequence")
 	}
@@ -169,6 +173,9 @@ func validateObservation(item domain.Instance, now, at time.Time, observation do
 }
 
 func validateCapabilities(engine string, capabilities []string) error {
+	if domain.RetiredEngine(engine) {
+		return engineRetired()
+	}
 	if capabilities == nil || len(capabilities) > 16 {
 		return invalid("proxy capabilities are invalid")
 	}
@@ -184,9 +191,6 @@ func validateCapabilities(engine string, capabilities []string) error {
 	}
 	if slices.Contains(capabilities, "protection_rules_readback") && ((engine != domain.EngineMihomo && engine != domain.EngineExternal) || !slices.Contains(capabilities, "protected_destinations_v1")) {
 		return invalid("proxy rule readback is unsupported")
-	}
-	if engine == domain.EngineV2Ray && (slices.Contains(capabilities, "connections") || slices.Contains(capabilities, "close_connection")) {
-		return invalid("V2Ray connection operations are unsupported")
 	}
 	if slices.Contains(capabilities, "close_connection") && !slices.Contains(capabilities, "connections") {
 		return invalid("proxy close capability requires connections")
@@ -210,7 +214,7 @@ func (s *Runtime) PutConnections(ctx context.Context, identity networkidentity.I
 		return err
 	}
 	now := s.now().UTC()
-	if item.ProcessEpoch != "" || item.Engine == domain.EngineV2Ray || engine != item.Engine || at.Before(now.Add(-2*time.Minute)) || at.After(now.Add(time.Minute)) || len(connections) > 200 {
+	if item.ProcessEpoch != "" || engine != item.Engine || at.Before(now.Add(-2*time.Minute)) || at.After(now.Add(time.Minute)) || len(connections) > 200 {
 		return invalid("proxy connection snapshot is unsupported or invalid")
 	}
 	if err := validateConnections(connections); err != nil {
@@ -226,9 +230,6 @@ func (s *Runtime) NextClose(ctx context.Context, identity networkidentity.Identi
 	item, err := s.authenticate(ctx, identity)
 	if err != nil {
 		return nil, err
-	}
-	if item.Engine == domain.EngineV2Ray {
-		return nil, apperrors.ErrConflict
 	}
 	if err := s.store.Touch(ctx, item.ID, s.now().UTC()); err != nil {
 		return nil, err
@@ -257,7 +258,7 @@ func (s *Runtime) PutConnectionsSnapshot(ctx context.Context, identity networkid
 	if err != nil {
 		return err
 	}
-	if item.Engine == domain.EngineV2Ray || !slices.Contains(item.Capabilities, "connections") || item.ProcessEpoch != snapshot.ProcessEpoch || !identifier.MatchString(snapshot.ProcessEpoch) || snapshot.SampleSequence < 1 || len(snapshot.Connections) > 200 || snapshot.TotalActive == nil || *snapshot.TotalActive < len(snapshot.Connections) || *snapshot.TotalActive > 1000000 || engine != item.Engine || at.Before(s.now().Add(-2*time.Minute)) || at.After(s.now().Add(time.Minute)) {
+	if !slices.Contains(item.Capabilities, "connections") || item.ProcessEpoch != snapshot.ProcessEpoch || !identifier.MatchString(snapshot.ProcessEpoch) || snapshot.SampleSequence < 1 || len(snapshot.Connections) > 200 || snapshot.TotalActive == nil || *snapshot.TotalActive < len(snapshot.Connections) || *snapshot.TotalActive > 1000000 || engine != item.Engine || at.Before(s.now().Add(-2*time.Minute)) || at.After(s.now().Add(time.Minute)) {
 		return invalid("invalid connection snapshot")
 	}
 	if snapshot.ReturnedCount != nil && *snapshot.ReturnedCount != len(snapshot.Connections) || snapshot.Truncated != nil && *snapshot.Truncated != (*snapshot.TotalActive > len(snapshot.Connections)) {

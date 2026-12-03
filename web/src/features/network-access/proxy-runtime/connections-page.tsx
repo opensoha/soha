@@ -28,6 +28,7 @@ import { App, Button, Card, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { closeConnection } from './api'
 import { ProxyInstanceHeader, useProxyContext } from './context'
+import { isRetiredEngine } from './engines'
 import { proxyKeys, proxyQueries } from './queries'
 import './styles.css'
 type CloseTarget = { instanceId: string; connectionId: string; epoch: string; requestId: string }
@@ -48,11 +49,10 @@ export default function ProxyConnectionsPage() {
   const canView =
     context.allowed &&
     hasPermission(context.permissions.data?.data, 'network_access.proxy_connections.view')
-  const canClose = hasPermission(
-    context.permissions.data?.data,
-    'network_access.proxy_connections.close',
-  )
   const selected = context.selected
+  const canClose =
+    !isRetiredEngine(selected?.engine) &&
+    hasPermission(context.permissions.data?.data, 'network_access.proxy_connections.close')
   const snapshot = useQuery(proxyQueries.connections(selected?.id, canView))
   const visibleSnapshotData = snapshot.isEnabled === false ? undefined : readableQueryData(snapshot)
   const traffic = useQuery(proxyQueries.traffic(selected?.id, canView))

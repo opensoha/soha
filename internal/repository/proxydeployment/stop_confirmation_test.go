@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/opensoha/soha/internal/domain/delivery"
+	proxy "github.com/opensoha/soha/internal/domain/networkproxy"
 	domain "github.com/opensoha/soha/internal/domain/proxydeployment"
 	"github.com/opensoha/soha/internal/networkidentity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -127,7 +128,7 @@ func TestStopConfirmationCurrentTaskMustMatchOwnerGenerationMembersAndDeadline(t
 }
 
 func TestStopConfirmationACKIsStoredOnlyForCurrentActiveTaskWithoutReadingExpiredConfiguration(t *testing.T) {
-	for _, name := range []string{"confirmed", "old revision", "unknown count", "expired task", "terminal task"} {
+	for _, name := range []string{"confirmed", "confirmed retired engine", "retired engine without stop grant", "old revision", "unknown count", "expired task", "terminal task"} {
 		t.Run(name, func(t *testing.T) {
 			now := time.Now().UTC()
 			drain := now.Add(-time.Second)
@@ -142,6 +143,13 @@ func TestStopConfirmationACKIsStoredOnlyForCurrentActiveTaskWithoutReadingExpire
 			if name == "unknown count" {
 				ack.ActiveCountKnown = false
 			}
+			engine := proxy.EngineMihomo
+			if name == "confirmed retired engine" || name == "retired engine without stop grant" {
+				engine = proxy.EngineSingBox
+			}
+			if name == "retired engine without stop grant" {
+				grant.StopRequired, ack.ProcessStopped = false, false
+			}
 			repo, mock := sqlRepository(t)
 			mock.ExpectBegin()
 			mock.ExpectQuery(`SELECT proxy_id FROM network_proxy_deployment_members`).WillReturnRows(sqlmock.NewRows([]string{"proxy_id"}).AddRow("master"))
@@ -151,10 +159,10 @@ func TestStopConfirmationACKIsStoredOnlyForCurrentActiveTaskWithoutReadingExpire
 			mock.ExpectQuery(`SELECT id FROM network_proxy_instances`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("master"))
 			encoded, _ := json.Marshal(state)
 			mock.ExpectQuery(`SELECT state FROM network_proxy_deployments`).WillReturnRows(sqlmock.NewRows([]string{"state"}).AddRow(encoded))
-			mock.ExpectQuery(`SELECT id,generation,expires_at FROM network_runtime_credentials.*FOR SHARE`).WillReturnRows(sqlmock.NewRows([]string{"id", "generation", "expires_at"}).AddRow("cred", 3, now.Add(time.Hour)))
+			mock.ExpectQuery(`SELECT c\.id,c\.generation,c\.expires_at,i\.engine FROM network_runtime_credentials.*FOR SHARE`).WillReturnRows(sqlmock.NewRows([]string{"id", "generation", "expires_at", "engine"}).AddRow("cred", 3, now.Add(time.Hour), engine))
 			record, _ := json.Marshal(memberRecord{Grant: grant})
 			mock.ExpectQuery(`SELECT record FROM network_proxy_deployment_instances.*FOR UPDATE`).WillReturnRows(sqlmock.NewRows([]string{"record"}).AddRow(record))
-			if name != "old revision" && name != "unknown count" {
+			if name != "old revision" && name != "unknown count" && name != "retired engine without stop grant" {
 				command := domain.Command{ProxyID: "master", Slot: slot, OwnerEpoch: 2, Generation: 3, Action: "stop", Deadline: now.Add(time.Minute)}
 				status := "running"
 				if name == "expired task" {
@@ -166,15 +174,19 @@ func TestStopConfirmationACKIsStoredOnlyForCurrentActiveTaskWithoutReadingExpire
 				payload, _ := json.Marshal(map[string]any{"proxyDeployment": command})
 				mock.ExpectQuery(`SELECT task_kind,provider_kind,target_kind,status,payload FROM execution_tasks.*FOR SHARE`).WillReturnRows(sqlmock.NewRows([]string{"task_kind", "provider_kind", "target_kind", "status", "payload"}).AddRow(domain.TaskKind, slot.ProviderKind(), "proxy_slot", status, payload))
 			}
-			if name == "confirmed" {
+			accepted := name == "confirmed" || name == "confirmed retired engine"
+			if accepted {
 				mock.ExpectExec(`INSERT INTO network_proxy_deployment_instances`).WillReturnResult(sqlmock.NewResult(0, 1))
 				mock.ExpectCommit()
 			} else {
 				mock.ExpectRollback()
 			}
 			err := repo.RecordACK(context.Background(), networkidentity.Identity{ID: "p0", CertificateFingerprint: "sha256:cert"}, ack)
-			if name == "confirmed" && err != nil || name != "confirmed" && err == nil {
+			if accepted && err != nil || !accepted && err == nil {
 				t.Fatalf("unexpected stop proof outcome: %v", err)
+			}
+			if name == "retired engine without stop grant" && !errors.Is(err, apperrors.ErrAccessDenied) {
+				t.Fatalf("unexpected retired acknowledgement error: %v", err)
 			}
 			if err = mock.ExpectationsWereMet(); err != nil {
 				t.Fatal(err)

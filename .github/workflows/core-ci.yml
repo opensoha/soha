@@ -179,10 +179,9 @@ jobs:
         run: |
           docker build -f deploy/Dockerfile -t ghcr.io/opensoha/soha:test -t ghcr.io/opensoha/soha:local .
           docker build --target network-gateway-runtime -f deploy/Dockerfile -t ghcr.io/opensoha/soha-network-gateway:test .
+          docker build --target network-relay-runtime -f deploy/Dockerfile -t ghcr.io/opensoha/soha-network-relay:test .
           docker build --target radius-eap-test-runtime -f deploy/Dockerfile -t ghcr.io/opensoha/soha-radius-eap-test:test .
           docker build --target proxy-runtime-mihomo -f deploy/Dockerfile -t ghcr.io/opensoha/soha-proxy-mihomo:test .
-          docker build --target proxy-runtime-sing-box -f deploy/Dockerfile -t ghcr.io/opensoha/soha-proxy-sing-box:test .
-          docker build --platform linux/amd64 --target proxy-runtime-v2ray -f deploy/Dockerfile -t ghcr.io/opensoha/soha-proxy-v2ray:test .
           docker build --platform linux/amd64 --target radius-runtime -f deploy/Dockerfile -t ghcr.io/opensoha/soha-radius:test .
       - name: Verify container storage permissions
         run: >-

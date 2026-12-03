@@ -35580,7 +35580,7 @@ type NetworkProxyEndpointRef struct {
 	EndpointID string `json:"endpointId"`
 }
 
-// NetworkProxyEngine defines model for NetworkProxyEngine.
+// NetworkProxyEngine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
 type NetworkProxyEngine string
 
 // NetworkProxyEngineDescriptor defines model for NetworkProxyEngineDescriptor.
@@ -35656,11 +35656,13 @@ type NetworkProxyIngressCheckResult struct {
 // NetworkProxyInstance  External engine requires engineDescriptor; adapter selected by descriptor.engineId/adapterId, never legacy engine dispatch.
 type NetworkProxyInstance struct {
 	// Binding Administrative placement only. Does not authenticate proxy users or grant resource access.
-	Binding               *NetworkProxyBinding          `json:"binding,omitempty"`
-	Capabilities          []NetworkProxyCapability      `json:"capabilities"`
-	CreatedAt             time.Time                     `json:"createdAt"`
-	DesiredRevision       int64                         `json:"desiredRevision"`
-	Enabled               bool                          `json:"enabled"`
+	Binding         *NetworkProxyBinding     `json:"binding,omitempty"`
+	Capabilities    []NetworkProxyCapability `json:"capabilities"`
+	CreatedAt       time.Time                `json:"createdAt"`
+	DesiredRevision int64                    `json:"desiredRevision"`
+	Enabled         bool                     `json:"enabled"`
+
+	// Engine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
 	Engine                NetworkProxyEngine            `json:"engine"`
 	EngineDescriptor      *NetworkProxyEngineDescriptor `json:"engineDescriptor,omitempty"`
 	EngineVersion         string                        `json:"engineVersion,omitempty"`
@@ -35687,8 +35689,9 @@ type NetworkProxyInstanceEnvelope struct {
 	Data NetworkProxyInstance `json:"data"`
 }
 
-// NetworkProxyInstanceInput  External engine requires engineDescriptor; adapter selected by descriptor.engineId/adapterId, never legacy engine dispatch.
+// NetworkProxyInstanceInput Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection.
 type NetworkProxyInstanceInput struct {
+	// Engine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
 	Engine           NetworkProxyEngine            `json:"engine"`
 	EngineDescriptor *NetworkProxyEngineDescriptor `json:"engineDescriptor,omitempty"`
 	Host             string                        `json:"host,omitempty"`

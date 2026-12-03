@@ -27,6 +27,7 @@ type memberRecord struct {
 }
 type credential struct {
 	ID         string
+	Engine     string
 	Generation int64
 	ExpiresAt  time.Time
 }
@@ -41,7 +42,12 @@ func memberPool(tx *gorm.DB, runtimeID, instanceID string) (string, error) {
 }
 func currentCredential(tx *gorm.DB, identity networkidentity.Identity, now time.Time) (credential, error) {
 	var c credential
-	err := tx.Raw(`SELECT id,generation,expires_at FROM network_runtime_credentials WHERE tenant_id='default' AND workspace_id='default' AND runtime_kind='proxy' AND runtime_id=? AND certificate_fingerprint=? AND status='active' AND revoked_at IS NULL AND not_before<=? AND expires_at>? FOR SHARE`, identity.ID, identity.CertificateFingerprint, now, now).Row().Scan(&c.ID, &c.Generation, &c.ExpiresAt)
+	err := tx.Raw(`SELECT c.id,c.generation,c.expires_at,i.engine
+		FROM network_runtime_credentials c
+		JOIN network_proxy_instances i ON i.id=c.runtime_id AND i.tenant_id=c.tenant_id AND i.workspace_id=c.workspace_id
+		WHERE c.tenant_id='default' AND c.workspace_id='default' AND c.runtime_kind='proxy' AND c.runtime_id=?
+		  AND c.certificate_fingerprint=? AND c.status='active' AND c.revoked_at IS NULL AND c.not_before<=? AND c.expires_at>?
+		FOR SHARE OF c`, identity.ID, identity.CertificateFingerprint, now, now).Row().Scan(&c.ID, &c.Generation, &c.ExpiresAt, &c.Engine)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = apperrors.ErrUnauthorized
 	}
@@ -137,6 +143,9 @@ func (r *Repository) RecordACK(ctx context.Context, identity networkidentity.Ide
 		if err != nil {
 			return err
 		}
+		if proxy.RetiredEngine(cred.Engine) && !record.Grant.StopRequired {
+			return apperrors.ErrAccessDenied
+		}
 		if !currentACKMatches(state, cred, identity.ID, record.Grant, ack, now) {
 			return apperrors.ErrConflict
 		}
@@ -168,6 +177,7 @@ func (r *Repository) RecordACK(ctx context.Context, identity networkidentity.Ide
 }
 func configurationStatus(tx *gorm.DB, id string) (bool, bool, error) {
 	var row struct {
+		Engine                            string
 		Enabled, SecurityRestricted       bool
 		DesiredRevision, ObservedRevision int64
 		DesiredHash, ObservedHash         string
@@ -178,6 +188,9 @@ func configurationStatus(tx *gorm.DB, id string) (bool, bool, error) {
 	}
 	if err := tx.Table("network_proxy_instances").Where("id=? AND tenant_id='default' AND workspace_id='default'", id).Take(&row).Error; err != nil {
 		return false, false, err
+	}
+	if proxy.RetiredEngine(row.Engine) {
+		return false, false, nil
 	}
 	var binding *proxy.Binding
 	var protection *proxy.Protection
@@ -488,6 +501,9 @@ func grantMemberControl(ctx context.Context, tx *gorm.DB, state *domain.State, c
 	draining, err := checkedMemberDrain(tx, *state, runtimeID, instance, now)
 	if err != nil {
 		return domain.InstanceControl{}, err
+	}
+	if proxy.RetiredEngine(cred.Engine) && (!draining || !canConfirmStop(*state, now)) {
+		return domain.InstanceControl{}, apperrors.ErrAccessDenied
 	}
 	if draining {
 		if err = ensureStopConfirmation(ctx, tx, state, cred.ExpiresAt, now); err != nil {

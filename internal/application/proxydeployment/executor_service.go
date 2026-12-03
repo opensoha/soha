@@ -3,11 +3,13 @@ package proxydeployment
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"regexp"
 	"time"
 
 	"github.com/opensoha/soha/internal/domain/delivery"
+	domainnetworkproxy "github.com/opensoha/soha/internal/domain/networkproxy"
 	domain "github.com/opensoha/soha/internal/domain/proxydeployment"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -65,13 +67,29 @@ func (s *ExecutorService) Claim(ctx context.Context, token, executorID string) (
 	if err != nil {
 		return task, err
 	}
-	if _, err = s.validate(ctx, id, task); err != nil {
+	command, err := s.validate(ctx, id, task)
+	if err != nil {
+		if errors.Is(err, errProxyEngineRetired) && task.Status == "dispatching" {
+			if err := s.failRetiredClaim(ctx, id, task, command); err != nil {
+				return delivery.ExecutionTask{}, fmt.Errorf("record rejected Proxy claim: %w", err)
+			}
+			// No task was handed off. Keep the executor polling for cleanup work.
+			return delivery.ExecutionTask{}, apperrors.ErrNotFound
+		}
 		return delivery.ExecutionTask{}, err
 	}
 	return task, nil
 }
 
 func (s *ExecutorService) validate(ctx context.Context, id string, task delivery.ExecutionTask) (domain.Command, error) {
+	command, err := s.validateFence(ctx, id, task)
+	if err != nil {
+		return command, err
+	}
+	return command, s.service.rejectRetiredExecution(ctx, command.Slot, command.Action, command.Replicas)
+}
+
+func (s *ExecutorService) validateFence(ctx context.Context, id string, task delivery.ExecutionTask) (domain.Command, error) {
 	command, err := DecodeCommand(task)
 	if err != nil {
 		return command, apperrors.ErrAccessDenied
@@ -80,7 +98,7 @@ func (s *ExecutorService) validate(ctx context.Context, id string, task delivery
 		return command, apperrors.ErrConflict
 	}
 	slot, ok := s.service.slots[command.Slot.ID]
-	if !ok || slot.ExecutorID != id || !SameSlotPolicy(slot, command.Slot) || task.ClaimedByAgentID != id {
+	if !ok || slot.ProxyID != command.ProxyID || slot.ExecutorID != id || !SameSlotPolicy(slot, command.Slot) || task.ClaimedByAgentID != id {
 		return command, apperrors.ErrAccessDenied
 	}
 	state, err := s.service.repo.Get(ctx, command.ProxyID)
@@ -90,10 +108,26 @@ func (s *ExecutorService) validate(ctx context.Context, id string, task delivery
 	if _, _, err := s.service.installedPin(state); err != nil {
 		return command, err
 	}
-	if state.Owner != "soha-managed" || state.LatestTaskID != task.ID || state.Generation != command.Generation || state.OwnerEpoch != command.OwnerEpoch || state.UID != slot.UID {
+	if state.Owner != "soha-managed" || state.LatestTaskID != task.ID || state.Generation != command.Generation || state.OwnerEpoch != command.OwnerEpoch || state.SlotID != slot.ID || state.UID != slot.UID {
 		return command, apperrors.ErrConflict
 	}
 	return command, nil
+}
+
+func (s *ExecutorService) failRetiredClaim(ctx context.Context, id string, task delivery.ExecutionTask, command domain.Command) error {
+	// The claim is durable even if the request ends before any task is returned.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	_, err := s.tasks.RecordProxyDeploymentCallback(ctx, id, delivery.ExecutionCallbackInput{
+		CallbackToken: task.CallbackToken,
+		Status:        "failed",
+		Payload: map[string]any{"proxyDeployment": domain.Receipt{
+			Generation: command.Generation,
+			OwnerEpoch: command.OwnerEpoch,
+			Reason:     domainnetworkproxy.RetiredEngineReason,
+		}},
+	})
+	return err
 }
 
 func (s *ExecutorService) Status(ctx context.Context, token, taskID string) (delivery.ExecutionTask, error) {
@@ -129,12 +163,16 @@ func (s *ExecutorService) Callback(ctx context.Context, token string, input deli
 	if err != nil {
 		return delivery.ExecutionTask{}, err
 	}
-	if _, err = s.validate(ctx, id, task); err != nil {
+	if _, err = s.validateFence(ctx, id, task); err != nil {
 		return delivery.ExecutionTask{}, err
 	}
 	switch input.Status {
 	case "running", "completed", "failed":
 	default:
+		return delivery.ExecutionTask{}, apperrors.ErrInvalidArgument
+	}
+	receipt, err := decodeReceipt(input.Payload)
+	if err != nil || (receipt != nil && receipt.Reason == domainnetworkproxy.RetiredEngineReason) {
 		return delivery.ExecutionTask{}, apperrors.ErrInvalidArgument
 	}
 	return s.tasks.RecordProxyDeploymentCallback(ctx, id, input)

@@ -30,7 +30,16 @@ type DeploymentConfirmation = {
   input: NetworkProxyDeploymentControlInput
   observation: NetworkProxyDeployment
 }
-export function DeploymentPanel({ id, canUpdate }: { id: string; canUpdate: boolean }) {
+export function DeploymentPanel({
+  id,
+  canUpdate,
+  retired = false,
+}: {
+  id: string
+  canUpdate: boolean
+  retired?: boolean
+}) {
+  const canBind = canUpdate && !retired
   const client = useQueryClient()
   const query = useQuery(workspaceQueries.deployment(id, true))
   const data = readableQueryData(query)
@@ -87,7 +96,11 @@ export function DeploymentPanel({ id, canUpdate }: { id: string; canUpdate: bool
     description?: string,
   ) {
     const pending = confirmation?.input.action === action ? confirmation : undefined
-    const disabled = blocked || data?.owner !== 'soha-managed' || (action === 'scale' && !replicas)
+    const disabled =
+      blocked ||
+      (retired && action !== 'stop') ||
+      data?.owner !== 'soha-managed' ||
+      (action === 'scale' && !replicas)
     return (
       <Popconfirm
         title={title}
@@ -127,8 +140,7 @@ export function DeploymentPanel({ id, canUpdate }: { id: string; canUpdate: bool
           if (!pending) return
           const latest = client.getQueryState(workspaceKeys.deployment(id))
           if (
-            !canUpdate ||
-            blocked ||
+            disabled ||
             pending.id !== id ||
             latest?.status !== 'success' ||
             latest.data !== pending.observation
@@ -239,9 +251,7 @@ export function DeploymentPanel({ id, canUpdate }: { id: string; canUpdate: bool
                 setBindingOpen(true)
               }}
             >
-              <Button
-                disabled={!canUpdate || bind.blocked || !data.objectUID || !data.templateHash}
-              >
+              <Button disabled={!canBind || bind.blocked || !data.objectUID || !data.templateHash}>
                 移交控制权
               </Button>
             </Popconfirm>
@@ -249,7 +259,7 @@ export function DeploymentPanel({ id, canUpdate }: { id: string; canUpdate: bool
         />
       )}
       <Button
-        disabled={!canUpdate || bind.blocked || !data}
+        disabled={!canBind || bind.blocked || !data}
         onClick={() => {
           bindingForm.setFieldsValue({
             expectedRevision: data?.revision ?? 0,
@@ -262,7 +272,7 @@ export function DeploymentPanel({ id, canUpdate }: { id: string; canUpdate: bool
       >
         绑定安装者批准的目标
       </Button>
-      {bindingOpen && (
+      {bindingOpen && canBind && (
         <Form form={bindingForm} layout="vertical" onFinish={(input) => bind.mutate(input)}>
           <ContextFeedback
             type="info"
@@ -311,6 +321,7 @@ export function DeploymentPanel({ id, canUpdate }: { id: string; canUpdate: bool
         {controlConfirmation('start', '启动批准的部署目标？', '启动')}
         <InputNumber
           aria-label="目标副本"
+          disabled={retired}
           min={1}
           max={100}
           value={replicas}

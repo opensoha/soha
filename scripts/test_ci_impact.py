@@ -387,7 +387,8 @@ class WorkflowWiringTests(unittest.TestCase):
             self.assertIn("SHARD: ${{ matrix.shard }}", jobs[name])
             self.assertNotRegex(jobs[name], r"(?m)^\s*if:")
         self.assertLess(jobs["binaries"].index("pnpm run build:web"), jobs["binaries"].index("go build -tags embedassets"))
-        self.assertEqual(jobs["images"].count("docker build "), 7)
+        self.assertEqual(jobs["images"].count("docker build "), 6)
+        self.assertIn("--target network-relay-runtime", jobs["images"])
 
     def test_web_runs_independent_verification_build_and_sharded_coverage(self):
         workflow = self.workflow("web")

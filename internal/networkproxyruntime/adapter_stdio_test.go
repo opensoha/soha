@@ -123,3 +123,33 @@ func TestReferenceRejectsWrongMajor(t *testing.T) {
 		t.Fatal("unknown protocol accepted")
 	}
 }
+
+func TestReadAdapterPolicyAllowsEstablishedExternalDialects(t *testing.T) {
+	for _, dialect := range []string{domain.EngineSingBox, domain.EngineV2Ray} {
+		t.Run(dialect, func(t *testing.T) {
+			path, digest := pinnedScript(t, "#!/bin/sh\nexit 0\n")
+			enginePath, engineDigest := pinnedScript(t, "#!/bin/sh\nexit 1\n")
+			policy := adapterPolicy{
+				BinaryApproval: proxyadapter.BinaryApproval{AdapterID: "operator-adapter", Binary: path, SHA256: digest, Version: "1.0.0"},
+				EngineID:       "operator-engine",
+				Dialect:        dialect,
+				EngineSHA256:   engineDigest,
+			}
+			raw, err := json.Marshal(policy)
+			if err != nil {
+				t.Fatal(err)
+			}
+			policyPath := filepath.Join(t.TempDir(), "policy.json")
+			if err := os.WriteFile(policyPath, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := readAdapterPolicy(Config{AdapterPolicyFile: policyPath, EngineBinary: enginePath})
+			if err != nil {
+				t.Fatalf("external adapter policy with %s dialect rejected: %v", dialect, err)
+			}
+			if got.Dialect != dialect {
+				t.Fatalf("dialect = %q, want %q", got.Dialect, dialect)
+			}
+		})
+	}
+}
