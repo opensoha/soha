@@ -35,6 +35,7 @@ jobs:
       - name: Verify same-source Go workspace and module state
         run: |
           go test ./scripts/check-module-boundaries.go ./scripts/check-module-boundaries_test.go
+          go run ./scripts/check-go-boundaries --root .
           python3 scripts/source-workspace.py check-go
           python3 scripts/source-workspace.py tidy
           go mod verify

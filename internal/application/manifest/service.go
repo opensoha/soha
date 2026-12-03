@@ -3,7 +3,6 @@ package manifest
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -442,7 +441,7 @@ func (s *Service) validateBindings(ctx context.Context, principal domainidentity
 		}
 		cluster, err := s.clusters.GetConnection(ctx, binding.ClusterID)
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) || errors.Is(err, apperrors.ErrNotFound) {
+			if errors.Is(err, apperrors.ErrNotFound) {
 				return fmt.Errorf("%w: binding %d references unknown cluster %s", apperrors.ErrInvalidArgument, index+1, binding.ClusterID)
 			}
 			return fmt.Errorf("validate binding %d cluster: %w", index+1, err)
@@ -469,7 +468,7 @@ func (s *Service) loadCluster(ctx context.Context, clusterID string) (*domainclu
 	}
 	cluster, err := s.clusters.GetConnection(ctx, clusterID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, apperrors.ErrNotFound) {
+		if errors.Is(err, apperrors.ErrNotFound) {
 			return nil, fmt.Errorf("%w: cluster not found", apperrors.ErrNotFound)
 		}
 		return nil, err

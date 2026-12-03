@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useRef, useState } from 'react'
 import { App, Button, Form, Input, Modal, Select, Space, Switch, Typography } from 'antd'
@@ -43,6 +44,7 @@ export function TriggerEditor({
   const readOnlyRef = useRef(readOnly)
   readOnlyRef.current = readOnly
   useUnsavedDocument(dirty)
+  const confirmDialog = useConfirmDialog()
   const client = useQueryClient()
   const save = useOperationMutation(deliveryMutations.triggers.save(client), {
     label: ['保存触发器', 'Save trigger'],
@@ -56,7 +58,14 @@ export function TriggerEditor({
   const zone = Form.useWatch('timeZone', form) || initialZone
   const refs = [...new Map(target.webhookRefs.map((ref) => [refKey(ref), ref])).values()]
   const close = () => {
-    if (!save.isPending && (!dirty || window.confirm('放弃未保存的触发器配置？'))) onClose()
+    if (save.isPending) return
+    if (!dirty) {
+      onClose()
+      return
+    }
+    void confirmDialog({ title: '放弃未保存的触发器配置？', danger: true }).then((ok) => {
+      if (ok) onClose()
+    })
   }
   const submit = async () => {
     if (readOnlyRef.current || save.blocked) return

@@ -83,4 +83,4 @@ to `cli/`; npm installation and shared source inputs belong to Root.
 
 ## Verification entry points
 
-Use the [CLI validation matrix](../../../cli/AGENTS.md#change-to-validation-matrix) to choose the local regression. [CLI CI](../../../.github/workflows/cli-ci.yml) owns module-wide checks, vulnerability auditing and image builds; [CLI release](../../../.github/workflows/cli-release.yml) verifies the distributed artifact. Run `git diff --check` before committing.
+Use the [CLI validation matrix](../../../cli/AGENTS.md#change-to-validation-matrix) to choose the local regression, and use `make install-local` / `make smoke-local` when exercising a local Soha server. [CLI CI](../../../.github/workflows/cli-ci.yml) owns module-wide checks, vulnerability auditing and image builds; [CLI release](../../../.github/workflows/cli-release.yml) verifies the distributed artifact. Run `git diff --check` before committing.

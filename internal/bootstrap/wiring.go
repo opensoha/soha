@@ -1613,6 +1613,7 @@ func newDeliveryRouteServices(cfg cfgpkg.Config, infra *infrastructure, repos *r
 	core.buildService.SetRepositoryRefResolver(manifestGit)
 	core.buildService.SetExternalPipeline(core.systemIntegrationService, core.registryService)
 	core.executionService.SetExternalPipeline(core.systemIntegrationService, core.registryService)
+	manifestRenderer := manifestruntimeinfra.NewRenderer()
 	manifestDeclarativeService := appmanifest.NewDeclarative(manifestService, repos.manifestRepository, appmanifest.DeclarativeRuntimeDependencies{
 		TemplateMigrations:  core.catalogService,
 		RootResources:       core.resourceService.Runtime(),
@@ -1623,7 +1624,8 @@ func newDeliveryRouteServices(cfg cfgpkg.Config, infra *infrastructure, repos *r
 			return manifestruntimeinfra.NewAgent(infra.agentRegistry, connection)
 		},
 		DeliveryGit: deliveryGit,
-		Renderer:    manifestruntimeinfra.NewRenderer(),
+		Renderer:    manifestRenderer,
+		GitOps:      manifestRenderer,
 		Direct:      manifestruntimeinfra.NewDirect(infra.clusterManager),
 		Git:         manifestGit,
 		Tasks:       core.executionService,

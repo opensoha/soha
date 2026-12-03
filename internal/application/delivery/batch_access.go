@@ -2,6 +2,8 @@ package delivery
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -12,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
@@ -20,35 +23,120 @@ import (
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/netguard"
-	corev1 "k8s.io/api/core/v1"
-	networkingv1 "k8s.io/api/networking/v1"
-	kubeyaml "k8s.io/apimachinery/pkg/util/yaml"
+	yamlv3 "go.yaml.in/yaml/v3"
 	"sigs.k8s.io/yaml"
 )
 
+type desiredServiceManifest struct {
+	Metadata struct {
+		Name      string `json:"name"`
+		Namespace string `json:"namespace"`
+	} `json:"metadata"`
+	Spec struct {
+		Ports []struct {
+			Name        string  `json:"name"`
+			Protocol    string  `json:"protocol"`
+			AppProtocol *string `json:"appProtocol"`
+			Port        int32   `json:"port"`
+		} `json:"ports"`
+	} `json:"spec"`
+}
+
+type desiredIngressManifest struct {
+	Metadata struct {
+		Name      string `json:"name"`
+		Namespace string `json:"namespace"`
+	} `json:"metadata"`
+	Spec struct {
+		TLS []struct {
+			Hosts []string `json:"hosts"`
+		} `json:"tls"`
+		Rules []struct {
+			Host string `json:"host"`
+			HTTP *struct {
+				Paths []struct {
+					Path    string `json:"path"`
+					Backend struct {
+						Service *struct {
+							Name string `json:"name"`
+						} `json:"service"`
+					} `json:"backend"`
+				} `json:"paths"`
+			} `json:"http"`
+		} `json:"rules"`
+	} `json:"spec"`
+}
+
 func accessManifestDocuments(content string) ([]domainmanifest.RenderedDocument, error) {
-	decoder := kubeyaml.NewYAMLOrJSONDecoder(strings.NewReader(content), 4096)
+	trimmed := strings.TrimLeftFunc(content, unicode.IsSpace)
+	if strings.HasPrefix(trimmed, "{") {
+		if docs, err := decodeJSONAccessDocuments(trimmed); err == nil {
+			return docs, nil
+		}
+	}
+	return decodeYAMLAccessDocuments(content)
+}
+
+func decodeYAMLAccessDocuments(content string) ([]domainmanifest.RenderedDocument, error) {
+	decoder := yamlv3.NewDecoder(strings.NewReader(content))
 	documents := []domainmanifest.RenderedDocument{}
 	for {
-		var object map[string]any
-		if err := decoder.Decode(&object); err == io.EOF {
+		var node yamlv3.Node
+		if err := decoder.Decode(&node); errors.Is(err, io.EOF) {
 			return documents, nil
 		} else if err != nil {
 			return nil, apperrors.ErrConflict
 		}
-		if object == nil {
+		if node.Kind == 0 || (node.Kind == yamlv3.DocumentNode && (len(node.Content) == 0 || node.Content[0].Tag == "!!null")) {
 			continue
 		}
-		kind, _ := object["kind"].(string)
-		if kind != "Ingress" && kind != "Service" {
-			continue
+		var object map[string]any
+		if err := node.Decode(&object); err != nil {
+			return nil, apperrors.ErrConflict
 		}
-		encoded, err := yaml.Marshal(object)
+		doc, keep, err := filterAccessDocument(object)
 		if err != nil {
 			return nil, err
 		}
-		documents = append(documents, domainmanifest.RenderedDocument{Kind: kind, Content: string(encoded)})
+		if keep {
+			documents = append(documents, doc)
+		}
 	}
+}
+
+func decodeJSONAccessDocuments(content string) ([]domainmanifest.RenderedDocument, error) {
+	decoder := json.NewDecoder(strings.NewReader(content))
+	documents := []domainmanifest.RenderedDocument{}
+	for {
+		var object map[string]any
+		if err := decoder.Decode(&object); errors.Is(err, io.EOF) {
+			return documents, nil
+		} else if err != nil {
+			return nil, apperrors.ErrConflict
+		}
+		doc, keep, err := filterAccessDocument(object)
+		if err != nil {
+			return nil, err
+		}
+		if keep {
+			documents = append(documents, doc)
+		}
+	}
+}
+
+func filterAccessDocument(object map[string]any) (domainmanifest.RenderedDocument, bool, error) {
+	if object == nil {
+		return domainmanifest.RenderedDocument{}, false, nil
+	}
+	kind, _ := object["kind"].(string)
+	if kind != "Ingress" && kind != "Service" {
+		return domainmanifest.RenderedDocument{}, false, nil
+	}
+	encoded, err := yaml.Marshal(object)
+	if err != nil {
+		return domainmanifest.RenderedDocument{}, false, err
+	}
+	return domainmanifest.RenderedDocument{Kind: kind, Content: string(encoded)}, true, nil
 }
 
 func (s *Service) manifestAccessCandidates(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string, documents []domainmanifest.RenderedDocument) ([]domaindelivery.AccessCandidate, error) {
@@ -67,19 +155,19 @@ func (s *Service) manifestAccessCandidates(ctx context.Context, principal domain
 	for _, document := range documents {
 		switch document.Kind {
 		case "Service":
-			var desired corev1.Service
-			if yaml.Unmarshal([]byte(document.Content), &desired) != nil || desired.Namespace != "" && desired.Namespace != namespace {
+			var desired desiredServiceManifest
+			if yaml.Unmarshal([]byte(document.Content), &desired) != nil || desired.Metadata.Namespace != "" && desired.Metadata.Namespace != namespace {
 				continue
 			}
 			result = append(result, serviceAccessCandidates(desired, namespace, services)...)
 		case "Ingress":
-			var desired networkingv1.Ingress
-			if yaml.Unmarshal([]byte(document.Content), &desired) != nil || desired.Namespace != "" && desired.Namespace != namespace {
+			var desired desiredIngressManifest
+			if yaml.Unmarshal([]byte(document.Content), &desired) != nil || desired.Metadata.Namespace != "" && desired.Metadata.Namespace != namespace {
 				continue
 			}
 			resolved := []domainresource.IngressView{}
 			for _, live := range ingresses {
-				if live.Name == desired.Name && live.Namespace == namespace {
+				if live.Name == desired.Metadata.Name && live.Namespace == namespace {
 					live.Address = strings.Join(resolveIngressAddresses(ctx, live.Address), ",")
 					resolved = append(resolved, live)
 				}
@@ -111,10 +199,10 @@ func resolveIngressAddresses(ctx context.Context, value string) []string {
 	return slices.Compact(result)
 }
 
-func serviceAccessCandidates(desired corev1.Service, namespace string, services []domainresource.ServiceView) []domaindelivery.AccessCandidate {
+func serviceAccessCandidates(desired desiredServiceManifest, namespace string, services []domainresource.ServiceView) []domaindelivery.AccessCandidate {
 	result := []domaindelivery.AccessCandidate{}
 	for _, live := range services {
-		if live.Namespace != namespace || live.Name != desired.Name {
+		if live.Namespace != namespace || live.Name != desired.Metadata.Name {
 			continue
 		}
 		address, err := netip.ParseAddr(live.ClusterIP)
@@ -122,7 +210,7 @@ func serviceAccessCandidates(desired corev1.Service, namespace string, services 
 			continue
 		}
 		for _, port := range desired.Spec.Ports {
-			if port.Protocol != "" && port.Protocol != corev1.ProtocolTCP {
+			if port.Protocol != "" && port.Protocol != "TCP" {
 				continue
 			}
 			scheme := "http"
@@ -135,10 +223,10 @@ func serviceAccessCandidates(desired corev1.Service, namespace string, services 
 	return result
 }
 
-func ingressAccessCandidates(desired networkingv1.Ingress, namespace string, ingresses []domainresource.IngressView) []domaindelivery.AccessCandidate {
+func ingressAccessCandidates(desired desiredIngressManifest, namespace string, ingresses []domainresource.IngressView) []domaindelivery.AccessCandidate {
 	result := []domaindelivery.AccessCandidate{}
 	for _, live := range ingresses {
-		if live.Namespace != namespace || live.Name != desired.Name {
+		if live.Namespace != namespace || live.Name != desired.Metadata.Name {
 			continue
 		}
 		for _, rule := range desired.Spec.Rules {

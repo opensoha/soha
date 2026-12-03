@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	appaigateway "github.com/opensoha/soha/internal/application/aigateway"
+	"github.com/opensoha/soha/internal/infrastructure/aigatewayconnector"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 )
 
@@ -16,12 +17,13 @@ func registerAIGatewayConnectorRuntimes(ctx context.Context, service *appaigatew
 	if len(runtimes) == 0 {
 		return nil
 	}
+	transport := aigatewayconnector.NewHTTPTransport(nil)
 	providers := make([]appaigateway.CapabilityProvider, 0, len(runtimes))
 	for _, runtime := range runtimes {
 		provider, err := appaigateway.DiscoverConnectorRuntime(
 			ctx,
 			runtime.Endpoint,
-			nil,
+			transport,
 			appaigateway.WithConnectorRuntimeToken(runtime.Token),
 			appaigateway.WithConnectorRuntimePluginID(runtime.PluginID),
 			appaigateway.WithConnectorRuntimeConnectorID(runtime.ConnectorID),

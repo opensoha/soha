@@ -98,7 +98,7 @@ Implement backend changes through the repository's layered Go architecture. Keep
 
 ## Verification entry points
 
-Use the committed Root `go.work` for focused package tests and the [module boundary check](../../../scripts/check-module-boundaries.go) for ownership changes. The [Core workflow](../../../.github/workflows/ci.yml) runs the full suite, vulnerability scan, complexity, lint and real image checks. Public dependency and [release verification](../../../.github/workflows/release.yml) use their declared inputs. Record `git diff --check` locally before committing.
+Use the committed Root `go.work` for focused package tests, `go run ./scripts/check-go-boundaries --git-changed` / `make check-boundaries` for architecture, bounded-I/O and exec guardrails, and the [module boundary check](../../../scripts/check-module-boundaries.go) for ownership changes. The [Core workflow](../../../.github/workflows/ci.yml) runs the full suite, vulnerability scan, complexity, lint and real image checks. Public dependency and [release verification](../../../.github/workflows/release.yml) use their declared inputs. Record `git diff --check` locally before committing.
 
 ## Done Criteria
 

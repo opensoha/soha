@@ -44,7 +44,32 @@ vi.mock('@/features/auth', () => ({
 let container: HTMLDivElement
 let root: Root
 
-beforeAll(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
+beforeAll(() => {
+  const getComputedStyle = window.getComputedStyle.bind(window)
+  Object.defineProperty(window, 'getComputedStyle', {
+    configurable: true,
+    value: (element: Element) => getComputedStyle(element),
+  })
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn(() => ({
+      matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  })
+})
 
 beforeEach(() => {
   container = document.createElement('div')
@@ -209,5 +234,28 @@ describe('dashboard AI context', () => {
     expect(container.querySelector('.soha-dashboard-chart')?.getAttribute('aria-hidden')).toBe(
       'true',
     )
+  })
+
+  it('renders table-type dashboard metric panels through AdminTable', async () => {
+    await renderPage(
+      <DashboardMetricSeries
+        panelType="table"
+        series={[
+          {
+            key: 'qps-api',
+            label: 'API QPS',
+            latest: 128,
+            points: [{ timestamp: '2026-08-30T00:15:00Z', value: 128 }],
+            unit: 'req/s',
+          },
+        ]}
+      />,
+      '/',
+      '/',
+    )
+
+    expect(container.querySelector('.soha-admin-table')).not.toBeNull()
+    expect(container.textContent).toContain('API QPS')
+    expect(container.textContent).toContain('128')
   })
 })

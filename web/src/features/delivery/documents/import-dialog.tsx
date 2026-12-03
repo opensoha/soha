@@ -1,5 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { MutationFeedback } from '@/components/request-feedback'
+import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import { useState } from 'react'
 import { App, Button, Card, Input, InputNumber, Modal, Space, Typography } from 'antd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -45,6 +46,7 @@ export function DeliveryDocumentImportDialog({
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   const [key, setKey] = useState('')
+  const confirmDialog = useConfirmDialog()
   const previewMutation = useMutation({ mutationFn: deliveryApi.documents.preview })
   const applyMutation = useMutation({
     mutationFn: () => {
@@ -94,7 +96,14 @@ export function DeliveryDocumentImportDialog({
       title="导入 Soha Delivery 文档"
       width={940}
       onCancel={() => {
-        if (!busy && (!files.length || window.confirm('关闭并放弃当前导入内容？'))) onClose()
+        if (busy) return
+        if (!files.length) {
+          onClose()
+          return
+        }
+        void confirmDialog({ title: '关闭并放弃当前导入内容？', danger: true }).then((ok) => {
+          if (ok) onClose()
+        })
       }}
       footer={
         <Space>

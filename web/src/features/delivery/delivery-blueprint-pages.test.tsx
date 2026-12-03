@@ -317,7 +317,6 @@ describe('DeliveryBlueprintsPage', () => {
   })
 
   it('saves typed external CI configuration after changing a Dockerfile source', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const container = await renderWithProviders(
       <DeliveryBlueprintsPage />,
       '/delivery/blueprints?tab=build',
@@ -358,6 +357,15 @@ describe('DeliveryBlueprintsPage', () => {
         .dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
+    const confirmOk = document.querySelector<HTMLButtonElement>(
+      '.ant-modal-confirm-btns .ant-btn-primary',
+    )
+    if (confirmOk) {
+      await act(async () => {
+        confirmOk.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
     expect(testState.apiPut).toHaveBeenCalledWith(
       '/delivery/blueprints/blueprint-1',
       expect.objectContaining({

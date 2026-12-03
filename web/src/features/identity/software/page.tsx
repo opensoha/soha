@@ -1,3 +1,4 @@
+import { AdminTable } from '@/components/admin-table'
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
   ManagementDensityButton,
@@ -41,7 +42,6 @@ import {
   Segmented,
   Select,
   Space,
-  Table,
   Typography,
   Upload,
 } from 'antd'
@@ -664,12 +664,15 @@ function SoftwareFileDetailDrawer({
           ) : recordsQuery.isError && !visibleRecordsQueryData ? null : recordsQuery.isLoading ? (
             <ManagementState bordered={false} compact kind="loading" />
           ) : visibleRecordsQueryData?.items.length ? (
-            <Table
+            <AdminTable
               columns={[
                 {
                   title: '下载用户',
                   key: 'actor',
-                  render: (_, record) => record.actorName || record.actorId,
+                  render: (
+                    _: unknown,
+                    record: NonNullable<typeof visibleRecordsQueryData>['items'][number],
+                  ) => record.actorName || record.actorId,
                 },
                 {
                   title: '下载时间',
@@ -689,9 +692,11 @@ function SoftwareFileDetailDrawer({
                 },
               ]}
               dataSource={visibleRecordsQueryData.items}
+              enableColumnSelection={false}
               pagination={false}
               rowKey="id"
-              size="small"
+              scroll={{ x: 'max-content' }}
+              tableSize="small"
             />
           ) : (
             <ManagementState

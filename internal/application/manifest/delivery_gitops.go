@@ -2,9 +2,9 @@ package manifest
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -13,67 +13,92 @@ import (
 	domaindocument "github.com/opensoha/soha/internal/domain/deliverydocument"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 	"github.com/opensoha/soha/internal/platform/apperrors"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-func gitOpsApplication(documents []domainmanifest.RenderedDocument) (*unstructured.Unstructured, error) {
-	for _, document := range documents {
+type GitOpsDocumentValidator interface {
+	ParseGitOpsApplication(domainmanifest.RenderedDocument) (domainmanifest.GitOpsApplicationSpec, error)
+	ValidateGitOpsResources(domainmanifest.RenderedDocument, []domainmanifest.RenderedDocument) error
+}
+
+func (s *DeclarativeService) resolveGitOpsValidator() (GitOpsDocumentValidator, error) {
+	if !isNilGitOpsDependency(s.gitOps) {
+		return s.gitOps, nil
+	}
+	if validator, ok := s.renderer.(GitOpsDocumentValidator); ok && !isNilGitOpsDependency(validator) {
+		return validator, nil
+	}
+	return nil, fmt.Errorf("%w: GitOps document validator is unavailable", apperrors.ErrUnsupportedOperation)
+}
+
+func isNilGitOpsDependency(value any) bool {
+	if value == nil {
+		return true
+	}
+	rv := reflect.ValueOf(value)
+	switch rv.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return rv.IsNil()
+	default:
+		return false
+	}
+}
+
+func (s *DeclarativeService) gitOpsApplication(documents []domainmanifest.RenderedDocument) (*domainmanifest.RenderedDocument, domainmanifest.GitOpsApplicationSpec, error) {
+	for i := range documents {
+		document := documents[i]
 		if document.APIVersion != "argoproj.io/v1alpha1" || document.Kind != "Application" {
 			continue
 		}
 		if len(documents) != 1 {
-			return nil, fmt.Errorf("%w: GitOps requires one Application root", apperrors.ErrInvalidArgument)
+			return nil, domainmanifest.GitOpsApplicationSpec{}, fmt.Errorf("%w: GitOps requires one Application root", apperrors.ErrInvalidArgument)
 		}
-		object := &unstructured.Unstructured{}
-		if err := json.Unmarshal([]byte(document.Content), &object.Object); err != nil {
-			return nil, err
+		validator, err := s.resolveGitOpsValidator()
+		if err != nil {
+			return nil, domainmanifest.GitOpsApplicationSpec{}, err
 		}
-		if err := resourceruntime.ValidateArgoApplication(object); err != nil {
-			return nil, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+		spec, err := validator.ParseGitOpsApplication(document)
+		if err != nil {
+			return nil, domainmanifest.GitOpsApplicationSpec{}, err
 		}
-		return object, nil
+		return &document, spec, nil
 	}
-	return nil, nil
+	return nil, domainmanifest.GitOpsApplicationSpec{}, nil
 }
 
-func (s *DeclarativeService) gitOpsRepository(ctx context.Context, app domainapp.App, application *unstructured.Unstructured) (domainapp.SourceRepository, error) {
-	id := application.GetAnnotations()["delivery.soha.io/repository-id"]
-	if id == "" || !slices.Contains(app.RepositoryIDs, id) || s.sources == nil {
+func (s *DeclarativeService) gitOpsRepository(ctx context.Context, app domainapp.App, spec domainmanifest.GitOpsApplicationSpec) (domainapp.SourceRepository, error) {
+	if spec.RepositoryID == "" || !slices.Contains(app.RepositoryIDs, spec.RepositoryID) || s.sources == nil {
 		return domainapp.SourceRepository{}, fmt.Errorf("%w: GitOps repository must be registered to this application", apperrors.ErrAccessDenied)
 	}
-	repository, err := s.sources.GetRepository(ctx, id)
+	repository, err := s.sources.GetRepository(ctx, spec.RepositoryID)
 	if err != nil {
 		return repository, err
 	}
-	url, _, _ := unstructured.NestedString(application.Object, "spec", "source", "repoURL")
-	if repository.ID != id || repository.URL != url {
+	if repository.ID != spec.RepositoryID || repository.URL != spec.RepoURL {
 		return repository, fmt.Errorf("%w: GitOps repository URL does not match the registered repository", apperrors.ErrConflict)
 	}
 	return repository, nil
 }
 
 func (s *DeclarativeService) freezeGitOpsDocuments(ctx context.Context, app domainapp.App, binding domainmanifest.EnvironmentBinding, documents []domainmanifest.RenderedDocument) ([]domainmanifest.RenderedDocument, error) {
-	application, err := gitOpsApplication(documents)
-	if err != nil || application == nil {
+	appDoc, spec, err := s.gitOpsApplication(documents)
+	if err != nil || appDoc == nil {
 		return nil, err
 	}
-	repository, err := s.gitOpsRepository(ctx, app, application)
+	repository, err := s.gitOpsRepository(ctx, app, spec)
 	if err != nil {
 		return nil, err
 	}
 	if s.deliveryGit == nil {
 		return nil, fmt.Errorf("%w: GitOps source reader is unavailable", apperrors.ErrInvalidArgument)
 	}
-	commit, _, _ := unstructured.NestedString(application.Object, "spec", "source", "targetRevision")
-	directory, _, _ := unstructured.NestedString(application.Object, "spec", "source", "path")
 	source, err := s.deliveryGit.ReadDeliveryDocuments(ctx, repository, domaindocument.Source{
-		RepositoryID: repository.ID, RefType: "commit", RefValue: commit, Path: directory,
+		RepositoryID: repository.ID, RefType: "commit", RefValue: spec.TargetRevision, Path: spec.Path,
 		IncludePatterns: []string{"*.yaml", "*.yml", "*.json", "**/*.yaml", "**/*.yml", "**/*.json"},
 	})
 	if err != nil {
 		return nil, err
 	}
-	if source.ResolvedCommit != commit {
+	if source.ResolvedCommit != spec.TargetRevision {
 		return nil, fmt.Errorf("%w: GitOps source commit changed", apperrors.ErrConflict)
 	}
 	files := make([]domainmanifest.File, 0, len(source.Files))
@@ -84,57 +109,46 @@ func (s *DeclarativeService) freezeGitOpsDocuments(ctx context.Context, app doma
 		}
 		files = append(files, domainmanifest.File{Path: file.Path, Content: file.Content})
 	}
-	images, _, _ := unstructured.NestedStringSlice(application.Object, "spec", "source", "kustomize", "images")
 	options := &domainmanifest.KustomizeOptions{}
-	for _, image := range images {
-		name, image, err := resourceruntime.ParseArgoImageOverride(image)
-		if err != nil {
-			return nil, err
+	for _, image := range spec.KustomizeImages {
+		name, parsedImage, parseErr := resourceruntime.ParseArgoImageOverride(image)
+		if parseErr != nil {
+			return nil, parseErr
 		}
-		repository, digest, _ := strings.Cut(image, "@")
-		options.Images = append(options.Images, domainmanifest.KustomizeImage{Name: name, NewName: repository, Digest: digest})
+		repoName, digest, _ := strings.Cut(parsedImage, "@")
+		options.Images = append(options.Images, domainmanifest.KustomizeImage{Name: name, NewName: repoName, Digest: digest})
 	}
 	rendered, err := s.renderer.Render(ctx, domainmanifest.Package{Renderer: domainmanifest.RendererKustomize}, domainmanifest.EnvironmentBinding{Namespace: binding.Namespace, Kustomize: options}, files, 1)
 	if err != nil {
 		return nil, err
 	}
-	if err := validateGitOpsDocuments(application, rendered.Documents); err != nil {
+	validator, err := s.resolveGitOpsValidator()
+	if err != nil {
+		return nil, err
+	}
+	if err := validator.ValidateGitOpsResources(*appDoc, rendered.Documents); err != nil {
 		return nil, err
 	}
 	return rendered.Documents, nil
 }
 
-func validateGitOpsDocuments(application *unstructured.Unstructured, documents []domainmanifest.RenderedDocument) error {
-	resources := make([]*unstructured.Unstructured, 0, len(documents))
-	for _, document := range documents {
-		object := &unstructured.Unstructured{}
-		if err := json.Unmarshal([]byte(document.Content), &object.Object); err != nil {
-			return err
-		}
-		if object.GetAPIVersion() != document.APIVersion || object.GetKind() != document.Kind || object.GetNamespace() != document.Namespace || object.GetName() != document.Name {
-			return fmt.Errorf("%w: GitOps child identity does not match the frozen document", apperrors.ErrInvalidArgument)
-		}
-		resources = append(resources, object)
-	}
-	if err := resourceruntime.ValidateArgoResources(application, resources); err != nil {
-		return fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
-	}
-	return nil
-}
-
 func (s *DeclarativeService) validateGitOpsSnapshot(ctx context.Context, app domainapp.App, snapshot domainmanifest.DeliverySnapshot) error {
-	application, err := gitOpsApplication(snapshot.Documents)
+	appDoc, spec, err := s.gitOpsApplication(snapshot.Documents)
 	if err != nil {
 		return err
 	}
-	if application == nil {
+	if appDoc == nil {
 		if len(snapshot.GitOpsDocuments) != 0 {
 			return fmt.Errorf("%w: GitOps children require an Application root", apperrors.ErrInvalidArgument)
 		}
 		return nil
 	}
-	if _, err := s.gitOpsRepository(ctx, app, application); err != nil {
+	if _, err := s.gitOpsRepository(ctx, app, spec); err != nil {
 		return err
 	}
-	return validateGitOpsDocuments(application, snapshot.GitOpsDocuments)
+	validator, err := s.resolveGitOpsValidator()
+	if err != nil {
+		return err
+	}
+	return validator.ValidateGitOpsResources(*appDoc, snapshot.GitOpsDocuments)
 }

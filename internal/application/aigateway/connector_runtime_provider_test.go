@@ -13,6 +13,7 @@ import (
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domainsecret "github.com/opensoha/soha/internal/domain/secret"
+	"github.com/opensoha/soha/internal/infrastructure/aigatewayconnector"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
@@ -25,7 +26,7 @@ func TestConnectorRuntimeProviderDiscoversManifestAndInvokesThroughGateway(t *te
 	provider, err := DiscoverConnectorRuntime(
 		context.Background(),
 		server.URL,
-		server.Client(),
+		aigatewayconnector.NewHTTPTransport(server.Client()),
 		WithConnectorRuntimeToken(runtimeToken),
 		WithConnectorRuntimePluginID("opensoha.feishu"),
 	)
@@ -174,7 +175,7 @@ func TestConnectorRuntimeProviderRejectsRuntimeActionErrors(t *testing.T) {
 	}))
 	defer server.Close()
 
-	provider, err := DiscoverConnectorRuntime(context.Background(), server.URL, server.Client())
+	provider, err := DiscoverConnectorRuntime(context.Background(), server.URL, aigatewayconnector.NewHTTPTransport(server.Client()))
 	if err != nil {
 		t.Fatalf("DiscoverConnectorRuntime returned error: %v", err)
 	}
@@ -198,7 +199,7 @@ func TestConnectorRuntimeRejectsUnsupportedPerCallCredentials(t *testing.T) {
 	var invoked bool
 	server := newConnectorRuntimeTestServer(t, "runtime-token", &invoked)
 	defer server.Close()
-	provider, err := DiscoverConnectorRuntime(t.Context(), server.URL, server.Client(), WithConnectorRuntimeToken("runtime-token"))
+	provider, err := DiscoverConnectorRuntime(t.Context(), server.URL, aigatewayconnector.NewHTTPTransport(server.Client()), WithConnectorRuntimeToken("runtime-token"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,6 +214,11 @@ func TestConnectorRuntimeRejectsUnsupportedPerCallCredentials(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), value) {
 		t.Fatal("credential value leaked in rejection")
+	}
+
+	var typedNilTransport *aigatewayconnector.HTTPTransport
+	if _, err := DiscoverConnectorRuntime(t.Context(), server.URL, typedNilTransport); !errors.Is(err, apperrors.ErrInvalidArgument) {
+		t.Fatalf("expected typed-nil transport to return ErrInvalidArgument, got %v", err)
 	}
 }
 
