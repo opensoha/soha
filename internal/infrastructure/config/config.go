@@ -398,8 +398,14 @@ type BootstrapConfig struct {
 	SeedDefaults bool `mapstructure:"seed_defaults"`
 }
 
+const (
+	KubernetesReadCacheInformer = "informer"
+	KubernetesReadCacheLive     = "live"
+)
+
 type KubernetesConfig struct {
-	Clusters []ClusterConfig `mapstructure:"clusters"`
+	Clusters      []ClusterConfig `mapstructure:"clusters"`
+	ReadCacheMode string          `mapstructure:"read_cache_mode"`
 }
 
 type ClusterConfig = appconfig.Cluster
@@ -407,6 +413,9 @@ type ClusterConfig = appconfig.Cluster
 func Load() (Config, error) {
 	v := newConfigViper("SOHA", "SOHA_CONFIG_FILE", "config", "configs", ".")
 	setDefaults(v)
+	if err := v.BindEnv("kubernetes.read_cache_mode", "SOHA_K8S_READ_CACHE_MODE"); err != nil {
+		return Config{}, err
+	}
 	if err := readConfig(v); err != nil {
 		return Config{}, err
 	}
@@ -536,6 +545,11 @@ func (c *AIGatewayConnectorRuntimeConfig) expandEnv() {
 }
 
 func (c Config) Validate() error {
+	switch c.Kubernetes.ReadCacheMode {
+	case "", KubernetesReadCacheInformer, KubernetesReadCacheLive:
+	default:
+		return fmt.Errorf("kubernetes.read_cache_mode must be %s or %s", KubernetesReadCacheInformer, KubernetesReadCacheLive)
+	}
 	if err := c.Auth.CLI.Validate(); err != nil {
 		return fmt.Errorf("auth.cli: %w", err)
 	}
@@ -1088,6 +1102,7 @@ var configDefaults = []struct {
 	{"personal_guest.certificate_ttl_seconds", 0},
 	{"bootstrap.seed_defaults", true},
 	{"kubernetes.clusters", []map[string]any{}},
+	{"kubernetes.read_cache_mode", KubernetesReadCacheInformer},
 }
 
 func setDefaults(v *viper.Viper) {

@@ -13,7 +13,6 @@ import (
 	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/client-go/informers"
 	appslisters "k8s.io/client-go/listers/apps/v1"
 	corelisters "k8s.io/client-go/listers/core/v1"
 	networkinglisters "k8s.io/client-go/listers/networking/v1"
@@ -58,6 +57,7 @@ type resourceSubscription struct {
 	namespace string
 	kinds     map[string]struct{}
 	events    chan domainresource.ResourceStreamEvent
+	sendMu    sync.Mutex
 	closeOnce sync.Once
 }
 
@@ -99,18 +99,49 @@ func (s *resourceState) diagnostic(resource string) domaincluster.CacheResourceD
 }
 
 type clusterCache struct {
-	bundle            *k8sinfra.Bundle
-	factory           informers.SharedInformerFactory
+	bundle    *k8sinfra.Bundle
+	stopCh    chan struct{}
+	stopOnce  sync.Once
+	context   context.Context
+	cancel    context.CancelFunc
+	resources map[string]*resourceState
+
+	mu                sync.RWMutex
+	generations       map[string]*kindGeneration
 	namespaceLister   corelisters.NamespaceLister
 	nodeLister        corelisters.NodeLister
-	podLister         corelisters.PodLister
+	podIndexer        cache.Indexer
 	serviceLister     corelisters.ServiceLister
 	eventLister       corelisters.EventLister
 	deployLister      appslisters.DeploymentLister
 	statefulSetLister appslisters.StatefulSetLister
 	ingressLister     networkinglisters.IngressLister
-	stopCh            chan struct{}
-	resources         map[string]*resourceState
+}
+
+func newClusterCache(bundle *k8sinfra.Bundle) *clusterCache {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &clusterCache{
+		bundle: bundle, stopCh: make(chan struct{}), context: ctx, cancel: cancel,
+		resources: newResourceStates(), generations: map[string]*kindGeneration{},
+	}
+}
+
+func (c *clusterCache) stop() {
+	c.stopOnce.Do(func() {
+		close(c.stopCh)
+		if c.cancel != nil {
+			c.cancel()
+		}
+	})
+}
+
+func (c *clusterCache) stopped() bool {
+	select {
+	case <-c.stopCh:
+		return true
+	default:
+		return false
+	}
 }
 
 type Service struct {
@@ -152,110 +183,25 @@ func (s *Service) RegisterCluster(ctx context.Context, clusterID string) error {
 	if current != nil && current.bundle == bundle {
 		return nil
 	}
-	factory := informers.NewSharedInformerFactoryWithOptions(bundle.Typed, 2*time.Minute)
-	nsInformer := factory.Core().V1().Namespaces()
-	nodeInformer := factory.Core().V1().Nodes()
-	podInformer := factory.Core().V1().Pods()
-	serviceInformer := factory.Core().V1().Services()
-	eventInformer := factory.Core().V1().Events()
-	deployInformer := factory.Apps().V1().Deployments()
-	statefulSetInformer := factory.Apps().V1().StatefulSets()
-	ingressInformer := factory.Networking().V1().Ingresses()
-	daemonSetInformer := factory.Apps().V1().DaemonSets()
-	replicaSetInformer := factory.Apps().V1().ReplicaSets()
-	jobInformer := factory.Batch().V1().Jobs()
-	cronJobInformer := factory.Batch().V1().CronJobs()
-	endpointSliceInformer := factory.Discovery().V1().EndpointSlices()
-	networkPolicyInformer := factory.Networking().V1().NetworkPolicies()
-	entry := &clusterCache{
-		bundle:            bundle,
-		factory:           factory,
-		namespaceLister:   nsInformer.Lister(),
-		nodeLister:        nodeInformer.Lister(),
-		podLister:         podInformer.Lister(),
-		serviceLister:     serviceInformer.Lister(),
-		eventLister:       eventInformer.Lister(),
-		deployLister:      deployInformer.Lister(),
-		statefulSetLister: statefulSetInformer.Lister(),
-		ingressLister:     ingressInformer.Lister(),
-		stopCh:            make(chan struct{}),
-		resources:         newResourceStates(),
-	}
-	informers := []struct {
-		resource   string
-		apiVersion string
-		kind       string
-		namespaced bool
-		informer   cache.SharedIndexInformer
-	}{
-		{resourceNamespaces, "v1", "Namespace", false, nsInformer.Informer()},
-		{resourceNodes, "v1", "Node", false, nodeInformer.Informer()},
-		{resourcePods, "v1", "Pod", true, podInformer.Informer()},
-		{resourceServices, "v1", "Service", true, serviceInformer.Informer()},
-		{resourceEvents, "v1", "Event", true, eventInformer.Informer()},
-		{resourceDeployments, "apps/v1", "Deployment", true, deployInformer.Informer()},
-		{resourceStatefulSets, "apps/v1", "StatefulSet", true, statefulSetInformer.Informer()},
-		{resourceIngresses, "networking.k8s.io/v1", "Ingress", true, ingressInformer.Informer()},
-		{resourceDaemonSets, "apps/v1", "DaemonSet", true, daemonSetInformer.Informer()},
-		{resourceReplicaSets, "apps/v1", "ReplicaSet", true, replicaSetInformer.Informer()},
-		{resourceJobs, "batch/v1", "Job", true, jobInformer.Informer()},
-		{resourceCronJobs, "batch/v1", "CronJob", true, cronJobInformer.Informer()},
-		{resourceEndpointSlices, "discovery.k8s.io/v1", "EndpointSlice", true, endpointSliceInformer.Informer()},
-		{resourceNetworkPolicies, "networking.k8s.io/v1", "NetworkPolicy", true, networkPolicyInformer.Informer()},
-	}
-	for _, item := range informers {
-		item := item
-		state := entry.resources[item.resource]
-		if err := item.informer.SetWatchErrorHandler(func(_ *cache.Reflector, err error) {
-			message := redaction.Text(err.Error())
-			state.transition("degraded", message, state.diagnostic("").Ready)
-			s.publishFromEntry(entry, domainresource.ResourceStreamEvent{
-				Type: "error", ClusterID: clusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano),
-				Source: "informer", CacheStatus: "degraded", Message: message, ResyncRequired: true,
-			})
-		}); err != nil {
-			state.transition("error", redaction.Text(err.Error()), false)
-		}
-		if _, err := item.informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-			AddFunc: func(obj any) {
-				s.publishInformerObject(entry, clusterID, item.apiVersion, item.kind, item.namespaced, "added", obj)
-				state.transition("ready", "", true)
-			},
-			UpdateFunc: func(oldObj, newObj any) {
-				oldAccessor, oldErr := meta.Accessor(oldObj)
-				newAccessor, newErr := meta.Accessor(newObj)
-				if oldErr == nil && newErr == nil && oldAccessor.GetResourceVersion() != "" && oldAccessor.GetResourceVersion() == newAccessor.GetResourceVersion() {
-					return
-				}
-				s.publishInformerObject(entry, clusterID, item.apiVersion, item.kind, item.namespaced, "modified", newObj)
-				state.transition("ready", "", true)
-			},
-			DeleteFunc: func(obj any) {
-				s.publishInformerObject(entry, clusterID, item.apiVersion, item.kind, item.namespaced, "deleted", deletedObject(obj))
-				state.transition("ready", "", true)
-			},
-		}); err != nil {
-			state.transition("error", redaction.Text(err.Error()), false)
-		}
-	}
+	entry := newClusterCache(bundle)
 
 	s.mu.Lock()
 	if current := s.caches[clusterID]; current != nil {
 		if current.bundle == bundle {
 			s.mu.Unlock()
-			close(entry.stopCh)
+			entry.stop()
 			return nil
 		}
-		close(current.stopCh)
+		current.stop()
 		s.closeClusterSubscriptionsLocked(clusterID)
 	}
 	s.caches[clusterID] = entry
 	delete(s.registrationErrors, clusterID)
 	s.mu.Unlock()
 
-	factory.Start(entry.stopCh)
-	for _, item := range informers {
-		go s.waitForSync(entry, item.resource, item.informer.HasSynced)
+	for _, spec := range clusterKindSpecs() {
+		spec := spec
+		go s.runKind(entry, clusterID, spec)
 	}
 	return nil
 }
@@ -272,24 +218,18 @@ func (s *Service) UnregisterCluster(clusterID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if entry, ok := s.caches[clusterID]; ok {
-		close(entry.stopCh)
+		entry.stop()
 		delete(s.caches, clusterID)
 	}
 	delete(s.registrationErrors, clusterID)
 	s.closeClusterSubscriptionsLocked(clusterID)
 }
 
-func (s *Service) waitForSync(entry *clusterCache, resource string, syncFn cache.InformerSynced) {
-	if cache.WaitForCacheSync(entry.stopCh, syncFn) {
-		entry.resources[resource].transition("ready", "", true)
-	}
-}
-
 func (s *Service) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for clusterID, entry := range s.caches {
-		close(entry.stopCh)
+		entry.stop()
 		delete(s.caches, clusterID)
 	}
 	for clusterID := range s.subscribers {
@@ -321,6 +261,10 @@ func (s *Service) Status(clusterID string) domaincluster.CacheDiagnostic {
 		}
 		return domaincluster.CacheDiagnostic{Status: "disabled", Message: "informer cache is not registered"}
 	}
+	return entry.status()
+}
+
+func (entry *clusterCache) status() domaincluster.CacheDiagnostic {
 	resources := make([]domaincluster.CacheResourceDiagnostic, 0, len(informerResources))
 	readyCount := 0
 	degraded := false
@@ -349,16 +293,15 @@ func (s *Service) recordRegistrationError(clusterID string, err error) {
 	s.registrationErrors[clusterID] = domaincluster.CacheDiagnostic{Status: "error", Message: redaction.Text(err.Error())}
 }
 
-func (s *Service) resourceReady(entry *clusterCache, resource string) bool {
+func (entry *clusterCache) resourceReady(resource string) bool {
+	if entry.stopped() {
+		return false
+	}
 	diagnostic := entry.resources[resource].diagnostic(resource)
 	return diagnostic.Ready && diagnostic.Status != "degraded" && diagnostic.Status != "error"
 }
 
 func (s *Service) Subscribe(clusterID, namespace string, kinds []string) (<-chan domainresource.ResourceStreamEvent, func(), error) {
-	if _, ok := s.entry(clusterID); !ok {
-		return nil, nil, ErrCacheNotReady
-	}
-	cacheStatus := resourceStreamCacheStatus(s.Status(clusterID))
 	filter := make(map[string]struct{}, len(kinds))
 	for _, kind := range kinds {
 		if normalized := strings.ToLower(strings.TrimSpace(kind)); normalized != "" {
@@ -366,7 +309,8 @@ func (s *Service) Subscribe(clusterID, namespace string, kinds []string) (<-chan
 		}
 	}
 	s.mu.Lock()
-	if _, ok := s.caches[clusterID]; !ok {
+	entry, ok := s.caches[clusterID]
+	if !ok || entry.stopped() {
 		s.mu.Unlock()
 		return nil, nil, ErrCacheNotReady
 	}
@@ -379,6 +323,7 @@ func (s *Service) Subscribe(clusterID, namespace string, kinds []string) (<-chan
 		s.subscribers[clusterID] = map[uint64]*resourceSubscription{}
 	}
 	s.subscribers[clusterID][subscription.id] = subscription
+	cacheStatus := entry.subscriptionCacheStatus(subscription)
 	subscription.events <- domainresource.ResourceStreamEvent{
 		Type: "status", ClusterID: clusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		Source: "informer", CacheStatus: cacheStatus, ResyncRequired: cacheStatus == "degraded",
@@ -409,6 +354,28 @@ func (s *resourceSubscription) close() {
 	s.closeOnce.Do(func() { close(s.events) })
 }
 
+func (entry *clusterCache) subscriptionCacheStatus(subscription *resourceSubscription) string {
+	status := "live"
+	matched := false
+	for _, spec := range clusterKindSpecs() {
+		if !subscription.matchesKind(spec.kind) {
+			continue
+		}
+		matched = true
+		state := entry.resources[spec.resource].diagnostic(spec.resource)
+		if state.Status == "degraded" || state.Status == "error" {
+			return "degraded"
+		}
+		if !state.Ready {
+			status = "warming"
+		}
+	}
+	if !matched {
+		return resourceStreamCacheStatus(entry.status())
+	}
+	return status
+}
+
 func resourceStreamCacheStatus(diagnostic domaincluster.CacheDiagnostic) string {
 	if diagnostic.Status == "ready" && diagnostic.Ready {
 		return "live"
@@ -424,10 +391,10 @@ func resourceStreamCacheStatus(diagnostic domaincluster.CacheDiagnostic) string 
 	return "warming"
 }
 
-func (s *Service) publishInformerObject(entry *clusterCache, clusterID, apiVersion, kind string, namespaced bool, eventType string, obj any) {
+func informerObjectEvent(clusterID, apiVersion, kind string, namespaced bool, eventType string, obj any) (domainresource.ResourceStreamEvent, bool) {
 	accessor, err := meta.Accessor(obj)
 	if err != nil {
-		return
+		return domainresource.ResourceStreamEvent{}, false
 	}
 	scopeMode := domainresource.ResourceScopeModeCluster
 	if namespaced {
@@ -437,10 +404,10 @@ func (s *Service) publishInformerObject(entry *clusterCache, clusterID, apiVersi
 		ClusterID: clusterID, APIVersion: apiVersion, Kind: kind, Name: accessor.GetName(),
 		Namespace: accessor.GetNamespace(), ScopeMode: scopeMode, UID: string(accessor.GetUID()),
 	}
-	s.publishFromEntry(entry, domainresource.ResourceStreamEvent{
+	return domainresource.ResourceStreamEvent{
 		Type: eventType, ClusterID: clusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		Source: "informer", Resource: resource, ResourceVersion: accessor.GetResourceVersion(), CacheStatus: "live",
-	})
+	}, true
 }
 
 func deletedObject(obj any) any {
@@ -466,51 +433,70 @@ func (s *Service) publishFromEntry(entry *clusterCache, event domainresource.Res
 }
 
 func (s *Service) publishLocked(event domainresource.ResourceStreamEvent) {
+	s.publishKindLocked(event, "")
+}
+
+func (s *Service) publishKindLocked(event domainresource.ResourceStreamEvent, kind string) {
 	for _, subscriber := range s.subscribers[event.ClusterID] {
-		if !subscriber.matches(event) {
-			continue
-		}
-		select {
-		case subscriber.events <- event:
-		default:
-			select {
-			case <-subscriber.events:
-			default:
-			}
-			reset := domainresource.ResourceStreamEvent{
-				Type: "reset", ClusterID: event.ClusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano),
-				Source: event.Source, CacheStatus: "degraded", Message: "resource event buffer overflow", ResyncRequired: true,
-			}
-			select {
-			case subscriber.events <- reset:
-			default:
-			}
+		if subscriber.matches(event, kind) {
+			subscriber.send(event)
 		}
 	}
 }
 
-func (s *resourceSubscription) matches(event domainresource.ResourceStreamEvent) bool {
-	if event.Resource == nil {
+func (s *resourceSubscription) send(event domainresource.ResourceStreamEvent) {
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	select {
+	case s.events <- event:
+		return
+	default:
+	}
+	// Drop pending increments before queuing the reset. Subsequent publishers
+	// must enqueue behind it, and closing is serialized by the Service lock.
+drain:
+	for {
+		select {
+		case <-s.events:
+		default:
+			break drain
+		}
+	}
+	s.events <- domainresource.ResourceStreamEvent{
+		Type: "reset", ClusterID: event.ClusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		Source: event.Source, CacheStatus: "degraded", Message: "resource event buffer overflow", ResyncRequired: true,
+	}
+}
+
+func (s *resourceSubscription) matches(event domainresource.ResourceStreamEvent, kind string) bool {
+	if event.Resource != nil {
+		if s.namespace != "" && event.Resource.Namespace != "" && event.Resource.Namespace != s.namespace {
+			return false
+		}
+		kind = event.Resource.Kind
+	}
+	return s.matchesKind(kind)
+}
+
+func (s *resourceSubscription) matchesKind(kind string) bool {
+	if kind == "" || len(s.kinds) == 0 {
 		return true
 	}
-	if s.namespace != "" && event.Resource.Namespace != "" && event.Resource.Namespace != s.namespace {
-		return false
-	}
-	if len(s.kinds) == 0 {
-		return true
-	}
-	_, ok := s.kinds[strings.ToLower(event.Resource.Kind)]
+	_, ok := s.kinds[strings.ToLower(kind)]
 	return ok
 }
 
-// List methods return shallow value snapshots of client-go's immutable cache
-// objects. Consumers must map them to response models without mutating nested fields.
+// ListNamespaces returns shallow snapshots for read-only mapping.
 func (s *Service) ListNamespaces(clusterID string) ([]corev1.Namespace, error) {
 	entry, ok := s.entry(clusterID)
-	if !ok || !s.resourceReady(entry, resourceNamespaces) {
+	if !ok {
 		return nil, ErrCacheNotReady
 	}
-	items, err := entry.namespaceLister.List(labels.Everything())
+	lister, ready := kindLister(entry, resourceNamespaces, func() corelisters.NamespaceLister { return entry.namespaceLister })
+	if !ready {
+		return nil, ErrCacheNotReady
+	}
+	items, err := lister.List(labels.Everything())
 	if err != nil {
 		return nil, fmt.Errorf("list namespaces from cache: %w", err)
 	}
@@ -523,47 +509,31 @@ func (s *Service) ListNamespaces(clusterID string) ([]corev1.Namespace, error) {
 
 func (s *Service) ListNodes(clusterID string) ([]corev1.Node, error) {
 	entry, ok := s.entry(clusterID)
-	if !ok || !s.resourceReady(entry, resourceNodes) {
+	if !ok {
 		return nil, ErrCacheNotReady
 	}
-	items, err := entry.nodeLister.List(labels.Everything())
+	lister, ready := kindLister(entry, resourceNodes, func() corelisters.NodeLister { return entry.nodeLister })
+	if !ready {
+		return nil, ErrCacheNotReady
+	}
+	items, err := lister.List(labels.Everything())
 	if err != nil {
 		return nil, fmt.Errorf("list nodes from cache: %w", err)
 	}
 	out := make([]corev1.Node, 0, len(items))
 	for _, item := range items {
-		out = append(out, *item)
-	}
-	return out, nil
-}
-
-func (s *Service) ListPods(clusterID, namespace string) ([]corev1.Pod, error) {
-	entry, ok := s.entry(clusterID)
-	if !ok || !s.resourceReady(entry, resourcePods) {
-		return nil, ErrCacheNotReady
-	}
-	var (
-		items []*corev1.Pod
-		err   error
-	)
-	if namespace == "" {
-		items, err = entry.podLister.List(labels.Everything())
-	} else {
-		items, err = entry.podLister.Pods(namespace).List(labels.Everything())
-	}
-	if err != nil {
-		return nil, fmt.Errorf("list pods from cache: %w", err)
-	}
-	out := make([]corev1.Pod, 0, len(items))
-	for _, item := range items {
-		out = append(out, *item)
+		out = append(out, *item.DeepCopy())
 	}
 	return out, nil
 }
 
 func (s *Service) ListServices(clusterID, namespace string) ([]corev1.Service, error) {
 	entry, ok := s.entry(clusterID)
-	if !ok || !s.resourceReady(entry, resourceServices) {
+	if !ok {
+		return nil, ErrCacheNotReady
+	}
+	lister, ready := kindLister(entry, resourceServices, func() corelisters.ServiceLister { return entry.serviceLister })
+	if !ready {
 		return nil, ErrCacheNotReady
 	}
 	var (
@@ -571,9 +541,9 @@ func (s *Service) ListServices(clusterID, namespace string) ([]corev1.Service, e
 		err   error
 	)
 	if namespace == "" {
-		items, err = entry.serviceLister.List(labels.Everything())
+		items, err = lister.List(labels.Everything())
 	} else {
-		items, err = entry.serviceLister.Services(namespace).List(labels.Everything())
+		items, err = lister.Services(namespace).List(labels.Everything())
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list services from cache: %w", err)
@@ -587,7 +557,11 @@ func (s *Service) ListServices(clusterID, namespace string) ([]corev1.Service, e
 
 func (s *Service) ListDeployments(clusterID, namespace string) ([]appsv1.Deployment, error) {
 	entry, ok := s.entry(clusterID)
-	if !ok || !s.resourceReady(entry, resourceDeployments) {
+	if !ok {
+		return nil, ErrCacheNotReady
+	}
+	lister, ready := kindLister(entry, resourceDeployments, func() appslisters.DeploymentLister { return entry.deployLister })
+	if !ready {
 		return nil, ErrCacheNotReady
 	}
 	var (
@@ -595,9 +569,9 @@ func (s *Service) ListDeployments(clusterID, namespace string) ([]appsv1.Deploym
 		err   error
 	)
 	if namespace == "" {
-		items, err = entry.deployLister.List(labels.Everything())
+		items, err = lister.List(labels.Everything())
 	} else {
-		items, err = entry.deployLister.Deployments(namespace).List(labels.Everything())
+		items, err = lister.Deployments(namespace).List(labels.Everything())
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list deployments from cache: %w", err)
@@ -611,7 +585,11 @@ func (s *Service) ListDeployments(clusterID, namespace string) ([]appsv1.Deploym
 
 func (s *Service) ListStatefulSets(clusterID, namespace string) ([]appsv1.StatefulSet, error) {
 	entry, ok := s.entry(clusterID)
-	if !ok || !s.resourceReady(entry, resourceStatefulSets) {
+	if !ok {
+		return nil, ErrCacheNotReady
+	}
+	lister, ready := kindLister(entry, resourceStatefulSets, func() appslisters.StatefulSetLister { return entry.statefulSetLister })
+	if !ready {
 		return nil, ErrCacheNotReady
 	}
 	var (
@@ -619,9 +597,9 @@ func (s *Service) ListStatefulSets(clusterID, namespace string) ([]appsv1.Statef
 		err   error
 	)
 	if namespace == "" {
-		items, err = entry.statefulSetLister.List(labels.Everything())
+		items, err = lister.List(labels.Everything())
 	} else {
-		items, err = entry.statefulSetLister.StatefulSets(namespace).List(labels.Everything())
+		items, err = lister.StatefulSets(namespace).List(labels.Everything())
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list statefulsets from cache: %w", err)
@@ -635,7 +613,11 @@ func (s *Service) ListStatefulSets(clusterID, namespace string) ([]appsv1.Statef
 
 func (s *Service) ListIngresses(clusterID, namespace string) ([]networkingv1.Ingress, error) {
 	entry, ok := s.entry(clusterID)
-	if !ok || !s.resourceReady(entry, resourceIngresses) {
+	if !ok {
+		return nil, ErrCacheNotReady
+	}
+	lister, ready := kindLister(entry, resourceIngresses, func() networkinglisters.IngressLister { return entry.ingressLister })
+	if !ready {
 		return nil, ErrCacheNotReady
 	}
 	var (
@@ -643,9 +625,9 @@ func (s *Service) ListIngresses(clusterID, namespace string) ([]networkingv1.Ing
 		err   error
 	)
 	if namespace == "" {
-		items, err = entry.ingressLister.List(labels.Everything())
+		items, err = lister.List(labels.Everything())
 	} else {
-		items, err = entry.ingressLister.Ingresses(namespace).List(labels.Everything())
+		items, err = lister.Ingresses(namespace).List(labels.Everything())
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list ingresses from cache: %w", err)
@@ -659,7 +641,11 @@ func (s *Service) ListIngresses(clusterID, namespace string) ([]networkingv1.Ing
 
 func (s *Service) ListEvents(clusterID, namespace string) ([]corev1.Event, error) {
 	entry, ok := s.entry(clusterID)
-	if !ok || !s.resourceReady(entry, resourceEvents) {
+	if !ok {
+		return nil, ErrCacheNotReady
+	}
+	lister, ready := kindLister(entry, resourceEvents, func() corelisters.EventLister { return entry.eventLister })
+	if !ready {
 		return nil, ErrCacheNotReady
 	}
 	var (
@@ -667,9 +653,9 @@ func (s *Service) ListEvents(clusterID, namespace string) ([]corev1.Event, error
 		err   error
 	)
 	if namespace == "" {
-		items, err = entry.eventLister.List(labels.Everything())
+		items, err = lister.List(labels.Everything())
 	} else {
-		items, err = entry.eventLister.Events(namespace).List(labels.Everything())
+		items, err = lister.Events(namespace).List(labels.Everything())
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list events from cache: %w", err)
@@ -698,10 +684,16 @@ func (s *Service) entry(clusterID string) (*clusterCache, bool) {
 	}
 	s.mu.Lock()
 	if s.caches[clusterID] == entry {
-		close(entry.stopCh)
+		entry.stop()
 		delete(s.caches, clusterID)
 		s.closeClusterSubscriptionsLocked(clusterID)
 	}
 	s.mu.Unlock()
 	return nil, false
+}
+
+func kindLister[T any](entry *clusterCache, resource string, lister func() T) (T, bool) {
+	entry.mu.RLock()
+	defer entry.mu.RUnlock()
+	return lister(), entry.resourceReady(resource)
 }

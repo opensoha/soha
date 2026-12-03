@@ -28,7 +28,10 @@ type nodeAggregate struct {
 }
 
 func buildNodeViews(nodes []corev1.Node, pods []corev1.Pod) []domainresource.NodeView {
-	aggregates := buildNodeAggregates(pods, false)
+	return buildNodeViewsFromAggregates(nodes, buildNodeAggregates(pods, false))
+}
+
+func buildNodeViewsFromAggregates(nodes []corev1.Node, aggregates map[string]nodeAggregate) []domainresource.NodeView {
 	items := make([]domainresource.NodeView, 0, len(nodes))
 	for _, node := range nodes {
 		items = append(items, domainresource.NodeView{

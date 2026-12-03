@@ -25,10 +25,15 @@ func (c *Clusters) Metadata(clusterID string) (domaincluster.Summary, error) {
 
 type Cache struct {
 	*informerinfra.Service
+	liveReads bool
 }
 
-func NewCache(cache *informerinfra.Service) *Cache {
-	return &Cache{Service: cache}
+func NewCache(cache *informerinfra.Service, liveReads bool) *Cache {
+	return &Cache{Service: cache, liveReads: liveReads}
+}
+
+func (d *Direct) readCacheEnabled() bool {
+	return d.cache != nil && d.cache.Service != nil && !d.cache.liveReads
 }
 
 func (*Cache) CacheUnavailable(err error) bool {

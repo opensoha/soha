@@ -3,6 +3,7 @@ package kubernetes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -25,15 +26,19 @@ const (
 )
 
 func (c *Client) listConfigMapSummaries(ctx context.Context, namespace string) ([]domainresource.ConfigMapView, error) {
-	if items, cached := cachedResourceItems[corev1.ConfigMap](ctx, c, "ConfigMap", namespace); cached {
+	if items, err := cachedResourceItems[corev1.ConfigMap](ctx, c, "ConfigMap", namespace); err == nil {
 		views := make([]domainresource.ConfigMapView, 0, len(items))
 		for _, item := range items {
 			entries, _ := strconv.Atoi(item.Annotations[cacheEntryCountAnnotation])
 			views = append(views, domainresource.ConfigMapView{Name: item.Name, Namespace: item.Namespace, DataEntries: entries, AgeSeconds: secondsSince(item.CreationTimestamp.Time)})
 		}
 		return views, nil
+	} else if !errors.Is(err, errAgentCacheUnavailable) {
+		return nil, err
 	}
-	table, err := c.listCoreTable(ctx, namespace, "configmaps", "")
+	table, err := c.liveAgentTable(ctx, "configmaps", namespace, "", func(ctx context.Context) (metav1.Table, error) {
+		return c.listCoreTable(ctx, namespace, "configmaps", "")
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -64,15 +69,19 @@ func (c *Client) listConfigMapSummaries(ctx context.Context, namespace string) (
 }
 
 func (c *Client) listSecretSummaries(ctx context.Context, namespace string) ([]domainresource.SecretView, error) {
-	if items, cached := cachedResourceItems[corev1.Secret](ctx, c, "Secret", namespace); cached {
+	if items, err := cachedResourceItems[corev1.Secret](ctx, c, "Secret", namespace); err == nil {
 		views := make([]domainresource.SecretView, 0, len(items))
 		for _, item := range items {
 			entries, _ := strconv.Atoi(item.Annotations[cacheEntryCountAnnotation])
 			views = append(views, domainresource.SecretView{Name: item.Name, Namespace: item.Namespace, Type: string(item.Type), DataEntries: entries, AgeSeconds: secondsSince(item.CreationTimestamp.Time)})
 		}
 		return views, nil
+	} else if !errors.Is(err, errAgentCacheUnavailable) {
+		return nil, err
 	}
-	table, err := c.listCoreTable(ctx, namespace, "secrets", "")
+	table, err := c.liveAgentTable(ctx, "secrets", namespace, "", func(ctx context.Context) (metav1.Table, error) {
+		return c.listCoreTable(ctx, namespace, "secrets", "")
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -141,6 +150,9 @@ func (c *Client) listCoreTable(ctx context.Context, namespace, resource, selecto
 }
 
 func listTable(ctx context.Context, client rest.Interface, namespace, resource, selector string) (metav1.Table, error) {
+	if client == nil || client == (*rest.RESTClient)(nil) {
+		return metav1.Table{}, fmt.Errorf("Kubernetes table client unavailable")
+	}
 	queryCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	result := metav1.Table{Rows: []metav1.TableRow{}}
@@ -180,7 +192,7 @@ func listTable(ctx context.Context, client rest.Interface, namespace, resource, 
 }
 
 func (c *Client) listDeploymentSummaries(ctx context.Context, namespace string) ([]domainresource.DeploymentView, error) {
-	if items, cached := cachedResourceItems[appsv1.Deployment](ctx, c, "Deployment", namespace); cached {
+	if items, err := cachedResourceItems[appsv1.Deployment](ctx, c, "Deployment", namespace); err == nil {
 		views := make([]domainresource.DeploymentView, 0, len(items))
 		for _, item := range items {
 			desired := int32(1)
@@ -192,8 +204,12 @@ func (c *Client) listDeploymentSummaries(ctx context.Context, namespace string) 
 				Available: item.Status.AvailableReplicas, AgeSeconds: secondsSince(item.CreationTimestamp.Time)})
 		}
 		return views, nil
+	} else if !errors.Is(err, errAgentCacheUnavailable) {
+		return nil, err
 	}
-	table, err := listTable(ctx, c.typed.AppsV1().RESTClient(), namespace, "deployments", "")
+	table, err := c.liveAgentTable(ctx, "deployments", namespace, "", func(ctx context.Context) (metav1.Table, error) {
+		return listTable(ctx, c.typed.AppsV1().RESTClient(), namespace, "deployments", "")
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +247,7 @@ func (c *Client) listDeploymentSummaries(ctx context.Context, namespace string) 
 }
 
 func (c *Client) listDaemonSetSummaries(ctx context.Context, namespace string) ([]domainresource.DaemonSetView, error) {
-	if items, cached := cachedResourceItems[appsv1.DaemonSet](ctx, c, "DaemonSet", namespace); cached {
+	if items, err := cachedResourceItems[appsv1.DaemonSet](ctx, c, "DaemonSet", namespace); err == nil {
 		views := make([]domainresource.DaemonSetView, 0, len(items))
 		for _, item := range items {
 			views = append(views, domainresource.DaemonSetView{Name: item.Name, Namespace: item.Namespace,
@@ -240,8 +256,12 @@ func (c *Client) listDaemonSetSummaries(ctx context.Context, namespace string) (
 				AvailableNumber: item.Status.NumberAvailable, AgeSeconds: secondsSince(item.CreationTimestamp.Time)})
 		}
 		return views, nil
+	} else if !errors.Is(err, errAgentCacheUnavailable) {
+		return nil, err
 	}
-	table, err := listTable(ctx, c.typed.AppsV1().RESTClient(), namespace, "daemonsets", "")
+	table, err := c.liveAgentTable(ctx, "daemonsets", namespace, "", func(ctx context.Context) (metav1.Table, error) {
+		return listTable(ctx, c.typed.AppsV1().RESTClient(), namespace, "daemonsets", "")
+	})
 	if err != nil {
 		return nil, err
 	}

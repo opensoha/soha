@@ -865,7 +865,8 @@ func newPlatformCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infr
 	clusterService.Start(infra.lifecycleCtx)
 
 	resourceClusters := resourcebackendinfra.NewClusters(infra.clusterManager)
-	resourceDirect := resourcebackendinfra.NewDirect(resourceClusters, resourcebackendinfra.NewCache(infra.informers))
+	resourceCache := resourcebackendinfra.NewCache(infra.informers, cfg.Kubernetes.ReadCacheMode == cfgpkg.KubernetesReadCacheLive)
+	resourceDirect := resourcebackendinfra.NewDirect(resourceClusters, resourceCache)
 	observabilityService, err := appobservability.New(appobservability.Dependencies{
 		DataSources:  repos.copilotRepository,
 		Permissions:  permissions,

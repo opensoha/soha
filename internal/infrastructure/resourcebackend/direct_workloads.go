@@ -23,7 +23,7 @@ import (
 )
 
 func (d *Direct) ListDeployments(ctx context.Context, clusterID, namespace string) ([]domainresource.DeploymentView, string, error) {
-	items, source, err := listCachedResources(ctx, clusterID, namespace, d.cache != nil, d.listCachedDeployments, d.cacheUnavailable, d.listDeploymentsDirect)
+	items, source, err := listCachedResources(ctx, clusterID, namespace, d.readCacheEnabled(), d.listCachedDeployments, d.cacheUnavailable, d.listDeploymentsDirect)
 	if err != nil {
 		if apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err) {
 			err = fmt.Errorf("%w: %w", apperrors.ErrAccessDenied, err)
@@ -138,7 +138,7 @@ func (d *Direct) RollbackDeployment(ctx context.Context, clusterID, namespace, n
 }
 
 func (d *Direct) ListStatefulSets(ctx context.Context, clusterID, namespace string) ([]domainresource.StatefulSetView, string, error) {
-	items, source, err := listCachedResources(ctx, clusterID, namespace, d.cache != nil, d.listCachedStatefulSets, d.cacheUnavailable, d.listStatefulSetsDirect)
+	items, source, err := listCachedResources(ctx, clusterID, namespace, d.readCacheEnabled(), d.listCachedStatefulSets, d.cacheUnavailable, d.listStatefulSetsDirect)
 	if err != nil {
 		return nil, source, err
 	}
@@ -151,7 +151,17 @@ func (d *Direct) listDeploymentsDirect(ctx context.Context, clusterID, namespace
 		if err != nil {
 			return nil, err
 		}
-		return listDeploymentsLive(queryCtx, bundle, namespace)
+		return d.listDeploymentsWithBundle(queryCtx, clusterID, bundle, namespace)
+	})
+}
+
+func (d *Direct) listDeploymentsWithBundle(ctx context.Context, clusterID string, bundle *k8sinfra.Bundle, namespace string) ([]appsv1.Deployment, error) {
+	return shareLiveList(ctx, d, clusterID, bundle, liveListKey{resource: "deployments", namespace: namespace}, func(ctx context.Context) ([]appsv1.Deployment, error) {
+		result, err := bundle.Typed.AppsV1().Deployments(namespace).List(ctx, metav1.ListOptions{})
+		if err != nil {
+			return nil, err
+		}
+		return result.Items, nil
 	})
 }
 
@@ -165,7 +175,17 @@ func (d *Direct) listStatefulSetsDirect(ctx context.Context, clusterID, namespac
 		if err != nil {
 			return nil, err
 		}
-		return listStatefulSetsLive(queryCtx, bundle, namespace)
+		return d.listStatefulSetsWithBundle(queryCtx, clusterID, bundle, namespace)
+	})
+}
+
+func (d *Direct) listStatefulSetsWithBundle(ctx context.Context, clusterID string, bundle *k8sinfra.Bundle, namespace string) ([]appsv1.StatefulSet, error) {
+	return shareLiveList(ctx, d, clusterID, bundle, liveListKey{resource: "statefulsets", namespace: namespace}, func(ctx context.Context) ([]appsv1.StatefulSet, error) {
+		result, err := bundle.Typed.AppsV1().StatefulSets(namespace).List(ctx, metav1.ListOptions{})
+		if err != nil {
+			return nil, err
+		}
+		return result.Items, nil
 	})
 }
 

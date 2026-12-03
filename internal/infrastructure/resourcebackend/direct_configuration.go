@@ -240,39 +240,36 @@ func collectConfigReferenceTasks(tasks []func() ([]domainresource.ConfigReferenc
 }
 
 func (d *Direct) listReferencePods(ctx context.Context, bundle *k8sinfra.Bundle, clusterID, namespace string) ([]corev1.Pod, error) {
-	if d.cache != nil {
+	if d.readCacheEnabled() {
 		if items, err := d.cache.ListPods(clusterID, namespace); err == nil {
 			return items, nil
 		} else if !d.cache.CacheUnavailable(err) {
 			return nil, err
 		}
 	}
-	items, err := bundle.Typed.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{})
-	return items.Items, err
+	return d.listPodsLive(ctx, clusterID, bundle, namespace, "")
 }
 
 func (d *Direct) listReferenceDeployments(ctx context.Context, bundle *k8sinfra.Bundle, clusterID, namespace string) ([]appsv1.Deployment, error) {
-	if d.cache != nil {
+	if d.readCacheEnabled() {
 		if items, err := d.cache.ListDeployments(clusterID, namespace); err == nil {
 			return items, nil
 		} else if !d.cache.CacheUnavailable(err) {
 			return nil, err
 		}
 	}
-	items, err := bundle.Typed.AppsV1().Deployments(namespace).List(ctx, metav1.ListOptions{})
-	return items.Items, err
+	return d.listDeploymentsWithBundle(ctx, clusterID, bundle, namespace)
 }
 
 func (d *Direct) listReferenceStatefulSets(ctx context.Context, bundle *k8sinfra.Bundle, clusterID, namespace string) ([]appsv1.StatefulSet, error) {
-	if d.cache != nil {
+	if d.readCacheEnabled() {
 		if items, err := d.cache.ListStatefulSets(clusterID, namespace); err == nil {
 			return items, nil
 		} else if !d.cache.CacheUnavailable(err) {
 			return nil, err
 		}
 	}
-	items, err := bundle.Typed.AppsV1().StatefulSets(namespace).List(ctx, metav1.ListOptions{})
-	return items.Items, err
+	return d.listStatefulSetsWithBundle(ctx, clusterID, bundle, namespace)
 }
 
 func (d *Direct) configurationQuery(ctx context.Context, clusterID string) (*k8sinfra.Bundle, context.Context, context.CancelFunc, error) {

@@ -12,6 +12,7 @@ import (
 	"github.com/opensoha/soha/contracts/streamlimit"
 	appresource "github.com/opensoha/soha/internal/application/resource"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
+	k8sinfra "github.com/opensoha/soha/internal/infrastructure/kubernetes"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -24,54 +25,45 @@ import (
 )
 
 func (d *Direct) ListPods(ctx context.Context, clusterID, namespace string) ([]domainresource.PodView, string, error) {
-	var (
-		pods   []corev1.Pod
-		source string
-	)
-	if d.cache != nil {
-		if items, err := d.cache.ListPods(clusterID, namespace); err == nil {
-			pods = items
-			source = "cache"
-		} else if !d.cache.CacheUnavailable(err) {
-			return nil, "cache", err
-		}
-	}
-	if source == "" {
-		bundle, err := d.directClients(ctx, clusterID)
-		if err != nil {
-			return nil, "live", err
-		}
-		queryCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-		defer cancel()
-		items, err := bundle.Typed.CoreV1().Pods(namespace).List(queryCtx, metav1.ListOptions{})
-		if err != nil {
-			return nil, "live", err
-		}
-		pods = items.Items
-		source = "live"
-	}
-	views := make([]domainresource.PodView, 0, len(pods))
-	for _, pod := range pods {
-		views = append(views, mapPodView(pod))
-	}
-	return views, source, nil
+	return d.listPodViews(ctx, clusterID, namespace, nil)
 }
 
 func (d *Direct) ListPodsBySelector(ctx context.Context, clusterID, namespace string, selector map[string]string) ([]domainresource.PodView, error) {
 	if len(selector) == 0 {
 		return nil, nil
 	}
+	items, _, err := d.listPodViews(ctx, clusterID, namespace, selector)
+	return items, err
+}
+
+func (d *Direct) listPodViews(ctx context.Context, clusterID, namespace string, selector map[string]string) ([]domainresource.PodView, string, error) {
+	if d.readCacheEnabled() {
+		views, err := d.cache.MapPods(clusterID, namespace, selector, func(pod *corev1.Pod) domainresource.PodView {
+			return mapPodView(*pod)
+		})
+		if err == nil || !d.cache.CacheUnavailable(err) {
+			return views, "cache", err
+		}
+	}
 	bundle, err := d.directClients(ctx, clusterID)
 	if err != nil {
-		return nil, err
+		return nil, "live", err
 	}
-	queryCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	items, err := bundle.Typed.CoreV1().Pods(namespace).List(queryCtx, metav1.ListOptions{LabelSelector: labels.Set(selector).AsSelector().String()})
+	items, err := d.listPodsLive(ctx, clusterID, bundle, namespace, labels.Set(selector).AsSelector().String())
 	if err != nil {
-		return nil, err
+		return nil, "live", err
 	}
-	return mapResourceItems(items.Items, mapPodView), nil
+	return mapResourceItems(items, mapPodView), "live", nil
+}
+
+func (d *Direct) listPodsLive(ctx context.Context, clusterID string, bundle *k8sinfra.Bundle, namespace, selector string) ([]corev1.Pod, error) {
+	return shareLiveList(ctx, d, clusterID, bundle, liveListKey{resource: "pods", namespace: namespace, selector: selector}, func(ctx context.Context) ([]corev1.Pod, error) {
+		items, err := bundle.Typed.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{LabelSelector: selector})
+		if err != nil {
+			return nil, err
+		}
+		return items.Items, nil
+	})
 }
 
 func (d *Direct) GetPodDetail(ctx context.Context, clusterID, namespace, name string) (domainresource.PodDetailView, error) {

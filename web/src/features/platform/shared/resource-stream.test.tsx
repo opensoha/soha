@@ -114,6 +114,22 @@ describe('Kubernetes resource stream', () => {
     expect(container.textContent).toBe('live')
   })
 
+  it.each([
+    ['warming', 'connecting'],
+    ['degraded', 'degraded'],
+    ['live', 'live'],
+  ])('honors a reset cache status of %s after refetch', async (cacheStatus, expectedStatus) => {
+    const resync = vi.fn()
+    await act(async () => root.render(<Probe onEvent={vi.fn()} onResyncRequired={resync} />))
+    await act(async () =>
+      WebSocketMock.instances[0].onmessage?.({
+        data: JSON.stringify({ type: 'reset', cacheStatus, resyncRequired: true }),
+      } as MessageEvent<string>),
+    )
+    expect(resync).toHaveBeenCalledOnce()
+    expect(container.textContent).toBe(expectedStatus)
+  })
+
   it('coalesces collection refresh bursts into a bounded window and retains the latest event', async () => {
     vi.useFakeTimers()
     const onEvent = vi.fn()

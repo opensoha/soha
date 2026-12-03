@@ -16,8 +16,9 @@ import (
 )
 
 type Direct struct {
-	clusters *Clusters
-	cache    *Cache
+	clusters  *Clusters
+	cache     *Cache
+	liveLists liveLists
 }
 
 func NewDirect(clusters *Clusters, cache *Cache) *Direct {
@@ -29,7 +30,7 @@ func (d *Direct) ListClusterEvents(ctx context.Context, clusterID, namespace str
 		rawItems []corev1.Event
 		source   string
 	)
-	if d.cache != nil {
+	if d.readCacheEnabled() {
 		if items, err := d.cache.ListEvents(clusterID, namespace); err == nil {
 			rawItems = items
 			source = "cache"
@@ -42,13 +43,17 @@ func (d *Direct) ListClusterEvents(ctx context.Context, clusterID, namespace str
 		if err != nil {
 			return nil, "live", err
 		}
-		queryCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-		defer cancel()
-		items, err := bundle.Typed.CoreV1().Events(namespace).List(queryCtx, metav1.ListOptions{})
+		items, err := shareLiveList(ctx, d, clusterID, bundle, liveListKey{resource: "events", namespace: namespace}, func(ctx context.Context) ([]corev1.Event, error) {
+			result, err := bundle.Typed.CoreV1().Events(namespace).List(ctx, metav1.ListOptions{})
+			if err != nil {
+				return nil, err
+			}
+			return result.Items, nil
+		})
 		if err != nil {
 			return nil, "live", err
 		}
-		rawItems = items.Items
+		rawItems = items
 		source = "live"
 	}
 	views := make([]domainresource.ClusterEventView, 0, len(rawItems))

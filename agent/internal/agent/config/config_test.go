@@ -449,3 +449,15 @@ func TestLoadUsesLoopbackDefaultAddress(t *testing.T) {
 		t.Fatalf("HTTP.Addr = %q, want loopback default", cfg.HTTP.Addr)
 	}
 }
+
+func TestLoadKubernetesReadCacheMode(t *testing.T) {
+	t.Setenv("SOHA_AGENT_K8S_READ_CACHE_MODE", " live ")
+	cfg, err := Load()
+	if err != nil || cfg.Kubernetes.ReadCacheMode != KubernetesReadCacheLive {
+		t.Fatalf("ReadCacheMode = %q, error = %v", cfg.Kubernetes.ReadCacheMode, err)
+	}
+	t.Setenv("SOHA_AGENT_K8S_READ_CACHE_MODE", "invalid")
+	if _, err := Load(); err == nil {
+		t.Fatal("invalid Kubernetes cache mode accepted")
+	}
+}
