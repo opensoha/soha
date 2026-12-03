@@ -45138,6 +45138,10 @@
       "KubernetesSecretCertificate": {
         "additionalProperties": false,
         "properties": {
+          "fingerprint": {
+            "description": "SHA-256 of the first public X.509 certificate in DER form.",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -45150,6 +45154,9 @@
           },
           "notBefore": {
             "format": "date-time",
+            "type": "string"
+          },
+          "secretType": {
             "type": "string"
           },
           "selfSigned": {
@@ -46281,6 +46288,300 @@
         },
         "required": [
           "data"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateItem": {
+        "additionalProperties": false,
+        "properties": {
+          "canRetry": {
+            "type": "boolean"
+          },
+          "certificate": {
+            "$ref": "#/components/schemas/KubernetesSecretCertificate"
+          },
+          "manager": {
+            "$ref": "#/components/schemas/KubernetesTLSCertificateManager"
+          },
+          "managerStatus": {
+            "enum": [
+              "managed",
+              "unmanaged",
+              "ambiguous",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "namespace": {
+            "description": "Target Secret namespace declared by the source.",
+            "type": "string"
+          },
+          "secretName": {
+            "type": "string"
+          },
+          "secretReadable": {
+            "type": "boolean"
+          },
+          "secretType": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/KubernetesTLSCertificateSource"
+            },
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "failed",
+              "unknown",
+              "healthy",
+              "issuing",
+              "issued"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace",
+          "secretName",
+          "sources",
+          "secretReadable",
+          "state",
+          "canRetry"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateManager": {
+        "additionalProperties": false,
+        "properties": {
+          "issuing": {
+            "enum": [
+              "True",
+              "False",
+              "Unknown"
+            ],
+            "type": "string"
+          },
+          "lastFailureTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastIssuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "ready": {
+            "enum": [
+              "True",
+              "False",
+              "Unknown"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "A bounded condition reason. Raw controller messages can contain provider details and are omitted.",
+            "type": "string"
+          },
+          "renewalTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resourceVersion": {
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "uid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace",
+          "name",
+          "uid",
+          "resourceVersion"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificatePage": {
+        "additionalProperties": false,
+        "properties": {
+          "certificateLifecycle": {
+            "type": "boolean"
+          },
+          "degradedReason": {
+            "enum": [
+              "agent_unsupported",
+              "cert_manager_unavailable"
+            ],
+            "type": "string"
+          },
+          "expiring30": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expiring7": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KubernetesTLSCertificateItem"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "partial": {
+            "description": "One or more source collections or observations were incomplete.",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "Filtered unique declared Secret targets.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "totalReferences": {
+            "description": "Visible source declarations for the filtered items.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "totalReferences",
+          "failed",
+          "expiring30",
+          "expiring7",
+          "certificateLifecycle",
+          "observedAt",
+          "partial"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateRetryEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acceptedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "certificate": {
+                "$ref": "#/components/schemas/KubernetesTLSCertificateManager"
+              },
+              "outcome": {
+                "enum": [
+                  "accepted",
+                  "already_issuing",
+                  "unknown"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "certificate",
+              "acceptedAt"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateRetryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "resourceVersion": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secretName": {
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "uid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "resourceVersion",
+          "secretName"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateSource": {
+        "additionalProperties": false,
+        "properties": {
+          "hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "Ingress",
+              "Gateway"
+            ],
+            "type": "string"
+          },
+          "listener": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "referenceGrant": {
+            "enum": [
+              "same_namespace",
+              "allowed",
+              "denied",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "referenceGrantName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "namespace",
+          "name",
+          "referenceGrant"
         ],
         "type": "object"
       },
@@ -112344,6 +112645,197 @@
         "x-soha-permissions": {
           "keys": [
             "platform.network.services.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/network/tls-certificates": {
+      "get": {
+        "description": "Lists TLS Secrets declared by visible Ingresses and Gateway listeners, deduplicated within the selected source scope. Each item carries its visible sources. Counts and cursors cover the selected filters. A declaration does not establish target existence or access.",
+        "operationId": "listKubernetesTLSCertificates",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          },
+          {
+            "in": "query",
+            "name": "sourceKind",
+            "schema": {
+              "enum": [
+                "Ingress",
+                "Gateway"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Requires sourceKind and an explicit namespace.",
+            "in": "query",
+            "name": "sourceName",
+            "schema": {
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "enum": [
+                "failed",
+                "expiring",
+                "unknown",
+                "healthy",
+                "issuing",
+                "issued"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Expiry window for the expiring state. Includes already expired items.",
+            "in": "query",
+            "name": "windowDays",
+            "schema": {
+              "default": 30,
+              "enum": [
+                7,
+                30
+              ],
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Continuation from a page with the same source scope and filters.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "maxLength": 1024,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesTLSCertificatePage"
+                }
+              }
+            },
+            "description": "Permission-filtered TLS references and public lifecycle observations."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.network.gateways.view",
+            "platform.network.ingresses.view"
+          ],
+          "mode": "resource"
+        }
+      }
+    },
+    "/clusters/{clusterID}/network/tls-certificates/{namespace}/{name}/retry": {
+      "post": {
+        "description": "Requests a single cert-manager Certificate reissuance. Requires resource-scoped Certificate retry and Secret view in the target namespace. Changes only the Certificate status using the observed UID and resource version. An accepted request does not establish issuance or endpoint deployment.",
+        "operationId": "retryKubernetesTLSCertificate",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "in": "path",
+            "name": "namespace",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesTLSCertificateRetryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesTLSCertificateRetryEnvelope"
+                }
+              }
+            },
+            "description": "Accepted or already issuing with an observed Certificate identity."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.network.certificates.retry"
           ],
           "mode": "all"
         }

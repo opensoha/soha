@@ -69,6 +69,7 @@ export const enUS: Dictionary = {
   'resourceMonitoring.reason.query_timeout': 'Query timed out',
   'resourceMonitoring.reason.freshness_unverified': 'Source sample freshness could not be verified',
   'resourceMonitoring.reason.invalid_sample': 'Invalid samples were excluded',
+  'route.network-tls-certificates.title': 'TLS Certificates',
   'route.network-routing.title': 'Routing and gateways',
   'route.network-backends.title': 'Services and backends',
   'route.resource-monitoring.title': 'Resource monitoring',

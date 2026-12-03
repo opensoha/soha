@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:14eabc58a670d6de07f80eb2fb634568399d0ee7258f958f3b2f7a973654b17d",
+  "contentHash": "sha256:b3b30797d46d51ac01cec35e9caaed9781910f4351b98fe92665da1b131748b6",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -9192,6 +9192,22 @@
       "legacyAliases": [
         "platform.network.view"
       ]
+    },
+    {
+      "key": "platform.network.certificates.retry",
+      "domain": "platform",
+      "resource": "network.certificates",
+      "action": "retry",
+      "displayName": "重试 Kubernetes TLS 证书签发",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "cluster",
+        "namespace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
     },
     {
       "key": "platform.network.endpoint-slices.create",

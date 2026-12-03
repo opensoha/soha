@@ -973,6 +973,16 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/clusters/:clusterID/network/tls-certificates",
+      "classification": "public"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clusters/:clusterID/network/tls-certificates/:namespace/:name/retry",
+      "classification": "public"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/clusters/:clusterID/network/topology",
       "classification": "public"
     },

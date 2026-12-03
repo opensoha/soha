@@ -60,10 +60,16 @@ func upgradeKubernetesWorkbenchExtensions(ctx context.Context, db *gorm.DB) erro
 	if err := upgradeKubernetesCRUDPermissions(ctx, db); err != nil {
 		return err
 	}
+	if err := upgradeKubernetesTLSRetryPermission(ctx, db); err != nil {
+		return err
+	}
 	if err := upgradeFlatKubernetesNetworkMenus(ctx, db); err != nil {
 		return err
 	}
-	return upgradeNetworkClassMenuOrder(ctx, db)
+	if err := upgradeNetworkClassMenuOrder(ctx, db); err != nil {
+		return err
+	}
+	return upgradeKubernetesTLSMenu(ctx, db)
 }
 
 // Keep legacy rows and role bindings for old links and customized menus.
@@ -100,4 +106,29 @@ func upgradeNetworkClassMenuOrder(ctx context.Context, db *gorm.DB) error {
 		return err
 	}
 	return writeSeedVersion(ctx, db, key, "2026-11-05-task117-ingressclass-order")
+}
+
+// Seed the TLS menu on existing installations without replaying builtin menus,
+// roles, or bindings. A customized row or URL ownership is preserved.
+func upgradeKubernetesTLSMenu(ctx context.Context, db *gorm.DB) error {
+	const key = "bootstrap.kubernetes_tls_menu_version"
+	version, err := readSeedVersion(ctx, db, key)
+	if err != nil || version != "" {
+		return err
+	}
+	for _, item := range defaultMenuSeeds() {
+		if item.ID != "network-tls-certificates" {
+			continue
+		}
+		now := time.Now().UTC()
+		if err := db.WithContext(ctx).Exec(`
+			INSERT INTO menus (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at)
+			SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM menus WHERE id = ?
+			ON CONFLICT DO NOTHING
+		`, item.ID, item.ParentID, item.Path, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, item.Enabled, now, now, item.ParentID).Error; err != nil {
+			return err
+		}
+		return writeSeedVersion(ctx, db, key, "2026-12-02-task144-tls")
+	}
+	return nil
 }

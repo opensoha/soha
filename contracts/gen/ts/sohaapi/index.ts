@@ -7508,6 +7508,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clusters/{clusterID}/network/tls-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists TLS Secrets declared by visible Ingresses and Gateway listeners, deduplicated within the selected source scope. Each item carries its visible sources. Counts and cursors cover the selected filters. A declaration does not establish target existence or access. */
+        get: operations["listKubernetesTLSCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/network/tls-certificates/{namespace}/{name}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requests a single cert-manager Certificate reissuance. Requires resource-scoped Certificate retry and Secret view in the target namespace. Changes only the Certificate status using the observed UID and resource version. An accepted request does not establish issuance or endpoint deployment. */
+        post: operations["retryKubernetesTLSCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clusters/{clusterID}/network/ingresses": {
         parameters: {
             query?: never;
@@ -38501,7 +38535,87 @@ export interface components {
             /** @description Require the YAML to include the UID and resource version of the object read before editing. A changed or replaced object returns conflict. */
             requireObservedIdentity?: boolean;
         };
+        KubernetesTLSCertificateSource: {
+            /** @enum {string} */
+            kind: "Ingress" | "Gateway";
+            namespace: string;
+            name: string;
+            listener?: string;
+            hosts?: string[];
+            /** @enum {string} */
+            referenceGrant: "same_namespace" | "allowed" | "denied" | "unknown";
+            referenceGrantName?: string;
+        };
+        KubernetesTLSCertificateManager: {
+            namespace: string;
+            name: string;
+            uid: string;
+            resourceVersion: string;
+            /** @enum {string} */
+            ready?: "True" | "False" | "Unknown";
+            /** @enum {string} */
+            issuing?: "True" | "False" | "Unknown";
+            /** @description A bounded condition reason. Raw controller messages can contain provider details and are omitted. */
+            reason?: string;
+            /** Format: date-time */
+            renewalTime?: string;
+            /** Format: date-time */
+            lastIssuedAt?: string;
+            /** Format: date-time */
+            lastFailureTime?: string;
+            revision?: number;
+        };
+        KubernetesTLSCertificateItem: {
+            /** @description Target Secret namespace declared by the source. */
+            namespace: string;
+            secretName: string;
+            sources: components["schemas"]["KubernetesTLSCertificateSource"][];
+            secretReadable: boolean;
+            secretType?: string;
+            certificate?: components["schemas"]["KubernetesSecretCertificate"];
+            manager?: components["schemas"]["KubernetesTLSCertificateManager"];
+            /** @enum {string} */
+            managerStatus?: "managed" | "unmanaged" | "ambiguous" | "unavailable";
+            /** @enum {string} */
+            state: "failed" | "unknown" | "healthy" | "issuing" | "issued";
+            canRetry: boolean;
+        };
+        KubernetesTLSCertificatePage: {
+            items: components["schemas"]["KubernetesTLSCertificateItem"][];
+            /** @description Filtered unique declared Secret targets. */
+            total: number;
+            /** @description Visible source declarations for the filtered items. */
+            totalReferences: number;
+            failed: number;
+            expiring30: number;
+            expiring7: number;
+            certificateLifecycle: boolean;
+            /** @enum {string} */
+            degradedReason?: "agent_unsupported" | "cert_manager_unavailable";
+            /** Format: date-time */
+            observedAt: string;
+            /** @description One or more source collections or observations were incomplete. */
+            partial: boolean;
+            nextCursor?: string;
+        };
+        KubernetesTLSCertificateRetryInput: {
+            uid: string;
+            resourceVersion: string;
+            secretName: string;
+        };
+        KubernetesTLSCertificateRetryEnvelope: {
+            data: {
+                /** @enum {string} */
+                outcome: "accepted" | "already_issuing" | "unknown";
+                certificate: components["schemas"]["KubernetesTLSCertificateManager"];
+                /** Format: date-time */
+                acceptedAt: string;
+            };
+        };
         KubernetesSecretCertificate: {
+            secretType?: string;
+            /** @description SHA-256 of the first public X.509 certificate in DER form. */
+            fingerprint?: string;
             name: string;
             namespace: string;
             /** @enum {string} */
@@ -42459,6 +42573,12 @@ export type ManagedContentNetworkHold = components['schemas']['ManagedContentNet
 export type ManagedContentNetworkEnvelope = components['schemas']['ManagedContentNetworkEnvelope'];
 export type KubernetesPodContainerStatus = components['schemas']['KubernetesPodContainerStatus'];
 export type KubernetesObservedResourceYamlInput = components['schemas']['KubernetesObservedResourceYamlInput'];
+export type KubernetesTLSCertificateSource = components['schemas']['KubernetesTLSCertificateSource'];
+export type KubernetesTLSCertificateManager = components['schemas']['KubernetesTLSCertificateManager'];
+export type KubernetesTLSCertificateItem = components['schemas']['KubernetesTLSCertificateItem'];
+export type KubernetesTLSCertificatePage = components['schemas']['KubernetesTLSCertificatePage'];
+export type KubernetesTLSCertificateRetryInput = components['schemas']['KubernetesTLSCertificateRetryInput'];
+export type KubernetesTLSCertificateRetryEnvelope = components['schemas']['KubernetesTLSCertificateRetryEnvelope'];
 export type KubernetesSecretCertificate = components['schemas']['KubernetesSecretCertificate'];
 export type KubernetesSecretCertificateEnvelope = components['schemas']['KubernetesSecretCertificateEnvelope'];
 export type KubernetesHelmReleaseValuesUpdateInput = components['schemas']['KubernetesHelmReleaseValuesUpdateInput'];
@@ -58087,6 +58207,78 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listKubernetesTLSCertificates: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                sourceKind?: "Ingress" | "Gateway";
+                /** @description Requires sourceKind and an explicit namespace. */
+                sourceName?: string;
+                state?: "failed" | "expiring" | "unknown" | "healthy" | "issuing" | "issued";
+                /** @description Expiry window for the expiring state. Includes already expired items. */
+                windowDays?: 7 | 30;
+                limit?: number;
+                /** @description Continuation from a page with the same source scope and filters. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permission-filtered TLS references and public lifecycle observations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesTLSCertificatePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    retryKubernetesTLSCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+                namespace: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesTLSCertificateRetryInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted or already issuing with an observed Certificate identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesTLSCertificateRetryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            501: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

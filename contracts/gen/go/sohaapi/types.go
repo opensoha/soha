@@ -2069,13 +2069,13 @@ func (e CompanionInteractionDefinitionAction) Valid() bool {
 
 // Defines values for CompanionPackLicenseRedistributionAllowed.
 const (
-	True CompanionPackLicenseRedistributionAllowed = true
+	CompanionPackLicenseRedistributionAllowedTrue CompanionPackLicenseRedistributionAllowed = true
 )
 
 // Valid indicates whether the value is a known member of the CompanionPackLicenseRedistributionAllowed enum.
 func (e CompanionPackLicenseRedistributionAllowed) Valid() bool {
 	switch e {
-	case True:
+	case CompanionPackLicenseRedistributionAllowedTrue:
 		return true
 	default:
 		return false
@@ -7905,6 +7905,180 @@ func (e KubernetesServicePortProtocol) Valid() bool {
 	}
 }
 
+// Defines values for KubernetesTLSCertificateItemManagerStatus.
+const (
+	KubernetesTLSCertificateItemManagerStatusAmbiguous   KubernetesTLSCertificateItemManagerStatus = "ambiguous"
+	KubernetesTLSCertificateItemManagerStatusManaged     KubernetesTLSCertificateItemManagerStatus = "managed"
+	KubernetesTLSCertificateItemManagerStatusUnavailable KubernetesTLSCertificateItemManagerStatus = "unavailable"
+	KubernetesTLSCertificateItemManagerStatusUnmanaged   KubernetesTLSCertificateItemManagerStatus = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateItemManagerStatus enum.
+func (e KubernetesTLSCertificateItemManagerStatus) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateItemManagerStatusAmbiguous:
+		return true
+	case KubernetesTLSCertificateItemManagerStatusManaged:
+		return true
+	case KubernetesTLSCertificateItemManagerStatusUnavailable:
+		return true
+	case KubernetesTLSCertificateItemManagerStatusUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateItemState.
+const (
+	KubernetesTLSCertificateItemStateFailed  KubernetesTLSCertificateItemState = "failed"
+	KubernetesTLSCertificateItemStateHealthy KubernetesTLSCertificateItemState = "healthy"
+	KubernetesTLSCertificateItemStateIssued  KubernetesTLSCertificateItemState = "issued"
+	KubernetesTLSCertificateItemStateIssuing KubernetesTLSCertificateItemState = "issuing"
+	KubernetesTLSCertificateItemStateUnknown KubernetesTLSCertificateItemState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateItemState enum.
+func (e KubernetesTLSCertificateItemState) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateItemStateFailed:
+		return true
+	case KubernetesTLSCertificateItemStateHealthy:
+		return true
+	case KubernetesTLSCertificateItemStateIssued:
+		return true
+	case KubernetesTLSCertificateItemStateIssuing:
+		return true
+	case KubernetesTLSCertificateItemStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateManagerIssuing.
+const (
+	KubernetesTLSCertificateManagerIssuingFalse   KubernetesTLSCertificateManagerIssuing = "False"
+	KubernetesTLSCertificateManagerIssuingTrue    KubernetesTLSCertificateManagerIssuing = "True"
+	KubernetesTLSCertificateManagerIssuingUnknown KubernetesTLSCertificateManagerIssuing = "Unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateManagerIssuing enum.
+func (e KubernetesTLSCertificateManagerIssuing) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateManagerIssuingFalse:
+		return true
+	case KubernetesTLSCertificateManagerIssuingTrue:
+		return true
+	case KubernetesTLSCertificateManagerIssuingUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateManagerReady.
+const (
+	KubernetesTLSCertificateManagerReadyFalse   KubernetesTLSCertificateManagerReady = "False"
+	KubernetesTLSCertificateManagerReadyTrue    KubernetesTLSCertificateManagerReady = "True"
+	KubernetesTLSCertificateManagerReadyUnknown KubernetesTLSCertificateManagerReady = "Unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateManagerReady enum.
+func (e KubernetesTLSCertificateManagerReady) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateManagerReadyFalse:
+		return true
+	case KubernetesTLSCertificateManagerReadyTrue:
+		return true
+	case KubernetesTLSCertificateManagerReadyUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificatePageDegradedReason.
+const (
+	AgentUnsupported       KubernetesTLSCertificatePageDegradedReason = "agent_unsupported"
+	CertManagerUnavailable KubernetesTLSCertificatePageDegradedReason = "cert_manager_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificatePageDegradedReason enum.
+func (e KubernetesTLSCertificatePageDegradedReason) Valid() bool {
+	switch e {
+	case AgentUnsupported:
+		return true
+	case CertManagerUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateRetryEnvelopeDataOutcome.
+const (
+	KubernetesTLSCertificateRetryEnvelopeDataOutcomeAccepted       KubernetesTLSCertificateRetryEnvelopeDataOutcome = "accepted"
+	KubernetesTLSCertificateRetryEnvelopeDataOutcomeAlreadyIssuing KubernetesTLSCertificateRetryEnvelopeDataOutcome = "already_issuing"
+	KubernetesTLSCertificateRetryEnvelopeDataOutcomeUnknown        KubernetesTLSCertificateRetryEnvelopeDataOutcome = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateRetryEnvelopeDataOutcome enum.
+func (e KubernetesTLSCertificateRetryEnvelopeDataOutcome) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateRetryEnvelopeDataOutcomeAccepted:
+		return true
+	case KubernetesTLSCertificateRetryEnvelopeDataOutcomeAlreadyIssuing:
+		return true
+	case KubernetesTLSCertificateRetryEnvelopeDataOutcomeUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateSourceKind.
+const (
+	KubernetesTLSCertificateSourceKindGateway KubernetesTLSCertificateSourceKind = "Gateway"
+	KubernetesTLSCertificateSourceKindIngress KubernetesTLSCertificateSourceKind = "Ingress"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateSourceKind enum.
+func (e KubernetesTLSCertificateSourceKind) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateSourceKindGateway:
+		return true
+	case KubernetesTLSCertificateSourceKindIngress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateSourceReferenceGrant.
+const (
+	KubernetesTLSCertificateSourceReferenceGrantAllowed       KubernetesTLSCertificateSourceReferenceGrant = "allowed"
+	KubernetesTLSCertificateSourceReferenceGrantDenied        KubernetesTLSCertificateSourceReferenceGrant = "denied"
+	KubernetesTLSCertificateSourceReferenceGrantSameNamespace KubernetesTLSCertificateSourceReferenceGrant = "same_namespace"
+	KubernetesTLSCertificateSourceReferenceGrantUnknown       KubernetesTLSCertificateSourceReferenceGrant = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateSourceReferenceGrant enum.
+func (e KubernetesTLSCertificateSourceReferenceGrant) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateSourceReferenceGrantAllowed:
+		return true
+	case KubernetesTLSCertificateSourceReferenceGrantDenied:
+		return true
+	case KubernetesTLSCertificateSourceReferenceGrantSameNamespace:
+		return true
+	case KubernetesTLSCertificateSourceReferenceGrantUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for KubernetesTopologyCoverageState.
 const (
 	KubernetesTopologyCoverageStateAvailable    KubernetesTopologyCoverageState = "available"
@@ -9146,37 +9320,37 @@ func (e ManagedContentReviewInputResolution) Valid() bool {
 
 // Defines values for ManifestConditionType.
 const (
-	Drifted            ManifestConditionType = "Drifted"
-	Healthy            ManifestConditionType = "Healthy"
-	PreflightPassed    ManifestConditionType = "PreflightPassed"
-	Progressing        ManifestConditionType = "Progressing"
-	Rendered           ManifestConditionType = "Rendered"
-	RollbackAvailable  ManifestConditionType = "RollbackAvailable"
-	SourceReady        ManifestConditionType = "SourceReady"
-	Synced             ManifestConditionType = "Synced"
-	VerificationPassed ManifestConditionType = "VerificationPassed"
+	ManifestConditionTypeDrifted            ManifestConditionType = "Drifted"
+	ManifestConditionTypeHealthy            ManifestConditionType = "Healthy"
+	ManifestConditionTypePreflightPassed    ManifestConditionType = "PreflightPassed"
+	ManifestConditionTypeProgressing        ManifestConditionType = "Progressing"
+	ManifestConditionTypeRendered           ManifestConditionType = "Rendered"
+	ManifestConditionTypeRollbackAvailable  ManifestConditionType = "RollbackAvailable"
+	ManifestConditionTypeSourceReady        ManifestConditionType = "SourceReady"
+	ManifestConditionTypeSynced             ManifestConditionType = "Synced"
+	ManifestConditionTypeVerificationPassed ManifestConditionType = "VerificationPassed"
 )
 
 // Valid indicates whether the value is a known member of the ManifestConditionType enum.
 func (e ManifestConditionType) Valid() bool {
 	switch e {
-	case Drifted:
+	case ManifestConditionTypeDrifted:
 		return true
-	case Healthy:
+	case ManifestConditionTypeHealthy:
 		return true
-	case PreflightPassed:
+	case ManifestConditionTypePreflightPassed:
 		return true
-	case Progressing:
+	case ManifestConditionTypeProgressing:
 		return true
-	case Rendered:
+	case ManifestConditionTypeRendered:
 		return true
-	case RollbackAvailable:
+	case ManifestConditionTypeRollbackAvailable:
 		return true
-	case SourceReady:
+	case ManifestConditionTypeSourceReady:
 		return true
-	case Synced:
+	case ManifestConditionTypeSynced:
 		return true
-	case VerificationPassed:
+	case ManifestConditionTypeVerificationPassed:
 		return true
 	default:
 		return false
@@ -11825,22 +11999,22 @@ func (e NetworkSpaceStatus) Valid() bool {
 
 // Defines values for NetworkTelemetryProducerProducerKind.
 const (
-	Endpoint       NetworkTelemetryProducerProducerKind = "endpoint"
-	Freeradius     NetworkTelemetryProducerProducerKind = "freeradius"
-	Gateway        NetworkTelemetryProducerProducerKind = "gateway"
-	NetworkControl NetworkTelemetryProducerProducerKind = "network-control"
+	NetworkTelemetryProducerProducerKindEndpoint       NetworkTelemetryProducerProducerKind = "endpoint"
+	NetworkTelemetryProducerProducerKindFreeradius     NetworkTelemetryProducerProducerKind = "freeradius"
+	NetworkTelemetryProducerProducerKindGateway        NetworkTelemetryProducerProducerKind = "gateway"
+	NetworkTelemetryProducerProducerKindNetworkControl NetworkTelemetryProducerProducerKind = "network-control"
 )
 
 // Valid indicates whether the value is a known member of the NetworkTelemetryProducerProducerKind enum.
 func (e NetworkTelemetryProducerProducerKind) Valid() bool {
 	switch e {
-	case Endpoint:
+	case NetworkTelemetryProducerProducerKindEndpoint:
 		return true
-	case Freeradius:
+	case NetworkTelemetryProducerProducerKindFreeradius:
 		return true
-	case Gateway:
+	case NetworkTelemetryProducerProducerKindGateway:
 		return true
-	case NetworkControl:
+	case NetworkTelemetryProducerProducerKindNetworkControl:
 		return true
 	default:
 		return false
@@ -13055,16 +13229,16 @@ func (e PersonalEnvironmentTemplateBackend) Valid() bool {
 
 // Defines values for PersonalEnvironmentTemplateMode.
 const (
-	PersonalEnvironmentTemplateModeObserveOnly     PersonalEnvironmentTemplateMode = "observe-only"
-	PersonalEnvironmentTemplateModeRestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
+	ObserveOnly     PersonalEnvironmentTemplateMode = "observe-only"
+	RestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
 )
 
 // Valid indicates whether the value is a known member of the PersonalEnvironmentTemplateMode enum.
 func (e PersonalEnvironmentTemplateMode) Valid() bool {
 	switch e {
-	case PersonalEnvironmentTemplateModeObserveOnly:
+	case ObserveOnly:
 		return true
-	case PersonalEnvironmentTemplateModeRestrictedWrite:
+	case RestrictedWrite:
 		return true
 	default:
 		return false
@@ -15893,25 +16067,25 @@ func (e WorkbenchAgentStatusEventProviderKind) Valid() bool {
 
 // Defines values for WorkbenchAgentStatusEventStatus.
 const (
-	Cancelled WorkbenchAgentStatusEventStatus = "cancelled"
-	Failed    WorkbenchAgentStatusEventStatus = "failed"
-	Queued    WorkbenchAgentStatusEventStatus = "queued"
-	Running   WorkbenchAgentStatusEventStatus = "running"
-	Succeeded WorkbenchAgentStatusEventStatus = "succeeded"
+	WorkbenchAgentStatusEventStatusCancelled WorkbenchAgentStatusEventStatus = "cancelled"
+	WorkbenchAgentStatusEventStatusFailed    WorkbenchAgentStatusEventStatus = "failed"
+	WorkbenchAgentStatusEventStatusQueued    WorkbenchAgentStatusEventStatus = "queued"
+	WorkbenchAgentStatusEventStatusRunning   WorkbenchAgentStatusEventStatus = "running"
+	WorkbenchAgentStatusEventStatusSucceeded WorkbenchAgentStatusEventStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentStatusEventStatus enum.
 func (e WorkbenchAgentStatusEventStatus) Valid() bool {
 	switch e {
-	case Cancelled:
+	case WorkbenchAgentStatusEventStatusCancelled:
 		return true
-	case Failed:
+	case WorkbenchAgentStatusEventStatusFailed:
 		return true
-	case Queued:
+	case WorkbenchAgentStatusEventStatusQueued:
 		return true
-	case Running:
+	case WorkbenchAgentStatusEventStatusRunning:
 		return true
-	case Succeeded:
+	case WorkbenchAgentStatusEventStatusSucceeded:
 		return true
 	default:
 		return false
@@ -17894,19 +18068,19 @@ func (e ListAIGatewayRelayUpstreamsParamsProviderKind) Valid() bool {
 
 // Defines values for ListAIGatewayRelayUpstreamsParamsStatus.
 const (
-	ListAIGatewayRelayUpstreamsParamsStatusActive   ListAIGatewayRelayUpstreamsParamsStatus = "active"
-	ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
-	ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+	Active   ListAIGatewayRelayUpstreamsParamsStatus = "active"
+	Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+	Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 )
 
 // Valid indicates whether the value is a known member of the ListAIGatewayRelayUpstreamsParamsStatus enum.
 func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 	switch e {
-	case ListAIGatewayRelayUpstreamsParamsStatusActive:
+	case Active:
 		return true
-	case ListAIGatewayRelayUpstreamsParamsStatusDegraded:
+	case Degraded:
 		return true
-	case ListAIGatewayRelayUpstreamsParamsStatusDisabled:
+	case Disabled:
 		return true
 	default:
 		return false
@@ -17964,21 +18138,87 @@ func (e ListApplicationEnvironmentTargetCandidatesParamsWorkloadKind) Valid() bo
 	}
 }
 
+// Defines values for ListKubernetesTLSCertificatesParamsSourceKind.
+const (
+	ListKubernetesTLSCertificatesParamsSourceKindGateway ListKubernetesTLSCertificatesParamsSourceKind = "Gateway"
+	ListKubernetesTLSCertificatesParamsSourceKindIngress ListKubernetesTLSCertificatesParamsSourceKind = "Ingress"
+)
+
+// Valid indicates whether the value is a known member of the ListKubernetesTLSCertificatesParamsSourceKind enum.
+func (e ListKubernetesTLSCertificatesParamsSourceKind) Valid() bool {
+	switch e {
+	case ListKubernetesTLSCertificatesParamsSourceKindGateway:
+		return true
+	case ListKubernetesTLSCertificatesParamsSourceKindIngress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListKubernetesTLSCertificatesParamsState.
+const (
+	ListKubernetesTLSCertificatesParamsStateExpiring ListKubernetesTLSCertificatesParamsState = "expiring"
+	ListKubernetesTLSCertificatesParamsStateFailed   ListKubernetesTLSCertificatesParamsState = "failed"
+	ListKubernetesTLSCertificatesParamsStateHealthy  ListKubernetesTLSCertificatesParamsState = "healthy"
+	ListKubernetesTLSCertificatesParamsStateIssued   ListKubernetesTLSCertificatesParamsState = "issued"
+	ListKubernetesTLSCertificatesParamsStateIssuing  ListKubernetesTLSCertificatesParamsState = "issuing"
+	ListKubernetesTLSCertificatesParamsStateUnknown  ListKubernetesTLSCertificatesParamsState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ListKubernetesTLSCertificatesParamsState enum.
+func (e ListKubernetesTLSCertificatesParamsState) Valid() bool {
+	switch e {
+	case ListKubernetesTLSCertificatesParamsStateExpiring:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateFailed:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateHealthy:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateIssued:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateIssuing:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListKubernetesTLSCertificatesParamsWindowDays.
+const (
+	N30 ListKubernetesTLSCertificatesParamsWindowDays = 30
+	N7  ListKubernetesTLSCertificatesParamsWindowDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ListKubernetesTLSCertificatesParamsWindowDays enum.
+func (e ListKubernetesTLSCertificatesParamsWindowDays) Valid() bool {
+	switch e {
+	case N30:
+		return true
+	case N7:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExecuteKubernetesWorkloadActionConditionalParamsKind.
 const (
-	DaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
-	Deployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
-	StatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
+	ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
+	ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
+	ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
 )
 
 // Valid indicates whether the value is a known member of the ExecuteKubernetesWorkloadActionConditionalParamsKind enum.
 func (e ExecuteKubernetesWorkloadActionConditionalParamsKind) Valid() bool {
 	switch e {
-	case DaemonSet:
+	case ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet:
 		return true
-	case Deployment:
+	case ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment:
 		return true
-	case StatefulSet:
+	case ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet:
 		return true
 	default:
 		return false
@@ -31565,10 +31805,13 @@ type KubernetesRuntimeClassListEnvelope struct {
 
 // KubernetesSecretCertificate defines model for KubernetesSecretCertificate.
 type KubernetesSecretCertificate struct {
-	Name      string     `json:"name"`
-	Namespace string     `json:"namespace"`
-	NotAfter  *time.Time `json:"notAfter,omitempty"`
-	NotBefore *time.Time `json:"notBefore,omitempty"`
+	// Fingerprint SHA-256 of the first public X.509 certificate in DER form.
+	Fingerprint string     `json:"fingerprint,omitempty"`
+	Name        string     `json:"name"`
+	Namespace   string     `json:"namespace"`
+	NotAfter    *time.Time `json:"notAfter,omitempty"`
+	NotBefore   *time.Time `json:"notBefore,omitempty"`
+	SecretType  string     `json:"secretType,omitempty"`
 
 	// SelfSigned The first certificate is signed by its own key; this is not a trust validation result.
 	SelfSigned *bool                             `json:"selfSigned,omitempty"`
@@ -31916,6 +32159,111 @@ type KubernetesSubjectAccessReviewResult struct {
 type KubernetesSubjectAccessReviewResultEnvelope struct {
 	Data KubernetesSubjectAccessReviewResult `json:"data"`
 }
+
+// KubernetesTLSCertificateItem defines model for KubernetesTLSCertificateItem.
+type KubernetesTLSCertificateItem struct {
+	CanRetry      bool                                      `json:"canRetry"`
+	Certificate   *KubernetesSecretCertificate              `json:"certificate,omitempty"`
+	Manager       *KubernetesTLSCertificateManager          `json:"manager,omitempty"`
+	ManagerStatus KubernetesTLSCertificateItemManagerStatus `json:"managerStatus,omitempty"`
+
+	// Namespace Target Secret namespace declared by the source.
+	Namespace      string                            `json:"namespace"`
+	SecretName     string                            `json:"secretName"`
+	SecretReadable bool                              `json:"secretReadable"`
+	SecretType     string                            `json:"secretType,omitempty"`
+	Sources        []KubernetesTLSCertificateSource  `json:"sources"`
+	State          KubernetesTLSCertificateItemState `json:"state"`
+}
+
+// KubernetesTLSCertificateItemManagerStatus defines model for KubernetesTLSCertificateItem.ManagerStatus.
+type KubernetesTLSCertificateItemManagerStatus string
+
+// KubernetesTLSCertificateItemState defines model for KubernetesTLSCertificateItem.State.
+type KubernetesTLSCertificateItemState string
+
+// KubernetesTLSCertificateManager defines model for KubernetesTLSCertificateManager.
+type KubernetesTLSCertificateManager struct {
+	Issuing         KubernetesTLSCertificateManagerIssuing `json:"issuing,omitempty"`
+	LastFailureTime *time.Time                             `json:"lastFailureTime,omitempty"`
+	LastIssuedAt    *time.Time                             `json:"lastIssuedAt,omitempty"`
+	Name            string                                 `json:"name"`
+	Namespace       string                                 `json:"namespace"`
+	Ready           KubernetesTLSCertificateManagerReady   `json:"ready,omitempty"`
+
+	// Reason A bounded condition reason. Raw controller messages can contain provider details and are omitted.
+	Reason          string     `json:"reason,omitempty"`
+	RenewalTime     *time.Time `json:"renewalTime,omitempty"`
+	ResourceVersion string     `json:"resourceVersion"`
+	Revision        int        `json:"revision,omitempty"`
+	UID             string     `json:"uid"`
+}
+
+// KubernetesTLSCertificateManagerIssuing defines model for KubernetesTLSCertificateManager.Issuing.
+type KubernetesTLSCertificateManagerIssuing string
+
+// KubernetesTLSCertificateManagerReady defines model for KubernetesTLSCertificateManager.Ready.
+type KubernetesTLSCertificateManagerReady string
+
+// KubernetesTLSCertificatePage defines model for KubernetesTLSCertificatePage.
+type KubernetesTLSCertificatePage struct {
+	CertificateLifecycle bool                                       `json:"certificateLifecycle"`
+	DegradedReason       KubernetesTLSCertificatePageDegradedReason `json:"degradedReason,omitempty"`
+	Expiring30           int                                        `json:"expiring30"`
+	Expiring7            int                                        `json:"expiring7"`
+	Failed               int                                        `json:"failed"`
+	Items                []KubernetesTLSCertificateItem             `json:"items"`
+	NextCursor           string                                     `json:"nextCursor,omitempty"`
+	ObservedAt           time.Time                                  `json:"observedAt"`
+
+	// Partial One or more source collections or observations were incomplete.
+	Partial bool `json:"partial"`
+
+	// Total Filtered unique declared Secret targets.
+	Total int `json:"total"`
+
+	// TotalReferences Visible source declarations for the filtered items.
+	TotalReferences int `json:"totalReferences"`
+}
+
+// KubernetesTLSCertificatePageDegradedReason defines model for KubernetesTLSCertificatePage.DegradedReason.
+type KubernetesTLSCertificatePageDegradedReason string
+
+// KubernetesTLSCertificateRetryEnvelope defines model for KubernetesTLSCertificateRetryEnvelope.
+type KubernetesTLSCertificateRetryEnvelope struct {
+	Data struct {
+		AcceptedAt  time.Time                                        `json:"acceptedAt"`
+		Certificate KubernetesTLSCertificateManager                  `json:"certificate"`
+		Outcome     KubernetesTLSCertificateRetryEnvelopeDataOutcome `json:"outcome"`
+	} `json:"data"`
+}
+
+// KubernetesTLSCertificateRetryEnvelopeDataOutcome defines model for KubernetesTLSCertificateRetryEnvelope.Data.Outcome.
+type KubernetesTLSCertificateRetryEnvelopeDataOutcome string
+
+// KubernetesTLSCertificateRetryInput defines model for KubernetesTLSCertificateRetryInput.
+type KubernetesTLSCertificateRetryInput struct {
+	ResourceVersion string `json:"resourceVersion"`
+	SecretName      string `json:"secretName"`
+	UID             string `json:"uid"`
+}
+
+// KubernetesTLSCertificateSource defines model for KubernetesTLSCertificateSource.
+type KubernetesTLSCertificateSource struct {
+	Hosts              []string                                     `json:"hosts,omitempty"`
+	Kind               KubernetesTLSCertificateSourceKind           `json:"kind"`
+	Listener           string                                       `json:"listener,omitempty"`
+	Name               string                                       `json:"name"`
+	Namespace          string                                       `json:"namespace"`
+	ReferenceGrant     KubernetesTLSCertificateSourceReferenceGrant `json:"referenceGrant"`
+	ReferenceGrantName string                                       `json:"referenceGrantName,omitempty"`
+}
+
+// KubernetesTLSCertificateSourceKind defines model for KubernetesTLSCertificateSource.Kind.
+type KubernetesTLSCertificateSourceKind string
+
+// KubernetesTLSCertificateSourceReferenceGrant defines model for KubernetesTLSCertificateSource.ReferenceGrant.
+type KubernetesTLSCertificateSourceReferenceGrant string
 
 // KubernetesTopologyCondition defines model for KubernetesTopologyCondition.
 type KubernetesTopologyCondition struct {
@@ -46294,6 +46642,33 @@ type ApplyKubernetesServiceYamlParams struct {
 	Namespace string `form:"namespace" json:"namespace"`
 }
 
+// ListKubernetesTLSCertificatesParams defines parameters for ListKubernetesTLSCertificates.
+type ListKubernetesTLSCertificatesParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace  KubernetesNamespaceQuery                      `form:"namespace,omitempty" json:"namespace,omitempty"`
+	SourceKind ListKubernetesTLSCertificatesParamsSourceKind `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+
+	// SourceName Requires sourceKind and an explicit namespace.
+	SourceName string                                   `form:"sourceName,omitempty" json:"sourceName,omitempty"`
+	State      ListKubernetesTLSCertificatesParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// WindowDays Expiry window for the expiring state. Includes already expired items.
+	WindowDays ListKubernetesTLSCertificatesParamsWindowDays `form:"windowDays,omitempty" json:"windowDays,omitempty"`
+	Limit      int                                           `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Continuation from a page with the same source scope and filters.
+	Cursor string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListKubernetesTLSCertificatesParamsSourceKind defines parameters for ListKubernetesTLSCertificates.
+type ListKubernetesTLSCertificatesParamsSourceKind string
+
+// ListKubernetesTLSCertificatesParamsState defines parameters for ListKubernetesTLSCertificates.
+type ListKubernetesTLSCertificatesParamsState string
+
+// ListKubernetesTLSCertificatesParamsWindowDays defines parameters for ListKubernetesTLSCertificates.
+type ListKubernetesTLSCertificatesParamsWindowDays int
+
 // GetKubernetesNetworkTopologyParams defines parameters for GetKubernetesNetworkTopology.
 type GetKubernetesNetworkTopologyParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
@@ -48496,6 +48871,9 @@ type ApplyKubernetesReferenceGrantYamlJSONRequestBody = KubernetesResourceYamlIn
 
 // ApplyKubernetesServiceYamlJSONRequestBody defines body for ApplyKubernetesServiceYaml for application/json ContentType.
 type ApplyKubernetesServiceYamlJSONRequestBody = KubernetesObservedResourceYamlInput
+
+// RetryKubernetesTLSCertificateJSONRequestBody defines body for RetryKubernetesTLSCertificate for application/json ContentType.
+type RetryKubernetesTLSCertificateJSONRequestBody = KubernetesTLSCertificateRetryInput
 
 // DisableClusterLogCollectionJSONRequestBody defines body for DisableClusterLogCollection for application/json ContentType.
 type DisableClusterLogCollectionJSONRequestBody = LogCollectionDisableInput
@@ -57922,10 +58300,10 @@ const Proxy IdentityProviderUserMetadataProtocol = "proxy"
 const Saml IdentityProviderUserMetadataProtocol = "saml"
 
 // Retained for Go SDK source compatibility.
-const ObserveOnly PersonalEnvironmentTemplateMode = "observe-only"
+const PersonalEnvironmentTemplateModeObserveOnly PersonalEnvironmentTemplateMode = "observe-only"
 
 // Retained for Go SDK source compatibility.
-const RestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
+const PersonalEnvironmentTemplateModeRestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
 
 // Retained for Go SDK source compatibility.
 const Wake PersonalEnvironmentActionRequestAction = "wake"
@@ -58003,13 +58381,13 @@ const Cancel DecideAIGatewayApprovalRequestParamsAction = "cancel"
 const Reject DecideAIGatewayApprovalRequestParamsAction = "reject"
 
 // Retained for Go SDK source compatibility.
-const Active ListAIGatewayRelayUpstreamsParamsStatus = "active"
+const ListAIGatewayRelayUpstreamsParamsStatusActive ListAIGatewayRelayUpstreamsParamsStatus = "active"
 
 // Retained for Go SDK source compatibility.
-const Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+const ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
 
 // Retained for Go SDK source compatibility.
-const Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+const ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 
 // Retained for Go SDK source compatibility.
 const Draft DeliveryPlanStatus = "draft"
@@ -58039,19 +58417,19 @@ const Accepted WorkflowRequestReceiptSubmissionStatus = "accepted"
 const Unknown WorkflowRequestReceiptSubmissionStatus = "unknown"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusCancelled WorkbenchAgentStatusEventStatus = "cancelled"
+const Cancelled WorkbenchAgentStatusEventStatus = "cancelled"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusFailed WorkbenchAgentStatusEventStatus = "failed"
+const Failed WorkbenchAgentStatusEventStatus = "failed"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusQueued WorkbenchAgentStatusEventStatus = "queued"
+const Queued WorkbenchAgentStatusEventStatus = "queued"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusRunning WorkbenchAgentStatusEventStatus = "running"
+const Running WorkbenchAgentStatusEventStatus = "running"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusSucceeded WorkbenchAgentStatusEventStatus = "succeeded"
+const Succeeded WorkbenchAgentStatusEventStatus = "succeeded"
 
 // Retained for Go SDK source compatibility.
 const Chat SearchWorkbenchMessagesParamsWorkspace = "chat"
@@ -58066,13 +58444,13 @@ const WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = 
 const WorkbenchAgentRunExecutionOwnerNative WorkbenchAgentRunExecutionOwner = "native"
 
 // Retained for Go SDK source compatibility.
-const ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
+const DaemonSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
 
 // Retained for Go SDK source compatibility.
-const ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
+const Deployment ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
 
 // Retained for Go SDK source compatibility.
-const ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
+const StatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
 
 // Retained for Go SDK source compatibility.
 const Restart ExecuteKubernetesWorkloadActionConditionalParamsAction = "restart"

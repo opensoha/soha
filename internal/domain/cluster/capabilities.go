@@ -1,5 +1,7 @@
 package cluster
 
+import cr "github.com/opensoha/soha/contracts/resource"
+
 func DefaultCapabilityMatrix() []CapabilityMatrixEntry {
 	return []CapabilityMatrixEntry{
 		capability("cluster.inventory", "Cluster inventory", "platform", scopes("cluster"), CapabilityRiskRead, false, "/architecture/multi-cluster-model", available(), available()),
@@ -12,6 +14,7 @@ func DefaultCapabilityMatrix() []CapabilityMatrixEntry {
 		capability("configuration.inventory", "Configuration inventory", "configuration", scopes("cluster", "namespace"), CapabilityRiskRead, false, "/architecture/multi-cluster-model", available(), available("ConfigMap and Secret metadata, detail, data editing, and references are available through an upgraded Agent; Secret values require secret-data.view")),
 		capability("rbac.inventory", "RBAC inventory", "access", scopes("cluster", "namespace"), CapabilityRiskRead, false, "/architecture/access-model", available(), available("RBAC list/detail and SubjectAccessReview are available; creation is gated by resource.creation")),
 		capability("network.inventory", "Network inventory", "network", scopes("cluster", "namespace"), CapabilityRiskRead, false, "/architecture/multi-cluster-model", available(), available()),
+		capability(cr.TLSLifecycleFeature, "TLS certificate lifecycle", "network", scopes("cluster", "namespace"), CapabilityRiskMutate, false, "/operations/agent-runtime", partial("Certificate lifecycle requires cert-manager and certificates/status RBAC for retry"), partial("Certificate lifecycle requires an upgraded Agent; retry also requires the dedicated Agent action allowlist and certificates/status RBAC")),
 		capability("port.forward", "Port forwarding", "network", scopes("cluster", "namespace", "pod"), CapabilityRiskExecute, true, "/operations/agent-runtime", available(), available("live port-forward tunnels are available through the agent")),
 		capability("storage.inventory", "Storage inventory", "storage", scopes("cluster", "namespace"), CapabilityRiskRead, false, "/architecture/multi-cluster-model", available(), available("PVC, PV, and StorageClass list/detail are available; creation is gated by resource.creation")),
 		capability("custom.resources", "Custom resources", "extensions", scopes("cluster", "namespace"), CapabilityRiskMutate, true, "/development/add-resource-module", available(), partial("CRD discovery is available; custom-resource read and mutation require explicit Kubernetes RBAC for each target API group and resource")),

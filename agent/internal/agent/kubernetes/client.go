@@ -101,6 +101,7 @@ func (c *Client) Summary(_ context.Context) domaincluster.Summary {
 			contractresource.NetworkTopologySnapshotFeature,
 			contractresource.NetworkTopologyNamedRootFeature,
 			contractresource.NetworkTopologyGatewayL4Feature,
+			contractresource.TLSLifecycleFeature,
 			contractresource.StorageResourceGraphFeature,
 			contractresource.ResourceMonitoringSnapshotFeature,
 			contractresource.RBACResourceGraphFeature,

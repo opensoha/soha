@@ -159,6 +159,29 @@ export const networkRoutes = defineRoutes([
   },
   {
     meta: {
+      id: 'network-tls-certificates',
+      path: '/network/tls-certificates',
+      title: 'TLS Certificates',
+      description: 'TLS 证书',
+      icon: 'IconConnection',
+      group: 'platform',
+      requiresAuth: true,
+      tabbar: true,
+      navVisible: true,
+      parentId: 'network',
+      menuId: 'network-tls-certificates',
+      permissionKeysAny: ['platform.network.ingresses.view', 'platform.network.gateways.view'],
+      scopeMode: 'namespace',
+      workspace: 'resource',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./tls-certificates/page')
+      return { default: module.NetworkTLSCertificatesPage }
+    },
+  },
+  {
+    meta: {
       id: 'network-ingressclasses',
       path: '/network/ingressclasses',
       title: 'IngressClasses',

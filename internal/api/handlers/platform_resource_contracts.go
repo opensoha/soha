@@ -2,9 +2,10 @@ package handlers
 
 import (
 	"context"
-	contractresource "github.com/opensoha/soha/contracts/resource"
 	"io"
 
+	contractresource "github.com/opensoha/soha/contracts/resource"
+	appresource "github.com/opensoha/soha/internal/application/resource"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainoperation "github.com/opensoha/soha/internal/domain/operation"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
@@ -165,6 +166,8 @@ type ConfigurationInventoryService interface {
 }
 
 type NetworkOverviewService interface {
+	ListTLSCertificates(context.Context, domainidentity.Principal, appresource.TLSCertificateQuery) (appresource.TLSCertificatePage, error)
+	RetryTLSCertificate(context.Context, domainidentity.Principal, string, contractresource.TLSCertificateRetryRequest) (contractresource.TLSCertificateRetryResult, error)
 	ListServices(context.Context, domainidentity.Principal, string, string) ([]domainresource.ServiceView, error)
 	GetServiceDetail(context.Context, domainidentity.Principal, string, string, string) (domainresource.ServiceDetailView, error)
 	GetNetworkTopology(context.Context, domainidentity.Principal, string, string) (domainresource.NetworkTopologyView, error)

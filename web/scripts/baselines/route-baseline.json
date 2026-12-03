@@ -56,14 +56,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 313,
-    "metadataPaths": 313,
-    "overlappingPaths": 313,
+    "runtimePaths": 314,
+    "metadataPaths": 314,
+    "overlappingPaths": 314,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 259,
-    "lazySourceModules": 242
+    "lazyRouteLoads": 260,
+    "lazySourceModules": 243
   },
   "paths": {
     "runtime": [
@@ -283,6 +283,7 @@
       "/network/routing",
       "/network/services",
       "/network/services/:serviceName",
+      "/network/tls-certificates",
       "/network/topology",
       "/observability",
       "/observability/alerts",
@@ -598,6 +599,7 @@
       "/network/routing",
       "/network/services",
       "/network/services/:serviceName",
+      "/network/tls-certificates",
       "/network/topology",
       "/observability",
       "/observability/alerts",
@@ -913,6 +915,7 @@
       "/network/routing",
       "/network/services",
       "/network/services/:serviceName",
+      "/network/tls-certificates",
       "/network/topology",
       "/observability",
       "/observability/alerts",
@@ -1838,6 +1841,11 @@
         "source": "@/features/platform/network/services/list-page"
       },
       {
+        "exportName": "NetworkTLSCertificatesPage",
+        "moduleExport": "NetworkTLSCertificatesPage",
+        "source": "@/features/platform/network/tls-certificates/page"
+      },
+      {
         "exportName": "NetworkTopologyPage",
         "moduleExport": "NetworkTopologyPage",
         "source": "@/features/platform/network/topology/page"
@@ -2498,6 +2506,7 @@
       "@/features/platform/network/resources/networkpolicy-detail-page",
       "@/features/platform/network/services/detail-page",
       "@/features/platform/network/services/list-page",
+      "@/features/platform/network/tls-certificates/page",
       "@/features/platform/network/topology/page",
       "@/features/platform/overview-page",
       "@/features/platform/resource-creation/modal-redirect",
@@ -2837,6 +2846,7 @@
       ],
       "@/features/platform/network/services/detail-page": ["ServiceDetailPage"],
       "@/features/platform/network/services/list-page": ["NetworkServicesPage"],
+      "@/features/platform/network/tls-certificates/page": ["NetworkTLSCertificatesPage"],
       "@/features/platform/network/topology/page": ["NetworkTopologyPage"],
       "@/features/platform/overview-page": ["OverviewPage"],
       "@/features/platform/resource-creation/modal-redirect": ["ResourceCreationModalRedirect"],
@@ -2917,5 +2927,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-03T09:17:07.813Z"
+  "generatedAt": "2026-12-03T12:29:05.572Z"
 }

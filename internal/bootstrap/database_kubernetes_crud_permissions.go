@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	cr "github.com/opensoha/soha/contracts/resource"
 	"gorm.io/gorm"
 )
 
@@ -36,4 +37,23 @@ func upgradeKubernetesCRUDPermissions(ctx context.Context, db *gorm.DB) error {
 		return err
 	}
 	return writeSeedVersion(ctx, db, key, "2026-10-19-task113")
+}
+
+func upgradeKubernetesTLSRetryPermission(ctx context.Context, db *gorm.DB) error {
+	const key = "bootstrap.kubernetes_tls_retry_permission_version"
+	version, err := readSeedVersion(ctx, db, key)
+	if err != nil || version != "" {
+		return err
+	}
+	permission := cr.TLSCertificateRetryAction
+	if err := db.WithContext(ctx).Exec(`
+		UPDATE roles SET
+			permission_keys = COALESCE(permission_keys::jsonb, '[]'::jsonb) || jsonb_build_array(CAST(? AS text)),
+			updated_at = ?
+		WHERE id='admin' AND scope='system'
+			AND NOT (COALESCE(permission_keys::jsonb, '[]'::jsonb) @> jsonb_build_array(CAST(? AS text)))
+	`, permission, time.Now().UTC(), permission).Error; err != nil {
+		return err
+	}
+	return writeSeedVersion(ctx, db, key, "2026-12-02-task144-tls")
 }

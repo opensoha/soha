@@ -561,6 +561,8 @@ func platformFamilyMenuRule(id string) (visibilityRule, bool) {
 		return visibilityRule{permissions: platformResourceViewPermissions("configuration")}, true
 	case id == "network-topology":
 		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkTopologyView}}, true
+	case id == "network-tls-certificates":
+		return visibilityRule{permissions: []string{"platform.network.ingresses.view", "platform.network.gateways.view"}}, true
 	case id == "network-routing":
 		return visibilityRule{permissions: []string{"platform.network.ingresses.view", "platform.network.ingress-classes.view", "platform.network.gateway-classes.view", "platform.network.gateways.view", "platform.network.http-routes.view", "platform.network.grpc-routes.view", "platform.network.backend-tls-policies.view", "platform.network.reference-grants.view"}}, true
 	case id == "network-backends":

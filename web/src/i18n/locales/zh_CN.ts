@@ -61,6 +61,7 @@ export const zhCN: Dictionary = {
   'resourceMonitoring.reason.query_timeout': '查询超时',
   'resourceMonitoring.reason.freshness_unverified': '无法确认来源采样新鲜度',
   'resourceMonitoring.reason.invalid_sample': '已排除无效样本',
+  'route.network-tls-certificates.title': 'TLS 证书',
   'route.network-routing.title': '路由与网关',
   'route.network-backends.title': '服务与后端',
   'route.resource-monitoring.title': '资源监控',

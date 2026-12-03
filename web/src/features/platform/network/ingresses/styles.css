@@ -25,33 +25,6 @@
   flex-wrap: wrap;
   gap: 4px;
 }
-.soha-ingress-tls-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.soha-ingress-tls-list > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.soha-ingress-certificate {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  padding-block: 4px;
-}
-.soha-ingress-certificate + .soha-ingress-certificate {
-  border-top: 1px solid var(--soha-border-color);
-  padding-top: 16px;
-}
-.soha-ingress-certificate-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
 .soha-ingress-backend-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);

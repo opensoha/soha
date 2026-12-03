@@ -326,6 +326,8 @@ const requiredOpenapiFixtureSchemas = [
   "KubernetesClusterListEnvelope",
   "KubernetesPodListEnvelope",
   "KubernetesNetworkTopologyEnvelope",
+  "KubernetesTLSCertificatePage",
+  "KubernetesTLSCertificateRetryInput",
   "KubernetesResourceSearchEnvelope",
   "KubernetesResourceStreamEvent",
   "AlertEventStreamSignal",

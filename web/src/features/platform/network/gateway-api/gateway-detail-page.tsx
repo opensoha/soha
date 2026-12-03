@@ -34,6 +34,7 @@ import { NetworkDetailShell } from '../shared/detail-shell'
 import { networkMutations } from '../shared/mutations'
 import { networkQueries } from '../shared/queries'
 import { networkResourcePath, permissionsByKind } from '../shared/resource-links'
+import { TLSDetailCard } from '../tls-certificates/detail-card'
 import { gatewayConfiguration, gatewayListeners } from './gateway-configuration'
 import {
   GatewayAddresses,
@@ -287,6 +288,14 @@ export function GatewayDetailPage() {
         preview
         onShowAll={showListeners}
       />
+      {active === 'overview' && (
+        <TLSDetailCard
+          clusterId={clusterId}
+          kind="Gateway"
+          name={detail.name}
+          namespace={detail.namespace}
+        />
+      )}
       {routePanel(true)}
       <GatewayConditions conditions={conditions} generation={config?.generation} />
       <WorkloadOverviewMetadata labels={detail.labels} annotations={detail.annotations} copyable />

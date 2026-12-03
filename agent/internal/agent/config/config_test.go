@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	cr "github.com/opensoha/soha/contracts/resource"
 )
 
 const (
@@ -281,6 +283,14 @@ func TestValidateNativeDockerTerminalIsSeparateAndRejectsBrowserAtRoute(t *testi
 	err := Validate(Config{App: AppConfig{Env: "production"}, Auth: AuthConfig{BearerToken: productionAgentToken}, Security: SecurityConfig{AllowedActions: []string{"docker.runtime.terminal.v1"}}})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestValidateTLSCertificateRetryAllowsExplicitProductionOptIn(t *testing.T) {
+	cfg := Config{App: AppConfig{Env: "production"}, Auth: AuthConfig{BearerToken: productionAgentToken},
+		Security: SecurityConfig{AllowedActions: []string{cr.TLSCertificateRetryAction}}}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("explicit TLS Certificate retry action was rejected: %v", err)
 	}
 }
 

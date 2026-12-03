@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/google/uuid"
+	cr "github.com/opensoha/soha/contracts/resource"
 	"github.com/spf13/viper"
 )
 
@@ -534,6 +535,7 @@ func validateProductionAllowedActions(actions []string, allowedOrigins []string)
 func knownAction(action string) bool {
 	switch normalizeActionName(action) {
 	case "platform.nodes.drain", "platform.pods.exec",
+		cr.TLSCertificateRetryAction,
 		"platform.deployments.restart",
 		"platform.deployments.scale",
 		"platform.deployments.image",
