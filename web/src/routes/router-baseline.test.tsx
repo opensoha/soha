@@ -298,6 +298,7 @@ describe('router deep-link baseline', () => {
     ['/portal', 'SohaProviderPortalPage'],
     ['/portal/applications/application-1', 'PortalApplicationDetailPage'],
     ['/portal/security', 'PortalSecurityPage'],
+    ['/portal/profile', 'UserProfilePage'],
     ['/identity', 'IdentityOverviewPage'],
     ['/internal-workbench', 'IdentityOverviewPage'],
     ['/internal-workbench/overview', 'IdentityOverviewPage'],

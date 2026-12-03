@@ -530,6 +530,7 @@ func receptionPostgres(t *testing.T) *dbstore.Store {
 		"0174_assistant_mesh_inquiry_retention.sql",
 		"0175_assistant_mesh_inheritance_delete_guard.sql",
 		"0177_assistant_mesh_profile_defaults.sql",
+		"0181_assistant_mesh_visit_window_indexes.sql",
 	)
 	return store
 }

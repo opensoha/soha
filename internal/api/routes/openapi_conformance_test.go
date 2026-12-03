@@ -57,6 +57,7 @@ func TestOpenAPIExposedOperationsHaveLiveRoutes(t *testing.T) {
 			exposed := len(operation.Capability) > 0 || strings.HasPrefix(path, "/compute/") || (operation.ImplementationStatus == "implemented" && strings.HasPrefix(path, "/virtualization/"))
 			exposed = exposed || path == "/portal/inbox" || strings.HasPrefix(path, "/portal/inbox/") ||
 				path == "/portal/onboarding" || strings.HasPrefix(path, "/portal/onboarding/") ||
+				strings.HasPrefix(path, "/space-map/") ||
 				path == "/settings/backups" || strings.HasPrefix(path, "/settings/backups/")
 			if !exposed {
 				continue

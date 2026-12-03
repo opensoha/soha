@@ -172,6 +172,8 @@ export function NetworkAccessPage() {
   const { localeCode, t } = useI18n()
   const { pathname } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const requestedBindingId = searchParams.get('bindingId')?.trim() ?? ''
+  const settingsSiteId = searchParams.get('siteId') ?? ''
   const queryClient = useQueryClient()
   const permissionQuery = usePermissionSnapshot()
   const snapshot = permissionQuery.data?.data
@@ -231,6 +233,24 @@ export function NetworkAccessPage() {
     resources.isEnabled === false ? undefined : readableQueryData(resources)
   const gateways = useQuery(networkAccessQueries.gateways(LIST_FILTER, canViewGateways))
   const visibleGatewaysData = gateways.isEnabled === false ? undefined : readableQueryData(gateways)
+  const canViewNasBindings = can('network_access.nas_bindings.view')
+  const bindingSiteLookup = useQuery(
+    networkAccessQueries.nasBinding(requestedBindingId, !settingsSiteId && canViewNasBindings),
+  )
+  useEffect(() => {
+    if (!requestedBindingId || settingsSiteId) return
+    if (bindingSiteLookup.isError) return
+    const record = readableQueryData(bindingSiteLookup)
+    if (!record?.siteId) return
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.set('siteId', record.siteId)
+        return next
+      },
+      { replace: true },
+    )
+  }, [bindingSiteLookup, requestedBindingId, settingsSiteId, setSearchParams])
   const deviceUpdate = useOperationMutation(networkAccessMutations.devices.update(queryClient), {
     label: ['保存 设备', 'Save device'],
     target: (v) => v.deviceId,
@@ -891,7 +911,6 @@ export function NetworkAccessPage() {
       </div>
     )
   }
-  const settingsSiteId = searchParams.get('siteId') ?? ''
   const settingsSite = visibleSitesData?.find((site) => site.id === settingsSiteId)
   const settingsSitePrompt = (
     <ManagementState

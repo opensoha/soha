@@ -14,7 +14,6 @@ import { providerPortalKeys } from '../keys'
 import { providerPortalMutations } from '../mutations'
 import '../provider-portal-pages.css'
 import { providerPortalQueries } from '../queries'
-import { PortalViewNav } from '../shared/portal-view-nav'
 import type { PortalInboxCategory, PortalInboxItem, PortalInboxView } from '../shared/types'
 import { InboxDetailPanel } from './inbox-detail-panel'
 import { inboxCategories, inboxCategoryKeys, inboxPriorities, inboxStatuses } from './inbox-labels'
@@ -123,7 +122,6 @@ export function PortalInboxPage() {
 
   return (
     <div className="soha-page soha-provider-portal soha-provider-portal-inbox is-app-shell">
-      <PortalViewNav active="inbox" actionableCount={denied ? 0 : undefined} />
       <div className="soha-inbox-toolbar">
         <h1>{text('待办收件箱', 'Inbox')}</h1>
         {canRead && !denied ? (

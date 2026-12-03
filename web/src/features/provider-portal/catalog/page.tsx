@@ -29,7 +29,6 @@ import { PortalApplicationAvatar, portalStatusLabels } from '../shared/applicati
 import { useAnnouncementInbox } from '@/features/announcements'
 import { portalApplicationSearchText } from '../shared/formatters'
 import { PortalOnboardingChecklistCard } from '../onboarding/onboarding-checklist-card'
-import { PortalViewNav } from '../shared/portal-view-nav'
 
 const { Text } = Typography
 
@@ -300,7 +299,6 @@ export function SohaProviderPortalPage() {
 
   return (
     <div className="soha-page soha-provider-portal soha-provider-portal-home is-app-shell">
-      <PortalViewNav active="enterprise" actionableCount={actionableCount} />
       <ReadFeedback query={bootstrapQuery} label="应用门户" />
       <ReadFeedback
         query={announcementQuery}

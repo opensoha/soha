@@ -2,6 +2,7 @@ import { AnimatedIcon, type AnimatedIconName } from '@/components/animated-icon'
 
 const WORKBENCH_ICONS: Record<string, AnimatedIconName> = {
   home: 'home',
+  space: 'globe',
   platform: 'cluster',
   delivery: 'activity',
   monitoring: 'radio-tower',

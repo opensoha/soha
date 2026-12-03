@@ -4,6 +4,7 @@
 
 .soha-helm-chart-table-shell .soha-admin-table-toolbar {
   flex-wrap: nowrap;
+  overflow-x: auto;
 }
 
 .soha-helm-chart-table-shell .soha-admin-table-toolbar-main {

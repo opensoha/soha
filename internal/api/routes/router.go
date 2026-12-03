@@ -21,6 +21,7 @@ import (
 	portalonboardinghandler "github.com/opensoha/soha/internal/api/handlers/portalonboarding"
 	providerportalhandler "github.com/opensoha/soha/internal/api/handlers/providerportal"
 	radiushandler "github.com/opensoha/soha/internal/api/handlers/radiusdeployment"
+	spacemaphandler "github.com/opensoha/soha/internal/api/handlers/spacemap"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	swaggerinfra "github.com/opensoha/soha/internal/infrastructure/swagger"
@@ -113,6 +114,7 @@ type Dependencies struct {
 	MFA                        *apiHandlers.MFAHandler
 	PortalInbox                *portalinboxhandler.Handler
 	PortalOnboarding           *portalonboardinghandler.Handler
+	SpaceMap                   *spacemaphandler.Handler
 	ControlPlaneBackup         *backuphandler.Handler
 	ProviderPortal             *providerportalhandler.Handler
 	Authn                      apiMiddleware.AccessTokenParser

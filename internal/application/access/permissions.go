@@ -181,6 +181,9 @@ const (
 	PermSecretRotate                       = "secret.rotate"
 	PermSecretUpdate                       = "secret.update"
 	PermIdentityPortalView                 = "identity.portal.view"
+	PermSpaceMapLayoutsManage              = "space_map.layouts.manage"
+	PermSpaceMapMachineRoomView            = "space_map.machine_room.view"
+	PermSpaceMapAssistantVisitsViewAll     = "space_map.assistant_visits.view_all"
 	PermIdentityApplicationsView           = "identity.applications.view"
 	PermIdentityApplicationsManage         = "identity.applications.manage"
 	PermIdentityProvidersView              = "identity.providers.view"
@@ -503,6 +506,8 @@ var allPermissionKeySet = []string{
 	PermSecretRotate,
 	PermSecretUpdate,
 	PermIdentityPortalView,
+	PermSpaceMapLayoutsManage,
+	PermSpaceMapMachineRoomView,
 	PermIdentityApplicationsView,
 	PermIdentityApplicationsManage,
 	PermIdentityProvidersView,
@@ -1030,8 +1035,11 @@ var auditorRolePermissionKeys = []string{
 }
 
 func defaultRolePermissions() map[string][]string {
+	adminPermissions := slices.DeleteFunc(allPermissionKeys(), func(key string) bool {
+		return key == PermSpaceMapAssistantVisitsViewAll
+	})
 	return map[string][]string{
-		"admin":     allPermissionKeys(),
+		"admin":     adminPermissions,
 		"ops":       append(append([]string(nil), opsRolePermissionKeys...), resourceMonitoringPermissionKeys...),
 		"developer": append([]string(nil), developerRolePermissionKeys...),
 		"tester":    append([]string(nil), testerRolePermissionKeys...),

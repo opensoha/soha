@@ -242,6 +242,7 @@ export interface MenuWorkbenchSummary {
 
 export const MENU_WORKBENCH_ORDER: MenuWorkbenchSurface[] = [
   'home',
+  'space',
   'platform',
   'delivery',
   'monitoring',
@@ -255,6 +256,7 @@ export const MENU_WORKBENCH_ORDER: MenuWorkbenchSurface[] = [
 
 export const MENU_WORKBENCH_LABELS: Record<MenuWorkbenchSurface, string> = {
   home: '门户',
+  space: '空间工作台',
   platform: 'k8s工作台',
   compute: '计算资源工作台',
   ai: 'AI工作台',

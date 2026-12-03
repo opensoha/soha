@@ -47,8 +47,9 @@ describe('menu workbench presentation', () => {
     expect(keys).toContain('platform.resource-monitoring.memory.view')
   })
   it('uses the product order and portal label', () => {
-    expect(MENU_WORKBENCH_ORDER.slice(0, 8)).toEqual([
+    expect(MENU_WORKBENCH_ORDER.slice(0, 9)).toEqual([
       'home',
+      'space',
       'platform',
       'delivery',
       'monitoring',
@@ -58,5 +59,6 @@ describe('menu workbench presentation', () => {
       'settings',
     ])
     expect(MENU_WORKBENCH_LABELS.home).toBe('门户')
+    expect(MENU_WORKBENCH_LABELS.space).toBe('空间工作台')
   })
 })

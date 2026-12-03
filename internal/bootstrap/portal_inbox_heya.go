@@ -14,10 +14,12 @@ import (
 )
 
 type portalHeyaSource struct {
-	reception   *appmesh.Reception
-	delegations *appmesh.Delegations
-	assets      *appmesh.Service
-	access      *appcopilot.Service
+	reception          *appmesh.Reception
+	delegations        *appmesh.Delegations
+	assets             *appmesh.Service
+	access             *appcopilot.Service
+	visitStore         spaceMapVisitStore
+	visitModuleEnabled func() bool
 }
 
 func (s *portalHeyaSource) ListHeyaItems(ctx context.Context, principal identity.Principal) ([]inbox.Item, error) {

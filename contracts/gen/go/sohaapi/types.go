@@ -14504,6 +14504,270 @@ func (e SourceFileEncoding) Valid() bool {
 	}
 }
 
+// Defines values for SpaceMapActivityState.
+const (
+	SpaceMapActivityStateActive   SpaceMapActivityState = "active"
+	SpaceMapActivityStateInactive SpaceMapActivityState = "inactive"
+	SpaceMapActivityStateUnknown  SpaceMapActivityState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapActivityState enum.
+func (e SpaceMapActivityState) Valid() bool {
+	switch e {
+	case SpaceMapActivityStateActive:
+		return true
+	case SpaceMapActivityStateInactive:
+		return true
+	case SpaceMapActivityStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAssistantVisitKind.
+const (
+	SpaceMapAssistantVisitKindDelegation SpaceMapAssistantVisitKind = "delegation"
+	SpaceMapAssistantVisitKindInquiry    SpaceMapAssistantVisitKind = "inquiry"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAssistantVisitKind enum.
+func (e SpaceMapAssistantVisitKind) Valid() bool {
+	switch e {
+	case SpaceMapAssistantVisitKindDelegation:
+		return true
+	case SpaceMapAssistantVisitKindInquiry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAssistantVisitScope.
+const (
+	SpaceMapAssistantVisitScopeOrganization SpaceMapAssistantVisitScope = "organization"
+	SpaceMapAssistantVisitScopeSelf         SpaceMapAssistantVisitScope = "self"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAssistantVisitScope enum.
+func (e SpaceMapAssistantVisitScope) Valid() bool {
+	switch e {
+	case SpaceMapAssistantVisitScopeOrganization:
+		return true
+	case SpaceMapAssistantVisitScopeSelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarGenerateInputPreferredStyle.
+const (
+	SpaceMapAvatarPreferredStyleAnime SpaceMapAvatarGenerateInputPreferredStyle = "anime"
+	SpaceMapAvatarPreferredStyleAuto  SpaceMapAvatarGenerateInputPreferredStyle = "auto"
+	SpaceMapAvatarPreferredStylePixel SpaceMapAvatarGenerateInputPreferredStyle = "pixel"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarGenerateInputPreferredStyle enum.
+func (e SpaceMapAvatarGenerateInputPreferredStyle) Valid() bool {
+	switch e {
+	case SpaceMapAvatarPreferredStyleAnime:
+		return true
+	case SpaceMapAvatarPreferredStyleAuto:
+		return true
+	case SpaceMapAvatarPreferredStylePixel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarSpecAccessory.
+const (
+	SpaceMapAvatarAccessoryCap        SpaceMapAvatarSpecAccessory = "cap"
+	SpaceMapAvatarAccessoryCatEars    SpaceMapAvatarSpecAccessory = "cat_ears"
+	SpaceMapAvatarAccessoryGlasses    SpaceMapAvatarSpecAccessory = "glasses"
+	SpaceMapAvatarAccessoryHalo       SpaceMapAvatarSpecAccessory = "halo"
+	SpaceMapAvatarAccessoryHeadphones SpaceMapAvatarSpecAccessory = "headphones"
+	SpaceMapAvatarAccessoryNone       SpaceMapAvatarSpecAccessory = "none"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarSpecAccessory enum.
+func (e SpaceMapAvatarSpecAccessory) Valid() bool {
+	switch e {
+	case SpaceMapAvatarAccessoryCap:
+		return true
+	case SpaceMapAvatarAccessoryCatEars:
+		return true
+	case SpaceMapAvatarAccessoryGlasses:
+		return true
+	case SpaceMapAvatarAccessoryHalo:
+		return true
+	case SpaceMapAvatarAccessoryHeadphones:
+		return true
+	case SpaceMapAvatarAccessoryNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarSpecExpression.
+const (
+	SpaceMapAvatarExpressionCool    SpaceMapAvatarSpecExpression = "cool"
+	SpaceMapAvatarExpressionFocused SpaceMapAvatarSpecExpression = "focused"
+	SpaceMapAvatarExpressionHappy   SpaceMapAvatarSpecExpression = "happy"
+	SpaceMapAvatarExpressionSleepy  SpaceMapAvatarSpecExpression = "sleepy"
+	SpaceMapAvatarExpressionWink    SpaceMapAvatarSpecExpression = "wink"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarSpecExpression enum.
+func (e SpaceMapAvatarSpecExpression) Valid() bool {
+	switch e {
+	case SpaceMapAvatarExpressionCool:
+		return true
+	case SpaceMapAvatarExpressionFocused:
+		return true
+	case SpaceMapAvatarExpressionHappy:
+		return true
+	case SpaceMapAvatarExpressionSleepy:
+		return true
+	case SpaceMapAvatarExpressionWink:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarSpecHairStyle.
+const (
+	SpaceMapAvatarHairCurly     SpaceMapAvatarSpecHairStyle = "curly"
+	SpaceMapAvatarHairCyber     SpaceMapAvatarSpecHairStyle = "cyber"
+	SpaceMapAvatarHairLong      SpaceMapAvatarSpecHairStyle = "long"
+	SpaceMapAvatarHairPonytail  SpaceMapAvatarSpecHairStyle = "ponytail"
+	SpaceMapAvatarHairShort     SpaceMapAvatarSpecHairStyle = "short"
+	SpaceMapAvatarHairTwintails SpaceMapAvatarSpecHairStyle = "twintails"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarSpecHairStyle enum.
+func (e SpaceMapAvatarSpecHairStyle) Valid() bool {
+	switch e {
+	case SpaceMapAvatarHairCurly:
+		return true
+	case SpaceMapAvatarHairCyber:
+		return true
+	case SpaceMapAvatarHairLong:
+		return true
+	case SpaceMapAvatarHairPonytail:
+		return true
+	case SpaceMapAvatarHairShort:
+		return true
+	case SpaceMapAvatarHairTwintails:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapAvatarSpecStyle.
+const (
+	SpaceMapAvatarStyleAnime SpaceMapAvatarSpecStyle = "anime"
+	SpaceMapAvatarStylePixel SpaceMapAvatarSpecStyle = "pixel"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapAvatarSpecStyle enum.
+func (e SpaceMapAvatarSpecStyle) Valid() bool {
+	switch e {
+	case SpaceMapAvatarStyleAnime:
+		return true
+	case SpaceMapAvatarStylePixel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapFloorKind.
+const (
+	SpaceMapFloorKindMachineRoom SpaceMapFloorKind = "machine_room"
+	SpaceMapFloorKindOffice      SpaceMapFloorKind = "office"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapFloorKind enum.
+func (e SpaceMapFloorKind) Valid() bool {
+	switch e {
+	case SpaceMapFloorKindMachineRoom:
+		return true
+	case SpaceMapFloorKindOffice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapPlacementKind.
+const (
+	SpaceMapPlacementKindNetworkDevice SpaceMapPlacementKind = "network_device"
+	SpaceMapPlacementKindRack          SpaceMapPlacementKind = "rack"
+	SpaceMapPlacementKindSeat          SpaceMapPlacementKind = "seat"
+	SpaceMapPlacementKindServer        SpaceMapPlacementKind = "server"
+	SpaceMapPlacementKindSwitch        SpaceMapPlacementKind = "switch"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapPlacementKind enum.
+func (e SpaceMapPlacementKind) Valid() bool {
+	switch e {
+	case SpaceMapPlacementKindNetworkDevice:
+		return true
+	case SpaceMapPlacementKindRack:
+		return true
+	case SpaceMapPlacementKindSeat:
+		return true
+	case SpaceMapPlacementKindServer:
+		return true
+	case SpaceMapPlacementKindSwitch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapResourceKind.
+const (
+	SpaceMapResourceKindDockerHost SpaceMapResourceKind = "docker_host"
+	SpaceMapResourceKindNasBinding SpaceMapResourceKind = "nas_binding"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapResourceKind enum.
+func (e SpaceMapResourceKind) Valid() bool {
+	switch e {
+	case SpaceMapResourceKindDockerHost:
+		return true
+	case SpaceMapResourceKindNasBinding:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceMapShowcaseSource.
+const (
+	SpaceMapShowcaseSourceAppHosting    SpaceMapShowcaseSource = "app_hosting"
+	SpaceMapShowcaseSourceAssistantMesh SpaceMapShowcaseSource = "assistant_mesh"
+)
+
+// Valid indicates whether the value is a known member of the SpaceMapShowcaseSource enum.
+func (e SpaceMapShowcaseSource) Valid() bool {
+	switch e {
+	case SpaceMapShowcaseSourceAppHosting:
+		return true
+	case SpaceMapShowcaseSourceAssistantMesh:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SystemIntegrationCategory.
 const (
 	SystemIntegrationCategoryAI                SystemIntegrationCategory = "ai"
@@ -17852,6 +18116,24 @@ func (e SetWorkbenchRuntimeAssetEnabledParamsKind) Valid() bool {
 	case SetWorkbenchRuntimeAssetEnabledParamsKindMCP:
 		return true
 	case SetWorkbenchRuntimeAssetEnabledParamsKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSpaceMapAssistantVisitsParamsScope.
+const (
+	SpaceMapAssistantVisitQueryScopeOrganization ListSpaceMapAssistantVisitsParamsScope = "organization"
+	SpaceMapAssistantVisitQueryScopeSelf         ListSpaceMapAssistantVisitsParamsScope = "self"
+)
+
+// Valid indicates whether the value is a known member of the ListSpaceMapAssistantVisitsParamsScope enum.
+func (e ListSpaceMapAssistantVisitsParamsScope) Valid() bool {
+	switch e {
+	case SpaceMapAssistantVisitQueryScopeOrganization:
+		return true
+	case SpaceMapAssistantVisitQueryScopeSelf:
 		return true
 	default:
 		return false
@@ -40122,6 +40404,327 @@ type SourceTagListEnvelope struct {
 	Items []SourceTag `json:"items"`
 }
 
+// SpaceMapActivityState Activity derived from the server clock and a five-minute foreground window. Recent foreground use is active; absent recent activity is inactive; unavailable evidence is unknown.
+type SpaceMapActivityState string
+
+// SpaceMapAssistantVisitDirection Exact directional visit count for one visitor and recipient pair in the queried window.
+type SpaceMapAssistantVisitDirection struct {
+	Count           int                `json:"count"`
+	RecipientUserID openapi_types.UUID `json:"recipientUserId"`
+	VisitorUserID   openapi_types.UUID `json:"visitorUserId"`
+}
+
+// SpaceMapAssistantVisitEnvelope defines model for SpaceMapAssistantVisitEnvelope.
+type SpaceMapAssistantVisitEnvelope struct {
+	// Data Scoped assistant-visit graph metadata and one timeline page for the server-resolved queried window.
+	Data SpaceMapAssistantVisitPage `json:"data"`
+}
+
+// SpaceMapAssistantVisitKind Persisted cross-user Assistant Mesh event kind. Inquiry and delegation reflect creation only; replies, retries, aliases, and status changes do not create additional visits.
+type SpaceMapAssistantVisitKind string
+
+// SpaceMapAssistantVisitPage Scoped assistant-visit graph metadata and one timeline page for the server-resolved queried window.
+type SpaceMapAssistantVisitPage struct {
+	// CanViewOrganization True only when the caller may query organization-wide assistant visits.
+	CanViewOrganization bool `json:"canViewOrganization"`
+
+	// Directions Exact directional counts for the queried window, sorted by count descending and then both stable user IDs.
+	Directions []SpaceMapAssistantVisitDirection `json:"directions"`
+
+	// From Inclusive start of the queried window, resolved by the server when omitted.
+	From time.Time `json:"from"`
+
+	// GraphTruncated True when additional directions exist beyond the returned graph.
+	GraphTruncated bool `json:"graphTruncated"`
+
+	// NextCursor Opaque cursor for the next record page under the same scope, filters, and window; absent on the last page.
+	NextCursor string `json:"nextCursor,omitempty"`
+
+	// People Active users referenced by the scoped directions and records, plus any matching visitor query person.
+	People []SpaceMapAssistantVisitPerson `json:"people"`
+
+	// Records Current timeline page, stably ordered by visitedAt, kind, and id.
+	Records []SpaceMapAssistantVisitRecord `json:"records"`
+
+	// Scope Visibility scope of an assistant-visit query. Self is limited to the caller's outbound visits; organization requires space_map.assistant_visits.view_all.
+	Scope SpaceMapAssistantVisitScope `json:"scope"`
+
+	// Until Exclusive end of the queried window, resolved by the server when omitted.
+	Until        time.Time          `json:"until"`
+	ViewerUserID openapi_types.UUID `json:"viewerUserId"`
+}
+
+// SpaceMapAssistantVisitPerson Active user metadata for a person referenced by a scoped assistant-visit result.
+type SpaceMapAssistantVisitPerson struct {
+	DisplayName string             `json:"displayName"`
+	UserID      openapi_types.UUID `json:"userId"`
+}
+
+// SpaceMapAssistantVisitRecord One persisted cross-user Assistant Mesh inquiry or delegation creation. It contains historical metadata only and never message content or execution details.
+type SpaceMapAssistantVisitRecord struct {
+	ID string `json:"id"`
+
+	// Kind Persisted cross-user Assistant Mesh event kind. Inquiry and delegation reflect creation only; replies, retries, aliases, and status changes do not create additional visits.
+	Kind            SpaceMapAssistantVisitKind `json:"kind"`
+	RecipientUserID openapi_types.UUID         `json:"recipientUserId"`
+
+	// VisitedAt Original persisted visit creation time.
+	VisitedAt     time.Time          `json:"visitedAt"`
+	VisitorUserID openapi_types.UUID `json:"visitorUserId"`
+}
+
+// SpaceMapAssistantVisitScope Visibility scope of an assistant-visit query. Self is limited to the caller's outbound visits; organization requires space_map.assistant_visits.view_all.
+type SpaceMapAssistantVisitScope string
+
+// SpaceMapAvatarGenerateEnvelope defines model for SpaceMapAvatarGenerateEnvelope.
+type SpaceMapAvatarGenerateEnvelope struct {
+	Avatar    SpaceMapAvatarSpec `json:"avatar"`
+	Model     string             `json:"model,omitempty"`
+	RequestID string             `json:"requestId,omitempty"`
+}
+
+// SpaceMapAvatarGenerateInput defines model for SpaceMapAvatarGenerateInput.
+type SpaceMapAvatarGenerateInput struct {
+	PreferredStyle SpaceMapAvatarGenerateInputPreferredStyle `json:"preferredStyle,omitempty"`
+
+	// Prompt Natural-language description of the employee's desired pixel or anime character.
+	Prompt string `json:"prompt"`
+}
+
+// SpaceMapAvatarGenerateInputPreferredStyle defines model for SpaceMapAvatarGenerateInput.PreferredStyle.
+type SpaceMapAvatarGenerateInputPreferredStyle string
+
+// SpaceMapAvatarSpec defines model for SpaceMapAvatarSpec.
+type SpaceMapAvatarSpec struct {
+	AccentColor string                       `json:"accentColor"`
+	Accessory   SpaceMapAvatarSpecAccessory  `json:"accessory"`
+	Expression  SpaceMapAvatarSpecExpression `json:"expression"`
+	HairColor   string                       `json:"hairColor"`
+	HairStyle   SpaceMapAvatarSpecHairStyle  `json:"hairStyle"`
+	OutfitColor string                       `json:"outfitColor"`
+	PantsColor  string                       `json:"pantsColor"`
+	SkinColor   string                       `json:"skinColor"`
+	StatusText  string                       `json:"statusText,omitempty"`
+	Style       SpaceMapAvatarSpecStyle      `json:"style"`
+}
+
+// SpaceMapAvatarSpecAccessory defines model for SpaceMapAvatarSpec.Accessory.
+type SpaceMapAvatarSpecAccessory string
+
+// SpaceMapAvatarSpecExpression defines model for SpaceMapAvatarSpec.Expression.
+type SpaceMapAvatarSpecExpression string
+
+// SpaceMapAvatarSpecHairStyle defines model for SpaceMapAvatarSpec.HairStyle.
+type SpaceMapAvatarSpecHairStyle string
+
+// SpaceMapAvatarSpecStyle defines model for SpaceMapAvatarSpec.Style.
+type SpaceMapAvatarSpecStyle string
+
+// SpaceMapDemo defines model for SpaceMapDemo.
+type SpaceMapDemo struct {
+	// AccessURL Access URL of an authorized application published with Soha App Hosting.
+	AccessURL string `json:"accessUrl"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+}
+
+// SpaceMapFloor defines model for SpaceMapFloor.
+type SpaceMapFloor struct {
+	// Depth Positive floor depth in meters; zero is rejected by the server.
+	Depth float32 `json:"depth"`
+	ID    string  `json:"id"`
+
+	// Kind Physical floor category. A floor's kind is immutable after creation.
+	Kind       SpaceMapFloorKind   `json:"kind"`
+	Name       string              `json:"name"`
+	People     []SpaceMapPerson    `json:"people"`
+	Placements []SpaceMapPlacement `json:"placements"`
+	Version    int                 `json:"version"`
+
+	// Width Positive floor width in meters; zero is rejected by the server.
+	Width float32 `json:"width"`
+}
+
+// SpaceMapFloorEnvelope defines model for SpaceMapFloorEnvelope.
+type SpaceMapFloorEnvelope struct {
+	Item SpaceMapFloor `json:"item"`
+}
+
+// SpaceMapFloorInput Floor dimensions are positive meters and placement x/y are nonnegative meters. A version of 0 creates a floor with version 1. A positive version must equal the stored version. The path supplies the floor id and kind cannot change after creation. At most 500 placements are accepted. Person-seat, rack, overlap, and resource-binding rules are validated atomically.
+type SpaceMapFloorInput struct {
+	// Depth Positive floor depth in meters; zero is rejected by the server.
+	Depth float32 `json:"depth"`
+
+	// Kind Physical floor category. A floor's kind is immutable after creation.
+	Kind       SpaceMapFloorKind        `json:"kind"`
+	Name       string                   `json:"name"`
+	Placements []SpaceMapPlacementInput `json:"placements"`
+	Version    int                      `json:"version"`
+
+	// Width Positive floor width in meters; zero is rejected by the server.
+	Width float32 `json:"width"`
+}
+
+// SpaceMapFloorKind Physical floor category. A floor's kind is immutable after creation.
+type SpaceMapFloorKind string
+
+// SpaceMapFloorListEnvelope defines model for SpaceMapFloorListEnvelope.
+type SpaceMapFloorListEnvelope struct {
+	// CanManage True only when the principal has space_map.layouts.manage.
+	CanManage bool `json:"canManage"`
+
+	// CanViewMachineRoom True only when the principal has space_map.machine_room.view; management permission does not imply this.
+	CanViewMachineRoom bool                   `json:"canViewMachineRoom"`
+	Floors             []SpaceMapFloorSummary `json:"floors"`
+}
+
+// SpaceMapFloorSummary defines model for SpaceMapFloorSummary.
+type SpaceMapFloorSummary struct {
+	ID string `json:"id"`
+
+	// Kind Physical floor category. A floor's kind is immutable after creation.
+	Kind    SpaceMapFloorKind `json:"kind"`
+	Name    string            `json:"name"`
+	Version int               `json:"version"`
+}
+
+// SpaceMapKnowledgeItem defines model for SpaceMapKnowledgeItem.
+type SpaceMapKnowledgeItem struct {
+	ID      string `json:"id"`
+	Summary string `json:"summary,omitempty"`
+	Title   string `json:"title"`
+}
+
+// SpaceMapPerson defines model for SpaceMapPerson.
+type SpaceMapPerson struct {
+	// Activity Activity derived from the server clock and a five-minute foreground window. Recent foreground use is active; absent recent activity is inactive; unavailable evidence is unknown.
+	Activity SpaceMapActivityState `json:"activity"`
+
+	// AvatarURL Optional avatar URL for the organization employee. It is not a session or credential value.
+	AvatarURL   string `json:"avatarUrl,omitempty"`
+	DisplayName string `json:"displayName"`
+	UserID      string `json:"userId"`
+}
+
+// SpaceMapPersonListEnvelope defines model for SpaceMapPersonListEnvelope.
+type SpaceMapPersonListEnvelope struct {
+	// Items Bounded active organization employees for layout assignment.
+	Items []SpaceMapPerson `json:"items"`
+}
+
+// SpaceMapPlacement A visible placement. Rack-mounted assets report parent-rack geometry. When the principal lacks read authorization for a bound source, resourceKind and resourceId are omitted and no href is emitted.
+type SpaceMapPlacement struct {
+	ID string `json:"id"`
+
+	// Kind Floor placement category. Seats may reference one person; racks contain measurable rack-mounted assets.
+	Kind      SpaceMapPlacementKind `json:"kind"`
+	Label     string                `json:"label"`
+	RackID    string                `json:"rackId,omitempty"`
+	RackUnits int                   `json:"rackUnits,omitempty"`
+
+	// ResourceHref Existing built-UI link for the authorized owning resource, either /compute/runtimes/hosts/{id} or /network-access/nas-bindings. Omitted when the source read authorization check fails.
+	ResourceHref string `json:"resourceHref,omitempty"`
+	ResourceID   string `json:"resourceId,omitempty"`
+
+	// ResourceKind Existing resource kinds that may be linked from a placement. Other resource kinds and external hosting links are rejected.
+	ResourceKind SpaceMapResourceKind `json:"resourceKind,omitempty"`
+
+	// ResourceStatus Optional redacted status for a resource the principal may read. Omitted with the binding identifiers when source visibility is unavailable.
+	ResourceStatus string  `json:"resourceStatus,omitempty"`
+	StartUnit      int     `json:"startUnit,omitempty"`
+	UnitHeight     int     `json:"unitHeight,omitempty"`
+	UserID         string  `json:"userId,omitempty"`
+	X              float32 `json:"x"`
+	Y              float32 `json:"y"`
+}
+
+// SpaceMapPlacementInput One placement in floor meters. x and y are nonnegative. userId is permitted only for a seat and must identify at most one active person seat across all floors. rackId is permitted only for a rack-mounted asset, whose position and footprint come from the parent rack. rackUnits is 1..60; startUnit and unitHeight must be positive. Rack-mounted ranges must not overlap. A resource binding is allowed only when resourceKind matches the placement kind and is unique across the map.
+type SpaceMapPlacementInput struct {
+	ID string `json:"id"`
+
+	// Kind Floor placement category. Seats may reference one person; racks contain measurable rack-mounted assets.
+	Kind  SpaceMapPlacementKind `json:"kind"`
+	Label string                `json:"label"`
+
+	// RackID Parent rack placement id for a rack-mounted server, switch, or network_device. The parent rack supplies geometry and overlap is rejected.
+	RackID    string `json:"rackId,omitempty"`
+	RackUnits int    `json:"rackUnits,omitempty"`
+
+	// ResourceID Existing docker_host or nas_binding identifier. The server verifies the placement kind and map-wide uniqueness and omits the binding identifier when the principal lacks source read authorization.
+	ResourceID string `json:"resourceId,omitempty"`
+
+	// ResourceKind Existing resource kinds that may be linked from a placement. Other resource kinds and external hosting links are rejected.
+	ResourceKind SpaceMapResourceKind `json:"resourceKind,omitempty"`
+	StartUnit    int                  `json:"startUnit,omitempty"`
+	UnitHeight   int                  `json:"unitHeight,omitempty"`
+
+	// UserID Optional active organization employee assigned to a seat. Rejected for non-seat placements and reused by another active seat.
+	UserID string  `json:"userId,omitempty"`
+	X      float32 `json:"x"`
+	Y      float32 `json:"y"`
+}
+
+// SpaceMapPlacementKind Floor placement category. Seats may reference one person; racks contain measurable rack-mounted assets.
+type SpaceMapPlacementKind string
+
+// SpaceMapResourceKind Existing resource kinds that may be linked from a placement. Other resource kinds and external hosting links are rejected.
+type SpaceMapResourceKind string
+
+// SpaceMapResourceLocationEnvelope defines model for SpaceMapResourceLocationEnvelope.
+type SpaceMapResourceLocationEnvelope struct {
+	FloorID     string `json:"floorId"`
+	PlacementID string `json:"placementId"`
+}
+
+// SpaceMapSeatMapImportEnvelope defines model for SpaceMapSeatMapImportEnvelope.
+type SpaceMapSeatMapImportEnvelope struct {
+	// Depth Suggested positive floor depth in meters.
+	Depth float32 `json:"depth"`
+
+	// Model Public model identifier from AI Workbench used for conversion.
+	Model      string                   `json:"model,omitempty"`
+	Name       string                   `json:"name"`
+	Placements []SpaceMapPlacementInput `json:"placements"`
+
+	// RequestID AI Gateway relay request identifier for traceability.
+	RequestID string   `json:"requestId,omitempty"`
+	Warnings  []string `json:"warnings"`
+
+	// Width Suggested positive floor width in meters.
+	Width float32 `json:"width"`
+}
+
+// SpaceMapSeatMapImportInput Enterprise office seating map image submitted to the AI Workbench model for conversion into a 3D office seat layout draft.
+type SpaceMapSeatMapImportInput struct {
+	// DepthHint Optional floor depth in meters used to calibrate extracted seat coordinates.
+	DepthHint float32 `json:"depthHint,omitempty"`
+
+	// FloorName Optional floor name hint to preserve in the generated draft.
+	FloorName string `json:"floorName,omitempty"`
+
+	// ImageDataURL Base64 data URL (PNG, JPEG, or WebP) of the office seating chart image.
+	ImageDataURL string `json:"imageDataUrl"`
+
+	// Notes Optional layout hints such as row naming or seating zones.
+	Notes string `json:"notes,omitempty"`
+
+	// WidthHint Optional floor width in meters used to calibrate extracted seat coordinates.
+	WidthHint float32 `json:"widthHint,omitempty"`
+}
+
+// SpaceMapSeatShowcaseEnvelope defines model for SpaceMapSeatShowcaseEnvelope.
+type SpaceMapSeatShowcaseEnvelope struct {
+	Demos           []SpaceMapDemo          `json:"demos"`
+	ExperienceCards []SpaceMapKnowledgeItem `json:"experienceCards"`
+	Skills          []SpaceMapKnowledgeItem `json:"skills"`
+
+	// UnavailableSources Sources whose existing visibility check or read failed. Other sources remain populated independently.
+	UnavailableSources []SpaceMapShowcaseSource `json:"unavailableSources"`
+}
+
+// SpaceMapShowcaseSource Showcase sources with existing visibility rules. Wi-Fi collection and external hosting are not sources.
+type SpaceMapShowcaseSource string
+
 // StorageDriverDescriptor defines model for StorageDriverDescriptor.
 type StorageDriverDescriptor struct {
 	ConfigSchema JSONSchema `json:"configSchema"`
@@ -46566,6 +47169,40 @@ type GetSourceRepositoryFileParams struct {
 	Path string `form:"path" json:"path"`
 }
 
+// ListSpaceMapAssistantVisitsParams defines parameters for ListSpaceMapAssistantVisits.
+type ListSpaceMapAssistantVisitsParams struct {
+	// Scope Self limits results to the caller's outbound visits. Organization requires space_map.assistant_visits.view_all.
+	Scope ListSpaceMapAssistantVisitsParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// VisitorUserID Visitor user UUID. A visitor other than the caller requires space_map.assistant_visits.view_all.
+	VisitorUserID openapi_types.UUID `form:"visitorUserId,omitempty" json:"visitorUserId,omitempty"`
+
+	// RecipientUserID Recipient user UUID.
+	RecipientUserID openapi_types.UUID `form:"recipientUserId,omitempty" json:"recipientUserId,omitempty"`
+
+	// VisitorQuery Organization-only case-insensitive name or username filter for visitors. It is invalid with self scope.
+	VisitorQuery string `form:"visitorQuery,omitempty" json:"visitorQuery,omitempty"`
+
+	// From Inclusive RFC3339 start of the queried window. Supply together with until. Defaults with until to the last rolling seven days.
+	From time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// Until Exclusive RFC3339 end of the queried window. Supply together with from. Defaults to server time; the maximum window is 30 days.
+	Until time.Time `form:"until,omitempty" json:"until,omitempty"`
+	Limit int       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque scoped cursor returned by this operation for the same filters and window.
+	Cursor string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSpaceMapAssistantVisitsParamsScope defines parameters for ListSpaceMapAssistantVisits.
+type ListSpaceMapAssistantVisitsParamsScope string
+
+// SearchSpaceMapPeopleParams defines parameters for SearchSpaceMapPeople.
+type SearchSpaceMapPeopleParams struct {
+	// Query Case-insensitive display-name or employee identifier search. Empty returns the bounded active roster.
+	Query string `form:"query,omitempty" json:"query,omitempty"`
+}
+
 // ListSystemIntegrationsParams defines parameters for ListSystemIntegrations.
 type ListSystemIntegrationsParams struct {
 	Category     SystemIntegrationCategory `form:"category,omitempty" json:"category,omitempty"`
@@ -48219,6 +48856,15 @@ type UploadSoftwarePackageMultipartRequestBody = SoftwarePackageUploadRequest
 
 // ImportSoftwarePackageJSONRequestBody defines body for ImportSoftwarePackage for application/json ContentType.
 type ImportSoftwarePackageJSONRequestBody = SoftwarePackageURLImportRequest
+
+// GenerateSpaceMapAvatarJSONRequestBody defines body for GenerateSpaceMapAvatar for application/json ContentType.
+type GenerateSpaceMapAvatarJSONRequestBody = SpaceMapAvatarGenerateInput
+
+// ImportSpaceMapSeatMapJSONRequestBody defines body for ImportSpaceMapSeatMap for application/json ContentType.
+type ImportSpaceMapSeatMapJSONRequestBody = SpaceMapSeatMapImportInput
+
+// SaveSpaceMapFloorJSONRequestBody defines body for SaveSpaceMapFloor for application/json ContentType.
+type SaveSpaceMapFloorJSONRequestBody = SpaceMapFloorInput
 
 // PrepareAgentSSHSessionJSONRequestBody defines body for PrepareAgentSSHSession for application/json ContentType.
 type PrepareAgentSSHSessionJSONRequestBody = AgentSSHSessionRequest

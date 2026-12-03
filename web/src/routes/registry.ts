@@ -12,6 +12,10 @@ import { pluginRoutes } from '@/features/plugins/routes'
 import { providerPortalRoutes } from '@/features/provider-portal/routes'
 import { secretRoutes } from '@/features/secrets'
 import { settingsRoutes } from '@/features/settings/routes'
+import {
+  spaceMapRoutes,
+  spaceNetworkPreviewRoutes,
+} from '@/features/space-map/routes'
 import { systemRoutes } from '@/features/system/routes'
 import { assertValidRouteDefinitions, resolveRouteDefinitions } from './definitions'
 import { fallbackRoutes } from './fallback-routes'
@@ -28,6 +32,8 @@ export const featureRouteManifests = [
   networkAccessRoutes,
   ...observabilityRouteManifests,
   providerPortalRoutes,
+  spaceMapRoutes,
+  ...(import.meta.env.VITE_SOHA_SPACE_NETWORK_PREVIEW === '1' ? [spaceNetworkPreviewRoutes] : []),
   pluginRoutes,
   secretRoutes,
   ...identityRouteManifests,

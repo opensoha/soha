@@ -9,6 +9,7 @@ const routePages = vi.hoisted(() => ({
   applicationDetail: () => null,
   security: () => null,
   inbox: () => null,
+  spaceMap: () => null,
 }))
 
 vi.mock('./catalog/page', () => ({ SohaProviderPortalPage: routePages.catalog }))
@@ -26,9 +27,10 @@ vi.mock('./application-detail/page', () => ({
 }))
 vi.mock('./security/page', () => ({ PortalSecurityPage: routePages.security }))
 vi.mock('./inbox/page', () => ({ PortalInboxPage: routePages.inbox }))
+vi.mock('../space-map/page', () => ({ PortalSpaceMapPage: routePages.spaceMap }))
 
 describe('Provider Portal route manifest', () => {
-  it('maps all seven portal routes to distinct leaf modules with scoped permissions', async () => {
+  it('maps all eight portal routes to distinct leaf modules with scoped permissions', async () => {
     const expectedPages = new Map([
       ['provider-portal', routePages.catalog],
       ['provider-portal-colleague-works', routePages.colleagueWorks],
@@ -37,9 +39,10 @@ describe('Provider Portal route manifest', () => {
       ['provider-portal-application-detail', routePages.applicationDetail],
       ['provider-portal-security', routePages.security],
       ['provider-portal-inbox', routePages.inbox],
+      ['provider-portal-space-map', routePages.spaceMap],
     ])
 
-    expect(providerPortalRoutes).toHaveLength(7)
+    expect(providerPortalRoutes).toHaveLength(8)
     expect(providerPortalRoutes.every((route) => route.shell === 'app')).toBe(true)
     expect(providerPortalRoutes[0].meta).toMatchObject({
       path: '/portal',
@@ -55,6 +58,19 @@ describe('Provider Portal route manifest', () => {
       navVisible: false,
       parentId: 'provider-portal',
       workbenchId: 'home',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    })
+    expect(
+      providerPortalRoutes.find((route) => route.meta.id === 'provider-portal-space-map')?.meta,
+    ).toMatchObject({
+      path: '/portal/space-map',
+      title: '空间地图',
+      workbenchId: 'home',
+      navVisible: false,
+      parentId: 'provider-portal',
       menuId: 'home-workbench',
       permissionKey: 'identity.portal.view',
       scopeMode: 'passive',
@@ -113,6 +129,6 @@ describe('Provider Portal route manifest', () => {
       }),
     )
 
-    expect(new Set(loadedPages).size).toBe(7)
+    expect(new Set(loadedPages).size).toBe(8)
   })
 })

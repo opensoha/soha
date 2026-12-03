@@ -989,10 +989,17 @@ a {
 }
 
 .soha-rail-grouped-nav__direct,
-.soha-rail-group__list {
+.soha-rail-group__list,
+.soha-rail-grouped-nav__bottom {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.soha-rail-grouped-nav__bottom {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--soha-hairline);
 }
 
 .soha-rail-group {

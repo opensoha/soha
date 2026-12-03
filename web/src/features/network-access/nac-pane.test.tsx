@@ -4,6 +4,7 @@ import { act } from 'react'
 import { App as AntdApp } from 'antd'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NetworkSession } from '@opensoha/contracts/gen/ts/sohaapi'
 import { NetworkNASBindingsPane, NetworkSessionsPane } from './nac-pane'
@@ -12,6 +13,7 @@ const apiMocks = vi.hoisted(() => ({
   executeNetworkSessionAction: vi.fn(),
   listNetworkSessions: vi.fn(),
   planNetworkSessionAction: vi.fn(),
+  getNetworkNASBinding: vi.fn(),
   listNetworkNASBindings: vi.fn(),
   updateNetworkNASBinding: vi.fn(),
 }))
@@ -19,6 +21,22 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   ...apiMocks,
+}))
+
+vi.mock('@/features/auth/permission-snapshot', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/auth/permission-snapshot')>()),
+  usePermissionSnapshot: () => ({
+    data: {
+      data: {
+        permissionKeys: ['network_access.nas_bindings.view'],
+        visibleMenuIds: [],
+        visibleMenus: [],
+      },
+    },
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
 }))
 
 const session = {
@@ -167,7 +185,9 @@ describe('network sessions pane', () => {
         root.render(
           <AntdApp>
             <QueryClientProvider client={client}>
-              <NetworkNASBindingsPane canManage />
+              <MemoryRouter>
+                <NetworkNASBindingsPane canManage />
+              </MemoryRouter>
             </QueryClientProvider>
           </AntdApp>,
         ),
@@ -187,7 +207,9 @@ describe('network sessions pane', () => {
           root.render(
             <AntdApp>
               <QueryClientProvider client={client}>
-                <NetworkNASBindingsPane canManage={false} />
+                <MemoryRouter>
+                  <NetworkNASBindingsPane canManage={false} />
+                </MemoryRouter>
               </QueryClientProvider>
             </AntdApp>,
           ),
@@ -237,6 +259,45 @@ describe('network sessions pane', () => {
         )
     },
   )
+  it.each([true, false])('selects the read-only deep link target whether listed or not: %s', async (listed) => {
+    const binding = {
+      id: 'binding-1',
+      name: 'Test NAS',
+      nasId: 'nas-1',
+      runtimeId: 'radius-1',
+      siteId: 'site-1',
+      accessMedium: 'wired',
+      deviceType: 'switch',
+      status: 'active',
+      coaSupported: false,
+      disconnectSupported: true,
+    }
+    apiMocks.listNetworkNASBindings.mockResolvedValue(listed ? [binding] : [])
+    apiMocks.getNetworkNASBinding.mockResolvedValue(binding)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const node = document.createElement('div')
+    document.body.appendChild(node)
+    const root = createRoot(node)
+    roots.push(root)
+    await act(async () =>
+      root.render(
+        <AntdApp>
+          <QueryClientProvider client={client}>
+            <MemoryRouter initialEntries={['/network-access/nas-bindings?bindingId=binding-1']}>
+              <NetworkNASBindingsPane canManage={false} />
+            </MemoryRouter>
+          </QueryClientProvider>
+        </AntdApp>,
+      ),
+    )
+    await settle(client)
+    const selected = document.querySelector<HTMLInputElement>(
+      'input[type="radio"]:checked',
+    )
+    expect(selected).not.toBeNull()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    if (!listed) expect(apiMocks.getNetworkNASBinding).toHaveBeenCalledWith('binding-1')
+  })
   it('separates persisted restrictions from NAS acknowledgements', async () => {
     apiMocks.listNetworkSessions.mockResolvedValue([
       {

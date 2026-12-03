@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:a19104b6b29ddfd972da7fdb98d2fe63ac19c42997c7552d1cdea3ffab79c7c1",
+  "contentHash": "sha256:14eabc58a670d6de07f80eb2fb634568399d0ee7258f958f3b2f7a973654b17d",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -12060,6 +12060,50 @@
         "tenant",
         "workspace",
         "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "space_map.assistant_visits.view_all",
+      "domain": "space_map",
+      "resource": "assistant_visits",
+      "action": "view_all",
+      "displayName": "查看组织助手互访关系",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "space_map.layouts.manage",
+      "domain": "space_map",
+      "resource": "layouts",
+      "action": "manage",
+      "displayName": "管理空间地图布局",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "space_map.machine_room.view",
+      "domain": "space_map",
+      "resource": "machine_room",
+      "action": "view",
+      "displayName": "查看空间地图机房",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
       ],
       "approvalPolicy": "never",
       "status": "active",

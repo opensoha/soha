@@ -3,12 +3,15 @@ import { operationModalStyles } from '@/components/modal-styles'
 import { BooleanTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
+import { hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { useSpaceMapLocateAction } from '@/features/space-map/locate-resource'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import {
   DeleteOutlined,
   EditOutlined,
+  EnvironmentOutlined,
   PlusOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons'
@@ -42,7 +45,8 @@ import {
   Switch,
   Typography,
 } from 'antd'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { formatDateTime } from '@/utils/time'
 import { networkAccessMutations } from './mutations'
 import { networkAccessQueries } from './queries'
@@ -86,10 +90,28 @@ export function NetworkNASBindingsPane({
   const { t, localeCode } = useI18n()
   const text = (zh: string, en: string) => (localeCode === 'zh_CN' ? zh : en)
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedBindingId = searchParams.get('bindingId')?.trim() || undefined
+  const permissionQuery = usePermissionSnapshot()
+  const permission = readableQueryData(permissionQuery)?.data
+  const canLocate = hasPermission(permission, 'identity.portal.view')
+  const locate = useSpaceMapLocateAction()
+  const targetHandled = useRef<string>()
+  const [targetMissing, setTargetMissing] = useState(false)
   const query = useQuery(
     networkAccessQueries.nasBindings(siteId ? { ...LIST_FILTER, siteId } : LIST_FILTER),
   )
   const visibleQueryData = query.isEnabled === false ? undefined : readableQueryData(query)
+  const listedTarget = requestedBindingId
+    ? visibleQueryData?.find((item) => item.id === requestedBindingId)
+    : undefined
+  const loadTarget = !listedTarget && hasPermission(permission, 'network_access.nas_bindings.view')
+  const targetQuery = useQuery(networkAccessQueries.nasBinding(requestedBindingId ?? '', loadTarget))
+  const bindingDetail = requestedBindingId && loadTarget ? readableQueryData(targetQuery) : undefined
+  const detailTarget = bindingDetail && (!siteId || bindingDetail.siteId === siteId)
+    ? bindingDetail
+    : undefined
+  const target = listedTarget ?? detailTarget
   const create = useOperationMutation(networkAccessMutations.nasBindings.create(queryClient), {
     label: ['创建 NAS绑定', 'Create NAS binding'],
     target: (v) => v.nasId,
@@ -164,6 +186,40 @@ export function NetworkNASBindingsPane({
     setEditing(undefined)
     form.resetFields()
   }
+
+  useEffect(() => {
+    if (!requestedBindingId) {
+      targetHandled.current = undefined
+      setTargetMissing(false)
+      return
+    }
+    if (!target) {
+      if (visibleQueryData && (!loadTarget || targetQuery.isError || targetQuery.isSuccess)) {
+        setTargetMissing(true)
+      }
+      return
+    }
+    setTargetMissing(false)
+    if (targetHandled.current === requestedBindingId) return
+    targetHandled.current = requestedBindingId
+    if (canManage) {
+      openEditor(target)
+      const next = new URLSearchParams(searchParams)
+      next.delete('bindingId')
+      setSearchParams(next, { replace: true })
+    }
+  }, [
+    canManage,
+    openEditor,
+    requestedBindingId,
+    searchParams,
+    setSearchParams,
+    loadTarget,
+    target,
+    targetQuery.isError,
+    targetQuery.isSuccess,
+    visibleQueryData,
+  ])
   async function submit() {
     if (!canManage || operationBlocked) return
     try {
@@ -276,7 +332,17 @@ export function NetworkNASBindingsPane({
                     disabled: operationBlocked,
                     onClick: () => openEditor(record),
                   },
-                  { type: 'divider' as const },
+                  ...(canLocate
+                    ? [
+                        {
+                          key: 'locate',
+                          icon: <EnvironmentOutlined />,
+                          label: text('在地图中定位', 'Locate on map'),
+                          onClick: () => void locate('nas_binding', record.id),
+                        },
+                        { type: 'divider' as const },
+                      ]
+                    : [{ type: 'divider' as const }]),
                   {
                     key: 'delete',
                     icon: <DeleteOutlined />,
@@ -309,9 +375,28 @@ export function NetworkNASBindingsPane({
         </>
       )}
 
+      {targetMissing ? (
+        <ContextFeedback
+          type="warning"
+          showIcon
+          title={t('networkAccess.locateMissing', '未找到该网络设备')}
+          description={t(
+            'networkAccess.locateMissing.description',
+            '链接中的 NAS 绑定不存在，或当前账号无权查看该项。',
+          )}
+          closable
+          onClose={() => {
+            setTargetMissing(false)
+            const next = new URLSearchParams(searchParams)
+            next.delete('bindingId')
+            setSearchParams(next, { replace: true })
+          }}
+        />
+      ) : null}
       <TablePane
         columns={columns}
-        items={visibleQueryData}
+        items={detailTarget ? [detailTarget, ...(visibleQueryData ?? [])] : visibleQueryData}
+        selectedRowKey={canManage ? undefined : requestedBindingId}
         loading={query.isLoading}
         refreshing={query.isFetching}
         error={query.isEnabled === false ? null : query.error}

@@ -38,6 +38,7 @@ func registerProtectedRoutes(protected *gin.RouterGroup, cfg cfgpkg.Config, deps
 	registerAccessRoutes(protected, deps)
 	registerDirectorySyncRoutes(protected, deps)
 	registerProviderPortalRoutes(protected, deps)
+	registerSpaceMapRoutes(protected, deps)
 	registerAIGatewayRoutes(protected.Group("", apiMiddleware.RequireModule(deps.ModuleState, "aiGateway")), deps)
 	registerPluginRoutes(protected, deps)
 	registerSoftwareRoutes(protected, deps)

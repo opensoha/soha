@@ -1570,6 +1570,7 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 	}
 	wirePortalInbox(&dependencies, cfg.Modules, repos, core, delivery, gateway, heya)
 	wirePortalOnboarding(&dependencies, infra.databaseStore.DB(), cfg.Modules, core, heya)
+	wireSpaceMap(&dependencies, infra.databaseStore.DB(), core, delivery, gateway, heya)
 	wirePlatformRouteHandlers(&dependencies, cfg, infra, core, delivery, platform)
 	return dependencies, nil
 }

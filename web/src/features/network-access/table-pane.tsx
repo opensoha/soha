@@ -27,6 +27,7 @@ interface TablePaneProps<
   onRefresh: () => void
   refreshing: boolean
   searchPlaceholder: string
+  selectedRowKey?: string
 }
 export function TablePane<
   T extends {
@@ -43,6 +44,7 @@ export function TablePane<
   onRefresh,
   refreshing,
   searchPlaceholder,
+  selectedRowKey,
 }: TablePaneProps<T>) {
   const { t } = useI18n()
   const items = sourceItems ?? []
@@ -116,6 +118,16 @@ export function TablePane<
         loading={loading}
         localSorting
         rowKey="id"
+        rowSelection={
+          selectedRowKey
+            ? {
+                type: 'radio',
+                selectedRowKeys: [selectedRowKey],
+                hideSelectAll: true,
+                onChange: () => undefined,
+              }
+            : undefined
+        }
         shellClassName="soha-management-table-shell"
         headerExtra={tableActions}
         columnSettingPlacement="header"

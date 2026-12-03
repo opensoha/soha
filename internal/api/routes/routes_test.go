@@ -15,6 +15,7 @@ import (
 	portalinboxhandler "github.com/opensoha/soha/internal/api/handlers/portalinbox"
 	portalonboardinghandler "github.com/opensoha/soha/internal/api/handlers/portalonboarding"
 	providerportalhandler "github.com/opensoha/soha/internal/api/handlers/providerportal"
+	spacemaphandler "github.com/opensoha/soha/internal/api/handlers/spacemap"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
@@ -1160,6 +1161,7 @@ func routeTestDependencies() Dependencies {
 		Auth:                       &apiHandlers.AuthHandler{},
 		PortalInbox:                &portalinboxhandler.Handler{},
 		PortalOnboarding:           &portalonboardinghandler.Handler{},
+		SpaceMap:                   &spacemaphandler.Handler{},
 		ControlPlaneBackup:         &backuphandler.Handler{},
 		ProviderPortal:             &providerportalhandler.Handler{},
 	}
