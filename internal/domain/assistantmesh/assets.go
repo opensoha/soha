@@ -139,9 +139,7 @@ func (in AssetInput) validateKindFields() error {
 			return invalid("experience cards cannot define work pulse fields")
 		}
 		if in.SkillRef != nil {
-			if err := in.SkillRef.Validate(); err != nil {
-				return err
-			}
+			return in.SkillRef.Validate()
 		}
 	case KindWorkPulse:
 		if in.SkillRef != nil || in.SkillRefSet {

@@ -3,8 +3,24 @@ const assistantMeshKeys = {
   availability: (owner?: string) => ['assistant-mesh', owner, 'availability'] as const,
   list: (owner: string | undefined, view: string, kind: string | undefined) =>
     ['assistant-mesh', owner, 'list', view, kind] as const,
-  asset: (owner: string | undefined, id: string | undefined, kind: string | undefined) =>
-    ['assistant-mesh', owner, 'asset', id, kind] as const,
+  asset: (
+    owner: string | undefined,
+    id: string | undefined,
+    kind: string | undefined,
+    suggestion?: { version: number; digest: string; instance: string; nonce: number },
+  ) => {
+    const key = ['assistant-mesh', owner, 'asset', id, kind] as const
+    return suggestion
+      ? ([
+          ...key,
+          'suggested',
+          suggestion.version,
+          suggestion.digest,
+          suggestion.instance,
+          suggestion.nonce,
+        ] as const)
+      : key
+  },
   extractMessages: (owner: string | undefined, sessionId: string | undefined) =>
     ['assistant-mesh', owner, 'extract-messages', sessionId] as const,
   extractRuns: (owner: string | undefined, sessionId: string | undefined) =>

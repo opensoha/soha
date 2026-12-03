@@ -273,18 +273,12 @@ export function AssistantMesh({
   const listDenied = listQuery.error instanceof ApiError && listQuery.error.status === 403
 
   const detailQuery = useQuery({
-    queryKey: [
-      ...workbenchKeys.assistantMesh.asset(owner, selected?.id, selected?.kind),
-      ...(requestedSkill
-        ? [
-            'suggested',
-            requestedSkill.version,
-            requestedSkill.digest,
-            meshInstance,
-            requestedSkill.nonce,
-          ]
-        : []),
-    ],
+    queryKey: workbenchKeys.assistantMesh.asset(
+      owner,
+      selected?.id,
+      selected?.kind,
+      requestedSkill ? { ...requestedSkill, instance: meshInstance } : undefined,
+    ),
     queryFn: async () => {
       if (!selected) throw new Error('未选择共享能力')
       const response = await api.getEnvelope<AssistantMeshAssetEnvelope>(

@@ -1,5 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
+import { providerPortalKeys } from '@/features/provider-portal'
 import { api, ApiError } from '@/services/api-client'
 import { useAuthStore } from '@/stores/auth-store'
 import { writeOutcomeUnknown } from '@/utils/query-feedback'
@@ -105,7 +106,7 @@ export function InquiryShareComposer({
       await onReconciled(current)
       if (current.status === 'pending' && uncertain) setCheckedInput(input)
       if (current.status !== 'pending') {
-        void queryClient.invalidateQueries({ queryKey: ['provider-portal', 'inbox'] })
+        void queryClient.invalidateQueries({ queryKey: providerPortalKeys.inboxAll() })
       }
     } catch {
       // A failed read leaves the submission fenced.
@@ -125,7 +126,7 @@ export function InquiryShareComposer({
         ).data,
       onSuccess: async (result) => {
         await onReconciled(result)
-        void queryClient.invalidateQueries({ queryKey: ['provider-portal', 'inbox'] })
+        void queryClient.invalidateQueries({ queryKey: providerPortalKeys.inboxAll() })
       },
       onError: async (error, input) => {
         if (error instanceof ApiError && error.code === 'assistant_mesh_sensitive_content') {
