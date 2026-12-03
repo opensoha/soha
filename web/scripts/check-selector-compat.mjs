@@ -20,7 +20,7 @@ after(() => {
   console.log(JSON.stringify({ selectorOutput: output, cleanup: 'PASS' }))
 })
 const entry = plan.files.find((file) => file.path === 'node_modules/nwsapi/src/nwsapi.js')
-const installed = readFileSync(require.resolve('nwsapi'), 'utf8')
+const installed = readFileSync(createRequire(require.resolve('jsdom')).resolve('nwsapi'), 'utf8')
 assert([entry.before, entry.after].includes(sha256(installed)), 'pinned selector source required')
 const edit = plan.edits.selectorCacheCapacity
 const candidate =
@@ -48,7 +48,7 @@ test('published parser and semantic regressions retain all 18 upstream assertion
   suite = replace(
     suite,
     "const root = new URL('../../../', import.meta.url)",
-    `const root = new URL(${JSON.stringify(new URL('../..', import.meta.url).href)})`,
+    `const root = new URL(${JSON.stringify(new URL('..', import.meta.url).href)})`,
   )
   suite = replace(
     suite,
@@ -66,11 +66,15 @@ test('published parser and semantic regressions retain all 18 upstream assertion
   // This is a separate test controller, not a worker of the outer node:test run.
   const env = { ...process.env }
   delete env.NODE_TEST_CONTEXT
-  const result = spawnSync(process.execPath, ['--experimental-strip-types', '--test', suiteFile], {
-    encoding: 'utf8',
-    maxBuffer: 4 * 1024 * 1024,
-    env,
-  })
+  const result = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--test', '--test-reporter=tap', suiteFile],
+    {
+      encoding: 'utf8',
+      maxBuffer: 4 * 1024 * 1024,
+      env,
+    },
+  )
   assert.ifError(result.error)
   assert.equal(result.status, 0, result.stdout + result.stderr)
   assert.match(result.stdout, /# tests 18\b/)

@@ -14,6 +14,7 @@ import type {
   AssistantMeshQuestionPreview,
   AssistantMeshQuestionPreviewEnvelope,
   AssistantMeshReceptionProfileEnvelope,
+  AssistantMeshSkillReference,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -31,9 +32,12 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { AssistantDelegations } from './assistant-delegations'
+import { readReceptionInquiry } from './assistant-reception-inquiry'
+import { InquiryReuseFeedback } from './inquiry-reuse-feedback'
+import { InquiryShareComposer } from './inquiry-share'
 
 const { Paragraph, Text, Title } = Typography
 
@@ -63,6 +67,15 @@ function observedAt(value: string) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN')
 }
 
+function includeLinkedInquiry(
+  items: AssistantMeshInquiry[],
+  linkedId?: string,
+  linkedInquiry?: AssistantMeshInquiry,
+) {
+  const history = items.filter((item) => item.id !== linkedId)
+  return linkedInquiry ? [linkedInquiry, ...history] : history
+}
+
 export function useReceptionProfile(owner: string) {
   const queryClient = useQueryClient()
   const queryKey = useMemo(() => [...receptionBaseKey(owner), 'profile'], [owner])
@@ -90,9 +103,15 @@ export function useReceptionProfile(owner: string) {
 export function AssistantReception({
   owner,
   mention,
+  inquiryId,
+  onInquiryDismiss,
+  onOpenSuggestedSkill,
 }: {
   owner: string
   mention?: { request: number; query: string; question: string }
+  inquiryId?: string
+  onInquiryDismiss?: () => void
+  onOpenSuggestedSkill?: (skill: AssistantMeshSkillReference) => void
 }) {
   const queryClient = useQueryClient()
   const profile = useReceptionProfile(owner)
@@ -113,11 +132,19 @@ export function AssistantReception({
   const [profileSaved, setProfileSaved] = useState(false)
   const [replyTarget, setReplyTarget] = useState('')
   const [replyText, setReplyText] = useState('')
+  const [shareTarget, setShareTarget] = useState('')
+  const [resolvedInquiryId, setResolvedInquiryId] = useState('')
+  const [linkedVisit, setLinkedVisit] = useState<{ id: string; generation: number }>()
+  const visitGeneration = useRef(0)
+  const receptionInstance = useId()
+  const activeLink = linkedVisit?.id === inquiryId ? linkedVisit : undefined
+  const appliedInquiryId = useRef('')
 
   const baseKey = useMemo(() => receptionBaseKey(owner), [owner])
   const searchKey = useMemo(() => [...baseKey, 'search', searchTerm], [baseKey, searchTerm])
   const sentKey = useMemo(() => [...baseKey, 'sent'], [baseKey])
   const inboxKey = useMemo(() => [...baseKey, 'inbox'], [baseKey])
+  const linkedKey = [...baseKey, 'inquiry', inquiryId, receptionInstance, activeLink?.generation]
   const available = profile.isSuccess && Boolean(profile.data)
 
   const searchQuery = useQuery({
@@ -164,10 +191,41 @@ export function AssistantReception({
     refetchInterval: tab === 'inbox' ? 10_000 : false,
   })
 
+  const linkedQuery = useQuery({
+    queryKey: linkedKey,
+    queryFn: () => readReceptionInquiry(activeLink!.id),
+    enabled: Boolean(owner && open && available && activeLink),
+    retry: false,
+    refetchInterval: resolvedInquiryId === inquiryId ? 5_000 : false,
+  })
+
+  const linked = linkedQuery.data
+  const portalInquiry =
+    activeLink &&
+    linkedQuery.isSuccess &&
+    (!linkedQuery.isFetching || resolvedInquiryId === inquiryId) &&
+    linked &&
+    linked.id === inquiryId &&
+    (linked.ownerId === owner || linked.callerId === owner) &&
+    !['expired', 'invalidated'].includes(linked.status)
+      ? linked
+      : undefined
+  const portalDirection = portalInquiry?.ownerId === owner ? 'inbox' : 'sent'
   const searched = readableQueryData(searchQuery) ?? []
-  const sent = (readableQueryData(sentQuery) ?? []).filter((item) => item.callerId === owner)
-  const inbox = (readableQueryData(inboxQuery) ?? []).filter((item) => item.ownerId === owner)
-  const sentResult = sentQuery.isError ? undefined : sent.find((item) => item.id === sentReceiptId)
+  const sent = includeLinkedInquiry(
+    (readableQueryData(sentQuery) ?? []).filter((item) => item.callerId === owner),
+    inquiryId,
+    portalDirection === 'sent' ? portalInquiry : undefined,
+  )
+  const inbox = includeLinkedInquiry(
+    (readableQueryData(inboxQuery) ?? []).filter((item) => item.ownerId === owner),
+    inquiryId,
+    portalDirection === 'inbox' ? portalInquiry : undefined,
+  )
+  const sentResult =
+    sentQuery.isError && portalInquiry?.id !== sentReceiptId
+      ? undefined
+      : sent.find((item) => item.id === sentReceiptId)
 
   useEffect(() => {
     if (!profile.data) return
@@ -196,6 +254,37 @@ export function AssistantReception({
   }, [available])
 
   useEffect(() => {
+    if (!inquiryId) {
+      appliedInquiryId.current = ''
+      setLinkedVisit(undefined)
+      setResolvedInquiryId('')
+      return
+    }
+    if (!available || appliedInquiryId.current === inquiryId) return
+    appliedInquiryId.current = inquiryId
+    setLinkedVisit({ id: inquiryId, generation: ++visitGeneration.current })
+    setOpen(true)
+    setTab('inbox')
+    setReplyTarget('')
+    setReplyText('')
+    setShareTarget('')
+  }, [available, inquiryId])
+
+  useEffect(() => {
+    if (!portalInquiry || resolvedInquiryId === portalInquiry.id) return
+    setTab(portalDirection)
+    if (portalDirection === 'inbox' && portalInquiry.status === 'pending') {
+      setReplyTarget(portalInquiry.id)
+    }
+    setResolvedInquiryId(portalInquiry.id)
+  }, [portalDirection, portalInquiry, resolvedInquiryId])
+
+  useEffect(() => {
+    if (!inquiryId || !linkedQuery.isError) return
+    return claimApiErrorPresentation(linkedQuery.error)
+  }, [inquiryId, linkedQuery.error, linkedQuery.isError])
+
+  useEffect(() => {
     const redact = (key: readonly unknown[], query: { error: Error | null }) => {
       if (queryAccessDenied(query)) queryClient.setQueryData(key, undefined)
     }
@@ -207,7 +296,30 @@ export function AssistantReception({
   const invalidateInquiries = () => {
     void queryClient.invalidateQueries({ queryKey: sentKey })
     void queryClient.invalidateQueries({ queryKey: inboxKey })
+    if (activeLink) void queryClient.invalidateQueries({ queryKey: linkedKey })
   }
+
+  const refreshInbox = () => queryClient.invalidateQueries({ queryKey: inboxKey })
+  const recordInquiry = async (item: AssistantMeshInquiry) => {
+    if (item.ownerId !== owner && item.callerId !== owner) return
+    const key = item.ownerId === owner ? inboxKey : sentKey
+    await queryClient.cancelQueries({ queryKey: key })
+    if (queryClient.getQueryState(key)?.status === 'success') {
+      queryClient.setQueryData<AssistantMeshInquiry[]>(key, (items) =>
+        items?.map((entry) => (entry.id === item.id ? item : entry)),
+      )
+    }
+    if (activeLink && item.id === activeLink.id) {
+      await queryClient.cancelQueries({ queryKey: linkedKey })
+      queryClient.setQueryData(linkedKey, item)
+    }
+  }
+  const visibleSent = sentQuery.isError
+    ? sent.filter((item) => item.id === portalInquiry?.id)
+    : sent
+  const visibleInbox = inboxQuery.isError
+    ? inbox.filter((item) => item.id === portalInquiry?.id || item.id === shareTarget)
+    : inbox
 
   const previewMutation = useMutation({
     mutationFn: async (value: string) =>
@@ -249,6 +361,7 @@ export function AssistantReception({
         setReplyText('')
         invalidateInquiries()
       },
+      onError: refreshInbox,
     },
     {
       label: ['仅回复该同事', 'Reply privately'],
@@ -290,6 +403,8 @@ export function AssistantReception({
     setSentReceiptId('')
     setReplyTarget('')
     setReplyText('')
+    setShareTarget('')
+    if (inquiryId) onInquiryDismiss?.()
   }
 
   const choose = (assistant: AssistantMeshDiscoveredAssistant) => {
@@ -440,7 +555,13 @@ export function AssistantReception({
           ) : null}
         </Space>
       ) : null}
-      {sentResult ? <InquiryResult inquiry={sentResult} /> : null}
+      {sentResult ? (
+        <InquiryResult
+          inquiry={sentResult}
+          onOpenSkill={onOpenSuggestedSkill}
+          onFeedbackSaved={recordInquiry}
+        />
+      ) : null}
     </Space>
   )
 
@@ -453,24 +574,30 @@ export function AssistantReception({
       <Flex justify="flex-end">
         <Button
           icon={<ReloadOutlined />}
-          loading={query.isFetching}
-          onClick={() => void query.refetch()}
+          loading={query.isFetching || (Boolean(inquiryId) && linkedQuery.isFetching)}
+          onClick={() => {
+            void query.refetch()
+            if (activeLink) void linkedQuery.refetch()
+          }}
         >
           刷新
         </Button>
       </Flex>
       <ReadFeedback query={query} label={direction === 'sent' ? '已发出问询' : '待办收件箱'} />
-      {queryAccessDenied(query) ? (
-        <ContextFeedback type="warning" title="没有读取问询的权限" />
-      ) : query.isPending ? (
-        <Spin />
-      ) : query.isError ? (
-        <ContextFeedback type="error" title="问询读取失败" description={errorText(query.error)} />
-      ) : items.length === 0 ? (
-        <Empty description={direction === 'sent' ? '还没有发出问询' : '暂无待办问询'} />
+      {items.length === 0 ? (
+        queryAccessDenied(query) ? (
+          <ContextFeedback type="warning" title="没有读取问询的权限" />
+        ) : query.isPending ? (
+          <Spin />
+        ) : query.isError ? (
+          <ContextFeedback type="error" title="问询读取失败" description={errorText(query.error)} />
+        ) : (
+          <Empty description={direction === 'sent' ? '还没有发出问询' : '暂无待办问询'} />
+        )
       ) : (
         <List
           dataSource={items}
+          rowKey="id"
           renderItem={(inquiry) => (
             <List.Item style={{ display: 'block' }}>
               <Space orientation="vertical" size={8} style={{ width: '100%' }}>
@@ -510,26 +637,83 @@ export function AssistantReception({
                           onClick={() => {
                             setReplyTarget('')
                             setReplyText('')
+                            setShareTarget('')
                           }}
                         >
                           取消
                         </Button>
+                        <Button
+                          disabled={reply.isPending}
+                          onClick={() => {
+                            setReplyTarget('')
+                            setReplyText('')
+                            setShareTarget(inquiry.id)
+                          }}
+                        >
+                          结案并沉淀
+                        </Button>
                       </Flex>
                     </Space>
-                  ) : (
-                    <Button
-                      onClick={() => {
-                        setReplyTarget(inquiry.id)
-                        setReplyText('')
-                      }}
-                    >
-                      回复该同事
-                    </Button>
-                  )
+                  ) : shareTarget !== inquiry.id ? (
+                    <Space wrap>
+                      <Button
+                        onClick={() => {
+                          setReplyTarget(inquiry.id)
+                          setReplyText('')
+                          setShareTarget('')
+                        }}
+                      >
+                        回复该同事
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          setReplyTarget('')
+                          setReplyText('')
+                          setShareTarget(inquiry.id)
+                        }}
+                      >
+                        结案并沉淀
+                      </Button>
+                    </Space>
+                  ) : null
                 ) : (
-                  <InquiryResult inquiry={inquiry} />
+                  <InquiryResult
+                    inquiry={inquiry}
+                    onOpenSkill={onOpenSuggestedSkill}
+                    onFeedbackSaved={direction === 'sent' ? recordInquiry : undefined}
+                  />
                 )}
-                {replyTarget === inquiry.id ? reply.feedback : null}
+                {direction === 'inbox' &&
+                shareTarget === inquiry.id &&
+                inquiry.status === 'pending' ? (
+                  <InquiryShareComposer
+                    key={`${inquiry.id}:${owner}`}
+                    owner={owner}
+                    inquiry={inquiry}
+                    onCancel={() => setShareTarget('')}
+                    onReconciled={recordInquiry}
+                  />
+                ) : null}
+                {direction === 'inbox' && inquiry.sharedExperienceCard ? (
+                  <ContextFeedback
+                    type="success"
+                    title="已结案并沉淀"
+                    description="私密答复已发送，团队经验卡已发布。"
+                  />
+                ) : direction === 'inbox' &&
+                  inquiry.status !== 'pending' &&
+                  (shareTarget === inquiry.id || replyTarget === inquiry.id) ? (
+                  <ContextFeedback
+                    type="info"
+                    title="该问询已关闭"
+                    description={
+                      shareTarget === inquiry.id && inquiry.status === 'replied'
+                        ? '该问询已私下结案，未发布团队经验卡。'
+                        : undefined
+                    }
+                  />
+                ) : null}
+                {replyTarget === inquiry.id && inquiry.status === 'pending' ? reply.feedback : null}
               </Space>
             </List.Item>
           )}
@@ -620,15 +804,37 @@ export function AssistantReception({
             }
           />
         ) : null}
+        {inquiryId && !portalInquiry ? (
+          linkedQuery.isFetching || linkedQuery.isPending ? (
+            <Spin />
+          ) : (
+            <ContextFeedback
+              type="warning"
+              title="该问询当前不可查看"
+              description="问询可能已过期、已失效，或当前账号无权查看。"
+            />
+          )
+        ) : null}
         <Tabs
           activeKey={tab}
           onChange={(key) => setTab(key as ReceptionTab)}
           items={[
             { key: 'find', label: '查找', children: findPane },
-            { key: 'sent', label: '已发出', children: inquiryList(sentQuery, sent, 'sent') },
-            { key: 'inbox', label: '收件箱', children: inquiryList(inboxQuery, inbox, 'inbox') },
+            { key: 'sent', label: '已发出', children: inquiryList(sentQuery, visibleSent, 'sent') },
+            {
+              key: 'inbox',
+              label: '收件箱',
+              children: inquiryList(inboxQuery, visibleInbox, 'inbox'),
+            },
             { key: 'profile', label: '我的名片', children: profilePane },
-            { key: 'delegations', label: '本机委托', children: open && available && tab === 'delegations' ? <AssistantDelegations owner={owner} /> : null },
+            {
+              key: 'delegations',
+              label: '本机委托',
+              children:
+                open && available && tab === 'delegations' ? (
+                  <AssistantDelegations owner={owner} />
+                ) : null,
+            },
           ]}
         />
       </Drawer>
@@ -636,14 +842,26 @@ export function AssistantReception({
   )
 }
 
-function InquiryResult({ inquiry }: { inquiry: AssistantMeshInquiry }) {
+function InquiryResult({
+  inquiry,
+  onOpenSkill,
+  onFeedbackSaved,
+}: {
+  inquiry: AssistantMeshInquiry
+  onOpenSkill?: (skill: AssistantMeshSkillReference) => void
+  onFeedbackSaved?: (inquiry: AssistantMeshInquiry) => Promise<void>
+}) {
   if (['processing', 'pending', 'expired', 'invalidated'].includes(inquiry.status)) {
     return <Text type="secondary">{STATUS_LABEL[inquiry.status]}</Text>
   }
+  const suggestedSkill = inquiry.suggestedSkill
   return (
     <Space orientation="vertical" size={6} style={{ width: '100%' }}>
       <Text strong>{inquiry.status === 'answered' ? '自动答复' : '同事回复'}</Text>
       <Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{inquiry.answer}</Paragraph>
+      {suggestedSkill && onOpenSkill ? (
+        <Button onClick={() => onOpenSkill(suggestedSkill)}>打开诊断 Skill</Button>
+      ) : null}
       {inquiry.citations?.length ? (
         <Space orientation="vertical" size={2}>
           <Text type="secondary">引用来源</Text>
@@ -653,6 +871,9 @@ function InquiryResult({ inquiry }: { inquiry: AssistantMeshInquiry }) {
             </Text>
           ))}
         </Space>
+      ) : null}
+      {onFeedbackSaved ? (
+        <InquiryReuseFeedback inquiry={inquiry} onSaved={onFeedbackSaved} />
       ) : null}
     </Space>
   )

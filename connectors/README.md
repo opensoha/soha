@@ -13,14 +13,14 @@ cloud operations logic into this repository.
 - TypeScript on Node.js 20+.
 - Runtime dependencies are currently zero; connectors use built-in `fetch`,
   `crypto`, and `node:test`.
-- Build output is generated into `dist/`. `npm test` compiles into its own
+- Build output is generated into `dist/`. `pnpm test` compiles into its own
   temporary directory and removes it on success or failure by default; set
   `OPENSOHA_KEEP_VERIFY_ARTIFACTS=1` to retain it for inspection. Explicit
-  `npm run build:test` keeps `dist-test/` for inspection.
+  `pnpm run build:test` keeps `dist-test/` for inspection.
 
 ```bash
-npm ci # from the source repository root
-npm run check --workspace connectors
+pnpm install --frozen-lockfile # from the source repository root
+pnpm --filter @opensoha/connectors run check
 ```
 
 ## Layout
@@ -141,8 +141,8 @@ Run the Feishu HTTP runtime after building:
 
 ```bash
 cp .env.example .env
-npm run build
-npm run start:feishu
+pnpm run build
+pnpm run start:feishu
 ```
 
 Soha core integration is documented in
@@ -172,20 +172,20 @@ Reference docs used for the skeleton:
 ## Validation
 
 ```bash
-npm run lint
-npm run test
-npm run build
-npm run validate
+pnpm run lint
+pnpm run test
+pnpm run build
+pnpm run validate
 ```
 
-CI installs with Root `npm ci` and runs `npm run check --workspace connectors`.
+CI installs with Root `pnpm install --frozen-lockfile` and runs `pnpm --filter @opensoha/connectors run check`.
 The component commands above run from `connectors/`.
 
 Generate and verify local GitHub release artifacts with:
 
 ```bash
-npm run release:artifacts
-npm run release:verify -- dist/release/opensoha-connectors-0.1.0.tgz
+pnpm run release:artifacts
+pnpm run release:verify dist/release/opensoha-connectors-0.1.0.tgz
 ```
 
 The package remains `private: true`; the generated tarball, checksum, and
@@ -204,7 +204,7 @@ This repository is licensed under the Apache License 2.0. See
 
 This component lives at `connectors/` in `opensoha/soha`. Install only from the
 repository root using its single lockfile; component scripts run with the
-connector directory as cwd (`npm run <script> --workspace connectors`). The
+connector directory as cwd (`pnpm --filter @opensoha/connectors run <script>`). The
 nested `connectors/` registry directory and package exports retain their layout.
 The active check workflow is [connectors-ci](../.github/workflows/connectors-ci.yml);
 original component workflow definitions are retained in Git history.

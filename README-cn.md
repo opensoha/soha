@@ -129,12 +129,13 @@ SOHA_IMAGE=ghcr.io/opensoha/soha:v0.1.13 \
 
 ```bash
 cp configs/config.example.yaml configs/config.yaml
-npm ci
+corepack enable
+pnpm install --frozen-lockfile
 make init          # 或：make init DEV_DB_MODE=local（拉起 Compose PostgreSQL）
 make               # 同时启动 Go API (:8080) 与 Vite 前端 (:5173)
 ```
 
-在仓库根目录运行 `npm ci`。根锁文件管理 `contracts/`、`web/`、`connectors/`、`cli/npm/cli/` 和 `plugin-sdk/ui/`。
+在仓库根目录运行 `pnpm install --frozen-lockfile`。根 `pnpm-lock.yaml` 管理 `contracts/`、`web/`、`connectors/`、`cli/npm/cli/` 和 `plugin-sdk/ui/`。
 
 - 控制台：`http://localhost:5173` · API：`http://localhost:8080`
 - 分别启动：`make dev-api` / `make dev-web`（启动 Agent 运行时：`cd agent && go run ./cmd/agent`）
@@ -183,7 +184,7 @@ make deploy-image           # 从当前工作树构建本地 Core 镜像
 - **长耗时操作任务化**：构建、发布、Docker、Compose、虚拟机控制与 provider 执行统一走持久化任务与 callback 路径。
 - **契约先行**：公开 Schema 与生成 SDK 统一维护在 `contracts/`；除 YAML 或显式透传接口外，平台 API 返回 Soha DTO。
 - **权限边界分层对齐**：模块可见性、菜单可见性与后端 API 授权彼此独立、同步演进。
-- **禁止手改生成物**：修改源 Schema 或前端源码后，通过生成与构建脚本（如 `npm run build:web`）更新产物。
+- **禁止手改生成物**：修改源 Schema 或前端源码后，通过生成与构建脚本（如 `pnpm run build:web`）更新产物。
 
 ## 贡献
 
@@ -192,11 +193,11 @@ make deploy-image           # 从当前工作树构建本地 Core 镜像
 提交前常用验证命令：
 
 ```bash
-npm ci
+pnpm install --frozen-lockfile
 make test
-npm run typecheck --workspace web
-npm run build:web
-npm run check:internal-consumers
+pnpm --filter soha-web run typecheck
+pnpm run build:web
+pnpm run check:internal-consumers
 ```
 
 ## 项目状态

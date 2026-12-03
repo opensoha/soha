@@ -248,19 +248,15 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
       }))
 
       const container = await renderPage()
-      const inboxLink = container.querySelector('nav a[href="/portal/inbox"]')
       const strip = container.querySelector('.soha-portal-inbox-strip')
-      expect(inboxLink?.textContent).toContain('Inbox')
       expect(apiMocks.get.mock.calls.filter(([path]) => path.startsWith('/portal/inbox?'))).toEqual(
         [['/portal/inbox?view=actionable&limit=1']],
       )
       if (count) {
-        expect(inboxLink?.querySelector('.ant-badge-count')?.textContent).toBe(String(count))
         expect(strip?.textContent).toContain('3 to review')
         expect(strip?.textContent).toContain('Releases 3')
         expect(strip?.querySelector('a')?.getAttribute('href')).toBe('/portal/inbox')
       } else {
-        expect(inboxLink?.querySelector('.ant-badge-count')).toBeNull()
         expect(strip).toBeNull()
       }
     },

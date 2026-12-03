@@ -56,9 +56,9 @@
     ]
   },
   "summary": {
-    "runtimePaths": 310,
-    "metadataPaths": 310,
-    "overlappingPaths": 310,
+    "runtimePaths": 311,
+    "metadataPaths": 311,
+    "overlappingPaths": 311,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
@@ -312,6 +312,7 @@
       "/portal/colleague-works/authors/:authorId",
       "/portal/inbox",
       "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
       "/portal/space-map",
       "/registries",
@@ -624,6 +625,7 @@
       "/portal/colleague-works/authors/:authorId",
       "/portal/inbox",
       "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
       "/portal/space-map",
       "/registries",
@@ -936,6 +938,7 @@
       "/portal/colleague-works/authors/:authorId",
       "/portal/inbox",
       "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
       "/portal/space-map",
       "/registries",
@@ -2893,5 +2896,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-01T17:09:40.826Z"
+  "generatedAt": "2026-12-03T07:01:47.316Z"
 }

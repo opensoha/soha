@@ -19,7 +19,7 @@ import (
 const (
 	receptionRetention = 7 * 24 * time.Hour
 	receptionPageSize  = 100
-	inquiryColumns     = `id, caller_id, owner_id, request_id, question_key, question, status, answer, citations, created_at, due_at, closed_at, purge_after`
+	inquiryColumns     = `id, caller_id, owner_id, request_id, question_key, question, status, answer, citations, reuse_feedback, shared_experience_card, created_at, due_at, closed_at, purge_after`
 )
 
 type inquiryCounts struct {
@@ -127,6 +127,27 @@ func (r *Repository) GetInquiry(ctx context.Context, callerID, requestID string)
 	}
 	if !found {
 		return domain.Inquiry{}, apperrors.ErrNotFound
+	}
+	return item, nil
+}
+
+func (r *Repository) FindVisibleInquiry(ctx context.Context, userID, inquiryID string, now time.Time) (domain.Inquiry, error) {
+	if !canonicalUUID(userID) || !canonicalUUID(inquiryID) {
+		return domain.Inquiry{}, fmt.Errorf("%w: inquiry viewer and id must be canonical UUIDs", apperrors.ErrInvalidArgument)
+	}
+	item, err := scanInquiry(dbtx.DB(ctx, r.db).Raw(`
+		SELECT `+inquiryColumns+` FROM assistant_mesh_inquiries
+		WHERE id = ? AND (caller_id = ? OR (owner_id = ? AND escalated))
+		  AND (status IN (?, ?) OR (status IN (?, ?) AND due_at > ?))
+		  AND question <> '' AND (purge_after IS NULL OR purge_after > ?)`,
+		inquiryID, userID, userID, domain.InquiryAnswered, domain.InquiryReplied,
+		domain.InquiryPending, domain.InquiryProcessing, now, now,
+	).Row())
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Inquiry{}, apperrors.ErrNotFound
+	}
+	if err != nil {
+		return domain.Inquiry{}, fmt.Errorf("find visible assistant mesh inquiry: %w", err)
 	}
 	return item, nil
 }
@@ -252,7 +273,7 @@ func (r *Repository) ListInquiries(ctx context.Context, userID string, inbox boo
 	return items, err
 }
 
-func (r *Repository) ReplyInquiry(ctx context.Context, ownerID, inquiryID, answer string, now time.Time, retention time.Duration) (domain.Inquiry, error) {
+func (r *Repository) ReplyInquiry(ctx context.Context, ownerID, inquiryID, answer string, now time.Time, retention time.Duration, sharedExperienceCard bool) (domain.Inquiry, error) {
 	if !canonicalUUID(ownerID) {
 		return domain.Inquiry{}, fmt.Errorf("%w: inquiry owner must be a canonical UUID", apperrors.ErrInvalidArgument)
 	}
@@ -273,13 +294,13 @@ func (r *Repository) ReplyInquiry(ctx context.Context, ownerID, inquiryID, answe
 		}
 		item, err = scanInquiry(db.Raw(`
 			UPDATE assistant_mesh_inquiries AS i
-			SET status = ?, answer = ?, closed_at = ?, purge_after = ?
+			SET status = ?, answer = ?, closed_at = ?, purge_after = ?, shared_experience_card = ?
 			WHERE i.id = ? AND i.owner_id = ? AND i.status = ? AND i.due_at > ?
 			  AND EXISTS (SELECT 1 FROM assistant_mesh_profiles p WHERE p.owner_id = i.owner_id AND p.open)
 			  AND EXISTS (SELECT 1 FROM users u WHERE u.id = i.owner_id AND u.status = 'active')
 			  AND EXISTS (SELECT 1 FROM users u WHERE u.id = i.caller_id AND u.status = 'active')
 			RETURNING `+inquiryColumns,
-			domain.InquiryReplied, answer, now, now.Add(retention), inquiryID, ownerID,
+			domain.InquiryReplied, answer, now, now.Add(retention), sharedExperienceCard, inquiryID, ownerID,
 			domain.InquiryPending, now,
 		).Row())
 		if errors.Is(err, sql.ErrNoRows) {
@@ -523,15 +544,20 @@ type inquiryScanner interface {
 
 func scanInquiry(scanner inquiryScanner) (domain.Inquiry, error) {
 	var item domain.Inquiry
-	var citations []byte
+	var citations, reuseFeedback []byte
 	var closedAt, purgeAfter sql.NullTime
 	if err := scanner.Scan(&item.ID, &item.CallerID, &item.OwnerID, &item.RequestID, &item.QuestionKey,
-		&item.Question, &item.Status, &item.Answer, &citations, &item.CreatedAt, &item.DueAt,
+		&item.Question, &item.Status, &item.Answer, &citations, &reuseFeedback, &item.SharedExperienceCard, &item.CreatedAt, &item.DueAt,
 		&closedAt, &purgeAfter); err != nil {
 		return domain.Inquiry{}, err
 	}
 	if err := json.Unmarshal(citations, &item.Citations); err != nil {
 		return domain.Inquiry{}, fmt.Errorf("decode inquiry citations: %w", err)
+	}
+	if len(reuseFeedback) != 0 {
+		if err := json.Unmarshal(reuseFeedback, &item.ReuseFeedback); err != nil {
+			return domain.Inquiry{}, fmt.Errorf("decode inquiry reuse feedback: %w", err)
+		}
 	}
 	if closedAt.Valid {
 		item.ClosedAt = &closedAt.Time

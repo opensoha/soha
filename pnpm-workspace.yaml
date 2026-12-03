@@ -1,0 +1,31 @@
+packages:
+  - contracts
+  - web
+  - connectors
+  - cli/npm/cli
+  - plugin-sdk/ui
+
+overrides:
+  geojson-flatten>minimist: 1.2.8
+  dompurify: ^3.4.17
+  katex: ^0.18.2
+  minimatch@>=7 <11.0.1: ^11.0.8
+  zod: ^4.6.7
+  '@midscene/web>puppeteer-core': 25.17.0
+  undici@>=6 <7: ^6.29.1
+  undici@>=8 <8.12.2: ^8.12.2
+  fast-uri: ^3.1.9
+  playwright: 1.63.0
+  playwright-core: 1.63.0
+  fetch-socks>undici: ^7.30.2
+  ws@^8: ^8.23.1
+
+onlyBuiltDependencies:
+  - esbuild
+  - fsevents
+
+patchedDependencies:
+  zod@4.6.7: web/scripts/patches/zod-4.6.7.patch
+  '@midscene/core@1.17.8': web/scripts/patches/midscene-core-1.17.8.patch
+  '@midscene/shared@1.17.8': web/scripts/patches/midscene-shared-1.17.8.patch
+  nwsapi@2.2.28: web/scripts/patches/nwsapi-2.2.28.patch

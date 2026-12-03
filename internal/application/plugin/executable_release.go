@@ -71,7 +71,7 @@ func storageDriverID(manifest domainplugin.PluginManifest) string {
 
 func (claims repositoryPreviewClaims) previewSource() domainplugin.PluginRepositoryPreviewSource {
 	return domainplugin.PluginRepositoryPreviewSource{
-		Kind: string(domainplugin.SourceKindGitHubRepo), CanonicalSource: claims.Repository,
+		Kind: claims.kind(), CanonicalSource: claims.Repository,
 		PinnedRef: claims.Ref, CommitSha: claims.Commit, RawManifestChecksum: claims.Checksum, Official: claims.MarketplaceOfficial,
 	}
 }

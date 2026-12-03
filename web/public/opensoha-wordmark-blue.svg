@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" role="img" aria-labelledby="title desc">
+  <title id="title">OpenSoha primary wordmark</title>
+  <desc id="desc">OpenSoha horizontal brand lockup in the product primary blue.</desc>
+  <g fill="#1677ff" transform="translate(20 20) scale(.45)">
+    <path d="M56 104 200 20l144 84-86 53v45l-34-21v-43l61-37-85-49-85 49 61 37v116l-60 37 91 56-33 19-110-75 78-49v-83l-48-29v90l-38 24ZM344 145v134l-38-24v-87ZM279 230l65 40v24l-144 90-26-18 120-76-53-32ZM200 192l26 26-26 26-26-26Z"/>
+  </g>
+  <text x="228" y="142" fill="#1677ff" font-family="Inter, Segoe UI, PingFang SC, Helvetica Neue, Arial, sans-serif" font-size="90" font-weight="700" letter-spacing="-3">OpenSoha</text>
+</svg>

@@ -1827,9 +1827,11 @@ func TestListMarketplacePluginsBuildsRequestAndDecodesItems(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		assertCommonRequest(t, r, http.MethodGet, "/api/v1/plugins/marketplace")
 		assertQuery(t, r, map[string]string{
-			"publisher": "OpenSoha",
-			"q":         "k8s sre",
-			"type":      "skill-pack",
+			"bundleMode": "packaged",
+			"publisher":  "OpenSoha",
+			"q":          "k8s sre",
+			"slot":       "storage.driver",
+			"type":       "skill-pack",
 		})
 		writeJSON(t, w, map[string]any{
 			"items": []map[string]any{
@@ -1839,9 +1841,11 @@ func TestListMarketplacePluginsBuildsRequestAndDecodesItems(t *testing.T) {
 	})
 
 	items, err := client.ListMarketplacePlugins(context.Background(), ListMarketplacePluginsParams{
-		Publisher: "OpenSoha",
-		Q:         "k8s sre",
-		Type:      "skill-pack",
+		BundleMode: PluginBundleModePackaged,
+		Publisher:  "OpenSoha",
+		Q:          "k8s sre",
+		Slot:       PluginSlotKindStorageDriver,
+		Type:       "skill-pack",
 	})
 	if err != nil {
 		t.Fatalf("ListMarketplacePlugins returned error: %v", err)
@@ -2115,6 +2119,49 @@ func TestConfigureInstalledPluginEscapesPathPostsBodyAndDecodesData(t *testing.T
 	}
 	if got := plugin.Status; got != "disabled" {
 		t.Fatalf("configured installed plugin status = %q, want disabled", got)
+	}
+}
+
+func TestInvokeInstalledPluginActionEscapesPathPostsBodyAndDecodesData(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assertCommonRequest(t, r, http.MethodPost, "/api/v1/plugins/plugin%2F1/actions")
+		body := decodeJSONRequestBody[PluginActionInvokeRequest](t, r)
+		if body.ActionID != "status" {
+			t.Fatalf("plugin action ActionID = %q, want status", body.ActionID)
+		}
+		if body.Version != "1.2.3" {
+			t.Fatalf("plugin action Version = %q, want 1.2.3", body.Version)
+		}
+		if body.ConnectionID != "conn-1" {
+			t.Fatalf("plugin action ConnectionID = %q, want conn-1", body.ConnectionID)
+		}
+		if got := body.Payload["force"]; got != true {
+			t.Fatalf("plugin action payload force = %v, want true", got)
+		}
+		writeJSON(t, w, map[string]any{
+			"data": map[string]any{
+				"actionId": "status",
+				"pluginId": "plugin/1",
+				"result":   map[string]any{"healthy": true},
+				"version":  "1.2.3",
+			},
+		})
+	})
+
+	result, err := client.InvokeInstalledPluginAction(context.Background(), "plugin/1", PluginActionInvokeRequest{
+		ActionID:     "status",
+		ConnectionID: "conn-1",
+		Payload:      map[string]any{"force": true},
+		Version:      "1.2.3",
+	})
+	if err != nil {
+		t.Fatalf("InvokeInstalledPluginAction returned error: %v", err)
+	}
+	if result.PluginID != "plugin/1" || result.ActionID != "status" || result.Version != "1.2.3" {
+		t.Fatalf("plugin action result = %#v", result)
+	}
+	if got := result.Result["healthy"]; got != true {
+		t.Fatalf("plugin action result healthy = %v, want true", got)
 	}
 }
 

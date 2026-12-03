@@ -69,17 +69,18 @@ type ActionResult struct {
 }
 
 type ActionRequest struct {
-	ExpectedDigest string                `json:"expectedDigest,omitempty"`
-	Audience       knowledge.AccessScope `json:"audience,omitempty"`
-	LifetimeHours  int                   `json:"lifetimeHours,omitempty"`
-	LifetimeDays   int                   `json:"lifetimeDays,omitempty"`
-	Permanent      bool                  `json:"permanent,omitempty"`
-	Reason         string                `json:"reason,omitempty"`
-	SessionID      string                `json:"sessionId,omitempty"`
-	RequestID      string                `json:"requestId,omitempty"`
-	Prompt         string                `json:"prompt,omitempty"`
-	ResourceID     string                `json:"resourceId,omitempty"`
-	Parameters     map[string]any        `json:"parameters,omitempty"`
+	ExpectedDigest  string                `json:"expectedDigest,omitempty"`
+	ExpectedVersion *int                  `json:"expectedVersion,omitempty"`
+	Audience        knowledge.AccessScope `json:"audience,omitempty"`
+	LifetimeHours   int                   `json:"lifetimeHours,omitempty"`
+	LifetimeDays    int                   `json:"lifetimeDays,omitempty"`
+	Permanent       bool                  `json:"permanent,omitempty"`
+	Reason          string                `json:"reason,omitempty"`
+	SessionID       string                `json:"sessionId,omitempty"`
+	RequestID       string                `json:"requestId,omitempty"`
+	Prompt          string                `json:"prompt,omitempty"`
+	ResourceID      string                `json:"resourceId,omitempty"`
+	Parameters      map[string]any        `json:"parameters,omitempty"`
 }
 
 // payload is the stored aggregate body. LastVersion keeps numbering monotonic

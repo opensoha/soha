@@ -30,7 +30,15 @@
     },
     "repository": {
       "type": "string",
-      "pattern": "^https://github\\.com/[a-z0-9-]+/[a-z0-9_.-]+$"
+      "pattern": "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./-]+$",
+      "not": {
+        "anyOf": [
+          { "pattern": "\\.\\.+" },
+          { "pattern": "\\.git$" },
+          { "pattern": "[?#]" },
+          { "pattern": "^https://[^/]*--" }
+        ]
+      }
     },
     "commitSha": {
       "type": "string",

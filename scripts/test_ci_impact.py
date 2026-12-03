@@ -152,12 +152,15 @@ class ImpactTests(unittest.TestCase):
                 with self.subTest(path=path, status=status):
                     self.assert_selection(f"{status}\0{path}\0".encode(), {"skills", "cli", "agent"})
 
-    def test_shared_mvs_hoist_manifests_and_locks_select_every_gate(self):
+    def test_shared_tooling_manifests_locks_and_patches_select_every_gate(self):
         for path in ["go.mod", "go.sum", "go.work", "go.work.sum", "cli/go.mod", "cli/go.sum",
                      "agent/go.mod", "agent/go.sum", "contracts/go.mod", "package.json", "package-lock.json",
                      "contracts/package.json", "web/package.json", "connectors/package.json", "cli/npm/cli/package.json",
                      "connectors/package-lock.json", "cli/npm/cli/package-lock.json", "agent/unexpected/package-lock.json",
-                     "agent/npm-shrinkwrap.json", "scripts/source-workspace.py", "Makefile", ".prettierignore", ".prettierrc.json"]:
+                     "agent/npm-shrinkwrap.json", "scripts/source-workspace.py", "Makefile", ".prettierignore",
+                     ".prettierrc.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+                     "web/scripts/patches/zod-4.6.7.patch", "web/scripts/dependency-patches.json",
+                     "web/scripts/apply-dependency-patches.mjs"]:
             for status in ("M", "D"):
                 with self.subTest(path=path, status=status):
                     self.assertTrue(all(impact.select(f"{status}\0{path}\0".encode()).values()))
@@ -248,6 +251,8 @@ class ImpactTests(unittest.TestCase):
         for job in impact.JOBS:
             outputs = dict.fromkeys(impact.JOBS, "true")
             outputs[job] = "false"
+            if job == "core":
+                outputs.update(contracts="false", web="false")
             for state in ("success", "skipped", "cancelled", "failure", None):
                 needs = {name: {"result": "success"} for name in impact.JOBS}
                 needs.update(route={"result": "success", "outputs": outputs})
@@ -277,6 +282,13 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual(clean.stdout, "All required component gates succeeded\n")
         cases = [
             ("cancelled", {**needs, "core": {"result": "cancelled"}}, "core: required=true, result='cancelled'"),
+            ("core failed", {**needs, "core": {"result": "failure"}}, "core: required=true, result='failure'"),
+            ("core not routed", {**needs, "core": {"result": "skipped"}, "route": {
+                "result": "success", "outputs": {**needs["route"]["outputs"], "core": "false"},
+            }}, "Contracts CI requires the same-source Core gate"),
+            ("Web without Core", {**needs, "core": {"result": "skipped"}, "route": {
+                "result": "success", "outputs": {**needs["route"]["outputs"], "core": "false", "contracts": "false"},
+            }}, "Web CI requires the same-source Core gate"),
             ("omitted", {key: value for key, value in needs.items() if key != "web"}, "web: required=true, result=None"),
             ("skipped", {**needs, "cli": {"result": "skipped"}}, "cli: required=true, result='skipped'"),
         ]
@@ -294,19 +306,27 @@ class WorkflowWiringTests(unittest.TestCase):
     def workflow(self, component):
         return (self.directory / f"{component}-ci.yml").read_text()
 
-    def test_root_routes_and_summarizes_exactly_the_same_eight_jobs(self):
-        workflow = (self.directory / "ci.yml").read_text().split("\njobs:\n", 1)[1]
+    def job_blocks(self, workflow):
+        workflow = workflow.split("\njobs:\n", 1)[1]
         matches = list(re.finditer(r"^  ([a-z][a-z-]*):\n", workflow, re.M))
-        blocks = {item[1]: workflow[item.end():matches[i + 1].start() if i + 1 < len(matches) else len(workflow)]
-                  for i, item in enumerate(matches)}
+        return {item[1]: workflow[item.end():matches[i + 1].start() if i + 1 < len(matches) else len(workflow)]
+                for i, item in enumerate(matches)}
+
+    def assert_shard_matrix(self, block, count):
+        strategy = block.split("    strategy:\n", 1)[1].split("    steps:\n", 1)[0]
+        shards = ", ".join(map(str, range(1, count + 1)))
+        self.assertEqual(strategy, f"      fail-fast: false\n      matrix:\n        shard: [{shards}]\n")
+
+    def test_root_routes_and_summarizes_exactly_the_same_eight_jobs(self):
+        blocks = self.job_blocks((self.directory / "ci.yml").read_text())
         self.assertEqual(set(blocks), {"route", "summary", *impact.JOBS})
         outputs = blocks["route"].split("    outputs:\n", 1)[1].split("    steps:", 1)[0]
         self.assertEqual(re.findall(r"^      ([a-z]+):", outputs, re.M), list(impact.JOBS))
         for job in impact.JOBS:
+            self.assertIn("needs: route", blocks[job])
             self.assertIn(f"needs.route.outputs.{job} == 'true'", blocks[job])
-            if job != "core":
-                filename = "deletion-integration" if job == "deletion" else f"{job}-ci"
-                self.assertIn(f"uses: ./.github/workflows/{filename}.yml", blocks[job])
+            filename = "deletion-integration" if job == "deletion" else f"{job}-ci"
+            self.assertIn(f"uses: ./.github/workflows/{filename}.yml", blocks[job])
         summary = blocks["summary"]
         self.assertIn("if: always()", summary)
         names = re.search(r"needs: \[([^\]]+)\]", summary)[1]
@@ -319,12 +339,130 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("run: python3 scripts/check_dev_guidance.py", route)
         self.assertNotIn("continue-on-error", route)
         self.assertLess(route.index("run: python3 scripts/check_dev_guidance.py"), route.index("id: impact"))
-        for command in ("go test ./...", "go test -race ./...", "go vet ./...", "make complexity-check",
-                        "govulncheck@v1.8.0", "run-proxy-native-tests.py --sdk-mode source", "Docker build"):
-            self.assertIn(command, blocks["core"])
+
+    def test_core_runs_independently_sharded_go_and_original_gates(self):
+        workflow = self.workflow("core")
+        jobs = self.job_blocks(workflow)
+        self.assertEqual(set(jobs), {"verify", "binaries", "test", "race", "native-proxy", "images"})
+        self.assertIn("\nenv:\n  GOWORK: ${{ github.workspace }}/go.work\n", workflow)
+        self.assertIn("&setup-go\n        uses: actions/setup-go@v6", jobs["verify"])
+        self.assertIn('go-version: "1.27.4"', jobs["verify"])
+        for name in ("binaries", "test", "race", "native-proxy"):
+            self.assertIn("- *setup-go", jobs[name])
+        for path in ("go.sum", "contracts/go.sum", "cli/go.sum", "agent/go.sum"):
+            self.assertIn(f"            {path}\n", jobs["verify"])
+        for script in ("source_workspace", "remote_source", "release_dependency", "release_control", "publish_release_assets",
+                       "package_native", "proxy_test_engines", "proxy_native_tests", "go_test_evidence", "core_go_test_shard"):
+            self.assertIn(f"python3 -m unittest discover -s scripts -p 'test_{script}.py'", jobs["verify"])
+        gates = {
+            "verify": ("Record same-commit source combination", "check-module-boundaries.go",
+                       "source-workspace.py check-go", "source-workspace.py tidy", "go mod verify",
+                       "Embedded artifact ownership counterexamples",
+                       "go vet ./...", "make complexity-check", "govulncheck@v1.8.0",
+                       "prepare-pr-lint-patch.sh", "check-pr-go-format.sh", "golangci-lint-action@v9",
+                       "--new-from-patch="),
+            "binaries": ("cache: pnpm", "cache-dependency-path: pnpm-lock.yaml", "pnpm install --frozen-lockfile", "pnpm run build:web",
+                       "go build -tags embedassets", "go build -o /tmp/network-control", "go build -o /tmp/ingest"),
+            "test": ('bash scripts/run-core-go-test-shard.sh test "$SHARD"',),
+            "race": ('bash scripts/run-core-go-test-shard.sh race "$SHARD"',),
+            "native-proxy": ("run-proxy-native-tests.py --sdk-mode source",
+                             "name: Save native proxy evidence\n        if: always()",
+                             "name: core-native-proxy-source-${{ github.run_attempt }}", "proxy-native-source*"),
+            "images": ("generate-eap-test-pki_test.sh", "eapol-test_test.sh", "--profile network-test config --quiet",
+                       "--profile dsh --profile hindsight config --quiet", "Docker build",
+                       "Verify container storage permissions", "docker run --rm --entrypoint sh"),
+        }
+        for name, block in jobs.items():
+            with self.subTest(job=name):
+                self.assertNotRegex(block, r"(?m)^    (needs|if):")
+                self.assertNotIn("continue-on-error:", block)
+                self.assertIn("persist-credentials: false", block)
+                for gate in gates[name]:
+                    self.assertIn(gate, block)
+                    for other, unrelated_block in jobs.items():
+                        if other != name:
+                            self.assertNotIn(gate, unrelated_block)
+        for name in ("test", "race"):
+            self.assert_shard_matrix(jobs[name], 2)
+            self.assertIn("SHARD: ${{ matrix.shard }}", jobs[name])
+            self.assertNotRegex(jobs[name], r"(?m)^\s*if:")
+        self.assertLess(jobs["binaries"].index("pnpm run build:web"), jobs["binaries"].index("go build -tags embedassets"))
+        self.assertEqual(jobs["images"].count("docker build "), 7)
+
+    def test_web_runs_independent_verification_build_and_sharded_coverage(self):
+        workflow = self.workflow("web")
+        jobs = self.job_blocks(workflow)
+        self.assertEqual(set(jobs), {"verify", "build", "coverage", "coverage-report", "browser"})
+        verify, build, coverage, report, browser = (jobs[name] for name in ("verify", "build", "coverage", "coverage-report", "browser"))
+        for name, block in jobs.items():
+            self.assertNotRegex(block, r"(?m)^\s*(if|continue-on-error):")
+            if name in ("verify", "build"):
+                self.assertIn("persist-credentials: false", block)
+            else:
+                self.assertIn("- *checkout-source", block)
+        for block in (verify, build, coverage):
+            self.assertNotRegex(block, r"(?m)^    needs:")
+        self.assertIn("- &checkout-source\n", build)
+        for gate in ("check:release-workflow", "check:quality-workflows", "check:auth-artifacts",
+                     "check-dependency-compat.mjs", "check-selector-compat.mjs", "typecheck:e2e", "check:routes",
+                     "ci-impact.py web-base", "check:frontend-boundaries", "check-table-boundaries.mjs",
+                     "pnpm run lint", "pnpm run format:check", "pnpm run typecheck\n",
+                     "pnpm --filter @opensoha/plugin-ui-sdk run test", "pnpm run check:dependencies", "pnpm run check:workspace"):
+            self.assertIn(gate, verify)
+        self.assertLess(verify.index("playwright install"), verify.index("check:auth-artifacts"))
+        self.assertIn("path: web/dist/.vite/manifest.json\n          include-hidden-files: true", build)
+        upload = build.split("id: upload-dist", 1)[1]
+        self.assertIn("dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}", build)
+        self.assertIn("name: soha-web-dist-${{ github.run_attempt }}", upload)
+        self.assertIn("path: web/dist\n          include-hidden-files: true\n          if-no-files-found: error", upload)
+        self.assertLess(build.index("run: pnpm exec vite build"), build.index("run: pnpm run check:bundle-budget"))
+        self.assertLess(build.index("run: pnpm run check:bundle-budget"), build.index("id: upload-dist"))
+        self.assertIn("- *generate-sdk", build)
+        self.assertIn("run: pnpm run check:workspace", coverage)
+        self.assertNotIn("- *generate-sdk", coverage)
+        for block in (build, coverage, report, browser):
+            self.assertIn("- *setup-pnpm", block)
+            self.assertIn("- *setup-node", block)
+            self.assertIn("- *install-workspace", block)
+
+        self.assert_shard_matrix(coverage, 5)
+        self.assertIn("  COVERAGE_SHARDS: '5'\n", workflow)
+        self.assertIn("SHARD: ${{ matrix.shard }}", coverage)
+        self.assertIn('pnpm run test:coverage --config scripts/ci-coverage-shard.config.mjs --reporter=blob --reporter=dot --shard="$SHARD/$COVERAGE_SHARDS"', coverage)
+        self.assertIn("name: soha-web-coverage-${{ github.sha }}-${{ matrix.shard }}", coverage)
+        self.assertIn("path: web/.vitest-reports/blob-${{ matrix.shard }}-${{ env.COVERAGE_SHARDS }}.json\n"
+                      "          include-hidden-files: true\n          if-no-files-found: error", coverage)
+        self.assertIn("    needs: coverage\n", report)
+        self.assertIn("actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3", report)
+        self.assertIn("pattern: soha-web-coverage-${{ github.sha }}-*\n"
+                      "          path: ${{ runner.temp }}/web-coverage-download\n          digest-mismatch: error", report)
+        for argument in ('"$RUNNER_TEMP/web-coverage-download" "$RUNNER_TEMP/web-coverage-merge"',
+                         '"soha-web-coverage-$GITHUB_SHA" "$COVERAGE_SHARDS"'):
+            self.assertIn(argument, report)
+        self.assertLess(report.index("node scripts/prepare-ci-coverage-reports.mjs"),
+                        report.index('pnpm run test:coverage --merge-reports="$RUNNER_TEMP/web-coverage-merge"'))
+
+        self.assertIn("    needs: build\n", browser)
+        self.assert_shard_matrix(browser, 6)
+        self.assertIn("- *install-chromium", browser)
+        self.assertIn("DIST_ARTIFACT_ID: ${{ needs.build.outputs.dist-artifact-id }}", browser)
+        self.assertLess(browser.index('[[ "$DIST_ARTIFACT_ID" =~ ^[0-9]+$ ]]'),
+                        browser.index("Download the verified Web build"))
+        self.assertIn("actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3", browser)
+        self.assertIn("artifact-ids: ${{ needs.build.outputs.dist-artifact-id }}", browser)
+        self.assertIn("path: web/dist\n          digest-mismatch: error", browser)
+        self.assertIn("SOHA_E2E_TASK_ID: ci-browser-${{ matrix.shard }}", browser)
+        self.assertIn("SOHA_E2E_WORKERS: '2'", browser)
+        self.assertIn("SHARD: ${{ matrix.shard }}", browser)
+        self.assertIn("SHARD_COUNT: ${{ strategy.job-total }}", browser)
+        self.assertLess(browser.index('node scripts/prepare-ci-browser-shard.mjs "$SHARD" "$SHARD_COUNT" "$RUNNER_TEMP/browser-specs.txt"'),
+                        browser.index('pnpm run test:e2e --test-list "$RUNNER_TEMP/browser-specs.txt"'))
+        self.assertNotRegex(browser, r"run: pnpm (run build|exec vite build)")
+        self.assertNotIn("pnpm run test:e2e", verify + build + coverage + report)
+        self.assertNotIn("pnpm run test:coverage", verify + build + browser)
 
     def test_new_workflows_are_callable_and_keep_read_only_checkout_permissions(self):
-        for component in ("cli", "agent", "connectors", "skills"):
+        for component in ("core", "web", "cli", "agent", "connectors", "skills"):
             with self.subTest(component=component):
                 workflow = self.workflow(component)
                 self.assertRegex(workflow, r"(?m)^  workflow_call:$")
@@ -353,26 +491,50 @@ class WorkflowWiringTests(unittest.TestCase):
                 self.assertIn('--build-arg COMMIT="$SOURCE_COMMIT"', build)
                 self.assertIn('--build-arg DATE="$SOURCE_DATE"', build)
                 self.assertNotIn("--build-arg VERSION", build)
-        self.assertIn("npm test --workspace cli/npm/cli", self.workflow("cli"))
-        self.assertIn("npm pack --dry-run --workspace cli/npm/cli", self.workflow("cli"))
+        self.assertIn("pnpm --filter @opensoha/cli run test", self.workflow("cli"))
+        self.assertIn("npm pack --dry-run ./cli/npm/cli", self.workflow("cli"))
         self.assertIn("python3 cli/scripts/test_source_layout.py", self.workflow("cli"))
 
     def test_agent_keeps_node24_lock_schema_hermes_outpost_and_startup_gates(self):
-        workflow = self.workflow("agent")
+        jobs = self.job_blocks(self.workflow("agent"))
+        self.assertEqual(set(jobs), {"verify", "race", "images"})
+        verify, race, images = (jobs[name] for name in ("verify", "race", "images"))
+        for block in jobs.values():
+            self.assertNotRegex(block, r"(?m)^    (needs|if):")
+            self.assertNotIn("continue-on-error:", block)
         for gate in ("resolve_contracts.py --mode source", "test_resolve_contracts.py", "contracts/agent/dsh-runtime.schema.json",
                      "deploy/hermes-tools/test_plugin.py", "kubectl kustomize", "kubeconform@v0.8.0",
                      "node-version: '24'", "cache-dependency-path: agent/runtimes/dsh/package-lock.json",
                      "npm --prefix agent/runtimes/dsh --workspaces=false ci", "npm --prefix agent/runtimes/dsh --workspaces=false test",
-                     "--target volume-reader-runtime", "--target buildpacks-runtime", "--target buildpacks-daemonless-runtime",
+                     "git diff --exit-code -- agent/runtimes/dsh/package-lock.json", "go vet ./...",
+                     "govulncheck@v1.8.0", "golangci-lint-action@v9", "CGO_ENABLED=0 go build"):
+            self.assertIn(gate, verify)
+        self.assertIn("env: &go-env\n      GOWORK: ${{ github.workspace }}/go.work\n      GOTOOLCHAIN: local", verify)
+        self.assertIn("- &checkout-source\n        uses: actions/checkout@v7", verify)
+        self.assertIn("- &setup-go\n        uses: actions/setup-go@v6", verify)
+        for gate in ("env: *go-env", "defaults: *bash-defaults", "- *checkout-source", "- *setup-go",
+                     "working-directory: agent\n        run: go test -race ./..."):
+            self.assertIn(gate, race)
+        self.assertNotRegex(race, r"(?m)^\s*if:")
+        self.assertNotIn("go test -race ./...", verify + images)
+        self.assertIn("- &record-source\n        name: Record Root source identity", verify)
+        self.assertIn("- *record-source", images)
+        self.assertIn("SOURCE_COMMIT: ${{ steps.source.outputs.commit }}", images)
+        self.assertIn("SOURCE_DATE: ${{ steps.source.outputs.date }}", images)
+        self.assertNotIn("docker build ", verify)
+        self.assertEqual(images.count("docker build "), 6)
+        self.assertLess(images.rindex("docker build "), images.index("Smoke test dsh runtime startup"))
+        for gate in ("--target volume-reader-runtime", "--target buildpacks-runtime", "--target buildpacks-daemonless-runtime",
                      "Dockerfile.hermes-agent-runner", "Dockerfile.dsh-runtime", "running healthy", "--network none --read-only"):
-            self.assertIn(gate, workflow)
+            self.assertIn(gate, images)
 
     def test_connectors_and_skills_keep_real_package_and_source_validation_gates(self):
         workflow = self.workflow("connectors")
-        for gate in ("node-version: '22'", "cache-dependency-path: package-lock.json", "npm ci", "npm run check:workspace",
-                     "npm run check --workspace connectors", "npm run package:check --workspace connectors",
-                     "npm pack --json --workspace connectors", "npm run release:artifacts --workspace connectors",
-                     "npm run release:verify --workspace connectors", "source-provenance.checks.mjs"):
+        for gate in ("node-version: '22'", "cache-dependency-path: pnpm-lock.yaml", "pnpm install --frozen-lockfile",
+                     "pnpm run check:workspace", "pnpm --filter @opensoha/connectors run check",
+                     "pnpm --filter @opensoha/connectors run package:check", "npm pack --json ./connectors",
+                     "pnpm --filter @opensoha/connectors run release:artifacts",
+                     "pnpm --filter @opensoha/connectors run release:verify", "source-provenance.checks.mjs"):
             self.assertIn(gate, workflow)
         workflow = self.workflow("skills")
         for gate in ("working-directory: skills", "test -f agent-profiles/README.md", "test -f mcp-presets/README.md",

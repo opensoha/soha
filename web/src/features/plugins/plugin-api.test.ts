@@ -32,6 +32,19 @@ describe('pluginApi', () => {
     )
   })
 
+  it('serializes standard slot and desktop bundleMode marketplace filters', async () => {
+    apiMocks.get.mockResolvedValue({ data: [] })
+
+    await pluginApi.marketplace({
+      slot: 'ai.auth-provider',
+      bundleMode: 'packaged',
+    })
+
+    expect(apiMocks.get).toHaveBeenCalledWith(
+      '/plugins/marketplace?slot=ai.auth-provider&bundleMode=packaged',
+    )
+  })
+
   it('retains source status from the canonical envelope and accepts legacy fixtures', async () => {
     const items = [{ id: 'plugin-1' }]
     const meta = {
@@ -115,6 +128,27 @@ describe('pluginApi', () => {
     expect(apiMocks.post).toHaveBeenNthCalledWith(3, '/plugins/plugin%2Fa/repository/upgrade', {
       previewToken: 'token-2',
       confirmPermissionIncrease: true,
+    })
+  })
+
+  it('invokes installed plugin actions through the controlled action route', async () => {
+    const result = { pluginId: 'plugin/a', version: '1.0.0', actionId: 'testConnection' }
+    apiMocks.post.mockResolvedValue({ data: result })
+
+    await expect(
+      pluginApi.invokeAction('plugin/a', {
+        actionId: 'testConnection',
+        version: '1.0.0',
+        connectionId: 'connection-1',
+        payload: { region: 'cn' },
+      }),
+    ).resolves.toBe(result)
+
+    expect(apiMocks.post).toHaveBeenCalledWith('/plugins/plugin%2Fa/actions', {
+      actionId: 'testConnection',
+      version: '1.0.0',
+      connectionId: 'connection-1',
+      payload: { region: 'cn' },
     })
   })
 })

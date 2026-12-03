@@ -46,7 +46,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { localeText, useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import '@/features/provider-portal/provider-portal-pages.css'
 import { AvatarCustomizerModal } from './avatar-customizer-modal'
 import { FloorLayoutEditor } from './floor-layout-editor'
 import {

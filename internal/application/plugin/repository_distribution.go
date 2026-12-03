@@ -29,8 +29,8 @@ const (
 var repositoryCommitSHA = regexp.MustCompile("^[0-9a-f]{40}$")
 
 type RepositoryManifestSource interface {
-	Resolve(ctx context.Context, repositoryURL, ref string) (canonicalSource, pinnedRef, commitSHA string, err error)
-	FetchManifest(ctx context.Context, canonicalSource, commitSHA string) ([]byte, error)
+	Resolve(ctx context.Context, sourceType, repositoryURL, ref string) (kind, canonicalSource, pinnedRef, commitSHA string, err error)
+	FetchManifest(ctx context.Context, kind, canonicalSource, commitSHA string) ([]byte, error)
 }
 
 type repositoryDistribution struct {
@@ -50,6 +50,7 @@ func WithRepositoryDistribution(source RepositoryManifestSource, key []byte) Opt
 
 type repositoryPreviewClaims struct {
 	Caller               string
+	SourceKind           string `json:",omitempty"`
 	Scope                string
 	Repository           string
 	Ref                  string
@@ -80,14 +81,14 @@ func (s *Service) PreviewRepository(ctx context.Context, actor domainidentity.Pr
 	if err != nil {
 		return domainplugin.PluginRepositoryPreview{}, err
 	}
-	repo, ref, commit, err := s.repositories.source.Resolve(ctx, input.RepositoryURL, input.Ref)
+	kind, repo, ref, commit, err := s.repositories.source.Resolve(ctx, string(input.SourceType), input.RepositoryURL, input.Ref)
 	if err != nil {
 		return domainplugin.PluginRepositoryPreview{}, err
 	}
 	if claims.MarketplaceSourceID != "" && repo != input.RepositoryURL {
 		return domainplugin.PluginRepositoryPreview{}, errMarketplaceRepositoryMismatch
 	}
-	claims.Repository, claims.Ref, claims.Commit = repo, ref, commit
+	claims.SourceKind, claims.Repository, claims.Ref, claims.Commit = kind, repo, ref, commit
 	resolved, err := s.repositories.fetch(ctx, claims)
 	if err != nil {
 		return domainplugin.PluginRepositoryPreview{}, err
@@ -149,6 +150,9 @@ func (s *Service) bindMarketplacePreview(ctx context.Context, input domainplugin
 	}
 	if err != nil {
 		return nil, err
+	}
+	if input.SourceType != "" && entry.SourceType != "" && input.SourceType != entry.SourceType {
+		return nil, errMarketplaceRepositoryMismatch
 	}
 	claims.MarketplaceSourceID, claims.MarketplaceURL, claims.MarketplaceOfficial = entry.SourceID, entry.SourceURL, entry.SourceInfo.Official
 	if claims.MarketplaceOfficial {
@@ -343,7 +347,7 @@ func (d *repositoryDistribution) fetch(ctx context.Context, claims repositoryPre
 	if !repositoryCommitSHA.MatchString(claims.Commit) {
 		return ResolvedManifest{}, repositoryPreviewInvalid()
 	}
-	raw, err := d.source.FetchManifest(ctx, claims.Repository, claims.Commit)
+	raw, err := d.source.FetchManifest(ctx, claims.SourceKind, claims.Repository, claims.Commit)
 	if err != nil {
 		return ResolvedManifest{}, err
 	}
@@ -364,7 +368,7 @@ func (d *repositoryDistribution) fetch(ctx context.Context, claims repositoryPre
 	if err := validateRepositoryReleaseVersion(claims.Ref, manifest.Version); err != nil {
 		return ResolvedManifest{}, err
 	}
-	source := string(domainplugin.SourceKindGitHubRepo)
+	source := claims.kind()
 	if claims.MarketplaceSourceID != "" {
 		source = "marketplace:" + manifest.ID
 	}
@@ -377,7 +381,7 @@ func (d *repositoryDistribution) fetch(ctx context.Context, claims repositoryPre
 
 func (claims repositoryPreviewClaims) sourceInfo(checksum string) *domainplugin.PluginSourceInfo {
 	info := &domainplugin.PluginSourceInfo{
-		Kind: domainplugin.SourceKindGitHubRepo, CanonicalSource: claims.Repository,
+		Kind: domainplugin.PluginSourceInfoKind(claims.kind()), CanonicalSource: claims.Repository,
 		PinnedRef: claims.Ref, CommitSha: claims.Commit, RawManifestChecksum: checksum, PublisherKeyFingerprint: claims.PublisherFingerprint, ReleaseAttestationDigest: claims.ReleaseDigest,
 	}
 	if claims.MarketplaceSourceID != "" {
@@ -395,9 +399,28 @@ func repositorySourceConflict() error {
 	return apperrors.NewBusiness(apperrors.ErrConflict, "plugin_source_conflict", "This plugin is bound to its installed source. Use a same-source upgrade or remove it before changing the source.", "插件已绑定安装来源。请使用同来源升级，或移除后再切换来源。")
 }
 
+// kind returns the pinned repository source kind, defaulting legacy preview
+// tokens (issued before multi-source support) to GitHub.
+func (claims repositoryPreviewClaims) kind() string {
+	if claims.SourceKind != "" {
+		return claims.SourceKind
+	}
+	return string(domainplugin.SourceKindGitHubRepo)
+}
+
 func repositoryInstalled(item domainplugin.InstalledPlugin) bool {
-	return item.SourceInfo != nil && (item.SourceInfo.Kind == domainplugin.SourceKindGitHubRepo ||
-		(item.SourceInfo.Kind == domainplugin.SourceKindMarketplace && item.SourceInfo.RepositoryURL != ""))
+	if item.SourceInfo == nil {
+		return false
+	}
+	switch item.SourceInfo.Kind {
+	case domainplugin.SourceKindGitHubRepo, domainplugin.SourceKindGiteaRepo,
+		domainplugin.SourceKindGitLabRepo, domainplugin.SourceKindHTTPSDescriptor:
+		return true
+	case domainplugin.SourceKindMarketplace:
+		return item.SourceInfo.RepositoryURL != ""
+	default:
+		return false
+	}
 }
 
 func samePluginSource(a, b *domainplugin.PluginSourceInfo) bool {

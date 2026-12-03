@@ -245,6 +245,9 @@ func registerPluginRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/plugins/:pluginID/activate", deps.Plugins.ActivateCompanion)
 	protected.POST("/plugins/:pluginID/rollback", deps.Plugins.RollbackCompanion)
 	protected.GET("/plugins/:pluginID/assets/*assetPath", deps.Plugins.GetCompanionAsset)
+	protected.GET("/plugins/:pluginID/sandbox/assets/*assetPath", deps.Plugins.GetSandboxAsset)
+	protected.POST("/plugins/:pluginID/sandbox/sessions", deps.Plugins.CreateSandboxSession)
+	protected.POST("/plugins/:pluginID/actions", deps.Plugins.InvokeAction)
 
 	protected.GET("/extensions/runtime", deps.Plugins.ListRuntimeExtensions)
 	protected.GET("/extensions/resource", deps.Plugins.ListResourceExtensions)

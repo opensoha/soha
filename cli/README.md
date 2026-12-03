@@ -68,8 +68,8 @@ Core, Contracts, CLI and Agent. From Root:
 ```sh
 make -C cli test
 make -C cli build
-npm test --workspace @opensoha/cli
-npm pack --workspace @opensoha/cli --dry-run
+pnpm --filter @opensoha/cli run test
+npm pack --dry-run ./cli/npm/cli
 make -C cli verify-image
 ```
 

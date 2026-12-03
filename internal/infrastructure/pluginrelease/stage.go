@@ -60,6 +60,7 @@ func (store *Store) Stage(
 	if err := store.publish(ctx, pluginRoot, manifest.Version, release, checkExisting); err != nil {
 		return "", err
 	}
+	store.web.Delete(manifest.ID)
 	return filepath.Join(store.root, manifest.ID, manifest.Version), nil
 }
 

@@ -3242,12 +3242,6 @@ a {
  * Soha Overlay System: Soft-Focus Backdrop, Double-Bezel Modal & Floating Sheet Drawer
  * ============================================================================ */
 
-@media (min-width: 769px) {
-  .ant-notification-bottomLeft {
-    inset-inline-start: 256px !important;
-  }
-}
-
 .ant-select-dropdown,
 .ant-dropdown,
 .ant-picker-dropdown,

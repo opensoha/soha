@@ -64,6 +64,15 @@ func TestPortalInboxModuleToggles(t *testing.T) {
 	}
 }
 
+func TestPortalInboxHeyaInquiryTargetPath(t *testing.T) {
+	if got := heyaInquiryTargetPath("019b9f0a-6b0a-7b1c-8f12-1234567890ab"); got != "/heya?inquiry=019b9f0a-6b0a-7b1c-8f12-1234567890ab" {
+		t.Fatalf("inquiry target path = %q", got)
+	}
+	if got := heyaInquiryTargetPath("inquiry+id/with space"); got != "/heya?inquiry=inquiry%2Bid%2Fwith+space" {
+		t.Fatalf("escaped inquiry target path = %q", got)
+	}
+}
+
 func TestPortalInboxVisibilityApprovalDoesNotOfferSelfReview(t *testing.T) {
 	const userID = "owner"
 	rows := []sohaapi.HostedAppVisibilityApproval{

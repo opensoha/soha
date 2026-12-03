@@ -68,7 +68,7 @@ const inquiry: PortalInboxItem = {
   canReject: false,
   requiresReasonOnReject: false,
   canReply: true,
-  targetPath: '/heya',
+  targetPath: '/heya?inquiry=00000000-0000-4000-8000-000000000013',
 }
 
 let root: Root
@@ -198,9 +198,7 @@ describe('PortalInboxPage', () => {
   it('shows actionable counts, source degradation, and detail, then approves with the digest', async () => {
     await render()
     expect(mocks.get).toHaveBeenCalledWith('/portal/inbox?view=actionable&limit=200')
-    expect(container.querySelector('nav [aria-current="page"]')?.getAttribute('href')).toBe(
-      '/portal/inbox',
-    )
+    expect(container.querySelector('.soha-inbox-toolbar h1')?.textContent).toBe('Inbox')
     expect(container.textContent).toContain('Governance source timed out.')
     expect(container.querySelector('article')?.textContent).toContain('Billing engineering')
     expect(container.querySelector('article')?.textContent).toContain('billing-api@sha256:6046')
@@ -214,9 +212,7 @@ describe('PortalInboxPage', () => {
     })
     expect(container.querySelector('.soha-inbox-receipt')?.textContent).toContain('Approved')
     expect(container.querySelector('article h2')?.textContent).toBe(inquiry.title)
-    expect(
-      container.querySelector('nav [aria-current="page"] .ant-badge-count')?.getAttribute('title'),
-    ).toBe('1')
+    expect(container.querySelector('.soha-inbox-filter__count')?.textContent).toBe('1')
   })
 
   it('requires a nonblank rejection reason and sends trimmed text', async () => {
@@ -268,6 +264,7 @@ describe('PortalInboxPage', () => {
     await click(container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!)
     const drawer = document.querySelector('[role="dialog"]')
     expect(drawer?.querySelector('h2')?.textContent).toBe(inquiry.title)
+    expect(drawer?.querySelector('a')?.getAttribute('href')).toBe(inquiry.targetPath)
     await click(button('Reply'))
     expect(button('Send reply').disabled).toBe(true)
     await typeInto(drawer!.querySelector('textarea')!, 'Review scheduled for Tuesday.')

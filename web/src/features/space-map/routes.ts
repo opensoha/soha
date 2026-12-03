@@ -67,6 +67,30 @@ export const spaceMapRoutes = defineRoutes([
       return { default: module.SpaceAssistantPreviewPage }
     },
   },
+  {
+    meta: {
+      id: 'provider-portal-space-map',
+      path: '/portal/space-map',
+      title: '空间地图',
+      description: '组织办公区与机房的空间地图',
+      icon: 'IconDesktop',
+      group: 'identity',
+      workbenchId: 'home',
+      requiresAuth: true,
+      tabbar: false,
+      navVisible: false,
+      parentId: 'provider-portal',
+      menuId: 'home-workbench',
+      permissionKey: 'identity.portal.view',
+      scopeMode: 'passive',
+      workspace: 'system',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./page')
+      return { default: module.PortalSpaceMapPage }
+    },
+  },
 ] as const)
 
 export const spaceNetworkPreviewRoutes = defineRoutes([

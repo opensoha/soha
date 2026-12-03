@@ -761,6 +761,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description With expectedVersion and expectedDigest, returns only the exact published Skill if it is still current, unexpired, and visible to the caller, including to its owner. Both parameters are required for this lookup and cannot be combined with kind=mcp. The exact lookup uses Cache-Control no-store. Omit both for the usual asset detail. */
         get: operations["getAssistantMeshAsset"];
         put: operations["updateAssistantMeshDraft"];
         post?: never;
@@ -850,6 +851,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/copilot/assistant-mesh/inquiries/{inquiryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Looks up one inquiry by its original ID. Only the requester or the assignee of an escalated inquiry can read it. Invalidated, expired, overdue open and purged inquiries return the same not-found response as inquiries outside that scope. */
+        get: operations["getAssistantMeshInquiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/copilot/assistant-mesh/inquiries/{inquiryId}/reply": {
         parameters: {
             query?: never;
@@ -875,7 +893,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description For team_experience_card mode, sensitive content in the private answer or the experience card returns HTTP 400 with code assistant_mesh_sensitive_content. Both writes roll back on failure. */
         post: operations["replyAndPublishAssistantMeshInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/assistant-mesh/inquiries/{inquiryId}/reuse-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Saves feedback for a retained inquiry automatically answered by an experience card that remains visible to the original caller. Only that caller may write feedback. Repeating the same outcome and independent value preserves the reported timestamp. Feedback does not extend inquiry content retention. */
+        put: operations["saveAssistantMeshInquiryReuseFeedback"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10836,6 +10872,72 @@ export interface paths {
         get: operations["getInstalledPluginAsset"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/sandbox/assets/{assetPath}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getInstalledPluginSandboxAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/sandbox/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createInstalledPluginSandboxSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/{assetPath}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Serve an asset from the release bound to a short-lived sandbox session. */
+        get: operations["getPluginSandboxSessionAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginID}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.manage. Callers must also hold every permission declared by the plugin in permissions.required. */
+        post: operations["invokeInstalledPluginAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21136,12 +21238,21 @@ export interface components {
         AIContextInspectionEnvelope: {
             data: components["schemas"]["AIContextInspection"];
         };
+        /** @description Immutable reference to an exact published Skill version. */
+        AssistantMeshSkillReference: {
+            /** Format: uuid */
+            assetId: string;
+            version: number;
+            digest: string;
+        };
         AssistantMeshAssetInput: {
             /** @enum {string} */
             kind: "skill" | "experience_card" | "work_pulse" | "mcp";
             title: string;
             body: string;
             applicability?: string;
+            /** @description Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. On draft updates, omit this field to keep the existing reference or send null to clear it. */
+            skillRef?: components["schemas"]["AssistantMeshSkillReference"] | null;
             workStatus?: components["schemas"]["AssistantMeshWorkStatus"];
             /** @description Optional short blockers for a work pulse. */
             blockerReason?: string;
@@ -21248,6 +21359,8 @@ export interface components {
         AssistantMeshActionRequest: {
             /** @description Use the draft digest for trial and publish, the review candidate digest for approve, reject and withdraw, and the published digest for run, invoke and revoke. */
             expectedDigest?: string;
+            /** @description Exact published Skill version required by the run action when supplied alongside expectedDigest. */
+            expectedVersion?: number;
             audience?: components["schemas"]["AssistantMeshAudience"];
             lifetimeDays?: number;
             /** @description Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum. */
@@ -21464,6 +21577,20 @@ export interface components {
             /** Format: date-time */
             observedAt: string;
         };
+        /** @enum {string} */
+        AssistantMeshReuseFeedbackOutcome: "resolved" | "not_applicable" | "missing_diagnostic";
+        AssistantMeshReuseFeedbackInput: {
+            outcome: components["schemas"]["AssistantMeshReuseFeedbackOutcome"];
+            /** @description Required for the resolved outcome and forbidden for other outcomes. */
+            independent?: boolean;
+        };
+        AssistantMeshReuseFeedback: {
+            outcome: components["schemas"]["AssistantMeshReuseFeedbackOutcome"];
+            /** @description Whether the caller resolved the inquiry independently. Present only for the resolved outcome. */
+            independent?: boolean;
+            /** Format: date-time */
+            reportedAt: string;
+        };
         AssistantMeshInquiry: {
             /** Format: uuid */
             id: string;
@@ -21479,6 +21606,19 @@ export interface components {
             status: "answered" | "processing" | "pending" | "replied" | "expired" | "invalidated";
             answer?: string;
             citations?: components["schemas"]["AssistantMeshInquiryCitation"][];
+            /** @description Available only when the original caller can access both the current experience card and its exact Skill version. Execution requires an explicit request. */
+            suggestedSkill?: components["schemas"]["AssistantMeshSkillReference"];
+            /**
+             * @description Present when the authenticated caller can save reuse feedback for this inquiry.
+             * @constant
+             */
+            reuseFeedbackAvailable?: true;
+            reuseFeedback?: components["schemas"]["AssistantMeshReuseFeedback"];
+            /**
+             * @description Present only for the assignee when a team experience card was published with the reply.
+             * @constant
+             */
+            sharedExperienceCard?: true;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -21508,9 +21648,16 @@ export interface components {
             /** @enum {string} */
             kind: "experience_card" | "work_pulse";
             audience: components["schemas"]["AssistantMeshAudience"];
+            /**
+             * @description Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
+             * @enum {string}
+             */
+            mode?: "team_experience_card";
             /** @description Work Pulse lifetime in hours. Omission follows the configured default; the selected duration is limited to the configured maximum. */
             lifetimeHours?: number;
             lifetimeDays?: number;
+            /** @description Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. */
+            skillRef?: components["schemas"]["AssistantMeshSkillReference"];
             workStatus?: components["schemas"]["AssistantMeshWorkStatus"];
         };
         AssistantMeshInquiryReplyInput: {
@@ -34231,6 +34378,7 @@ export interface components {
             aiProviderAdapters?: string[];
             agentProfiles?: string[];
             gatewayPolicyPacks?: string[];
+            dshHooks?: string[];
         };
         CompanionAsset: {
             path: string;
@@ -34345,11 +34493,20 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @enum {string} */
+        PluginSlotKind: "storage.driver" | "ai.auth-provider" | "observe.signal-provider" | "identity.credential-broker" | "network.proxy-engine";
+        /** @enum {string} */
+        PluginBundleMode: "dynamic" | "packaged";
+        /** @enum {string} */
+        PluginRepositorySourceType: "github" | "gitea" | "gitlab" | "https-descriptor";
         PluginCapabilityRequest: {
             tools?: string[];
             resources?: string[];
             prompts?: string[];
             skills?: string[];
+            slots?: components["schemas"]["PluginSlotKind"][];
+            mcpPresets?: string[];
+            dshHooks?: string[];
         };
         PluginPermissionRequest: {
             required?: string[];
@@ -34370,6 +34527,7 @@ export interface components {
         PluginRuntimeSpec: {
             /** @enum {string} */
             mode: "manifest-only" | "external-http" | "managed-container" | "executable-package-v1";
+            bundleMode?: components["schemas"]["PluginBundleMode"];
             endpoint?: string;
             healthPath?: string;
             manifestPath?: string;
@@ -34567,15 +34725,62 @@ export interface components {
         };
         PluginStorageDriverPackage: {
             driverId: string;
-            /** @constant */
-            protocol: "object-storage/v1";
+            protocol: string | "object-storage/v1" | "plugin-rpc/v1" | "ai.auth-provider/v1" | "observe.signal-provider/v1" | "identity.credential-broker/v1" | "network.proxy-engine/v1";
             platforms: {
                 [key: string]: components["schemas"]["PluginReleaseArtifact"];
+            };
+        };
+        PluginDesktopComponentPackage: {
+            bundleMode: components["schemas"]["PluginBundleMode"];
+            targets?: ("macos" | "windows" | "linux")[];
+            web?: components["schemas"]["PluginReleaseArtifact"];
+            platforms?: {
+                [key: string]: components["schemas"]["PluginReleaseArtifact"];
+            };
+            externalRuntime?: {
+                /** @enum {string} */
+                ownership: "external" | "soha_owned";
+                protocol?: string;
             };
         };
         PluginPackageComponents: {
             backend?: components["schemas"]["PluginStorageDriverPackage"];
             web?: components["schemas"]["PluginReleaseArtifact"];
+            desktop?: components["schemas"]["PluginDesktopComponentPackage"];
+        };
+        PluginActionInvokeRequest: {
+            actionId: string;
+            version: string;
+            connectionId?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+        };
+        PluginActionInvokeResult: {
+            pluginId: string;
+            version: string;
+            actionId: string;
+            result?: {
+                [key: string]: unknown;
+            };
+        };
+        ResponseMeta: {
+            requestId?: string;
+        };
+        PluginSandboxSession: {
+            pluginId: string;
+            version: string;
+            /** @description Same-origin path in the form /api/v1/plugins/{pluginID}/sandbox/sessions/{sessionToken}/assets/index.html. */
+            entryPath: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        PluginSandboxSessionEnvelope: {
+            data: components["schemas"]["PluginSandboxSession"];
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        PluginActionInvokeEnvelope: {
+            data: components["schemas"]["PluginActionInvokeResult"];
         };
         PluginReleaseAttestation: {
             /** @constant */
@@ -34592,6 +34797,7 @@ export interface components {
             name: string;
             version: string;
             publisher: string;
+            bundleMode?: components["schemas"]["PluginBundleMode"];
             /** @enum {string} */
             type: "skill" | "skill-pack" | "mcp-preset" | "connector" | "ai-provider-adapter" | "agent-profile" | "gateway-policy-pack" | "diagnostic" | "resource-extension" | "observability-provider" | "metric-extension" | "notification-channel" | "identity-template" | "ui-extension" | "companion-pack";
             description?: string;
@@ -34655,6 +34861,9 @@ export interface components {
             publisherInfo?: components["schemas"]["MarketplacePublisher"];
             sourceInfo?: components["schemas"]["PluginSourceInfo"];
             compatibility?: components["schemas"]["PluginCompatibility"];
+            slots?: components["schemas"]["PluginSlotKind"][];
+            bundleMode?: components["schemas"]["PluginBundleMode"];
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             versions?: components["schemas"]["MarketplacePluginVersion"][];
             advisories?: components["schemas"]["MarketplaceAdvisory"][];
             deprecated?: boolean;
@@ -34770,7 +34979,7 @@ export interface components {
         /** @description Server-computed distribution source. Never use author-provided catalog or manifest claims as trust evidence. */
         PluginSourceInfo: {
             /** @enum {string} */
-            kind: "marketplace" | "github-repo" | "direct-manifest";
+            kind: "marketplace" | "github-repo" | "direct-manifest" | "gitea-repo" | "gitlab-repo" | "https-descriptor";
             canonicalSource: string;
             sourceId?: string;
             /** @description Selected repository revision, including a qualified release tag when available. Use commitSha for the immutable revision. */
@@ -34788,8 +34997,9 @@ export interface components {
             official: boolean;
         };
         PluginRepositoryPreviewRequest: {
-            /** @description Public GitHub repository, tree revision, or published release tag URL. The manifest must be at the repository root. */
+            /** @description Public GitHub, self-hosted Gitea, GitLab, or HTTPS single-plugin descriptor URL. The manifest must be at the repository root. */
             repositoryUrl: string;
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             /** @description Optional branch, tag or commit. A ref in the URL must match this value if both are supplied. A bare URL selects the latest stable release, or asks the caller to explicitly select a branch when no stable release exists. */
             ref?: string;
             /** @description Marketplace plugin identity. Supply with marketplaceSourceId for a registered repository preview. */
@@ -34801,6 +35011,7 @@ export interface components {
         };
         PluginRepositoryRefsRequest: {
             repositoryUrl: string;
+            sourceType?: components["schemas"]["PluginRepositorySourceType"];
             /** @enum {string} */
             kind: "release" | "branch";
             page?: number;
@@ -34834,8 +35045,7 @@ export interface components {
             items: components["schemas"]["PluginUpdate"][];
         };
         PluginRepositoryPreviewSource: {
-            /** @constant */
-            kind: "github-repo";
+            kind: string | "github-repo" | "gitea-repo" | "gitlab-repo" | "https-descriptor";
             canonicalSource: string;
             /** @description Selected repository revision, including a qualified release tag when available. */
             pinnedRef?: string;
@@ -39893,6 +40103,7 @@ export type KnowledgeSyncRunListEnvelope = components['schemas']['KnowledgeSyncR
 export type KnowledgeIndexRevisionListEnvelope = components['schemas']['KnowledgeIndexRevisionListEnvelope'];
 export type KnowledgeSearchResultEnvelope = components['schemas']['KnowledgeSearchResultEnvelope'];
 export type AIContextInspectionEnvelope = components['schemas']['AIContextInspectionEnvelope'];
+export type AssistantMeshSkillReference = components['schemas']['AssistantMeshSkillReference'];
 export type AssistantMeshAssetInput = components['schemas']['AssistantMeshAssetInput'];
 export type AssistantMeshDraftUpdate = components['schemas']['AssistantMeshDraftUpdate'];
 export type AssistantMeshAudience = components['schemas']['AssistantMeshAudience'];
@@ -39930,6 +40141,9 @@ export type AssistantMeshQuestionInput = components['schemas']['AssistantMeshQue
 export type AssistantMeshQuestionPreview = components['schemas']['AssistantMeshQuestionPreview'];
 export type AssistantMeshQuestionPreviewEnvelope = components['schemas']['AssistantMeshQuestionPreviewEnvelope'];
 export type AssistantMeshInquiryCitation = components['schemas']['AssistantMeshInquiryCitation'];
+export type AssistantMeshReuseFeedbackOutcome = components['schemas']['AssistantMeshReuseFeedbackOutcome'];
+export type AssistantMeshReuseFeedbackInput = components['schemas']['AssistantMeshReuseFeedbackInput'];
+export type AssistantMeshReuseFeedback = components['schemas']['AssistantMeshReuseFeedback'];
 export type AssistantMeshInquiry = components['schemas']['AssistantMeshInquiry'];
 export type AssistantMeshInquiryEnvelope = components['schemas']['AssistantMeshInquiryEnvelope'];
 export type AssistantMeshInquiryListEnvelope = components['schemas']['AssistantMeshInquiryListEnvelope'];
@@ -41368,6 +41582,9 @@ export type PluginPackageDescriptor = components['schemas']['PluginPackageDescri
 export type PluginProvenanceStatement = components['schemas']['PluginProvenanceStatement'];
 export type PluginArtifactRecord = components['schemas']['PluginArtifactRecord'];
 export type PluginCompatibility = components['schemas']['PluginCompatibility'];
+export type PluginSlotKind = components['schemas']['PluginSlotKind'];
+export type PluginBundleMode = components['schemas']['PluginBundleMode'];
+export type PluginRepositorySourceType = components['schemas']['PluginRepositorySourceType'];
 export type PluginCapabilityRequest = components['schemas']['PluginCapabilityRequest'];
 export type PluginPermissionRequest = components['schemas']['PluginPermissionRequest'];
 export type PluginSecretRequirement = components['schemas']['PluginSecretRequirement'];
@@ -41395,7 +41612,14 @@ export type MarketplaceAdvisory = components['schemas']['MarketplaceAdvisory'];
 export type MarketplaceCatalog = components['schemas']['MarketplaceCatalog'];
 export type PluginReleaseArtifact = components['schemas']['PluginReleaseArtifact'];
 export type PluginStorageDriverPackage = components['schemas']['PluginStorageDriverPackage'];
+export type PluginDesktopComponentPackage = components['schemas']['PluginDesktopComponentPackage'];
 export type PluginPackageComponents = components['schemas']['PluginPackageComponents'];
+export type PluginActionInvokeRequest = components['schemas']['PluginActionInvokeRequest'];
+export type PluginActionInvokeResult = components['schemas']['PluginActionInvokeResult'];
+export type ResponseMeta = components['schemas']['ResponseMeta'];
+export type PluginSandboxSession = components['schemas']['PluginSandboxSession'];
+export type PluginSandboxSessionEnvelope = components['schemas']['PluginSandboxSessionEnvelope'];
+export type PluginActionInvokeEnvelope = components['schemas']['PluginActionInvokeEnvelope'];
 export type PluginReleaseAttestation = components['schemas']['PluginReleaseAttestation'];
 export type PluginManifest = components['schemas']['PluginManifest'];
 export type CloudExtensionPointKind = components['schemas']['CloudExtensionPointKind'];
@@ -43681,6 +43905,10 @@ export interface operations {
             query?: {
                 /** @description Select the managed MCP proposal collection. */
                 kind?: "mcp";
+                /** @description Exact published Skill version, supplied together with expectedDigest. */
+                expectedVersion?: number;
+                /** @description Exact published Skill digest, supplied together with expectedVersion. */
+                expectedDigest?: string;
             };
             header?: never;
             path: {
@@ -43939,6 +44167,33 @@ export interface operations {
             429: components["responses"]["Error"];
         };
     };
+    getAssistantMeshInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current inquiry detail for an authorized participant. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     replyAssistantMeshInquiry: {
         parameters: {
             query?: never;
@@ -43987,6 +44242,38 @@ export interface operations {
         };
         responses: {
             /** @description Privately replied to the original requester and submitted a separate, explicitly scoped publication in the same transaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMeshInquiryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    saveAssistantMeshInquiryReuseFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMeshReuseFeedbackInput"];
+            };
+        };
+        responses: {
+            /** @description Inquiry with its current reuse feedback. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -63370,6 +63657,8 @@ export interface operations {
                 sourceId?: string;
                 marketplaceUrl?: string;
                 version?: string;
+                slot?: components["schemas"]["PluginSlotKind"];
+                bundleMode?: components["schemas"]["PluginBundleMode"];
             };
             header?: never;
             path?: never;
@@ -64090,6 +64379,139 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getInstalledPluginSandboxAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+                /** @description Slash-separated relative path declared by the active companion pack. */
+                assetPath: components["parameters"]["PluginAssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified sandbox web asset served for the installed plugin. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "text/html": string;
+                    "text/javascript": string;
+                    "application/javascript": string;
+                    "text/css": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createInstalledPluginSandboxSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Short-lived session for the verified installed plugin web bundle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSandboxSessionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPluginSandboxSessionAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+                sessionToken: string;
+                /** @description Slash-separated relative path declared by the active companion pack. */
+                assetPath: components["parameters"]["PluginAssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified sandbox web asset served for the installed plugin. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "text/html": string;
+                    "text/javascript": string;
+                    "application/javascript": string;
+                    "text/css": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    invokeInstalledPluginAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginID: components["parameters"]["PluginID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginActionInvokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Controlled plugin action result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginActionInvokeEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getCompanionProfile: {

@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	"github.com/opensoha/soha/contracts/plugins"
 	"sort"
 	"strings"
 	"time"
@@ -18,6 +20,7 @@ import (
 
 type pluginRepositoryInstallOptions struct {
 	RepositoryURL  string
+	SourceType     string
 	TrustPublisher string
 	Ref            string
 	Enable         bool
@@ -26,6 +29,7 @@ type pluginRepositoryInstallOptions struct {
 }
 
 type pluginRepositoryUpgradeOptions struct {
+	SourceType                string
 	Ref                       string
 	TrustPublisher            string
 	ConfirmPermissionIncrease bool
@@ -38,6 +42,7 @@ func runPluginRepositoryInstall(ctx context.Context, rt Runtime, profile Profile
 	headers := gatewayHeaders(profile, "", "", "", "soha-cli")
 	input := PluginRepositoryPreviewRequest{
 		RepositoryURL: strings.TrimSpace(options.RepositoryURL),
+		SourceType:    sohaapi.PluginRepositorySourceType(options.SourceType),
 		Ref:           strings.TrimSpace(options.Ref),
 	}
 	preview, err := previewWithPublisherTrust(ctx, rt, client, input, headers, options.TrustPublisher, options.JSON)
@@ -74,7 +79,7 @@ func runPluginRepositoryUpgrade(ctx context.Context, rt Runtime, profile Profile
 	if err != nil {
 		return repositoryPluginEndpointError(err)
 	}
-	input := PluginRepositoryPreviewRequest{Ref: strings.TrimSpace(options.Ref)}
+	input := PluginRepositoryPreviewRequest{Ref: strings.TrimSpace(options.Ref), SourceType: sohaapi.PluginRepositorySourceType(options.SourceType)}
 	if installed.SourceInfo != nil {
 		switch installed.SourceInfo.Kind {
 		case "github-repo":
@@ -461,14 +466,53 @@ func pluginPreviewTexts(values []string) []string {
 	return out
 }
 
-func validateRepositoryInstallFlags(fs *flag.FlagSet, repositoryURL string) error {
-	if strings.TrimSpace(repositoryURL) == "" {
-		return usageError{message: "--repository requires a public GitHub repository URL"}
+func validateRepositoryInstallFlags(fs *flag.FlagSet, repositoryURL, sourceType string) (string, error) {
+	if _, err := validatePluginRepositorySource(repositoryURL, sourceType); err != nil {
+		return "", err
+	}
+	normalizedSourceType, err := validatePluginRepositorySourceType(sourceType)
+	if err != nil {
+		return "", err
 	}
 	if fs.NArg() > 0 {
-		return usageError{message: "a plugin id cannot be combined with --repository; the preview identifies the plugin"}
+		return "", usageError{message: "a plugin id cannot be combined with --repository; the preview identifies the plugin"}
 	}
-	return rejectPluginFlags(fs, "manifest", "source", "marketplace", "source-id", "version", "expected-checksum")
+	return normalizedSourceType, rejectPluginFlags(fs, "manifest", "source", "marketplace", "source-id", "version", "expected-checksum")
+}
+
+func validatePluginRepositorySourceType(sourceType string) (string, error) {
+	value := strings.ToLower(strings.TrimSpace(sourceType))
+	switch value {
+	case "":
+		return "", nil
+	case plugins.SourceTypeGitHub, plugins.SourceTypeGitea, plugins.SourceTypeGitLab, plugins.SourceTypeHTTPSDescriptor:
+		return value, nil
+	default:
+		return "", usageError{message: "--source-type must be github, gitea, gitlab, or https-descriptor"}
+	}
+}
+
+func validatePluginRepositorySource(repositoryURL, sourceType string) (string, error) {
+	value := strings.TrimSpace(repositoryURL)
+	if value == "" {
+		return "", usageError{message: "--repository requires an HTTPS GitHub, Gitea, GitLab, or single-plugin descriptor URL"}
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", usageError{message: "--repository must be an HTTPS URL without credentials, query, or fragment"}
+	}
+	if parsed.Path == "" || parsed.Path == "/" || strings.HasSuffix(parsed.Path, ".git") {
+		return "", usageError{message: "--repository must point at a repository or single-plugin descriptor, without a .git suffix"}
+	}
+	for _, segment := range strings.Split(strings.Trim(parsed.Path, "/"), "/") {
+		if segment == "." || segment == ".." || segment == "" {
+			return "", usageError{message: "--repository must not contain dot or empty path segments"}
+		}
+	}
+	if _, err := validatePluginRepositorySourceType(sourceType); err != nil {
+		return "", err
+	}
+	return value, nil
 }
 
 func flagWasSet(fs *flag.FlagSet, name string) bool {

@@ -2,11 +2,15 @@ import type {
   InstalledPlugin,
   MarketplacePlugin,
   MarketplacePluginVersion,
+  PluginActionInvokeRequest,
+  PluginActionInvokeResult,
+  PluginBundleMode,
   PluginConfigRequest,
   PluginExtensionPoints,
   PluginInstallRequest,
   PluginManifest,
   PluginPermissionRequest,
+  PluginRepositorySourceType,
   PluginRepositoryInstallRequest,
   PluginRepositoryPreview,
   PluginRepositoryPreviewRequest,
@@ -15,6 +19,7 @@ import type {
   PluginRepositoryRollbackRequest,
   PluginRepositoryUpgradeRequest,
   PluginSecretRequirement,
+  PluginSlotKind,
   PluginSourceInfo,
   PluginUpdate,
 } from '@opensoha/contracts/gen/ts/sohaapi'
@@ -23,11 +28,15 @@ export type {
   InstalledPlugin,
   MarketplacePlugin,
   MarketplacePluginVersion,
+  PluginActionInvokeRequest,
+  PluginActionInvokeResult,
+  PluginBundleMode,
   PluginConfigRequest,
   PluginExtensionPoints,
   PluginInstallRequest,
   PluginManifest,
   PluginPermissionRequest,
+  PluginRepositorySourceType,
   PluginRepositoryInstallRequest,
   PluginRepositoryPreview,
   PluginRepositoryPreviewRequest,
@@ -36,14 +45,17 @@ export type {
   PluginRepositoryRollbackRequest,
   PluginRepositoryUpgradeRequest,
   PluginSecretRequirement,
+  PluginSlotKind,
   PluginSourceInfo,
   PluginUpdate,
 }
 
 export interface PluginMarketplaceFilters {
+  bundleMode?: PluginBundleMode | ''
   marketplaceUrl?: string
   publisher?: string
   query?: string
+  slot?: PluginSlotKind | ''
   sourceId?: string
   type?: string
   version?: string
@@ -84,6 +96,66 @@ export const pluginTypeOptions = [
   { value: 'companion-pack', label: 'Companion Pack' },
 ] as const
 
+export interface PluginSlotOption {
+  label: string
+  shortLabel: string
+  value: PluginSlotKind
+}
+
+export const pluginSlotOptions: readonly PluginSlotOption[] = [
+  {
+    value: 'storage.driver',
+    label: '对象存储驱动 / Storage Driver',
+    shortLabel: '存储驱动',
+  },
+  {
+    value: 'ai.auth-provider',
+    label: 'AI 认证与号池 / AI Auth Provider',
+    shortLabel: 'AI 认证',
+  },
+  {
+    value: 'observe.signal-provider',
+    label: '可观测信号源 / Observe Signal Provider',
+    shortLabel: '可观测',
+  },
+  {
+    value: 'identity.credential-broker',
+    label: '身份凭据代理 / Credential Broker',
+    shortLabel: '凭据代理',
+  },
+  {
+    value: 'network.proxy-engine',
+    label: '网络代理引擎 / Network Proxy Engine',
+    shortLabel: '网络代理',
+  },
+]
+
+export interface PluginBundleModeOption {
+  label: string
+  shortLabel: string
+  value: PluginBundleMode
+}
+
+export const pluginBundleModeOptions: readonly PluginBundleModeOption[] = [
+  {
+    value: 'dynamic',
+    label: '桌面热挂载 3A / Dynamic Hot-Mount',
+    shortLabel: '热挂载 3A',
+  },
+  {
+    value: 'packaged',
+    label: '桌面签名合包 / Packaged Native',
+    shortLabel: '签名合包',
+  },
+]
+
+export const pluginRepositorySourceTypeOptions = [
+  { value: 'github', label: 'GitHub' },
+  { value: 'gitea', label: 'Gitea' },
+  { value: 'gitlab', label: 'GitLab' },
+  { value: 'https-descriptor', label: 'HTTPS Descriptor' },
+] as const satisfies ReadonlyArray<{ label: string; value: PluginRepositorySourceType }>
+
 export const pluginRiskLabels: Record<string, string> = {
   read: '只读',
   write: '写入',
@@ -107,6 +179,55 @@ export function pluginTypeLabel(type?: string) {
   return pluginTypeOptions.find((item) => item.value === value)?.label ?? (value || '-')
 }
 
+export function isPluginSlotKind(value?: string | null): value is PluginSlotKind {
+  return pluginSlotOptions.some((option) => option.value === value)
+}
+
+export function isPluginBundleMode(value?: string | null): value is PluginBundleMode {
+  return pluginBundleModeOptions.some((option) => option.value === value)
+}
+
+export function pluginSlotLabel(slot?: string, short = false) {
+  const value = String(slot ?? '').trim()
+  const option = pluginSlotOptions.find((item) => item.value === value)
+  if (!option) return value || '-'
+  return short ? option.shortLabel : option.label
+}
+
+export function pluginBundleModeLabel(mode?: string, short = false) {
+  const value = String(mode ?? '').trim()
+  const option = pluginBundleModeOptions.find((item) => item.value === value)
+  if (!option) return value || '-'
+  return short ? option.shortLabel : option.label
+}
+
+export function pluginRepositorySourceTypeLabel(sourceType?: string) {
+  const value = String(sourceType ?? '').trim()
+  return pluginRepositorySourceTypeOptions.find((item) => item.value === value)?.label ?? (value || '-')
+}
+
+export function pluginManifestSlots(manifest?: PluginManifest | null): PluginSlotKind[] {
+  return manifest?.capabilities?.slots ?? []
+}
+
+export function pluginManifestBundleMode(
+  manifest?: PluginManifest | null,
+): PluginBundleMode | undefined {
+  return (
+    manifest?.bundleMode ??
+    manifest?.runtime?.bundleMode ??
+    manifest?.components?.desktop?.bundleMode
+  )
+}
+
+export function marketplacePluginSlots(plugin: MarketplacePlugin): PluginSlotKind[] {
+  return plugin.slots?.length ? plugin.slots : pluginManifestSlots(plugin.manifest)
+}
+
+export function marketplacePluginBundleMode(plugin: MarketplacePlugin): PluginBundleMode | undefined {
+  return plugin.bundleMode ?? pluginManifestBundleMode(plugin.manifest)
+}
+
 export function pluginPackageComponents(manifest: PluginManifest) {
   const components = [
     ...(manifest.components?.backend ? ['Go 对象存储驱动'] : []),
@@ -128,7 +249,38 @@ export function requestedPermissionValues(permissions?: PluginPermissionRequest 
 const pluginSourceLabels: Record<string, string> = {
   marketplace: '市场目录',
   'github-repo': 'GitHub 仓库',
+  'gitea-repo': 'Gitea 仓库',
+  'gitlab-repo': 'GitLab 仓库',
+  'https-descriptor': 'HTTPS 分发描述符',
   'direct-manifest': '本地清单',
+}
+
+export const directRepositorySourceKinds = [
+  'github-repo',
+  'gitea-repo',
+  'gitlab-repo',
+  'https-descriptor',
+] as const
+
+export function isDirectRepositorySourceKind(kind?: string | null) {
+  return directRepositorySourceKinds.includes(kind as (typeof directRepositorySourceKinds)[number])
+}
+
+export function pluginRepositorySourceTypeForKind(
+  kind?: string | null,
+): PluginRepositorySourceType | undefined {
+  switch (kind) {
+    case 'github-repo':
+      return 'github'
+    case 'gitea-repo':
+      return 'gitea'
+    case 'gitlab-repo':
+      return 'gitlab'
+    case 'https-descriptor':
+      return 'https-descriptor'
+    default:
+      return undefined
+  }
 }
 
 export function pluginSourceKindLabel(kind?: string) {

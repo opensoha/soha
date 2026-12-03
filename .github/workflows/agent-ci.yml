@@ -10,18 +10,20 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    env:
+    env: &go-env
       GOWORK: ${{ github.workspace }}/go.work
       GOTOOLCHAIN: local
-    defaults:
+    defaults: &bash-defaults
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - &checkout-source
+        uses: actions/checkout@v7
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           persist-credentials: false
-      - uses: actions/setup-go@v6
+      - &setup-go
+        uses: actions/setup-go@v6
         with:
           go-version: '1.27.4'
           cache-dependency-path: |
@@ -29,7 +31,8 @@ jobs:
             contracts/go.sum
             cli/go.sum
             agent/go.sum
-      - name: Record Root source identity
+      - &record-source
+        name: Record Root source identity
         id: source
         run: |
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -56,9 +59,6 @@ jobs:
       - name: Test Hermes tools
         working-directory: agent
         run: python3 deploy/hermes-tools/test_plugin.py
-      - name: Race test
-        working-directory: agent
-        run: go test -race ./...
       - name: Vet
         working-directory: agent
         run: go vet ./...
@@ -104,6 +104,28 @@ jobs:
           npm --prefix agent/runtimes/dsh --workspaces=false ci --ignore-scripts
           npm --prefix agent/runtimes/dsh --workspaces=false test
           git diff --exit-code -- agent/runtimes/dsh/package-lock.json
+
+  race:
+    runs-on: ubuntu-latest
+    env: *go-env
+    defaults: *bash-defaults
+    steps:
+      - *checkout-source
+      - *setup-go
+      - name: Race test
+        working-directory: agent
+        run: go test -race ./...
+
+  images:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - *record-source
       - name: Build all six Agent runtime images from complete Root source
         env:
           SOURCE_COMMIT: ${{ steps.source.outputs.commit }}

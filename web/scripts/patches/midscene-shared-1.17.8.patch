@@ -1,0 +1,214 @@
+diff --git a/dist/es/agent-tools/agent-behavior-init-args.mjs b/dist/es/agent-tools/agent-behavior-init-args.mjs
+--- a/dist/es/agent-tools/agent-behavior-init-args.mjs
++++ b/dist/es/agent-tools/agent-behavior-init-args.mjs
+@@ -1,4 +1,4 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { AGENT_AI_CONTEXT_KEYS, isAgentAIContextKey } from "./agent-context.mjs";
+ const agentBehaviorInitArgShape = {
+     aiContexts: z.record(z["enum"](AGENT_AI_CONTEXT_KEYS), z.string()).optional().describe('Additional AI guidance such as business facts, rules, constraints, or output requirements. aiContexts.default is used only when neither the call nor its API key provides a context. Values override rather than automatically merge.'),
+diff --git a/dist/es/agent-tools/observation-record.mjs b/dist/es/agent-tools/observation-record.mjs
+--- a/dist/es/agent-tools/observation-record.mjs
++++ b/dist/es/agent-tools/observation-record.mjs
+@@ -1,7 +1,7 @@
+ import { createHash } from "node:crypto";
+ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+ import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { getMidsceneRunSubDir } from "../common.mjs";
+ function _define_property(obj, key, value) {
+     if (key in obj) Object.defineProperty(obj, key, {
+diff --git a/dist/es/agent-tools/tool-generator.mjs b/dist/es/agent-tools/tool-generator.mjs
+--- a/dist/es/agent-tools/tool-generator.mjs
++++ b/dist/es/agent-tools/tool-generator.mjs
+@@ -1,5 +1,5 @@
+ import { parseBase64 } from "@midscene/shared/img";
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { attachCliVerboseDumpListener, emitCliVerboseEvent } from "../cli/verbose.mjs";
+ import { getZodDescription, getZodTypeName, isMidsceneLocatorField, unwrapZodField } from "../zod-schema-utils.mjs";
+ import { getErrorMessage } from "./error-formatter.mjs";
+diff --git a/dist/es/agent-tools/user-prompt.mjs b/dist/es/agent-tools/user-prompt.mjs
+--- a/dist/es/agent-tools/user-prompt.mjs
++++ b/dist/es/agent-tools/user-prompt.mjs
+@@ -1,4 +1,4 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ function normalizeStringList(raw, fieldName) {
+     if (null == raw) return [];
+     if ('string' == typeof raw) {
+diff --git a/dist/es/cli/cli-args.mjs b/dist/es/cli/cli-args.mjs
+--- a/dist/es/cli/cli-args.mjs
++++ b/dist/es/cli/cli-args.mjs
+@@ -1,4 +1,4 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { getKeyAliases } from "../key-alias-utils.mjs";
+ import { CLIError } from "./cli-error.mjs";
+ import { parseCliValue, parseValue } from "./cli-value.mjs";
+diff --git a/dist/es/cli/cli-value.mjs b/dist/es/cli/cli-value.mjs
+--- a/dist/es/cli/cli-value.mjs
++++ b/dist/es/cli/cli-value.mjs
+@@ -1,4 +1,4 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { unwrapZodField } from "../zod-schema-utils.mjs";
+ const cliNumberPattern = /^-?\d+(\.\d+)?$/;
+ function getFieldDef(field) {
+diff --git a/dist/es/cli/record-command.mjs b/dist/es/cli/record-command.mjs
+--- a/dist/es/cli/record-command.mjs
++++ b/dist/es/cli/record-command.mjs
+@@ -1,4 +1,4 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { getErrorMessage } from "../agent-tools/error-formatter.mjs";
+ import { resolveObservationArtifactAdapter } from "../agent-tools/observation-artifact.mjs";
+ import { writeUIObservationRecord } from "../agent-tools/observation-record.mjs";
+diff --git a/dist/lib/agent-tools/agent-behavior-init-args.js b/dist/lib/agent-tools/agent-behavior-init-args.js
+--- a/dist/lib/agent-tools/agent-behavior-init-args.js
++++ b/dist/lib/agent-tools/agent-behavior-init-args.js
+@@ -29,7 +29,7 @@
+     getAgentInitArgsSignature: ()=>getAgentInitArgsSignature,
+     shouldRebuildAgentForInitArgs: ()=>shouldRebuildAgentForInitArgs
+ });
+-const external_zod_namespaceObject = require("zod");
++const external_zod_namespaceObject = require("zod/v3");
+ const external_agent_context_js_namespaceObject = require("./agent-context.js");
+ const agentBehaviorInitArgShape = {
+     aiContexts: external_zod_namespaceObject.z.record(external_zod_namespaceObject.z["enum"](external_agent_context_js_namespaceObject.AGENT_AI_CONTEXT_KEYS), external_zod_namespaceObject.z.string()).optional().describe('Additional AI guidance such as business facts, rules, constraints, or output requirements. aiContexts.default is used only when neither the call nor its API key provides a context. Values override rather than automatically merge.'),
+diff --git a/dist/lib/agent-tools/observation-record.js b/dist/lib/agent-tools/observation-record.js
+--- a/dist/lib/agent-tools/observation-record.js
++++ b/dist/lib/agent-tools/observation-record.js
+@@ -34,7 +34,7 @@
+ const external_node_crypto_namespaceObject = require("node:crypto");
+ const external_node_fs_namespaceObject = require("node:fs");
+ const external_node_path_namespaceObject = require("node:path");
+-const external_zod_namespaceObject = require("zod");
++const external_zod_namespaceObject = require("zod/v3");
+ const external_common_js_namespaceObject = require("../common.js");
+ function _define_property(obj, key, value) {
+     if (key in obj) Object.defineProperty(obj, key, {
+diff --git a/dist/lib/agent-tools/tool-generator.js b/dist/lib/agent-tools/tool-generator.js
+--- a/dist/lib/agent-tools/tool-generator.js
++++ b/dist/lib/agent-tools/tool-generator.js
+@@ -29,7 +29,7 @@
+     composeUserPrompt: ()=>external_user_prompt_js_namespaceObject.composeUserPrompt
+ });
+ const img_namespaceObject = require("@midscene/shared/img");
+-const external_zod_namespaceObject = require("zod");
++const external_zod_namespaceObject = require("zod/v3");
+ const verbose_js_namespaceObject = require("../cli/verbose.js");
+ const external_zod_schema_utils_js_namespaceObject = require("../zod-schema-utils.js");
+ const external_error_formatter_js_namespaceObject = require("./error-formatter.js");
+diff --git a/dist/lib/agent-tools/user-prompt.js b/dist/lib/agent-tools/user-prompt.js
+--- a/dist/lib/agent-tools/user-prompt.js
++++ b/dist/lib/agent-tools/user-prompt.js
+@@ -27,7 +27,7 @@
+     promptInputExtraSchema: ()=>promptInputExtraSchema,
+     composeUserPrompt: ()=>composeUserPrompt
+ });
+-const external_zod_namespaceObject = require("zod");
++const external_zod_namespaceObject = require("zod/v3");
+ function normalizeStringList(raw, fieldName) {
+     if (null == raw) return [];
+     if ('string' == typeof raw) {
+diff --git a/dist/lib/cli/cli-args.js b/dist/lib/cli/cli-args.js
+--- a/dist/lib/cli/cli-args.js
++++ b/dist/lib/cli/cli-args.js
+@@ -30,7 +30,7 @@
+     parseValue: ()=>external_cli_value_js_namespaceObject.parseValue,
+     getCliOptionDisplay: ()=>getCliOptionDisplay
+ });
+-const external_zod_namespaceObject = require("zod");
++const external_zod_namespaceObject = require("zod/v3");
+ const external_key_alias_utils_js_namespaceObject = require("../key-alias-utils.js");
+ const external_cli_error_js_namespaceObject = require("./cli-error.js");
+ const external_cli_value_js_namespaceObject = require("./cli-value.js");
+diff --git a/dist/lib/cli/cli-value.js b/dist/lib/cli/cli-value.js
+--- a/dist/lib/cli/cli-value.js
++++ b/dist/lib/cli/cli-value.js
+@@ -27,7 +27,7 @@
+     parseValue: ()=>parseValue,
+     parseCliValue: ()=>parseCliValue
+ });
+-const external_zod_namespaceObject = require("zod");
++const external_zod_namespaceObject = require("zod/v3");
+ const external_zod_schema_utils_js_namespaceObject = require("../zod-schema-utils.js");
+ const cliNumberPattern = /^-?\d+(\.\d+)?$/;
+ function getFieldDef(field) {
+diff --git a/dist/lib/cli/record-command.js b/dist/lib/cli/record-command.js
+--- a/dist/lib/cli/record-command.js
++++ b/dist/lib/cli/record-command.js
+@@ -26,7 +26,7 @@
+ __webpack_require__.d(__webpack_exports__, {
+     createRecordCliCommand: ()=>createRecordCliCommand
+ });
+-const external_zod_namespaceObject = require("zod");
++const external_zod_namespaceObject = require("zod/v3");
+ const error_formatter_js_namespaceObject = require("../agent-tools/error-formatter.js");
+ const observation_artifact_js_namespaceObject = require("../agent-tools/observation-artifact.js");
+ const observation_record_js_namespaceObject = require("../agent-tools/observation-record.js");
+diff --git a/dist/types/agent-tools/agent-behavior-init-args.d.ts b/dist/types/agent-tools/agent-behavior-init-args.d.ts
+--- a/dist/types/agent-tools/agent-behavior-init-args.d.ts
++++ b/dist/types/agent-tools/agent-behavior-init-args.d.ts
+@@ -1,4 +1,4 @@
+-import { z } from 'zod';
++import { z } from 'zod/v3';
+ import { type AgentAIContexts } from './agent-context';
+ export interface AgentBehaviorInitArgs {
+     /**
+diff --git a/dist/types/agent-tools/base-tools.d.ts b/dist/types/agent-tools/base-tools.d.ts
+--- a/dist/types/agent-tools/base-tools.d.ts
++++ b/dist/types/agent-tools/base-tools.d.ts
+@@ -1,4 +1,4 @@
+-import type { z } from 'zod';
++import type { z } from 'zod/v3';
+ import { type CliReportSession } from './cli-report-session';
+ import { type ToolDefaults } from './tool-defaults';
+ import type { BaseAgent, BaseDevice, IMidsceneTools, ToolCliMetadata, ToolDefinition, ToolSchema } from './types';
+diff --git a/dist/types/agent-tools/init-arg-utils.d.ts b/dist/types/agent-tools/init-arg-utils.d.ts
+--- a/dist/types/agent-tools/init-arg-utils.d.ts
++++ b/dist/types/agent-tools/init-arg-utils.d.ts
+@@ -1,4 +1,4 @@
+-import type { z } from 'zod';
++import type { z } from 'zod/v3';
+ import type { ToolSchema } from './types';
+ export declare function extractNamespacedArgs<TFieldName extends string, TArgs extends Record<string, unknown> = Record<string, unknown>>(args: Record<string, unknown>, namespace: string, keys: readonly TFieldName[]): TArgs | undefined;
+ export declare function sanitizeNamespacedArgs(args: Record<string, unknown>, namespace: string, keys: readonly string[]): Record<string, unknown>;
+diff --git a/dist/types/agent-tools/types.d.ts b/dist/types/agent-tools/types.d.ts
+--- a/dist/types/agent-tools/types.d.ts
++++ b/dist/types/agent-tools/types.d.ts
+@@ -1,4 +1,4 @@
+-import type { z } from 'zod';
++import type { z } from 'zod/v3';
+ import type { ToolDefaults } from './tool-defaults';
+ /**
+  * Default timeout constants for app loading verification
+diff --git a/dist/types/agent-tools/user-prompt.d.ts b/dist/types/agent-tools/user-prompt.d.ts
+--- a/dist/types/agent-tools/user-prompt.d.ts
++++ b/dist/types/agent-tools/user-prompt.d.ts
+@@ -1,4 +1,4 @@
+-import { z } from 'zod';
++import { z } from 'zod/v3';
+ import type { UserPromptLike } from './types';
+ export declare function composeUserPrompt(input: {
+     prompt: string;
+diff --git a/dist/types/cli/cli-value.d.ts b/dist/types/cli/cli-value.d.ts
+--- a/dist/types/cli/cli-value.d.ts
++++ b/dist/types/cli/cli-value.d.ts
+@@ -1,4 +1,4 @@
+-import { z } from 'zod';
++import { z } from 'zod/v3';
+ export declare function parseValue(raw: string): unknown;
+ /** Decode one CLI token; index is supplied only for repeated options. */
+ export declare function parseCliValue(raw: string, field?: z.ZodTypeAny, index?: number): unknown;
+diff --git a/dist/types/zod-schema-utils.d.ts b/dist/types/zod-schema-utils.d.ts
+--- a/dist/types/zod-schema-utils.d.ts
++++ b/dist/types/zod-schema-utils.d.ts
+@@ -1,4 +1,4 @@
+-import type { z } from 'zod';
++import type { z } from 'zod/v3';
+ /**
+  * Recursively unwrap optional, nullable, default, and effects wrapper types
+  * to get the actual inner Zod type

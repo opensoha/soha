@@ -34,7 +34,7 @@ class WebStageTest(unittest.TestCase):
         self.protected = self.base / "protected.txt"
         self.protected.write_text("keep")
         for patcher in [patch.object(workspace, "ROOT", self.root),
-                        patch.object(workspace, "check_npm", return_value=None),
+                        patch.object(workspace, "check_workspace", return_value=None),
                         patch.object(workspace, "run", return_value="a" * 40)]:
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -283,74 +283,98 @@ class GoSourceTest(unittest.TestCase):
         self.assertEqual(manifests, {p: p.read_bytes() for p in manifests})
 
 
-class NpmSourceTest(unittest.TestCase):
+class PnpmSourceTest(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="soha-npm-source-")
+        temporary = tempfile.TemporaryDirectory(prefix="soha-pnpm-source-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
-        self.addCleanup(patch.stopall)
-        patch.object(workspace, "ROOT", self.root).start()
-        patch.object(workspace, "SDK", self.root / "contracts").start()
-        self.names = {"contracts": "@opensoha/contracts", "web": "soha-web", "connectors": "@opensoha/connectors", "cli/npm/cli": "@opensoha/cli", "plugin-sdk/ui": "@opensoha/plugin-ui-sdk"}
-        self.package = {"private": True, "workspaces": list(self.names)}
-        self.lock = {"packages": {"": {"workspaces": list(self.names)}}}
-        for part, name in self.names.items():
-            directory = self.root / part
-            directory.mkdir(parents=True)
-            package = {"name": name, "version": "1.0.0"}
-            if part == "web":
-                package["dependencies"] = {"@opensoha/contracts": "file:../contracts"}
-            (directory / "package.json").write_text(json.dumps(package))
-            installed = self.root / "node_modules" / name
-            installed.parent.mkdir(parents=True, exist_ok=True)
-            installed.symlink_to(directory, target_is_directory=True)
-            self.lock["packages"][part] = {"version": "1.0.0"}
-            self.lock["packages"]["node_modules/" + name] = {"resolved": part, "link": True}
-        sdk = workspace.SDK / "gen/ts/sohaapi/index.d.ts"
-        sdk.parent.mkdir(parents=True)
-        sdk.write_text("export {}")
-        patch.object(workspace, "run", return_value=str(sdk)).start()
-        self.write()
+        real_run = workspace.run
+        for patcher in [
+            patch.object(workspace, "ROOT", self.root),
+            patch.object(workspace, "SDK", self.root / "contracts"),
+            patch.object(workspace, "run", side_effect=lambda args: real_run(args, cwd=self.root)),
+        ]:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.parts = {"contracts": "@opensoha/contracts", "web": "soha-web", "connectors": "@opensoha/connectors",
+                      "cli/npm/cli": "@opensoha/cli", "plugin-sdk/ui": "@opensoha/plugin-ui-sdk"}
+        self.write_package(".", name="soha-source-workspace", private=True, packageManager="pnpm@10.33.2")
+        self.write_package("contracts", name=self.parts["contracts"], exports={"./gen/ts/sohaapi": "./index.js"})
+        self.write_package("web", name=self.parts["web"], dependencies={"@opensoha/contracts": "workspace:*"})
+        for part, name in self.parts.items():
+            if part not in ("contracts", "web"):
+                self.write_package(part, name=name)
+        (workspace.SDK / "index.js").write_text("")
+        self.link = self.root / "web/node_modules/@opensoha/contracts"
+        self.link.parent.mkdir(parents=True)
+        self.link.symlink_to(workspace.SDK, target_is_directory=True)
+        self.config = self.root / "pnpm-workspace.yaml"
+        self.config.write_text("packages:\n" + "".join(f"  - {part}\n" for part in self.parts))
+        self.lock = self.root / "pnpm-lock.yaml"
+        self.lock.write_text(
+            "lockfileVersion: '9.0'\nimporters:\n  .: {}\n"
+            + "".join(f"  {part}: {{}}\n" for part in self.parts if part != "web")
+            + "  web:\n    dependencies:\n      '@opensoha/contracts':\n"
+              "        specifier: workspace:*\n        version: link:../contracts\n"
+        )
 
-    def write(self):
-        (self.root / "package.json").write_text(json.dumps(self.package))
-        (self.root / "package-lock.json").write_text(json.dumps(self.lock))
+    def write_package(self, part, **manifest):
+        directory = self.root / part
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "package.json").write_text(json.dumps({"version": "1.0.0", **manifest}))
 
     def test_root_workspaces_and_separate_dsh_lock(self):
         dsh = self.root / "agent/runtimes/dsh"
         dsh.mkdir(parents=True)
         (dsh / "package-lock.json").write_text("{}")
-        workspace.check_npm()
+        workspace.check_workspace()
 
-    def test_missing_new_workspace_link_fails(self):
-        del self.lock["packages"]["node_modules/@opensoha/cli"]
-        self.write()
-        with self.assertRaisesRegex(ValueError, "same-checkout"):
-            workspace.check_npm()
-
-    def test_dsh_in_root_workspace_fails(self):
-        self.package["workspaces"].append("agent/runtimes/dsh")
-        self.write()
-        with self.assertRaisesRegex(ValueError, "private root npm"):
-            workspace.check_npm()
+    def test_changed_workspace_members_fail(self):
+        self.write_package("agent/runtimes/dsh", name="agent-dsh")
+        original = self.config.read_text()
+        for bad_config in (original + "  - agent/runtimes/dsh\n",
+                           original.replace("  - connectors\n", "")):
+            with self.subTest(bad_config=bad_config):
+                self.config.write_text(bad_config)
+                with self.assertRaisesRegex(ValueError, "exactly the five"):
+                    workspace.check_workspace()
 
     def test_other_install_lock_fails(self):
-        (self.root / "connectors/package-lock.json").write_text("{}")
-        with self.assertRaisesRegex(ValueError, "only the root"):
-            workspace.check_npm()
+        for relative in ("package-lock.json", "connectors/package-lock.json", "web/pnpm-lock.yaml"):
+            with self.subTest(relative=relative):
+                other_lock = self.root / relative
+                other_lock.write_text("{}")
+                with self.assertRaisesRegex(ValueError, "only the root"):
+                    workspace.check_workspace()
+                other_lock.unlink()
 
-    def test_sdk_redirect_and_bad_locked_identity_fail(self):
-        link = self.root / "node_modules/@opensoha/contracts"
-        link.unlink()
-        link.symlink_to(self.root / "web", target_is_directory=True)
+    def test_locked_sdk_redirect_fails(self):
+        self.lock.write_text(self.lock.read_text().replace("link:../contracts", "link:../connectors"))
+        with self.assertRaisesRegex(ValueError, "lockfile must link"):
+            workspace.check_workspace()
+
+    def test_missing_web_sdk_link_fails_even_with_root_link(self):
+        self.link.unlink()
+        root_link = self.root / "node_modules/@opensoha/contracts"
+        root_link.parent.mkdir(parents=True)
+        root_link.symlink_to(workspace.SDK, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, "same-checkout"):
-            workspace.check_npm()
-        link.unlink()
-        link.symlink_to(workspace.SDK, target_is_directory=True)
-        self.lock["packages"]["cli/npm/cli"]["version"] = "2.0.0"
-        self.write()
-        with self.assertRaisesRegex(ValueError, "identity"):
-            workspace.check_npm()
+            workspace.check_workspace()
+
+    def test_installed_sdk_redirect_fails(self):
+        self.link.unlink()
+        self.link.symlink_to(self.root / "web", target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "same-checkout"):
+            workspace.check_workspace()
+
+    def test_sdk_export_redirect_fails(self):
+        entry = workspace.SDK / "index.js"
+        entry.unlink()
+        outside_sdk = self.root / "web/index.js"
+        outside_sdk.write_text("")
+        entry.symlink_to(outside_sdk)
+        with self.assertRaisesRegex(ValueError, "outside same-checkout"):
+            workspace.check_workspace()
 
 
 if __name__ == "__main__":

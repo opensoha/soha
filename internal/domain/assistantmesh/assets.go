@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/domain/knowledge"
 )
@@ -49,11 +50,34 @@ type AssetInput struct {
 	Title         string               `json:"title"`
 	Body          string               `json:"body"`
 	Applicability string               `json:"applicability,omitempty"`
+	SkillRef      *SkillReference      `json:"skillRef,omitempty"`
 	Files         map[string]string    `json:"files,omitempty"`
 	Dependencies  []Dependency         `json:"dependencies,omitempty"`
 	Parameters    map[string]Parameter `json:"parameters,omitempty"`
 	WorkStatus    string               `json:"workStatus,omitempty"`
 	BlockerReason string               `json:"blockerReason,omitempty"`
+	SkillRefSet   bool                 `json:"-"`
+}
+
+// SkillReference binds an experience card to one exact published Skill version.
+type SkillReference struct {
+	AssetID string `json:"assetId"`
+	Version int    `json:"version"`
+	Digest  string `json:"digest"`
+}
+
+func (r SkillReference) Validate() error {
+	value, err := uuid.Parse(r.AssetID)
+	if err != nil || value.String() != r.AssetID {
+		return invalid("skill reference assetId must be a canonical UUID")
+	}
+	if r.Version < 1 {
+		return invalid("skill reference version must be positive")
+	}
+	if len(r.Digest) != 64 || strings.Trim(r.Digest, "0123456789abcdef") != "" {
+		return invalid("skill reference digest must be a lowercase sha256 hex value")
+	}
+	return nil
 }
 
 type Dependency struct {
@@ -95,6 +119,9 @@ func (in AssetInput) Validate() error {
 func (in AssetInput) validateKindFields() error {
 	switch in.Kind {
 	case KindSkill:
+		if in.SkillRef != nil || in.SkillRefSet {
+			return invalid("only experience cards can reference a skill")
+		}
 		if err := in.validateFiles(); err != nil {
 			return err
 		}
@@ -111,7 +138,13 @@ func (in AssetInput) validateKindFields() error {
 		if in.WorkStatus != "" || in.BlockerReason != "" {
 			return invalid("experience cards cannot define work pulse fields")
 		}
+		if in.SkillRef != nil {
+			return in.SkillRef.Validate()
+		}
 	case KindWorkPulse:
+		if in.SkillRef != nil || in.SkillRefSet {
+			return invalid("only experience cards can reference a skill")
+		}
 		if in.Files != nil || in.Dependencies != nil || in.Parameters != nil {
 			return invalid("work pulses cannot define skill resources")
 		}

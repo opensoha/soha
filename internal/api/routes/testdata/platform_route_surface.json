@@ -1526,5 +1526,35 @@
       "path": "/api/v1/clusters/capabilities",
       "classification": "public"
     }
+  ],
+  "pluginSandboxRoutes": [
+    {
+      "method": "POST",
+      "path": "/api/v1/plugins/:pluginID/actions",
+      "classification": "public",
+      "permission": "plugin.manage",
+      "actionPermissions": {
+        "plugin.view": ["plugin.ping", "storage.diagnostics", "storage.listPrefix"],
+        "plugin.manage": ["storage.testConnection", "storage.probe"]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/plugins/:pluginID/sandbox/assets/*assetPath",
+      "classification": "public",
+      "permission": "plugin.view"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/plugins/:pluginID/sandbox/sessions",
+      "classification": "public",
+      "permission": "plugin.view"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/plugins/:pluginID/sandbox/sessions/:sessionToken/assets/*assetPath",
+      "classification": "public",
+      "sessionToken": true
+    }
   ]
 }

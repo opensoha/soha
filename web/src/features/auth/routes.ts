@@ -63,6 +63,30 @@ export const authRoutes = defineRoutes([
 export const authUtilityRoutes = defineRoutes([
   {
     meta: {
+      id: 'provider-portal-profile',
+      path: '/portal/profile',
+      title: '个人设置',
+      description: '当前账号资料、登录安全与 AI Gateway key',
+      icon: 'IconUser',
+      group: 'identity',
+      workbenchId: 'home',
+      requiresAuth: true,
+      tabbar: false,
+      navVisible: false,
+      parentId: 'provider-portal',
+      menuId: 'home-workbench',
+      scopeMode: 'passive',
+      workspace: 'system',
+    },
+    shell: 'app',
+    permissionExemptReason: 'Every authenticated user can manage their own account profile.',
+    load: async () => {
+      const module = await import('./user-profile-page')
+      return { default: module.UserProfilePage }
+    },
+  },
+  {
+    meta: {
       id: 'account-settings',
       path: '/account/settings',
       title: '个人设置',

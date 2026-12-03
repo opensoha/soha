@@ -14,22 +14,28 @@ stop_web() {
 }
 
 start_web() {
-	(cd /workspace/soha && exec npm run dev --workspace web -- --host 0.0.0.0) &
+	(cd /workspace/soha && exec corepack pnpm --filter soha-web run dev --host 0.0.0.0) &
 	web_pid="$!"
 }
 
 current_lock_revision() {
-	cksum /workspace/soha/package-lock.json 2>/dev/null | awk '{print $1 ":" $2}'
+	(
+		cd /workspace/soha 2>/dev/null &&
+			[ -f package.json ] &&
+			[ -f pnpm-lock.yaml ] &&
+			[ -f pnpm-workspace.yaml ] &&
+			cksum package.json pnpm-lock.yaml pnpm-workspace.yaml
+	)
 }
 
 install_web() {
-	(cd /workspace/soha && npm ci --registry=https://registry.npmmirror.com --no-audit --no-fund)
+	(cd /workspace/soha && corepack pnpm install --frozen-lockfile --registry=https://registry.npmmirror.com)
 	lock_revision="$(current_lock_revision)"
 }
 
 trap 'stop_web; exit 0' INT TERM
 
-until [ -f /workspace/soha/package-lock.json ]; do
+until current_lock_revision >/dev/null; do
 	printf 'waiting for web sources\n'
 	sleep "$interval"
 done
@@ -40,7 +46,7 @@ start_web
 while :; do
 	current="$(current_lock_revision || true)"
 	if [ -n "$current" ] && [ "$current" != "$lock_revision" ]; then
-		printf 'web lockfile changed; reinstalling dependencies\n'
+		printf 'Web workspace inputs changed; reinstalling dependencies\n'
 		stop_web
 		install_web
 		start_web

@@ -87,7 +87,6 @@ import (
 	dbinfra "github.com/opensoha/soha/internal/infrastructure/db"
 	feishudirectory "github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu"
 	executionbackendinfra "github.com/opensoha/soha/internal/infrastructure/executionbackend"
-	"github.com/opensoha/soha/internal/infrastructure/githubplugin"
 	gitlabinfra "github.com/opensoha/soha/internal/infrastructure/gitlab"
 	informerinfra "github.com/opensoha/soha/internal/infrastructure/informer"
 	knowledgeconnectors "github.com/opensoha/soha/internal/infrastructure/knowledge/connectors"
@@ -99,6 +98,7 @@ import (
 	mcplogsinfra "github.com/opensoha/soha/internal/infrastructure/mcp/logs"
 	mcpmetricsinfra "github.com/opensoha/soha/internal/infrastructure/mcp/metrics"
 	observabilityproviderinfra "github.com/opensoha/soha/internal/infrastructure/observabilityprovider"
+	plugininfra "github.com/opensoha/soha/internal/infrastructure/pluginrepo"
 	ratelimitinfra "github.com/opensoha/soha/internal/infrastructure/ratelimit"
 	releasebackendinfra "github.com/opensoha/soha/internal/infrastructure/releasebackend"
 	resourcebackendinfra "github.com/opensoha/soha/internal/infrastructure/resourcebackend"
@@ -959,6 +959,15 @@ func newDeliveryCoreServices(cfg cfgpkg.Config, infra *infrastructure, repos *re
 			return nil, fmt.Errorf("generate repository preview signing key: %w", err)
 		}
 	}
+	repositorySource, err := plugininfra.NewMultiSource(plugininfra.Options{
+		GitHubToken:  cfg.Plugins.Repository.GitHubToken,
+		GiteaToken:   cfg.Plugins.Repository.GiteaToken,
+		GitLabToken:  cfg.Plugins.Repository.GitLabToken,
+		AllowedHosts: cfg.Plugins.Repository.AllowedHosts,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("configure plugin repository sources: %w", err)
+	}
 	plugins := appplugin.NewWithOptions(
 		repos.pluginRepository,
 		permissions,
@@ -966,7 +975,7 @@ func newDeliveryCoreServices(cfg cfgpkg.Config, infra *infrastructure, repos *re
 		appplugin.WithMarketplaceProvider(marketplaceProvider),
 		appplugin.WithExtensionRegistry(pluginExtensions),
 		appplugin.WithCompanionArtifacts(companionArtifacts),
-		appplugin.WithRepositoryDistribution(githubplugin.New(cfg.Plugins.Repository.GitHubToken), previewKey),
+		appplugin.WithRepositoryDistribution(repositorySource, previewKey),
 	)
 	if err := plugins.Reconcile(infra.lifecycleCtx); err != nil {
 		return nil, err

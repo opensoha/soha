@@ -7,7 +7,8 @@
  *   visually consistent across all Soha workbenches.
  */
 
-const TOOLBAR_CLASS_RE = /(?:^|\s)[a-z0-9-]*-toolbar(?:__actions)?(?:\s|$)/
+const TOOLBAR_CLASS_RE =
+  /(?:^|\s)soha-(?:admin-table|space-map|assistant-preview|page|management|list|portal|catalog|network-access)-toolbar(?:__actions)?(?:\s|$)/
 const CONTROL_TAGS = new Set(['Button', 'Input', 'Select', 'DatePicker', 'Cascader', 'TreeSelect'])
 
 function getStaticClassName(openingElement) {

@@ -1,0 +1,27 @@
+{
+  "id": "example.auth",
+  "name": "Example AI Auth Provider",
+  "publisher": "example",
+  "version": "1.0.0",
+  "type": "ai-provider-adapter",
+  "runtime": {
+    "mode": "executable-package-v1"
+  },
+  "components": {
+    "backend": {
+      "driverId": "example.auth",
+      "protocol": "ai.auth-provider/v1",
+      "platforms": {
+        "linux/amd64": {
+          "name": "auth-linux-amd64",
+          "byteLength": 15,
+          "sha256": "487a7e67344ca30d2d97401fe0949c02e7ff97904ae180bf59b39acb858eaca6"
+        }
+      }
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "x-soha-test-connection-action": "ai.testConnection"
+  }
+}

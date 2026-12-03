@@ -172,6 +172,8 @@ test("Root publisher preserves CI, protected OIDC stage and exact source handoff
   assert.equal(steps.some((step) => step.run?.includes("release:artifacts")), false);
   const prepare = workflow.jobs.artifacts.steps.find((step) => step.run?.includes("release:artifacts"));
   assert.equal(prepare.if, "inputs.publish_mode != 'recover'");
+  assert.match(prepare.run, /pnpm --filter @opensoha\/contracts run release:artifacts/);
+  assert.match(prepare.run, /else\s+npm run release:artifacts/);
   const restore = workflow.jobs.artifacts.steps.findIndex((step) => step.with?.["run-id"]);
   assert(restore > workflow.jobs.artifacts.steps.findIndex((step) => step.run === "node scripts/verify-stage-run.mjs"));
   assert.equal(workflow.jobs.artifacts.steps[restore].with.name, "contracts-staged-${{ needs.identity.outputs.sha }}");

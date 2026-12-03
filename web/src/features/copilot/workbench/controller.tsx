@@ -27,6 +27,7 @@ import type { BubbleListRef } from '@ant-design/x/es/bubble/interface'
 import type { SenderRef } from '@ant-design/x/es/sender'
 import type {
   AgentRunEventPage,
+  AssistantMeshSkillReference,
   WorkbenchMessageWindow,
   WorkbenchSendMessageStreamRequest,
   WorkbenchSource,
@@ -245,6 +246,7 @@ export function AIWorkbenchController() {
   const {
     personal,
     feedView,
+    inquiryId,
     messageAnchor,
     messageSearchQuery,
     draftScope,
@@ -370,6 +372,10 @@ export function AIWorkbenchController() {
     query: string
     question: string
   }>()
+  const [skillOpenRequest, setSkillOpenRequest] = useState<
+    (AssistantMeshSkillReference & { nonce: number }) | undefined
+  >()
+  const skillOpenRequestId = useRef(0)
   const [contextParsing, setContextParsing] = useState(false)
   const [selectedArtifactKey, setSelectedArtifactKey] = useState<string>()
   const [personalArtifactEntry, setPersonalArtifactEntry] = useState<WorkbenchArtifactEntry>()
@@ -2264,10 +2270,17 @@ export function AIWorkbenchController() {
                 owner={owner}
                 sessions={visibleSessions}
                 sessionId={requestedSessionId}
+                openRequest={skillOpenRequest}
               />
               <AssistantReception
                 key={receptionOwner}
                 owner={receptionOwner}
+                inquiryId={personal ? inquiryId : undefined}
+                onInquiryDismiss={() => updateSearchParams({ inquiry: undefined })}
+                onOpenSuggestedSkill={(skill) => {
+                  skillOpenRequestId.current += 1
+                  setSkillOpenRequest({ ...skill, nonce: skillOpenRequestId.current })
+                }}
                 mention={
                   assistantMention?.sessionId === requestedSessionId ? assistantMention : undefined
                 }

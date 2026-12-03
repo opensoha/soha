@@ -1,0 +1,12 @@
+.soha-plugin-sandbox {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.soha-plugin-sandbox__frame {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 24rem;
+  border: 0;
+}
