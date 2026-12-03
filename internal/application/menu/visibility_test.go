@@ -549,6 +549,8 @@ func TestNetworkAccessLeafMenusRequireTheirOwnViewPermission(t *testing.T) {
 		{id: "network-access-sites", path: "/network-access/sites", permission: appaccess.PermNetworkAccessSitesView},
 		{id: "network-access-user-admission", path: "/network-access/user-admission", permission: appaccess.PermNetworkAccessSitesView},
 		{id: "network-access-settings", path: "/network-access/settings", permission: appaccess.PermNetworkAccessSitesView},
+		{id: "network-access-endpoint-onboarding", path: "/network-access/endpoint-onboarding", permission: appaccess.PermNetworkAccessEnrollmentsView},
+		{id: "network-access-endpoint-onboarding", path: "/network-access/endpoint-onboarding", permission: appaccess.PermSoftwarePackageView},
 		{id: "network-access-endpoint-response", path: "/network-access/endpoint-response", permission: "network_access.endpoint_response_policies.view"},
 		{id: "network-access-endpoint-response", path: "/network-access/endpoint-response", permission: "network_access.endpoint_response_events.maintenance"},
 		{id: "network-access-ssids", path: "/network-access/ssids", permission: appaccess.PermNetworkAccessSitesView},

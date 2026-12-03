@@ -1,6 +1,7 @@
 import { RadiusServicesPanel } from './radius-services/panel'
 import { ManagementProofModal } from './management-proof'
 import { ManagementDataPage } from '@/components/management-data-page'
+import { ContextFeedback } from '@/components/context-feedback'
 import {
   ManagementQueryField,
   ManagementQueryPanel,
@@ -50,18 +51,8 @@ import type {
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Switch,
-  Tabs,
-} from 'antd'
-import { useEffect, useState, type ReactNode } from 'react'
+import { App, Button, Form, Input, InputNumber, Modal, Select, Switch, Tabs } from 'antd'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { NetworkStatusTag } from './network-status-tag'
 import './styles.css'
@@ -84,6 +75,13 @@ import {
 import { NetworkPolicyPane } from './policy-pane'
 import { NetworkWorkloadsPane } from './workloads-pane'
 import { networkAccessQueries } from './queries'
+import {
+  NETWORK_RESOURCE_KINDS,
+  resourceKindLabel,
+  resourceKindPlaceholder,
+  resourceKindTone,
+  validateResourceTarget,
+} from './resource-kind'
 import { TablePane } from './table-pane'
 import {
   NetworkProxyConnectionsPane,
@@ -231,6 +229,14 @@ export function NetworkAccessPage() {
   const resources = useQuery(networkAccessQueries.resources(LIST_FILTER, canViewResources))
   const visibleResourcesData =
     resources.isEnabled === false ? undefined : readableQueryData(resources)
+  const [resourceKindFilter, setResourceKindFilter] = useState<NetworkResourceKind | undefined>()
+  const filteredResourcesData = useMemo(
+    () =>
+      resourceKindFilter
+        ? visibleResourcesData?.filter((resource) => resource.kind === resourceKindFilter)
+        : visibleResourcesData,
+    [resourceKindFilter, visibleResourcesData],
+  )
   const gateways = useQuery(networkAccessQueries.gateways(LIST_FILTER, canViewGateways))
   const visibleGatewaysData = gateways.isEnabled === false ? undefined : readableQueryData(gateways)
   const canViewNasBindings = can('network_access.nas_bindings.view')
@@ -329,6 +335,7 @@ export function NetworkAccessPage() {
   const [deviceDetail, setDeviceDetail] = useState<EndpointDevice | null>(null)
   const [proofDevice, setProofDevice] = useState<EndpointDevice | null>(null)
   const [editorForm] = Form.useForm<EditorValues>()
+  const editorResourceKind = Form.useWatch('kind', editorForm) as NetworkResourceKind | undefined
   const editorRead = editor
     ? { device: devices, site: sites, space: spaces, resource: resources, gateway: gateways }[
         editor.kind
@@ -611,7 +618,10 @@ export function NetworkAccessPage() {
                   {
                     key: 'proof',
                     icon: <SafetyCertificateOutlined />,
-                    label: localeCode === 'zh_CN' ? '提交可信管理证明' : 'Submit trusted management proof',
+                    label:
+                      localeCode === 'zh_CN'
+                        ? '提交可信管理证明'
+                        : 'Submit trusted management proof',
                     disabled: operationBlocked || !record.siteId,
                     onClick: () => setProofDevice(record),
                   },
@@ -753,7 +763,14 @@ export function NetworkAccessPage() {
   const resourceColumns: TableColumnsType<NetworkResource> = [
     { title: t('networkAccess.name', '名称'), dataIndex: 'name', width: 160 },
     { title: t('networkAccess.target', '目标'), dataIndex: 'target', width: 220 },
-    { title: t('networkAccess.kind', '类型'), dataIndex: 'kind', width: 100 },
+    {
+      title: t('networkAccess.kind', '类型'),
+      dataIndex: 'kind',
+      width: 120,
+      render: (value: NetworkResourceKind) => (
+        <MetadataTag label={resourceKindLabel(value, localeCode)} tone={resourceKindTone(value)} />
+      ),
+    },
     { title: t('networkAccess.protocol', '协议'), dataIndex: 'protocol', width: 100 },
     {
       title: t('networkAccess.ports', '端口'),
@@ -808,7 +825,8 @@ export function NetworkAccessPage() {
                             modal.confirm({
                               title: t('networkAccess.confirmDelete.resource', '确认删除资源？'),
                               okButtonProps: { danger: true },
-                              onOk: () => resourceDelete.mutateAsync(record.id).catch(() => undefined),
+                              onOk: () =>
+                                resourceDelete.mutateAsync(record.id).catch(() => undefined),
                             })
                           },
                         },
@@ -1167,16 +1185,36 @@ export function NetworkAccessPage() {
           children: (
             <TablePane
               columns={resourceColumns}
-              items={visibleResourcesData}
+              items={filteredResourcesData}
               loading={resources.isLoading}
               refreshing={resources.isFetching}
               error={resources.isEnabled === false ? null : resources.error}
+              filters={
+                <ManagementQueryField
+                  label={t('networkAccess.resource.kindFilter', '目标类型')}
+                  width={180}
+                >
+                  <Select
+                    allowClear
+                    placeholder={t('networkAccess.resource.allKinds', '全部类型')}
+                    value={resourceKindFilter}
+                    onChange={(value?: NetworkResourceKind) => setResourceKindFilter(value)}
+                    options={NETWORK_RESOURCE_KINDS.map((kind) => ({
+                      value: kind,
+                      label: resourceKindLabel(kind, localeCode),
+                    }))}
+                  />
+                </ManagementQueryField>
+              }
+              filtersActive={Boolean(resourceKindFilter)}
+              onResetFilters={() => setResourceKindFilter(undefined)}
               onRefresh={() => (resources.isEnabled === false ? undefined : resources.refetch())}
               searchPlaceholder={t('networkAccess.search.resources', '搜索资源、目标或路径')}
               getSearchValues={(item) => [
                 item.name,
                 item.target,
                 item.kind,
+                resourceKindLabel(item.kind, localeCode),
                 item.protocol,
                 item.pathMode,
               ]}
@@ -1404,7 +1442,12 @@ export function NetworkAccessPage() {
         <ReadFeedback canRead={spaces.isEnabled} query={spaces} label="网络空间" />
         <ReadFeedback canRead={resources.isEnabled} query={resources} label="网络资源" />
         <ReadFeedback canRead={gateways.isEnabled} query={gateways} label="网关" />
-        <Form form={editorForm} layout="vertical" disabled={operationBlocked}>
+        <Form
+          form={editorForm}
+          layout="vertical"
+          disabled={operationBlocked}
+          onFinishFailed={() => undefined}
+        >
           <Form.Item
             name="name"
             label={t('networkAccess.name', '名称')}
@@ -1640,22 +1683,76 @@ export function NetworkAccessPage() {
                 rules={[{ required: true }]}
               >
                 <Select
-                  options={['cidr', 'ip', 'fqdn'].map((value) => ({ value, label: value }))}
+                  options={NETWORK_RESOURCE_KINDS.map((kind) => ({
+                    value: kind,
+                    label: resourceKindLabel(kind, localeCode),
+                  }))}
                 />
               </Form.Item>
               <Form.Item
                 name="target"
                 label={t('networkAccess.target', '目标')}
+                dependencies={['kind']}
+                validateTrigger={['onChange', 'onBlur']}
                 rules={[
                   {
                     required: true,
                     whitespace: true,
                     message: t('networkAccess.form.requiredTarget', '请输入目标'),
                   },
+                  {
+                    validator: (_, value) => {
+                      const error = validateResourceTarget(
+                        editorResourceKind ?? 'fqdn',
+                        String(value ?? ''),
+                      )
+                      if (!error) return Promise.resolve()
+                      const message =
+                        error === 'bare-wildcard'
+                          ? t(
+                              'networkAccess.form.bareWildcard',
+                              '泛域名不能仅为 *，请使用 *.example.com 形式',
+                            )
+                          : error === 'invalid-wildcard'
+                            ? t(
+                                'networkAccess.form.invalidWildcard',
+                                '请输入合法泛域名，例如 *.corp.internal',
+                              )
+                            : error === 'invalid-ip'
+                              ? t('networkAccess.form.invalidIp', '请输入合法的 IPv4 或 IPv6 地址')
+                              : error === 'invalid-cidr'
+                                ? t(
+                                    'networkAccess.form.invalidCidr',
+                                    '请输入合法 CIDR，例如 10.10.0.0/16',
+                                  )
+                                : t(
+                                    'networkAccess.form.invalidFqdn',
+                                    '请输入合法域名，例如 git.corp.internal',
+                                  )
+                      return Promise.reject(new Error(message))
+                    },
+                  },
                 ]}
               >
-                <Input maxLength={255} />
+                <Input
+                  maxLength={255}
+                  placeholder={resourceKindPlaceholder(editorResourceKind ?? 'fqdn', localeCode)}
+                />
               </Form.Item>
+              {editorResourceKind === 'wildcard_domain' ? (
+                <ContextFeedback
+                  type="info"
+                  showIcon
+                  title={t(
+                    'networkAccess.resource.wildcardHint',
+                    '泛域名只匹配该层级下的子域，裸 * 不合法。',
+                  )}
+                  description={t(
+                    'networkAccess.resource.wildcardHintDescription',
+                    '*.corp.internal 匹配 git.corp.internal，但不匹配二级或多级子域；如需根域请另建精确域名资源。',
+                  )}
+                />
+              ) : null}
               <Form.Item
                 name="protocol"
                 label={t('networkAccess.protocol', '协议')}

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	api "github.com/opensoha/soha/internal/api/networkingest"
 	app "github.com/opensoha/soha/internal/application/networkingest"
 	config "github.com/opensoha/soha/internal/infrastructure/config"
@@ -25,6 +26,7 @@ type App struct {
 	Logger     *zap.Logger
 	server     *http.Server
 	store      *dbstore.Store
+	endpointDB *pgxpool.Pool
 	repository *repository.Repository
 	retention  time.Duration
 	stop       context.CancelFunc
@@ -45,7 +47,11 @@ func New(ctx context.Context) (*App, error) {
 		_ = logger.Sync()
 		return nil, fmt.Errorf("initialize ingest database: %w", err)
 	}
+	var endpointDB *pgxpool.Pool
 	fail := func(err error) (*App, error) {
+		if endpointDB != nil {
+			endpointDB.Close()
+		}
 		_ = store.Close()
 		_ = logger.Sync()
 		return nil, err
@@ -67,7 +73,15 @@ func New(ctx context.Context) (*App, error) {
 	if err != nil {
 		return fail(err)
 	}
-	router, err := api.NewRouter(service, store, api.Options{MaxBodyBytes: cfg.MaxBodyBytes, RequestsPerMinute: cfg.RequestsPerMinute})
+	endpointDB, err = openEndpointStatus(ctx, cfg.EndpointStatusDSNFile)
+	if err != nil {
+		return fail(err)
+	}
+	routerConfig := api.Options{MaxBodyBytes: cfg.MaxBodyBytes, RequestsPerMinute: cfg.RequestsPerMinute}
+	if endpointDB != nil {
+		routerConfig.EndpointStatus = repository.NewEndpointStatus(endpointDB)
+	}
+	router, err := api.NewRouter(service, store, routerConfig)
 	if err != nil {
 		return fail(err)
 	}
@@ -77,7 +91,7 @@ func New(ctx context.Context) (*App, error) {
 	}
 	cleanupCtx, stop := context.WithCancel(context.Background())
 	application := &App{
-		Logger: logger, store: store, repository: repo, retention: cfg.Retention, stop: stop,
+		Logger: logger, store: store, endpointDB: endpointDB, repository: repo, retention: cfg.Retention, stop: stop,
 		server: &http.Server{
 			Addr: cfg.HTTP.Addr, Handler: router, TLSConfig: tlsConfig,
 			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: cfg.HTTP.ReadTimeout,
@@ -108,6 +122,9 @@ func (a *App) Shutdown(ctx context.Context) error {
 		a.stop()
 		shutdownErr := a.server.Shutdown(ctx)
 		storeErr := a.store.Close()
+		if a.endpointDB != nil {
+			a.endpointDB.Close()
+		}
 		_ = a.Logger.Sync()
 		closeErr = errors.Join(shutdownErr, storeErr)
 	})

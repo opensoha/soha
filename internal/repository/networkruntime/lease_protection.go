@@ -33,6 +33,9 @@ func validateResourceProtectionScope(tx *gorm.DB, snapshot domain.PolicySnapshot
 		return err
 	}
 	for _, target := range targets {
+		if target.DestinationCIDR == "" {
+			continue
+		}
 		prefix, err := netip.ParsePrefix(target.DestinationCIDR)
 		if err != nil {
 			return staleVPNResourceScope()

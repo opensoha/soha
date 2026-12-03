@@ -32,6 +32,7 @@ const (
 )
 
 type Config struct {
+	EndpointOnboarding EndpointOnboardingConfig `mapstructure:"endpoint_onboarding"`
 	DSHRuntime         DSHRuntimeConfig         `mapstructure:"dsh_runtime"`
 	Hindsight          HindsightConfig          `mapstructure:"hindsight"`
 	App                AppConfig                `mapstructure:"app"`
@@ -474,6 +475,7 @@ func readConfig(v *viper.Viper) error {
 }
 
 func (c *Config) expandEnv() {
+	c.EndpointOnboarding.expandEnv()
 	c.Database.Password = os.ExpandEnv(c.Database.Password)
 	c.Database.MigrationFile = os.ExpandEnv(c.Database.MigrationFile)
 	c.Runtime.ExecutionRunnerToken = os.ExpandEnv(c.Runtime.ExecutionRunnerToken)
@@ -581,6 +583,9 @@ func (c Config) staticProblems() []string {
 	problems = append(problems, validateOutpostRuntimeConfig(c.Runtime)...)
 	problems = append(problems, validateProxyRuntimeConfig(c.Runtime)...)
 	problems = append(problems, validateRadiusRuntimeConfig(c.Runtime)...)
+	if err := c.EndpointOnboarding.Validate(); err != nil {
+		problems = append(problems, err.Error())
+	}
 	if err := c.NetworkIngestQuery.Validate(); err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -1086,6 +1091,7 @@ var configDefaults = []struct {
 }
 
 func setDefaults(v *viper.Viper) {
+	endpointOnboardingDefaults(v)
 	for _, item := range configDefaults {
 		v.SetDefault(item.key, item.value)
 	}

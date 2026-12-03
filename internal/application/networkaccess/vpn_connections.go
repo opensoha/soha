@@ -84,7 +84,7 @@ func (s *VPNService) connectionOption(ctx context.Context, profile domain.VPNPro
 	if err != nil {
 		return domain.VPNConnectionOption{}, err
 	}
-	item := domain.VPNConnectionOption{ProfileID: profile.ID, ProfileRevision: profile.PublishedRevision, Name: config.Name, SiteID: config.SiteID, NetworkSpaceID: config.NetworkSpaceID, Mode: config.Mode, AllowManualSelection: config.AllowManualSelection, SelectionPolicyID: policy.ID, SelectionPolicyRevision: policy.PublishedRevision, Candidates: []domain.VPNCandidate{}}
+	item := domain.VPNConnectionOption{ProfileID: profile.ID, ProfileRevision: profile.PublishedRevision, Name: config.Name, SiteID: config.SiteID, NetworkSpaceID: config.NetworkSpaceID, Mode: config.Mode, AllowManualSelection: config.AllowManualSelection, SelectionPolicyID: policy.ID, SelectionPolicyRevision: policy.PublishedRevision, Candidates: []domain.VPNCandidate{}, RoutingMode: config.RoutingMode, CoexistencePolicy: config.CoexistencePolicy, InterceptionPreference: config.InterceptionPreference, SubnetMappings: append([]domain.VPNSubnetMapping(nil), config.SubnetMappings...)}
 	if policy.PublishedConfiguration == nil || policy.PublishedRevision < 1 {
 		return item, apperrors.ErrNotFound
 	}

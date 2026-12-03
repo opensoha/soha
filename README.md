@@ -168,6 +168,8 @@ Full installation, upgrade, secret rotation, and runtime topology guides are mai
 | **Agent, Outpost & DSH** | Remote cluster agent, Identity Outpost, Chat/Heya DSH cutover | [Agent Runtime](https://docs.opensoha.com/en/docs/operations/agent-runtime) · [deploy/dsh-hindsight/README.md](./deploy/dsh-hindsight/README.md) |
 | **Network Access Runtimes** | `network-control`, `ingest`, WireGuard `network-gateway`, FreeRADIUS | [Network Access Operations](https://docs.opensoha.com/en/docs/operations/network-access) · [deploy/network-runtime.yaml](./deploy/network-runtime.yaml) |
 
+Managed endpoint enrollment is opt-in. Before enabling signing, configure the separate ingest certificate-status connection. The optional raw deployment mounts use a status DSN Secret for ingest and a signing CA Secret shared only by Core and network-control.
+
 Internal lab fixtures and shared cluster dev scripts live alongside their assets in [deploy/network-test/README.md](./deploy/network-test/README.md) and [deploy/remote-dev/README.md](./deploy/remote-dev/README.md).
 
 ## Documentation

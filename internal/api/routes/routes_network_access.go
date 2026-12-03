@@ -6,6 +6,7 @@ func registerNetworkAccessRoutes(protected gin.IRoutes, deps Dependencies) {
 	registerProxyWorkspaceRoutes(protected, deps)
 	registerRadiusDeploymentRoutes(protected, deps)
 	registerNetworkEndpointResponseRoutes(protected, deps)
+	registerEndpointOnboardingRoutes(protected, deps)
 	registerManagedContentRoutes(protected, deps)
 	registerNetworkVPNRoutes(protected, deps)
 	registerNetworkProxyRoutes(protected, deps)

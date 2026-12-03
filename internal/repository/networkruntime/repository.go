@@ -75,16 +75,21 @@ func (r *Repository) ListEnrollments(ctx context.Context, limit int) ([]domainne
 }
 
 func (r *Repository) RevokeEnrollment(ctx context.Context, id string, now time.Time) error {
-	result := r.db.WithContext(ctx).Model(&enrollmentRow{}).
-		Where("tenant_id = 'default' AND workspace_id = 'default' AND id = ? AND status = ?", id, domainnetworkruntime.EnrollmentPending).
-		Updates(map[string]any{"status": domainnetworkruntime.EnrollmentRevoked, "revoked_at": now})
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return apperrors.ErrConflict
-	}
-	return nil
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockWireGuardMutations(tx); err != nil {
+			return err
+		}
+		result := tx.Model(&enrollmentRow{}).
+			Where("tenant_id = 'default' AND workspace_id = 'default' AND id = ? AND status = ?", id, domainnetworkruntime.EnrollmentPending).
+			Updates(map[string]any{"status": domainnetworkruntime.EnrollmentRevoked, "revoked_at": now})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return apperrors.ErrConflict
+		}
+		return revokeManagedEndpointEnrollment(tx, id, now)
+	})
 }
 
 func (r *Repository) LatestSnapshot(ctx context.Context) (domainnetworkruntime.PolicySnapshot, error) {
@@ -117,6 +122,15 @@ func (r *Repository) ConsumeEnrollment(ctx context.Context, consumption domainne
 		if err := lockWireGuardMutations(tx); err != nil {
 			return err
 		}
+		managed, err := lockManagedEndpointEnrollment(tx, consumption)
+		if err != nil {
+			return err
+		}
+		if managed.Status == "enrolled" {
+			row, err := managedEnrollmentReplay(tx, managed, consumption)
+			credential = row.domain()
+			return err
+		}
 		if err := radiusrepo.ValidateEnrollment(tx, consumption); err != nil {
 			return err
 		}
@@ -138,6 +152,11 @@ func (r *Repository) ConsumeEnrollment(ctx context.Context, consumption domainne
 		row, err := insertEnrollmentCredential(tx, enrollment, consumption)
 		if err != nil {
 			return err
+		}
+		if managed.Status == "issued" {
+			if err := finishManagedEndpointEnrollment(tx, row, consumption.ConsumedAt); err != nil {
+				return err
+			}
 		}
 		if enrollment.RuntimeKind == "proxy" {
 			result := tx.Exec(`UPDATE network_proxy_instances SET last_seen_at = NULL, last_sample_at = NULL,
@@ -283,15 +302,25 @@ func refreshEnrollmentConfigurations(tx *gorm.DB, runtimeIDs []string, consumpti
 
 func (r *Repository) ActiveCredential(ctx context.Context, fingerprint string, now time.Time) (domainnetworkruntime.Credential, error) {
 	var row credentialRow
-	err := r.db.WithContext(ctx).Where("tenant_id = 'default' AND workspace_id = 'default' AND certificate_fingerprint = ? AND status = ? AND not_before <= ? AND expires_at > ?", fingerprint, domainnetworkruntime.CredentialActive, now, now).First(&row).Error
+	db := r.db.WithContext(ctx)
+	err := db.Where(`tenant_id = 'default' AND workspace_id = 'default' AND certificate_fingerprint = ? AND status = ?
+		AND not_before <= ? AND expires_at > ? AND NOT EXISTS (SELECT FROM network_endpoint_onboarding_requests request
+			WHERE request.runtime_id = network_runtime_credentials.runtime_id)`, fingerprint, domainnetworkruntime.CredentialActive, now, now).
+		First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return domainnetworkruntime.Credential{}, apperrors.NewBusiness(apperrors.ErrUnauthorized, "runtime_credential_inactive", "The runtime credential is not active.", "运行时凭据未激活。")
+		err = db.Table("network_runtime_credentials c").Select("c.*").
+			Joins("JOIN network_endpoint_credential_generations g ON g.credential_id = c.id").
+			Where("g.control_fingerprint = ? AND g.generation = public.soha_endpoint_generation_current(g.runtime_id, ?, 'control', ?)",
+				fingerprint, fingerprint, now).First(&row).Error
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return domainnetworkruntime.Credential{}, inactiveEndpointCredential()
 	}
 	if err != nil {
 		return domainnetworkruntime.Credential{}, err
 	}
 	if strings.HasPrefix(row.SubjectID, "service_account:") {
-		if _, err := validateWorkloadCredential(r.db.WithContext(ctx), row, now); err != nil {
+		if _, err := validateWorkloadCredential(db, row, now); err != nil {
 			return domainnetworkruntime.Credential{}, err
 		}
 	}

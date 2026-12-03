@@ -49,6 +49,7 @@ type Dependencies struct {
 	ManagedContentTransfers    *apiHandlers.ManagedContentTransfersHandler
 	ManagedContentWorkflow     *apiHandlers.ManagedContentWorkflowHandler
 	EndpointControls           *apiHandlers.EndpointControlsHandler
+	EndpointOnboarding         *apiHandlers.EndpointOnboardingHandler
 	System                     *apiHandlers.SystemHandler
 	Platform                   *apiHandlers.PlatformHandler
 	AgentConnections           *apiHandlers.AgentConnectionHandler
@@ -138,6 +139,7 @@ func New(cfg cfgpkg.Config, logger *zap.Logger, deps Dependencies) *http.Server 
 	router.Use(apiMiddleware.RequestLogger(logger))
 	router.Use(apiMiddleware.CORS(cfg.HTTP.CORSAllowedOrigins))
 	router.Use(apiMiddleware.BuildPrincipalMiddleware(cfg.Auth, deps.Authn, cfg.HTTP.BasePath))
+	router.Use(apiMiddleware.TrustedRequestTLS(cfg.HTTP.TrustedProxies))
 
 	router.GET("/healthz", deps.System.Healthz)
 	router.GET("/readyz", deps.System.Readyz)

@@ -106,7 +106,11 @@ export const networkAccessRoutes = defineRoutes([
       title: '入网配置',
       navVisible: true,
       menuId: 'network-access-settings',
-      permissionKeysAny: ['network_access.sites.view', 'network_access.enrollments.view', 'network_access.nas_bindings.view'],
+      permissionKeysAny: [
+        'network_access.sites.view',
+        'network_access.enrollments.view',
+        'network_access.nas_bindings.view',
+      ],
     },
     shell: 'app',
     inheritMetaFrom: 'network-access',
@@ -176,6 +180,35 @@ export const networkAccessRoutes = defineRoutes([
     shell: 'app',
     inheritMetaFrom: 'network-access',
     load: () => import('./admission-settings-redirect'),
+  },
+  {
+    meta: {
+      id: 'network-access-endpoint-onboarding',
+      path: '/network-access/endpoint-onboarding',
+      title: '终端入网',
+      navVisible: true,
+      menuId: 'network-access-endpoint-onboarding',
+      permissionKeysAny: ['network_access.enrollments.view', 'software.package.view'],
+    },
+    shell: 'app',
+    inheritMetaFrom: 'network-access',
+    load: () => import('./endpoint-onboarding/page'),
+  },
+  {
+    meta: {
+      id: 'account-endpoint-devices',
+      path: '/account/endpoint-devices',
+      title: '我的设备',
+      group: 'account',
+      tabbar: false,
+      navVisible: false,
+      scopeMode: 'passive',
+    },
+    shell: 'app',
+    permissionExemptReason: 'Authenticated users can manage their own endpoint registrations.',
+    load: async () => ({
+      default: (await import('./endpoint-onboarding/page')).OwnEndpointDevicesPage,
+    }),
   },
   {
     meta: {

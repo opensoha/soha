@@ -112,6 +112,7 @@ type Credential struct {
 }
 
 type EnrollmentConsumption struct {
+	ManagedEndpoint           bool
 	ManagedNAS                *ManagedNASMemberScope
 	EnrollmentID              string
 	ChallengeID               string

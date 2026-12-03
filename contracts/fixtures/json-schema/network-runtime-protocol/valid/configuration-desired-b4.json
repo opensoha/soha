@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "network-runtime/v1alpha1",
+  "messageId": "msg-config-b4-0001",
+  "messageType": "configuration.desired",
+  "producerId": "network-control-default",
+  "runtimeId": "gateway-site-a",
+  "runtimeKind": "gateway",
+  "occurredAt": "2026-09-02T08:00:00Z",
+  "expiresAt": "2026-09-02T08:05:00Z",
+  "payload": {
+    "configurationVersion": 14,
+    "policyVersion": 7,
+    "validUntil": "2026-09-02T08:05:00Z",
+    "accessProfile": "full",
+    "protectedResourceIds": ["resource-payroll"],
+    "networkLeases": [],
+    "resourceLeases": [],
+    "runtimeIntervals": {
+      "heartbeatIntervalSeconds": 60,
+      "configurationPollIntervalSeconds": 60
+    },
+    "wireguard": {
+      "role": "gateway",
+      "interfaceName": "soha0",
+      "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "addresses": ["100.96.10.1/32"],
+      "listenPort": 51820,
+      "mtu": 1380,
+      "routingMode": "routed",
+      "firewallDefault": "deny",
+      "peers": [],
+      "routes": ["10.20.0.0/16"],
+      "dnsServers": ["10.20.0.53"],
+      "firewallRules": [],
+      "routingFlavor": "split",
+      "coexistencePolicy": "intersection",
+      "interceptionPreference": "routing",
+      "wildcardDomains": ["*.corp.internal", "*.app.corp.internal"],
+      "splitDnsRules": [
+        {
+          "kind": "wildcard_domain",
+          "domain": "*.corp.internal",
+          "nameservers": ["10.20.0.53", "2001:db8::53"],
+          "siteId": "site-a"
+        },
+        {
+          "kind": "fqdn",
+          "domain": "payroll.corp.internal",
+          "nameservers": ["10.20.0.54"]
+        }
+      ],
+      "subnetMappings": [
+        {
+          "siteId": "site-a",
+          "realCidr": "192.168.1.0/24",
+          "virtualCidr": "100.96.1.0/24",
+          "primaryForRawCidr": true
+        }
+      ]
+    }
+  }
+}

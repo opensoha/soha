@@ -56,14 +56,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 311,
-    "metadataPaths": 311,
-    "overlappingPaths": 311,
+    "runtimePaths": 313,
+    "metadataPaths": 313,
+    "overlappingPaths": 313,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 257,
-    "lazySourceModules": 241
+    "lazyRouteLoads": 259,
+    "lazySourceModules": 242
   },
   "paths": {
     "runtime": [
@@ -75,6 +75,7 @@
       "/access/roles",
       "/access/teams",
       "/access/users",
+      "/account/endpoint-devices",
       "/account/profile",
       "/account/settings",
       "/ai-gateway/call-logs",
@@ -229,6 +230,7 @@
       "/network-access/access-grants",
       "/network-access/content-transfers",
       "/network-access/devices",
+      "/network-access/endpoint-onboarding",
       "/network-access/endpoint-response",
       "/network-access/enrollments",
       "/network-access/gateways",
@@ -388,6 +390,7 @@
       "/access/roles",
       "/access/teams",
       "/access/users",
+      "/account/endpoint-devices",
       "/account/profile",
       "/account/settings",
       "/ai-gateway/call-logs",
@@ -542,6 +545,7 @@
       "/network-access/access-grants",
       "/network-access/content-transfers",
       "/network-access/devices",
+      "/network-access/endpoint-onboarding",
       "/network-access/endpoint-response",
       "/network-access/enrollments",
       "/network-access/gateways",
@@ -701,6 +705,7 @@
       "/access/roles",
       "/access/teams",
       "/access/users",
+      "/account/endpoint-devices",
       "/account/profile",
       "/account/settings",
       "/ai-gateway/call-logs",
@@ -855,6 +860,7 @@
       "/network-access/access-grants",
       "/network-access/content-transfers",
       "/network-access/devices",
+      "/network-access/endpoint-onboarding",
       "/network-access/endpoint-response",
       "/network-access/enrollments",
       "/network-access/gateways",
@@ -1692,6 +1698,11 @@
         "source": "@/features/network-access/content-transfers/page"
       },
       {
+        "exportName": "network-access-endpoint-onboarding:default",
+        "moduleExport": "default",
+        "source": "@/features/network-access/endpoint-onboarding/page"
+      },
+      {
         "exportName": "network-access-endpoint-response:default",
         "moduleExport": "default",
         "source": "@/features/network-access/endpoint-response/page"
@@ -1910,6 +1921,11 @@
         "exportName": "OverviewPage",
         "moduleExport": "OverviewPage",
         "source": "@/features/platform/overview-page"
+      },
+      {
+        "exportName": "OwnEndpointDevicesPage",
+        "moduleExport": "OwnEndpointDevicesPage",
+        "source": "@/features/network-access/endpoint-onboarding/page"
       },
       {
         "exportName": "PlatformAccessControlClusterRoleBindingDetailPage",
@@ -2387,6 +2403,7 @@
       "@/features/identity/software/page",
       "@/features/network-access/admission-settings-redirect",
       "@/features/network-access/content-transfers/page",
+      "@/features/network-access/endpoint-onboarding/page",
       "@/features/network-access/endpoint-response/page",
       "@/features/network-access/proxy-runtime/connections-page",
       "@/features/network-access/proxy-runtime/instances-page",
@@ -2637,6 +2654,10 @@
       ],
       "@/features/network-access/content-transfers/page": [
         "network-access-content-transfers:default"
+      ],
+      "@/features/network-access/endpoint-onboarding/page": [
+        "network-access-endpoint-onboarding:default",
+        "OwnEndpointDevicesPage"
       ],
       "@/features/network-access/endpoint-response/page": [
         "network-access-endpoint-response:default"
@@ -2896,5 +2917,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-03T07:01:47.316Z"
+  "generatedAt": "2026-12-03T09:17:07.813Z"
 }

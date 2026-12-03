@@ -1122,6 +1122,7 @@ func routeTestDependencies() Dependencies {
 		ManagedContentTransfers:    &apiHandlers.ManagedContentTransfersHandler{},
 		ManagedContentWorkflow:     &apiHandlers.ManagedContentWorkflowHandler{},
 		EndpointControls:           &apiHandlers.EndpointControlsHandler{},
+		EndpointOnboarding:         &apiHandlers.EndpointOnboardingHandler{},
 		NetworkEndpointResponse:    &apiHandlers.NetworkEndpointResponseHandler{},
 		NetworkProxy:               &apiHandlers.NetworkProxyHandler{},
 		ProxyCommands:              &apiHandlers.NetworkProxyCommandsHandler{},

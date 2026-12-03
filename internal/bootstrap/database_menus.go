@@ -171,6 +171,7 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "network-access-devices", ParentID: "identity", Path: "/network-access/devices", LabelZH: "终端资产", LabelEN: "Endpoint Assets", IconKey: "desktop", Section: "endpoint", SortOrder: 10, Enabled: true},
 	{ID: "network-access-user-admission", ParentID: "identity", Path: "/network-access/user-admission", LabelZH: "用户入网", LabelEN: "User Admission", IconKey: "user", Section: "network", SortOrder: 10, Enabled: true},
 	{ID: "network-access-settings", ParentID: "identity", Path: "/network-access/settings", LabelZH: "入网配置", LabelEN: "Admission Configuration", IconKey: "settings", Section: "network", SortOrder: 20, Enabled: true},
+	{ID: "network-access-endpoint-onboarding", ParentID: "identity", Path: "/network-access/endpoint-onboarding", LabelZH: "终端入网", LabelEN: "Endpoint Onboarding", IconKey: "desktop", Section: "network", SortOrder: 25, Enabled: true},
 	{ID: "network-access-endpoint-response", ParentID: "identity", Path: "/network-access/endpoint-response", LabelZH: "终端联动", LabelEN: "Endpoint Response", IconKey: "activity", Section: "network", SortOrder: 30, Enabled: true},
 	{ID: "network-access-infrastructure", ParentID: "identity", Path: "/network-access/infrastructure", LabelZH: "站点与网络", LabelEN: "Sites & Networks", IconKey: "network", Section: "vpn", SortOrder: 10, Enabled: true},
 	{ID: "network-access-controls", ParentID: "identity", Path: "/network-access/controls", LabelZH: "访问控制", LabelEN: "Access Control", IconKey: "shield", Section: "vpn", SortOrder: 30, Enabled: true},

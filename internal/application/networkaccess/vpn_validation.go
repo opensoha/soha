@@ -2,6 +2,7 @@ package networkaccess
 
 import (
 	"context"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -9,13 +10,20 @@ import (
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
+var vpnFakeIPPrefix = netip.MustParsePrefix("198.18.0.0/15")
+
 func normalizeVPNProfile(config domain.VPNProfileConfig) domain.VPNProfileConfig {
 	config.Name, config.SiteID, config.NetworkSpaceID, config.SelectionPolicyID = strings.TrimSpace(config.Name), strings.TrimSpace(config.SiteID), strings.TrimSpace(config.NetworkSpaceID), strings.TrimSpace(config.SelectionPolicyID)
+	config.RoutingMode, config.CoexistencePolicy, config.InterceptionPreference = strings.TrimSpace(config.RoutingMode), strings.TrimSpace(config.CoexistencePolicy), strings.TrimSpace(config.InterceptionPreference)
 	config.ResourceIDs = normalizedVPNIDs(config.ResourceIDs)
 	config.GatewayIDs = normalizedVPNIDs(config.GatewayIDs)
 	config.Assignments.UserIDs = normalizedVPNIDs(config.Assignments.UserIDs)
 	config.Assignments.TeamIDs = normalizedVPNIDs(config.Assignments.TeamIDs)
 	config.Assignments.DeviceIDs = normalizedVPNIDs(config.Assignments.DeviceIDs)
+	for index := range config.SubnetMappings {
+		mapping := &config.SubnetMappings[index]
+		mapping.SiteID, mapping.RealCIDR, mapping.VirtualCIDR, mapping.Description = strings.TrimSpace(mapping.SiteID), strings.TrimSpace(mapping.RealCIDR), strings.TrimSpace(mapping.VirtualCIDR), strings.TrimSpace(mapping.Description)
+	}
 	return config
 }
 
@@ -55,6 +63,18 @@ func validateVPNProfileShape(config domain.VPNProfileConfig, publishing bool) er
 	if !oneOf(config.Mode, domain.ModeExternalVPN, domain.ModeExternalVPNZTNA, domain.ModeInternalZTNA, domain.ModeExternalDirectZTNA) {
 		return invalid("VPN access mode is invalid")
 	}
+	if config.RoutingMode != "" && !oneOf(config.RoutingMode, "global", "split", "user_selectable") {
+		return invalid("VPN routing mode is invalid")
+	}
+	if config.CoexistencePolicy != "" && !oneOf(config.CoexistencePolicy, "intersection", "vpn_global_priority") {
+		return invalid("VPN coexistence policy is invalid")
+	}
+	if config.InterceptionPreference != "" && !oneOf(config.InterceptionPreference, "auto", "routing", "tun") {
+		return invalid("VPN interception preference is invalid")
+	}
+	if err := validateVPNSubnetMappings(config.SubnetMappings); err != nil {
+		return err
+	}
 	if (config.Mode == domain.ModeExternalVPN) != (len(config.ResourceIDs) == 0) {
 		return invalid("resource scope does not match the VPN access mode")
 	}
@@ -70,6 +90,63 @@ func validateVPNProfileShape(config domain.VPNProfileConfig, publishing bool) er
 		return invalid("an enabled VPN profile needs an explicit assignment")
 	}
 	return nil
+}
+
+func validateVPNSubnetMappings(mappings []domain.VPNSubnetMapping) error {
+	if len(mappings) > 256 {
+		return invalid("VPN subnet mappings cannot contain more than 256 entries")
+	}
+	pairs := make([][2]netip.Prefix, 0, len(mappings))
+	primaryByReal := make(map[string]int, len(mappings))
+	for _, mapping := range mappings {
+		if mapping.SiteID != "" && !runtimeIdentifierPattern.MatchString(mapping.SiteID) {
+			return invalid("VPN subnet mapping site ID is invalid")
+		}
+		if len(mapping.Description) > 200 {
+			return invalid("VPN subnet mapping description is too long")
+		}
+		real, err := canonicalVPNMappingPrefix(mapping.RealCIDR)
+		if err != nil {
+			return invalid("VPN subnet mapping real CIDR must be canonical and masked")
+		}
+		virtual, err := canonicalVPNMappingPrefix(mapping.VirtualCIDR)
+		if err != nil {
+			return invalid("VPN subnet mapping virtual CIDR must be canonical and masked")
+		}
+		if real.Addr().BitLen() != virtual.Addr().BitLen() || real.Bits() != virtual.Bits() {
+			return invalid("VPN subnet mapping CIDRs must share address family and prefix length")
+		}
+		if virtual.Addr().Is4() && virtual.Overlaps(vpnFakeIPPrefix) {
+			return invalid("VPN subnet mapping virtual CIDR overlaps the reserved fake-IP range")
+		}
+		for _, pair := range pairs {
+			if virtual.Overlaps(pair[1]) {
+				return invalid("VPN subnet mapping virtual CIDRs must not overlap")
+			}
+			if virtual.Overlaps(pair[0]) || real.Overlaps(pair[1]) {
+				return invalid("VPN subnet mapping virtual CIDRs must not overlap real CIDRs")
+			}
+		}
+		if virtual.Overlaps(real) {
+			return invalid("VPN subnet mapping virtual CIDRs must not overlap real CIDRs")
+		}
+		if mapping.PrimaryForRawCIDR {
+			primaryByReal[real.String()]++
+			if primaryByReal[real.String()] > 1 {
+				return invalid("a real CIDR can have at most one primary VPN subnet mapping")
+			}
+		}
+		pairs = append(pairs, [2]netip.Prefix{real, virtual})
+	}
+	return nil
+}
+
+func canonicalVPNMappingPrefix(raw string) (netip.Prefix, error) {
+	prefix, err := netip.ParsePrefix(raw)
+	if err != nil || prefix.Addr().Is4In6() || !prefix.Addr().IsGlobalUnicast() || prefix != prefix.Masked() || prefix.Bits() == 0 || prefix.String() != raw {
+		return netip.Prefix{}, apperrors.ErrInvalidArgument
+	}
+	return prefix, nil
 }
 
 func (s *VPNService) validateProfile(ctx context.Context, config domain.VPNProfileConfig, publishing bool) error {

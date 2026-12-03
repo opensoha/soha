@@ -18,6 +18,7 @@ const (
 	AppHostingGatewayBearerAuthScopes appHostingGatewayBearerAuthContextKey = "appHostingGatewayBearerAuth.Scopes"
 	BearerAuthScopes                  bearerAuthContextKey                  = "bearerAuth.Scopes"
 	NetworkControlMTLSScopes          networkControlMTLSContextKey          = "networkControlMTLS.Scopes"
+	NetworkIngestMTLSScopes           networkIngestMTLSContextKey           = "networkIngestMTLS.Scopes"
 	OutpostRuntimeExecutorAuthScopes  outpostRuntimeExecutorAuthContextKey  = "outpostRuntimeExecutorAuth.Scopes"
 	RuntimeBearerAuthScopes           runtimeBearerAuthContextKey           = "runtimeBearerAuth.Scopes"
 	SohaXAPIKeyScopes                 sohaXAPIKeyContextKey                 = "sohaXAPIKey.Scopes"
@@ -5303,6 +5304,63 @@ func (e EndpointNetworkInterfaceStatus) Valid() bool {
 	case EndpointNetworkInterfaceStatusUnknown:
 		return true
 	case EndpointNetworkInterfaceStatusUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EndpointOnboardingPolicyMode.
+const (
+	EndpointOnboardingPolicyModeApprovalRequired EndpointOnboardingPolicyMode = "approval_required"
+	EndpointOnboardingPolicyModeAutomatic        EndpointOnboardingPolicyMode = "automatic"
+	EndpointOnboardingPolicyModeDisabled         EndpointOnboardingPolicyMode = "disabled"
+)
+
+// Valid indicates whether the value is a known member of the EndpointOnboardingPolicyMode enum.
+func (e EndpointOnboardingPolicyMode) Valid() bool {
+	switch e {
+	case EndpointOnboardingPolicyModeApprovalRequired:
+		return true
+	case EndpointOnboardingPolicyModeAutomatic:
+		return true
+	case EndpointOnboardingPolicyModeDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EndpointOnboardingRequestStatus.
+const (
+	EndpointOnboardingRequestStatusApproved EndpointOnboardingRequestStatus = "approved"
+	EndpointOnboardingRequestStatusEnrolled EndpointOnboardingRequestStatus = "enrolled"
+	EndpointOnboardingRequestStatusExpired  EndpointOnboardingRequestStatus = "expired"
+	EndpointOnboardingRequestStatusIssued   EndpointOnboardingRequestStatus = "issued"
+	EndpointOnboardingRequestStatusPending  EndpointOnboardingRequestStatus = "pending"
+	EndpointOnboardingRequestStatusRejected EndpointOnboardingRequestStatus = "rejected"
+	EndpointOnboardingRequestStatusRemoved  EndpointOnboardingRequestStatus = "removed"
+	EndpointOnboardingRequestStatusRevoked  EndpointOnboardingRequestStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the EndpointOnboardingRequestStatus enum.
+func (e EndpointOnboardingRequestStatus) Valid() bool {
+	switch e {
+	case EndpointOnboardingRequestStatusApproved:
+		return true
+	case EndpointOnboardingRequestStatusEnrolled:
+		return true
+	case EndpointOnboardingRequestStatusExpired:
+		return true
+	case EndpointOnboardingRequestStatusIssued:
+		return true
+	case EndpointOnboardingRequestStatusPending:
+		return true
+	case EndpointOnboardingRequestStatusRejected:
+		return true
+	case EndpointOnboardingRequestStatusRemoved:
+		return true
+	case EndpointOnboardingRequestStatusRevoked:
 		return true
 	default:
 		return false
@@ -11557,9 +11615,10 @@ func (e NetworkRADIUSPoolState) Valid() bool {
 
 // Defines values for NetworkResourceKind.
 const (
-	NetworkResourceKindCIDR NetworkResourceKind = "cidr"
-	NetworkResourceKindFQDN NetworkResourceKind = "fqdn"
-	NetworkResourceKindIP   NetworkResourceKind = "ip"
+	NetworkResourceKindCIDR           NetworkResourceKind = "cidr"
+	NetworkResourceKindFQDN           NetworkResourceKind = "fqdn"
+	NetworkResourceKindIP             NetworkResourceKind = "ip"
+	NetworkResourceKindWildcardDomain NetworkResourceKind = "wildcard_domain"
 )
 
 // Valid indicates whether the value is a known member of the NetworkResourceKind enum.
@@ -11570,6 +11629,8 @@ func (e NetworkResourceKind) Valid() bool {
 	case NetworkResourceKindFQDN:
 		return true
 	case NetworkResourceKindIP:
+		return true
+	case NetworkResourceKindWildcardDomain:
 		return true
 	default:
 		return false
@@ -11810,6 +11871,24 @@ func (e NetworkVPNAccessMode) Valid() bool {
 	}
 }
 
+// Defines values for NetworkVPNCoexistencePolicy.
+const (
+	NetworkVPNCoexistencePolicyIntersection      NetworkVPNCoexistencePolicy = "intersection"
+	NetworkVPNCoexistencePolicyVpnGlobalPriority NetworkVPNCoexistencePolicy = "vpn_global_priority"
+)
+
+// Valid indicates whether the value is a known member of the NetworkVPNCoexistencePolicy enum.
+func (e NetworkVPNCoexistencePolicy) Valid() bool {
+	switch e {
+	case NetworkVPNCoexistencePolicyIntersection:
+		return true
+	case NetworkVPNCoexistencePolicyVpnGlobalPriority:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NetworkVPNDecisionState.
 const (
 	NetworkVPNDecisionStateConnected    NetworkVPNDecisionState = "connected"
@@ -11831,6 +11910,27 @@ func (e NetworkVPNDecisionState) Valid() bool {
 	case NetworkVPNDecisionStateFailed:
 		return true
 	case NetworkVPNDecisionStateSelected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NetworkVPNInterceptionPreference.
+const (
+	NetworkVPNInterceptionPreferenceAuto    NetworkVPNInterceptionPreference = "auto"
+	NetworkVPNInterceptionPreferenceRouting NetworkVPNInterceptionPreference = "routing"
+	NetworkVPNInterceptionPreferenceTun     NetworkVPNInterceptionPreference = "tun"
+)
+
+// Valid indicates whether the value is a known member of the NetworkVPNInterceptionPreference enum.
+func (e NetworkVPNInterceptionPreference) Valid() bool {
+	switch e {
+	case NetworkVPNInterceptionPreferenceAuto:
+		return true
+	case NetworkVPNInterceptionPreferenceRouting:
+		return true
+	case NetworkVPNInterceptionPreferenceTun:
 		return true
 	default:
 		return false
@@ -11867,6 +11967,27 @@ func (e NetworkVPNProviderPreference) Valid() bool {
 	case NetworkVPNProviderPreferencePrefer:
 		return true
 	case NetworkVPNProviderPreferenceRequire:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NetworkVPNRoutingMode.
+const (
+	NetworkVPNRoutingModeGlobal         NetworkVPNRoutingMode = "global"
+	NetworkVPNRoutingModeSplit          NetworkVPNRoutingMode = "split"
+	NetworkVPNRoutingModeUserSelectable NetworkVPNRoutingMode = "user_selectable"
+)
+
+// Valid indicates whether the value is a known member of the NetworkVPNRoutingMode enum.
+func (e NetworkVPNRoutingMode) Valid() bool {
+	switch e {
+	case NetworkVPNRoutingModeGlobal:
+		return true
+	case NetworkVPNRoutingModeSplit:
+		return true
+	case NetworkVPNRoutingModeUserSelectable:
 		return true
 	default:
 		return false
@@ -25500,6 +25621,16 @@ type EndpointChannelViewEnvelope struct {
 	Data EndpointChannelView `json:"data"`
 }
 
+// EndpointCredentialRenewInput defines model for EndpointCredentialRenewInput.
+type EndpointCredentialRenewInput struct {
+	// ControlCSR PEM encoded control CSR.
+	ControlCSR     string `json:"controlCSR"`
+	IdempotencyKey string `json:"idempotencyKey"`
+
+	// IngestCSR PEM encoded ingest CSR.
+	IngestCSR string `json:"ingestCSR"`
+}
+
 // EndpointDevice defines model for EndpointDevice.
 type EndpointDevice struct {
 	CreatedAt            time.Time          `json:"createdAt"`
@@ -25602,6 +25733,127 @@ type EndpointNetworkInterfaceKind string
 
 // EndpointNetworkInterfaceStatus defines model for EndpointNetworkInterfaceStatus.
 type EndpointNetworkInterfaceStatus string
+
+// EndpointOnboardingAuthorization defines model for EndpointOnboardingAuthorization.
+type EndpointOnboardingAuthorization struct {
+	Authorization string    `json:"authorization"`
+	ExpiresAt     time.Time `json:"expiresAt"`
+}
+
+// EndpointOnboardingAuthorizationEnvelope defines model for EndpointOnboardingAuthorizationEnvelope.
+type EndpointOnboardingAuthorizationEnvelope struct {
+	Data    EndpointOnboardingAuthorization `json:"data"`
+	Success bool                            `json:"success"`
+}
+
+// EndpointOnboardingCertificate defines model for EndpointOnboardingCertificate.
+type EndpointOnboardingCertificate struct {
+	ChallengeID      string                           `json:"challengeId,omitempty"`
+	Control          EndpointOnboardingTLSCredentials `json:"control"`
+	EnrollmentID     string                           `json:"enrollmentId,omitempty"`
+	EnrollmentToken  string                           `json:"enrollmentToken,omitempty"`
+	ExpiresAt        time.Time                        `json:"expiresAt"`
+	Generation       int                              `json:"generation"`
+	Ingest           EndpointOnboardingTLSCredentials `json:"ingest"`
+	IssuerCAPEM      string                           `json:"issuerCAPEM"`
+	OverlapExpiresAt *time.Time                       `json:"overlapExpiresAt,omitempty"`
+	RuntimeID        string                           `json:"runtimeId"`
+}
+
+// EndpointOnboardingCertificateEnvelope defines model for EndpointOnboardingCertificateEnvelope.
+type EndpointOnboardingCertificateEnvelope struct {
+	Data    EndpointOnboardingCertificate `json:"data"`
+	Success bool                          `json:"success"`
+}
+
+// EndpointOnboardingCertificateInput defines model for EndpointOnboardingCertificateInput.
+type EndpointOnboardingCertificateInput struct {
+	Authorization string `json:"authorization"`
+	Challenge     string `json:"challenge"`
+
+	// ControlCSR PEM encoded control CSR.
+	ControlCSR string `json:"controlCSR"`
+
+	// IngestCSR PEM encoded ingest CSR.
+	IngestCSR string `json:"ingestCSR"`
+}
+
+// EndpointOnboardingHandoffInput defines model for EndpointOnboardingHandoffInput.
+type EndpointOnboardingHandoffInput struct {
+	Challenge string `json:"challenge,omitempty"`
+	DeviceID  string `json:"deviceId"`
+}
+
+// EndpointOnboardingPolicy defines model for EndpointOnboardingPolicy.
+type EndpointOnboardingPolicy struct {
+	AutoApproveTeamIDs []string `json:"autoApproveTeamIds"`
+
+	// MaxDevicesPerUser Zero means unlimited.
+	MaxDevicesPerUser int                          `json:"maxDevicesPerUser"`
+	Mode              EndpointOnboardingPolicyMode `json:"mode"`
+}
+
+// EndpointOnboardingPolicyMode defines model for EndpointOnboardingPolicy.Mode.
+type EndpointOnboardingPolicyMode string
+
+// EndpointOnboardingPolicyEnvelope defines model for EndpointOnboardingPolicyEnvelope.
+type EndpointOnboardingPolicyEnvelope struct {
+	Data    EndpointOnboardingPolicy `json:"data"`
+	Success bool                     `json:"success"`
+}
+
+// EndpointOnboardingRequest defines model for EndpointOnboardingRequest.
+type EndpointOnboardingRequest struct {
+	Blocked      bool                            `json:"blocked"`
+	CreatedAt    time.Time                       `json:"createdAt"`
+	DeviceID     string                          `json:"deviceId"`
+	ExpiresAt    time.Time                       `json:"expiresAt"`
+	ID           openapi_types.UUID              `json:"id"`
+	RuntimeID    string                          `json:"runtimeId"`
+	ServerOrigin string                          `json:"serverOrigin"`
+	Status       EndpointOnboardingRequestStatus `json:"status"`
+	UpdatedAt    time.Time                       `json:"updatedAt"`
+	UserID       string                          `json:"userId"`
+}
+
+// EndpointOnboardingRequestStatus defines model for EndpointOnboardingRequest.Status.
+type EndpointOnboardingRequestStatus string
+
+// EndpointOnboardingRequestEnvelope defines model for EndpointOnboardingRequestEnvelope.
+type EndpointOnboardingRequestEnvelope struct {
+	Data    EndpointOnboardingRequest `json:"data"`
+	Success bool                      `json:"success"`
+}
+
+// EndpointOnboardingRequestInput Exactly one desktop identity is required. Windows sends windowsSid. macOS and Linux send unixUid.
+type EndpointOnboardingRequestInput struct {
+	Challenge             string `json:"challenge"`
+	ControlKeyFingerprint string `json:"controlKeyFingerprint"`
+	DeviceID              string `json:"deviceId"`
+	IdempotencyKey        string `json:"idempotencyKey"`
+	IngestKeyFingerprint  string `json:"ingestKeyFingerprint"`
+	ServerOrigin          string `json:"serverOrigin"`
+
+	// UnixUID macOS or Linux desktop UID. Mutually exclusive with windowsSid.
+	UnixUID *int `json:"unixUid,omitempty"`
+
+	// WindowsSid Windows desktop SID. Mutually exclusive with unixUid.
+	WindowsSid *string `json:"windowsSid,omitempty"`
+}
+
+// EndpointOnboardingRequestListEnvelope defines model for EndpointOnboardingRequestListEnvelope.
+type EndpointOnboardingRequestListEnvelope struct {
+	Data    []EndpointOnboardingRequest `json:"data"`
+	Success bool                        `json:"success"`
+}
+
+// EndpointOnboardingTLSCredentials defines model for EndpointOnboardingTLSCredentials.
+type EndpointOnboardingTLSCredentials struct {
+	CaPEM          string `json:"caPEM"`
+	CertificatePEM string `json:"certificatePEM"`
+	ServerName     string `json:"serverName"`
+	URL            string `json:"url"`
+}
 
 // EnvironmentServiceReference Active direct reference, not deployment or stream authorization. Reads reauthorize and freshly validate source identity/control and actual resource UIDs. Ordinary source configuration versions may refresh the preview; identity/control drift fails without cached fallback.
 type EnvironmentServiceReference struct {
@@ -36272,6 +36524,9 @@ type NetworkVPNCandidateDecision struct {
 	TimeoutPercent *float32   `json:"timeoutPercent,omitempty"`
 }
 
+// NetworkVPNCoexistencePolicy defines model for NetworkVPNCoexistencePolicy.
+type NetworkVPNCoexistencePolicy string
+
 // NetworkVPNConnectionIntentEnvelope defines model for NetworkVPNConnectionIntentEnvelope.
 type NetworkVPNConnectionIntentEnvelope struct {
 	Data NetworkVPNConnectionIntentSecret `json:"data"`
@@ -36294,19 +36549,23 @@ type NetworkVPNConnectionIntentSecret struct {
 
 // NetworkVPNConnectionOption defines model for NetworkVPNConnectionOption.
 type NetworkVPNConnectionOption struct {
-	AllowManualSelection    bool                        `json:"allowManualSelection"`
-	Available               bool                        `json:"available"`
-	Candidates              []NetworkVPNCandidate       `json:"candidates"`
-	Mode                    NetworkVPNAccessMode        `json:"mode"`
-	Name                    string                      `json:"name"`
-	NetworkSpaceID          string                      `json:"networkSpaceId"`
-	ProfileID               string                      `json:"profileId"`
-	ProfileRevision         int                         `json:"profileRevision"`
-	ReasonCode              string                      `json:"reasonCode"`
-	SelectionPolicyID       string                      `json:"selectionPolicyId"`
-	SelectionPolicyRevision int                         `json:"selectionPolicyRevision"`
-	SelectionStrategy       NetworkVPNSelectionStrategy `json:"selectionStrategy"`
-	SiteID                  string                      `json:"siteId"`
+	AllowManualSelection    bool                             `json:"allowManualSelection"`
+	Available               bool                             `json:"available"`
+	Candidates              []NetworkVPNCandidate            `json:"candidates"`
+	CoexistencePolicy       NetworkVPNCoexistencePolicy      `json:"coexistencePolicy,omitempty"`
+	InterceptionPreference  NetworkVPNInterceptionPreference `json:"interceptionPreference,omitempty"`
+	Mode                    NetworkVPNAccessMode             `json:"mode"`
+	Name                    string                           `json:"name"`
+	NetworkSpaceID          string                           `json:"networkSpaceId"`
+	ProfileID               string                           `json:"profileId"`
+	ProfileRevision         int                              `json:"profileRevision"`
+	ReasonCode              string                           `json:"reasonCode"`
+	RoutingMode             NetworkVPNRoutingMode            `json:"routingMode,omitempty"`
+	SelectionPolicyID       string                           `json:"selectionPolicyId"`
+	SelectionPolicyRevision int                              `json:"selectionPolicyRevision"`
+	SelectionStrategy       NetworkVPNSelectionStrategy      `json:"selectionStrategy"`
+	SiteID                  string                           `json:"siteId"`
+	SubnetMappings          []NetworkVPNSubnetMapping        `json:"subnetMappings,omitempty"`
 }
 
 // NetworkVPNConnectionOptionListEnvelope defines model for NetworkVPNConnectionOptionListEnvelope.
@@ -36429,6 +36688,9 @@ type NetworkVPNGatewayMetrics struct {
 	UploadBytesPerSecond   *float32   `json:"uploadBytesPerSecond,omitempty"`
 }
 
+// NetworkVPNInterceptionPreference defines model for NetworkVPNInterceptionPreference.
+type NetworkVPNInterceptionPreference string
+
 // NetworkVPNMissingMeasurements defines model for NetworkVPNMissingMeasurements.
 type NetworkVPNMissingMeasurements string
 
@@ -36443,12 +36705,16 @@ type NetworkVPNPreviewInput struct {
 
 // NetworkVPNProfile defines model for NetworkVPNProfile.
 type NetworkVPNProfile struct {
-	Configuration     NetworkVPNProfileConfig `json:"configuration"`
-	CreatedAt         time.Time               `json:"createdAt"`
-	ID                string                  `json:"id"`
-	PublishedRevision int                     `json:"publishedRevision"`
-	Revision          int                     `json:"revision"`
-	UpdatedAt         time.Time               `json:"updatedAt"`
+	CoexistencePolicy      NetworkVPNCoexistencePolicy      `json:"coexistencePolicy,omitempty"`
+	Configuration          NetworkVPNProfileConfig          `json:"configuration"`
+	CreatedAt              time.Time                        `json:"createdAt"`
+	ID                     string                           `json:"id"`
+	InterceptionPreference NetworkVPNInterceptionPreference `json:"interceptionPreference,omitempty"`
+	PublishedRevision      int                              `json:"publishedRevision"`
+	Revision               int                              `json:"revision"`
+	RoutingMode            NetworkVPNRoutingMode            `json:"routingMode,omitempty"`
+	SubnetMappings         []NetworkVPNSubnetMapping        `json:"subnetMappings,omitempty"`
+	UpdatedAt              time.Time                        `json:"updatedAt"`
 }
 
 // NetworkVPNProfileAssignment defines model for NetworkVPNProfileAssignment.
@@ -36460,16 +36726,20 @@ type NetworkVPNProfileAssignment struct {
 
 // NetworkVPNProfileConfig defines model for NetworkVPNProfileConfig.
 type NetworkVPNProfileConfig struct {
-	AllowManualSelection bool                        `json:"allowManualSelection"`
-	Assignments          NetworkVPNProfileAssignment `json:"assignments"`
-	Enabled              bool                        `json:"enabled"`
-	GatewayIDs           []string                    `json:"gatewayIds"`
-	Mode                 NetworkVPNAccessMode        `json:"mode"`
-	Name                 string                      `json:"name"`
-	NetworkSpaceID       string                      `json:"networkSpaceId"`
-	ResourceIDs          []string                    `json:"resourceIds"`
-	SelectionPolicyID    string                      `json:"selectionPolicyId"`
-	SiteID               string                      `json:"siteId"`
+	AllowManualSelection   bool                             `json:"allowManualSelection"`
+	Assignments            NetworkVPNProfileAssignment      `json:"assignments"`
+	CoexistencePolicy      NetworkVPNCoexistencePolicy      `json:"coexistencePolicy,omitempty"`
+	Enabled                bool                             `json:"enabled"`
+	GatewayIDs             []string                         `json:"gatewayIds"`
+	InterceptionPreference NetworkVPNInterceptionPreference `json:"interceptionPreference,omitempty"`
+	Mode                   NetworkVPNAccessMode             `json:"mode"`
+	Name                   string                           `json:"name"`
+	NetworkSpaceID         string                           `json:"networkSpaceId"`
+	ResourceIDs            []string                         `json:"resourceIds"`
+	RoutingMode            NetworkVPNRoutingMode            `json:"routingMode,omitempty"`
+	SelectionPolicyID      string                           `json:"selectionPolicyId"`
+	SiteID                 string                           `json:"siteId"`
+	SubnetMappings         []NetworkVPNSubnetMapping        `json:"subnetMappings,omitempty"`
 }
 
 // NetworkVPNProfileEnvelope defines model for NetworkVPNProfileEnvelope.
@@ -36479,8 +36749,12 @@ type NetworkVPNProfileEnvelope struct {
 
 // NetworkVPNProfileInput defines model for NetworkVPNProfileInput.
 type NetworkVPNProfileInput struct {
-	Configuration    NetworkVPNProfileConfig `json:"configuration"`
-	ExpectedRevision int                     `json:"expectedRevision"`
+	CoexistencePolicy      NetworkVPNCoexistencePolicy      `json:"coexistencePolicy,omitempty"`
+	Configuration          NetworkVPNProfileConfig          `json:"configuration"`
+	ExpectedRevision       int                              `json:"expectedRevision"`
+	InterceptionPreference NetworkVPNInterceptionPreference `json:"interceptionPreference,omitempty"`
+	RoutingMode            NetworkVPNRoutingMode            `json:"routingMode,omitempty"`
+	SubnetMappings         []NetworkVPNSubnetMapping        `json:"subnetMappings,omitempty"`
 }
 
 // NetworkVPNProfileListEnvelope defines model for NetworkVPNProfileListEnvelope.
@@ -36558,6 +36832,9 @@ type NetworkVPNRollbackInput struct {
 	TargetRevision   int `json:"targetRevision"`
 }
 
+// NetworkVPNRoutingMode defines model for NetworkVPNRoutingMode.
+type NetworkVPNRoutingMode string
+
 // NetworkVPNSelectionMode defines model for NetworkVPNSelectionMode.
 type NetworkVPNSelectionMode string
 
@@ -36630,6 +36907,19 @@ type NetworkVPNSeriesPoint struct {
 	LatencyP95Ms  *float32  `json:"latencyP95Ms,omitempty"`
 	Successes     int       `json:"successes"`
 	UploadBytes   int       `json:"uploadBytes,omitempty"`
+}
+
+// NetworkVPNSubnetMapping defines model for NetworkVPNSubnetMapping.
+type NetworkVPNSubnetMapping struct {
+	Description       string `json:"description,omitempty"`
+	PrimaryForRawCidr bool   `json:"primaryForRawCidr,omitempty"`
+
+	// RealCidr Non-default IPv4 or IPv6 CIDR syntax; Core additionally validates canonical network-address bits and compressed spelling.
+	RealCidr NetworkIPCIDR `json:"realCidr"`
+	SiteID   string        `json:"siteId"`
+
+	// VirtualCidr Non-default IPv4 or IPv6 CIDR syntax; Core additionally validates canonical network-address bits and compressed spelling.
+	VirtualCidr NetworkIPCIDR `json:"virtualCidr"`
 }
 
 // NetworkWorkloadBinding defines model for NetworkWorkloadBinding.
@@ -44680,6 +44970,9 @@ type bearerAuthContextKey string
 // networkControlMTLSContextKey is the context key for networkControlMTLS security scheme
 type networkControlMTLSContextKey string
 
+// networkIngestMTLSContextKey is the context key for networkIngestMTLS security scheme
+type networkIngestMTLSContextKey string
+
 // outpostRuntimeExecutorAuthContextKey is the context key for outpostRuntimeExecutorAuth security scheme
 type outpostRuntimeExecutorAuthContextKey string
 
@@ -47030,6 +47323,16 @@ type ListNetworkEndpointMaintenanceWindowsParams struct {
 	Limit    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListAdminEndpointOnboardingRequestsParams defines parameters for ListAdminEndpointOnboardingRequests.
+type ListAdminEndpointOnboardingRequestsParams struct {
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListOwnEndpointOnboardingDevicesParams defines parameters for ListOwnEndpointOnboardingDevices.
+type ListOwnEndpointOnboardingDevicesParams struct {
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListNetworkEndpointResponseEventsParams defines parameters for ListNetworkEndpointResponseEvents.
 type ListNetworkEndpointResponseEventsParams struct {
 	SiteID   string                             `form:"siteId,omitempty" json:"siteId,omitempty"`
@@ -48824,6 +49127,15 @@ type PublishEndpointChannelControlsJSONRequestBody = EndpointChannelPublishInput
 // CreateNetworkEndpointMaintenanceWindowJSONRequestBody defines body for CreateNetworkEndpointMaintenanceWindow for application/json ContentType.
 type CreateNetworkEndpointMaintenanceWindowJSONRequestBody = NetworkEndpointMaintenanceInput
 
+// PutEndpointOnboardingPolicyJSONRequestBody defines body for PutEndpointOnboardingPolicy for application/json ContentType.
+type PutEndpointOnboardingPolicyJSONRequestBody = EndpointOnboardingPolicy
+
+// CreateEndpointOnboardingRequestJSONRequestBody defines body for CreateEndpointOnboardingRequest for application/json ContentType.
+type CreateEndpointOnboardingRequestJSONRequestBody = EndpointOnboardingRequestInput
+
+// HandoffEndpointOnboardingDeviceJSONRequestBody defines body for HandoffEndpointOnboardingDevice for application/json ContentType.
+type HandoffEndpointOnboardingDeviceJSONRequestBody = EndpointOnboardingHandoffInput
+
 // RestoreNetworkEndpointResponseEventJSONRequestBody defines body for RestoreNetworkEndpointResponseEvent for application/json ContentType.
 type RestoreNetworkEndpointResponseEventJSONRequestBody = NetworkEndpointResponseRestoreInput
 
@@ -49007,6 +49319,9 @@ type AcknowledgeNetworkRADIUSRuntimeControlJSONRequestBody = NetworkRADIUSRuntim
 // ReportRuntimeChannelControlsJSONRequestBody defines body for ReportRuntimeChannelControls for application/json ContentType.
 type ReportRuntimeChannelControlsJSONRequestBody = EndpointChannelReport
 
+// RenewManagedEndpointCredentialsJSONRequestBody defines body for RenewManagedEndpointCredentials for application/json ContentType.
+type RenewManagedEndpointCredentialsJSONRequestBody = EndpointCredentialRenewInput
+
 // AcknowledgeNetworkProxyEmployeeProjectionJSONRequestBody defines body for AcknowledgeNetworkProxyEmployeeProjection for application/json ContentType.
 type AcknowledgeNetworkProxyEmployeeProjectionJSONRequestBody = NetworkProxyProjectionApplied
 
@@ -49069,6 +49384,9 @@ type DecidePortalInboxItemJSONRequestBody = PortalInboxDecisionInput
 
 // UpdatePortalOnboardingStateJSONRequestBody defines body for UpdatePortalOnboardingState for application/json ContentType.
 type UpdatePortalOnboardingStateJSONRequestBody = PortalOnboardingStateInput
+
+// ExchangeEndpointOnboardingCertificatesJSONRequestBody defines body for ExchangeEndpointOnboardingCertificates for application/json ContentType.
+type ExchangeEndpointOnboardingCertificatesJSONRequestBody = EndpointOnboardingCertificateInput
 
 // CreateRegistryConnectionJSONRequestBody defines body for CreateRegistryConnection for application/json ContentType.
 type CreateRegistryConnectionJSONRequestBody = RegistryConnectionInput

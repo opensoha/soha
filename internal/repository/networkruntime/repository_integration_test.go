@@ -1,6 +1,7 @@
 package networkruntime_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,12 +23,14 @@ import (
 	domainnetworkruntime "github.com/opensoha/soha/internal/domain/networkruntime"
 	config "github.com/opensoha/soha/internal/infrastructure/config"
 	dbstore "github.com/opensoha/soha/internal/infrastructure/db"
+	"github.com/opensoha/soha/internal/networkgateway"
 	"github.com/opensoha/soha/internal/networkprotocol"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	networkaccessrepo "github.com/opensoha/soha/internal/repository/networkaccess"
 	networkruntimerepo "github.com/opensoha/soha/internal/repository/networkruntime"
 	pgtest "github.com/opensoha/soha/internal/testsupport/postgres"
 	"go.uber.org/zap"
+	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
 func newRuntimeRepositoryScenario(t *testing.T) *runtimeRepositoryScenario {
@@ -56,7 +60,7 @@ func newRuntimeRepositoryScenario(t *testing.T) *runtimeRepositoryScenario {
 		t.Fatalf("create migration staging directory: %v", err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(migrationDir) })
-	for _, name := range []string{"0001_init.sql", "0060_network_access.sql", "0061_network_access_policy.sql", "0062_network_runtime.sql", "0063_network_nac.sql", "0064_network_certificate_binding.sql", "0065_network_wireguard.sql", "0066_network_gateway_management.sql", "0067_network_vpn.sql", "0068_network_access_grants.sql", "0069_network_device_posture_version.sql", "0070_network_mihomo_profiles.sql", "0071_network_nac_session_compat.sql", "0072_network_gateway_sites.sql", "0073_endpoint_device_inventory.sql", "0075_network_access_devices.sql", "0076_network_mihomo_sources.sql", "0077_network_vpn_selection.sql", "0120_endpoint_response.sql", "0121_nas_admission_revalidation.sql", "0122_network_eap_credentials.sql", "0123_network_admission_versions.sql", "0102_network_proxy_instances.sql", "0124_network_vpn_revocations.sql", "0125_network_proxy_protection.sql", "0126_network_device_governance.sql", "0127_network_site_dns.sql", "0128_network_ipv6.sql", "0129_network_workload_bindings.sql", "0130_network_management_proofs.sql", "0131_network_workload_revocation.sql", "0132_network_proxy_history.sql", "0133_network_dns_reconfiguration.sql", "0134_docker_volume_dlp.sql", "0135_dlp_response_workflows.sql", "0136_endpoint_channel_controls.sql", "0137_managed_content_transfers.sql", "0138_managed_content_network_holds.sql", "0139_endpoint_channel_identity_types.sql", "0140_network_dns_reconfiguration_scope.sql", "0146_proxy_publication.sql", "0150_network_password_verifier.sql", "0163_network_access_networks.sql", "0164_network_access_radius.sql", "0166_endpoint_strict_ui_leases.sql"} {
+	for _, name := range []string{"0001_init.sql", "0060_network_access.sql", "0061_network_access_policy.sql", "0062_network_runtime.sql", "0063_network_nac.sql", "0064_network_certificate_binding.sql", "0065_network_wireguard.sql", "0066_network_gateway_management.sql", "0067_network_vpn.sql", "0068_network_access_grants.sql", "0069_network_device_posture_version.sql", "0070_network_mihomo_profiles.sql", "0071_network_nac_session_compat.sql", "0072_network_gateway_sites.sql", "0073_endpoint_device_inventory.sql", "0075_network_access_devices.sql", "0076_network_mihomo_sources.sql", "0077_network_vpn_selection.sql", "0120_endpoint_response.sql", "0121_nas_admission_revalidation.sql", "0122_network_eap_credentials.sql", "0123_network_admission_versions.sql", "0102_network_proxy_instances.sql", "0124_network_vpn_revocations.sql", "0125_network_proxy_protection.sql", "0126_network_device_governance.sql", "0127_network_site_dns.sql", "0128_network_ipv6.sql", "0129_network_workload_bindings.sql", "0130_network_management_proofs.sql", "0131_network_workload_revocation.sql", "0132_network_proxy_history.sql", "0133_network_dns_reconfiguration.sql", "0134_docker_volume_dlp.sql", "0135_dlp_response_workflows.sql", "0136_endpoint_channel_controls.sql", "0137_managed_content_transfers.sql", "0138_managed_content_network_holds.sql", "0139_endpoint_channel_identity_types.sql", "0140_network_dns_reconfiguration_scope.sql", "0146_proxy_publication.sql", "0150_network_password_verifier.sql", "0163_network_access_networks.sql", "0164_network_access_radius.sql", "0166_endpoint_strict_ui_leases.sql", "0186_endpoint_onboarding.sql", "0187_endpoint_onboarding_credentials.sql", "0188_endpoint_onboarding_handoff.sql", "0189_network_wildcard_domain.sql"} {
 		contents, err := os.ReadFile(filepath.Join(migrationSource, name)) // #nosec G304 -- fixed migration names from the repository fixture list.
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)
@@ -114,6 +118,7 @@ func TestRepositoryWithPostgres(t *testing.T) {
 	scenario.checkManagedDLPHoldSources(t)
 	scenario.checkEndpointChannelLifecycle(t)
 	scenario.checkGatewayDNSReconfigurationScope(t)
+	scenario.checkGatewaySubnetMappingAggregation(t)
 }
 
 type runtimeRepositoryScenario struct {
@@ -984,6 +989,148 @@ func (s *runtimeRepositoryScenario) checkProxyEnrollmentWithoutWireGuardKey(t *t
 	var wireGuardKey *string
 	if err := s.store.SQLDB().QueryRowContext(s.ctx, `SELECT wireguard_public_key FROM public.network_runtime_credentials WHERE id = $1`, credential.ID).Scan(&wireGuardKey); err != nil || wireGuardKey != nil {
 		t.Fatalf("proxy wireguard_public_key = %v, %v; want NULL", wireGuardKey, err)
+	}
+}
+
+func (s *runtimeRepositoryScenario) checkGatewaySubnetMappingAggregation(t *testing.T) {
+	t.Helper()
+	now := s.connectedAt.Add(time.Minute)
+	gatewayID := "gateway-mapping-" + s.suffix
+	runtimeID := "gateway-mapping-runtime-" + s.suffix
+	credentialID := "gateway-mapping-credential-" + s.suffix
+	profileID := "vpn-profile-" + s.suffix
+	mappingSiteID := "mapping-site-" + s.suffix
+	sessionA, sessionB := "mapping-session-a-"+s.suffix, "mapping-session-b-"+s.suffix
+	peerA, peerB := "mapping-peer-a-"+s.suffix, "mapping-peer-b-"+s.suffix
+	leaseA, leaseB := "mapping-lease-a-"+s.suffix, "mapping-lease-b-"+s.suffix
+	keyA := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x21}, 32))
+	keyB := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x22}, 32))
+	capabilities, err := json.Marshal(s.gatewayCredential.Capabilities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cleanup := []struct {
+			query string
+			args  []any
+		}{
+			{`DELETE FROM public.network_vpn_document_revisions WHERE document_id = $1 AND revision IN (2, 3, 4)`, []any{profileID}},
+			{`DELETE FROM public.network_runtime_configurations WHERE runtime_id = $1`, []any{runtimeID}},
+			{`DELETE FROM public.network_runtime_leases WHERE session_id IN ($1, $2)`, []any{sessionA, sessionB}},
+			{`DELETE FROM public.network_wireguard_peers WHERE gateway_id = $1`, []any{gatewayID}},
+			{`DELETE FROM public.network_runtime_sessions WHERE id IN ($1, $2)`, []any{sessionA, sessionB}},
+			{`DELETE FROM public.network_runtime_credentials WHERE id = $1`, []any{credentialID}},
+			{`DELETE FROM public.network_access_gateways WHERE id = $1`, []any{gatewayID}},
+			{`DELETE FROM public.network_access_sites WHERE id = $1`, []any{mappingSiteID}},
+		}
+		for _, item := range cleanup {
+			if err := s.store.Exec(s.ctx, item.query, item.args...); err != nil {
+				t.Logf("cleanup gateway subnet mapping fixture: %v", err)
+			}
+		}
+	})
+	if err := s.store.Exec(s.ctx, `INSERT INTO public.network_access_sites (id, name, status, created_at, updated_at) VALUES ($1, $2, 'active', $3, $3)`, mappingSiteID, "Mapping site "+s.suffix, now); err != nil {
+		t.Fatalf("insert mapping site: %v", err)
+	}
+	if err := s.store.Exec(s.ctx, `INSERT INTO public.network_access_gateways
+		(id, runtime_id, site_id, name, status, administrative_status, public_endpoint_host, public_endpoint_port,
+		 overlay_cidr, routing_mode, mtu, persistent_keepalive_seconds, dns_servers, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, 'offline', 'active', 'mapping.example.test', 51820, '100.96.16.0/29'::cidr, 'routed', 1420, 25, '["10.77.0.53"]'::jsonb, $5, $5)`, gatewayID, runtimeID, mappingSiteID, "Mapping gateway "+s.suffix, now); err != nil {
+		t.Fatalf("insert mapping gateway: %v", err)
+	}
+	if err := s.store.Exec(s.ctx, `INSERT INTO public.network_runtime_credentials
+		(id, enrollment_id, runtime_id, runtime_kind, device_id, subject_id, certificate_fingerprint, public_key_fingerprint,
+		 wireguard_public_key, certificate_serial, certificate_authority_key_id, generation, capabilities, status, not_before, expires_at, created_at)
+		VALUES ($1, $2, $3, 'gateway', $4, $5, $6, $7, $8, $9, '', 1, $10::jsonb, 'active', $11, $12, $11)`,
+		credentialID, s.gatewayEnrollment.ID, runtimeID, "gateway-device-mapping-"+s.suffix, s.subjectID,
+		digest("mapping-cert-"+s.suffix), digest("mapping-key-"+s.suffix), keyA, "mapping-serial-"+s.suffix, string(capabilities), now.Add(-time.Minute), now.Add(4*time.Minute)); err != nil {
+		t.Fatalf("insert mapping gateway credential: %v", err)
+	}
+	insertSession := func(sessionID, peerSessionRuntime, deviceID, key, address string, revision int) {
+		if err := s.store.Exec(s.ctx, `INSERT INTO public.network_runtime_sessions
+			(id, runtime_id, subject_id, device_id, site_id, gateway_id, mode, access_profile, status, policy_version,
+			 configuration_version, posture_version, valid_until, created_at, updated_at, vpn_profile_id, vpn_profile_revision)
+			VALUES ($1, $2, $3, $4, $5, $6, 'external_vpn', 'full', 'active', $7, 0, 0, $8, $9, $9, $10, $11)`,
+			sessionID, peerSessionRuntime, s.subjectID, deviceID, mappingSiteID, gatewayID, s.policyVersion, now.Add(3*time.Minute), now, profileID, revision); err != nil {
+			t.Fatalf("insert mapping session %s: %v", sessionID, err)
+		}
+		peerID := peerA
+		if sessionID == sessionB {
+			peerID = peerB
+		}
+		if err := s.store.Exec(s.ctx, `INSERT INTO public.network_wireguard_peers
+			(id, gateway_id, runtime_id, device_id, session_id, public_key, overlay_address, status, expires_at, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7::inet, 'active', $8, $9, $9)`, peerID, gatewayID, peerSessionRuntime, deviceID, sessionID, key, address, now.Add(3*time.Minute), now); err != nil {
+			t.Fatalf("insert mapping peer %s: %v", peerID, err)
+		}
+	}
+	insertSession(sessionA, "mapping-runtime-a-"+s.suffix, "mapping-device-a-"+s.suffix, base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x23}, 32)), "100.96.16.2/32", 2)
+	insertSession(sessionB, "mapping-runtime-b-"+s.suffix, "mapping-device-b-"+s.suffix, keyB, "100.96.16.3/32", 3)
+	for sessionID, leaseID := range map[string]string{sessionA: leaseA, sessionB: leaseB} {
+		if err := s.store.Exec(s.ctx, `INSERT INTO public.network_runtime_leases
+			(id, session_id, lease_kind, subject_id, device_id, network_space_id, cidrs, resource_ids, policy_version, status, issued_at, expires_at, created_at, updated_at)
+			VALUES ($1, $2, 'network', $3, $4, $5, '["10.77.0.0/24"]'::jsonb, '[]'::jsonb, $6, 'issued', $7, $8, $7, $7)`,
+			leaseID, sessionID, s.subjectID, "mapping-device-"+strings.TrimPrefix(sessionID, "mapping-session-"), s.spaceID, s.policyVersion, now.Add(-time.Minute), now.Add(2*time.Minute)); err != nil {
+			t.Fatalf("insert mapping lease for %s: %v", sessionID, err)
+		}
+	}
+	saveRevision := func(revision int, realCIDR string) {
+		configuration, err := json.Marshal(domainnetworkaccess.VPNProfileConfig{Name: "mapping", SubnetMappings: []domainnetworkaccess.VPNSubnetMapping{{RealCIDR: realCIDR, VirtualCIDR: "100.96.1.0/24"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.store.Exec(s.ctx, `INSERT INTO public.network_vpn_document_revisions (document_id, revision, configuration, created_at, created_by)
+			VALUES ($1, $2, $3::jsonb, $4, $5) ON CONFLICT (document_id, revision) DO UPDATE SET configuration = EXCLUDED.configuration`,
+			profileID, revision, string(configuration), now, s.subjectID); err != nil {
+			t.Fatalf("save mapping profile revision %d: %v", revision, err)
+		}
+	}
+	saveRevision(2, "10.77.0.0/24")
+	saveRevision(3, "10.77.0.0/24")
+	saveRevision(4, "10.77.1.0/24")
+
+	configuration, err := s.repository.EnsureConfiguration(s.ctx, runtimeID, s.snapshot, now, now.Add(2*time.Minute))
+	if err != nil || configuration.Desired.WireGuard == nil {
+		t.Fatalf("mapping gateway configuration = %#v, %v", configuration, err)
+	}
+	wireGuard := configuration.Desired.WireGuard
+	expected := networkprotocol.WireGuardSubnetMapping{SiteID: mappingSiteID, RealCIDR: "10.77.0.0/24", VirtualCIDR: "100.96.1.0/24"}
+	if len(wireGuard.SubnetMappings) != 1 || wireGuard.SubnetMappings[0] != expected {
+		t.Fatalf("aggregated subnet mappings = %#v, want %#v", wireGuard.SubnetMappings, expected)
+	}
+	for _, route := range []string{"10.77.0.0/24", "100.96.1.0/24", "100.96.16.2/32", "100.96.16.3/32"} {
+		if !slices.Contains(wireGuard.Routes, route) {
+			t.Fatalf("gateway routes = %#v, missing %s", wireGuard.Routes, route)
+		}
+	}
+	virtualAllows := 0
+	for _, rule := range wireGuard.FirewallRules {
+		if rule.Effect == "allow" && rule.DestinationCIDR == "100.96.1.0/24" && (rule.LeaseID == leaseA || rule.LeaseID == leaseB) {
+			virtualAllows++
+		}
+	}
+	if virtualAllows != 2 {
+		t.Fatalf("translated firewall rules = %#v, want two virtual allows", wireGuard.FirewallRules)
+	}
+	publicKey, err := wgtypes.ParseKey(wireGuard.PublicKey)
+	if err != nil {
+		t.Fatalf("parse mapping gateway public key: %v", err)
+	}
+	if err := networkgateway.ValidateGatewayDesired(configuration.Desired, publicKey, now, "eth0"); err != nil {
+		t.Fatalf("ValidateGatewayDesired(mapping gateway) = %v", err)
+	}
+	program, err := networkgateway.BuildNftProgram(*wireGuard, false, "eth0", time.Now().UTC().Add(configuration.Desired.ValidUntil.Sub(now)))
+	if err != nil || !strings.Contains(program, "dnat ip to 10.77.0.0-10.77.0.255") {
+		t.Fatalf("BuildNftProgram(mapping gateway) = %q, %v", program, err)
+	}
+
+	if err := s.store.Exec(s.ctx, `UPDATE public.network_runtime_sessions SET vpn_profile_revision = 4 WHERE id = $1`, sessionB); err != nil {
+		t.Fatalf("switch mapping session revision: %v", err)
+	}
+	_, err = s.repository.EnsureConfiguration(s.ctx, runtimeID, s.snapshot, now.Add(time.Second), now.Add(2*time.Minute))
+	var business *apperrors.BusinessError
+	if !errors.As(err, &business) || business.Code() != "gateway_subnet_mapping_conflict" {
+		t.Fatalf("conflicting gateway mappings error = %v, want gateway_subnet_mapping_conflict", err)
 	}
 }
 

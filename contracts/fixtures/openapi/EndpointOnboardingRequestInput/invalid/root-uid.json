@@ -1,0 +1,9 @@
+{
+  "deviceId": "desktop-test",
+  "serverOrigin": "https://soha.example.test",
+  "unixUid": 0,
+  "controlKeyFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "ingestKeyFingerprint": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "challenge": "testChallenge0123456789abcdef____",
+  "idempotencyKey": "testIdempotency0123456789"
+}

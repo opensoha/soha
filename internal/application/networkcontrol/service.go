@@ -69,18 +69,21 @@ type Store interface {
 }
 
 type Options struct {
-	ManagedNAS               ManagedNASManager
-	EAPRevocations           EAPRevocationStore
-	PasswordVerifier         NetworkPasswordVerifier
-	PasswordStore            PasswordStore
-	EndpointChannels         EndpointChannels
-	EAPIssuer                EAPCertificateIssuer
-	VPNProbes                VPNProbeReader
-	MaxClockSkew             time.Duration
-	ConfigurationTTL         time.Duration
-	LeaseTTL                 time.Duration
-	CredentialEncryptionKeys keyring.Ring
-	LoadRuntimeConfig        func(context.Context) (domainruntimeconfig.State, error)
+	EndpointCredentialAudit   appnetworkaccess.AuditRecorder
+	EndpointCredentialStore   EndpointCredentialStore
+	EndpointCertificateIssuer appnetworkaccess.EndpointCertificateIssue
+	ManagedNAS                ManagedNASManager
+	EAPRevocations            EAPRevocationStore
+	PasswordVerifier          NetworkPasswordVerifier
+	PasswordStore             PasswordStore
+	EndpointChannels          EndpointChannels
+	EAPIssuer                 EAPCertificateIssuer
+	VPNProbes                 VPNProbeReader
+	MaxClockSkew              time.Duration
+	ConfigurationTTL          time.Duration
+	LeaseTTL                  time.Duration
+	CredentialEncryptionKeys  keyring.Ring
+	LoadRuntimeConfig         func(context.Context) (domainruntimeconfig.State, error)
 }
 
 type Service struct {
@@ -173,7 +176,7 @@ func (s *Service) Enroll(ctx context.Context, identity networkidentity.Identity,
 	}
 	now := s.now().UTC()
 	tokenDigest := sha256.Sum256([]byte(strings.TrimSpace(token)))
-	consumption := domainnetworkruntime.EnrollmentConsumption{ManagedNAS: managedNAS,
+	consumption := domainnetworkruntime.EnrollmentConsumption{ManagedNAS: managedNAS, ManagedEndpoint: managedEndpointControl(identity),
 		EnrollmentID: payload.EnrollmentID, ChallengeID: payload.ChallengeID,
 		TokenHash: fmt.Sprintf("sha256:%x", tokenDigest), RuntimeID: identity.ID, RuntimeKind: identity.Kind,
 		DeviceID: payload.DeviceID, CertificateFingerprint: identity.CertificateFingerprint,
@@ -184,6 +187,9 @@ func (s *Service) Enroll(ctx context.Context, identity networkidentity.Identity,
 		ExpiresAt: identity.Certificate.NotAfter.UTC(), ConsumedAt: now,
 	}
 	credential, _, err := s.store.ConsumeEnrollment(ctx, consumption, snapshot, now.Add(s.options.ConfigurationTTL))
+	if consumption.ManagedEndpoint {
+		s.auditEndpointCredential(ctx, identity, "enroll", credential.Generation, err)
+	}
 	if err != nil {
 		return networkprotocol.RuntimeMessage{}, err
 	}

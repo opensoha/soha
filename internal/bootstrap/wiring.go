@@ -86,6 +86,7 @@ import (
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	dbinfra "github.com/opensoha/soha/internal/infrastructure/db"
 	feishudirectory "github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu"
+	"github.com/opensoha/soha/internal/infrastructure/endpointcredentials"
 	executionbackendinfra "github.com/opensoha/soha/internal/infrastructure/executionbackend"
 	gitlabinfra "github.com/opensoha/soha/internal/infrastructure/gitlab"
 	informerinfra "github.com/opensoha/soha/internal/infrastructure/informer"
@@ -258,6 +259,7 @@ type coreServices struct {
 	systemIntegrationService       *appsystemintegration.Service
 	secretService                  *appsecret.Service
 	networkAccessService           *appnetworkaccess.Service
+	networkEndpointOnboarding      *appnetworkaccess.EndpointOnboardingService
 	networkEndpointResponseService *appnetworkaccess.EndpointResponseService
 	networkVPNService              *appnetworkaccess.VPNService
 	networkEnrollmentService       *appnetworkaccess.EnrollmentService
@@ -610,12 +612,11 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	accessCatalogService := appaccess.NewCatalog(repos.identityRepository, repos.policyRepository, accessService, menuService, permissionResolver)
 	accessManagementService := appaccess.NewManagement(repos.identityRepository, repos.policyRepository, permissionResolver, auditService, operationService)
 	accessConsoleService := appaccess.NewConsole(accessCatalogService, accessManagementService)
-	networkAccessService, err := appnetworkaccess.New(repos.networkAccessRepository, permissionResolver, accessService, auditService, operationService, cfg.Security.CredentialEncryptionKeys)
+	networkAccessService, networkEndpointOnboarding, err := newNetworkAccessServices(repos.networkAccessRepository, permissionResolver, accessService, auditService, operationService, cfg.Security.CredentialEncryptionKeys, cfg.EndpointOnboarding)
 	if err != nil {
 		infra.cancel()
-		return nil, fmt.Errorf("build network access service: %w", err)
+		return nil, err
 	}
-	networkAccessService.SetAccessNetworkCatalog(repos.networkAccessRepository)
 	networkEnrollmentService, err := appnetworkaccess.NewEnrollmentService(repos.networkRuntimeRepository, repos.networkProxyRepository, permissionResolver, auditService, operationService)
 	if err != nil {
 		infra.cancel()
@@ -740,6 +741,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		systemIntegrationService:       systemIntegrationService,
 		secretService:                  secretService,
 		networkAccessService:           networkAccessService,
+		networkEndpointOnboarding:      networkEndpointOnboarding,
 		networkEndpointResponseService: networkEndpointResponseService,
 		networkVPNService:              networkVPNService,
 		networkEnrollmentService:       networkEnrollmentService,
@@ -775,6 +777,31 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		directoryConnections:           directoryConnections,
 		directorySyncConnectors:        directorySyncConnectors,
 	}, nil
+}
+
+func newNetworkAccessServices(repository *networkaccessrepo.Repository, permissions *appaccess.PermissionResolver, scope appnetworkaccess.ScopeAuthorizer,
+	audit appnetworkaccess.AuditRecorder, operations appnetworkaccess.OperationRecorder, keys keyring.Ring,
+	credentialConfig cfgpkg.EndpointOnboardingConfig,
+) (*appnetworkaccess.Service, *appnetworkaccess.EndpointOnboardingService, error) {
+	base, err := appnetworkaccess.New(repository, permissions, scope, audit, operations, keys)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build network access service: %w", err)
+	}
+	base.SetAccessNetworkCatalog(repository)
+	onboarding, err := appnetworkaccess.NewEndpointOnboardingService(base, repository)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build endpoint onboarding service: %w", err)
+	}
+	issuer, err := endpointcredentials.LoadIssuer(credentialConfig)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load endpoint onboarding issuer: %w", err)
+	}
+	if issuer != nil {
+		if err := onboarding.EnableProvisioning(repository, issuer); err != nil {
+			return nil, nil, err
+		}
+	}
+	return base, onboarding, nil
 }
 
 func buildNetworkIngestQuery(cfg cfgpkg.Config) (apiHandlers.NetworkTelemetryService, error) {
@@ -1749,6 +1776,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	dependencies.ManagedContentWorkflow = apiHandlers.NewManagedContentWorkflowHandler(core.managedContent)
 	dependencies.ContentDLP = apiHandlers.NewContentDLPHandler(core.contentDLPService)
 	dependencies.EndpointControls = apiHandlers.NewEndpointControlsHandler(core.endpointControls)
+	dependencies.EndpointOnboarding = apiHandlers.NewEndpointOnboardingHandler(core.networkEndpointOnboarding)
 	dependencies.ContentDLPWorkflow = apiHandlers.NewContentDLPWorkflowHandler(core.contentDLPService)
 	dependencies.Companion = apiHandlers.NewCompanionHandler(core.companionService)
 	dependencies.Compute = apiHandlers.NewComputeHandler(delivery.computeService)

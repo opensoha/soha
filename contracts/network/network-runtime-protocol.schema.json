@@ -2285,6 +2285,95 @@
         ]
       }
     },
+    "WildcardDomain": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 254,
+      "pattern": "^\\*\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+      "description": "Single-label wildcard domain. A bare \"*\" is rejected."
+    },
+    "SplitDNSRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "domain",
+        "nameservers"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "wildcard_domain",
+            "fqdn"
+          ]
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254
+        },
+        "nameservers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/IPAddress"
+          }
+        },
+        "siteId": {
+          "$ref": "#/$defs/Identifier"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "wildcard_domain"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "domain": {
+                "$ref": "#/$defs/WildcardDomain"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "WireGuardSubnetMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "siteId",
+        "realCidr",
+        "virtualCidr"
+      ],
+      "properties": {
+        "siteId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "realCidr": {
+          "$ref": "#/$defs/IPCIDR"
+        },
+        "virtualCidr": {
+          "$ref": "#/$defs/IPCIDR"
+        },
+        "primaryForRawCidr": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
     "WireGuardConfiguration": {
       "type": "object",
       "additionalProperties": false,
@@ -2379,6 +2468,48 @@
           "maxItems": 128,
           "items": {
             "$ref": "#/$defs/DNSRecord"
+          }
+        },
+        "routingFlavor": {
+          "enum": [
+            "split",
+            "global",
+            "user_selectable"
+          ]
+        },
+        "coexistencePolicy": {
+          "enum": [
+            "intersection",
+            "vpn_global_priority"
+          ]
+        },
+        "interceptionPreference": {
+          "enum": [
+            "auto",
+            "routing",
+            "tun"
+          ]
+        },
+        "wildcardDomains": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/WildcardDomain"
+          }
+        },
+        "splitDnsRules": {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "$ref": "#/$defs/SplitDNSRule"
+          }
+        },
+        "subnetMappings": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/WireGuardSubnetMapping"
           }
         }
       },
@@ -3603,6 +3734,18 @@
         },
         "relay": {
           "$ref": "#/$defs/WireGuardPathRelay"
+        },
+        "candidates": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 261,
+            "pattern": "^\\[?[A-Za-z0-9.:-]+\\]?:[0-9]{1,5}$"
+          }
         }
       }
     },
@@ -3653,6 +3796,11 @@
         },
         "relayId": {
           "$ref": "#/$defs/Identifier"
+        },
+        "rttMillis": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600000
         }
       },
       "allOf": [

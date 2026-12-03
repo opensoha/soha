@@ -9,6 +9,7 @@ http:
   write_timeout: 15s
   idle_timeout: 120s
   max_header_bytes: 1048576
+  # Forwarded TLS is trusted only from these direct proxy socket IPs/CIDRs; empty or invalid disables proxy trust.
   trusted_proxies: []
   cors_allowed_origins:
     - http://localhost:*
@@ -84,7 +85,19 @@ network_control:
   configuration_ttl: 5m
   lease_ttl: 5m
 
+# Leave all endpoint onboarding values empty on manually enrolled deployments.
+endpoint_onboarding:
+  ca_file: ${SOHA_ENDPOINT_ONBOARDING_CA_FILE}
+  key_file: ${SOHA_ENDPOINT_ONBOARDING_KEY_FILE}
+  control_url: ${SOHA_ENDPOINT_ONBOARDING_CONTROL_URL}
+  control_server_name: ${SOHA_ENDPOINT_ONBOARDING_CONTROL_SERVER_NAME}
+  control_server_ca_file: ${SOHA_ENDPOINT_ONBOARDING_CONTROL_SERVER_CA_FILE}
+  ingest_url: ${SOHA_ENDPOINT_ONBOARDING_INGEST_URL}
+  ingest_server_name: ${SOHA_ENDPOINT_ONBOARDING_INGEST_SERVER_NAME}
+  ingest_server_ca_file: ${SOHA_ENDPOINT_ONBOARDING_INGEST_SERVER_CA_FILE}
+
 ingest:
+  endpoint_status_dsn_file: ${SOHA_INGEST_ENDPOINT_STATUS_DSN_FILE}
   http:
     addr: :8083
     read_timeout: 10s

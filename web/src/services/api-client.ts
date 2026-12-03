@@ -311,13 +311,21 @@ async function scopedRequest<T>(
 }
 
 export const api = {
+  getBlob: async (path: string) => {
+    const owner = captureAuthSession()
+    const response = await requestResponse(path, {}, owner)
+    const blob = await response.blob()
+    assertAuthSession(owner)
+    return blob
+  },
   scoped: scopedRequest,
   serviceScope: () => new URL(API_BASE_URL, window.location.origin).toString(),
   postResponse: (path: string, body: unknown, signal: AbortSignal) =>
     requestResponse(path, { method: 'POST', body: JSON.stringify(body), signal }),
   getText: (path: string) => request<string>(path, {}, false, 'text'),
   get: <T>(path: string, options?: Pick<RequestInit, 'signal'>) => request<T>(path, options),
-  getEnvelope: <T>(path: string) => request<T>(path, {}, false),
+  getEnvelope: <T>(path: string, options?: Pick<RequestInit, 'signal'>) =>
+    request<T>(path, options ?? {}, false),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, {
       method: 'POST',

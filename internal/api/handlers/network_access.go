@@ -321,7 +321,7 @@ func (h *NetworkAccessHandler) GetResource(c *gin.Context) {
 }
 
 func (h *NetworkAccessHandler) CreateResource(c *gin.Context) {
-	var input sohaapi.NetworkResourceInput
+	var input networkResourceInput
 	if !bindNetworkJSON(c, &input) {
 		return
 	}
@@ -330,7 +330,7 @@ func (h *NetworkAccessHandler) CreateResource(c *gin.Context) {
 }
 
 func (h *NetworkAccessHandler) UpdateResource(c *gin.Context) {
-	var input sohaapi.NetworkResourceInput
+	var input networkResourceInput
 	if !bindNetworkJSON(c, &input) {
 		return
 	}
@@ -736,7 +736,18 @@ func (h *NetworkAccessHandler) PreviewAdmission(c *gin.Context) {
 	respondItem(c, http.StatusOK, item, err)
 }
 
-func resourceInput(input sohaapi.NetworkResourceInput) domainnetworkaccess.ResourceInput {
+type networkResourceInput struct {
+	SpaceID   string                          `json:"spaceId"`
+	Name      string                          `json:"name"`
+	Kind      sohaapi.NetworkResourceKind     `json:"kind"`
+	Target    string                          `json:"target"`
+	Protocol  sohaapi.NetworkResourceProtocol `json:"protocol"`
+	Ports     []int                           `json:"ports,omitempty"`
+	Protected bool                            `json:"protected"`
+	PathMode  sohaapi.NetworkPathMode         `json:"pathMode"`
+}
+
+func resourceInput(input networkResourceInput) domainnetworkaccess.ResourceInput {
 	return domainnetworkaccess.ResourceInput{SpaceID: input.SpaceID, Name: input.Name, Kind: string(input.Kind), Target: input.Target, Protocol: string(input.Protocol), Ports: input.Ports, Protected: input.Protected, PathMode: string(input.PathMode)}
 }
 

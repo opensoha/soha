@@ -33,6 +33,7 @@ type ReadyStore interface {
 type Options struct {
 	MaxBodyBytes      int64
 	RequestsPerMinute int
+	EndpointStatus    EndpointStatus
 }
 
 type handler struct {
@@ -53,6 +54,7 @@ func NewRouter(service Service, ready ReadyStore, options Options) (*gin.Engine,
 	router.GET("/readyz", handler.readiness)
 	router.POST("/api/ingest/v1/events:batch", handler.ingest)
 	router.POST("/api/ingest/v1/radius/accounting", handler.radiusAccounting)
+	router.POST(endpointConfirmPath, handler.confirmEndpoint)
 	router.GET("/api/ingest/v1/query/summary", handler.summary)
 	router.GET("/api/ingest/v1/query/proxy-runtime/samples", handler.proxyRuntimeSamples)
 	router.GET("/api/ingest/v1/query/vpn/probe", handler.vpnProbe)
@@ -191,6 +193,9 @@ func (h *handler) request(c *gin.Context) (networkidentity.Identity, []byte, boo
 	if !allowed {
 		c.Header("Retry-After", fmt.Sprint(retryAfter))
 		apiresponse.Error(c, http.StatusTooManyRequests, "rate_limited", "too many ingest batches")
+		return networkidentity.Identity{}, nil, false
+	}
+	if !h.checkManagedEndpoint(c, identity) {
 		return networkidentity.Identity{}, nil, false
 	}
 	if encoding := strings.TrimSpace(c.GetHeader("Content-Encoding")); encoding != "" && !strings.EqualFold(encoding, "identity") {

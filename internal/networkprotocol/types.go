@@ -198,6 +198,7 @@ type ConfigurationDesired struct {
 	WireGuard            *WireGuardConfiguration `json:"wireguard,omitempty"`
 	Mihomo               *MihomoConfiguration    `json:"mihomo,omitempty"`
 	VPNProbe             *VPNProbeConfiguration  `json:"vpnProbe,omitempty"`
+	VPNConnectivity      *WireGuardPathPlan      `json:"vpnConnectivity,omitempty"`
 }
 
 type RuntimeIntervals struct {
@@ -280,27 +281,106 @@ type WireGuardFirewallRule struct {
 }
 
 type WireGuardConfiguration struct {
-	DNSRecords      []DNSRecord             `json:"dnsRecords,omitempty"`
-	Role            string                  `json:"role"`
-	InterfaceName   string                  `json:"interfaceName"`
-	PublicKey       string                  `json:"publicKey"`
-	Addresses       []string                `json:"addresses"`
-	ListenPort      int                     `json:"listenPort,omitempty"`
-	MTU             int                     `json:"mtu"`
-	RoutingMode     string                  `json:"routingMode"`
-	FirewallDefault string                  `json:"firewallDefault"`
-	Peers           []WireGuardPeer         `json:"peers"`
-	Routes          []string                `json:"routes"`
-	DNSServers      []string                `json:"dnsServers,omitempty"`
-	FirewallRules   []WireGuardFirewallRule `json:"firewallRules"`
+	DNSRecords             []DNSRecord              `json:"dnsRecords,omitempty"`
+	Role                   string                   `json:"role"`
+	InterfaceName          string                   `json:"interfaceName"`
+	PublicKey              string                   `json:"publicKey"`
+	Addresses              []string                 `json:"addresses"`
+	ListenPort             int                      `json:"listenPort,omitempty"`
+	MTU                    int                      `json:"mtu"`
+	RoutingMode            string                   `json:"routingMode"`
+	FirewallDefault        string                   `json:"firewallDefault"`
+	Peers                  []WireGuardPeer          `json:"peers"`
+	Routes                 []string                 `json:"routes"`
+	DNSServers             []string                 `json:"dnsServers,omitempty"`
+	FirewallRules          []WireGuardFirewallRule  `json:"firewallRules"`
+	RoutingFlavor          string                   `json:"routingFlavor,omitempty"`
+	CoexistencePolicy      string                   `json:"coexistencePolicy,omitempty"`
+	InterceptionPreference string                   `json:"interceptionPreference,omitempty"`
+	WildcardDomains        []string                 `json:"wildcardDomains,omitempty"`
+	SplitDNSRules          []SplitDNSRule           `json:"splitDnsRules,omitempty"`
+	SubnetMappings         []WireGuardSubnetMapping `json:"subnetMappings,omitempty"`
 }
 
+// WireGuardSubnetMapping declares a 1:1 address translation between a site
+// network and a non-overlapping virtual network.
+type WireGuardSubnetMapping struct {
+	SiteID            string `json:"siteId"`
+	RealCIDR          string `json:"realCidr"`
+	VirtualCIDR       string `json:"virtualCidr"`
+	PrimaryForRawCIDR bool   `json:"primaryForRawCidr,omitempty"`
+	Description       string `json:"description,omitempty"`
+}
+
+// SplitDNSRule directs lookups for a domain to site DNS resolvers.
+type SplitDNSRule struct {
+	Kind        string   `json:"kind"`
+	Domain      string   `json:"domain"`
+	Nameservers []string `json:"nameservers"`
+	SiteID      string   `json:"siteId,omitempty"`
+}
+
+const (
+	WireGuardPeerPathVersion = "wireguard-peer-path/v1alpha1"
+
+	WireGuardPathModeDirect       = "direct"
+	WireGuardPathModeRelayUDP     = "relay_udp"
+	WireGuardPathModeRelayTLSTCP  = "relay_tls_tcp"
+	WireGuardPathModeDisconnected = "disconnected"
+	WireGuardPathModeUnknown      = "unknown"
+)
+
+type WireGuardPathPlan struct {
+	Version string               `json:"version"`
+	Peers   []WireGuardPathGrant `json:"peers"`
+}
+
+type WireGuardPathReadback struct {
+	Version string                     `json:"version"`
+	Peers   []WireGuardPathObservation `json:"peers"`
+}
+
+type WireGuardPathGrant struct {
+	Scope      WireGuardPathScope  `json:"scope"`
+	Relay      *WireGuardPathRelay `json:"relay,omitempty"`
+	Candidates []string            `json:"candidates,omitempty"`
+}
+
+type WireGuardPathScope struct {
+	DeploymentID  string    `json:"deploymentId"`
+	SessionID     string    `json:"sessionId"`
+	PairID        string    `json:"pairId"`
+	PeerRuntimeID string    `json:"peerRuntimeId"`
+	LeaseID       string    `json:"leaseId"`
+	PolicyEpoch   int       `json:"policyEpoch"`
+	ValidUntil    time.Time `json:"validUntil"`
+}
+
+type WireGuardPathRelay struct {
+	RelayID    string   `json:"relayId"`
+	Transports []string `json:"transports"`
+	TicketRef  string   `json:"ticketRef"`
+}
+
+type WireGuardPathSample struct {
+	PairID      string    `json:"pairId"`
+	PolicyEpoch int       `json:"policyEpoch"`
+	Mode        string    `json:"mode"`
+	ObservedAt  time.Time `json:"observedAt"`
+	RelayID     string    `json:"relayId,omitempty"`
+	RTTMillis   *float64  `json:"rttMillis,omitempty"`
+}
+
+// WireGuardPathObservation is the historical name for a projected path sample.
+type WireGuardPathObservation = WireGuardPathSample
+
 type ConfigurationApplied struct {
-	ConfigurationVersion int    `json:"configurationVersion"`
-	PolicyVersion        int    `json:"policyVersion"`
-	Status               string `json:"status"`
-	ReadbackHash         string `json:"readbackHash"`
-	ReasonCode           string `json:"reasonCode,omitempty"`
+	ConfigurationVersion int                    `json:"configurationVersion"`
+	PolicyVersion        int                    `json:"policyVersion"`
+	Status               string                 `json:"status"`
+	ReadbackHash         string                 `json:"readbackHash"`
+	ReasonCode           string                 `json:"reasonCode,omitempty"`
+	VPNConnectivity      *WireGuardPathReadback `json:"vpnConnectivity,omitempty"`
 }
 
 type LeaseRenewRequest struct {

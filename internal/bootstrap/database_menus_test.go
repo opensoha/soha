@@ -306,6 +306,7 @@ func TestNetworkAccessMenuSeedsLiveUnderInternalWorkbench(t *testing.T) {
 		"network-access-devices":                {parent: "identity", path: "/network-access/devices", section: "endpoint", labelZH: "终端资产", labelEN: "Endpoint Assets", sort: 10},
 		"network-access-user-admission":         {parent: "identity", path: "/network-access/user-admission", section: "network", labelZH: "用户入网", labelEN: "User Admission", sort: 10},
 		"network-access-settings":               {parent: "identity", path: "/network-access/settings", section: "network", labelZH: "入网配置", labelEN: "Admission Configuration", sort: 20},
+		"network-access-endpoint-onboarding":    {parent: "identity", path: "/network-access/endpoint-onboarding", section: "network", labelZH: "终端入网", labelEN: "Endpoint Onboarding", sort: 25},
 		"network-access-endpoint-response":      {parent: "identity", path: "/network-access/endpoint-response", section: "network", labelZH: "终端联动", labelEN: "Endpoint Response", sort: 30},
 		"network-access-sites":                  {parent: "network-access-infrastructure", path: "/network-access/sites", section: "vpn", labelZH: "站点", labelEN: "Sites", sort: 10},
 		"network-access-spaces":                 {parent: "network-access-infrastructure", path: "/network-access/spaces", section: "vpn", labelZH: "网络空间", labelEN: "Network Spaces", sort: 20},

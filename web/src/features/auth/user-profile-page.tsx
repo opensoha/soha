@@ -54,7 +54,7 @@ import {
 } from 'antd'
 import type { ChangeEvent, CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { authKeys } from './keys'
 import { authProfileApi } from './profile-api'
 import { CLISessionsPanel } from './cli-sessions-panel'
@@ -1096,6 +1096,7 @@ export function UserProfilePage() {
             }
             extra={
               <Space className="soha-profile-actions" size={8} wrap>
+                <Link to="/account/endpoint-devices">我的设备</Link>
                 <Button
                   size="small"
                   aria-label="编辑资料"

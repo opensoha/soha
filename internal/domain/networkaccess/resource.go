@@ -2,15 +2,29 @@ package networkaccess
 
 import (
 	"net/netip"
+	"regexp"
 	"time"
 )
+
+const ResourceKindWildcardDomain = "wildcard_domain"
+
+var wildcardDomainPattern = regexp.MustCompile(`^\*\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$`)
+
+// ValidWildcardDomain accepts only a single-label wildcard such as
+// "*.corp.internal"; bare "*", partial wildcards and wildcard labels fail.
+func ValidWildcardDomain(target string) bool {
+	return len(target) <= 254 && wildcardDomainPattern.MatchString(target)
+}
 
 // WireGuardResourceTarget is the compatibility validation entry; runtime
 // compilation uses every target returned by WireGuardResourceTargets.
 func WireGuardResourceTarget(resource Resource, space Space) (string, bool) {
 	targets, ok := WireGuardResourceTargets(resource, space)
-	if !ok || len(targets) == 0 {
+	if !ok {
 		return "", false
+	}
+	if len(targets) == 0 {
+		return "", true
 	}
 	return targets[0], true
 }
@@ -20,6 +34,15 @@ func WireGuardResourceTargets(resource Resource, space Space) ([]string, bool) {
 		return nil, false
 	}
 	if resource.Kind == "fqdn" {
+		return resolvedResourceTargets(resource, space)
+	}
+	if resource.Kind == ResourceKindWildcardDomain {
+		if !ValidWildcardDomain(resource.Target) {
+			return nil, false
+		}
+		if len(resource.TrustedAddresses) == 0 || !resource.DNSExpiresAt.After(time.Now()) {
+			return []string{}, true
+		}
 		return resolvedResourceTargets(resource, space)
 	}
 	target, ok := wireGuardTargetPrefix(resource)

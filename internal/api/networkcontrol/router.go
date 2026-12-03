@@ -46,6 +46,7 @@ type ReadyStore interface {
 }
 
 type Options struct {
+	EndpointCredentials  EndpointCredentialsRuntime
 	RadiusDeployment     RadiusDeploymentRuntime
 	EAPLifecycle         EAPLifecycleRuntime
 	PasswordRuntime      RadiusPasswordRuntime
@@ -135,7 +136,7 @@ func (h *handler) dispatchProjectionReceipt(c *gin.Context) bool {
 }
 
 func (h *handler) action(c *gin.Context) {
-	if h.dispatchProjectionReceipt(c) {
+	if h.dispatchSpecialAction(c) {
 		return
 	}
 	switch c.Param("action") {
