@@ -25,9 +25,9 @@ package auth
 import _ "embed"
 
 const (
-	PermissionCatalogVersion = ${JSON.stringify(catalog.catalogVersion)}
+	PermissionCatalogVersion       = ${JSON.stringify(catalog.catalogVersion)}
 	PermissionCatalogContentSHA256 = ${JSON.stringify(contentHash.slice("sha256:".length))}
-	PermissionCatalogSHA256 = ${JSON.stringify(sha256(catalogText))}
+	PermissionCatalogSHA256        = ${JSON.stringify(sha256(catalogText))}
 )
 
 //go:embed permission-catalog.json
