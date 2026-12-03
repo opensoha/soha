@@ -199,6 +199,25 @@ func TestPublicGoQualificationPrecedesPublication(t *testing.T) {
 	}
 }
 
+func TestReleaseChecksGoBeforeInstallingNodeDependencies(t *testing.T) {
+	workflow := readReleaseWorkflow(t)
+	const marker = "      - name: Build Web and SDK from the same release commit\n"
+	start := strings.Index(workflow, marker)
+	if start < 0 {
+		t.Fatal("same-source Web and SDK build step is missing")
+	}
+	end := strings.Index(workflow[start+len(marker):], "\n      - ")
+	if end < 0 {
+		t.Fatal("same-source Web and SDK build step must remain bounded")
+	}
+	step := workflow[start : start+len(marker)+end]
+	checkGo := strings.Index(step, "python3 scripts/source-workspace.py check-go")
+	install := strings.Index(step, "pnpm install --frozen-lockfile")
+	if checkGo < 0 || install < 0 || checkGo > install {
+		t.Fatal("Core Go workspace checks must run on the clean checkout before Node dependency installation")
+	}
+}
+
 func readReleaseWorkflow(t *testing.T) string {
 	t.Helper()
 	return readRepoFile(t, ".github/workflows/release.yml")
