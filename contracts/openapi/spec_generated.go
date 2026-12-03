@@ -5,9 +5,9 @@ package openapi
 import _ "embed"
 
 const (
-	Version    = "0.2.3"
-	YAMLSHA256 = "8a47181b7bb255bea0ce8ee02a3c04e23252df000f41ad449fa853c16b7fd430"
-	JSONSHA256 = "d90e8e2cc4b4776756b12402a749a3a0852f42af9b555898dd09b5544d59aa85"
+	Version    = "0.2.4"
+	YAMLSHA256 = "c4d40d026afe0cdcb549597593685a137c0639225376a1033de2cc5b0bba24a3"
+	JSONSHA256 = "3e36ec173c04cccb0a18b7a047927f82ab7c060a545f2437499c8e861c0aa886"
 )
 
 //go:embed soha-api.yaml

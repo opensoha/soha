@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const defaultUserAgent = "opensoha-contracts/0.2.3"
+const defaultUserAgent = "opensoha-contracts/0.2.4"
 
 const (
 	maxJSONResponseBytes = 10 << 20
