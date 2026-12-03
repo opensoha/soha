@@ -68,18 +68,26 @@ const declaredSDK = args.includes("--declared");
 const archivedDeclaredSDK = args.includes("--archived-declared-sdk");
 const internalSource = args.includes("--internal-source");
 const allowRemoteNativeDocker = args.includes("--allow-remote-native-docker");
+const prepareInternalWeb = args.includes("--prepare-internal-web");
 const consumerRoot = internalSource ? workspaceRoot : resolve(process.env.SOHA_CONSUMER_ROOT ?? dirname(contractsRoot));
-const availableConsumers = internalSource ? [
+const internalConsumers = [
   { name: "soha", path: ".", kind: "go", commands: [["go", ["test", "./..."]]] },
   { name: "soha-web", path: "web", kind: "npm", commands: [sourceWebBuild] },
   { name: "soha-cli", path: "cli", kind: "go", commands: [["go", ["test", "./..."]]] },
   { name: "soha-agent", path: "agent", kind: "go", commands: [["go", ["test", "./..."]]] },
   { name: "soha-skills", path: "skills", kind: "python", commands: [["python3", ["tools/validate_assets.py"]]] },
-] : consumers;
+];
+const availableConsumers = internalSource ? prepareInternalWeb ? [
+  ...internalConsumers.filter((consumer) => consumer.name !== "soha-web"),
+  internalConsumers.find((consumer) => consumer.name === "soha-web"),
+] : internalConsumers : consumers;
 const listOnly = args.includes("--list");
 const outputPath = valueArg("--out");
 const expectedContracts = { head: valueArg("--contracts-sha"), sourceHash: valueArg("--contracts-source-hash") };
 const selected = selectedConsumers(args);
+if (prepareInternalWeb && (!internalSource || selected.length > 0)) {
+  throw new Error("--prepare-internal-web requires the full internal-source matrix");
+}
 if (internalSource && declaredSDK) throw new Error("--internal-source cannot be combined with --declared");
 if (archivedDeclaredSDK && !declaredSDK) throw new Error("--archived-declared-sdk requires --declared");
 
@@ -157,9 +165,11 @@ for (const target of targets) {
       throw new Error("internal-source consumer directory must not redirect outside its same-checkout component");
     }
     entry = { consumer: consumer.name, path: dir, commands: [...consumer.commands], revision: revision(dir) };
+    const webPreparation = prepareInternalWeb && consumer.name === "soha-web" ? internalWebPreparationCommands() : [];
+    entry.commands = [...webPreparation, ...entry.commands];
     if (dryRun) {
       console.log(`[dry-run] ${consumer.name}: ${dir}`);
-      for (const [command, commandArgs] of consumer.commands) {
+      for (const [command, commandArgs] of entry.commands) {
         console.log(`[dry-run]   ${command} ${commandArgs.join(" ")}`);
       }
       if (consumer.name === "soha") {
@@ -183,6 +193,7 @@ for (const target of targets) {
     console.log(`checking consumer ${consumer.name} in ${dir}`);
     if (internalSource) {
       env = { ...process.env, GOWORK: join(workspaceRoot, "go.work"), GOFLAGS: "-mod=readonly" };
+      for (const [command, commandArgs] of webPreparation) run(command, commandArgs, workspaceRoot, env);
       if (consumer.kind !== "python") {
         const checkCommand = consumer.kind === "go" ? "check-go" : sourceWorkspaceCheck;
         run("python3", [join(workspaceRoot, "scripts/source-workspace.py"), checkCommand], workspaceRoot, env);
@@ -373,6 +384,18 @@ function npmCommands() {
     ["npm", ["ci"]],
     ["npm", ["run", "build"]],
   ];
+}
+
+function internalWebPreparationCommands() {
+  return pnpmSource
+    ? [
+        ["pnpm", ["install", "--frozen-lockfile"]],
+        ["pnpm", ["--filter", "@opensoha/contracts", "run", "generate"]],
+      ]
+    : [
+        ["npm", ["ci"]],
+        ["npm", ["run", "generate", "--workspace", "@opensoha/contracts"]],
+      ];
 }
 
 function nativePlan(dir) {

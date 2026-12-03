@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -67,6 +67,67 @@ test("existing required consumer jobs and pinned selection remain; neither mode 
   for (const step of [declared, candidate]) assert.equal(step.env.OPENSOHA_KEEP_VERIFY_ARTIFACTS, "1");
 });
 
+test("Go consumer setup succeeds without installing Node dependencies", (t) => {
+  const setup = steps.find((step) => step.id === "consumer-setup");
+  assert.equal(setup.env.CONSUMER, "${{ matrix.consumer }}");
+  const directory = mkdtempSync(join(tmpdir(), "consumer-ci-setup-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const source = join(directory, "source");
+  const trace = join(directory, "trace");
+  mkdirSync(source);
+  writeFileSync(trace, "");
+  writeFileSync(join(source, "pnpm-lock.yaml"), "");
+  writeFileSync(join(directory, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TRACE"\n', { mode: 0o755 });
+  const run = (consumer) => spawnSync("bash", ["-e", "-c", setup.run], {
+    cwd: source,
+    env: { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: consumer },
+  });
+  for (const consumer of goConsumers) assert.equal(run(consumer).status, 0);
+  assert.equal(readFileSync(trace, "utf8"), "");
+  assert.equal(run("soha-web").status, 0);
+  assert.equal(readFileSync(trace, "utf8"), "install --frozen-lockfile\n");
+});
+
+test("internal Web preparation runs after Go consumers and immediately before Web", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "consumer-ci-preparation-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const contracts = join(directory, "contracts");
+  for (const path of ["contracts/scripts", "web", "cli", "agent", "skills"]) mkdirSync(join(directory, path), { recursive: true });
+  writeFileSync(join(directory, "package.json"), JSON.stringify({ private: true, packageManager: "pnpm@10.33.2" }));
+  writeFileSync(join(directory, "pnpm-workspace.yaml"), "packages: []\n");
+  writeFileSync(join(contracts, "package.json"), JSON.stringify({ name: "@opensoha/contracts", version: "0.2.5" }));
+  for (const name of ["check-consumers.mjs", "archived-go-sdk.mjs", "verify-native-receipt.mjs"]) {
+    copyFileSync(join(root, "scripts", name), join(contracts, "scripts", name));
+  }
+  const run = (args) => spawnSync(process.execPath, [join(contracts, "scripts/check-consumers.mjs"), "--internal-source", "--require-all", "--dry-run", ...args], {
+    cwd: contracts,
+    encoding: "utf8",
+    env: { ...process.env, GITHUB_ACTIONS: "true" },
+  });
+  const ordinaryReport = join(directory, "ordinary.json");
+  const ordinary = run(["--out", ordinaryReport]);
+  assert.equal(ordinary.status, 0, ordinary.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(ordinaryReport, "utf8")).results.map((entry) => entry.consumer),
+    ["soha", "soha-web", "soha-cli", "soha-agent", "soha-skills"]);
+
+  const reportPath = join(directory, "prepared.json");
+  const prepared = run(["--prepare-internal-web", "--out", reportPath]);
+  assert.equal(prepared.status, 0, prepared.stderr);
+  const report = JSON.parse(readFileSync(reportPath, "utf8"));
+  assert.deepEqual(report.results.map((entry) => entry.consumer), ["soha", "soha-cli", "soha-agent", "soha-skills", "soha-web"]);
+  assert.deepEqual(report.results.at(-1).commands, [
+    ["pnpm", ["install", "--frozen-lockfile"]],
+    ["pnpm", ["--filter", "@opensoha/contracts", "run", "generate"]],
+    ["pnpm", ["--filter", "soha-web", "run", "build"]],
+  ]);
+  assert.ok(prepared.stdout.indexOf("[dry-run] soha-skills") < prepared.stdout.indexOf("[dry-run] soha-web"));
+  assert.ok(prepared.stdout.indexOf("pnpm install --frozen-lockfile") < prepared.stdout.indexOf("pnpm --filter soha-web run build"));
+
+  const selected = run(["--prepare-internal-web", "--consumer", "soha"]);
+  assert.notEqual(selected.status, 0);
+  assert.match(selected.stderr, /requires the full internal-source matrix/);
+});
+
 test("only root CI opts into parallel same-source validation alongside the Core workflow", () => {
   const ci = readWorkflow("ci");
   assert.equal(ci.jobs.contracts.uses, "./.github/workflows/contracts-ci.yml");
@@ -89,7 +150,7 @@ test("only root CI opts into parallel same-source validation alongside the Core 
   assert.equal(sameSource.env.PARALLEL_CHECKS, "${{ inputs.parallel_checks && 'true' || 'false' }}");
 });
 
-test("only parallel Go checks can use the committed SDK with independent mandatory generation verification", () => {
+test("parallel non-Go checks keep their source workspace setup and mandatory generated-artifact verification", () => {
   assert.equal(internal.env.PARALLEL_GO_CONSUMER, workflow.jobs.consumers.env.CANDIDATE_IN_SOURCE_MATRIX);
   const node = internal.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
   assert.equal(node.with["package-manager-cache"], false);
@@ -98,11 +159,12 @@ test("only parallel Go checks can use the committed SDK with independent mandato
   const generation = internal.steps.find((step) => step.name === "Generate SDK from exact source");
   assert.ok(install && internal.steps.indexOf(install) < internal.steps.indexOf(generation));
   assert.ok(generation && internal.steps.indexOf(generation) < internal.steps.indexOf(sameSource));
-  for (const step of [install, generation]) assert.equal(step.if, "env.PARALLEL_GO_CONSUMER != 'true'");
+  for (const step of [install, generation]) assert.equal(step.if, "inputs.parallel_checks && env.PARALLEL_GO_CONSUMER != 'true'");
   assert.match(install.run, /pnpm install --frozen-lockfile/);
   assert.match(install.run, /else\s+npm ci/);
   assert.match(generation.run, /pnpm --filter @opensoha\/contracts run generate/);
   assert.match(generation.run, /else\s+npm run generate --workspace @opensoha\/contracts/);
+  assert.match(sameSource.run, /test "\$CONSUMER" = all\s+preparation=\(--prepare-internal-web\)/);
   assert.equal(sameSource.if, undefined);
   assert.equal(sameSource["continue-on-error"], undefined);
   const contractsScripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts;
@@ -141,8 +203,8 @@ test("same-source checks use the real checker path, preserve legacy recovery arg
   const selected = (name) => `contracts/scripts/check-consumers.mjs --internal-source --require-all --consumer ${name} ${flags}`;
   assert.deepEqual(readFileSync(trace, "utf8").trim().split("\n"), [
     selected("soha-cli"), ...sameSourceConsumers.map(selected),
-    `contracts/scripts/check-consumers.mjs --internal-source --require-all ${flags}`,
-    `${tool}/contracts/scripts/check-consumers.mjs --contracts-root ${directory}/source/contracts --control-sha ${recoverySha} --internal-source --require-all ${flags}`,
+    `contracts/scripts/check-consumers.mjs --internal-source --require-all --prepare-internal-web ${flags}`,
+    `${tool}/contracts/scripts/check-consumers.mjs --contracts-root ${directory}/source/contracts --control-sha ${recoverySha} --internal-source --require-all --prepare-internal-web ${flags}`,
   ]);
 });
 
@@ -190,9 +252,12 @@ for (const consumer of ["soha", "soha-web", "soha-app", "soha-cli", "soha-agent"
     const trace = join(directory, "trace");
     const report = join(directory, "summary");
     const cwd = join(directory, "source/contracts");
-    mkdirSync(cwd, { recursive: true });
+    mkdirSync(join(cwd, "scripts"), { recursive: true });
+    writeFileSync(join(cwd, "scripts/check-consumers.mjs"), "");
     writeFileSync(join(directory, "source/pnpm-lock.yaml"), "");
-    writeFileSync(join(directory, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" "$SOHA_CONSUMER_ROOT" >> "$TRACE"\n', { mode: 0o755 });
+    const traceCommand = '#!/bin/sh\nprintf "%s\\n" "$*" "$SOHA_CONSUMER_ROOT" >> "$TRACE"\n';
+    writeFileSync(join(directory, "node"), traceCommand.replace("printf", 'test -f "$1" || exit 34\nprintf'), { mode: 0o755 });
+    writeFileSync(join(directory, "pnpm"), traceCommand, { mode: 0o755 });
     const env = { ...process.env, PATH: `${directory}:${process.env.PATH}`, TRACE: trace, CONSUMER: consumer,
       CONTRACTS_SHA: "a".repeat(40), GITHUB_WORKSPACE: directory, RECOVERY_CONTROL_SHA: "",
       SOHA_CONSUMER_ROOT: join(directory, "consumers"), GITHUB_STEP_SUMMARY: report,
@@ -201,13 +266,19 @@ for (const consumer of ["soha", "soha-web", "soha-app", "soha-cli", "soha-agent"
     assert.equal(result.status, 0, result.stderr?.toString());
     const [command, consumerRoot] = readFileSync(trace, "utf8").trim().split("\n");
     const fromSource = goConsumers.includes(consumer);
-    assert.match(command, /^--filter @opensoha\/contracts run check:consumers /);
+    assert.match(command, fromSource ? /^scripts\/check-consumers\.mjs / : /^--filter @opensoha\/contracts run check:consumers /);
     assert.equal(command.includes("--internal-source"), fromSource);
     assert.equal(consumerRoot, join(directory, fromSource ? "source" : "consumers"));
     assert.ok(command.includes(`--consumer ${consumer} --require-all --contracts-sha ${env.CONTRACTS_SHA}`));
     assert.equal(spawnSync("bash", ["-e", "-c", summary.run], { env }).status, 0);
     assert.ok(readFileSync(report, "utf8").includes(`Candidate (${fromSource ? "internal-source" : "candidate-source"}):`));
     if (fromSource) {
+      writeFileSync(trace, "");
+      const pinned = spawnSync("bash", ["-e", "-c", declared.run], { cwd, env });
+      assert.equal(pinned.status, 0, pinned.stderr?.toString());
+      const [declaredCommand, declaredRoot] = readFileSync(trace, "utf8").trim().split("\n");
+      assert.match(declaredCommand, /^scripts\/check-consumers\.mjs .*--declared --archived-declared-sdk/);
+      assert.equal(declaredRoot, join(directory, "consumers"));
       writeFileSync(report, "");
       const parallel = spawnSync("bash", ["-e", "-c", summary.run], { env: { ...env, CANDIDATE_IN_SOURCE_MATRIX: "true", CANDIDATE_RESULT: "skipped" } });
       assert.equal(parallel.status, 0);

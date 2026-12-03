@@ -106,8 +106,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
           set -euo pipefail
-          pnpm install --frozen-lockfile
           python3 scripts/source-workspace.py check-go
+          pnpm install --frozen-lockfile
           pnpm run build:web
           test -f internal/staticassets/web/dist/index.html
           tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner -cf - -C web/dist . | gzip -n > ../soha-web-dist.tar.gz
