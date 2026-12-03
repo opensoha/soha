@@ -173,10 +173,10 @@ func seatMapImportUserPrompt(input SeatMapImportInput) string {
 }
 
 type aiSeatDraftPayload struct {
-	Name     string `json:"name"`
-	Width    float64 `json:"width"`
-	Depth    float64 `json:"depth"`
-	Seats    []struct {
+	Name  string  `json:"name"`
+	Width float64 `json:"width"`
+	Depth float64 `json:"depth"`
+	Seats []struct {
 		Label      string  `json:"label"`
 		X          float64 `json:"x"`
 		Y          float64 `json:"y"`
