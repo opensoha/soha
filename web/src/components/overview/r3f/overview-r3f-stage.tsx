@@ -1,9 +1,11 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
+import type { ComponentRef } from 'react'
 import { ACESFilmicToneMapping, MathUtils, Vector3 } from 'three'
 import type { Group } from 'three'
-import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
+
+type OrbitControlsImpl = ComponentRef<typeof OrbitControls>
 import { OverviewStudioRig, type OverviewSceneProps } from './overview-r3f-primitives'
 import {
   useOverviewR3FTheme,

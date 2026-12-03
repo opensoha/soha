@@ -245,43 +245,83 @@ func normalizePlacement(placement Placement) (Placement, error) {
 }
 
 func validatePlacements(placements []Placement) error {
+	racks, err := indexAndValidatePlacements(placements)
+	if err != nil {
+		return err
+	}
+	if err := validateRackMountings(placements, racks); err != nil {
+		return err
+	}
+	return validateRackUnitOverlaps(placements, racks)
+}
+
+func indexAndValidatePlacements(placements []Placement) (map[string]Placement, error) {
 	ids := make(map[string]struct{}, len(placements))
 	seats := make(map[string]struct{}, len(placements))
 	resources := make(map[string]struct{}, len(placements))
 	racks := make(map[string]Placement, len(placements))
 	for _, placement := range placements {
 		if _, exists := ids[placement.ID]; exists {
-			return fmt.Errorf("%w: placement ids must be unique", apperrors.ErrInvalidArgument)
+			return nil, fmt.Errorf("%w: placement ids must be unique", apperrors.ErrInvalidArgument)
 		}
 		ids[placement.ID] = struct{}{}
-		if placement.Kind == PlacementKindRack {
-			if placement.RackUnits < 1 || placement.RackUnits > MaxRackUnits {
-				return fmt.Errorf("%w: rack units must be between 1 and %d", apperrors.ErrInvalidArgument, MaxRackUnits)
-			}
-			if placement.RackID != "" || placement.StartUnit != 0 || placement.UnitHeight != 0 {
-				return fmt.Errorf("%w: racks cannot be mounted inside another rack", apperrors.ErrInvalidArgument)
-			}
-			racks[placement.ID] = placement
-		} else if placement.RackUnits != 0 {
-			return fmt.Errorf("%w: rack units are only valid for racks", apperrors.ErrInvalidArgument)
+		if err := validateRackPlacement(placement, racks); err != nil {
+			return nil, err
 		}
-		if placement.UserID != "" {
-			if placement.Kind != PlacementKindSeat {
-				return fmt.Errorf("%w: only seats may reference a person", apperrors.ErrInvalidArgument)
-			}
-			if _, exists := seats[placement.UserID]; exists {
-				return fmt.Errorf("%w: a person may only occupy one seat on a floor", apperrors.ErrInvalidArgument)
-			}
-			seats[placement.UserID] = struct{}{}
+		if err := validateSeatOccupant(placement, seats); err != nil {
+			return nil, err
 		}
-		if placement.ResourceKind != "" {
-			key := string(placement.ResourceKind) + ":" + placement.ResourceID
-			if _, exists := resources[key]; exists {
-				return fmt.Errorf("%w: a resource may only be mapped once per floor", apperrors.ErrInvalidArgument)
-			}
-			resources[key] = struct{}{}
+		if err := validateResourceMapping(placement, resources); err != nil {
+			return nil, err
 		}
 	}
+	return racks, nil
+}
+
+func validateRackPlacement(placement Placement, racks map[string]Placement) error {
+	if placement.Kind != PlacementKindRack {
+		if placement.RackUnits != 0 {
+			return fmt.Errorf("%w: rack units are only valid for racks", apperrors.ErrInvalidArgument)
+		}
+		return nil
+	}
+	if placement.RackUnits < 1 || placement.RackUnits > MaxRackUnits {
+		return fmt.Errorf("%w: rack units must be between 1 and %d", apperrors.ErrInvalidArgument, MaxRackUnits)
+	}
+	if placement.RackID != "" || placement.StartUnit != 0 || placement.UnitHeight != 0 {
+		return fmt.Errorf("%w: racks cannot be mounted inside another rack", apperrors.ErrInvalidArgument)
+	}
+	racks[placement.ID] = placement
+	return nil
+}
+
+func validateSeatOccupant(placement Placement, seats map[string]struct{}) error {
+	if placement.UserID == "" {
+		return nil
+	}
+	if placement.Kind != PlacementKindSeat {
+		return fmt.Errorf("%w: only seats may reference a person", apperrors.ErrInvalidArgument)
+	}
+	if _, exists := seats[placement.UserID]; exists {
+		return fmt.Errorf("%w: a person may only occupy one seat on a floor", apperrors.ErrInvalidArgument)
+	}
+	seats[placement.UserID] = struct{}{}
+	return nil
+}
+
+func validateResourceMapping(placement Placement, resources map[string]struct{}) error {
+	if placement.ResourceKind == "" {
+		return nil
+	}
+	key := string(placement.ResourceKind) + ":" + placement.ResourceID
+	if _, exists := resources[key]; exists {
+		return fmt.Errorf("%w: a resource may only be mapped once per floor", apperrors.ErrInvalidArgument)
+	}
+	resources[key] = struct{}{}
+	return nil
+}
+
+func validateRackMountings(placements []Placement, racks map[string]Placement) error {
 	for index := range placements {
 		placement := placements[index]
 		if placement.Kind == PlacementKindRack {
@@ -297,13 +337,23 @@ func validatePlacements(placements []Placement) error {
 		if !exists {
 			return fmt.Errorf("%w: parent rack does not exist on this floor", apperrors.ErrInvalidArgument)
 		}
-		if placement.StartUnit < 1 || placement.StartUnit > rack.RackUnits ||
-			placement.UnitHeight < 1 || placement.UnitHeight > rack.RackUnits-placement.StartUnit+1 {
+		if !fitsInsideRack(placement, rack) {
 			return fmt.Errorf("%w: rack-mounted units must fit inside the parent rack", apperrors.ErrInvalidArgument)
 		}
 		placements[index].X = rack.X
 		placements[index].Y = rack.Y
 	}
+	return nil
+}
+
+func fitsInsideRack(placement, rack Placement) bool {
+	return placement.StartUnit >= 1 &&
+		placement.StartUnit <= rack.RackUnits &&
+		placement.UnitHeight >= 1 &&
+		placement.UnitHeight <= rack.RackUnits-placement.StartUnit+1
+}
+
+func validateRackUnitOverlaps(placements []Placement, racks map[string]Placement) error {
 	for rackID := range racks {
 		mounted := make([]Placement, 0, 4)
 		for _, placement := range placements {

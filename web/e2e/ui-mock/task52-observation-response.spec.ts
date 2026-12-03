@@ -195,7 +195,7 @@ async function mocks(context: BrowserContext, page: Page) {
       }
     if (path === '/announcements/inbox') return { body: { data: { items: [], unreadCount: 0 } } }
     if (method !== 'GET') {
-      if (path === '/auth/refresh') return undefined
+      if (path === '/auth/refresh' || path === '/space-map/activity') return undefined
       state.writes.push({ path, body: request.postDataJSON() })
       if (state.writeStatus !== 200) return failure(state.writeStatus)
       if (path.endsWith('/test') && path.startsWith('/alert-rules/'))

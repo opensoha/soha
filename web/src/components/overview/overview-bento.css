@@ -1771,7 +1771,7 @@
 .soha-overview-page:has(.soha-overview-hero-shell.is-one-screen-spatial)
   > *:not(:has(.soha-overview-hero-shell)):not(.soha-overview-hero-shell):not(
     .soha-context-feedback
-  ):not(.ant-alert) {
+  ):not(.ant-alert):not(.soha-monitoring-recent-grid) {
   display: none !important;
 }
 

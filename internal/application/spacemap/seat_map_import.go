@@ -205,17 +205,7 @@ func (s *Service) parseSeatMapAIOutput(
 		return SeatMapImportResult{}, fmt.Errorf("%w: could not parse AI seat layout JSON", apperrors.ErrInvalidArgument)
 	}
 
-	name := strings.TrimSpace(input.FloorName)
-	if name == "" {
-		name = strings.TrimSpace(payload.Name)
-	}
-	if name == "" {
-		name = "Imported Office Floor"
-	}
-	if utf8.RuneCountInString(name) > maxFloorNameRunes {
-		name = string([]rune(name)[:maxFloorNameRunes])
-	}
-
+	name := normalizeImportedFloorName(input.FloorName, payload.Name)
 	width := clampImportedDimension(payload.Width, input.WidthHint, defaultImportedFloorWidth)
 	depth := clampImportedDimension(payload.Depth, input.DepthHint, defaultImportedFloorDepth)
 
@@ -224,57 +214,13 @@ func (s *Service) parseSeatMapAIOutput(
 		rawSeats = payload.Placements
 	}
 
-	warnings := make([]string, 0, len(payload.Warnings)+2)
-	for _, w := range payload.Warnings {
-		w = strings.TrimSpace(w)
-		if w != "" {
-			if utf8.RuneCountInString(w) > 500 {
-				w = string([]rune(w)[:500])
-			}
-			warnings = append(warnings, w)
-		}
-	}
+	warnings := normalizeImportWarnings(payload.Warnings)
 	if len(rawSeats) > MaxPlacements {
 		rawSeats = rawSeats[:MaxPlacements]
 		warnings = append(warnings, fmt.Sprintf("Truncated extracted seats to the %d placement limit.", MaxPlacements))
 	}
 
-	placements := make([]Placement, 0, len(rawSeats))
-	assignedUsers := make(map[string]struct{})
-	lookupCount := 0
-	unmatchedPeople := 0
-
-	for idx, raw := range rawSeats {
-		label := strings.TrimSpace(raw.Label)
-		if label == "" {
-			label = fmt.Sprintf("Seat %02d", idx+1)
-		}
-		if utf8.RuneCountInString(label) > maxLabelRunes {
-			label = string([]rune(label)[:maxLabelRunes])
-		}
-		x := roundTenth(clampCoordinate(raw.X, width))
-		y := roundTenth(clampCoordinate(raw.Y, depth))
-
-		placement := Placement{
-			ID:    fmt.Sprintf("seat-ai-%03d", idx+1),
-			Label: label,
-			Kind:  PlacementKindSeat,
-			X:     x,
-			Y:     y,
-		}
-
-		if personName := strings.TrimSpace(raw.PersonName); personName != "" && s.repo != nil && lookupCount < maxImportedPeopleLookups {
-			lookupCount++
-			if matchedUserID, matched := s.matchActivePerson(ctx, personName, assignedUsers); matched {
-				placement.UserID = matchedUserID
-				assignedUsers[matchedUserID] = struct{}{}
-			} else {
-				unmatchedPeople++
-			}
-		}
-		placements = append(placements, placement)
-	}
-
+	placements, unmatchedPeople := s.buildImportedPlacements(ctx, rawSeats, width, depth)
 	if unmatchedPeople > 0 {
 		warnings = append(warnings, fmt.Sprintf("%d detected occupant name(s) did not uniquely match an active employee and were left unassigned.", unmatchedPeople))
 	}
@@ -291,6 +237,79 @@ func (s *Service) parseSeatMapAIOutput(
 		Model:      strings.TrimSpace(response.Model),
 		RequestID:  strings.TrimSpace(response.RequestID),
 	}, nil
+}
+
+func normalizeImportedFloorName(inputName, payloadName string) string {
+	name := strings.TrimSpace(inputName)
+	if name == "" {
+		name = strings.TrimSpace(payloadName)
+	}
+	if name == "" {
+		name = "Imported Office Floor"
+	}
+	if utf8.RuneCountInString(name) > maxFloorNameRunes {
+		return string([]rune(name)[:maxFloorNameRunes])
+	}
+	return name
+}
+
+func normalizeImportWarnings(rawWarnings []string) []string {
+	warnings := make([]string, 0, len(rawWarnings)+2)
+	for _, w := range rawWarnings {
+		w = strings.TrimSpace(w)
+		if w == "" {
+			continue
+		}
+		if utf8.RuneCountInString(w) > 500 {
+			w = string([]rune(w)[:500])
+		}
+		warnings = append(warnings, w)
+	}
+	return warnings
+}
+
+func (s *Service) buildImportedPlacements(
+	ctx context.Context,
+	rawSeats []struct {
+		Label      string  `json:"label"`
+		X          float64 `json:"x"`
+		Y          float64 `json:"y"`
+		PersonName string  `json:"personName"`
+	},
+	width, depth float64,
+) ([]Placement, int) {
+	placements := make([]Placement, 0, len(rawSeats))
+	assignedUsers := make(map[string]struct{})
+	lookupCount := 0
+	unmatchedPeople := 0
+
+	for idx, raw := range rawSeats {
+		label := strings.TrimSpace(raw.Label)
+		if label == "" {
+			label = fmt.Sprintf("Seat %02d", idx+1)
+		}
+		if utf8.RuneCountInString(label) > maxLabelRunes {
+			label = string([]rune(label)[:maxLabelRunes])
+		}
+		placement := Placement{
+			ID:    fmt.Sprintf("seat-ai-%03d", idx+1),
+			Label: label,
+			Kind:  PlacementKindSeat,
+			X:     roundTenth(clampCoordinate(raw.X, width)),
+			Y:     roundTenth(clampCoordinate(raw.Y, depth)),
+		}
+		if personName := strings.TrimSpace(raw.PersonName); personName != "" && s.repo != nil && lookupCount < maxImportedPeopleLookups {
+			lookupCount++
+			if matchedUserID, matched := s.matchActivePerson(ctx, personName, assignedUsers); matched {
+				placement.UserID = matchedUserID
+				assignedUsers[matchedUserID] = struct{}{}
+			} else {
+				unmatchedPeople++
+			}
+		}
+		placements = append(placements, placement)
+	}
+	return placements, unmatchedPeople
 }
 
 func (s *Service) matchActivePerson(ctx context.Context, personName string, assigned map[string]struct{}) (string, bool) {

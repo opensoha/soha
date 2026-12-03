@@ -134,7 +134,7 @@ async function mocks(context: BrowserContext, page: Page) {
         },
       }
     if (path === '/announcements/inbox') return { body: { data: { items: [], unreadCount: 0 } } }
-    if (path === '/auth/refresh') return undefined
+    if (path === '/auth/refresh' || path === '/space-map/activity') return undefined
     const read = method === 'GET' || path.endsWith('/query')
     if (read) {
       state.reads.push({ path, body: method === 'POST' ? request.postDataJSON() : undefined })

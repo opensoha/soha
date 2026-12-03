@@ -2,8 +2,10 @@ import { ContactShadows, Html, OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ComponentRef } from 'react'
 import { ACESFilmicToneMapping, MOUSE, OrthographicCamera, Vector3 } from 'three'
-import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
+
+type OrbitControlsImpl = ComponentRef<typeof OrbitControls>
 import { localeText, useI18n } from '@/i18n'
 import { OfficeBuildingOverview3D } from './building-overview-3d'
 import { OfficeAvatarsLayer } from './office-avatars-layer'

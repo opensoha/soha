@@ -133,10 +133,15 @@ export async function installMocks(context: BrowserContext, page: Page, resolve?
     const isRefresh =
       url.pathname === '/api/v1/auth/refresh' ||
       url.pathname === '/api/v1/auth/refresh/application-workbench'
+    const ambientPost: MockResponse =
+      url.pathname === '/api/v1/space-map/activity' && request.method() === 'POST'
+        ? { status: 204, body: {} }
+        : undefined
     const response =
       selected ??
       (body && scoped && !isRefresh && request.method() === 'GET' ? { body } : undefined) ??
-      defaultHeyaReads(url, request.method())
+      defaultHeyaReads(url, request.method()) ??
+      ambientPost
     // Refresh is POST in the actual API client; mock authentication never proves real login.
     const refresh: MockResponse = isRefresh && request.method() === 'POST' ? { body } : undefined
     if (!response && !refresh)
