@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import {
   Avatar,
+  Badge,
   Breadcrumb,
   Button,
   Dropdown,
@@ -23,6 +24,7 @@ import {
   FileAddOutlined,
   FullscreenExitOutlined,
   FullscreenOutlined,
+  InboxOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   MoonOutlined,
@@ -42,6 +44,7 @@ import { logoutAuthSession } from '@/features/auth/auth-api'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth/permission-snapshot'
 import { deliveryQueries } from '@/features/delivery/queries'
 import { normalizeComputeWorkbenchNav } from '@/features/compute/navigation'
+import { providerPortalQueries } from '@/features/provider-portal'
 import { GlobalAIAssistantProvider } from '@/features/copilot/global-assistant'
 import {
   filterMenuByModuleFeatures,
@@ -58,7 +61,9 @@ import {
   type RealtimeSession,
 } from '@/features/platform/session-dock'
 import { useI18n } from '@/i18n'
+import { useSpaceMapActivityBeacon } from '@/features/space-map/use-space-map-activity'
 import {
+  canAccessRoute,
   filterSidebarNavByWorkbench,
   filterSidebarNavByWorkspace,
   findFirstAccessiblePathForWorkbench,
@@ -292,6 +297,12 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
         icon: resolveWorkbenchIcon('home'),
       },
       {
+        key: 'space',
+        label: 'Space Workbench',
+        description: 'Office floors and machine rooms',
+        icon: resolveWorkbenchIcon('space'),
+      },
+      {
         key: 'platform',
         label: 'K8s Workbench',
         description:
@@ -342,6 +353,12 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
       label: '门户',
       description: '应用门户与统一工作台入口',
       icon: resolveWorkbenchIcon('home'),
+    },
+    {
+      key: 'space',
+      label: '空间工作台',
+      description: '办公区楼层和机房',
+      icon: resolveWorkbenchIcon('space'),
     },
     {
       key: 'platform',
@@ -562,6 +579,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const user = useAuthStore((state) => state.user)
+  useSpaceMapActivityBeacon()
   const permissionSnapshotQuery = usePermissionSnapshot()
   const brandingQuery = useBrandingSettings()
   const moduleStatusesQuery = useModuleStatuses()
@@ -627,6 +645,19 @@ export function AppLayout() {
   )
   const accessibleWorkspaces = useMemo(() => getAccessibleWorkspaces(snapshot), [snapshot])
   const accessibleWorkbenchIds = useMemo(() => getAccessibleWorkbenchIds(snapshot), [snapshot])
+  const canOpenPortalInbox =
+    accessibleWorkbenchIds.includes('home') && canAccessRoute(getRouteMeta('/portal/inbox'), snapshot)
+  const portalInboxSummary = useQuery(providerPortalQueries.inboxSummary(canOpenPortalInbox))
+  const portalInboxCount = portalInboxSummary.isError
+    ? 0
+    : (portalInboxSummary.data?.counts?.totalActionable ?? 0)
+  const portalInboxLabel = localeCode === 'zh_CN' ? '待办收件箱' : 'Inbox'
+  const portalInboxShortcutLabel =
+    portalInboxCount > 0
+      ? localeCode === 'zh_CN'
+        ? `${portalInboxLabel}，${portalInboxCount} 项待处理`
+        : `${portalInboxLabel}, ${portalInboxCount} to review`
+      : portalInboxLabel
   const workbenchOptions = useMemo(
     () =>
       buildWorkbenchOptions(localeCode)
@@ -650,10 +681,10 @@ export function AppLayout() {
   const accountLeaves = useMemo<UnifiedNavLeaf[]>(
     () => [
       {
-        id: '/account/profile',
-        label: t('layout.profile', '个人中心'),
+        id: '/portal/profile',
+        label: t('layout.accountSettings', '个人设置'),
         icon: resolveMenuIcon('user'),
-        path: '/account/profile',
+        path: '/portal/profile',
       },
       {
         id: '/about',
@@ -707,8 +738,10 @@ export function AppLayout() {
       : import.meta.env.VITE_UI_PILOT_MOCK === '1'
         ? JSON.stringify(['pilot-delivery-app', 'prod-shanghai'])
         : undefined
-  const isAccountUtilityRoute = currentMeta.group === 'account'
-  const currentWorkbenchId = getRouteWorkbenchId(currentMeta)
+  const isAboutRoute = currentMeta.id === 'about' || currentMeta.id === 'settings-about-legacy-redirect'
+  const showAboutInSettings = isAboutRoute && accessibleWorkbenchIds.includes('settings')
+  const isAccountUtilityRoute = currentMeta.group === 'account' && !showAboutInSettings
+  const currentWorkbenchId = showAboutInSettings ? 'settings' : getRouteWorkbenchId(currentMeta)
   const currentScopeMode = getRouteScopeMode(currentMeta)
   const currentRouteWorkspace = getRouteWorkspace(currentMeta)
   const isSystemWorkspaceRoute = currentRouteWorkspace === 'system'
@@ -877,8 +910,17 @@ export function AppLayout() {
       return t(`route.${route.id}.title`, route.title)
     }
 
+    if (showAboutInSettings) {
+      routes.push({
+        name: currentWorkbenchOption?.label ?? t('route.settings.title', '设置中心'),
+        path: findFirstAccessiblePathForWorkbench('settings', snapshot) ?? '/settings/overview',
+      })
+      routes.push({ name: resolveBreadcrumbTitle(currentMeta) })
+      return routes
+    }
+
     if (isAccountUtilityRoute) {
-      routes.push({ name: accountWorkbenchOption.label, path: '/account/profile' })
+      routes.push({ name: accountWorkbenchOption.label, path: '/portal/profile' })
       routes.push({ name: resolveBreadcrumbTitle(currentMeta) })
       return routes
     }
@@ -901,6 +943,7 @@ export function AppLayout() {
 
     if (
       currentMeta.id === 'provider-portal-security' ||
+      currentMeta.id === 'provider-portal-profile' ||
       currentMeta.id === 'provider-portal-application-detail'
     ) {
       routes.push({
@@ -913,7 +956,11 @@ export function AppLayout() {
             ? localeCode === 'en_US'
               ? 'Account Security'
               : '账户安全'
-            : resolveBreadcrumbTitle(currentMeta),
+            : currentMeta.id === 'provider-portal-profile'
+              ? localeCode === 'en_US'
+                ? 'Personal Settings'
+                : '个人设置'
+              : resolveBreadcrumbTitle(currentMeta),
       })
       return routes
     }
@@ -1204,7 +1251,7 @@ export function AppLayout() {
     ],
     onClick: ({ key }) => {
       if (key === 'accountSettings') {
-        navigate('/account/settings')
+        navigate('/portal/profile')
         return
       }
       if (key === 'logout') {
@@ -1305,12 +1352,19 @@ export function AppLayout() {
                 }
                 fullSidebarNav={fullSidebarNav}
                 accountLeaves={accountLeaves}
-                selectedKeys={isAccountUtilityRoute ? [location.pathname] : primarySelectedKeys}
+                selectedKeys={
+                  isAccountUtilityRoute
+                    ? [location.pathname]
+                    : showAboutInSettings
+                      ? ['settings-about', '/about']
+                      : primarySelectedKeys
+                }
                 currentPathname={location.pathname}
                 currentSearch={location.search}
                 aiSearchSuffix={buildAIWorkbenchSearch(location.search)}
                 localeCode={localeCode}
                 snapshot={snapshot}
+                portalInboxCount={canOpenPortalInbox ? portalInboxCount : undefined}
                 logoUrl={collapsedLogo || activeLogo}
                 brandTitle={branding.sidebarTitle || 'Soha'}
                 homePath={homePath ?? '/'}
@@ -1883,6 +1937,19 @@ export function AppLayout() {
                         pressed={resolvedThemeMode === 'dark'}
                       />
                     </div>
+                    {canOpenPortalInbox ? (
+                      <HeaderActionButton
+                        ariaLabel={portalInboxShortcutLabel}
+                        aria-current={currentMeta.id === 'provider-portal-inbox' ? 'page' : undefined}
+                        title={portalInboxShortcutLabel}
+                        icon={
+                          <Badge count={portalInboxCount} size="small" aria-hidden="true">
+                            <InboxOutlined />
+                          </Badge>
+                        }
+                        onClick={() => navigate('/portal/inbox')}
+                      />
+                    ) : null}
                     <AnnouncementBell />
                     {isApplicationWorkspace ? (
                       <Dropdown

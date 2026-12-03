@@ -36,7 +36,7 @@ export const authProfileApi = {
   listIdentityProviders: () => api.get<ApiResponse<AuthProvider[]>>('/auth/providers'),
   beginIdentityLink: (providerId: string) =>
     api.post<ApiResponse<{ url: string }>>(
-      `/auth/profile/identities/${encodeURIComponent(providerId)}/link?return_to=${encodeURIComponent('/account/profile')}`,
+      `/auth/profile/identities/${encodeURIComponent(providerId)}/link?return_to=${encodeURIComponent('/portal/profile')}`,
     ),
   listGatewayTokens: () =>
     api.get<ApiResponse<PersonalAccessToken[]>>('/ai-gateway/personal-access-tokens'),

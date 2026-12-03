@@ -101,11 +101,12 @@ describe('route registry validation', () => {
     })
     expect(byId.get('account-profile')).toMatchObject({
       shell: 'app',
+      redirectTo: '/portal/profile',
       meta: { path: '/account/profile', requiresAuth: true },
     })
     expect(byId.get('account-settings')).toMatchObject({
       shell: 'app',
-      redirectTo: '/account/profile',
+      redirectTo: '/portal/profile',
       meta: { path: '/account/settings', requiresAuth: true, navVisible: false },
     })
     expect(byId.get('about')).toMatchObject({

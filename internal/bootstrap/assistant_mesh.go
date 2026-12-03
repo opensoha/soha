@@ -43,7 +43,10 @@ func wireAssistantMeshRoutes(cfg cfgpkg.Config, deps *apiroutes.Dependencies, in
 	if err := wireFeishuMesh(cfg.AIGateway, infra, repos, core, reception, store); err != nil {
 		return nil, err
 	}
-	return &portalHeyaSource{reception: reception, delegations: delegations, assets: service, access: delivery.copilotService}, nil
+	return &portalHeyaSource{
+		reception: reception, delegations: delegations, assets: service, access: delivery.copilotService, visitStore: store,
+		visitModuleEnabled: func() bool { return core.runtimeConfigService.ModuleEnabled("ai") },
+	}, nil
 }
 
 type assistantMeshCleanup struct {

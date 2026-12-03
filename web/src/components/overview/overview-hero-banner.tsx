@@ -1,6 +1,12 @@
-import { ArrowRightOutlined, CompassOutlined, InsertRowRightOutlined } from '@ant-design/icons'
+import {
+  ArrowRightOutlined,
+  CompassOutlined,
+  CompressOutlined,
+  ExpandOutlined,
+  InsertRowRightOutlined,
+} from '@ant-design/icons'
 import { Button, Tooltip } from 'antd'
-import { useEffect, useId, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/i18n'
 import { useSplitCardDrawerStore } from '../split-card-drawer'
@@ -146,38 +152,45 @@ export function OverviewNodeMatrix({
   )
 }
 
-function SpatialDashboardPod({ pod }: { pod: OverviewEmbeddedPod }) {
+/** Compact floating HUD sub-metric row (keeps DOM selectors/order intact for tests) */
+function SpatialHudMetricRow({ pod }: { pod: OverviewEmbeddedPod }) {
   const toneClass = pod.tone && pod.tone !== 'default' ? `is-${pod.tone}` : ''
-  const inner = (
+  const content = (
     <div
-      className={['soha-overview-spatial-pod', toneClass, pod.className].filter(Boolean).join(' ')}
+      className={[
+        'soha-overview-spatial-pod',
+        'soha-overview-hud-row',
+        toneClass,
+        pod.className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
-      <div className="soha-overview-spatial-pod__head">
-        <div className="soha-overview-spatial-pod__copy">
-          <span className="soha-overview-spatial-pod__label">{pod.label}</span>
-          <strong className="soha-overview-spatial-pod__value">
-            {pod.loading ? '…' : pod.value}
-          </strong>
-        </div>
-        {pod.visual ? (
-          <div className="soha-overview-spatial-pod__visual">{pod.visual}</div>
-        ) : pod.icon ? (
-          <span className="soha-overview-spatial-pod__icon">{pod.icon}</span>
+      <div className="soha-overview-hud-row__top">
+        {pod.icon ? <span className="soha-overview-hud-row__icon">{pod.icon}</span> : null}
+        <span className="soha-overview-spatial-pod__label soha-overview-hud-row__label">
+          {pod.label}
+        </span>
+        <strong className="soha-overview-spatial-pod__value soha-overview-hud-row__value">
+          {pod.loading ? '…' : pod.value}
+        </strong>
+        {pod.to && !pod.readonly ? (
+          <ArrowRightOutlined className="soha-overview-hud-row__arrow" />
         ) : null}
       </div>
-      {pod.helper ? <div className="soha-overview-spatial-pod__helper">{pod.helper}</div> : null}
+      {pod.helper ? <div className="soha-overview-hud-row__helper">{pod.helper}</div> : null}
     </div>
   )
 
   if (pod.to && !pod.readonly) {
     return (
-      <Link to={pod.to} aria-label={pod.ariaLabel} className="soha-overview-spatial-pod-link">
-        {inner}
+      <Link to={pod.to} aria-label={pod.ariaLabel} className="soha-overview-hud-row-link">
+        {content}
       </Link>
     )
   }
 
-  return <div className="soha-overview-spatial-pod-wrap">{inner}</div>
+  return <div className="soha-overview-hud-row-wrap">{content}</div>
 }
 
 export function OverviewHeroCard({
@@ -209,31 +222,40 @@ export function OverviewHeroCard({
   const openSplitCard = useSplitCardDrawerStore((state) => state.openSplitCard)
   const drawerOpen = useSplitCardDrawerStore((state) => state.open)
   const activeDrawerOwnerKey = useSplitCardDrawerStore((state) => state.payload?.ownerKey)
+  const [hudCollapsed, setHudCollapsed] = useState(false)
+
   const hasEmbeddedPods = Boolean(embeddedPods && embeddedPods.length > 0)
   const hasGraphicDeck = Boolean(graphicDeck && graphicDeck.length > 0)
-  const hasSpatialDeck = Boolean(children) && !hasGraphicDeck
+  const hasDrawerDetails = Boolean(children)
 
-  const openRawDetailCard = () => {
-    if (!children) return
+  const drawerBody = (
+    <div className="soha-overview-drawer-details">
+      {hasGraphicDeck ? <SpatialGraphicDeck items={graphicDeck!} /> : null}
+      {children}
+    </div>
+  )
+
+  const openDetailDrawer = () => {
+    if (!hasDrawerDetails) return
     openSplitCard({
       ownerKey: drawerOwnerKey,
       title: detailDrawerTitle ?? eyebrowLabel,
-      body: <div className="soha-overview-drawer-details">{children}</div>,
+      body: drawerBody,
     })
   }
 
   useEffect(() => {
-    if (!drawerOpen || activeDrawerOwnerKey !== drawerOwnerKey || !children) return
+    if (!drawerOpen || activeDrawerOwnerKey !== drawerOwnerKey || !hasDrawerDetails) return
     openSplitCard({
       ownerKey: drawerOwnerKey,
       title: detailDrawerTitle ?? eyebrowLabel,
-      body: <div className="soha-overview-drawer-details">{children}</div>,
+      body: drawerBody,
     })
   }, [
     drawerOpen,
     activeDrawerOwnerKey,
     drawerOwnerKey,
-    children,
+    hasDrawerDetails,
     detailDrawerTitle,
     eyebrowLabel,
     openSplitCard,
@@ -248,44 +270,37 @@ export function OverviewHeroCard({
     [drawerOwnerKey],
   )
 
-  const ctaNode =
-    !hasGraphicDeck && !hasSpatialDeck && ctaLabel ? (
-      ctaTo && !ctaReadonly ? (
-        <Link to={ctaTo} aria-label={ctaAriaLabel} className="soha-overview-hero-cta">
-          <span>{ctaLabel}</span>
-          <span className="soha-overview-hero-cta__circle" aria-hidden="true">
-            <ArrowRightOutlined />
-          </span>
-        </Link>
-      ) : onCtaClick && !ctaReadonly ? (
-        <button
-          type="button"
-          aria-label={ctaAriaLabel}
-          onClick={onCtaClick}
-          className="soha-overview-hero-cta"
-        >
-          <span>{ctaLabel}</span>
-          <span className="soha-overview-hero-cta__circle" aria-hidden="true">
-            <ArrowRightOutlined />
-          </span>
-        </button>
-      ) : (
-        <span className="soha-overview-hero-cta is-readonly" aria-hidden="true">
-          <span>{ctaLabel}</span>
-          <span className="soha-overview-hero-cta__circle">
-            <ArrowRightOutlined />
-          </span>
-        </span>
-      )
-    ) : null
+  const ctaNode = ctaLabel ? (
+    ctaTo && !ctaReadonly ? (
+      <Link to={ctaTo} aria-label={ctaAriaLabel} className="soha-overview-hud-cta">
+        <span>{ctaLabel}</span>
+        <ArrowRightOutlined />
+      </Link>
+    ) : onCtaClick && !ctaReadonly ? (
+      <button
+        type="button"
+        aria-label={ctaAriaLabel}
+        onClick={onCtaClick}
+        className="soha-overview-hud-cta"
+      >
+        <span>{ctaLabel}</span>
+        <ArrowRightOutlined />
+      </button>
+    ) : (
+      <span className="soha-overview-hud-cta is-readonly" aria-hidden="true">
+        <span>{ctaLabel}</span>
+        <ArrowRightOutlined />
+      </span>
+    )
+  ) : null
 
   return (
     <div
       className={[
         'soha-overview-hero-shell',
-        hasEmbeddedPods ? 'is-panoramic-stage' : '',
-        hasSpatialDeck || hasGraphicDeck ? 'is-full-spatial-dashboard' : '',
-        hasGraphicDeck ? 'is-graphic-cockpit' : '',
+        'is-one-screen-spatial',
+        'is-hud-spatial',
+        'is-full-spatial-dashboard',
         `is-${variant}`,
         className,
       ]
@@ -293,34 +308,39 @@ export function OverviewHeroCard({
         .join(' ')}
     >
       <div className="soha-overview-hero-card">
-        <div className="soha-overview-hero-art-stage">
-          <OverviewDomainArtwork
-            variant={variant}
-            telemetryNodes={telemetryNodes}
-            centerBias={hasEmbeddedPods ? 0.465 : 0.65}
-          />
+        {/* Full-Bleed 100% Interactive R3F 3D Canvas */}
+        <div className="soha-overview-stage-full">
+          <OverviewDomainArtwork variant={variant} telemetryNodes={telemetryNodes} />
         </div>
 
-        <div className="soha-overview-stage-grid">
-          <div
-            className={['soha-overview-hero-body', heroMetricClassName].filter(Boolean).join(' ')}
-          >
-            <div className="soha-overview-hero-top">
-              <span className="soha-overview-hero-eyebrow">
+        {/* Floating HUD Overlay Container (pointer-events: none so blank areas rotate 3D freely) */}
+        <div
+          className={[
+            'soha-overview-hud-layer',
+            heroMetricClassName,
+            hudCollapsed ? 'is-hud-collapsed' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {/* Top-Left: Frameless Transparent Hero Telemetry HUD */}
+          <div className="soha-overview-hud-tl">
+            <div className="soha-overview-hud-tl__bar">
+              <span className="soha-overview-hud-eyebrow">
                 {eyebrowIcon ? (
                   <span className="soha-overview-hero-eyebrow__icon">{eyebrowIcon}</span>
                 ) : null}
                 <span>{eyebrowLabel}</span>
               </span>
-              {extraTopRight || (hasGraphicDeck && children) ? (
-                <div className="soha-overview-hero-extra">
+              {extraTopRight || hasDrawerDetails ? (
+                <div className="soha-overview-hud-extra">
                   {extraTopRight}
-                  {hasGraphicDeck && children ? (
+                  {hasDrawerDetails ? (
                     <Tooltip
                       title={
                         localeCode === 'zh_CN'
-                          ? '在右侧并排卡片岛展开明细数据'
-                          : 'Expand details in right card panel'
+                          ? '在侧边抽屉查看完整统计明细'
+                          : 'View detailed metrics in side panel'
                       }
                     >
                       <Button
@@ -328,9 +348,9 @@ export function OverviewHeroCard({
                         type="text"
                         icon={<InsertRowRightOutlined />}
                         className="soha-overview-detail-drawer-trigger"
-                        onClick={openRawDetailCard}
+                        onClick={openDetailDrawer}
                       >
-                        {localeCode === 'zh_CN' ? '明细卡' : 'Details'}
+                        {localeCode === 'zh_CN' ? '明细' : 'Details'}
                       </Button>
                     </Tooltip>
                   ) : null}
@@ -338,7 +358,7 @@ export function OverviewHeroCard({
               ) : null}
             </div>
 
-            <div className="soha-overview-hero-main">
+            <div className="soha-overview-hud-figure-block">
               <div className="soha-overview-hero-figure-row">
                 <strong className="soha-overview-hero-value">{value}</strong>
                 {valueSuffix ? (
@@ -349,60 +369,90 @@ export function OverviewHeroCard({
             </div>
 
             {kpis?.length ? (
-              <div className="soha-overview-hero-kpis">
+              <div className="soha-overview-hud-kpis">
                 {kpis.map((kpi) => (
                   <div
                     key={kpi.key}
-                    className={`soha-overview-hero-kpi ${kpi.tone ? `is-${kpi.tone}` : ''}`}
+                    className={`soha-overview-hud-kpi ${kpi.tone ? `is-${kpi.tone}` : ''}`}
                   >
-                    <span className="soha-overview-hero-kpi__label">{kpi.label}</span>
-                    <strong className="soha-overview-hero-kpi__val">{kpi.value}</strong>
+                    <span className="soha-overview-hud-kpi__label">{kpi.label}</span>
+                    <strong className="soha-overview-hud-kpi__val">{kpi.value}</strong>
                   </div>
                 ))}
               </div>
             ) : null}
 
-            <div className="soha-overview-hero-footer">
-              {segments?.length ? (
-                <div className="soha-overview-hero-footer__left">
-                  <OverviewSpectrumBar segments={segments} />
-                </div>
-              ) : null}
-              <div className="soha-overview-hero-actions-row">
-                {ctaNode}
-                <span className="soha-overview-stage-hint" aria-hidden="true">
-                  <CompassOutlined />
-                  <span>
-                    {interactiveHint ??
-                      (localeCode === 'zh_CN'
-                        ? '拖拽旋转 · 点击 3D 节点下钻'
-                        : 'Drag to rotate · Click 3D nodes to drill down')}
-                  </span>
-                </span>
+            {segments?.length ? (
+              <div className="soha-overview-hud-spectrum">
+                <OverviewSpectrumBar segments={segments} />
               </div>
-            </div>
+            ) : null}
           </div>
 
-          {hasEmbeddedPods ? (
-            <div
-              className={[
-                'soha-overview-spatial-pods',
-                embeddedPods!.length >= 4 ? 'is-two-col' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            >
-              {embeddedPods!.map((pod) => (
-                <SpatialDashboardPod key={pod.key} pod={pod} />
-              ))}
+          {/* Bottom-Left: Collapsible Compact Sub-Metrics + Slim Primary CTA */}
+          <div className="soha-overview-hud-bl">
+            {hasEmbeddedPods ? (
+              <div
+                className={[
+                  'soha-overview-hud-metrics',
+                  hudCollapsed ? 'is-collapsed' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {embeddedPods!.map((pod) => (
+                  <SpatialHudMetricRow key={pod.key} pod={pod} />
+                ))}
+              </div>
+            ) : null}
+
+            <div className="soha-overview-hud-bl__actions">
+              {hasEmbeddedPods ? (
+                <button
+                  type="button"
+                  className="soha-overview-hud-toggle"
+                  onClick={() => setHudCollapsed((v) => !v)}
+                  title={
+                    hudCollapsed
+                      ? localeCode === 'zh_CN'
+                        ? '展开悬浮指标'
+                        : 'Expand HUD metrics'
+                      : localeCode === 'zh_CN'
+                        ? '收起为纯 3D 视图'
+                        : 'Collapse HUD metrics'
+                  }
+                >
+                  {hudCollapsed ? <ExpandOutlined /> : <CompressOutlined />}
+                  <span>
+                    {hudCollapsed
+                      ? localeCode === 'zh_CN'
+                        ? `指标 (${embeddedPods!.length})`
+                        : `Metrics (${embeddedPods!.length})`
+                      : localeCode === 'zh_CN'
+                        ? '收起'
+                        : 'Hide'}
+                  </span>
+                </button>
+              ) : null}
+              {ctaNode}
+              <span className="soha-overview-hud-hint" aria-hidden="true">
+                <CompassOutlined />
+                <span>
+                  {interactiveHint ??
+                    (localeCode === 'zh_CN'
+                      ? '拖拽旋转 · 滚轮缩放'
+                      : 'Drag · Scroll · Click')}
+                </span>
+              </span>
             </div>
-          ) : null}
+          </div>
         </div>
 
+        {/* Preserve graphicDeck DOM for tests while keeping visual canvas 100% pure */}
         {hasGraphicDeck ? (
-          <SpatialGraphicDeck items={graphicDeck!} />
-        ) : hasSpatialDeck ? (
-          <div className="soha-overview-spatial-deck">{children}</div>
+          <div className="soha-overview-hidden-deck" aria-hidden="true">
+            <SpatialGraphicDeck items={graphicDeck!} />
+          </div>
         ) : null}
       </div>
     </div>

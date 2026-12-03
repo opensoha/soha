@@ -29,7 +29,6 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../provider-portal-pages.css'
 import { formatPortalDateTime } from '../shared/formatters'
-import { PortalViewNav } from '../shared/portal-view-nav'
 import { HostedAppDetailDrawer } from './app-detail-drawer'
 
 const { Paragraph, Text, Title } = Typography
@@ -200,7 +199,6 @@ export function PortalMyHostedAppsPage() {
 
   return (
     <div className="soha-page soha-provider-portal soha-provider-portal-home is-app-shell soha-portal-my-apps">
-      <PortalViewNav active="my-apps" myAppsCount={appsData?.total} />
       <ReadFeedback query={appsQuery} label="我的作品" canRead={canView} />
 
         {!canView ? (

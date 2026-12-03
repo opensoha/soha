@@ -127,6 +127,7 @@ export const networkAccessKeys = {
   },
   nasBindings: {
     all: ['network-access', 'nas-bindings'] as const,
+    detail: (bindingId: string) => ['network-access', 'nas-bindings', 'detail', bindingId] as const,
     list: (filters: NetworkNASBindingFilters) =>
       [
         'network-access',

@@ -456,6 +456,13 @@ export function listNetworkNASBindings(
   )
 }
 
+export async function getNetworkNASBinding(bindingId: string): Promise<NetworkNASBinding> {
+  const response = await api.get<ApiResponse<NetworkNASBinding>>(
+    `/network-access/nas-bindings/${encodeURIComponent(bindingId)}`,
+  )
+  return response.data
+}
+
 export async function createNetworkNASBinding(
   input: NetworkNASBindingInput,
 ): Promise<NetworkNASBinding> {

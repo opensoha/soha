@@ -18,18 +18,22 @@ export interface SplitCardDrawerPayload {
 }
 
 interface SplitCardDrawerState {
+  hostMounted: boolean
   open: boolean
   sessionGeneration: number | null
   payload: SplitCardDrawerPayload | null
+  setHostMounted: (mounted: boolean) => void
   openSplitCard: (payload: SplitCardDrawerPayload) => void
   closeSplitCard: () => void
   resetSplitCard: () => void
 }
 
 export const useSplitCardDrawerStore = create<SplitCardDrawerState>((set, get) => ({
+  hostMounted: false,
   open: false,
   sessionGeneration: null,
   payload: null,
+  setHostMounted: (hostMounted) => set({ hostMounted }),
   openSplitCard: (payload) =>
     set({
       open: true,
@@ -61,7 +65,15 @@ export function SplitCardDrawerHost() {
   const payload = useSplitCardDrawerStore((state) => state.payload)
   const closeSplitCard = useSplitCardDrawerStore((state) => state.closeSplitCard)
   const resetSplitCard = useSplitCardDrawerStore((state) => state.resetSplitCard)
+  const setHostMounted = useSplitCardDrawerStore((state) => state.setHostMounted)
   const lastScopeRef = useRef({ pathname, sessionGeneration: currentSessionGeneration })
+
+  useEffect(() => {
+    setHostMounted(true)
+    return () => {
+      setHostMounted(false)
+    }
+  }, [setHostMounted])
 
   useEffect(() => {
     const prev = lastScopeRef.current

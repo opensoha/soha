@@ -50,19 +50,20 @@
       "src/features/provider-portal/routes.ts",
       "src/features/secrets/routes.ts",
       "src/features/settings/routes.ts",
+      "src/features/space-map/routes.ts",
       "src/features/system/routes.ts",
       "src/routes/fallback-routes.ts"
     ]
   },
   "summary": {
-    "runtimePaths": 305,
-    "metadataPaths": 305,
-    "overlappingPaths": 305,
+    "runtimePaths": 311,
+    "metadataPaths": 311,
+    "overlappingPaths": 311,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 252,
-    "lazySourceModules": 238
+    "lazyRouteLoads": 257,
+    "lazySourceModules": 241
   },
   "paths": {
     "runtime": [
@@ -311,7 +312,9 @@
       "/portal/colleague-works/authors/:authorId",
       "/portal/inbox",
       "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
+      "/portal/space-map",
       "/registries",
       "/release-board",
       "/releases",
@@ -338,6 +341,10 @@
       "/settings/system-integrations",
       "/settings/system-integrations/source-control",
       "/settings/system-integrations/source-control/:integrationId",
+      "/space/assistants",
+      "/space/machine-room",
+      "/space/network",
+      "/space/office",
       "/storage",
       "/storage/persistentvolumeclaims",
       "/storage/persistentvolumeclaims/:name",
@@ -618,7 +625,9 @@
       "/portal/colleague-works/authors/:authorId",
       "/portal/inbox",
       "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
+      "/portal/space-map",
       "/registries",
       "/release-board",
       "/releases",
@@ -645,6 +654,10 @@
       "/settings/system-integrations",
       "/settings/system-integrations/source-control",
       "/settings/system-integrations/source-control/:integrationId",
+      "/space/assistants",
+      "/space/machine-room",
+      "/space/network",
+      "/space/office",
       "/storage",
       "/storage/persistentvolumeclaims",
       "/storage/persistentvolumeclaims/:name",
@@ -925,7 +938,9 @@
       "/portal/colleague-works/authors/:authorId",
       "/portal/inbox",
       "/portal/my-apps",
+      "/portal/profile",
       "/portal/security",
+      "/portal/space-map",
       "/registries",
       "/release-board",
       "/releases",
@@ -952,6 +967,10 @@
       "/settings/system-integrations",
       "/settings/system-integrations/source-control",
       "/settings/system-integrations/source-control/:integrationId",
+      "/space/assistants",
+      "/space/machine-room",
+      "/space/network",
+      "/space/office",
       "/storage",
       "/storage/persistentvolumeclaims",
       "/storage/persistentvolumeclaims/:name",
@@ -1993,6 +2012,11 @@
         "source": "@/features/provider-portal/security/page"
       },
       {
+        "exportName": "PortalSpaceMapPage",
+        "moduleExport": "PortalSpaceMapPage",
+        "source": "@/features/space-map/page"
+      },
+      {
         "exportName": "ProviderFleetPage",
         "moduleExport": "ProviderFleetPage",
         "source": "@/features/copilot/provider-fleet/page"
@@ -2121,6 +2145,26 @@
         "exportName": "SourceConnectionsPage",
         "moduleExport": "SourceConnectionsPage",
         "source": "@/features/settings/system-integrations/source-list-page"
+      },
+      {
+        "exportName": "SpaceAssistantPreviewPage",
+        "moduleExport": "SpaceAssistantPreviewPage",
+        "source": "@/features/space-map/assistant-preview/page"
+      },
+      {
+        "exportName": "SpaceMachineRoomPage",
+        "moduleExport": "SpaceMachineRoomPage",
+        "source": "@/features/space-map/page"
+      },
+      {
+        "exportName": "SpaceNetworkPreviewPage",
+        "moduleExport": "SpaceNetworkPreviewPage",
+        "source": "@/features/space-map/network-preview/page"
+      },
+      {
+        "exportName": "SpaceOfficePage",
+        "moduleExport": "SpaceOfficePage",
+        "source": "@/features/space-map/page"
       },
       {
         "exportName": "StatefulSetDetailPage",
@@ -2483,6 +2527,9 @@
       "@/features/settings/system-integrations/legacy-detail-redirect",
       "@/features/settings/system-integrations/source-detail-page",
       "@/features/settings/system-integrations/source-list-page",
+      "@/features/space-map/assistant-preview/page",
+      "@/features/space-map/network-preview/page",
+      "@/features/space-map/page",
       "@/features/system/announcements/page",
       "@/features/system/menus/page",
       "@/features/system/operation-logs/page",
@@ -2831,6 +2878,13 @@
         "SourceConnectionDetailPage"
       ],
       "@/features/settings/system-integrations/source-list-page": ["SourceConnectionsPage"],
+      "@/features/space-map/assistant-preview/page": ["SpaceAssistantPreviewPage"],
+      "@/features/space-map/network-preview/page": ["SpaceNetworkPreviewPage"],
+      "@/features/space-map/page": [
+        "PortalSpaceMapPage",
+        "SpaceMachineRoomPage",
+        "SpaceOfficePage"
+      ],
       "@/features/system/announcements/page": ["AnnouncementsPage"],
       "@/features/system/menus/page": ["MenusPage"],
       "@/features/system/operation-logs/page": ["OperationLogsPage"],
@@ -2842,5 +2896,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-11-30T13:36:18.358Z"
+  "generatedAt": "2026-12-03T07:01:47.316Z"
 }

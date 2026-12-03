@@ -133,7 +133,7 @@ export function AboutPage() {
           <Text type="secondary">Soha 由 OpenSoha 社区维护，开源、自托管。</Text>
         </div>
         <Space size={8} wrap>
-          <Button icon={<UserOutlined />} size="small" onClick={() => navigate('/account/profile')}>
+          <Button icon={<UserOutlined />} size="small" onClick={() => navigate('/portal/profile')}>
             个人中心
           </Button>
           <Button

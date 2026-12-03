@@ -36,7 +36,6 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import '../provider-portal-pages.css'
 import { formatPortalDateTime } from '../shared/formatters'
-import { PortalViewNav } from '../shared/portal-view-nav'
 
 const { Paragraph, Text, Title } = Typography
 const COLLEAGUE_WORKS_PAGE_SIZE = 60
@@ -216,7 +215,6 @@ export function ColleagueWorksView({ authorId = '' }: { authorId?: string }) {
 
   return (
     <div className="soha-page soha-provider-portal soha-provider-portal-home is-app-shell soha-portal-colleague-works">
-      <PortalViewNav active="colleague-works" myAppsCount={catalog?.myAppsCount} />
       <ReadFeedback query={catalogQuery} label="同事作品" />
 
         {!denied ? (

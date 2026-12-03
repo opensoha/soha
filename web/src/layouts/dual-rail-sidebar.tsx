@@ -2,12 +2,18 @@ import {
   AppstoreOutlined,
   BranchesOutlined,
   ClusterOutlined,
+  CodeOutlined,
+  EnvironmentOutlined,
+  HddOutlined,
+  InboxOutlined,
   RadarChartOutlined,
   RightOutlined,
   RobotOutlined,
   SafetyCertificateOutlined,
   StarOutlined,
   TagsOutlined,
+  TeamOutlined,
+  UserOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Tooltip } from 'antd'
@@ -19,6 +25,12 @@ import {
   normalizeComputeWorkbenchNav,
 } from '@/features/compute/navigation'
 import { providerPortalQueries } from '@/features/provider-portal'
+import {
+  SPACE_ASSISTANTS_PATH,
+  SPACE_MACHINE_ROOM_PATH,
+  SPACE_NETWORK_PATH,
+  SPACE_OFFICE_PATH,
+} from '@/features/space-map/routes'
 import { resolveMenuIcon } from '@/features/system/menu-icons'
 import { resolveMenuSectionLabel } from '@/features/system/menu-schema'
 import {
@@ -57,6 +69,7 @@ export interface UnifiedNavGroup {
 export interface UnifiedWorkbenchMenuModel {
   directItems: UnifiedNavLeaf[]
   groups: UnifiedNavGroup[]
+  bottomItems?: UnifiedNavLeaf[]
 }
 
 function resolvePortalTagIcon(tag: string) {
@@ -177,7 +190,28 @@ export function buildUnifiedWorkbenchMenu({
     group.items.push(leaf)
   }
 
-  return { directItems, groups }
+  const bottomItems: UnifiedNavLeaf[] = []
+  if (workbenchKey === 'settings') {
+    const alreadyHasAbout =
+      directItems.some((item) => item.path === '/about' || item.id === 'settings-about') ||
+      groups.some((group) =>
+        group.items.some((item) => item.path === '/about' || item.id === 'settings-about'),
+      )
+    if (!alreadyHasAbout) {
+      bottomItems.push({
+        id: 'settings-about',
+        label: localeCode === 'en_US' ? 'About' : '关于',
+        icon: resolveMenuIcon('info'),
+        path: '/about',
+      })
+    }
+  }
+
+  return {
+    directItems,
+    groups,
+    ...(bottomItems.length > 0 ? { bottomItems } : {}),
+  }
 }
 
 function isLeafSelected(
@@ -186,23 +220,16 @@ function isLeafSelected(
   currentPathname: string,
   currentSearch = '',
 ) {
-  if (leaf.id.startsWith('portal-')) {
-    if (currentPathname === '/portal/security') {
-      return leaf.id === 'portal-security'
-    }
-    if (currentPathname !== '/portal') {
-      return leaf.id === 'portal-all' && currentPathname.startsWith('/portal/')
+  if (leaf.id === 'portal-all' || leaf.id === 'portal-favorites' || leaf.id.startsWith('portal-tag:')) {
+    if (currentPathname !== '/portal' && currentPathname !== '/portal/') {
+      return leaf.id === 'portal-all' && currentPathname.startsWith('/portal/applications/')
     }
     const params = new URLSearchParams(currentSearch)
     const activeGroup = params.get('group')
     const activeTag = params.get('tag')?.trim()
     if (leaf.id === 'portal-all') return !activeGroup && !activeTag
     if (leaf.id === 'portal-favorites') return activeGroup === 'favorites'
-    if (leaf.id === 'portal-security') return false
-    if (leaf.id.startsWith('portal-tag:')) {
-      return activeTag === leaf.id.slice('portal-tag:'.length)
-    }
-    return false
+    return activeTag === leaf.id.slice('portal-tag:'.length)
   }
 
   if (selectedIds.has(leaf.id)) return true
@@ -254,6 +281,11 @@ export function DualRailGroupedMenu({
               <button
                 key={item.id}
                 type="button"
+                aria-current={
+                  active && (item.id.startsWith('portal-') || item.id.startsWith('space-'))
+                    ? 'page'
+                    : undefined
+                }
                 className={`soha-rail-nav-item soha-icon-trigger${active ? ' is-active' : ''}`}
                 onClick={() => onNavigate(item.path)}
               >
@@ -320,6 +352,25 @@ export function DualRailGroupedMenu({
           </div>
         )
       })}
+
+      {model.bottomItems?.length ? (
+        <div className="soha-rail-grouped-nav__bottom">
+          {model.bottomItems.map((item) => {
+            const active = isLeafSelected(item, selectedIds, currentPathname, currentSearch)
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`soha-rail-nav-item soha-icon-trigger${active ? ' is-active' : ''}`}
+                onClick={() => onNavigate(item.path)}
+              >
+                <span className="soha-rail-nav-item__icon">{item.icon}</span>
+                <span className="soha-rail-nav-item__label">{item.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
     </nav>
   )
 }
@@ -346,6 +397,7 @@ function DualRailNarrowIconMenu({
             <button
               type="button"
               aria-label={item.label}
+              aria-current={active && item.id.startsWith('portal-') ? 'page' : undefined}
               className={`soha-rail-narrow-btn soha-icon-trigger${active ? ' is-active' : ''}`}
               onClick={() => onNavigate(item.path)}
             >
@@ -379,6 +431,29 @@ function DualRailNarrowIconMenu({
           </div>
         )
       })}
+
+      {model.bottomItems?.length ? (
+        <div className="soha-rail-narrow-group">
+          {model.directItems.length > 0 || model.groups.length > 0 ? (
+            <div className="soha-rail-narrow-divider" />
+          ) : null}
+          {model.bottomItems.map((item) => {
+            const active = isLeafSelected(item, selectedIds, currentPathname, currentSearch)
+            return (
+              <Tooltip key={item.id} placement="right" title={item.label}>
+                <button
+                  type="button"
+                  aria-label={item.label}
+                  className={`soha-rail-narrow-btn soha-icon-trigger${active ? ' is-active' : ''}`}
+                  onClick={() => onNavigate(item.path)}
+                >
+                  {item.icon}
+                </button>
+              </Tooltip>
+            )
+          })}
+        </div>
+      ) : null}
     </nav>
   )
 }
@@ -396,6 +471,7 @@ export function DualRailSidebar({
   aiSearchSuffix,
   localeCode,
   snapshot,
+  portalInboxCount,
   logoUrl,
   brandTitle,
   homePath,
@@ -417,6 +493,7 @@ export function DualRailSidebar({
   aiSearchSuffix: string
   localeCode: 'zh_CN' | 'en_US'
   snapshot: PermissionSnapshot | undefined
+  portalInboxCount?: number
   logoUrl?: string
   brandTitle: string
   homePath: string
@@ -434,6 +511,42 @@ export function DualRailSidebar({
   const portalApps = portalBootstrapQuery.data?.applications
 
   const activeModel = useMemo<UnifiedWorkbenchMenuModel>(() => {
+    if (activeWorkbenchKey === 'space') {
+      const leaves: UnifiedNavLeaf[] = [
+        {
+          id: 'space-office',
+          label: localeCode === 'en_US' ? 'Office' : '办公区',
+          icon: <EnvironmentOutlined />,
+          path: SPACE_OFFICE_PATH,
+        },
+        {
+          id: 'space-machine-room',
+          label: localeCode === 'en_US' ? 'Machine Room' : '机房',
+          icon: <HddOutlined />,
+          path: SPACE_MACHINE_ROOM_PATH,
+        },
+        {
+          id: 'space-network',
+          label: localeCode === 'en_US' ? 'Company Network' : '公司网络',
+          icon: <ClusterOutlined />,
+          path: SPACE_NETWORK_PATH,
+        },
+        {
+          id: 'space-assistants',
+          label: localeCode === 'en_US' ? 'Personal Assistants' : '个人助手',
+          icon: <RobotOutlined />,
+          path: SPACE_ASSISTANTS_PATH,
+        },
+      ]
+      return {
+        directItems: leaves.filter(({ path }) => {
+          const route = getRouteMeta(path)
+          return route.path === path && canAccessRoute(route, snapshot)
+        }),
+        groups: [],
+      }
+    }
+
     if (activeWorkbenchKey === 'home') {
       const apps = portalApps ?? []
       const favCount = apps.filter((app) => app.favorite).length
@@ -442,11 +555,38 @@ export function DualRailSidebar({
         directItems: [
           {
             id: 'portal-all',
-            label: localeCode === 'en_US' ? 'All' : '全部',
+            label: localeCode === 'en_US' ? 'Enterprise Apps' : '企业应用',
             icon: <AppstoreOutlined />,
             path: '/portal',
             count: apps.length,
           },
+          {
+            id: 'portal-colleague-works',
+            label: localeCode === 'en_US' ? 'Colleague Works' : '同事作品',
+            icon: <TeamOutlined />,
+            path: '/portal/colleague-works',
+          },
+          ...(canAccessRoute(getRouteMeta('/portal/my-apps'), snapshot)
+            ? [
+                {
+                  id: 'portal-my-apps',
+                  label: localeCode === 'en_US' ? 'My Apps' : '我的作品',
+                  icon: <CodeOutlined />,
+                  path: '/portal/my-apps',
+                },
+              ]
+            : []),
+          ...(portalInboxCount !== undefined
+            ? [
+                {
+                  id: 'portal-inbox',
+                  label: localeCode === 'en_US' ? 'Inbox' : '待办收件箱',
+                  icon: <InboxOutlined />,
+                  path: '/portal/inbox',
+                  count: portalInboxCount || undefined,
+                },
+              ]
+            : []),
           {
             id: 'portal-favorites',
             label: localeCode === 'en_US' ? 'Favorites' : '收藏',
@@ -459,6 +599,12 @@ export function DualRailSidebar({
             label: localeCode === 'en_US' ? 'Account Security' : '账户安全',
             icon: <SafetyCertificateOutlined />,
             path: '/portal/security',
+          },
+          {
+            id: 'portal-profile',
+            label: localeCode === 'en_US' ? 'Personal Settings' : '个人设置',
+            icon: <UserOutlined />,
+            path: '/portal/profile',
           },
         ],
         groups:
@@ -497,7 +643,9 @@ export function DualRailSidebar({
     fullSidebarNav,
     localeCode,
     portalApps,
+    portalInboxCount,
     resolveNodeLabel,
+    snapshot,
   ])
 
   const canOpenHeya = Boolean(

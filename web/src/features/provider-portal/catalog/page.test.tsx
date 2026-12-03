@@ -248,19 +248,15 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
       }))
 
       const container = await renderPage()
-      const inboxLink = container.querySelector('nav a[href="/portal/inbox"]')
       const strip = container.querySelector('.soha-portal-inbox-strip')
-      expect(inboxLink?.textContent).toContain('Inbox')
       expect(apiMocks.get.mock.calls.filter(([path]) => path.startsWith('/portal/inbox?'))).toEqual(
         [['/portal/inbox?view=actionable&limit=1']],
       )
       if (count) {
-        expect(inboxLink?.querySelector('.ant-badge-count')?.textContent).toBe(String(count))
         expect(strip?.textContent).toContain('3 to review')
         expect(strip?.textContent).toContain('Releases 3')
         expect(strip?.querySelector('a')?.getAttribute('href')).toBe('/portal/inbox')
       } else {
-        expect(inboxLink?.querySelector('.ant-badge-count')).toBeNull()
         expect(strip).toBeNull()
       }
     },
@@ -414,21 +410,5 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
     expect(container.textContent).not.toContain('标签')
     expect(container.textContent).toContain('全部')
     expect(container.textContent).not.toContain('全部标签')
-  })
-
-  it('shows Colleague Works tab by default and gates My Apps tab on apphosting permissions', async () => {
-    usePreferencesStore.setState({ localeCode: 'zh_CN' })
-    const defaultContainer = await renderPage()
-    const defaultNav = defaultContainer.querySelector('.soha-portal-view-nav')
-    expect(defaultNav?.textContent).toContain('企业应用')
-    expect(defaultNav?.textContent).toContain('同事作品')
-    expect(defaultNav?.textContent).not.toContain('我的作品')
-
-    permissionMocks.snapshot.permissionKeys = ['identity.portal.view', 'apphosting.apps.publish']
-    const publisherContainer = await renderPage()
-    const publisherNav = publisherContainer.querySelector('.soha-portal-view-nav')
-    const myAppsLink = publisherNav?.querySelector<HTMLAnchorElement>('a[href="/portal/my-apps"]')
-    expect(myAppsLink).not.toBeNull()
-    expect(myAppsLink?.textContent).toContain('我的作品')
   })
 })

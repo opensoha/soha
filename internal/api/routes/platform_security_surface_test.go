@@ -71,6 +71,7 @@ func isReadOnlyPOST(method, path string) bool {
 		strings.HasSuffix(path, "/deployments/preflight") ||
 		strings.HasSuffix(path, "/observability/logging/preflight") ||
 		path == "/api/v1/ai-gateway/plans/validate" ||
+		path == "/api/v1/space-map/activity" ||
 		path == "/api/v1/plugins/repository/preview" ||
 		path == "/api/v1/plugins/repository/refs" ||
 		path == "/api/v1/plugins/:pluginID/sandbox/sessions" ||
@@ -136,6 +137,7 @@ var nonPlatformMutationSecurityClassifiers = []func(string, string) (nonPlatform
 	softwareMutationSecuritySurface,
 	appHostingMutationSecuritySurface,
 	networkAccessMutationSecuritySurface,
+	spaceMapMutationSecuritySurface,
 }
 
 func networkAccessMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {

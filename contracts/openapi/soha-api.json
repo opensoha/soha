@@ -79598,6 +79598,992 @@
         ],
         "type": "object"
       },
+      "SpaceMapActivityState": {
+        "description": "Activity derived from the server clock and a five-minute foreground window. Recent foreground use is active; absent recent activity is inactive; unavailable evidence is unknown.",
+        "enum": [
+          "active",
+          "inactive",
+          "unknown"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "SpaceMapActivityStateActive",
+          "SpaceMapActivityStateInactive",
+          "SpaceMapActivityStateUnknown"
+        ]
+      },
+      "SpaceMapAssistantVisitDirection": {
+        "additionalProperties": false,
+        "description": "Exact directional visit count for one visitor and recipient pair in the queried window.",
+        "properties": {
+          "count": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "recipientUserId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "visitorUserId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visitorUserId",
+          "recipientUserId",
+          "count"
+        ],
+        "type": "object"
+      },
+      "SpaceMapAssistantVisitEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SpaceMapAssistantVisitPage"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "SpaceMapAssistantVisitKind": {
+        "description": "Persisted cross-user Assistant Mesh event kind. Inquiry and delegation reflect creation only; replies, retries, aliases, and status changes do not create additional visits.",
+        "enum": [
+          "inquiry",
+          "delegation"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "SpaceMapAssistantVisitKindInquiry",
+          "SpaceMapAssistantVisitKindDelegation"
+        ]
+      },
+      "SpaceMapAssistantVisitPage": {
+        "additionalProperties": false,
+        "description": "Scoped assistant-visit graph metadata and one timeline page for the server-resolved queried window.",
+        "properties": {
+          "canViewOrganization": {
+            "description": "True only when the caller may query organization-wide assistant visits.",
+            "type": "boolean"
+          },
+          "directions": {
+            "description": "Exact directional counts for the queried window, sorted by count descending and then both stable user IDs.",
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapAssistantVisitDirection"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "from": {
+            "description": "Inclusive start of the queried window, resolved by the server when omitted.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "graphTruncated": {
+            "description": "True when additional directions exist beyond the returned graph.",
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "description": "Opaque cursor for the next record page under the same scope, filters, and window; absent on the last page.",
+            "maxLength": 1500,
+            "type": "string"
+          },
+          "people": {
+            "description": "Active users referenced by the scoped directions and records, plus any matching visitor query person.",
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapAssistantVisitPerson"
+            },
+            "type": "array"
+          },
+          "records": {
+            "description": "Current timeline page, stably ordered by visitedAt, kind, and id.",
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapAssistantVisitRecord"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/SpaceMapAssistantVisitScope"
+          },
+          "until": {
+            "description": "Exclusive end of the queried window, resolved by the server when omitted.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "viewerUserId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "viewerUserId",
+          "canViewOrganization",
+          "scope",
+          "from",
+          "until",
+          "people",
+          "directions",
+          "records",
+          "graphTruncated"
+        ],
+        "type": "object"
+      },
+      "SpaceMapAssistantVisitPerson": {
+        "additionalProperties": false,
+        "description": "Active user metadata for a person referenced by a scoped assistant-visit result.",
+        "properties": {
+          "displayName": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "displayName"
+        ],
+        "type": "object"
+      },
+      "SpaceMapAssistantVisitRecord": {
+        "additionalProperties": false,
+        "description": "One persisted cross-user Assistant Mesh inquiry or delegation creation. It contains historical metadata only and never message content or execution details.",
+        "properties": {
+          "id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SpaceMapAssistantVisitKind"
+          },
+          "recipientUserId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "visitedAt": {
+            "description": "Original persisted visit creation time.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "visitorUserId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "visitorUserId",
+          "recipientUserId",
+          "visitedAt"
+        ],
+        "type": "object"
+      },
+      "SpaceMapAssistantVisitScope": {
+        "description": "Visibility scope of an assistant-visit query. Self is limited to the caller's outbound visits; organization requires space_map.assistant_visits.view_all.",
+        "enum": [
+          "self",
+          "organization"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "SpaceMapAssistantVisitScopeSelf",
+          "SpaceMapAssistantVisitScopeOrganization"
+        ]
+      },
+      "SpaceMapAvatarGenerateEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "avatar": {
+            "$ref": "#/components/schemas/SpaceMapAvatarSpec"
+          },
+          "model": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "requestId": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "avatar"
+        ],
+        "type": "object"
+      },
+      "SpaceMapAvatarGenerateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "preferredStyle": {
+            "enum": [
+              "auto",
+              "pixel",
+              "anime"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "SpaceMapAvatarPreferredStyleAuto",
+              "SpaceMapAvatarPreferredStylePixel",
+              "SpaceMapAvatarPreferredStyleAnime"
+            ]
+          },
+          "prompt": {
+            "description": "Natural-language description of the employee's desired pixel or anime character.",
+            "maxLength": 600,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "SpaceMapAvatarSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "accentColor": {
+            "maxLength": 16,
+            "minLength": 4,
+            "type": "string"
+          },
+          "accessory": {
+            "enum": [
+              "none",
+              "glasses",
+              "headphones",
+              "cap",
+              "cat_ears",
+              "halo"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "SpaceMapAvatarAccessoryNone",
+              "SpaceMapAvatarAccessoryGlasses",
+              "SpaceMapAvatarAccessoryHeadphones",
+              "SpaceMapAvatarAccessoryCap",
+              "SpaceMapAvatarAccessoryCatEars",
+              "SpaceMapAvatarAccessoryHalo"
+            ]
+          },
+          "expression": {
+            "enum": [
+              "happy",
+              "focused",
+              "wink",
+              "cool",
+              "sleepy"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "SpaceMapAvatarExpressionHappy",
+              "SpaceMapAvatarExpressionFocused",
+              "SpaceMapAvatarExpressionWink",
+              "SpaceMapAvatarExpressionCool",
+              "SpaceMapAvatarExpressionSleepy"
+            ]
+          },
+          "hairColor": {
+            "maxLength": 16,
+            "minLength": 4,
+            "type": "string"
+          },
+          "hairStyle": {
+            "enum": [
+              "short",
+              "long",
+              "twintails",
+              "ponytail",
+              "curly",
+              "cyber"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "SpaceMapAvatarHairShort",
+              "SpaceMapAvatarHairLong",
+              "SpaceMapAvatarHairTwintails",
+              "SpaceMapAvatarHairPonytail",
+              "SpaceMapAvatarHairCurly",
+              "SpaceMapAvatarHairCyber"
+            ]
+          },
+          "outfitColor": {
+            "maxLength": 16,
+            "minLength": 4,
+            "type": "string"
+          },
+          "pantsColor": {
+            "maxLength": 16,
+            "minLength": 4,
+            "type": "string"
+          },
+          "skinColor": {
+            "maxLength": 16,
+            "minLength": 4,
+            "type": "string"
+          },
+          "statusText": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "style": {
+            "enum": [
+              "pixel",
+              "anime"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "SpaceMapAvatarStylePixel",
+              "SpaceMapAvatarStyleAnime"
+            ]
+          }
+        },
+        "required": [
+          "style",
+          "hairStyle",
+          "hairColor",
+          "skinColor",
+          "outfitColor",
+          "pantsColor",
+          "accentColor",
+          "accessory",
+          "expression"
+        ],
+        "type": "object"
+      },
+      "SpaceMapDemo": {
+        "additionalProperties": false,
+        "properties": {
+          "accessUrl": {
+            "description": "Access URL of an authorized application published with Soha App Hosting.",
+            "format": "uri-reference",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "accessUrl"
+        ],
+        "type": "object"
+      },
+      "SpaceMapFloor": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "description": "Positive floor depth in meters; zero is rejected by the server.",
+            "minimum": 0,
+            "not": {
+              "const": 0
+            },
+            "type": "number"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SpaceMapFloorKind"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapPerson"
+            },
+            "type": "array"
+          },
+          "placements": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapPlacement"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "width": {
+            "description": "Positive floor width in meters; zero is rejected by the server.",
+            "minimum": 0,
+            "not": {
+              "const": 0
+            },
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "version",
+          "width",
+          "depth",
+          "placements",
+          "people"
+        ],
+        "type": "object"
+      },
+      "SpaceMapFloorEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/SpaceMapFloor"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "type": "object"
+      },
+      "SpaceMapFloorInput": {
+        "additionalProperties": false,
+        "description": "Floor dimensions are positive meters and placement x/y are nonnegative meters. A version of 0 creates a floor with version 1. A positive version must equal the stored version. The path supplies the floor id and kind cannot change after creation. At most 500 placements are accepted. Person-seat, rack, overlap, and resource-binding rules are validated atomically.",
+        "properties": {
+          "depth": {
+            "description": "Positive floor depth in meters; zero is rejected by the server.",
+            "minimum": 0,
+            "not": {
+              "const": 0
+            },
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SpaceMapFloorKind"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "placements": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapPlacementInput"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "version": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "width": {
+            "description": "Positive floor width in meters; zero is rejected by the server.",
+            "minimum": 0,
+            "not": {
+              "const": 0
+            },
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "version",
+          "width",
+          "depth",
+          "placements"
+        ],
+        "type": "object"
+      },
+      "SpaceMapFloorKind": {
+        "description": "Physical floor category. A floor's kind is immutable after creation.",
+        "enum": [
+          "office",
+          "machine_room"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "SpaceMapFloorKindOffice",
+          "SpaceMapFloorKindMachineRoom"
+        ]
+      },
+      "SpaceMapFloorListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "canManage": {
+            "description": "True only when the principal has space_map.layouts.manage.",
+            "type": "boolean"
+          },
+          "canViewMachineRoom": {
+            "description": "True only when the principal has space_map.machine_room.view; management permission does not imply this.",
+            "type": "boolean"
+          },
+          "floors": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapFloorSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "floors",
+          "canManage",
+          "canViewMachineRoom"
+        ],
+        "type": "object"
+      },
+      "SpaceMapFloorSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SpaceMapFloorKind"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SpaceMapKnowledgeItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "SpaceMapPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/SpaceMapActivityState"
+          },
+          "avatarUrl": {
+            "description": "Optional avatar URL for the organization employee. It is not a session or credential value.",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "displayName": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "displayName",
+          "activity"
+        ],
+        "type": "object"
+      },
+      "SpaceMapPersonListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Bounded active organization employees for layout assignment.",
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapPerson"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SpaceMapPlacement": {
+        "additionalProperties": false,
+        "description": "A visible placement. Rack-mounted assets report parent-rack geometry. When the principal lacks read authorization for a bound source, resourceKind and resourceId are omitted and no href is emitted.",
+        "properties": {
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SpaceMapPlacementKind"
+          },
+          "label": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rackId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rackUnits": {
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resourceHref": {
+            "description": "Existing built-UI link for the authorized owning resource, either /compute/runtimes/hosts/{id} or /network-access/nas-bindings. Omitted when the source read authorization check fails.",
+            "format": "uri-reference",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "resourceId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "resourceKind": {
+            "$ref": "#/components/schemas/SpaceMapResourceKind"
+          },
+          "resourceStatus": {
+            "description": "Optional redacted status for a resource the principal may read. Omitted with the binding identifiers when source visibility is unavailable.",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "startUnit": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unitHeight": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "userId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "x": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "y": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "SpaceMapPlacementInput": {
+        "additionalProperties": false,
+        "description": "One placement in floor meters. x and y are nonnegative. userId is permitted only for a seat and must identify at most one active person seat across all floors. rackId is permitted only for a rack-mounted asset, whose position and footprint come from the parent rack. rackUnits is 1..60; startUnit and unitHeight must be positive. Rack-mounted ranges must not overlap. A resource binding is allowed only when resourceKind matches the placement kind and is unique across the map.",
+        "properties": {
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SpaceMapPlacementKind"
+          },
+          "label": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rackId": {
+            "description": "Parent rack placement id for a rack-mounted server, switch, or network_device. The parent rack supplies geometry and overlap is rejected.",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rackUnits": {
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resourceId": {
+            "description": "Existing docker_host or nas_binding identifier. The server verifies the placement kind and map-wide uniqueness and omits the binding identifier when the principal lacks source read authorization.",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "resourceKind": {
+            "$ref": "#/components/schemas/SpaceMapResourceKind"
+          },
+          "startUnit": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unitHeight": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "userId": {
+            "description": "Optional active organization employee assigned to a seat. Rejected for non-seat placements and reused by another active seat.",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "x": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "y": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "SpaceMapPlacementKind": {
+        "description": "Floor placement category. Seats may reference one person; racks contain measurable rack-mounted assets.",
+        "enum": [
+          "seat",
+          "rack",
+          "server",
+          "switch",
+          "network_device"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "SpaceMapPlacementKindSeat",
+          "SpaceMapPlacementKindRack",
+          "SpaceMapPlacementKindServer",
+          "SpaceMapPlacementKindSwitch",
+          "SpaceMapPlacementKindNetworkDevice"
+        ]
+      },
+      "SpaceMapResourceKind": {
+        "description": "Existing resource kinds that may be linked from a placement. Other resource kinds and external hosting links are rejected.",
+        "enum": [
+          "docker_host",
+          "nas_binding"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "SpaceMapResourceKindDockerHost",
+          "SpaceMapResourceKindNasBinding"
+        ]
+      },
+      "SpaceMapResourceLocationEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "floorId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "placementId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "floorId",
+          "placementId"
+        ],
+        "type": "object"
+      },
+      "SpaceMapSeatMapImportEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "description": "Suggested positive floor depth in meters.",
+            "minimum": 0,
+            "not": {
+              "const": 0
+            },
+            "type": "number"
+          },
+          "model": {
+            "description": "Public model identifier from AI Workbench used for conversion.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "placements": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapPlacementInput"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "requestId": {
+            "description": "AI Gateway relay request identifier for traceability.",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "width": {
+            "description": "Suggested positive floor width in meters.",
+            "minimum": 0,
+            "not": {
+              "const": 0
+            },
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "width",
+          "depth",
+          "placements",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "SpaceMapSeatMapImportInput": {
+        "additionalProperties": false,
+        "description": "Enterprise office seating map image submitted to the AI Workbench model for conversion into a 3D office seat layout draft.",
+        "properties": {
+          "depthHint": {
+            "description": "Optional floor depth in meters used to calibrate extracted seat coordinates.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "number"
+          },
+          "floorName": {
+            "description": "Optional floor name hint to preserve in the generated draft.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "imageDataUrl": {
+            "description": "Base64 data URL (PNG, JPEG, or WebP) of the office seating chart image.",
+            "maxLength": 8388608,
+            "minLength": 24,
+            "type": "string"
+          },
+          "notes": {
+            "description": "Optional layout hints such as row naming or seating zones.",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "widthHint": {
+            "description": "Optional floor width in meters used to calibrate extracted seat coordinates.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "imageDataUrl"
+        ],
+        "type": "object"
+      },
+      "SpaceMapSeatShowcaseEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "demos": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapDemo"
+            },
+            "type": "array"
+          },
+          "experienceCards": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapKnowledgeItem"
+            },
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapKnowledgeItem"
+            },
+            "type": "array"
+          },
+          "unavailableSources": {
+            "description": "Sources whose existing visibility check or read failed. Other sources remain populated independently.",
+            "items": {
+              "$ref": "#/components/schemas/SpaceMapShowcaseSource"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills",
+          "experienceCards",
+          "demos",
+          "unavailableSources"
+        ],
+        "type": "object"
+      },
+      "SpaceMapShowcaseSource": {
+        "description": "Showcase sources with existing visibility rules. Wi-Fi collection and external hosting are not sources.",
+        "enum": [
+          "assistant_mesh",
+          "app_hosting"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "SpaceMapShowcaseSourceAssistantMesh",
+          "SpaceMapShowcaseSourceAppHosting"
+        ]
+      },
       "StorageDriverDescriptor": {
         "additionalProperties": false,
         "properties": {
@@ -148594,6 +149580,566 @@
           "Source Control"
         ]
       }
+    },
+    "/space-map/activity": {
+      "post": {
+        "description": "Records foreground activity for the authenticated organization portal principal using the server clock and a five-minute foreground window. The server exposes only active for recent foreground use, inactive otherwise, or unknown when activity cannot be established. Session tokens and logs are never returned.",
+        "operationId": "recordSpaceMapActivity",
+        "responses": {
+          "204": {
+            "description": "Activity recorded; no session or activity-log data is returned."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/space-map/assistant-visits": {
+      "get": {
+        "description": "Returns historical cross-user Assistant Mesh visit metadata for active users in the current standalone deployment. Each visit is one persisted Assistant Mesh inquiry or delegation creation; retries and aliases are coalesced, and replies or status changes do not create a visit. Self scope is limited to the caller's outbound visits. Selecting another visitor or using organization scope additionally requires space_map.assistant_visits.view_all and never discloses whether a person or visit exists. Direction counts cover the queried window and are independent of timeline pagination. At most 100 directions are returned, ordered by count descending and then both stable user IDs; graphTruncated marks additional directions. Records are stably ordered by created timestamp, kind, and ID, and nextCursor resumes the same scoped query. The response contains no message bodies, citations, request input, results, or internal execution information; the graph is historical metadata only.",
+        "operationId": "listSpaceMapAssistantVisits",
+        "parameters": [
+          {
+            "description": "Self limits results to the caller's outbound visits. Organization requires space_map.assistant_visits.view_all.",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "self",
+              "enum": [
+                "self",
+                "organization"
+              ],
+              "type": "string",
+              "x-enum-varnames": [
+                "SpaceMapAssistantVisitQueryScopeSelf",
+                "SpaceMapAssistantVisitQueryScopeOrganization"
+              ]
+            }
+          },
+          {
+            "description": "Visitor user UUID. A visitor other than the caller requires space_map.assistant_visits.view_all.",
+            "in": "query",
+            "name": "visitorUserId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Recipient user UUID.",
+            "in": "query",
+            "name": "recipientUserId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization-only case-insensitive name or username filter for visitors. It is invalid with self scope.",
+            "in": "query",
+            "name": "visitorQuery",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive RFC3339 start of the queried window. Supply together with until. Defaults with until to the last rolling seven days.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exclusive RFC3339 end of the queried window. Supply together with from. Defaults to server time; the maximum window is 30 days.",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Opaque scoped cursor returned by this operation for the same filters and window.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 1500,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapAssistantVisitEnvelope"
+                }
+              }
+            },
+            "description": "Scoped Assistant Mesh visit directions and page.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/space-map/avatar/generate": {
+      "post": {
+        "description": "Generates a personalized pixel or chibi anime 3D character specification from a natural-language prompt using the model configured in AI Workbench. Available to authenticated portal employees.",
+        "operationId": "generateSpaceMapAvatar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceMapAvatarGenerateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapAvatarGenerateEnvelope"
+                }
+              }
+            },
+            "description": "Normalized 3D character appearance generated by the AI Workbench model."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view",
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/space-map/floors": {
+      "get": {
+        "description": "Lists floor summaries for the organization portal principal. Requires identity.portal.view. Machine-room summaries are included only when the principal also has space_map.machine_room.view. canManage reflects space_map.layouts.manage and never implies machine-room visibility.",
+        "operationId": "listSpaceMapFloors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapFloorListEnvelope"
+                }
+              }
+            },
+            "description": "Visible floor summaries and the current principal's space-map capabilities."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/space-map/floors/{floorId}": {
+      "get": {
+        "description": "Returns one floor and its placements and people. Requires identity.portal.view. A machine_room floor additionally requires space_map.machine_room.view; management permission does not grant it.",
+        "operationId": "getSpaceMapFloor",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapFloorEnvelope"
+                }
+              }
+            },
+            "description": "Floor detail visible to the current organization portal principal."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "floorId",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "description": "Creates or replaces the floor named by floorId. Version 0 creates a floor with version 1. On creation, use an office- or room- floor ID prefix matching the floor kind. Office floors contain seats, and machine rooms contain racks and equipment. Floor kind is immutable after creation. A machine_room write also requires space_map.machine_room.view. Version mismatches and cross-floor uniqueness conflicts return 409. Invalid placements and rack ranges return 400.",
+        "operationId": "saveSpaceMapFloor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceMapFloorInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapFloorEnvelope"
+                }
+              }
+            },
+            "description": "Saved floor with its current version and visible resource metadata."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view",
+            "space_map.layouts.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/space-map/floors/{floorId}/seats/{seatId}/showcase": {
+      "get": {
+        "description": "Returns knowledge, experience cards, demos, and per-source availability for an office seat. Requires identity.portal.view. Only assistant_mesh and app_hosting sources are queried under each source's existing visibility rules. A failing source appears in unavailableSources without hiding successful sources. No Wi-Fi collection or external hosting source is queried.",
+        "operationId": "getSpaceMapSeatShowcase",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapSeatShowcaseEnvelope"
+                }
+              }
+            },
+            "description": "Seat showcase with independent source availability."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "floorId",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "seatId",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/space-map/floors/import-seat-map": {
+      "post": {
+        "description": "Converts an uploaded enterprise office seating map image into a previewable 3D floor draft using the model configured in AI Workbench. Requires identity.portal.view, space_map.layouts.manage, and observe.ai.chat. Never persists changes automatically; callers review the generated seats in 3D and save through PUT /space-map/floors/{floorId}.",
+        "operationId": "importSpaceMapSeatMap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceMapSeatMapImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapSeatMapImportEnvelope"
+                }
+              }
+            },
+            "description": "Normalized office floor draft extracted by the AI Workbench model."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view",
+            "space_map.layouts.manage",
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/space-map/people": {
+      "get": {
+        "description": "Searches a bounded set of active organization employees for layout assignment. Requires identity.portal.view and space_map.layouts.manage. Results never include inactive employees, service principals, session tokens, or activity logs.",
+        "operationId": "searchSpaceMapPeople",
+        "parameters": [
+          {
+            "description": "Case-insensitive display-name or employee identifier search. Empty returns the bounded active roster.",
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapPersonListEnvelope"
+                }
+              }
+            },
+            "description": "Bounded active employee results for layout assignment."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view",
+            "space_map.layouts.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/space-map/resources/{resourceKind}/{resourceId}": {
+      "get": {
+        "description": "Locates a map placement for an existing docker_host or nas_binding resource after checking the current principal's ordinary read authorization for that source. Requires identity.portal.view; a machine-room placement also requires space_map.machine_room.view. Returns 404 when the resource is unbound or not visible. Links target the existing /compute/runtimes/hosts/{id} or /network-access/nas-bindings item rather than exposing a source API through this endpoint.",
+        "operationId": "locateSpaceMapResource",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceMapResourceLocationEnvelope"
+                }
+              }
+            },
+            "description": "Bound floor and placement identifiers after source visibility checks."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Portal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "resourceKind",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SpaceMapResourceKind"
+          }
+        },
+        {
+          "in": "path",
+          "name": "resourceId",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ]
     },
     "/ssh/capability": {
       "get": {

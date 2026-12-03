@@ -100,6 +100,29 @@ func (s *Reception) prepare(ctx context.Context, p identity.Principal) (identity
 	return current, nil
 }
 
+// AuthorizeVisitMetadata applies existing Heya eligibility to ordinary users.
+// Space Map checks organization review authorization independently.
+func (s *Reception) AuthorizeVisitMetadata(ctx context.Context, p identity.Principal, reviewer bool) error {
+	if !reviewer {
+		_, err := s.prepare(ctx, p)
+		return err
+	}
+	if p.AccessTokenID != "" || p.GovernedAI != nil {
+		return apperrors.ErrAccessDenied
+	}
+	if err := s.assets.requireActive(ctx, p.UserID); err != nil {
+		return err
+	}
+	settings, err := s.assets.settings(ctx)
+	if err != nil {
+		return err
+	}
+	if !settings.Enabled {
+		return fmt.Errorf("%w: assistant mesh is disabled", apperrors.ErrAccessDenied)
+	}
+	return nil
+}
+
 func (s *Reception) requireHeya(ctx context.Context, p identity.Principal) error {
 	access, err := s.access.GetPersonalAgentAccess(ctx, p)
 	if err != nil {

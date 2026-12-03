@@ -9,6 +9,7 @@ import {
   listEndpointDevices,
   listNetworkGateways,
   listNetworkMihomoProfiles,
+  getNetworkNASBinding,
   listNetworkNASBindings,
   listNetworkAccessNetworks,
   listNetworkResources,
@@ -90,6 +91,13 @@ export const networkAccessQueries = {
       queryKey: networkAccessKeys.nasBindings.list(filters),
       queryFn: () => listNetworkNASBindings(filters),
       enabled,
+    }),
+  nasBinding: (bindingId: string, enabled: boolean) =>
+    queryOptions({
+      queryKey: networkAccessKeys.nasBindings.detail(bindingId),
+      queryFn: () => getNetworkNASBinding(bindingId),
+      enabled: enabled && Boolean(bindingId),
+      retry: false,
     }),
   siteProfileBindings: (filters: NetworkSiteProfileBindingFilters, enabled = true) =>
     queryOptions({

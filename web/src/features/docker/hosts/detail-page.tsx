@@ -15,6 +15,7 @@ import {
 } from '@/features/compute'
 import { useAIPageContext } from '@/features/copilot'
 import { localeText, useI18n } from '@/i18n'
+import { SpaceMapLocateButton } from '@/features/space-map'
 import { formatDateTime } from '@/utils/time'
 import { dockerQueries } from '../queries'
 import {
@@ -81,6 +82,7 @@ export function DockerHostDetailPage() {
         ]}
         actions={
           <Space>
+            <SpaceMapLocateButton resourceId={id} resourceKind="docker_host" />
             <ManagementRefreshButton
               tooltip={localeText(localeCode, '刷新', 'Refresh')}
               aria-label={localeText(localeCode, '刷新主机', 'Refresh host')}

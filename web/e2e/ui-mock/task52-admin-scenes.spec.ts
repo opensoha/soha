@@ -244,7 +244,7 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
           },
         },
       }
-    if (path === '/auth/refresh') return undefined
+    if (path === '/auth/refresh' || path === '/space-map/activity') return undefined
     if (method !== 'GET') {
       state.writes.push({ method, path, body: request.postDataJSON() ?? {} })
       if (state.batch && path === '/auth/sessions/session-a/revoke') return { body: {} }

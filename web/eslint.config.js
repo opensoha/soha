@@ -6,6 +6,7 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 import { tableRowActionMenuRule } from './scripts/eslint-rules/table-row-action-menu.mjs'
+import { noToolbarSmallControlsRule } from './scripts/eslint-rules/layout-safety.mjs'
 
 const ROW_ACTION_MENU_ENFORCED_FILES = [
   'src/utils/table-columns.ts',
@@ -219,6 +220,7 @@ const sohaUiPlugin = {
       },
     },
     'table-row-action-menu': tableRowActionMenuRule,
+    'no-toolbar-small-controls': noToolbarSmallControlsRule,
   },
 }
 
@@ -263,6 +265,7 @@ export default tseslint.config(
     },
     rules: {
       'soha-ui/restrained-explanatory-copy': 'error',
+      'soha-ui/no-toolbar-small-controls': 'error',
       'no-restricted-imports': [
         'error',
         {
