@@ -89,9 +89,13 @@ func tlsManager(item *unstructured.Unstructured) cr.TLSCertificateManager {
 func safeTLSConditionReason(raw any) string {
 	// Only known controller codes are exposed. Reasons and messages are otherwise
 	// free-form, and can carry information about providers or downstream resources.
-	switch raw {
+	reason, ok := raw.(string)
+	if !ok {
+		return ""
+	}
+	switch reason {
 	case "ManuallyTriggered", "DoesNotExist", "Expired", "Renewing", "SecretMismatch", "IncorrectIssuer", "InvalidKeyPair", "Failed", "Pending", "Issued", "RequestChanged", "InvalidRequest", "MissingData":
-		return raw.(string)
+		return reason
 	default:
 		return ""
 	}
@@ -188,7 +192,7 @@ func RetryTLSCertificate(ctx context.Context, client dynamic.ResourceInterface, 
 // A caller may confirm an ambiguous outcome only by reading the resource back.
 func UpdateTLSCertificateStatus(ctx context.Context, config *rest.Config, item *unstructured.Unstructured) (*unstructured.Unstructured, error) {
 	if config == nil {
-		return nil, errors.New("Kubernetes REST client unavailable")
+		return nil, errors.New("the Kubernetes REST client is unavailable")
 	}
 	baseClient, err := rest.HTTPClientFor(config)
 	if err != nil {
@@ -198,7 +202,7 @@ func UpdateTLSCertificateStatus(ctx context.Context, config *rest.Config, item *
 	// policy below is isolated to this status write.
 	httpClient := *baseClient
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
-		return errors.New("Kubernetes status updates must not follow redirects")
+		return errors.New("redirects are not allowed for Kubernetes status updates")
 	}
 	core, err := corev1.NewForConfigAndClient(config, &httpClient)
 	if err != nil {
