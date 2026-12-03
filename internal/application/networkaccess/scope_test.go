@@ -58,7 +58,7 @@ func (s *scopeStore) GetDevice(context.Context, string) (domain.Device, error) {
 	return s.device, nil
 }
 
-func (s *scopeStore) UpdateDevice(_ context.Context, _ string, _ domain.DeviceInput, _ time.Time) (domain.Device, error) {
+func (s *scopeStore) UpdateDevice(_ context.Context, _, _ string, _ domain.DeviceInput, _ time.Time) (domain.Device, error) {
 	s.updates++
 	return s.device, nil
 }

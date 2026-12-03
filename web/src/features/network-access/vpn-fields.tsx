@@ -1,5 +1,7 @@
+import type { MetadataTagTone } from '@/components/status-tag'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useI18n } from '@/i18n'
+import type { LocaleCode } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
 import type {
   NetworkVPNProfileConfig,
@@ -8,7 +10,9 @@ import type {
 import { useQuery } from '@tanstack/react-query'
 import { Form, Input, InputNumber, Select, Switch } from 'antd'
 import { networkAccessQueries } from './queries'
+import { normalizeSubnetMappings } from './subnet-mapping'
 import { vpnDocuments, vpnKeys } from './vpn-api'
+import { VPNSubnetMappingsField } from './vpn-subnet-mappings-field'
 export const vpnPolicyDefaults: NetworkVPNSelectionPolicyConfig = {
   name: '',
   strategy: 'latency',
@@ -35,7 +39,157 @@ export const vpnProfileDefaults: NetworkVPNProfileConfig = {
   allowManualSelection: true,
   enabled: false,
   assignments: { userIds: [], teamIds: [], deviceIds: [] },
+  routingMode: 'split',
+  coexistencePolicy: 'intersection',
+  interceptionPreference: 'auto',
+  subnetMappings: [],
 }
+
+export const VPN_ROUTING_MODES = ['split', 'global', 'user_selectable'] as const
+export const VPN_COEXISTENCE_POLICIES = ['intersection', 'vpn_global_priority'] as const
+export const VPN_INTERCEPTION_PREFERENCES = ['auto', 'routing', 'tun'] as const
+
+const ROUTING_MODE_LABELS: Record<(typeof VPN_ROUTING_MODES)[number], readonly [string, string]> = {
+  split: ['分流模式', 'Split routing'],
+  global: ['全局模式', 'Global routing'],
+  user_selectable: ['用户可选', 'User selectable'],
+}
+
+const COEXISTENCE_POLICY_LABELS: Record<
+  (typeof VPN_COEXISTENCE_POLICIES)[number],
+  readonly [string, string]
+> = {
+  intersection: ['取交集', 'Intersection'],
+  vpn_global_priority: ['VPN 优先', 'VPN global priority'],
+}
+
+const INTERCEPTION_PREFERENCE_LABELS: Record<
+  (typeof VPN_INTERCEPTION_PREFERENCES)[number],
+  readonly [string, string]
+> = {
+  auto: ['自动', 'Automatic'],
+  routing: ['路由表', 'Routing table'],
+  tun: ['TUN', 'TUN interface'],
+}
+
+const ROUTING_MODE_TONES: Record<(typeof VPN_ROUTING_MODES)[number], MetadataTagTone> = {
+  split: 'blue',
+  global: 'purple',
+  user_selectable: 'cyan',
+}
+
+const COEXISTENCE_POLICY_TONES: Record<(typeof VPN_COEXISTENCE_POLICIES)[number], MetadataTagTone> =
+  {
+    intersection: 'cyan',
+    vpn_global_priority: 'gold',
+  }
+
+const INTERCEPTION_PREFERENCE_TONES: Record<
+  (typeof VPN_INTERCEPTION_PREFERENCES)[number],
+  MetadataTagTone
+> = {
+  auto: 'default',
+  routing: 'blue',
+  tun: 'purple',
+}
+
+function localized(
+  labels: readonly [string, string] | undefined,
+  locale: LocaleCode,
+  fallback: string,
+) {
+  if (!labels) return fallback
+  return locale === 'zh_CN' ? labels[0] : labels[1]
+}
+
+export function vpnRoutingModeLabel(value: string | undefined, locale: LocaleCode): string {
+  return localized(
+    ROUTING_MODE_LABELS[value as (typeof VPN_ROUTING_MODES)[number]],
+    locale,
+    value || '-',
+  )
+}
+
+export function vpnCoexistencePolicyLabel(value: string | undefined, locale: LocaleCode): string {
+  return localized(
+    COEXISTENCE_POLICY_LABELS[value as (typeof VPN_COEXISTENCE_POLICIES)[number]],
+    locale,
+    value || '-',
+  )
+}
+
+export function vpnInterceptionPreferenceLabel(
+  value: string | undefined,
+  locale: LocaleCode,
+): string {
+  return localized(
+    INTERCEPTION_PREFERENCE_LABELS[value as (typeof VPN_INTERCEPTION_PREFERENCES)[number]],
+    locale,
+    value || '-',
+  )
+}
+
+export function vpnRoutingModeTone(value: string | undefined): MetadataTagTone {
+  return ROUTING_MODE_TONES[value as (typeof VPN_ROUTING_MODES)[number]] ?? 'default'
+}
+
+export function vpnCoexistencePolicyTone(value: string | undefined): MetadataTagTone {
+  return COEXISTENCE_POLICY_TONES[value as (typeof VPN_COEXISTENCE_POLICIES)[number]] ?? 'default'
+}
+
+export function vpnInterceptionPreferenceTone(value: string | undefined): MetadataTagTone {
+  return (
+    INTERCEPTION_PREFERENCE_TONES[value as (typeof VPN_INTERCEPTION_PREFERENCES)[number]] ??
+    'default'
+  )
+}
+
+function uniqueStrings(values: readonly string[] | undefined): string[] {
+  return [...new Set((values ?? []).map((value) => value.trim()).filter(Boolean))]
+}
+
+function isAllowed<T extends string>(value: string | undefined, allowed: readonly T[]): value is T {
+  return value != null && (allowed as readonly string[]).includes(value)
+}
+
+export function normalizeVPNProfileValues(
+  values?: Partial<NetworkVPNProfileConfig> | null,
+): NetworkVPNProfileConfig {
+  const assignments = values?.assignments ?? vpnProfileDefaults.assignments
+  return {
+    ...vpnProfileDefaults,
+    ...values,
+    name: (values?.name ?? '').trim(),
+    siteId: (values?.siteId ?? '').trim(),
+    networkSpaceId: (values?.networkSpaceId ?? '').trim(),
+    resourceIds: uniqueStrings(values?.resourceIds),
+    gatewayIds: uniqueStrings(values?.gatewayIds),
+    selectionPolicyId: (values?.selectionPolicyId ?? '').trim(),
+    assignments: {
+      userIds: uniqueStrings(assignments.userIds),
+      teamIds: uniqueStrings(assignments.teamIds),
+      deviceIds: uniqueStrings(assignments.deviceIds),
+    },
+    routingMode: isAllowed(values?.routingMode, VPN_ROUTING_MODES)
+      ? values.routingMode
+      : vpnProfileDefaults.routingMode,
+    coexistencePolicy: isAllowed(values?.coexistencePolicy, VPN_COEXISTENCE_POLICIES)
+      ? values.coexistencePolicy
+      : vpnProfileDefaults.coexistencePolicy,
+    interceptionPreference: isAllowed(values?.interceptionPreference, VPN_INTERCEPTION_PREFERENCES)
+      ? values.interceptionPreference
+      : vpnProfileDefaults.interceptionPreference,
+    subnetMappings: normalizeSubnetMappings(values?.subnetMappings),
+  }
+}
+
+function unsupportedValue(allowed: readonly string[]) {
+  return (_: unknown, value?: string) =>
+    !value || allowed.includes(value)
+      ? Promise.resolve()
+      : Promise.reject(new Error('Unsupported value'))
+}
+
 export function VPNProfileFields({ can }: { can: (key: string) => boolean }) {
   const { localeCode } = useI18n()
   const text = (zh: string, en: string) => (localeCode === 'zh_CN' ? zh : en)
@@ -103,6 +257,42 @@ export function VPNProfileFields({ can }: { can: (key: string) => boolean }) {
           ]}
         />
       </Form.Item>
+      <Form.Item
+        name="routingMode"
+        label={text('分流模式', 'Split routing')}
+        rules={[{ required: true }, { validator: unsupportedValue(VPN_ROUTING_MODES) }]}
+      >
+        <Select
+          options={VPN_ROUTING_MODES.map((value) => ({
+            value,
+            label: localized(ROUTING_MODE_LABELS[value], localeCode, value),
+          }))}
+        />
+      </Form.Item>
+      <Form.Item
+        name="coexistencePolicy"
+        label={text('VPN + Mihomo 共存策略', 'VPN and Mihomo coexistence')}
+        rules={[{ required: true }, { validator: unsupportedValue(VPN_COEXISTENCE_POLICIES) }]}
+      >
+        <Select
+          options={VPN_COEXISTENCE_POLICIES.map((value) => ({
+            value,
+            label: localized(COEXISTENCE_POLICY_LABELS[value], localeCode, value),
+          }))}
+        />
+      </Form.Item>
+      <Form.Item
+        name="interceptionPreference"
+        label={text('流量劫持方式', 'Traffic interception')}
+        rules={[{ required: true }, { validator: unsupportedValue(VPN_INTERCEPTION_PREFERENCES) }]}
+      >
+        <Select
+          options={VPN_INTERCEPTION_PREFERENCES.map((value) => ({
+            value,
+            label: localized(INTERCEPTION_PREFERENCE_LABELS[value], localeCode, value),
+          }))}
+        />
+      </Form.Item>
       <Form.Item name="resourceIds" label={text('受保护资源', 'Protected resources')}>
         <Select
           mode="multiple"
@@ -132,6 +322,7 @@ export function VPNProfileFields({ can }: { can: (key: string) => boolean }) {
           options={visiblePoliciesData?.map((p) => ({ value: p.id, label: p.configuration.name }))}
         />
       </Form.Item>
+      <VPNSubnetMappingsField can={can} />
       <Form.Item name={['assignments', 'userIds']} label={text('分配用户 ID', 'Assigned user IDs')}>
         <Select mode="tags" tokenSeparators={[',']} />
       </Form.Item>

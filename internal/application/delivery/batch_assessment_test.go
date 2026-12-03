@@ -17,7 +17,6 @@ import (
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
-	networkingv1 "k8s.io/api/networking/v1"
 	"sigs.k8s.io/yaml"
 )
 
@@ -140,7 +139,7 @@ func TestManifestAssessmentRequiresCurrentCompleteFreshInventory(t *testing.T) {
 
 func TestIngressCandidatesMatchFrozenRoutesAndCurrentTarget(t *testing.T) {
 	content := "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: app\nspec:\n  tls:\n    - hosts: [app.example]\n  rules:\n    - host: app.example\n      http:\n        paths:\n          - path: /app\n            pathType: Prefix\n            backend:\n              service:\n                name: api\n                port:\n                  number: 80\n"
-	var desired networkingv1.Ingress
+	var desired desiredIngressManifest
 	if err := yaml.Unmarshal([]byte(content), &desired); err != nil {
 		t.Fatal(err)
 	}
@@ -169,9 +168,26 @@ func TestIngressCandidatesMatchFrozenRoutesAndCurrentTarget(t *testing.T) {
 	if err := assessTargetAccess(context.Background(), assessmentHTTPInput(t, candidates[0].URL, "/other"), candidates, &result); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatal("probe escaped the frozen ingress path")
 	}
-	documents, err := accessManifestDocuments(content + "---\nkind: Secret\nstringData:\n  password: hidden\n")
+	documents, err := accessManifestDocuments("---\n" + content + "---\n\n---\nkind: Secret\nstringData:\n  password: hidden\n")
 	if err != nil || len(documents) != 1 || strings.Contains(documents[0].Content, "hidden") {
 		t.Fatalf("access parsing retained secrets: %+v %v", documents, err)
+	}
+	jsonDocs, err := accessManifestDocuments("{\n\t\"kind\": \"Service\",\n\t\"metadata\": {\"name\": \"api\"}\n}\n{\"kind\":\"Ingress\",\"metadata\":{\"name\":\"web\"}}")
+	if err != nil || len(jsonDocs) != 2 || jsonDocs[0].Kind != "Service" || jsonDocs[1].Kind != "Ingress" {
+		t.Fatalf("concatenated json access documents failed: %+v %v", jsonDocs, err)
+	}
+	flowYAMLDocs, err := accessManifestDocuments("{apiVersion: v1, kind: Service, metadata: {name: api}}")
+	if err != nil || len(flowYAMLDocs) != 1 || flowYAMLDocs[0].Kind != "Service" {
+		t.Fatalf("flow-style YAML access document failed: %+v %v", flowYAMLDocs, err)
+	}
+	mixedDocs, err := accessManifestDocuments("{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\"}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\n")
+	if err != nil || len(mixedDocs) != 1 || mixedDocs[0].Kind != "Service" {
+		t.Fatalf("mixed JSON+YAML access documents failed: %+v %v", mixedDocs, err)
+	}
+	for _, invalid := range []string{"- scalar-list-not-object\n", "[{\"kind\":\"Service\"}]"} {
+		if _, err := accessManifestDocuments(invalid); !errors.Is(err, apperrors.ErrConflict) {
+			t.Fatalf("expected non-object document %q to return ErrConflict, got %v", invalid, err)
+		}
 	}
 }
 

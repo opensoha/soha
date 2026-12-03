@@ -75,6 +75,7 @@ type daemonSetResourceHandler struct {
 	reader DaemonSetReader
 	editor DaemonSetEditor
 }
+type workloadFinOpsHandler struct{ service WorkloadFinOpsService }
 type jobResourceHandler struct{ service JobService }
 type cronJobResourceHandler struct{ service CronJobService }
 type workloadInventoryResourceHandler struct {
@@ -148,6 +149,7 @@ type PlatformHandler struct {
 	*statefulSetResourceHandler
 	*daemonSetResourceHandler
 	*jobResourceHandler
+	*workloadFinOpsHandler
 	*cronJobResourceHandler
 	*workloadInventoryResourceHandler
 	*configMapResourceHandler
@@ -225,6 +227,7 @@ func NewPlatformHandlerWithResources(deps PlatformDependencies) (*PlatformHandle
 		daemonSetResourceHandler: &daemonSetResourceHandler{
 			reader: resources.DaemonSetReader, editor: resources.DaemonSetEditor,
 		},
+		workloadFinOpsHandler:  &workloadFinOpsHandler{service: resources.WorkloadFinOps},
 		jobResourceHandler:     &jobResourceHandler{service: resources.Jobs},
 		cronJobResourceHandler: &cronJobResourceHandler{service: resources.CronJobs},
 		workloadInventoryResourceHandler: &workloadInventoryResourceHandler{
@@ -300,7 +303,7 @@ func validatePlatformDependencies(deps PlatformDependencies) error {
 		"statefulset reader": deps.Resources.StatefulSetReader, "statefulset editor": deps.Resources.StatefulSetEditor,
 		"daemonset reader": deps.Resources.DaemonSetReader, "daemonset editor": deps.Resources.DaemonSetEditor,
 		"jobs": deps.Resources.Jobs, "cronjobs": deps.Resources.CronJobs,
-		"workload inventory": deps.Resources.WorkloadInventory, "resource creator": deps.Resources.Creator,
+		"workload inventory": deps.Resources.WorkloadInventory, "workload FinOps": deps.Resources.WorkloadFinOps, "resource creator": deps.Resources.Creator,
 		"resource creation":  deps.Resources.ResourceCreation,
 		"workload snapshots": deps.Resources.WorkloadSnapshots,
 		"configmaps":         deps.Resources.ConfigMaps, "secrets": deps.Resources.Secrets,

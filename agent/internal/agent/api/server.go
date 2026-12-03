@@ -143,6 +143,7 @@ func registerPlatformRoutes(router *gin.Engine, cfg cfgpkg.Config, client *k8sag
 	registerPlatformRBACRoutes(platform, client)
 	registerPlatformNetworkRoutes(platform, client)
 	registerTopologySnapshotRoute(platform, client, actions)
+	registerTLSLifecycleRoutes(platform, client, actions)
 	registerPlatformStorageRoutes(platform, client)
 	registerPlatformHelmReadRoutes(platform, client)
 	registerPlatformWorkloadMutationRoutes(platform, client, actions)

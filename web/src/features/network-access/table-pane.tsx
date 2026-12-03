@@ -24,6 +24,9 @@ interface TablePaneProps<
   loading: boolean
   error: boolean | Error | null
   errorDescription?: string
+  filters?: ReactNode
+  filtersActive?: boolean
+  onResetFilters?: () => void
   onRefresh: () => void
   refreshing: boolean
   searchPlaceholder: string
@@ -38,10 +41,13 @@ export function TablePane<
   createAction,
   error,
   errorDescription,
+  filters,
+  filtersActive = false,
   getSearchValues,
   items: sourceItems,
   loading,
   onRefresh,
+  onResetFilters,
   refreshing,
   searchPlaceholder,
   selectedRowKey,
@@ -78,15 +84,17 @@ export function TablePane<
       <ManagementQueryPanel
         actions={
           <ManagementQueryActions
-            disabledReset={!draftSearch && !search}
+            disabledReset={!draftSearch && !search && !filtersActive}
             onReset={() => {
               setDraftSearch('')
               setSearch('')
+              onResetFilters?.()
             }}
           />
         }
         onFinish={() => setSearch(draftSearch.trim())}
       >
+        {filters}
         <ManagementKeywordField
           onChange={setDraftSearch}
           placeholder={searchPlaceholder}

@@ -12,7 +12,6 @@ import {
   Select,
   Space,
   Switch,
-  Table,
   Tabs,
   Typography,
 } from 'antd'
@@ -642,9 +641,9 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
   ]
 
   const intentColumns: TableColumnsType<ManifestDeliveryIntent> = [
-    { title: '模型', render: (_, value) => `${value.provider} / ${value.model}` },
+    { key: 'model', title: '模型', render: (_, value) => `${value.provider} / ${value.model}` },
     { title: '风险', dataIndex: 'risk', ellipsis: true },
-    { title: '资源', render: (_, value) => value.validation.resourceCount, width: 80 },
+    { key: 'resources', title: '资源', render: (_, value) => value.validation.resourceCount, width: 80 },
     {
       title: '状态',
       dataIndex: 'status',
@@ -652,6 +651,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
       render: (value) => <StatusTag value={value} />,
     },
     {
+      key: 'decision',
       title: '审核',
       width: 150,
       render: (_, value) =>
@@ -765,9 +765,11 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
             key: 'sync',
             label: '同步记录',
             children: (
-              <Table
+              <AdminTable
+                enableColumnSelection={false}
                 rowKey="id"
-                size="small"
+                scroll={{ x: 'max-content' }}
+                tableSize="small"
                 pagination={false}
                 loading={syncRunsQuery.isLoading}
                 columns={syncColumns}
@@ -779,9 +781,11 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
             key: 'ai',
             label: 'AI 提案',
             children: (
-              <Table
+              <AdminTable
+                enableColumnSelection={false}
                 rowKey="id"
-                size="small"
+                scroll={{ x: 'max-content' }}
+                tableSize="small"
                 pagination={false}
                 loading={intentsQuery.isLoading}
                 columns={intentColumns}

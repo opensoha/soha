@@ -276,7 +276,16 @@ test("active router waits for every selected workflow and preserves the original
   assert.equal(goTest.steps[0].with.ref, "${{ github.sha }}");
   assert.equal(goTest.steps.find((step) => step.name === "Test").env.GOFLAGS, "-mod=readonly");
   assert.ok(core.jobs.verify.steps.find((step) => step.name === "Verify same-source Go workspace and module state").run.includes("python3 scripts/source-workspace.py check-go"));
-  assert.equal(core.jobs.images.steps.find((step) => step.name === "Docker build").run.split("\n").filter((line) => line.startsWith("docker build ")).length, 7);
+  const coreBuilds = core.jobs.images.steps.find((step) => step.name === "Docker build").run
+    .split("\n").filter((line) => line.startsWith("docker build "));
+  assert.deepEqual(coreBuilds.map((line) => line.match(/ --target (\S+)/)?.[1] ?? "core"), [
+    "core",
+    "network-gateway-runtime",
+    "network-relay-runtime",
+    "radius-eap-test-runtime",
+    "proxy-runtime-mihomo",
+    "radius-runtime",
+  ]);
   const web = readWorkflow("web-ci");
   assert.deepEqual(Object.keys(web.on), ["workflow_call"]);
   const webGates = {
@@ -366,7 +375,7 @@ test("native proxy gate is mandatory in Core, both release SDK modes and interna
   assert.deepEqual(artifacts.with.path.trim().split("\n"), ["internal-source-report.json", "${{ runner.temp }}/opensoha-consumer-native-*/**"]);
 });
 
-test("Core strict receipt CLI rejects the wrong artifact prefix, SHA, SDK mode and cleanup", (t) => {
+test("Core strict receipt CLI accepts exact current and historical schemas and rejects drift", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "core-native-receipt-unit-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const prefix = join(realpathSync(directory), "proxy-native-source");
@@ -381,25 +390,44 @@ test("Core strict receipt CLI rejects the wrong artifact prefix, SHA, SDK mode a
     return { log, stderr, exitCode: 0, attachExitCode: 0, evidence: { result: "PASS", terminalTests,
       scopes: scopes.map(([parent, children]) => ({ parent, children, result: "PASS" })) } };
   };
-  const receipt = { schemaVersion: "proxy-native-gate/v1", result: "PASS", runId: "c".repeat(32),
-    sdk: { mode: "source" }, head, sourceArchiveSHA256: "d".repeat(64), workingTreeSHA256: "e".repeat(64),
-    terminalTests: 26, resources: [resource], cleanup: [{ ...resource, result: "PASS" }],
-    profiles: {
-      dataplane: profile("dataplane", 23, [["TestRealEngineIntegration", 22], ["TestRealUDPIntegration", 6]]),
-      parser: profile("parser", 3, [["TestRealKernelPreflightIntegration", 3]]),
-    } };
+  const receipt = (schemaVersion, terminalTests, dataplane, parser) => ({ schemaVersion, result: "PASS",
+    runId: "c".repeat(32), sdk: { mode: "source" }, head, sourceArchiveSHA256: "d".repeat(64),
+    workingTreeSHA256: "e".repeat(64), terminalTests, resources: [resource],
+    cleanup: [{ ...resource, result: "PASS" }],
+    profiles: { dataplane: profile("dataplane", ...dataplane), parser: profile("parser", ...parser) } });
+  const current = receipt("proxy-native-gate/v2", 16,
+    [15, [["TestRealEngineIntegration", 12], ["TestRealUDPIntegration", 6]]],
+    [1, [["TestRealKernelPreflightIntegration", 1]]]);
+  const historical = receipt("proxy-native-gate/v1", 26,
+    [23, [["TestRealEngineIntegration", 22], ["TestRealUDPIntegration", 6]]],
+    [3, [["TestRealKernelPreflightIntegration", 3]]]);
   const cli = join(root, "scripts/verify-native-receipt.mjs");
   const run = (path, value) => {
     writeFileSync(path, JSON.stringify(value));
     return spawnSync(process.execPath, [cli, path, "source", head], { encoding: "utf8" });
   };
-  const pass = run(receiptPath, receipt);
-  assert.equal(pass.status, 0, pass.stderr);
+  for (const value of [current, historical]) {
+    const pass = run(receiptPath, value);
+    assert.equal(pass.status, 0, pass.stderr);
+  }
   for (const [path, value, reason] of [
-    [join(directory, "different.json"), receipt, /owned artifact/],
-    [receiptPath, { ...receipt, head: "f".repeat(40) }, /identity\/mode/],
-    [receiptPath, { ...receipt, sdk: { mode: "declared" } }, /identity\/mode/],
-    [receiptPath, { ...receipt, cleanup: [] }, /cleanup is incomplete/],
+    [join(directory, "different.json"), current, /owned artifact/],
+    [receiptPath, { ...current, schemaVersion: "proxy-native-gate/v3" }, /schema/],
+    [receiptPath, { ...current, head: "f".repeat(40) }, /identity\/mode/],
+    [receiptPath, { ...current, sdk: { mode: "declared" } }, /identity\/mode/],
+    [receiptPath, { ...current, terminalTests: 15 }, /identity\/mode/],
+    [receiptPath, { ...current, profiles: { ...current.profiles,
+      dataplane: { ...current.profiles.dataplane, evidence: { ...current.profiles.dataplane.evidence, terminalTests: 14 } } } },
+    /dataplane receipt/],
+    [receiptPath, { ...current, profiles: { ...current.profiles,
+      dataplane: profile("dataplane", 15, [["TestRealEngineIntegration", 11], ["TestRealUDPIntegration", 6]]) } },
+    /dataplane receipt/],
+    [receiptPath, { ...current, profiles: { ...current.profiles, extra: profile("extra", 1, []) } },
+    /profiles do not match/],
+    [receiptPath, { ...historical, terminalTests: 25 }, /identity\/mode/],
+    [receiptPath, { ...historical, profiles: { ...historical.profiles,
+      parser: profile("parser", 3, [["TestRealKernelPreflightIntegration", 2]]) } }, /parser receipt/],
+    [receiptPath, { ...current, cleanup: [] }, /cleanup is incomplete/],
   ]) {
     const invalid = run(path, value);
     assert.equal(invalid.status, 1);

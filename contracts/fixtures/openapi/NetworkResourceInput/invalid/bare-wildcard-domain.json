@@ -1,0 +1,10 @@
+{
+  "spaceId": "space-corp",
+  "name": "Bare wildcard",
+  "kind": "wildcard_domain",
+  "target": "*",
+  "protected": true,
+  "protocol": "tcp",
+  "ports": [443],
+  "pathMode": "wireguard_ztna"
+}

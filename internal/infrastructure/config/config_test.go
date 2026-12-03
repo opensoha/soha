@@ -272,6 +272,7 @@ func TestLoadRepoDefaultConfigWithoutGeneratedEnv(t *testing.T) {
 func TestLoadRepoDefaultConfigAllowsEnvOverride(t *testing.T) {
 	t.Setenv("SOHA_CONFIG_FILE", filepath.Join("..", "..", "..", "configs", "config.example.yaml"))
 	t.Setenv("SOHA_DATABASE_HOST", "postgres")
+	t.Setenv("SOHA_K8S_READ_CACHE_MODE", "live")
 	t.Setenv("SOHA_DATABASE_PASSWORD", "override-database-password")
 	t.Setenv("SOHA_AUTH_DEV_PRINCIPAL_PASSWORD", "override-admin-password")
 	t.Setenv("SOHA_AUTH_JWT_SECRET", "override-jwt-secret-123456789012345678901")
@@ -282,6 +283,9 @@ func TestLoadRepoDefaultConfigAllowsEnvOverride(t *testing.T) {
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Kubernetes.ReadCacheMode != KubernetesReadCacheLive {
+		t.Fatalf("Kubernetes read cache mode = %q, want %q", cfg.Kubernetes.ReadCacheMode, KubernetesReadCacheLive)
 	}
 	if cfg.Database.Host != "postgres" {
 		t.Fatalf("database host = %q, want postgres", cfg.Database.Host)

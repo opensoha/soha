@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	cr "github.com/opensoha/soha/contracts/resource"
 )
 
 const (
@@ -284,6 +286,14 @@ func TestValidateNativeDockerTerminalIsSeparateAndRejectsBrowserAtRoute(t *testi
 	}
 }
 
+func TestValidateTLSCertificateRetryAllowsExplicitProductionOptIn(t *testing.T) {
+	cfg := Config{App: AppConfig{Env: "production"}, Auth: AuthConfig{BearerToken: productionAgentToken},
+		Security: SecurityConfig{AllowedActions: []string{cr.TLSCertificateRetryAction}}}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("explicit TLS Certificate retry action was rejected: %v", err)
+	}
+}
+
 func TestValidateVersionedDockerReadActions(t *testing.T) {
 	for _, action := range []string{"docker.runtime.logs.v1", "docker.runtime.files.v1"} {
 		if err := Validate(Config{App: AppConfig{Env: "production"}, Auth: AuthConfig{BearerToken: productionAgentToken}, Security: SecurityConfig{AllowedActions: []string{action}}}); err != nil {
@@ -437,5 +447,17 @@ func TestLoadUsesLoopbackDefaultAddress(t *testing.T) {
 	}
 	if cfg.HTTP.Addr != "127.0.0.1:18080" {
 		t.Fatalf("HTTP.Addr = %q, want loopback default", cfg.HTTP.Addr)
+	}
+}
+
+func TestLoadKubernetesReadCacheMode(t *testing.T) {
+	t.Setenv("SOHA_AGENT_K8S_READ_CACHE_MODE", " live ")
+	cfg, err := Load()
+	if err != nil || cfg.Kubernetes.ReadCacheMode != KubernetesReadCacheLive {
+		t.Fatalf("ReadCacheMode = %q, error = %v", cfg.Kubernetes.ReadCacheMode, err)
+	}
+	t.Setenv("SOHA_AGENT_K8S_READ_CACHE_MODE", "invalid")
+	if _, err := Load(); err == nil {
+		t.Fatal("invalid Kubernetes cache mode accepted")
 	}
 }

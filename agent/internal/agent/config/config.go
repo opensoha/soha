@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/google/uuid"
+	cr "github.com/opensoha/soha/contracts/resource"
 	"github.com/spf13/viper"
 )
 
@@ -184,12 +185,15 @@ type PrometheusConfig struct {
 	BearerToken string `mapstructure:"bearer_token"`
 }
 
+const KubernetesReadCacheLive = "live"
+
 type KubernetesConfig struct {
 	Enabled        bool              `mapstructure:"enabled"`
 	ID             string            `mapstructure:"id"`
 	Name           string            `mapstructure:"name"`
 	Kubeconfig     string            `mapstructure:"kubeconfig"`
 	KubeconfigData string            `mapstructure:"kubeconfig_data"`
+	ReadCacheMode  string            `mapstructure:"read_cache_mode"`
 	Context        string            `mapstructure:"context"`
 	Region         string            `mapstructure:"region"`
 	Environment    string            `mapstructure:"environment"`
@@ -199,6 +203,9 @@ type KubernetesConfig struct {
 func Load() (Config, error) {
 	v := newConfigViper("SOHA_AGENT", "SOHA_AGENT_CONFIG_FILE", "agent.config", "configs", ".")
 	setDefaults(v)
+	if err := v.BindEnv("kubernetes.read_cache_mode", "SOHA_AGENT_K8S_READ_CACHE_MODE", "SOHA_AGENT_KUBERNETES_READ_CACHE_MODE"); err != nil {
+		return Config{}, fmt.Errorf("bind Kubernetes read cache mode: %w", err)
+	}
 	if err := readConfig(v); err != nil {
 		return Config{}, err
 	}
@@ -211,6 +218,12 @@ func Load() (Config, error) {
 	}
 
 	cfg.Kubernetes.Kubeconfig = os.ExpandEnv(cfg.Kubernetes.Kubeconfig)
+	cfg.Kubernetes.ReadCacheMode = strings.ToLower(strings.TrimSpace(cfg.Kubernetes.ReadCacheMode))
+	switch cfg.Kubernetes.ReadCacheMode {
+	case "", "informer", KubernetesReadCacheLive:
+	default:
+		return Config{}, fmt.Errorf("kubernetes.read_cache_mode must be informer or live")
+	}
 	if err := resolveBearerTokenFiles(&cfg); err != nil {
 		return Config{}, err
 	}
@@ -440,6 +453,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("kubernetes.name", "Local Agent")
 	v.SetDefault("kubernetes.kubeconfig", "$HOME/.kube/config")
 	v.SetDefault("kubernetes.context", "")
+	v.SetDefault("kubernetes.read_cache_mode", "informer")
 	v.SetDefault("kubernetes.region", "local")
 	v.SetDefault("kubernetes.environment", "development")
 	v.SetDefault("kubernetes.labels", map[string]string{
@@ -534,6 +548,7 @@ func validateProductionAllowedActions(actions []string, allowedOrigins []string)
 func knownAction(action string) bool {
 	switch normalizeActionName(action) {
 	case "platform.nodes.drain", "platform.pods.exec",
+		cr.TLSCertificateRetryAction,
 		"platform.deployments.restart",
 		"platform.deployments.scale",
 		"platform.deployments.image",

@@ -253,3 +253,98 @@ func assertSpokeFirewallRules(t *testing.T, rules []networkprotocol.WireGuardFir
 		t.Fatalf("spoke firewall rules = %#v", rules)
 	}
 }
+
+func TestAggregateGatewaySubnetMappingsDeduplicatesAndSortsAcrossPeers(t *testing.T) {
+	mappings := []networkprotocol.WireGuardSubnetMapping{
+		{RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.1.0/24"},
+		{RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.1.0/24"},
+		{RealCIDR: "192.168.2.0/24", VirtualCIDR: "100.96.2.0/24"},
+		{RealCIDR: "192.168.3.0/24", VirtualCIDR: "100.96.0.0/24"},
+	}
+	aggregated, err := aggregateGatewaySubnetMappings("site-a", "100.96.10.0/24", mappings)
+	if err != nil {
+		t.Fatalf("aggregateGatewaySubnetMappings() error = %v", err)
+	}
+	if len(aggregated) != 3 {
+		t.Fatalf("aggregateGatewaySubnetMappings() = %#v, want 3 mappings", aggregated)
+	}
+	want := []networkprotocol.WireGuardSubnetMapping{
+		{SiteID: "site-a", RealCIDR: "192.168.3.0/24", VirtualCIDR: "100.96.0.0/24"},
+		{SiteID: "site-a", RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.1.0/24"},
+		{SiteID: "site-a", RealCIDR: "192.168.2.0/24", VirtualCIDR: "100.96.2.0/24"},
+	}
+	if !slices.Equal(aggregated, want) {
+		t.Fatalf("aggregateGatewaySubnetMappings() = %#v, want %#v", aggregated, want)
+	}
+}
+
+func TestAggregateGatewaySubnetMappingsRejectsCrossPeerConflicts(t *testing.T) {
+	for name, mappings := range map[string][]networkprotocol.WireGuardSubnetMapping{
+		"same virtual different real": {
+			{RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.1.0/24"},
+			{RealCIDR: "192.168.2.0/24", VirtualCIDR: "100.96.1.0/24"},
+		},
+		"overlapping virtuals": {
+			{RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.1.0/24"},
+			{RealCIDR: "192.168.2.0/24", VirtualCIDR: "100.96.1.0/25"},
+		},
+		"virtual overlaps overlay": {
+			{RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.16.0/24"},
+		},
+		"virtual overlaps real": {
+			{RealCIDR: "192.168.3.0/24", VirtualCIDR: "100.96.1.0/24"},
+			{RealCIDR: "192.168.1.0/24", VirtualCIDR: "192.168.3.0/24"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := aggregateGatewaySubnetMappings("site-a", "100.96.16.0/29", mappings); !errors.Is(err, apperrors.ErrConflict) {
+				t.Fatalf("aggregateGatewaySubnetMappings() error = %v, want conflict", err)
+			}
+		})
+	}
+}
+
+func TestProfileGatewaySubnetMappingsFiltersSiteAndFillsSiteID(t *testing.T) {
+	profile := &domainnetworkaccess.VPNProfileConfig{SubnetMappings: []domainnetworkaccess.VPNSubnetMapping{
+		{RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.1.0/24"},
+		{SiteID: "site-a", RealCIDR: "192.168.2.0/24", VirtualCIDR: "100.96.2.0/24"},
+		{SiteID: "site-b", RealCIDR: "192.168.3.0/24", VirtualCIDR: "100.96.3.0/24"},
+	}}
+	mappings, err := profileGatewaySubnetMappings(profile, "site-a")
+	if err != nil {
+		t.Fatalf("profileGatewaySubnetMappings() error = %v", err)
+	}
+	if len(mappings) != 2 || mappings[0].SiteID != "site-a" || mappings[1].SiteID != "site-a" {
+		t.Fatalf("profileGatewaySubnetMappings() = %#v", mappings)
+	}
+	for _, mapping := range mappings {
+		if mapping.RealCIDR == "192.168.3.0/24" {
+			t.Fatal("mapping for another site was included")
+		}
+	}
+}
+
+func TestTranslatedLeaseFirewallRulesAuthorizeVirtualDestinations(t *testing.T) {
+	now := time.Date(2026, 9, 3, 8, 0, 0, 0, time.UTC)
+	networkLeases := []networkprotocol.NetworkLease{{ID: "lease-network", CIDRs: []string{"10.77.0.0/24"}, ExpiresAt: now.Add(time.Minute)}}
+	resourceTargets := []leasedResourceTarget{{LeaseID: "lease-resource", DestinationCIDR: "10.77.0.10/32", Protocol: "tcp", Ports: []int{443}, ExpiresAt: now.Add(time.Minute)}}
+	mappings := []networkprotocol.WireGuardSubnetMapping{{SiteID: "site-a", RealCIDR: "10.77.0.0/24", VirtualCIDR: "100.96.1.0/24"}}
+	rules := translatedLeaseFirewallRules("100.96.16.2/32", networkLeases, resourceTargets, mappings)
+	destinations := map[string]string{}
+	for _, rule := range rules {
+		destinations[rule.DestinationCIDR] = rule.LeaseID
+	}
+	if destinations["100.96.1.0/24"] != "lease-network" || destinations["100.96.1.10/32"] != "lease-resource" {
+		t.Fatalf("translatedLeaseFirewallRules() = %#v", rules)
+	}
+}
+
+func TestTranslatedLeaseFirewallRulesTranslatePartialLeasePrefix(t *testing.T) {
+	now := time.Date(2026, 9, 3, 8, 0, 0, 0, time.UTC)
+	networkLeases := []networkprotocol.NetworkLease{{ID: "lease-network", CIDRs: []string{"10.77.0.128/25"}, ExpiresAt: now.Add(time.Minute)}}
+	mappings := []networkprotocol.WireGuardSubnetMapping{{SiteID: "site-a", RealCIDR: "10.77.0.0/24", VirtualCIDR: "100.96.1.0/24"}}
+	rules := translatedLeaseFirewallRules("100.96.16.2/32", networkLeases, nil, mappings)
+	if len(rules) != 1 || rules[0].DestinationCIDR != "100.96.1.128/25" {
+		t.Fatalf("translatedLeaseFirewallRules() = %#v", rules)
+	}
+}

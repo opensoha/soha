@@ -12,7 +12,7 @@ export type OverviewArtworkVariant =
   | 'governance'
   | 'security'
 
-export type SpatialNodeStatus = 'primary' | 'healthy' | 'warning' | 'critical'
+export type SpatialNodeStatus = 'primary' | 'healthy' | 'warning' | 'critical' | 'unknown'
 
 export interface SpatialTelemetryNode {
   id: string
@@ -96,6 +96,7 @@ export function statusColorHex(status: SpatialNodeStatus, palette: OverviewR3FPa
   if (status === 'critical') return palette.critical
   if (status === 'warning') return palette.warning
   if (status === 'healthy') return palette.healthy
+  if (status === 'unknown') return palette.edge
   return palette.primary
 }
 

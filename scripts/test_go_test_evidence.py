@@ -16,7 +16,7 @@ class EvidenceTests(unittest.TestCase):
                 for name in names for action in ('run', 'pass')] + [dict(Action='pass', Package=evidence.PROXY_NATIVE_PACKAGE)]
 
     def test_native_profiles_require_every_parent_intermediate_and_leaf(self):
-        for parser, terminals in ((False, 23), (True, 3)):
+        for parser, terminals in ((False, 15), (True, 1)):
             events = self.native_events(parser)
             raw = self.raw(events)
             self.assertEqual(evidence.validate_proxy_native(raw, parser=parser)['terminalTests'], terminals)

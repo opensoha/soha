@@ -415,7 +415,7 @@ spec:
   return { state, evidence }
 }
 
-test('Deployment detail connects eight tabs, four header actions, continuous history and actual ownership', async ({
+test('Deployment detail connects eight tabs, six header actions, continuous history and actual ownership', async ({
   context,
   page,
 }) => {
@@ -428,7 +428,12 @@ test('Deployment detail connects eight tabs, four header actions, continuous his
     page.locator('.soha-workload-detail-header').getByRole('switch', { name: /自动刷新/ }),
   ).toBeChecked()
   const actions = page.locator('.soha-workload-detail-actions')
-  await expect(actions.getByRole('button')).toHaveCount(4)
+  await expect(actions.getByRole('button')).toHaveCount(6)
+  await expect(actions.getByRole('button', { name: '扩缩容', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '重启', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '删除', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '差异对比', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: 'FinOps 建议', exact: true })).toBeVisible()
   await expect(actions).not.toContainText('YAML')
   await expect(actions).not.toContainText('回滚')
   expect(
@@ -650,7 +655,13 @@ test('Deployment readonly and zero-replica states do not fabricate write capabil
 }) => {
   const { state, evidence } = await setup(context, page, { readonly: true, zero: true })
   await page.goto(`${path}&tab=metrics`)
-  await expect(page.locator('.soha-workload-detail-actions').getByRole('button')).toHaveCount(1)
+  const actions = page.locator('.soha-workload-detail-actions')
+  await expect(actions.getByRole('button')).toHaveCount(3)
+  await expect(actions.getByRole('button', { name: '差异对比', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: 'FinOps 建议', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '扩缩容', exact: true })).toHaveCount(0)
+  await expect(actions.getByRole('button', { name: '重启', exact: true })).toHaveCount(0)
+  await expect(actions.getByRole('button', { name: '删除', exact: true })).toHaveCount(0)
   await expect(page.locator('.soha-pod-detail-metric-missing')).toHaveCount(4)
   await expect(page.locator('.soha-pod-detail-metrics')).toContainText('当前没有 Pod，暂无指标')
   await page.getByRole('tab', { name: '交付联动', exact: true }).click()

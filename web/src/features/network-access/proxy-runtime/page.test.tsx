@@ -133,7 +133,7 @@ describe('proxy runtime pages', () => {
     expect(apiMocks.getConnections).not.toHaveBeenCalled()
   })
 
-  it('shows V2Ray connection limits without a connection table', async () => {
+  it('shows connection limits for a historical V2Ray instance without a connection table', async () => {
     state.permissions = [
       'network_access.proxy_instances.view',
       'network_access.proxy_connections.view',

@@ -86,6 +86,9 @@ func (s *Management) QueueCommand(ctx context.Context, p identity.Principal, id 
 	if err = s.authorizeScope(ctx, p, perm, item); err != nil {
 		return empty, err
 	}
+	if domain.RetiredEngine(item.Engine) {
+		return empty, engineRetired()
+	}
 	if replay, ok := s.store.(interface {
 		ReplayCommand(context.Context, string, string, domain.RuntimeCommandInput, time.Time) (domain.RuntimeCommandReceipt, bool, error)
 	}); ok {
@@ -97,21 +100,11 @@ func (s *Management) QueueCommand(ctx context.Context, p identity.Principal, id 
 	if err := validateCommand(input, s.now().UTC()); err != nil {
 		return empty, err
 	}
-	if item.ProcessEpoch != input.ProcessEpoch || item.LastSampleAt == nil || s.now().Sub(*item.LastSampleAt) > 2*time.Minute || !slices.Contains(item.Capabilities, string(input.Kind)) {
+	if !commandInstanceCurrent(item, input, s.now()) {
 		return empty, apperrors.ErrConflict
 	}
-	if input.Kind == "probe" {
-		profiles := s.probes
-		if missing(profiles) {
-			return empty, apperrors.ErrServiceUnavailable
-		}
-		allowed, err := profiles.ApprovedProbeProfile(ctx, id, input.ProbeProfileID)
-		if err != nil {
-			return empty, err
-		}
-		if !allowed {
-			return empty, apperrors.ErrAccessDenied
-		}
+	if err := s.authorizeProbeCommand(ctx, id, input); err != nil {
+		return empty, err
 	}
 	store, ok := s.store.(CommandStore)
 	if !ok {
@@ -127,6 +120,29 @@ func (s *Management) QueueCommand(ctx context.Context, p identity.Principal, id 
 	}
 	return receipt, err
 }
+
+func commandInstanceCurrent(item domain.Instance, input domain.RuntimeCommandInput, now time.Time) bool {
+	return item.ProcessEpoch == input.ProcessEpoch && item.LastSampleAt != nil && now.Sub(*item.LastSampleAt) <= 2*time.Minute && slices.Contains(item.Capabilities, string(input.Kind))
+}
+
+func (s *Management) authorizeProbeCommand(ctx context.Context, id string, input domain.RuntimeCommandInput) error {
+	if input.Kind != "probe" {
+		return nil
+	}
+	profiles := s.probes
+	if missing(profiles) {
+		return apperrors.ErrServiceUnavailable
+	}
+	allowed, err := profiles.ApprovedProbeProfile(ctx, id, input.ProbeProfileID)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return apperrors.ErrAccessDenied
+	}
+	return nil
+}
+
 func (s *Management) GetCommand(ctx context.Context, p identity.Principal, id, commandID string) (domain.RuntimeCommandReceipt, error) {
 	var empty domain.RuntimeCommandReceipt
 	if _, err := s.Get(ctx, p, id); err != nil {

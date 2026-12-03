@@ -1418,12 +1418,14 @@ type SecretView struct {
 
 // SecretCertificateView contains public facts only; it cannot carry Secret data or PEM.
 type SecretCertificateView struct {
-	Name       string `json:"name"`
-	Namespace  string `json:"namespace"`
-	Status     string `json:"status"`
-	NotBefore  string `json:"notBefore,omitempty"`
-	NotAfter   string `json:"notAfter,omitempty"`
-	SelfSigned *bool  `json:"selfSigned,omitempty"`
+	SecretType  string `json:"secretType,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty"`
+	Name        string `json:"name"`
+	Namespace   string `json:"namespace"`
+	Status      string `json:"status"`
+	NotBefore   string `json:"notBefore,omitempty"`
+	NotAfter    string `json:"notAfter,omitempty"`
+	SelfSigned  *bool  `json:"selfSigned,omitempty"`
 }
 
 type SecretDetailView struct {

@@ -10,20 +10,10 @@ import (
 
 	domainresource "github.com/opensoha/soha/agent/internal/domain/resource"
 	"k8s.io/apimachinery/pkg/api/meta"
-	"k8s.io/client-go/informers"
-	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
 )
 
 const agentResourceEventBuffer = 64
-
-type agentEventInformer struct {
-	apiVersion string
-	kind       string
-	namespaced bool
-	informer   cache.SharedIndexInformer
-	healthy    *atomic.Bool
-}
 
 type agentResourceSubscription struct {
 	id        uint64
@@ -34,168 +24,155 @@ type agentResourceSubscription struct {
 
 type resourceEventStream struct {
 	clusterID   string
-	factory     informers.SharedInformerFactory
-	informers   []agentEventInformer
+	informers   map[string]*agentEventInformer
 	subscribers map[uint64]*agentResourceSubscription
 	nextID      uint64
-	mu          sync.RWMutex
+	mu          sync.Mutex
 	startOnce   sync.Once
-	ready       atomic.Bool
 	stopped     atomic.Bool
-}
-
-func newResourceEventStream(clusterID string, client kubernetes.Interface) *resourceEventStream {
-	factory := informers.NewSharedInformerFactoryWithOptions(client, 2*time.Minute)
-	stream := &resourceEventStream{
-		clusterID: clusterID, factory: factory, subscribers: map[uint64]*agentResourceSubscription{},
-		informers: []agentEventInformer{
-			{"v1", "Namespace", false, factory.Core().V1().Namespaces().Informer(), nil},
-			{"v1", "Node", false, factory.Core().V1().Nodes().Informer(), nil},
-			{"v1", "Pod", true, factory.Core().V1().Pods().Informer(), nil},
-			{"v1", "Service", true, factory.Core().V1().Services().Informer(), nil},
-			{"v1", "Event", true, factory.Core().V1().Events().Informer(), nil},
-			{"apps/v1", "Deployment", true, factory.Apps().V1().Deployments().Informer(), nil},
-			{"apps/v1", "StatefulSet", true, factory.Apps().V1().StatefulSets().Informer(), nil},
-			{"apps/v1", "DaemonSet", true, factory.Apps().V1().DaemonSets().Informer(), nil},
-			{"apps/v1", "ReplicaSet", true, factory.Apps().V1().ReplicaSets().Informer(), nil},
-			{"batch/v1", "Job", true, factory.Batch().V1().Jobs().Informer(), nil},
-			{"batch/v1", "CronJob", true, factory.Batch().V1().CronJobs().Informer(), nil},
-			{"networking.k8s.io/v1", "Ingress", true, factory.Networking().V1().Ingresses().Informer(), nil},
-			{"discovery.k8s.io/v1", "EndpointSlice", true, factory.Discovery().V1().EndpointSlices().Informer(), nil},
-			{"networking.k8s.io/v1", "NetworkPolicy", true, factory.Networking().V1().NetworkPolicies().Informer(), nil},
-			{"v1", "ConfigMap", true, factory.Core().V1().ConfigMaps().Informer(), nil},
-			{"v1", "Secret", true, factory.Core().V1().Secrets().Informer(), nil},
-		},
-	}
-	for index := range stream.informers {
-		stream.informers[index].healthy = &atomic.Bool{}
-		stream.informers[index].healthy.Store(true)
-	}
-	return stream
 }
 
 func (s *resourceEventStream) Start(ctx context.Context) {
 	s.startOnce.Do(func() {
-		for _, spec := range s.informers {
-			spec := spec
-			_ = spec.informer.SetTransform(func(obj any) (any, error) {
-				return configurationCacheMetadata(obj), nil
-			})
-			_ = spec.informer.SetWatchErrorHandler(func(_ *cache.Reflector, err error) {
-				// ponytail: after a watch failure, use live reads until restart.
-				// HasSynced stays true during relists; per-object transforms cannot
-				// prove that the replacement batch has reached the store. Rebuild
-				// per-kind informers if automatic cache recovery becomes necessary.
-				spec.healthy.Store(false)
-				s.publish(domainresource.ResourceStreamEvent{Type: "error", ClusterID: s.clusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano), Source: "agent-informer", CacheStatus: "degraded", Message: "agent informer watch failed", ResyncRequired: true})
-			})
-			if configurationCacheKind(spec.kind) {
-				continue
-			}
-			_, _ = spec.informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-				AddFunc: func(obj any) { s.publishObject(spec, "added", obj) },
-				UpdateFunc: func(oldObj, newObj any) {
-					oldAccessor, oldErr := meta.Accessor(oldObj)
-					newAccessor, newErr := meta.Accessor(newObj)
-					if oldErr == nil && newErr == nil && oldAccessor.GetResourceVersion() != "" && oldAccessor.GetResourceVersion() == newAccessor.GetResourceVersion() {
-						return
-					}
-					s.publishObject(spec, "modified", newObj)
-				},
-				DeleteFunc: func(obj any) { s.publishObject(spec, "deleted", agentDeletedObject(obj)) },
-			})
-		}
-		s.factory.Start(ctx.Done())
 		go func() {
-			syncs := make([]cache.InformerSynced, 0, len(s.informers))
+			var workers sync.WaitGroup
 			for _, spec := range s.informers {
-				if configurationCacheKind(spec.kind) {
-					continue
-				}
-				syncs = append(syncs, spec.informer.HasSynced)
+				workers.Go(func() { s.runInformer(ctx, spec) })
 			}
-			s.ready.Store(cache.WaitForCacheSync(ctx.Done(), syncs...))
-			<-ctx.Done()
+			workers.Wait()
+			s.mu.Lock()
+			defer s.mu.Unlock()
 			s.stopped.Store(true)
-			s.ready.Store(false)
+			for _, subscription := range s.subscribers {
+				close(subscription.events)
+			}
+			clear(s.subscribers)
 		}()
 	})
 }
 
-func (s *resourceEventStream) Ready() bool { return s != nil && s.ready.Load() }
+func (s *resourceEventStream) Ready() bool { return s.readyFor(nil) }
 
-func (s *resourceEventStream) Subscribe(namespace string, kinds []string) (<-chan domainresource.ResourceStreamEvent, func()) {
-	filter := map[string]struct{}{}
+func (s *resourceEventStream) readyFor(kinds map[string]struct{}) bool {
+	if s == nil || s.stopped.Load() {
+		return false
+	}
+	for _, spec := range s.informers {
+		if !configurationCacheKind(spec.kind) && agentResourceKindMatches(kinds, spec.kind) && spec.readyGeneration() == nil {
+			return false
+		}
+	}
+	return true
+}
+
+func agentResourceEventKindFilter(kinds []string) map[string]struct{} {
+	filter := make(map[string]struct{}, len(kinds))
 	for _, kind := range kinds {
 		if normalized := strings.ToLower(strings.TrimSpace(kind)); normalized != "" {
 			filter[normalized] = struct{}{}
 		}
 	}
+	return filter
+}
+
+func (s *resourceEventStream) Subscribe(namespace string, kinds []string) (<-chan domainresource.ResourceStreamEvent, func()) {
+	filter := agentResourceEventKindFilter(kinds)
 	s.mu.Lock()
 	s.nextID++
 	subscription := &agentResourceSubscription{id: s.nextID, namespace: strings.TrimSpace(namespace), kinds: filter, events: make(chan domainresource.ResourceStreamEvent, agentResourceEventBuffer)}
-	s.subscribers[subscription.id] = subscription
+	if s.stopped.Load() {
+		close(subscription.events)
+	} else {
+		s.subscribers[subscription.id] = subscription
+	}
 	s.mu.Unlock()
 	var once sync.Once
 	return subscription.events, func() {
 		once.Do(func() {
 			s.mu.Lock()
-			delete(s.subscribers, subscription.id)
+			if _, exists := s.subscribers[subscription.id]; exists {
+				delete(s.subscribers, subscription.id)
+				close(subscription.events)
+			}
 			s.mu.Unlock()
 		})
 	}
 }
 
-func (s *resourceEventStream) publishObject(spec agentEventInformer, eventType string, obj any) {
+func (s *resourceEventStream) publishObject(spec *agentEventInformer, generation *agentInformerGeneration, eventType string, obj any) {
 	accessor, err := meta.Accessor(obj)
 	if err != nil {
 		return
+	}
+	// Non-initial events that arrived during startup belong after the reset.
+	select {
+	case <-generation.ctx.Done():
+		return
+	case <-generation.ready:
 	}
 	scope := domainresource.ResourceScopeModeCluster
 	if spec.namespaced {
 		scope = domainresource.ResourceScopeModeNamespace
 	}
 	resource := &domainresource.ResourceRef{ClusterID: s.clusterID, APIVersion: spec.apiVersion, Kind: spec.kind, Name: accessor.GetName(), Namespace: accessor.GetNamespace(), ScopeMode: scope, UID: string(accessor.GetUID())}
-	s.publish(domainresource.ResourceStreamEvent{Type: eventType, ClusterID: s.clusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano), Source: "agent-informer", Resource: resource, ResourceVersion: accessor.GetResourceVersion(), CacheStatus: "live"})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if spec.readyGeneration() != generation {
+		return
+	}
+	event := s.resourceEvent(eventType, "live", "", false)
+	event.Resource, event.ResourceVersion = resource, accessor.GetResourceVersion()
+	s.publishLocked(spec.kind, event)
 }
 
-func (s *resourceEventStream) publish(event domainresource.ResourceStreamEvent) {
-	s.mu.RLock()
-	subscribers := make([]*agentResourceSubscription, 0, len(s.subscribers))
-	for _, subscription := range s.subscribers {
-		subscribers = append(subscribers, subscription)
+func (s *resourceEventStream) resourceEvent(eventType, status, message string, resync bool) domainresource.ResourceStreamEvent {
+	return domainresource.ResourceStreamEvent{
+		Type: eventType, ClusterID: s.clusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		Source: "agent-informer", CacheStatus: status, Message: message, ResyncRequired: resync,
 	}
-	s.mu.RUnlock()
-	for _, subscription := range subscribers {
-		if !subscription.matches(event) {
+}
+
+// Called under mu so reset/recovery and data events are ordered for each subscriber.
+func (s *resourceEventStream) publishLocked(kind string, event domainresource.ResourceStreamEvent) {
+	for _, subscription := range s.subscribers {
+		if !subscription.matches(kind, event) || (event.CacheStatus == "live" && !s.readyFor(subscription.kinds)) {
 			continue
 		}
+		s.sendLocked(subscription, event)
+	}
+}
+
+func (s *resourceEventStream) sendLocked(subscription *agentResourceSubscription, event domainresource.ResourceStreamEvent) {
+	select {
+	case subscription.events <- event:
+	default:
+		subscription.reset(s.resourceEvent("reset", "degraded", "resource event buffer overflow", true))
+	}
+}
+
+func (s *agentResourceSubscription) reset(event domainresource.ResourceStreamEvent) {
+	for {
 		select {
-		case subscription.events <- event:
+		case <-s.events:
 		default:
-			select {
-			case <-subscription.events:
-			default:
-			}
-			select {
-			case subscription.events <- domainresource.ResourceStreamEvent{Type: "reset", ClusterID: s.clusterID, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano), Source: "agent-informer", CacheStatus: "degraded", Message: "resource event buffer overflow", ResyncRequired: true}:
-			default:
-			}
+			s.events <- event
+			return
 		}
 	}
 }
 
-func (s *agentResourceSubscription) matches(event domainresource.ResourceStreamEvent) bool {
-	if event.Resource == nil {
-		return true
-	}
-	if s.namespace != "" && event.Resource.Namespace != "" && event.Resource.Namespace != s.namespace {
+func (s *agentResourceSubscription) matches(kind string, event domainresource.ResourceStreamEvent) bool {
+	if event.Resource != nil && s.namespace != "" && event.Resource.Namespace != "" && event.Resource.Namespace != s.namespace {
 		return false
 	}
-	if len(s.kinds) == 0 {
+	return agentResourceKindMatches(s.kinds, kind)
+}
+
+func agentResourceKindMatches(kinds map[string]struct{}, kind string) bool {
+	if len(kinds) == 0 {
 		return true
 	}
-	_, ok := s.kinds[strings.ToLower(event.Resource.Kind)]
+	_, ok := kinds[strings.ToLower(kind)]
 	return ok
 }
 
@@ -226,4 +203,8 @@ func (c *Client) SubscribeResourceEvents(namespace string, kinds []string) (<-ch
 
 func (c *Client) ResourceEventsReady() bool {
 	return c != nil && c.resourceEvents != nil && c.resourceEvents.Ready()
+}
+
+func (c *Client) ResourceEventsReadyFor(kinds []string) bool {
+	return c != nil && c.resourceEvents.readyFor(agentResourceEventKindFilter(kinds))
 }

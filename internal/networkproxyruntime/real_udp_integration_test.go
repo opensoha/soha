@@ -339,23 +339,23 @@ func TestRealKernelPreflightIntegration(t *testing.T) {
 	if dir == "" {
 		t.Fatal("SOHA_REAL_ENGINE_DIR required")
 	}
-	for _, tc := range []struct{ engine, binary, version, content string }{{domain.EngineMihomo, "mihomo", "v1.19.30", "log-level: silent\nmode: rule\nproxies: []\nrules: ['MATCH,REJECT']\n"}, {domain.EngineSingBox, "sing-box", "1.14.2", `{"log":{"disabled":true},"inbounds":[],"outbounds":[]}`}, {domain.EngineV2Ray, "v2ray", "5.53.0", `{"log":{"loglevel":"none"},"inbounds":[],"outbounds":[{"protocol":"blackhole","tag":"block"}]}`}} {
-		t.Run(tc.engine, func(t *testing.T) {
-			path := filepath.Join(dir, tc.binary)
-			binary, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			config := filepath.Join(t.TempDir(), "native.conf")
-			if err = os.WriteFile(config, []byte(tc.content), 0600); err != nil {
-				t.Fatal(err)
-			}
-			input := KernelPreflightInput{SchemaVersion: "kernel-preflight/v1", Engine: tc.engine, Binary: path, ExpectedSHA256: fmt.Sprintf("sha256:%x", sha256.Sum256(binary)), ExpectedVersion: tc.version, SourceRef: "task122-pinned-official-artifact", ExpectedGOOS: runtime.GOOS, ExpectedGOARCH: runtime.GOARCH, ConfigFile: config, ConfigurationRevision: 1, ConfigurationHash: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(tc.content))), ProtectionVersion: 1}
-			report := RunKernelPreflight(context.Background(), writePreflightInput(t, input))
-			if !report.Compatible || report.VerificationLayer != "native-parser-compatibility" || report.ActualSHA256 != input.ExpectedSHA256 || report.ActualVersion != tc.version {
-				t.Fatalf("real native preflight %+v", report)
-			}
-			t.Logf("native parser %s %s %s", tc.engine, report.ActualVersion, report.ActualSHA256)
-		})
-	}
+	t.Run(domain.EngineMihomo, func(t *testing.T) {
+		path := filepath.Join(dir, "mihomo")
+		const version = "v1.19.30"
+		const content = "log-level: silent\nmode: rule\nproxies: []\nrules: ['MATCH,REJECT']\n"
+		binary, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		config := filepath.Join(t.TempDir(), "native.conf")
+		if err = os.WriteFile(config, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		input := KernelPreflightInput{SchemaVersion: "kernel-preflight/v1", Engine: domain.EngineMihomo, Binary: path, ExpectedSHA256: fmt.Sprintf("sha256:%x", sha256.Sum256(binary)), ExpectedVersion: version, SourceRef: "task122-pinned-official-artifact", ExpectedGOOS: runtime.GOOS, ExpectedGOARCH: runtime.GOARCH, ConfigFile: config, ConfigurationRevision: 1, ConfigurationHash: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(content))), ProtectionVersion: 1}
+		report := RunKernelPreflight(context.Background(), writePreflightInput(t, input))
+		if !report.Compatible || report.VerificationLayer != "native-parser-compatibility" || report.ActualSHA256 != input.ExpectedSHA256 || report.ActualVersion != version {
+			t.Fatalf("real native preflight %+v", report)
+		}
+		t.Logf("native parser %s %s %s", domain.EngineMihomo, report.ActualVersion, report.ActualSHA256)
+	})
 }

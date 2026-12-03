@@ -2,6 +2,8 @@
 
 import { act, useEffect, type MutableRefObject, type ReactNode } from 'react'
 import { App } from 'antd'
+import { OverviewDomainArtwork } from '@/components/overview/overview-artwork'
+import type { OverviewHeroCardProps } from '@/components/overview/overview-hero-banner'
 import { ApiError } from '@/services/api-error'
 import type { ReadRefreshTarget } from '@/components/request-feedback'
 import { createRoot } from 'react-dom/client'
@@ -128,14 +130,10 @@ vi.mock('@/components/overview-visuals', () => ({
     value,
     embeddedPods,
     extraTopRight,
+    telemetryNodes,
+    variant,
     children,
-  }: {
-    eyebrowLabel: ReactNode
-    value: ReactNode
-    embeddedPods?: Array<{ key: string; label: ReactNode; value: ReactNode }>
-    extraTopRight?: ReactNode
-    children?: ReactNode
-  }) => (
+  }: OverviewHeroCardProps) => (
     <div>
       {extraTopRight}
       <div data-testid="overview-metric">
@@ -146,6 +144,7 @@ vi.mock('@/components/overview-visuals', () => ({
           {pod.label}: {pod.value}
         </div>
       ))}
+      <OverviewDomainArtwork variant={variant} telemetryNodes={telemetryNodes} />
       {children}
     </div>
   ),
@@ -288,6 +287,21 @@ describe('OverviewPage error states', () => {
   afterEach(async () => {
     await act(async () => root?.unmount())
     container?.remove()
+  })
+
+  it('keeps unknown telemetry readable when its queries are unavailable and filters stage links', async () => {
+    testState.permissionKeys = ['platform.deployment.view']
+    await renderPage()
+
+    const stage = container.querySelector('.soha-platform-telemetry')!
+    expect(stage.querySelector('[role="status"]')?.textContent).toContain('已切换到 2D')
+    const alerts = stage.querySelector('[data-node="cluster-alerts"][data-tone="unknown"]')
+    expect(alerts?.textContent).toContain('—')
+    expect(alerts?.textContent).toContain('未知')
+    expect(alerts?.querySelector('a')).toBeNull()
+    expect(stage.querySelector('[data-node="api-core"] a')).toBeNull()
+    const workloads = stage.querySelector('[data-node="deployments"][data-tone="unknown"] a')
+    expect(workloads?.getAttribute('href')).toBe('/workloads/deployments')
   })
 
   it('does not present cluster alert failures as empty data', async () => {
@@ -483,7 +497,7 @@ describe('OverviewPage error states', () => {
 
     expect(container.textContent).toContain('Pod restart rate is high')
     expect(container.textContent).toContain('集群：Cluster A · 命名空间：prod')
-    expect(container.querySelector('[role="status"]')?.getAttribute('aria-label')).toContain('实时')
+    expect(container.querySelector('[role="status"][aria-label*="实时"]')).not.toBeNull()
     expect(tooltipTitle('告警接收信息')).toContain('最近记录 1')
     expect(container.textContent).not.toContain('Governance audit success')
     expect(container.textContent).not.toContain('删除身份提供商')
@@ -646,6 +660,15 @@ describe('OverviewPage error states', () => {
       'cluster-a',
     ])
     expect(tooltipTitle('近期活跃告警统计说明')).toContain('最近 50 条')
+    const stage = container.querySelector('.soha-platform-telemetry')!
+    expect(stage.querySelector('[data-node="nodes-pool"]')?.textContent).toContain('1/2 就绪')
+    expect(
+      stage.querySelector('[data-node="risk-pods"][data-tone="critical"] a')?.getAttribute('href'),
+    ).toBe('/workloads/pods')
+    expect(stage.querySelector('[data-node="cluster-alerts"]')?.textContent).toContain(
+      '1 活跃 · 1 严重',
+    )
+    expect(stage.querySelector('[data-node="deployments"] a')).toBeNull()
   })
 
   it('switches the actual namespace store when opening a namespace distribution entry', async () => {

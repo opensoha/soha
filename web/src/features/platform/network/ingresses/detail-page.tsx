@@ -19,7 +19,7 @@ import {
 } from '@/features/platform/shared/use-platform-mutation'
 import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Spin, Typography } from 'antd'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -39,9 +39,7 @@ import { ingressConfiguration, type ConfiguredIngressRoute } from './configurati
 import { IngressRulesTable, IngressBackends } from './rules-panel'
 import { IngressEditModal } from './edit-modal'
 import { ingressQueries } from './queries'
-import { IngressTLSCard } from './tls-card'
-import { secretCertificateQuery } from '../../configuration/secrets'
-import { MAX_INGRESS_CERTIFICATE_READS } from './certificate-validity'
+import { TLSDetailCard } from '../tls-certificates/detail-card'
 import type { Ingress } from './types'
 import './styles.css'
 const tabs = ['overview', 'rules', 'events', 'relationships', 'yaml']
@@ -92,18 +90,6 @@ export function IngressDetailPage() {
       return { error: e instanceof Error ? e.message : String(e) }
     }
   }, [configurationData, name, detailNamespace])
-  const canCertificates = canRead && permitted('platform.configuration.secrets.view')
-  const certificateNames = [
-    ...new Set((configuration.data?.tls || []).map((item) => item.secretName).filter(Boolean)),
-  ].slice(0, MAX_INGRESS_CERTIFICATE_READS)
-  const certificateQueries = useQueries({
-    queries: certificateNames.map((name) => ({
-      ...secretCertificateQuery(scope, name),
-      enabled:
-        canCertificates && active === 'overview' && Boolean(scope.clusterId && scope.namespace),
-      refetchInterval: refresh.interval,
-    })),
-  })
   const eventOptions = ingressQueries.events(scope, name),
     events = useQuery({
       ...eventOptions,
@@ -200,6 +186,7 @@ export function IngressDetailPage() {
     return path ? <Link to={path}>{resourceName}</Link> : resourceName || '—'
   }
   const config = configuration.data
+  const unboundTLS = config?.tls.filter((item) => !item.secretName) ?? []
   const routes: ConfiguredIngressRoute[] | undefined =
     config?.routes ??
     ingress.routes?.map((r, i) => ({
@@ -216,7 +203,6 @@ export function IngressDetailPage() {
       ? [{ ...configurationQuery, isEnabled: true }]
       : []),
     ...(events.isEnabled ? [events] : []),
-    ...(canCertificates && active === 'overview' ? certificateQueries : []),
   ]
   const ruleTable = (preview = false) => (
     <IngressRulesTable
@@ -303,16 +289,29 @@ export function IngressDetailPage() {
       >
         {ruleTable(true)}
       </Card>
-      <IngressTLSCard
-        tls={config?.tls}
-        canRead={canCertificates}
-        queries={new Map(certificateNames.map((name, index) => [name, certificateQueries[index]]))}
-        reference={(name) =>
-          permitted('platform.configuration.secret-data.view')
-            ? reference('Secret', name, ingress.namespace)
-            : name
-        }
-      />
+      {active === 'overview' && (
+        <TLSDetailCard
+          clusterId={clusterId}
+          kind="Ingress"
+          name={ingress.name}
+          namespace={ingress.namespace}
+          fallbackReferences={
+            !config ? (
+              <Typography.Text type="secondary">
+                {zh ? 'TLS 引用未确认' : 'TLS references are unconfirmed'}
+              </Typography.Text>
+            ) : unboundTLS.length ? (
+              unboundTLS.map((item, index) => (
+                <Typography.Text key={index} type="secondary">
+                  {item.hosts.join(', ') || (zh ? '未指定主机名' : 'No hostname specified')}
+                  {' · '}
+                  {zh ? '未声明 Secret 引用' : 'No Secret reference declared'}
+                </Typography.Text>
+              ))
+            ) : undefined
+          }
+        />
+      )}
       <WorkloadOverviewMetadata labels={ingress.labels} annotations={ingress.annotations} />
     </WorkloadOverview>
   )

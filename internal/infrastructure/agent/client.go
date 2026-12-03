@@ -2061,8 +2061,8 @@ func (c *Client) request(ctx context.Context, method, path string, body any, out
 	}
 
 	httpClient := c.httpClient
-	observedMutation := path == observedWorkloadDeletePath || strings.HasPrefix(path, observedResourceYAMLPath) || helmValuesConditionalPath(path)
-	if resourceGraphNoRedirect(method, path) || observedMutation || isUIDBoundPodSessionPath(path) {
+	observedMutation := path == observedWorkloadDeletePath || strings.HasPrefix(path, observedResourceYAMLPath) || helmValuesConditionalPath(path) || path == contractresource.TLSCertificateRetryAgentPath
+	if resourceGraphNoRedirect(method, path) || observedMutation || isUIDBoundPodSessionPath(path) || strings.HasPrefix(path, tlsLifecyclePath+"/") {
 		probeClient := *httpClient
 		probeClient.CheckRedirect = func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -2098,6 +2098,9 @@ func (c *Client) request(ctx context.Context, method, path string, body any, out
 }
 
 func agentRequestError(path string, resp *http.Response, observedMutation bool) error {
+	if path == contractresource.TLSCertificateRetryAgentPath && resp.StatusCode >= http.StatusInternalServerError && resp.Header.Get("X-Soha-TLS-Retry-Outcome") == "failed" {
+		return fmt.Errorf("%w: Agent Certificate status request failed", apperrors.ErrClusterUnready)
+	}
 	if observedMutation && resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode < http.StatusBadRequest {
 		return fmt.Errorf("%w: Agent redirected a guarded mutation request", apperrors.ErrUnsupportedOperation)
 	}

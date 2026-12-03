@@ -67,6 +67,7 @@ func agentConnectionUnavailable(c *gin.Context) {
 }
 
 func registerPlatformWorkloadRoutes(protected gin.IRoutes, deps Dependencies) {
+	protected.GET("/clusters/:clusterID/workloads/:kind/:name/finops", deps.Platform.GetWorkloadFinOps)
 	protected.GET("/clusters/:clusterID/workloads/overview", deps.Platform.GetWorkloadOverview)
 	protected.GET("/clusters/:clusterID/workloads/pods", deps.Platform.ListPods)
 	protected.GET("/clusters/:clusterID/workloads/pods/:podName/detail", deps.Platform.GetPodDetail)
@@ -186,6 +187,8 @@ func registerPlatformNetworkStorageRoutes(protected gin.IRoutes, deps Dependenci
 	protected.GET("/clusters/:clusterID/network/services", deps.Platform.ListServices)
 	protected.GET("/clusters/:clusterID/network/services/:serviceName/detail", deps.Platform.GetServiceDetail)
 	protected.GET("/clusters/:clusterID/network/topology", deps.Platform.GetNetworkTopology)
+	protected.GET("/clusters/:clusterID/network/tls-certificates", deps.Platform.ListTLSCertificates)
+	protected.POST("/clusters/:clusterID/network/tls-certificates/:namespace/:name/retry", deps.Platform.RetryTLSCertificate)
 	protected.GET("/clusters/:clusterID/resource-monitoring", deps.Platform.GetResourceMonitoring)
 	protected.GET("/clusters/:clusterID/network/services/:serviceName/metrics", deps.Platform.GetServiceMetrics)
 	protected.GET("/clusters/:clusterID/network/ingresses", deps.Platform.ListIngresses)

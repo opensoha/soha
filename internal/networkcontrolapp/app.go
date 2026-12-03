@@ -11,9 +11,11 @@ import (
 	"time"
 
 	api "github.com/opensoha/soha/internal/api/networkcontrol"
+	appaudit "github.com/opensoha/soha/internal/application/audit"
 	appidentity "github.com/opensoha/soha/internal/application/identity"
 	app "github.com/opensoha/soha/internal/application/networkcontrol"
 	appsettings "github.com/opensoha/soha/internal/application/settings"
+	repoaudit "github.com/opensoha/soha/internal/repository/auditlog"
 	repomfa "github.com/opensoha/soha/internal/repository/identitymfa"
 	reposettings "github.com/opensoha/soha/internal/repository/settings"
 	repouser "github.com/opensoha/soha/internal/repository/user"
@@ -23,6 +25,7 @@ import (
 	appnetworkproxy "github.com/opensoha/soha/internal/application/networkproxy"
 	config "github.com/opensoha/soha/internal/infrastructure/config"
 	dbstore "github.com/opensoha/soha/internal/infrastructure/db"
+	"github.com/opensoha/soha/internal/infrastructure/endpointcredentials"
 	loggerinfra "github.com/opensoha/soha/internal/infrastructure/logger"
 	"github.com/opensoha/soha/internal/networkidentity"
 	"github.com/opensoha/soha/internal/networkingestquery"
@@ -80,12 +83,9 @@ func New(ctx context.Context) (*App, error) {
 		return fail(err)
 	}
 	runtimeRepository := networkruntimerepository.New(store.DB(), appnetworkaccess.VPNGovernancePolicy{})
-	var eapIssuer app.EAPCertificateIssuer
-	if cfg.EAPIssuer.CAFile != "" {
-		eapIssuer, err = networkidentity.LoadEAPIssuer(cfg.EAPIssuer.CAFile, cfg.EAPIssuer.KeyFile, cfg.TLS.ClientCAFile)
-		if err != nil {
-			return fail(err)
-		}
+	endpointIssuer, eapIssuer, err := loadNetworkCertificateIssuers(cfg)
+	if err != nil {
+		return fail(err)
 	}
 	channels, err := appep.NewRuntime(repoep.New(store.DB()))
 	if err != nil {
@@ -104,7 +104,9 @@ func New(ctx context.Context) (*App, error) {
 		passwordStore = runtimeRepository
 	}
 	service, radiusService, err := newRadiusNetworkService(store.DB(), cfg, runtimeRepository, schemas, app.Options{
-		PasswordVerifier: passwordVerifier, PasswordStore: passwordStore, EAPRevocations: runtimeRepository,
+		EndpointCredentialStore: runtimeRepository, EndpointCertificateIssuer: endpointIssuer,
+		EndpointCredentialAudit: appaudit.New(repoaudit.New(store.DB()), nil),
+		PasswordVerifier:        passwordVerifier, PasswordStore: passwordStore, EAPRevocations: runtimeRepository,
 		EAPIssuer:        eapIssuer,
 		EndpointChannels: channels,
 		MaxClockSkew:     cfg.MaxClockSkew, ConfigurationTTL: cfg.ConfigurationTTL, LeaseTTL: cfg.LeaseTTL,
@@ -122,7 +124,7 @@ func New(ctx context.Context) (*App, error) {
 	if cfg.PasswordVerifier.Enabled {
 		passwordRuntime = service
 	}
-	router, err := api.NewRouter(service, store, api.Options{RadiusDeployment: radiusService, EAPLifecycle: service, PasswordRuntime: passwordRuntime, PasswordAllowedPeers: cfg.PasswordVerifier.AllowedPeerCIDRs, MaxBodyBytes: cfg.MaxBodyBytes, RequestsPerMinute: cfg.RequestsPerMinute, ProxyRuntime: proxyServices.runtime, ProxyCommands: proxyServices.runtime, ProxyPublication: proxyServices.publication, ProxyDeployment: proxyServices.deployment, ProxySchemas: schemas})
+	router, err := api.NewRouter(service, store, api.Options{EndpointCredentials: service, RadiusDeployment: radiusService, EAPLifecycle: service, PasswordRuntime: passwordRuntime, PasswordAllowedPeers: cfg.PasswordVerifier.AllowedPeerCIDRs, MaxBodyBytes: cfg.MaxBodyBytes, RequestsPerMinute: cfg.RequestsPerMinute, ProxyRuntime: proxyServices.runtime, ProxyCommands: proxyServices.runtime, ProxyPublication: proxyServices.publication, ProxyDeployment: proxyServices.deployment, ProxySchemas: schemas})
 	if err != nil {
 		return fail(err)
 	}
@@ -147,6 +149,21 @@ func New(ctx context.Context) (*App, error) {
 	go application.refreshLoop(refreshCtx, initialRefreshFailed)
 	go application.proxyCleanupLoop(refreshCtx)
 	return application, nil
+}
+
+func loadNetworkCertificateIssuers(cfg config.NetworkControlConfig) (appnetworkaccess.EndpointCertificateIssue, app.EAPCertificateIssuer, error) {
+	endpointIssuer, err := endpointcredentials.LoadIssuer(cfg.EndpointOnboarding)
+	if err != nil {
+		return nil, nil, err
+	}
+	if cfg.EAPIssuer.CAFile == "" {
+		return endpointIssuer, nil, nil
+	}
+	eapIssuer, err := networkidentity.LoadEAPIssuer(cfg.EAPIssuer.CAFile, cfg.EAPIssuer.KeyFile, cfg.TLS.ClientCAFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	return endpointIssuer, eapIssuer, nil
 }
 
 func (a *App) proxyCleanupLoop(ctx context.Context) {

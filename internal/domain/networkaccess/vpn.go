@@ -34,16 +34,30 @@ func (a VPNAssignment) Matches(subject Subject, device Device) bool {
 }
 
 type VPNProfileConfig struct {
-	Name                 string        `json:"name"`
-	SiteID               string        `json:"siteId"`
-	NetworkSpaceID       string        `json:"networkSpaceId"`
-	Mode                 string        `json:"mode"`
-	ResourceIDs          []string      `json:"resourceIds"`
-	GatewayIDs           []string      `json:"gatewayIds"`
-	SelectionPolicyID    string        `json:"selectionPolicyId"`
-	AllowManualSelection bool          `json:"allowManualSelection"`
-	Enabled              bool          `json:"enabled"`
-	Assignments          VPNAssignment `json:"assignments"`
+	Name                   string             `json:"name"`
+	SiteID                 string             `json:"siteId"`
+	NetworkSpaceID         string             `json:"networkSpaceId"`
+	Mode                   string             `json:"mode"`
+	ResourceIDs            []string           `json:"resourceIds"`
+	GatewayIDs             []string           `json:"gatewayIds"`
+	SelectionPolicyID      string             `json:"selectionPolicyId"`
+	AllowManualSelection   bool               `json:"allowManualSelection"`
+	Enabled                bool               `json:"enabled"`
+	Assignments            VPNAssignment      `json:"assignments"`
+	RoutingMode            string             `json:"routingMode,omitempty"`
+	CoexistencePolicy      string             `json:"coexistencePolicy,omitempty"`
+	InterceptionPreference string             `json:"interceptionPreference,omitempty"`
+	SubnetMappings         []VPNSubnetMapping `json:"subnetMappings,omitempty"`
+}
+
+// VPNSubnetMapping declares a 1:1 translation for a site LAN; an empty SiteID
+// applies the mapping to every gateway that serves the VPN profile.
+type VPNSubnetMapping struct {
+	SiteID            string `json:"siteId,omitempty"`
+	RealCIDR          string `json:"realCidr"`
+	VirtualCIDR       string `json:"virtualCidr"`
+	PrimaryForRawCIDR bool   `json:"primaryForRawCidr,omitempty"`
+	Description       string `json:"description,omitempty"`
 }
 
 type VPNProfile struct {
@@ -111,19 +125,23 @@ type VPNCandidate struct {
 }
 
 type VPNConnectionOption struct {
-	ProfileID               string         `json:"profileId"`
-	ProfileRevision         int            `json:"profileRevision"`
-	Name                    string         `json:"name"`
-	SiteID                  string         `json:"siteId"`
-	NetworkSpaceID          string         `json:"networkSpaceId"`
-	Mode                    string         `json:"mode"`
-	AllowManualSelection    bool           `json:"allowManualSelection"`
-	SelectionPolicyID       string         `json:"selectionPolicyId"`
-	SelectionPolicyRevision int            `json:"selectionPolicyRevision"`
-	SelectionStrategy       string         `json:"selectionStrategy"`
-	Candidates              []VPNCandidate `json:"candidates"`
-	Available               bool           `json:"available"`
-	ReasonCode              string         `json:"reasonCode"`
+	ProfileID               string             `json:"profileId"`
+	ProfileRevision         int                `json:"profileRevision"`
+	Name                    string             `json:"name"`
+	SiteID                  string             `json:"siteId"`
+	NetworkSpaceID          string             `json:"networkSpaceId"`
+	Mode                    string             `json:"mode"`
+	AllowManualSelection    bool               `json:"allowManualSelection"`
+	SelectionPolicyID       string             `json:"selectionPolicyId"`
+	SelectionPolicyRevision int                `json:"selectionPolicyRevision"`
+	SelectionStrategy       string             `json:"selectionStrategy"`
+	Candidates              []VPNCandidate     `json:"candidates"`
+	Available               bool               `json:"available"`
+	ReasonCode              string             `json:"reasonCode"`
+	RoutingMode             string             `json:"routingMode,omitempty"`
+	CoexistencePolicy       string             `json:"coexistencePolicy,omitempty"`
+	InterceptionPreference  string             `json:"interceptionPreference,omitempty"`
+	SubnetMappings          []VPNSubnetMapping `json:"subnetMappings,omitempty"`
 }
 
 type VPNIntentInput struct {

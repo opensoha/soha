@@ -372,7 +372,7 @@ func networkAccessMenuRule(id string) (visibilityRule, bool) {
 		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessEndpointDevicesView}}, true
 	case "network-access-user-admission", "network-access-sites", "network-access-ssids", "network-access-wifi", "network-access-wired", "network-access-nas-bindings", "network-access-site-profile-bindings", "network-access-sessions":
 		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessSitesView}}, true
-	case "network-access-settings", "network-access-radius-services":
+	case "network-access-settings", "network-access-radius-services", "network-access-endpoint-onboarding":
 		return networkAccessAdmissionMenuRule(id), true
 	case "network-access-content-transfers":
 		return visibilityRule{permissions: []string{"network_access.content_transfers.view", "network_access.content_destinations.view", "network_access.content_transfer_events.view"}}, true
@@ -402,6 +402,9 @@ func networkAccessMenuRule(id string) (visibilityRule, bool) {
 }
 
 func networkAccessAdmissionMenuRule(id string) visibilityRule {
+	if id == "network-access-endpoint-onboarding" {
+		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessEnrollmentsView, appaccess.PermSoftwarePackageView}}
+	}
 	permissions := []string{appaccess.PermNetworkAccessEnrollmentsView, "network_access.nas_bindings.view"}
 	if id == "network-access-settings" {
 		permissions = append(permissions, appaccess.PermNetworkAccessSitesView)
@@ -558,6 +561,8 @@ func platformFamilyMenuRule(id string) (visibilityRule, bool) {
 		return visibilityRule{permissions: platformResourceViewPermissions("configuration")}, true
 	case id == "network-topology":
 		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkTopologyView}}, true
+	case id == "network-tls-certificates":
+		return visibilityRule{permissions: []string{"platform.network.ingresses.view", "platform.network.gateways.view"}}, true
 	case id == "network-routing":
 		return visibilityRule{permissions: []string{"platform.network.ingresses.view", "platform.network.ingress-classes.view", "platform.network.gateway-classes.view", "platform.network.gateways.view", "platform.network.http-routes.view", "platform.network.grpc-routes.view", "platform.network.backend-tls-policies.view", "platform.network.reference-grants.view"}}, true
 	case id == "network-backends":

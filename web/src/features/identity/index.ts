@@ -36,6 +36,8 @@ export {
 } from './providers'
 export { identityRuntimeKeys, identityRuntimeQueries } from './runtime'
 export type { IdentityRuntimeCapability } from './runtime'
+export { downloadSoftwarePackage, softwarePackageQueries } from './software'
+export type { SoftwarePackage, SoftwarePackageListEnvelope } from './software'
 export type {
   CreateIdentityOIDCClientVariables,
   DeleteIdentityOIDCClientVariables,

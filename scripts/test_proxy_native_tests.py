@@ -29,7 +29,7 @@ class ProxyNativeTests(unittest.TestCase):
 
     def receipt(self, run='run'):
         self.receipt_count += 1
-        report = {'schemaVersion': 'proxy-native-gate/v1', 'runId': run, 'result': 'FAIL', 'resources': [], 'cleanup': []}
+        report = {'schemaVersion': runner.SCHEMA_VERSION, 'runId': run, 'result': 'FAIL', 'resources': [], 'cleanup': []}
         path = Path(self.receipt_directory.name).resolve() / (str(self.receipt_count) + '.json')
         runner.reserve_receipt(path, report)
         return report
@@ -591,6 +591,8 @@ var decoy = `
             receipt = Path(tmp) / 'receipt.json'
             def execute(args, report):
                 disk = json.loads(receipt.read_text())
+                self.assertEqual(runner.SCHEMA_VERSION, 'proxy-native-gate/v2')
+                self.assertEqual(disk['schemaVersion'], 'proxy-native-gate/v2')
                 self.assertEqual(disk['runId'], report['runId'])
                 self.assertEqual(disk['result'], 'FAIL')
                 self.assertEqual(disk['resources'], [])
@@ -664,7 +666,7 @@ var decoy = `
         container = self.container()
         container.update(Name='/' + item['name'], NetworkSettings={'Networks': {'bridge': {}}})
         container['HostConfig']['NetworkMode'] = 'bridge'
-        content = {name: ('public fixture ' + name).encode() for name in ('mihomo', 'sing-box', 'v2ray')}
+        content = {'mihomo': b'public fixture mihomo'}
         engines = {name: {'binary_sha256': hashlib.sha256(raw).hexdigest()} for name, raw in content.items()}
         metadata = {'/gate/engines': [501, 20, stat.S_IFDIR | 0o700, 4096]}
         metadata.update(('/gate/engines/' + name, [501, 20, stat.S_IFREG | 0o700, len(raw)])

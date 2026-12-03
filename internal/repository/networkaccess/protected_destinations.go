@@ -40,7 +40,7 @@ func (r *Repository) CompileProtectedDestinations(ctx context.Context, version i
 			return nil, invalidProtectedSet()
 		}
 		seen[id] = true
-		if kind == "fqdn" {
+		if kind == "fqdn" || kind == domainnetworkaccess.ResourceKindWildcardDomain {
 			dnsResources = append(dnsResources, dnsResource{resource: domainnetworkaccess.Resource{ID: id, Kind: kind, Target: target}, cidrs: spaceCIDRs})
 		}
 		if err := projectProtectedResource(protection, kind, target, spaceCIDRs); err != nil {
@@ -105,7 +105,9 @@ func (r *Repository) expandProtectedDNS(ctx context.Context, protection *domainn
 			return err
 		}
 		if len(resource.TrustedAddresses) == 0 {
-			protection.CIDRs = append(protection.CIDRs, pending.cidrs...)
+			if resource.Kind != domainnetworkaccess.ResourceKindWildcardDomain {
+				protection.CIDRs = append(protection.CIDRs, pending.cidrs...)
+			}
 			continue
 		}
 		for _, raw := range resource.TrustedAddresses {
@@ -134,6 +136,11 @@ func projectProtectedResource(protection *domainnetworkaccess.ProtectedDestinati
 			protection.CIDRs = append(protection.CIDRs, target)
 		}
 	case "fqdn":
+		protection.Hosts = append(protection.Hosts, strings.ToLower(target))
+	case domainnetworkaccess.ResourceKindWildcardDomain:
+		if !domainnetworkaccess.ValidWildcardDomain(target) {
+			return invalidProtectedSet()
+		}
 		protection.Hosts = append(protection.Hosts, strings.ToLower(target))
 	default:
 		return invalidProtectedSet()

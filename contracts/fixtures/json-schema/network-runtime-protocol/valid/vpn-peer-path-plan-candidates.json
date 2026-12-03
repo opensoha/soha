@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "network-runtime/v1alpha1",
+  "messageId": "msg-config-b4-path-0001",
+  "messageType": "configuration.desired",
+  "producerId": "network-control",
+  "runtimeId": "endpoint-alice",
+  "runtimeKind": "endpoint",
+  "occurredAt": "2026-09-03T08:00:00Z",
+  "expiresAt": "2026-09-03T08:05:00Z",
+  "payload": {
+    "configurationVersion": 14,
+    "policyVersion": 7,
+    "validUntil": "2026-09-03T08:05:00Z",
+    "accessProfile": "full",
+    "protectedResourceIds": [],
+    "networkLeases": [],
+    "resourceLeases": [],
+    "wireguard": {
+      "role": "endpoint",
+      "interfaceName": "soha0",
+      "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "addresses": ["100.96.10.2/32"],
+      "mtu": 1380,
+      "routingMode": "routed",
+      "firewallDefault": "deny",
+      "peers": [],
+      "routes": ["10.20.0.0/16"],
+      "firewallRules": []
+    },
+    "vpnConnectivity": {
+      "version": "wireguard-peer-path/v1alpha1",
+      "peers": [
+        {
+          "scope": {
+            "deploymentId": "lab",
+            "sessionId": "session-0001",
+            "pairId": "pair-u30",
+            "peerRuntimeId": "gateway-site-a",
+            "leaseId": "network-lease-0001",
+            "policyEpoch": 2,
+            "validUntil": "2026-09-03T08:05:00Z"
+          },
+          "candidates": [
+            "203.0.113.10:51820",
+            "vpn.example.com:443",
+            "[2001:db8::10]:51820"
+          ]
+        }
+      ]
+    }
+  }
+}

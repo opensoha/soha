@@ -1,0 +1,43 @@
+{
+  "expectedRevision": 3,
+  "configuration": {
+    "name": "Split tunnel with overlapping LANs",
+    "siteId": "site-1",
+    "networkSpaceId": "space-1",
+    "mode": "external_vpn_ztna",
+    "resourceIds": ["resource-intranet"],
+    "gatewayIds": ["gateway-a", "gateway-b"],
+    "selectionPolicyId": "policy-1",
+    "allowManualSelection": true,
+    "enabled": true,
+    "assignments": {
+      "userIds": ["user-1"],
+      "teamIds": [],
+      "deviceIds": []
+    },
+    "routingMode": "split",
+    "coexistencePolicy": "intersection",
+    "interceptionPreference": "routing",
+    "subnetMappings": [
+      {
+        "siteId": "site-1",
+        "realCidr": "192.168.1.0/24",
+        "virtualCidr": "100.96.1.0/24",
+        "primaryForRawCidr": true,
+        "description": "Headquarters overlapping LAN"
+      }
+    ]
+  },
+  "routingMode": "split",
+  "coexistencePolicy": "intersection",
+  "interceptionPreference": "routing",
+  "subnetMappings": [
+    {
+      "siteId": "site-1",
+      "realCidr": "192.168.1.0/24",
+      "virtualCidr": "100.96.1.0/24",
+      "primaryForRawCidr": true,
+      "description": "Headquarters overlapping LAN"
+    }
+  ]
+}

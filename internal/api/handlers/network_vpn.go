@@ -73,7 +73,7 @@ func (h *NetworkVPNHandler) saveProfile(c *gin.Context, id string) {
 	if !bindNetworkJSON(c, &input) {
 		return
 	}
-	item, err := h.profiles.SaveProfile(c.Request.Context(), principal(c), id, input.ExpectedRevision, vpnProfileConfig(input.Configuration))
+	item, err := h.profiles.SaveProfile(c.Request.Context(), principal(c), id, input.ExpectedRevision, vpnProfileConfig(input))
 	status := http.StatusOK
 	if id == "" {
 		status = http.StatusCreated
@@ -196,8 +196,40 @@ func vpnExpectedRevision(c *gin.Context) (int, bool) {
 	}
 	return value, true
 }
-func vpnProfileConfig(input api.NetworkVPNProfileConfig) domain.VPNProfileConfig {
-	return domain.VPNProfileConfig{Name: input.Name, SiteID: input.SiteID, NetworkSpaceID: input.NetworkSpaceID, Mode: string(input.Mode), ResourceIDs: input.ResourceIDs, GatewayIDs: input.GatewayIDs, SelectionPolicyID: input.SelectionPolicyID, AllowManualSelection: input.AllowManualSelection, Enabled: input.Enabled, Assignments: domain.VPNAssignment{UserIDs: input.Assignments.UserIDs, TeamIDs: input.Assignments.TeamIDs, DeviceIDs: input.Assignments.DeviceIDs}}
+func vpnProfileConfig(input api.NetworkVPNProfileInput) domain.VPNProfileConfig {
+	configuration := input.Configuration
+	return domain.VPNProfileConfig{
+		Name: configuration.Name, SiteID: configuration.SiteID, NetworkSpaceID: configuration.NetworkSpaceID, Mode: string(configuration.Mode),
+		ResourceIDs: configuration.ResourceIDs, GatewayIDs: configuration.GatewayIDs, SelectionPolicyID: configuration.SelectionPolicyID,
+		AllowManualSelection: configuration.AllowManualSelection, Enabled: configuration.Enabled,
+		Assignments:            domain.VPNAssignment{UserIDs: configuration.Assignments.UserIDs, TeamIDs: configuration.Assignments.TeamIDs, DeviceIDs: configuration.Assignments.DeviceIDs},
+		RoutingMode:            preferVPNString(string(configuration.RoutingMode), string(input.RoutingMode)),
+		CoexistencePolicy:      preferVPNString(string(configuration.CoexistencePolicy), string(input.CoexistencePolicy)),
+		InterceptionPreference: preferVPNString(string(configuration.InterceptionPreference), string(input.InterceptionPreference)),
+		SubnetMappings:         vpnSubnetMappings(configuration.SubnetMappings, input.SubnetMappings),
+	}
+}
+
+func preferVPNString(nested, flattened string) string {
+	if nested != "" {
+		return nested
+	}
+	return flattened
+}
+
+func vpnSubnetMappings(nested, flattened []api.NetworkVPNSubnetMapping) []domain.VPNSubnetMapping {
+	items := nested
+	if len(items) == 0 {
+		items = flattened
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	result := make([]domain.VPNSubnetMapping, 0, len(items))
+	for _, item := range items {
+		result = append(result, domain.VPNSubnetMapping{SiteID: item.SiteID, RealCIDR: string(item.RealCidr), VirtualCIDR: string(item.VirtualCidr), PrimaryForRawCIDR: item.PrimaryForRawCidr, Description: item.Description})
+	}
+	return result
 }
 func vpnSelectionPolicyConfig(input api.NetworkVPNSelectionPolicyConfig) domain.VPNSelectionPolicyConfig {
 	return domain.VPNSelectionPolicyConfig{Name: input.Name, Strategy: string(input.Strategy), ProviderOrder: input.ProviderOrder, ProviderPreference: string(input.ProviderPreference), MaxLatencyMs: input.MaxLatencyMs, MaxTimeoutPercent: input.MaxTimeoutPercent, MaxSampleAgeSeconds: input.MaxSampleAgeSeconds, MinSamples: input.MinSamples, MissingMeasurements: string(input.MissingMeasurements), MaxAttempts: input.MaxAttempts, RetryCooldownSeconds: input.RetryCooldownSeconds, FailoverOnDisconnect: input.FailoverOnDisconnect, AllowManualFallback: input.AllowManualFallback}

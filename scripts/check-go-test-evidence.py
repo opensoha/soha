@@ -138,17 +138,16 @@ def validate_service_references(raw, exit_code=0):
 PROXY_NATIVE_PACKAGE = "github.com/opensoha/soha/internal/networkproxyruntime"
 PROXY_NATIVE_DATAPLANE_SCOPES = [
     {"package": PROXY_NATIVE_PACKAGE, "parent": "TestRealEngineIntegration", "children": [
-        child for engine in ("mihomo", "sing-box", "v2ray", "external-reference")
+        child for engine in ("mihomo", "external-reference")
         for child in [engine, *[engine + "/" + scenario for scenario in (
             "tcp-observe-close", "protected-fixed-listener", "invalid-replacement-fail-closed",
-            "process-exit-fail-closed")],
-            *([engine + "/select-maps-B"] if engine in ("mihomo", "external-reference") else [])]]},
+            "process-exit-fail-closed", "select-maps-B")]]]},
     {"package": PROXY_NATIVE_PACKAGE, "parent": "TestRealUDPIntegration", "children": [
         "mihomo", "external-reference", "malicious-relay", *["malicious-relay/" + name
         for name in ("different-ip", "protected-ip", "domain")]]},
 ]
 PROXY_NATIVE_PARSER_SCOPE = {"package": PROXY_NATIVE_PACKAGE,
-    "parent": "TestRealKernelPreflightIntegration", "children": ["mihomo", "sing-box", "v2ray"]}
+    "parent": "TestRealKernelPreflightIntegration", "children": ["mihomo"]}
 
 
 def validate_proxy_native(raw, exit_code=0, parser=False):
@@ -157,7 +156,7 @@ def validate_proxy_native(raw, exit_code=0, parser=False):
     events = [json.loads(line) for line in raw.splitlines() if line.strip()]
     if any(e.get("Action") == "skip" or "(cached)" in e.get("Output", "") for e in events):
         raise ValueError("Native gate requires zero skips and uncached evidence")
-    return {"result": "PASS", "scopes": results, "terminalTests": 3 if parser else 23}
+    return {"result": "PASS", "scopes": results, "terminalTests": 1 if parser else 15}
 
 
 def validate(raw, exit_code=0, package=PACKAGE, parent=PARENT, children=CHILDREN):

@@ -338,7 +338,7 @@ function applyGoCompatibility(spec) {
   // oapi-codegen does not understand JSON Schema conditionals. Preserve the
   // concrete object SDK; public OpenAPI validators and proxy helpers enforce
   // these same conditional requirements.
-  for (const name of ["NetworkProxyInstance", "NetworkProxyInstanceInput", "NetworkProxyRuntimeCommandInput", "NetworkProxyRuleMatcher", "NetworkProxyRuleAction", "NetworkProxyTrafficSample", "NetworkProxyDeploymentRuntimeControl", "NetworkProxyDeploymentRuntimeAck"]) {
+  for (const name of ["NetworkProxyInstance", "NetworkProxyInstanceInput", "NetworkProxyRuntimeCommandInput", "NetworkProxyRuleMatcher", "NetworkProxyRuleAction", "NetworkProxyTrafficSample", "NetworkProxyDeploymentRuntimeControl", "NetworkProxyDeploymentRuntimeAck", "NetworkResource", "NetworkResourceInput"]) {
     delete schemas[name].allOf;
     delete schemas[name].oneOf;
   }

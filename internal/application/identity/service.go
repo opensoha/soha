@@ -52,10 +52,11 @@ var (
 )
 
 const (
-	avatarURLPreferenceKey = "avatarUrl"
-	avatarFitPreferenceKey = "avatarFit"
-	defaultAvatarFit       = "cover"
-	maxAvatarURLLength     = 700000
+	avatarURLPreferenceKey  = "avatarUrl"
+	avatarFitPreferenceKey  = "avatarFit"
+	defaultAvatarFit        = "cover"
+	maxAvatarURLLength      = 700000
+	defaultOAuthHTTPTimeout = 15 * time.Second
 )
 
 type UserAccountStore interface {
@@ -162,6 +163,7 @@ type Service struct {
 	saml            SAMLLoginRuntime
 	permissions     *appaccess.PermissionResolver
 	gateway         GatewayTokenRepository
+	httpClient      *http.Client
 }
 
 type Dependencies struct {
@@ -185,6 +187,7 @@ type Dependencies struct {
 	SAML            SAMLLoginRuntime
 	Permissions     *appaccess.PermissionResolver
 	Gateway         GatewayTokenRepository
+	HTTPClient      *http.Client
 }
 
 type tokenClaims struct {
@@ -276,6 +279,10 @@ func New(deps Dependencies) (*Service, error) {
 			return nil, fmt.Errorf("identity service: %s dependency is required", dependency.name)
 		}
 	}
+	httpClient := deps.HTTPClient
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: defaultOAuthHTTPTimeout}
+	}
 	return &Service{
 		cliState: deps.CLIState, cliSessions: deps.CLISessions, cliMFA: deps.CLIMFA, cliReceiptKeys: deps.CLIReceiptKeys, cliNow: time.Now,
 		cfg: deps.Config, accounts: deps.Accounts, passwords: deps.Passwords,
@@ -283,7 +290,22 @@ func New(deps Dependencies) (*Service, error) {
 		identities: deps.Identities, sessions: deps.Sessions, sessionAdmin: deps.SessionAdmin,
 		ephemeralTokens: deps.EphemeralTokens, audit: deps.Audit, operations: deps.Operations,
 		settings: deps.Settings, saml: deps.SAML, permissions: deps.Permissions, gateway: deps.Gateway,
+		httpClient: httpClient,
 	}, nil
+}
+
+func (s *Service) oauthHTTPClient() *http.Client {
+	if s != nil && s.httpClient != nil {
+		return s.httpClient
+	}
+	return &http.Client{Timeout: defaultOAuthHTTPTimeout}
+}
+
+func (s *Service) withOAuthHTTPClient(ctx context.Context) context.Context {
+	if existing, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok && existing != nil {
+		return ctx
+	}
+	return oidc.ClientContext(ctx, s.oauthHTTPClient())
 }
 
 func isNilDependency(dependency any) bool {
@@ -1101,19 +1123,20 @@ func (s *Service) handleOIDCCallback(ctx context.Context, expectedProviderID, st
 	if err != nil {
 		return "", err
 	}
-	oidcCfg, provider, verifier, oauthConfig, err := s.oidcRuntimeWithProvider(ctx, loginProvider)
+	oauthCtx := s.withOAuthHTTPClient(ctx)
+	oidcCfg, provider, verifier, oauthConfig, err := s.oidcRuntimeWithProvider(oauthCtx, loginProvider)
 	if err != nil {
 		return "", fmt.Errorf("%w: oidc is disabled", apperrors.ErrNotFound)
 	}
-	oauthToken, err := oauthConfig.Exchange(ctx, code)
+	oauthToken, err := oauthConfig.Exchange(oauthCtx, code)
 	if err != nil {
 		return "", fmt.Errorf("exchange oidc code: %w", err)
 	}
-	profile, err := verifiedOIDCProfile(ctx, verifier, oauthToken, statePayload.Nonce)
+	profile, err := verifiedOIDCProfile(oauthCtx, verifier, oauthToken, statePayload.Nonce)
 	if err != nil {
 		return "", err
 	}
-	profile = enrichOIDCProfile(ctx, provider, oauthToken, loginProvider, profile)
+	profile = enrichOIDCProfile(oauthCtx, provider, oauthToken, loginProvider, profile)
 	if linkUserID, _ := stateToken.Payload["linkUserId"].(string); strings.TrimSpace(linkUserID) != "" {
 		if err := s.linkOIDCIdentity(ctx, linkUserID, loginProvider, profile); err != nil {
 			return "", err
@@ -1644,7 +1667,7 @@ func (s *Service) oidcRuntimeWithProvider(ctx context.Context, item domainsettin
 	if !oidcCfg.Enabled {
 		return appconfig.OIDC{}, nil, nil, nil, fmt.Errorf("%w: oidc is disabled", apperrors.ErrNotFound)
 	}
-	provider, err := oidc.NewProvider(ctx, oidcCfg.Issuer)
+	provider, err := oidc.NewProvider(s.withOAuthHTTPClient(ctx), oidcCfg.Issuer)
 	if err != nil {
 		return appconfig.OIDC{}, nil, nil, nil, fmt.Errorf("build oidc provider: %w", err)
 	}
@@ -2038,7 +2061,7 @@ func (s *Service) exchangeOAuth2Code(ctx context.Context, provider domainsetting
 		}
 	}
 	oauthConfig := oauth2ConfigFromProvider(provider)
-	return oauthConfig.Exchange(ctx, code)
+	return oauthConfig.Exchange(s.withOAuthHTTPClient(ctx), code)
 }
 
 func (s *Service) exchangeFeishuCode(ctx context.Context, provider domainsettings.LoginProviderSettings, code string) (*oauth2.Token, error) {
@@ -2058,7 +2081,7 @@ func (s *Service) exchangeFeishuCode(ctx context.Context, provider domainsetting
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.oauthHTTPClient().Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -2099,7 +2122,7 @@ func (s *Service) fetchWecomAccessToken(ctx context.Context, provider domainsett
 	if err != nil {
 		return "", err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.oauthHTTPClient().Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -2134,7 +2157,7 @@ func (s *Service) fetchWecomUserID(ctx context.Context, provider domainsettings.
 	if err != nil {
 		return "", err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.oauthHTTPClient().Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -2216,7 +2239,8 @@ func (s *Service) fetchOAuth2Profile(ctx context.Context, provider domainsetting
 	if provider.Type == "feishu" {
 		req.Header.Set("Authorization", "Bearer "+oauthToken.AccessToken)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	httpClient := s.oauthHTTPClient()
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return genericProfile{}, fmt.Errorf("request oauth2 user info: %w", err)
 	}
@@ -2233,7 +2257,7 @@ func (s *Service) fetchOAuth2Profile(ctx context.Context, provider domainsetting
 		raw = data
 	}
 	if provider.Type == "feishu" && provider.SyncOrgsOnLogin && strings.TrimSpace(provider.OrganizationField) != "" {
-		raw, err = enrichFeishuOrganizationProfile(ctx, provider, oauthToken, raw)
+		raw, err = enrichFeishuOrganizationProfile(ctx, httpClient, provider, oauthToken, raw)
 		if err != nil {
 			return genericProfile{}, err
 		}
@@ -2273,7 +2297,7 @@ func (s *Service) fetchOAuth2Profile(ctx context.Context, provider domainsetting
 	}, nil
 }
 
-func enrichFeishuOrganizationProfile(ctx context.Context, provider domainsettings.LoginProviderSettings, oauthToken *oauth2.Token, raw map[string]any) (map[string]any, error) {
+func enrichFeishuOrganizationProfile(ctx context.Context, httpClient *http.Client, provider domainsettings.LoginProviderSettings, _ *oauth2.Token, raw map[string]any) (map[string]any, error) {
 	openID := strings.TrimSpace(nestedString(raw, "open_id"))
 	if openID == "" {
 		return nil, fmt.Errorf("fetch Feishu organization profile: open_id is missing")
@@ -2287,7 +2311,7 @@ func enrichFeishuOrganizationProfile(ctx context.Context, provider domainsetting
 	query.Set("user_id_type", "open_id")
 	query.Set("department_id_type", "open_department_id")
 	baseURL.RawQuery = query.Encode()
-	tenantToken, err := fetchFeishuTenantAccessToken(ctx, baseURL, provider)
+	tenantToken, err := fetchFeishuTenantAccessToken(ctx, httpClient, baseURL, provider)
 	if err != nil {
 		return nil, err
 	}
@@ -2296,7 +2320,7 @@ func enrichFeishuOrganizationProfile(ctx context.Context, provider domainsetting
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+tenantToken)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("request Feishu organization profile: %w", err)
 	}
@@ -2321,7 +2345,7 @@ func enrichFeishuOrganizationProfile(ctx context.Context, provider domainsetting
 	return mergeRawMaps(raw, payload.Data.User), nil
 }
 
-func fetchFeishuTenantAccessToken(ctx context.Context, baseURL *url.URL, provider domainsettings.LoginProviderSettings) (string, error) {
+func fetchFeishuTenantAccessToken(ctx context.Context, httpClient *http.Client, baseURL *url.URL, provider domainsettings.LoginProviderSettings) (string, error) {
 	tokenURL := *baseURL
 	tokenURL.Path = "/open-apis/auth/v3/tenant_access_token/internal"
 	tokenURL.RawQuery = ""
@@ -2334,7 +2358,7 @@ func fetchFeishuTenantAccessToken(ctx context.Context, baseURL *url.URL, provide
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("request Feishu tenant access token: %w", err)
 	}
@@ -2369,7 +2393,7 @@ func (s *Service) fetchWecomProfile(ctx context.Context, provider domainsettings
 		if err != nil {
 			return genericProfile{}, err
 		}
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := s.oauthHTTPClient().Do(req)
 		if err != nil {
 			return genericProfile{}, fmt.Errorf("request wecom user profile: %w", err)
 		}

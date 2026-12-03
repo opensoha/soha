@@ -257,6 +257,10 @@ func validateResourceTarget(kind, target string) error {
 		if !validFQDN(target) {
 			return invalid("FQDN target is invalid")
 		}
+	case domainnetworkaccess.ResourceKindWildcardDomain:
+		if !domainnetworkaccess.ValidWildcardDomain(target) {
+			return invalid("wildcard domain target must be a single-label wildcard such as *.corp.internal")
+		}
 	default:
 		return invalid("kind is invalid")
 	}

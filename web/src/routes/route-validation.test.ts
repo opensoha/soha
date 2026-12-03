@@ -57,6 +57,12 @@ describe('route registry validation', () => {
     expect(routeMeta.find((meta) => meta.id === 'network-topology')?.permissionKey).toBe(
       'platform.network.topology.view',
     )
+    expect(routeMeta.find((meta) => meta.id === 'network-tls-certificates')).toMatchObject({
+      path: '/network/tls-certificates',
+      menuId: 'network-tls-certificates',
+      permissionKeysAny: ['platform.network.ingresses.view', 'platform.network.gateways.view'],
+      scopeMode: 'namespace',
+    })
   })
 
   it('derives public, profile, overview and fallback metadata from manifests', () => {

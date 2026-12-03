@@ -255,6 +255,18 @@ jobs:
           tags: ghcr.io/opensoha/soha-network-gateway:${{ github.ref_name }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - name: Publish network relay image to GHCR
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@v6
+        with:
+          context: soha
+          file: soha/deploy/Dockerfile
+          target: network-relay-runtime
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/opensoha/soha-network-relay:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
       - name: Publish proxy-mihomo image to GHCR
         if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/build-push-action@v6
@@ -265,30 +277,6 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ghcr.io/opensoha/soha-proxy-mihomo:${{ github.ref_name }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-      - name: Publish proxy-sing-box image to GHCR
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: docker/build-push-action@v6
-        with:
-          context: soha
-          file: soha/deploy/Dockerfile
-          target: proxy-runtime-sing-box
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ghcr.io/opensoha/soha-proxy-sing-box:${{ github.ref_name }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-      - name: Publish proxy-v2ray image to GHCR
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: docker/build-push-action@v6
-        with:
-          context: soha
-          file: soha/deploy/Dockerfile
-          target: proxy-runtime-v2ray
-          platforms: linux/amd64
-          push: true
-          tags: ghcr.io/opensoha/soha-proxy-v2ray:${{ github.ref_name }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
       - name: Publish radius image to GHCR

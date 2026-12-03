@@ -1,0 +1,83 @@
+.soha-tls-dashboard,
+.soha-tls-results {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.soha-tls-dashboard__filters,
+.soha-tls-results__toolbar,
+.soha-tls-observation__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.soha-tls-dashboard__filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 152px;
+}
+
+.soha-tls-dashboard__filters > button {
+  align-self: end;
+}
+
+.soha-tls-results__toolbar {
+  justify-content: space-between;
+}
+
+.soha-tls-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.soha-tls-sources {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soha-tls-sources li,
+.soha-tls-details,
+.soha-tls-observation {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.soha-tls-details {
+  justify-items: stretch;
+  border-bottom: 1px solid var(--soha-border-color);
+  padding-block-end: 12px;
+}
+
+.soha-tls-details > button {
+  justify-self: start;
+}
+
+.soha-tls-observation {
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-panel);
+  padding: 10px 12px;
+}
+
+@media (max-width: 480px) {
+  .soha-tls-dashboard__filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .soha-tls-dashboard__filters > button {
+    align-self: start;
+  }
+}

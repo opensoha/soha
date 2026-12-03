@@ -1,6 +1,8 @@
 package release_test
 
 import (
+	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -39,12 +41,10 @@ func TestReleaseWorkflowUsesPinnedReleaseInputs(t *testing.T) {
 		"run: go test ./...",
 		"CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build",
 		"target: network-gateway-runtime",
+		"target: network-relay-runtime",
+		"ghcr.io/opensoha/soha-network-relay:${{ github.ref_name }}",
 		"target: proxy-runtime-mihomo",
 		"ghcr.io/opensoha/soha-proxy-mihomo:${{ github.ref_name }}",
-		"target: proxy-runtime-sing-box",
-		"ghcr.io/opensoha/soha-proxy-sing-box:${{ github.ref_name }}",
-		"target: proxy-runtime-v2ray",
-		"ghcr.io/opensoha/soha-proxy-v2ray:${{ github.ref_name }}",
 		"target: radius-runtime",
 		"ghcr.io/opensoha/soha-radius:${{ github.ref_name }}",
 		"ghcr.io/opensoha/soha-network-gateway:${{ github.ref_name }}",
@@ -65,8 +65,78 @@ func TestReleaseWorkflowUsesPinnedReleaseInputs(t *testing.T) {
 			t.Fatalf("release workflow is missing %q", want)
 		}
 	}
+	for _, retired := range []string{
+		"ghcr.io/opensoha/soha-proxy-sing-box",
+		"ghcr.io/opensoha/soha-proxy-v2ray",
+		"target: proxy-runtime-sing-box",
+		"target: proxy-runtime-v2ray",
+	} {
+		if strings.Contains(workflow, retired) {
+			t.Fatalf("release workflow still references retired image %q", retired)
+		}
+	}
+	if strings.Contains(workflow, "ghcr.io/opensoha/soha-network-relay:latest") {
+		t.Fatal("network relay must not publish a latest alias")
+	}
 	if strings.Contains(workflow, "inputs.web_ref") || strings.Contains(workflow, "--repo opensoha/soha-web") || strings.Contains(workflow, "git describe --tags") {
 		t.Fatal("release workflow must build Web from its own commit and extract the exact Core version")
+	}
+}
+
+func TestNetworkRelayReleaseIsGuardedAndNotDeployed(t *testing.T) {
+	workflow := readReleaseWorkflow(t)
+	marker := "      - name: Publish network relay image to GHCR\n"
+	start := strings.Index(workflow, marker)
+	if start < 0 {
+		t.Fatal("network relay publication step is missing")
+	}
+	end := strings.Index(workflow[start+len(marker):], "\n      - ")
+	if end < 0 {
+		end = len(workflow) - start - len(marker)
+	}
+	step := workflow[start : start+len(marker)+end]
+	for _, required := range []string{
+		"if: startsWith(github.ref, 'refs/tags/v')",
+		"target: network-relay-runtime",
+		"platforms: linux/amd64,linux/arm64",
+		"push: true",
+		"ghcr.io/opensoha/soha-network-relay:${{ github.ref_name }}",
+	} {
+		if !strings.Contains(step, required) {
+			t.Fatalf("network relay publication is missing %q", required)
+		}
+	}
+	for _, disallowed := range []string{"latest", "kubectl", "helm", "deploy/kustomization.yaml"} {
+		if strings.Contains(step, disallowed) {
+			t.Fatalf("network relay publication must not include %q", disallowed)
+		}
+	}
+}
+
+func TestReleasePolicyListsCurrentCoreImages(t *testing.T) {
+	var config struct {
+		Components map[string]struct {
+			Images []struct {
+				Repository string `json:"repository"`
+			} `json:"images"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal([]byte(readRepoFile(t, ".github/release-components.json")), &config); err != nil {
+		t.Fatalf("parse release components: %v", err)
+	}
+	var got []string
+	for _, image := range config.Components["core"].Images {
+		got = append(got, image.Repository)
+	}
+	want := []string{
+		"opensoha/soha",
+		"opensoha/soha-network-gateway",
+		"opensoha/soha-network-relay",
+		"opensoha/soha-proxy-mihomo",
+		"opensoha/soha-radius",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("Core release images = %v, want %v", got, want)
 	}
 }
 
@@ -131,15 +201,20 @@ func TestPublicGoQualificationPrecedesPublication(t *testing.T) {
 
 func readReleaseWorkflow(t *testing.T) string {
 	t.Helper()
+	return readRepoFile(t, ".github/workflows/release.yml")
+}
+
+func readRepoFile(t *testing.T, relative string) string {
+	t.Helper()
 
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("cannot resolve test file path")
 	}
 	root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-	content, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "release.yml"))
+	content, err := fs.ReadFile(os.DirFS(root), relative)
 	if err != nil {
-		t.Fatalf("read release workflow: %v", err)
+		t.Fatalf("read %s: %v", relative, err)
 	}
 	return string(content)
 }

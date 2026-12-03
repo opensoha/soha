@@ -12,7 +12,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
-	corelisters "k8s.io/client-go/listers/core/v1"
 	"k8s.io/client-go/tools/cache"
 
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
@@ -82,7 +81,8 @@ func TestCurrentConnectionInvalidatesOldInformerAndSubscriptions(t *testing.T) {
 	}
 	t.Cleanup(cancelNew)
 	<-events
-	service.publishInformerObject(old, "cluster-1", "v1", "Pod", true, "added", &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "late-old", Namespace: "ns"}})
+	event, _ := informerObjectEvent("cluster-1", "v1", "Pod", true, "added", &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "late-old", Namespace: "ns"}})
+	service.publishFromEntry(old, event)
 	select {
 	case event := <-events:
 		t.Fatalf("old generation callback published: %v", event)
@@ -160,14 +160,15 @@ func TestResourceReadinessIsIndependent(t *testing.T) {
 		{ObjectMeta: metav1.ObjectMeta{Name: "pod-a", Namespace: "ns-a"}},
 		{ObjectMeta: metav1.ObjectMeta{Name: "pod-b", Namespace: "ns-b"}},
 	} {
-		if err := indexer.Add(pod); err != nil {
+		obj, _ := projectCachedPod(pod)
+		if err := indexer.Add(obj); err != nil {
 			t.Fatalf("index pod: %v", err)
 		}
 	}
 	entry := &clusterCache{
-		podLister: corelisters.NewPodLister(indexer),
-		stopCh:    make(chan struct{}),
-		resources: newResourceStates(),
+		podIndexer: indexer,
+		stopCh:     make(chan struct{}),
+		resources:  newResourceStates(),
 	}
 	entry.resources[resourcePods].transition("ready", "", true)
 	entry.resources[resourceEvents].transition("error", "events forbidden", false)
@@ -324,7 +325,7 @@ func TestDegradedResourceCacheIsUnavailable(t *testing.T) {
 	if err := indexer.Add(&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "api", Namespace: "ns-a"}}); err != nil {
 		t.Fatalf("index pod: %v", err)
 	}
-	entry := &clusterCache{podLister: corelisters.NewPodLister(indexer), resources: newResourceStates()}
+	entry := &clusterCache{podIndexer: indexer, resources: newResourceStates()}
 	entry.resources[resourcePods].transition("degraded", "watch disconnected", true)
 	service := New(fakeBundleManager{})
 	service.caches["cluster-1"] = entry

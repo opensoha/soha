@@ -12,6 +12,13 @@ const capture = async (page: Page, name: string) => {
 }
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import {
+  matchesTLSQuery,
+  tlsItem,
+  tlsPage,
+  tlsQueryPath,
+  type TLSQueryScope,
+} from '../fixtures/task144-tls'
 const root = '/api/v1/clusters/cluster-a',
   route = '/network/ingresses/web?clusterId=cluster-a&namespace=monitoring'
 const active = (page: Page) => page.getByRole('tabpanel').filter({ visible: true })
@@ -129,13 +136,34 @@ async function setup(
     eventFail: 0,
     graphFail: 0,
     yamlFail: 0,
-    certificateFail: 0,
-    certificateMismatch: false,
-    certificateStatus: 'available',
+    tlsFail: 0,
+    tlsEmpty: false,
+    tlsReads: [] as string[],
+    tlsOverrides: {} as Partial<ReturnType<typeof tlsPage>>,
+    tlsItems: [] as ReturnType<typeof tlsItem>[],
     yaml: stringify(manifest),
     ingress,
     manifest,
   }
+  const tlsScope: TLSQueryScope = {
+    clusterId: 'cluster-a',
+    kind: 'Ingress',
+    namespace: 'monitoring',
+    name: 'web',
+  }
+  state.tlsItems = [
+    tlsItem(tlsScope, {
+      secretName: 'tls-a',
+      hosts: ['a.example.test'],
+      secretReadable: !options.noRefs,
+    }),
+    tlsItem(tlsScope, {
+      secretName: 'tls-b',
+      hosts: ['b.example.test'],
+      secretReadable: !options.noRefs,
+      certificate: { notAfter: '2026-10-01T00:00:00Z' },
+    }),
+  ]
   await context.addInitScript(() =>
     localStorage.setItem(
       'soha-scope',
@@ -191,22 +219,17 @@ async function setup(
       )
       return { body }
     }
-    const certificate = url.pathname.match(/\/configuration\/secrets\/([^/]+)\/certificate$/)
-    if (certificate) {
-      if (url.searchParams.get('namespace') !== 'monitoring') return failure(403)
-      if (state.certificateFail) return failure(state.certificateFail)
-      return {
-        body: {
-          data: {
-            name: certificate[1],
-            namespace: state.certificateMismatch ? 'other-team' : 'monitoring',
-            status: state.certificateStatus,
-            selfSigned: true,
-            notBefore: '2026-01-01T00:00:00Z',
-            notAfter: certificate[1] === 'tls-a' ? '2027-02-01T00:00:00Z' : '2026-10-01T00:00:00Z',
-          },
-        },
+    if (method === 'GET' && url.pathname === tlsQueryPath(tlsScope)) {
+      state.tlsReads.push(url.pathname + url.search)
+      if (!matchesTLSQuery(url, tlsScope)) {
+        evidence.missing.push(`incorrect TLS scope: ${url.pathname}${url.search}`)
+        return {
+          status: 400,
+          body: { error: { code: 'incorrect_scope', message: 'Incorrect TLS scope' } },
+        }
       }
+      if (state.tlsFail) return failure(state.tlsFail)
+      return { body: tlsPage(state.tlsEmpty ? [] : state.tlsItems, state.tlsOverrides) }
     }
     if (url.pathname.endsWith('/resource-creation/scope-decision'))
       return {
@@ -460,9 +483,12 @@ test('five Ingress tabs expose complete YAML-backed rules and TLS with scoped ba
   const { state, evidence } = await setup(context, page)
   await page.goto(route)
   await expect(page.getByRole('tab')).toHaveText(['概览', '规则与后端', '事件', '关联资源', 'YAML'])
-  await expect(active(page)).toContainText('TLS 配置')
+  await expect(active(page)).toContainText('TLS 证书')
   await expect(active(page)).toContainText('tls-a')
   await expect(active(page)).toContainText('tls-b')
+  expect(state.tlsReads).toEqual([
+    '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
+  ])
   await expect(active(page)).toContainText('默认后端')
   await expect(active(page)).toContainText('Bucket / files')
   await expect(active(page).getByRole('link', { name: 'nginx', exact: true })).toHaveAttribute(
@@ -523,75 +549,62 @@ test('Ingress events use a bounded precise namespace-kind-name timeline and neve
   verifyBrowserEvidence(evidence)
 })
 
-test('TLS certificates show public validity metadata without Secret data permission and preserve error boundaries', async ({
+test('TLS certificates show public validity metadata without Secret data permission and preserve failure, access and empty boundaries', async ({
   context,
   page,
 }) => {
   const { state, evidence } = await setup(context, page)
   await page.goto(route)
-  const current = page.getByRole('region', { name: 'TLS 证书 tls-a', exact: true })
-  const expired = page.getByRole('region', { name: 'TLS 证书 tls-b', exact: true })
-  await expect(current).toContainText('有效期内')
-  await expect(current).toContainText('自签名')
-  await expect(current).toContainText(/剩余 \d+ 天/)
-  await expect(current).toContainText('2027/02/01')
-  await expect(expired).toContainText('已过期')
-  expect(state.reads.filter((p) => p.includes('/certificate'))).toHaveLength(2)
-  expect(state.reads.some((p) => /\/configuration\/secrets\/[^/]+\/(detail|yaml)/.test(p))).toBe(
-    false,
-  )
-  await expect(current.getByRole('link')).toHaveCount(0)
-  state.certificateFail = 503
-  await page.getByRole('button', { name: '刷新 Ingress', exact: true }).click()
+  await expect(active(page)).toContainText('TLS 证书')
+  const tls = active(page).locator('.soha-tls-results')
+  await expect(tls).toContainText('monitoring/tls-a')
+  await expect(tls).toContainText('monitoring/tls-b')
+  await expect(tls).toContainText('自签名')
+  await expect(tls).toContainText(/剩余 \d+ 天/)
+  await expect(tls).toContainText('2027/02/01')
+  await expect(tls).toContainText('已过期')
+  expect(state.tlsReads).toEqual([
+    '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
+  ])
+  expect(
+    state.reads.some((p) => /\/configuration\/secrets\/[^/]+\/(certificate|detail|yaml)/.test(p)),
+  ).toBe(false)
+  state.tlsFail = 503
+  await page.getByRole('button', { name: '刷新 TLS 证书', exact: true }).click()
   const notice = page.locator('.soha-read-feedback-notification')
-  await expect(notice).toContainText('部分数据读取失败')
-  await expect(notice.getByText('证书信息读取失败', { exact: true })).toHaveCount(2)
+  await expect(notice).toContainText('TLS 证书未更新')
   await expect(notice).toContainText('已保留可展示的上次结果。')
-  await expect(current).toContainText('2027/02/01')
-  state.certificateFail = 404
-  const missingCertificates = Promise.all(
-    ['tls-a', 'tls-b'].map((name) =>
-      page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname ===
-            `${root}/configuration/secrets/${name}/certificate` &&
-          new URL(response.url()).searchParams.get('namespace') === 'monitoring' &&
-          response.status() === 404,
-      ),
-    ),
-  )
-  await notice.getByRole('button', { name: /^重试读取/ }).click()
-  await missingCertificates
-  await expect(notice).toContainText('证书信息读取失败')
-  await expect(current).not.toContainText('2027/02/01')
+  await expect(tls).toContainText('2027/02/01')
   await notice.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(notice).toHaveCount(0)
-  state.certificateFail = 403
-  await page.getByRole('button', { name: '刷新 Ingress', exact: true }).click()
-  await expect(current).toContainText('无访问权限')
-  await expect(current).not.toContainText('2027/02/01')
-  state.certificateFail = 0
-  state.certificateMismatch = true
-  await page.getByRole('button', { name: '刷新 Ingress', exact: true }).click()
-  await expect(page.locator('.soha-read-feedback-notification')).toContainText(
-    'Certificate identity does not match',
-  )
-  await expect(current).not.toContainText('有效期内')
+  state.tlsFail = 403
+  await page.getByRole('button', { name: '刷新 TLS 证书', exact: true }).click()
+  await expect(active(page).locator('.soha-read-feedback')).toContainText('TLS 证书无访问权限')
+  await expect(tls).not.toContainText('2027/02/01')
+  state.tlsFail = 0
+  state.tlsEmpty = true
+  await page.reload()
+  await expect(tls).toContainText('没有 TLS Secret 引用')
+  await expect(tls).not.toContainText('TLS 证书无访问权限')
   verifyBrowserEvidence(evidence)
 })
 
 test('TLS invalid states and dark narrow cards stay readable', async ({ context, page }) => {
   const { state, evidence } = await setup(context, page)
-  state.certificateStatus = 'invalid'
+  state.tlsItems = [
+    tlsItem(
+      { clusterId: 'cluster-a', kind: 'Ingress', namespace: 'monitoring', name: 'web' },
+      { secretName: 'tls-a', certificate: { status: 'invalid' } },
+    ),
+  ]
   await page.setViewportSize({ width: 900, height: 750 })
   await page.goto(route)
-  await expect(page.getByRole('region', { name: 'TLS 证书 tls-a', exact: true })).toContainText(
-    '证书无法解析',
-  )
+  await expect(active(page).locator('.soha-tls-results')).toContainText('证书无法解析')
   await page.getByRole('button', { name: '切换到深色模式', exact: true }).click()
   await page.setViewportSize({ width: 375, height: 750 })
-  const certificate = page.getByRole('region', { name: 'TLS 证书 tls-a', exact: true })
+  const certificate = page.locator('.soha-tls-details').first()
   await expect(certificate).toContainText('证书无法解析')
+  await expect(certificate).toContainText('monitoring/tls-a')
   const bounds = await certificate.boundingBox()
   expect(bounds!.width).toBeLessThanOrEqual(375)
   expect(state.writes).toEqual([])
@@ -603,6 +616,23 @@ test('TLS metadata reads deduplicate references and keep a bounded request budge
   page,
 }) => {
   const { state, evidence } = await setup(context, page)
+  const scope = {
+    clusterId: 'cluster-a',
+    kind: 'Ingress',
+    namespace: 'monitoring',
+    name: 'web',
+  } as const
+  state.tlsItems = Array.from({ length: 17 }, (_, index) =>
+    tlsItem(scope, {
+      secretName: `tls-${index}`,
+      hosts: [
+        index === 0
+          ? `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.test`
+          : `host-${index}.example.test`,
+      ],
+    }),
+  )
+  state.tlsOverrides = { totalReferences: 18 }
   state.manifest.spec.tls = Array.from({ length: 17 }, (_, index) => ({
     hosts: [
       index === 0
@@ -615,13 +645,18 @@ test('TLS metadata reads deduplicate references and keep a bounded request budge
   state.yaml = stringify(state.manifest)
   await page.setViewportSize({ width: 375, height: 750 })
   await page.goto(route)
-  await expect(active(page)).toContainText('本页最多 16 个 Secret')
-  await expect.poll(() => state.reads.filter((p) => p.includes('/certificate')).length).toBe(16)
-  expect(new Set(state.reads.filter((p) => p.includes('/certificate'))).size).toBe(16)
-  const card = page.getByRole('region', { name: 'TLS 证书 tls-0', exact: true }).first()
+  const results = active(page).locator('.soha-tls-results')
+  await expect(results).toContainText('monitoring/tls-0')
+  await expect(results).toContainText('monitoring/tls-16')
+  await expect(results).toContainText('本页 17 / 共 17 个 Secret')
+  await expect(results).toContainText('共 18 条引用')
+  expect(state.tlsReads).toEqual([
+    '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
+  ])
+  expect(state.reads.filter((p) => p.includes('/certificate'))).toEqual([])
+  const card = page.locator('.soha-tls-details').first()
   await expect(card).toContainText('到期时间')
   expect((await card.boundingBox())!.width).toBeLessThanOrEqual(375)
-  expect(state.reads.some((p) => p.includes('/tls-16/certificate'))).toBe(false)
   verifyBrowserEvidence(evidence)
 })
 
@@ -768,11 +803,14 @@ test('view-only Ingress keeps references readable but cannot navigate denied tar
   await page.goto(route)
   await expect(page.getByRole('button', { name: '编辑 Ingress', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '删除 Ingress', exact: true })).toHaveCount(0)
-  await expect(active(page)).toContainText('tls-a')
-  await expect(active(page).getByRole('link', { name: 'tls-a', exact: true })).toHaveCount(0)
+  await expect(active(page)).toContainText('monitoring/tls-a')
+  await expect(active(page).getByRole('link', { name: 'monitoring/tls-a', exact: true })).toHaveCount(
+    0,
+  )
   await expect(active(page)).toContainText('无 Service 查看权限')
-  await expect(active(page)).toContainText('无证书信息查看权限')
-  expect(state.reads.some((p) => p.includes('/certificate'))).toBe(false)
+  await expect(active(page)).toContainText('无 Secret 摘要权限')
+  expect(state.tlsReads).toHaveLength(1)
+  expect(state.reads.some((p) => p.includes('/configuration/secrets'))).toBe(false)
   await page.getByRole('tab', { name: '事件', exact: true }).click()
   await expect(active(page)).toContainText('无事件查看权限')
   expect(state.reads.some((p) => p.includes('/events'))).toBe(false)
@@ -842,9 +880,11 @@ test('unreadable configuration and missing enrichment remain unknown rather than
 }) => {
   const { state, evidence } = await setup(context, page)
   state.yamlFail = 403
+  state.tlsFail = 403
   state.ingress.backends = undefined
   await page.goto(route)
-  await expect(active(page)).toContainText('TLS 引用未确认')
+  await expect(active(page)).toContainText('TLS 证书无访问权限')
+  await expect(active(page)).not.toContainText('没有 TLS Secret 引用')
   await expect(active(page)).not.toContainText('未配置 TLS')
   await page.getByRole('tab', { name: '规则与后端', exact: true }).click()
   await expect(active(page)).toContainText('未返回后端数据')

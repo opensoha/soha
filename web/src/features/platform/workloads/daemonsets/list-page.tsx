@@ -1,3 +1,4 @@
+import { ResourceComparisonEntry } from '../../resource-comparison/entry'
 import { ResourceNameLink } from '@/features/platform/shared/resource-table-cells'
 import { WorkloadRefresh, useWorkloadRefresh } from '../shared/workload-refresh'
 import {
@@ -312,6 +313,7 @@ export function WorkloadsDaemonSetsPage() {
         headerExtra={
           <ManagementTableToolbar>
             <WorkloadCreateEntry kind="DaemonSet" />
+            <ResourceComparisonEntry kind="daemonsets" />
             {densityButton}
             <WorkloadRefresh
               compact

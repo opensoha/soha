@@ -68,6 +68,10 @@ export function getSoftwarePackageDownloadRecords(
   )
 }
 
+export function downloadSoftwarePackage(packageId: string): Promise<Blob> {
+  return api.getBlob(`/software/packages/${encodeURIComponent(packageId)}/download`)
+}
+
 export async function deleteSoftwarePackage(packageId: string): Promise<void> {
   await api.delete(`/software/packages/${encodeURIComponent(packageId)}`)
 }

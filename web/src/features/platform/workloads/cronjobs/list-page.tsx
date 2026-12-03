@@ -1,3 +1,4 @@
+import { ResourceComparisonEntry } from '../../resource-comparison/entry'
 import {
   ResourceNameLink,
   ResourceStatusCell,
@@ -349,6 +350,7 @@ export function WorkloadsCronJobsPage() {
         headerExtra={
           <ManagementTableToolbar>
             <WorkloadCreateEntry kind="CronJob" />
+            <ResourceComparisonEntry kind="cronjobs" />
             {densityButton}
             <WorkloadRefresh
               compact

@@ -168,6 +168,8 @@ make deploy-image           # 从当前工作树构建本地 Core 镜像
 | **Agent、Outpost 与 DSH** | 远程集群 Agent、Identity Outpost、Chat/Heya DSH 切换 | [Agent Runtime](https://docs.opensoha.com/zh/docs/operations/agent-runtime) · [deploy/dsh-hindsight/README-cn.md](./deploy/dsh-hindsight/README-cn.md) |
 | **内网接入运行时** | `network-control`、`ingest`、WireGuard `network-gateway`、FreeRADIUS | [网络访问工作台运维指南](https://docs.opensoha.com/zh/docs/operations/network-access) · [deploy/network-runtime.yaml](./deploy/network-runtime.yaml) |
 
+托管终端登记按需启用。开启签发前先配置 ingest 的独立证书状态连接。原始部署的可选挂载将状态连接 Secret 仅提供给 ingest，将签发 CA Secret 仅提供给 Core 和 network-control。
+
 内部实验网拓扑与共享集群远程联调脚本随部署目录维护，见 [deploy/network-test/README.md](./deploy/network-test/README.md) 与 [deploy/remote-dev/README.md](./deploy/remote-dev/README.md)。
 
 ## 文档

@@ -130,6 +130,10 @@ spec:
             capabilities:
               drop:
                 - ALL
+          envFrom:
+            - configMapRef:
+                name: soha-endpoint-onboarding
+                optional: true
           env:
             - name: SOHA_CONFIG_FILE
               value: /app/configs/config.yaml
@@ -179,10 +183,27 @@ spec:
               cpu: 500m
               memory: 512Mi
           volumeMounts:
+            - name: endpoint-issuer
+              mountPath: /run/soha-endpoint-issuer
+              readOnly: true
             - name: runtime-tls
               mountPath: /run/soha-network-control
               readOnly: true
       volumes:
+        - name: endpoint-issuer
+          secret:
+            secretName: soha-endpoint-issuer
+            optional: true
+            defaultMode: 0440
+            items:
+              - key: ca.crt
+                path: ca.crt
+              - key: ca.key
+                path: ca.key
+              - key: control-ca.crt
+                path: control-ca.crt
+              - key: ingest-ca.crt
+                path: ingest-ca.crt
         - name: runtime-tls
           secret:
             secretName: soha-network-runtime-tls
@@ -245,6 +266,12 @@ spec:
               drop:
                 - ALL
           env:
+            - name: SOHA_INGEST_ENDPOINT_STATUS_DSN_FILE
+              valueFrom:
+                configMapKeyRef:
+                  name: soha-endpoint-ingest-status
+                  key: dsn-file
+                  optional: true
             - name: SOHA_CONFIG_FILE
               value: /app/configs/config.yaml
             - name: SOHA_INGEST_DATABASE_HOST
@@ -288,10 +315,21 @@ spec:
               cpu: "1"
               memory: 512Mi
           volumeMounts:
+            - name: endpoint-status
+              mountPath: /run/soha-endpoint-status
+              readOnly: true
             - name: runtime-tls
               mountPath: /run/soha-ingest
               readOnly: true
       volumes:
+        - name: endpoint-status
+          secret:
+            secretName: soha-endpoint-status
+            optional: true
+            defaultMode: 0440
+            items:
+              - key: dsn
+                path: dsn
         - name: runtime-tls
           secret:
             secretName: soha-network-runtime-tls

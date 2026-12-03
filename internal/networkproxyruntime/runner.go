@@ -54,6 +54,9 @@ type Runner struct {
 }
 
 func NewRunner(config Config) (*Runner, error) {
+	if err := config.validate(); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(config.StateDir, 0700); err != nil {
 		return nil, fmt.Errorf("prepare proxy runtime state: %w", err)
 	}
@@ -70,12 +73,9 @@ func NewRunner(config Config) (*Runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	var secret string
-	if config.Engine != domain.EngineV2Ray {
-		secret, err = config.ControllerSecret()
-		if err != nil {
-			return nil, err
-		}
+	secret, err := config.ControllerSecret()
+	if err != nil {
+		return nil, err
 	}
 	engine := newEngine(config, secret)
 	if err := engine.configureExternal(); err != nil {

@@ -2,6 +2,7 @@ package kubernetes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -56,6 +57,7 @@ type Client struct {
 	metadata                   metadata.Interface
 	restConfig                 *rest.Config
 	resourceEvents             *resourceEventStream
+	liveLists                  agentLiveLists
 	executionClaimCapabilities []string
 }
 
@@ -67,6 +69,14 @@ func New(cfg cfgpkg.KubernetesConfig) (*Client, error) {
 	typedClient, err := kubernetes.NewForConfig(restConfig)
 	if err != nil {
 		return nil, fmt.Errorf("build typed client: %w", err)
+	}
+	// The regular client timeout also limits streaming response bodies.
+	// Informer initial LISTs and watches have their own request deadlines.
+	informerConfig := rest.CopyConfig(restConfig)
+	informerConfig.Timeout = 0
+	informerClient, err := kubernetes.NewForConfig(informerConfig)
+	if err != nil {
+		return nil, fmt.Errorf("build informer client: %w", err)
 	}
 	dynamicClient, err := dynamic.NewForConfig(restConfig)
 	if err != nil {
@@ -81,7 +91,7 @@ func New(cfg cfgpkg.KubernetesConfig) (*Client, error) {
 		return nil, fmt.Errorf("build metadata client: %w", err)
 	}
 	client := &Client{cfg: cfg, typed: typedClient, dynamic: dynamicClient, discovery: discoveryClient, metadata: metadataClient, restConfig: restConfig}
-	client.resourceEvents = newResourceEventStream(cfg.ID, typedClient)
+	client.resourceEvents = newResourceEventStream(cfg.ID, informerClient)
 	return client, nil
 }
 
@@ -101,6 +111,7 @@ func (c *Client) Summary(_ context.Context) domaincluster.Summary {
 			contractresource.NetworkTopologySnapshotFeature,
 			contractresource.NetworkTopologyNamedRootFeature,
 			contractresource.NetworkTopologyGatewayL4Feature,
+			contractresource.TLSLifecycleFeature,
 			contractresource.StorageResourceGraphFeature,
 			contractresource.ResourceMonitoringSnapshotFeature,
 			contractresource.RBACResourceGraphFeature,
@@ -152,13 +163,15 @@ func (c *Client) Summary(_ context.Context) domaincluster.Summary {
 func (c *Client) ListNamespaces(ctx context.Context) ([]domainresource.NamespaceView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[corev1.Namespace](queryCtx, c, "Namespace", "")
-	if !cached {
-		live, err := c.typed.CoreV1().Namespaces().List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[corev1.Namespace](queryCtx, c, "Namespace", "")
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "Namespace", "", c.typed.CoreV1().Namespaces().List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.NamespaceView, 0, len(items))
 	for _, item := range items {
@@ -175,23 +188,27 @@ func (c *Client) ListNamespaces(ctx context.Context) ([]domainresource.Namespace
 func (c *Client) ListNodes(ctx context.Context) ([]domainresource.NodeView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[corev1.Node](queryCtx, c, "Node", "")
-	if !cached {
-		live, err := c.typed.CoreV1().Nodes().List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[corev1.Node](queryCtx, c, "Node", "")
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "Node", "", c.typed.CoreV1().Nodes().List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
-	pods, cached := cachedResourceItems[corev1.Pod](queryCtx, c, "Pod", metav1.NamespaceAll)
-	if !cached {
-		live, err := c.typed.CoreV1().Pods(metav1.NamespaceAll).List(queryCtx, metav1.ListOptions{})
+	aggregates, err := c.cachedPodNodeAggregates(queryCtx)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "Pod", metav1.NamespaceAll, c.typed.CoreV1().Pods(metav1.NamespaceAll).List)
 		if err != nil {
 			return nil, err
 		}
-		pods = live.Items
+		return buildNodeViews(items, live.Items), nil
+	} else if err != nil {
+		return nil, err
 	}
-	return buildNodeViews(items, pods), nil
+	return buildNodeViewsFromAggregates(items, aggregates), nil
 }
 
 func (c *Client) GetNodeDetail(ctx context.Context, name string) (domainresource.NodeDetailView, error) {
@@ -211,16 +228,16 @@ func (c *Client) GetNodeDetail(ctx context.Context, name string) (domainresource
 func (c *Client) ListPods(ctx context.Context, namespace string) ([]domainresource.PodView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[corev1.Pod](queryCtx, c, "Pod", namespace)
-	if !cached {
-		live, err := c.typed.CoreV1().Pods(namespace).List(queryCtx, metav1.ListOptions{})
-		if err != nil {
-			return nil, err
-		}
-		items = live.Items
+	views, err := c.cachedPodViews(queryCtx, namespace)
+	if !errors.Is(err, errAgentCacheUnavailable) {
+		return views, err
 	}
-	views := make([]domainresource.PodView, 0, len(items))
-	for _, item := range items {
+	live, err := liveAgentResourceList(queryCtx, c, "Pod", namespace, c.typed.CoreV1().Pods(namespace).List)
+	if err != nil {
+		return nil, err
+	}
+	views = make([]domainresource.PodView, 0, len(live.Items))
+	for _, item := range live.Items {
 		views = append(views, mapPod(item))
 	}
 	return views, nil
@@ -476,13 +493,15 @@ func (c *Client) RollbackDeployment(ctx context.Context, namespace, name, revisi
 func (c *Client) ListStatefulSets(ctx context.Context, namespace string) ([]domainresource.StatefulSetView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[appsv1.StatefulSet](queryCtx, c, "StatefulSet", namespace)
-	if !cached {
-		live, err := c.typed.AppsV1().StatefulSets(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[appsv1.StatefulSet](queryCtx, c, "StatefulSet", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "StatefulSet", namespace, c.typed.AppsV1().StatefulSets(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.StatefulSetView, 0, len(items))
 	for _, item := range items {
@@ -566,13 +585,15 @@ func (c *Client) GetDaemonSetYAML(ctx context.Context, namespace, name string) (
 func (c *Client) ListJobs(ctx context.Context, namespace string) ([]domainresource.JobView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[batchv1.Job](queryCtx, c, "Job", namespace)
-	if !cached {
-		live, err := c.typed.BatchV1().Jobs(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[batchv1.Job](queryCtx, c, "Job", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "Job", namespace, c.typed.BatchV1().Jobs(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.JobView, 0, len(items))
 	for _, item := range items {
@@ -619,13 +640,15 @@ func (c *Client) GetJobYAML(ctx context.Context, namespace, name string) (domain
 func (c *Client) ListCronJobs(ctx context.Context, namespace string) ([]domainresource.CronJobView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[batchv1.CronJob](queryCtx, c, "CronJob", namespace)
-	if !cached {
-		live, err := c.typed.BatchV1().CronJobs(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[batchv1.CronJob](queryCtx, c, "CronJob", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "CronJob", namespace, c.typed.BatchV1().CronJobs(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.CronJobView, 0, len(items))
 	for _, item := range items {
@@ -637,13 +660,15 @@ func (c *Client) ListCronJobs(ctx context.Context, namespace string) ([]domainre
 func (c *Client) ListReplicaSets(ctx context.Context, namespace string) ([]domainresource.ReplicaSetView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[appsv1.ReplicaSet](queryCtx, c, "ReplicaSet", namespace)
-	if !cached {
-		live, err := c.typed.AppsV1().ReplicaSets(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[appsv1.ReplicaSet](queryCtx, c, "ReplicaSet", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "ReplicaSet", namespace, c.typed.AppsV1().ReplicaSets(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.ReplicaSetView, 0, len(items))
 	for _, item := range items {
@@ -1108,13 +1133,15 @@ func (c *Client) GetHelmReleaseManifest(ctx context.Context, namespace, name, re
 func (c *Client) ListServices(ctx context.Context, namespace string) ([]domainresource.ServiceView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[corev1.Service](queryCtx, c, "Service", namespace)
-	if !cached {
-		live, err := c.typed.CoreV1().Services(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[corev1.Service](queryCtx, c, "Service", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "Service", namespace, c.typed.CoreV1().Services(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.ServiceView, 0, len(items))
 	for _, item := range items {
@@ -1155,13 +1182,15 @@ func (c *Client) GetServiceDetail(ctx context.Context, namespace, name string) (
 func (c *Client) ListIngresses(ctx context.Context, namespace string) ([]domainresource.IngressView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[networkingv1.Ingress](queryCtx, c, "Ingress", namespace)
-	if !cached {
-		live, err := c.typed.NetworkingV1().Ingresses(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[networkingv1.Ingress](queryCtx, c, "Ingress", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "Ingress", namespace, c.typed.NetworkingV1().Ingresses(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.IngressView, 0, len(items))
 	for _, item := range items {
@@ -1209,13 +1238,15 @@ func (c *Client) GetIngressDetail(ctx context.Context, namespace, name string) (
 func (c *Client) ListEndpointSlices(ctx context.Context, namespace string) ([]domainresource.EndpointSliceView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[discoveryv1.EndpointSlice](queryCtx, c, "EndpointSlice", namespace)
-	if !cached {
-		live, err := c.typed.DiscoveryV1().EndpointSlices(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[discoveryv1.EndpointSlice](queryCtx, c, "EndpointSlice", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "EndpointSlice", namespace, c.typed.DiscoveryV1().EndpointSlices(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.EndpointSliceView, 0, len(items))
 	for _, item := range items {
@@ -1237,13 +1268,15 @@ func (c *Client) GetEndpointSliceDetail(ctx context.Context, namespace, name str
 func (c *Client) ListNetworkPolicies(ctx context.Context, namespace string) ([]domainresource.NetworkPolicyView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[networkingv1.NetworkPolicy](queryCtx, c, "NetworkPolicy", namespace)
-	if !cached {
-		live, err := c.typed.NetworkingV1().NetworkPolicies(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[networkingv1.NetworkPolicy](queryCtx, c, "NetworkPolicy", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "NetworkPolicy", namespace, c.typed.NetworkingV1().NetworkPolicies(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.NetworkPolicyView, 0, len(items))
 	for _, item := range items {
@@ -1533,13 +1566,15 @@ func (c *Client) ListReplicationControllers(ctx context.Context, namespace strin
 func (c *Client) ListClusterEvents(ctx context.Context, namespace string, limit int) ([]domainresource.ClusterEventView, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	items, cached := cachedResourceItems[corev1.Event](queryCtx, c, "Event", namespace)
-	if !cached {
-		live, err := c.typed.CoreV1().Events(namespace).List(queryCtx, metav1.ListOptions{})
+	items, err := cachedResourceItems[corev1.Event](queryCtx, c, "Event", namespace)
+	if errors.Is(err, errAgentCacheUnavailable) {
+		live, err := liveAgentResourceList(queryCtx, c, "Event", namespace, c.typed.CoreV1().Events(namespace).List)
 		if err != nil {
 			return nil, err
 		}
 		items = live.Items
+	} else if err != nil {
+		return nil, err
 	}
 	views := make([]domainresource.ClusterEventView, 0, len(items))
 	for _, item := range items {
@@ -1712,10 +1747,14 @@ func buildRESTConfig(cfg cfgpkg.KubernetesConfig) (*rest.Config, error) {
 }
 
 func mapPod(item corev1.Pod) domainresource.PodView {
+	requests, limits := podResourceTotals(item)
+	return mapPodWithResources(item, requests, limits)
+}
+
+func mapPodWithResources(item corev1.Pod, requests, limits nodeResourceTotals) domainresource.PodView {
 	containerStatuses, ready := buildPodListContainerStatuses(item)
 	restarts := int32(0)
 	claims := make([]string, 0)
-	requests, limits := podResourceTotals(item)
 	for _, status := range item.Status.ContainerStatuses {
 		restarts += status.RestartCount
 	}

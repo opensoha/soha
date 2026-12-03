@@ -3,7 +3,7 @@ import { AdminTable } from '@/components/admin-table'
 import { ManagementDataPage } from '@/components/management-data-page'
 import { operationModalStyles } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
-import { StatusTag } from '@/components/status-tag'
+import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -19,11 +19,13 @@ import {
   RollbackOutlined,
 } from '@ant-design/icons'
 import type {
+  NetworkVPNProfile,
   NetworkVPNProfileConfig,
   NetworkVPNSelectionPolicyConfig,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Drawer, Form, Modal, Typography } from 'antd'
+import type { TableColumnsType } from 'antd'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { TablePane } from './table-pane'
@@ -40,12 +42,32 @@ import {
   type VPNRevision,
 } from './vpn-api'
 import {
+  normalizeVPNProfileValues,
   VPNNameField,
   VPNPolicyFields,
   VPNProfileFields,
+  vpnCoexistencePolicyLabel,
+  vpnCoexistencePolicyTone,
+  vpnInterceptionPreferenceLabel,
+  vpnInterceptionPreferenceTone,
   vpnPolicyDefaults,
   vpnProfileDefaults,
+  vpnRoutingModeLabel,
+  vpnRoutingModeTone,
 } from './vpn-fields'
+
+type ProfileField = 'routingMode' | 'coexistencePolicy' | 'interceptionPreference'
+
+function profileField(document: VPNDocument, field: ProfileField): string | undefined {
+  const profile = document as NetworkVPNProfile
+  return profile[field] ?? profile.configuration[field]
+}
+
+function profileSubnetMappings(document: VPNDocument) {
+  const profile = document as NetworkVPNProfile
+  return profile.subnetMappings ?? profile.configuration.subnetMappings ?? []
+}
+
 export default function VPNDocumentsPage() {
   const { modal } = App.useApp()
   const { pathname } = useLocation()
@@ -105,15 +127,108 @@ export default function VPNDocumentsPage() {
   const edit = (item: VPNDocument | null) => {
     if (operationBlocked) return
     form.resetFields()
-    form.setFieldsValue(
-      item?.configuration || (kind === 'profiles' ? vpnProfileDefaults : vpnPolicyDefaults),
-    )
+    if (kind === 'profiles') {
+      const profile = item as NetworkVPNProfile | null
+      form.setFieldsValue(
+        normalizeVPNProfileValues(
+          profile
+            ? {
+                ...profile.configuration,
+                routingMode:
+                  profile.routingMode ??
+                  profile.configuration.routingMode ??
+                  vpnProfileDefaults.routingMode,
+                coexistencePolicy:
+                  profile.coexistencePolicy ??
+                  profile.configuration.coexistencePolicy ??
+                  vpnProfileDefaults.coexistencePolicy,
+                interceptionPreference:
+                  profile.interceptionPreference ??
+                  profile.configuration.interceptionPreference ??
+                  vpnProfileDefaults.interceptionPreference,
+                subnetMappings:
+                  profile.subnetMappings ?? profile.configuration.subnetMappings ?? [],
+              }
+            : vpnProfileDefaults,
+        ),
+      )
+    } else {
+      form.setFieldsValue(item?.configuration || vpnPolicyDefaults)
+    }
     setEditing(item)
   }
   const title =
     kind === 'profiles'
       ? text('VPN 连接方案', 'VPN connection profiles')
       : text('VPN Auto 策略', 'VPN Auto policies')
+  const profileSummaryColumns: TableColumnsType<VPNDocument> =
+    kind === 'profiles'
+      ? [
+          {
+            title: text('分流模式', 'Split routing'),
+            key: 'routingMode',
+            render: (_, document) => {
+              const value = profileField(document, 'routingMode')
+              return (
+                <MetadataTag
+                  label={vpnRoutingModeLabel(value, localeCode)}
+                  tone={vpnRoutingModeTone(value)}
+                />
+              )
+            },
+          },
+          {
+            title: text('共存策略', 'Coexistence'),
+            key: 'coexistencePolicy',
+            render: (_, document) => {
+              const value = profileField(document, 'coexistencePolicy')
+              return (
+                <MetadataTag
+                  label={vpnCoexistencePolicyLabel(value, localeCode)}
+                  tone={vpnCoexistencePolicyTone(value)}
+                />
+              )
+            },
+          },
+          {
+            title: text('流量劫持', 'Interception'),
+            key: 'interceptionPreference',
+            render: (_, document) => {
+              const value = profileField(document, 'interceptionPreference')
+              return (
+                <MetadataTag
+                  label={vpnInterceptionPreferenceLabel(value, localeCode)}
+                  tone={vpnInterceptionPreferenceTone(value)}
+                />
+              )
+            },
+          },
+          {
+            title: text('1:1 网段映射', '1:1 subnet mappings'),
+            key: 'subnetMappings',
+            render: (_, document) => {
+              const mappings = profileSubnetMappings(document)
+              if (!mappings.length) return '—'
+              const first = mappings[0]!
+              const summary = `${first.realCidr} → ${first.virtualCidr}`
+              return (
+                <span
+                  title={mappings
+                    .map((item) => `${item.realCidr} → ${item.virtualCidr}`)
+                    .join('\n')}
+                >
+                  <MetadataTag
+                    tone="cyan"
+                    label={`${mappings.length}${localeCode === 'zh_CN' ? ' 条' : ''}`}
+                  />{' '}
+                  {summary}
+                  {mappings.length > 1 ? ` +${mappings.length - 1}` : ''}
+                </span>
+              )
+            },
+          },
+        ]
+      : []
   return (
     <ManagementDataPage
       className="soha-network-page"
@@ -125,7 +240,21 @@ export default function VPNDocumentsPage() {
           refreshing={query.isFetching}
           onRefresh={() => (query.isEnabled === false ? undefined : query.refetch())}
           searchPlaceholder={text('搜索方案或策略', 'Search profiles or policies')}
-          getSearchValues={(d) => [d.configuration.name, d.id]}
+          getSearchValues={(d) => [
+            d.configuration.name,
+            d.id,
+            ...(kind === 'profiles'
+              ? [
+                  profileField(d, 'routingMode'),
+                  profileField(d, 'coexistencePolicy'),
+                  profileField(d, 'interceptionPreference'),
+                  ...profileSubnetMappings(d).flatMap((mapping) => [
+                    mapping.realCidr,
+                    mapping.virtualCidr,
+                  ]),
+                ]
+              : []),
+          ]}
           createAction={
             allowed('create') ? (
               <Button type="primary" onClick={() => edit(null)}>
@@ -158,6 +287,7 @@ export default function VPNDocumentsPage() {
                 />
               ),
             },
+            ...profileSummaryColumns,
             {
               ...tableColumnPresets.action,
               title: text('操作', 'Actions'),
@@ -287,13 +417,14 @@ export default function VPNDocumentsPage() {
           form={form}
           layout="vertical"
           preserve={false}
-          onFinish={(values) =>
+          onFinish={(values) => {
+            const configuration = kind === 'profiles' ? normalizeVPNProfileValues(values) : values
             mutation.mutate({
-              target: editing?.id || values.name,
+              target: editing?.id || configuration.name,
               action: '保存草稿',
-              run: () => saveVPNDocument(kind, editing?.id, editing?.revision || 0, values),
+              run: () => saveVPNDocument(kind, editing?.id, editing?.revision || 0, configuration),
             })
-          }
+          }}
           disabled={operationBlocked}
         >
           <VPNNameField />

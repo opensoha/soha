@@ -92,15 +92,40 @@ func (r *Repository) RegisterDevice(ctx context.Context, item domainnetworkacces
 	if result.RowsAffected == 0 {
 		return domainnetworkaccess.Device{}, fmt.Errorf("%w: endpoint device belongs to another user", apperrors.ErrConflict)
 	}
-	return r.GetDevice(ctx, item.ID)
+	return r.readDeviceForOwner(ctx, item.ID, item.OwnerUserID)
 }
 
-func (r *Repository) UpdateDevice(ctx context.Context, id string, input domainnetworkaccess.DeviceInput, updatedAt time.Time) (domainnetworkaccess.Device, error) {
-	result := r.db.WithContext(ctx).Exec(`UPDATE network_access_devices SET name = ?, site_id = NULLIF(?, ''), status = ?, posture_status = COALESCE(NULLIF(?, ''), posture_status), device_type = COALESCE(NULLIF(?, ''), device_type), ownership_type = COALESCE(NULLIF(?, ''), ownership_type), management_state = COALESCE(NULLIF(?, ''), management_state), updated_at = ? WHERE tenant_id = 'default' AND workspace_id = 'default' AND id = ?`, input.Name, input.SiteID, input.Status, input.PostureStatus, input.DeviceType, input.OwnershipType, input.ManagementState, updatedAt, id)
-	if err := mutationError(result, "endpoint device"); err != nil {
+func (r *Repository) UpdateDevice(ctx context.Context, id, expectedOwner string, input domainnetworkaccess.DeviceInput, updatedAt time.Time) (domainnetworkaccess.Device, error) {
+	db := r.db.WithContext(ctx)
+	if input.Status == domainnetworkaccess.DeviceStatusRevoked {
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := lockEndpointRuntimeMutations(tx); err != nil {
+				return err
+			}
+			if err := updateDevice(tx, id, expectedOwner, input, updatedAt); err != nil {
+				return err
+			}
+			return revokeEndpointDeviceBinding(tx, id, updatedAt)
+		}); err != nil {
+			return domainnetworkaccess.Device{}, err
+		}
+	} else if err := updateDevice(db, id, expectedOwner, input, updatedAt); err != nil {
 		return domainnetworkaccess.Device{}, err
 	}
-	return r.GetDevice(ctx, id)
+	return r.readDeviceForOwner(ctx, id, expectedOwner)
+}
+
+func (r *Repository) readDeviceForOwner(ctx context.Context, id, expectedOwner string) (domainnetworkaccess.Device, error) {
+	item, err := r.GetDevice(ctx, id)
+	if err == nil && item.OwnerUserID != expectedOwner {
+		return domainnetworkaccess.Device{}, fmt.Errorf("%w: endpoint device ownership changed", apperrors.ErrConflict)
+	}
+	return item, err
+}
+
+func updateDevice(tx *gorm.DB, id, expectedOwner string, input domainnetworkaccess.DeviceInput, updatedAt time.Time) error {
+	result := tx.Exec(`UPDATE network_access_devices SET name = ?, site_id = NULLIF(?, ''), status = ?, posture_status = COALESCE(NULLIF(?, ''), posture_status), device_type = COALESCE(NULLIF(?, ''), device_type), ownership_type = COALESCE(NULLIF(?, ''), ownership_type), management_state = COALESCE(NULLIF(?, ''), management_state), updated_at = ? WHERE tenant_id = 'default' AND workspace_id = 'default' AND id = ? AND COALESCE(owner_user_id::text, '') = ?`, input.Name, input.SiteID, input.Status, input.PostureStatus, input.DeviceType, input.OwnershipType, input.ManagementState, updatedAt, id, expectedOwner)
+	return mutationError(result, "endpoint device")
 }
 
 func (r *Repository) ListSites(ctx context.Context, filter domainnetworkaccess.SiteFilter) ([]domainnetworkaccess.Site, error) {

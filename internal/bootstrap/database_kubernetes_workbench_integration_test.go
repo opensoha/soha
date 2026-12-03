@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	cr "github.com/opensoha/soha/contracts/resource"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"gorm.io/gorm"
 )
@@ -74,6 +75,7 @@ func TestKubernetesWorkbenchUpgradeWithPostgres(t *testing.T) {
 	if !reflect.DeepEqual(first, navigationRows(t, db, ids)) {
 		t.Fatal("second startup changed migrated menus")
 	}
+	assertWorkbenchRolePermissions(t, db)
 }
 
 func TestResourceMonitoringDashboardUpgradeWithPostgres(t *testing.T) {
@@ -153,6 +155,15 @@ func assertWorkbenchRolePermissions(t *testing.T, db *gorm.DB) {
 		var keys []string
 		if err := json.Unmarshal([]byte(raw), &keys); err != nil {
 			t.Fatal(err)
+		}
+		retryGrants := 0
+		for _, key := range keys {
+			if key == cr.TLSCertificateRetryAction {
+				retryGrants++
+			}
+		}
+		if (role == "admin" && retryGrants != 1) || (role != "admin" && retryGrants != 0) {
+			t.Fatalf("unexpected TLS retry permission count %d for upgraded role %s", retryGrants, role)
 		}
 		if role == "custom" {
 			if !slices.Equal(keys, []string{"custom.permission"}) {

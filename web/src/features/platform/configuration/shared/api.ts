@@ -49,9 +49,11 @@ export async function listConfigurationReferences(
 export async function getConfigurationYAML(
   kind: ConfigurationKind,
   target: ConfigurationTarget,
+  ...request: [options?: Pick<RequestInit, 'signal'>]
 ): Promise<ConfigurationYAML> {
   const response = await api.get<ApiResponse<ConfigurationYAML>>(
     buildConfigurationYAMLPath(kind, target.scope, target.name),
+    ...request,
   )
   return response.data
 }

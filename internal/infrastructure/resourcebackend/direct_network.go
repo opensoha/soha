@@ -19,7 +19,7 @@ import (
 )
 
 func (d *Direct) ListServices(ctx context.Context, clusterID, namespace string) ([]domainresource.ServiceView, string, error) {
-	items, source, err := listCachedResources(ctx, clusterID, namespace, d.cache != nil, d.listCachedServices, d.cacheUnavailable, d.listServicesLive)
+	items, source, err := listCachedResources(ctx, clusterID, namespace, d.readCacheEnabled(), d.listCachedServices, d.cacheUnavailable, d.listServicesLive)
 	if err != nil {
 		return nil, source, err
 	}
@@ -65,7 +65,7 @@ func (d *Direct) GetServiceDetail(ctx context.Context, clusterID, namespace, nam
 }
 
 func (d *Direct) ListIngresses(ctx context.Context, clusterID, namespace string) ([]domainresource.IngressView, string, error) {
-	items, source, err := listCachedResources(ctx, clusterID, namespace, d.cache != nil, d.listCachedIngresses, d.cacheUnavailable, d.listIngressesLive)
+	items, source, err := listCachedResources(ctx, clusterID, namespace, d.readCacheEnabled(), d.listCachedIngresses, d.cacheUnavailable, d.listIngressesLive)
 	if err != nil {
 		return nil, source, err
 	}
@@ -137,11 +137,13 @@ func (d *Direct) listServicesLive(ctx context.Context, clusterID, namespace stri
 	if err != nil {
 		return nil, err
 	}
-	result, err := bundle.Typed.CoreV1().Services(namespace).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return nil, err
-	}
-	return result.Items, nil
+	return shareLiveList(ctx, d, clusterID, bundle, liveListKey{resource: "services", namespace: namespace}, func(ctx context.Context) ([]corev1.Service, error) {
+		result, err := bundle.Typed.CoreV1().Services(namespace).List(ctx, metav1.ListOptions{})
+		if err != nil {
+			return nil, err
+		}
+		return result.Items, nil
+	})
 }
 
 func (d *Direct) listCachedServices(clusterID, namespace string) ([]corev1.Service, error) {
@@ -153,11 +155,13 @@ func (d *Direct) listIngressesLive(ctx context.Context, clusterID, namespace str
 	if err != nil {
 		return nil, err
 	}
-	result, err := bundle.Typed.NetworkingV1().Ingresses(namespace).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return nil, err
-	}
-	return result.Items, nil
+	return shareLiveList(ctx, d, clusterID, bundle, liveListKey{resource: "ingresses", namespace: namespace}, func(ctx context.Context) ([]networkingv1.Ingress, error) {
+		result, err := bundle.Typed.NetworkingV1().Ingresses(namespace).List(ctx, metav1.ListOptions{})
+		if err != nil {
+			return nil, err
+		}
+		return result.Items, nil
+	})
 }
 
 func (d *Direct) listCachedIngresses(clusterID, namespace string) ([]networkingv1.Ingress, error) {
@@ -280,7 +284,7 @@ func mapService(item corev1.Service) domainresource.ServiceView {
 	}
 	return domainresource.ServiceView{
 		Name: item.Name, Namespace: item.Namespace, Type: string(item.Spec.Type),
-		ClusterIP: item.Spec.ClusterIP, Ports: ports, PortMappings: portMappings, Selector: item.Spec.Selector,
+		ClusterIP: item.Spec.ClusterIP, Ports: ports, PortMappings: portMappings, Selector: cloneMap(item.Spec.Selector),
 		AgeSeconds: secondsSince(item.CreationTimestamp.Time),
 	}
 }

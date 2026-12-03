@@ -26,6 +26,21 @@ const testState = vi.hoisted(() => ({
 const apiMocks = vi.hoisted(() => ({
   delete: vi.fn(),
   get: vi.fn((path: string) => Promise.resolve({ data: testState.responses[path] ?? [] })),
+  getEnvelope: vi.fn((path: string) =>
+    Promise.resolve(
+      testState.responses[path] ?? {
+        items: [],
+        total: 0,
+        totalReferences: 0,
+        failed: 0,
+        expiring30: 0,
+        expiring7: 0,
+        certificateLifecycle: true,
+        observedAt: '2026-12-01T00:00:00Z',
+        partial: false,
+      },
+    ),
+  ),
   post: vi.fn((path: string, _body?: unknown) =>
     Promise.resolve({ data: testState.responses[path] ?? {} }),
   ),

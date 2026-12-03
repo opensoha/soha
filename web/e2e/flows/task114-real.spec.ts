@@ -1,15 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { test, expect } from '../fixtures/real-app'
 
-const controlPath = fileURLToPath(
-  new URL(
-    '../../../docs/tasks/114-enterprise-delivery-workbench/evidence/m12/control.py',
-    import.meta.url,
-  ),
-)
 function control(action: string, mode: string, ...args: string[]) {
+  const controlPath = process.env.SOHA_TASK114_CONTROL
+  if (!controlPath) {
+    throw new Error('Set SOHA_TASK114_CONTROL to the restored Task114 evidence/m12/control.py')
+  }
   return JSON.parse(
     execFileSync('python3', [controlPath, action, mode.replace('e2e-', ''), ...args], {
       encoding: 'utf8',

@@ -2,6 +2,16 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
 
+async function acceptAppConfirm(page: Page, title: string) {
+  const confirm = page.locator('.ant-modal-confirm').filter({ hasText: title })
+  await expect(confirm).toBeVisible()
+  await confirm
+    .locator('.ant-modal-confirm-btns .ant-btn-dangerous, .ant-modal-confirm-btns .ant-btn-primary')
+    .first()
+    .click()
+  await expect(confirm).toHaveCount(0)
+}
+
 async function chainMocks(context: BrowserContext, page: Page) {
   const state = {
     readStatus: 200,
@@ -321,8 +331,8 @@ test('B3 keeps a workflow draft after an uncertain save and allows an explicit r
   await expect(dialog.getByRole('textbox', { name: /模板名称/ })).toHaveValue('保留中的交付草稿')
   await expect(dialog.getByRole('button', { name: '保存草稿', exact: true })).toBeDisabled()
   expect(state.writes).toBe(1)
-  page.once('dialog', (dialog) => dialog.accept())
   await dialog.getByRole('button', { name: '重新加载草稿', exact: true }).click()
+  await acceptAppConfirm(page, '放弃本次修改，重新加载当前模板草稿？')
   await expect(page.getByRole('dialog').getByRole('textbox', { name: /模板名称/ })).toHaveValue(
     '构建与发布流程',
   )
@@ -369,8 +379,8 @@ for (const added of [false, true])
         key: 'new-docker',
         name: '本次创建草稿',
       })
-    page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: '刷新', exact: true }).click()
+    await acceptAppConfirm(page, '当前构建模板有未保存更改，确认放弃？')
     if (added) {
       await expect(page).toHaveURL(/templateId=build-new/)
       await expect(page.getByRole('button', { name: /保存草稿/ })).toBeEnabled()

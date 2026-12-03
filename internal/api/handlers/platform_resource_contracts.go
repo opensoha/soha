@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"context"
-	contractresource "github.com/opensoha/soha/contracts/resource"
 	"io"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	contractresource "github.com/opensoha/soha/contracts/resource"
+	appresource "github.com/opensoha/soha/internal/application/resource"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainoperation "github.com/opensoha/soha/internal/domain/operation"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
@@ -89,6 +91,10 @@ type CronJobService interface {
 	SetCronJobSuspend(context.Context, domainidentity.Principal, string, string, string, bool) (domainresource.CronJobDetailView, error)
 }
 
+type WorkloadFinOpsService interface {
+	GetWorkloadFinOps(context.Context, domainidentity.Principal, string, string, string, string) (sohaapi.KubernetesWorkloadFinOps, error)
+}
+
 type WorkloadSnapshotService interface {
 	GenerateWorkloadSnapshot(context.Context, domainidentity.Principal, string, domainresource.WorkloadSnapshotRequest) (domainresource.WorkloadSnapshot, error)
 }
@@ -165,6 +171,8 @@ type ConfigurationInventoryService interface {
 }
 
 type NetworkOverviewService interface {
+	ListTLSCertificates(context.Context, domainidentity.Principal, appresource.TLSCertificateQuery) (appresource.TLSCertificatePage, error)
+	RetryTLSCertificate(context.Context, domainidentity.Principal, string, contractresource.TLSCertificateRetryRequest) (contractresource.TLSCertificateRetryResult, error)
 	ListServices(context.Context, domainidentity.Principal, string, string) ([]domainresource.ServiceView, error)
 	GetServiceDetail(context.Context, domainidentity.Principal, string, string, string) (domainresource.ServiceDetailView, error)
 	GetNetworkTopology(context.Context, domainidentity.Principal, string, string) (domainresource.NetworkTopologyView, error)
@@ -355,6 +363,7 @@ type ResourceServices struct {
 	Jobs                   JobService
 	CronJobs               CronJobService
 	WorkloadInventory      WorkloadInventoryService
+	WorkloadFinOps         WorkloadFinOpsService
 	Creator                ResourceCreator
 	ResourceCreation       ResourceCreationService
 	WorkloadSnapshots      WorkloadSnapshotService

@@ -1,3 +1,7 @@
+import { ResourceComparisonEntry } from '../../resource-comparison/entry'
+import { comparisonKindFromName } from '../../resource-comparison/kinds'
+import { WorkloadFinOpsEntry } from '../../workload-finops/entry'
+import { isFinOpsKind } from '../../workload-finops/kinds'
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { Typography } from 'antd'
 import type { ReactNode } from 'react'
@@ -11,6 +15,7 @@ import './workload-detail-layout.css'
 /** Presentation only: resource owners retain refresh, permissions and operation lifecycles. */
 export function WorkloadDetailHeader({
   kind,
+  clusterId,
   name,
   namespace,
   namespaceContent,
@@ -21,6 +26,7 @@ export function WorkloadDetailHeader({
   backLabel,
 }: {
   kind: string
+  clusterId?: string | null
   name: string
   namespace?: string | null
   namespaceContent?: ReactNode
@@ -33,6 +39,13 @@ export function WorkloadDetailHeader({
   const { localeCode } = useI18n()
   const zh = localeCode === 'zh_CN'
   const location = useLocation()
+  const comparisonKind = comparisonKindFromName(kind)
+  const hasNamespace = namespace && namespace !== '—' && namespace !== '-'
+  const resourceTarget =
+    clusterId && hasNamespace && name ? { clusterId, namespace, name } : undefined
+  const resourceKey = resourceTarget
+    ? JSON.stringify([comparisonKind, clusterId, namespace, name])
+    : undefined
   const { namespace: listNamespace } = usePlatformScopeStore()
   const collection = backTo ?? location.pathname.split('/').slice(0, -1).join('/')
   const href = resourceCollectionPath(
@@ -56,7 +69,23 @@ export function WorkloadDetailHeader({
             <h1>{name}</h1>
             <Typography.Text copyable={{ text: name }} />
           </div>
-          <div className="soha-workload-detail-actions">{actions}</div>
+          <div className="soha-workload-detail-actions">
+            {actions}
+            {comparisonKind && resourceTarget ? (
+              <ResourceComparisonEntry
+                key={resourceKey}
+                kind={comparisonKind}
+                initialTarget={resourceTarget}
+              />
+            ) : null}
+            {comparisonKind && isFinOpsKind(comparisonKind) && resourceTarget ? (
+              <WorkloadFinOpsEntry
+                key={`finops:${resourceKey}`}
+                kind={comparisonKind}
+                target={resourceTarget}
+              />
+            ) : null}
+          </div>
         </div>
         <div className="soha-workload-detail-meta">
           {status}

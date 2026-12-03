@@ -28,6 +28,8 @@ const (
 
 var errUnreachable = errors.New("object storage endpoint is unreachable")
 
+var fallbackHTTPClient = &http.Client{Timeout: 2 * time.Minute}
+
 type Client struct {
 	HTTPClient *http.Client
 	Now        func() time.Time
@@ -128,7 +130,7 @@ func (c *Client) do(ctx context.Context, method string, cfg domainbackup.ObjectS
 
 	client := c.HTTPClient
 	if client == nil {
-		client = http.DefaultClient
+		client = fallbackHTTPClient
 	}
 	response, err := client.Do(request)
 	if err != nil {

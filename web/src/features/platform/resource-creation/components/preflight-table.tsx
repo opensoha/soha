@@ -1,5 +1,6 @@
+import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
-import { Table, Typography } from 'antd'
+import { Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { StatusTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
@@ -88,13 +89,14 @@ export function ResourcePreflightTable({ items }: { items: ResourcePreflightItem
           type="warning"
         />
       ) : null}
-      <Table
+      <AdminTable
         columns={columns}
         dataSource={items}
+        enableColumnSelection={false}
         pagination={false}
-        rowKey={(item) => item.document.index}
+        rowKey={(item: ResourcePreflightItem) => String(item.document.index)}
         scroll={{ x: 840 }}
-        size="small"
+        tableSize="small"
       />
     </div>
   )

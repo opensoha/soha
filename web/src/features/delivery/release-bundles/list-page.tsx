@@ -1,6 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useMemo } from 'react'
-import { Button, Space, Tag, Typography } from 'antd'
+import { Button, Space, Typography } from 'antd'
 import { ArrowRightOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -102,7 +102,9 @@ export function ReleaseBundlesPage() {
                   >
                     {value}
                   </Button>
-                  {record.id === focusedReleaseBundleId ? <Tag color="blue">已定位</Tag> : null}
+                  {record.id === focusedReleaseBundleId ? (
+                    <MetadataTag tone="blue" label="已定位" />
+                  ) : null}
                 </Space>
                 <Text type="secondary">{record.id}</Text>
               </Space>

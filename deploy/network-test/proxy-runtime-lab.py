@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Disposable, loopback-only Compose lab for the three managed proxy engines."""
+"""Disposable, loopback-only Compose lab for the managed Mihomo proxy."""
 
 import argparse
 import json
@@ -19,8 +19,6 @@ PROJECT = 'soha-proxy-runtime-lab'
 CORE_IMAGE = 'soha-proxy-lab-core:20260927'
 ENGINES = {
     'mihomo': ('proxy-mihomo', 27890, 7890),
-    'sing-box': ('proxy-sing-box', 27891, 7890),
-    'v2ray': ('proxy-v2ray', 27892, 10808),
 }
 
 
@@ -80,8 +78,8 @@ def prepare():
         certificate(runtime_id + '-ingest', 'spiffe://opensoha.local/network-ingest/proxy/' + runtime_id)
     secret_dir = STATE / 'secrets'
     secret_dir.mkdir(exist_ok=True, mode=0o700)
-    for engine, (runtime_id, _, _) in ENGINES.items():
-        if engine != 'v2ray' and not (secret_dir / (runtime_id + '-controller')).exists():
+    for runtime_id, _, _ in ENGINES.values():
+        if not (secret_dir / (runtime_id + '-controller')).exists():
             write(secret_dir / (runtime_id + '-controller'), secrets.token_hex(32) + '\n')
     make_compose()
 
@@ -169,10 +167,9 @@ def make_compose():
             'SOHA_PROXY_INGEST_CA_FILE': '/lab/tls/ca.pem',
             'SOHA_PROXY_INGEST_CERT_FILE': '/lab/tls/' + runtime_id + '-ingest/cert.pem',
             'SOHA_PROXY_INGEST_KEY_FILE': '/lab/tls/' + runtime_id + '-ingest/key.pem',
-            'SOHA_PROXY_CONTROLLER_URL': 'http://127.0.0.1:' + ('10085' if engine == 'v2ray' else '9090'),
+            'SOHA_PROXY_CONTROLLER_URL': 'http://127.0.0.1:9090',
+            'SOHA_PROXY_CONTROLLER_SECRET_FILE': '/lab/secrets/' + runtime_id + '-controller',
         }
-        if engine != 'v2ray':
-            env['SOHA_PROXY_CONTROLLER_SECRET_FILE'] = '/lab/secrets/' + runtime_id + '-controller'
         if runtime_id in enrollments:
             env.update({'SOHA_PROXY_ENROLLMENT_ID': enrollments[runtime_id]['id'],
                         'SOHA_PROXY_ENROLLMENT_CHALLENGE_ID': enrollments[runtime_id]['challengeId'],
@@ -214,12 +211,6 @@ def admin_token():
 def configurations():
     return {
         'mihomo': 'mixed-port: 7890\nallow-lan: true\nbind-address: "*"\nmode: rule\nlog-level: warning\nrules:\n  - MATCH,DIRECT\n',
-        'sing-box': json.dumps({'log': {'level': 'warn'}, 'inbounds': [{'type': 'mixed', 'tag': 'mixed-in',
-                        'listen': '0.0.0.0', 'listen_port': 7890}], 'outbounds': [{'type': 'direct', 'tag': 'direct'}],
-                        'route': {'final': 'direct'}}),
-        'v2ray': json.dumps({'log': {'loglevel': 'warning'}, 'inbounds': [{'tag': 'proxy', 'listen': '0.0.0.0',
-                        'port': 10808, 'protocol': 'socks', 'settings': {'auth': 'noauth', 'udp': False}}],
-                        'outbounds': [{'protocol': 'freedom', 'tag': 'direct'}]}),
     }
 
 
@@ -258,10 +249,9 @@ def verify():
         connections = request('GET', '/network-access/proxy-instances/' + runtime_id + '/connections', token)
         print(f'{runtime_id}: status={item["status"]} revision={item["observedRevision"]}/{item["desiredRevision"]} '
               f'samples={len(traffic.get("samples", []))} connections={connections.get("state")}')
-        expected_connections = 'unsupported' if item['engine'] == 'v2ray' else 'available'
         if (item['status'] != 'online' or item['observedRevision'] != item['desiredRevision']
                 or not item.get('engineVersion') or not traffic.get('samples')
-                or connections.get('state') != expected_connections):
+                or connections.get('state') != 'available'):
             raise RuntimeError(runtime_id + ' did not pass runtime verification')
     context = ssl.create_default_context(cafile=str(STATE / 'tls' / 'ca.pem'))
     context.load_cert_chain(str(STATE / 'tls' / 'core-query' / 'cert.pem'), str(STATE / 'tls' / 'core-query' / 'key.pem'))
@@ -278,10 +268,7 @@ def exercise():
     for engine, (_, host_port, _) in ENGINES.items():
         command = ['curl', '--fail', '--silent', '--show-error', '--noproxy', '', '--max-time', '20',
                    '--output', '/dev/null']
-        if engine == 'v2ray':
-            command += ['--socks5-hostname', '127.0.0.1:' + str(host_port)]
-        else:
-            command += ['--proxy', 'http://127.0.0.1:' + str(host_port)]
+        command += ['--proxy', 'http://127.0.0.1:' + str(host_port)]
         run(*(command + ['http://traffic-target:8088/blob']))
         print(engine + ': proxied 32 MiB through the isolated traffic target')
     for _ in range(20):
@@ -291,7 +278,7 @@ def exercise():
             if not samples or samples[-1]['downloadTotal'] - baseline[runtime_id] < 32 * 1024 * 1024:
                 pending.append(runtime_id)
         if not pending:
-            print('all three engines reported the proxied bytes to Soha')
+            print('Mihomo reported the proxied bytes to Soha')
             return
         time.sleep(2)
     raise RuntimeError('traffic counters did not advance for: ' + ', '.join(pending))
@@ -299,8 +286,7 @@ def exercise():
 
 def close_active():
     token = admin_token()
-    for engine in ('mihomo', 'sing-box'):
-        runtime_id = ENGINES[engine][0]
+    for runtime_id, _, _ in ENGINES.values():
         snapshot = request('GET', '/network-access/proxy-instances/' + runtime_id + '/connections', token)
         active = [item for item in snapshot['connections'] if item['destination'] == 'traffic-target']
         if not active:
@@ -326,8 +312,6 @@ def exercise_configuration():
     token = admin_token()
     invalid = {
         'mihomo': 'mixed-port: [invalid]\n',
-        'sing-box': '{"inbounds":"invalid"}',
-        'v2ray': '{"inbounds":"invalid"}',
     }
     for engine, (runtime_id, host_port, _) in ENGINES.items():
         path = '/network-access/proxy-instances/' + runtime_id
@@ -358,10 +342,7 @@ def exercise_configuration():
             if failed['observedRevision'] != revision or not failed.get('reasonCode'):
                 raise RuntimeError(runtime_id + ' did not preserve prior configuration after rejection')
             command = ['curl', '--fail', '--silent', '--show-error', '--noproxy', '', '--max-time', '10', '--output', '/dev/null']
-            if engine == 'v2ray':
-                command += ['--socks5-hostname', '127.0.0.1:' + str(host_port)]
-            else:
-                command += ['--proxy', 'http://127.0.0.1:' + str(host_port)]
+            command += ['--proxy', 'http://127.0.0.1:' + str(host_port)]
             run(*(command + ['http://traffic-target:8088/healthz']))
             print(runtime_id + ': stale revision rejected, content protected, invalid config degraded; old engine served traffic')
         finally:

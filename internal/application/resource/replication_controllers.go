@@ -31,7 +31,7 @@ func (w *Workloads) GetReplicationControllerDetail(ctx context.Context, principa
 		agent: func(client WorkloadAgent) (domainresource.ReplicationControllerDetailView, error) {
 			return client.GetReplicationControllerDetail(ctx, namespace, name)
 		},
-		direct: func() (domainresource.ReplicationControllerDetailView, string, error) {
+		direct: func(ctx context.Context) (domainresource.ReplicationControllerDetailView, string, error) {
 			return liveWorkload(func() (domainresource.ReplicationControllerDetailView, error) {
 				return w.direct.GetReplicationControllerDetail(ctx, clusterID, namespace, name)
 			})

@@ -37,7 +37,8 @@ func buildPodListContainerStatuses(pod corev1.Pod) ([]domainresource.PodContaine
 			}
 			if previous := status.LastTerminationState.Terminated; previous != nil {
 				view.LastTerminationReason = previous.Reason
-				view.LastTerminationExitCode = &previous.ExitCode
+				code := previous.ExitCode
+				view.LastTerminationExitCode = &code
 			}
 			views = append(views, view)
 		}

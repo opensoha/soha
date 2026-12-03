@@ -1,0 +1,20 @@
+{
+  "items": [{
+    "namespace": "team",
+    "secretName": "site-tls",
+    "sources": [{"kind": "Ingress", "namespace": "team", "name": "site", "referenceGrant": "same_namespace"}],
+    "secretReadable": true,
+    "certificate": {"name": "site-tls", "namespace": "team", "status": "available", "notAfter": "2026-12-15T00:00:00Z"},
+    "state": "unknown",
+    "canRetry": false
+  }],
+  "total": 1,
+  "totalReferences": 1,
+  "failed": 0,
+  "expiring30": 1,
+  "expiring7": 0,
+  "certificateLifecycle": false,
+  "degradedReason": "agent_unsupported",
+  "observedAt": "2026-12-02T00:00:00Z",
+  "partial": false
+}

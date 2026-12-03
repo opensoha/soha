@@ -19,6 +19,11 @@ func isNetworkSecurityReadOnlyPOST(path string) bool {
 // These exact routes precede broader CRUD families so release/publish actions
 // retain their owning service's permission instead of inheriting POST=create.
 var networkSecurityMutations = map[string]struct{ kind, action, permission string }{
+	"PUT /api/v1/network-access/endpoint-onboarding/policy":                                           {"EndpointOnboardingPolicy", "update", "network_access.policy.update"},
+	"POST /api/v1/network-access/endpoint-onboarding/admin/requests/:requestID/approve":               {"EndpointOnboardingRequest", "approve", "network_access.enrollments.create"},
+	"POST /api/v1/network-access/endpoint-onboarding/admin/requests/:requestID/reject":                {"EndpointOnboardingRequest", "reject", "network_access.enrollments.revoke"},
+	"POST /api/v1/network-access/endpoint-onboarding/admin/requests/:requestID/revoke":                {"EndpointOnboardingRequest", "revoke", "network_access.enrollments.revoke"},
+	"POST /api/v1/network-access/endpoint-onboarding/admin/requests/:requestID/unblock":               {"EndpointOnboardingRequest", "unblock", "network_access.enrollments.revoke"},
 	"PUT /api/v1/network-access/workload-bindings/:bindingID":                                         {"NetworkWorkloadBinding", "update", "network_access.policy.update"},
 	"POST /api/v1/network-access/sessions/:sessionID/vpn-revocation":                                  {"NetworkSession", "revoke", "network_access.vpn_sessions.revoke"},
 	"POST /api/v1/network-access/sessions/:sessionID/vpn-revocation/release":                          {"NetworkSession", "release", "network_access.vpn_sessions.release"},
@@ -62,6 +67,18 @@ var networkSecurityMutations = map[string]struct{ kind, action, permission strin
 }
 
 func networkSecurityMutationSurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	if method == "POST" {
+		switch path {
+		case "/api/v1/network-access/endpoint-onboarding/requests/:requestID/handoff":
+			entry := nonPlatformMutationEntry("EndpointOnboardingRequest", "handoff", "authenticated_released_endpoint_proof", false)
+			entry.DynamicPermission = true
+			return entry, true
+		case "/api/v1/network-access/endpoint-onboarding/requests", "/api/v1/network-access/endpoint-onboarding/requests/:requestID/authorization", "/api/v1/network-access/endpoint-onboarding/devices/:requestID/remove":
+			entry := nonPlatformMutationEntry("EndpointOnboardingRequest", "self_service", "authenticated_owned_endpoint", false)
+			entry.DynamicPermission = true
+			return entry, true
+		}
+	}
 	if method == "POST" && path == "/api/v1/network-access/vpn/connection-intents" {
 		// Self-service connection uses server profile assignments plus owned-device
 		// and network policy checks, rather than management CRUD permissions.

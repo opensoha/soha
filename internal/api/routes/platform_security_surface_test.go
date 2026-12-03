@@ -992,6 +992,8 @@ func platformPathMutationAction(path string) string {
 		return "rollback"
 	case strings.Contains(path, "/scale"):
 		return "scale"
+	case strings.Contains(path, "/network/tls-certificates/") && strings.HasSuffix(path, "/retry"):
+		return "retry"
 	case strings.HasSuffix(path, "/drain"):
 		return "drain"
 	case strings.HasSuffix(path, "/suspend"):
@@ -1047,6 +1049,8 @@ func platformMutationCapabilityKey(path string) string {
 		return "resource.yaml.apply"
 	case strings.Contains(path, "/access-control/"):
 		return "rbac.inventory"
+	case strings.Contains(path, "/network/tls-certificates/"):
+		return "network.tls-lifecycle.v1"
 	case strings.Contains(path, "/network/port-forwards"):
 		return "port.forward"
 	case strings.Contains(path, "/network/"):
@@ -1117,6 +1121,7 @@ var platformMutationResourceKinds = []struct {
 	{pathSegment: "/access-control/clusterroles", kind: "ClusterRole"},
 	{pathSegment: "/access-control/clusterrolebindings", kind: "ClusterRoleBinding"},
 	{pathSegment: "/network/services", kind: "Service"},
+	{pathSegment: "/network/tls-certificates/", kind: "Certificate"},
 	{pathSegment: "/network/ingresses", kind: "Ingress"},
 	{pathSegment: "/network/endpointslices", kind: "EndpointSlice"},
 	{pathSegment: "/network/networkpolicies", kind: "NetworkPolicy"},

@@ -67,6 +67,17 @@ it('retains owner-provided namespace navigation and actions', async () => {
     '/workloads/pods?namespace=apps',
   )
 })
+it('keeps owner actions before the read-only comparison and FinOps entries', async () => {
+  await render({
+    clusterId: 'a',
+    actions: <button>刷新</button>,
+  })
+  expect(
+    [...container.querySelectorAll('.soha-workload-detail-actions button')].map(
+      (item) => item.textContent,
+    ),
+  ).toEqual(['刷新', '差异对比', 'FinOps 建议'])
+})
 it('does not invent a namespace or status when unavailable', async () => {
   await render({ namespace: '—' })
   expect(container.querySelector('.soha-workload-detail-namespace')).toBeNull()

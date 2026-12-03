@@ -66,6 +66,14 @@ type DeliveryArtifacts struct {
 	ContainerImages map[string]string
 }
 
+type GitOpsApplicationSpec struct {
+	RepositoryID    string
+	RepoURL         string
+	TargetRevision  string
+	Path            string
+	KustomizeImages []string
+}
+
 func RenderInputDigest(renderer string, binding EnvironmentBinding, files []File) (string, error) {
 	files = slices.Clone(files)
 	slices.SortFunc(files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })

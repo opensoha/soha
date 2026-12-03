@@ -217,13 +217,16 @@ func ValidateGatewayDesired(desired networkprotocol.ConfigurationDesired, public
 	if err != nil {
 		return err
 	}
-	if err := validateGatewayRoutes(wg.Routes, peerSources.routes); err != nil {
+	if err := ValidateGatewaySubnetMappings(wg.SubnetMappings, nil); err != nil {
+		return err
+	}
+	if err := validateGatewayRoutes(wg.Routes, peerSources.routes, subnetMappingRoutes(wg.SubnetMappings)); err != nil {
 		return err
 	}
 	if wg.RoutingMode == "snat" && len(peerSources.site) != 0 {
 		return fmt.Errorf("site links require routed mode")
 	}
-	return validateGatewayFirewall(wg.FirewallRules, peerSources, desired.NetworkLeases, desired.ResourceLeases, desired.ValidUntil, now)
+	return validateGatewayFirewall(wg.FirewallRules, peerSources, wg.SubnetMappings, desired.NetworkLeases, desired.ResourceLeases, desired.ValidUntil, now)
 }
 
 func validateGatewayWireGuard(wg networkprotocol.WireGuardConfiguration, publicKey wgtypes.Key, egressInterface string) error {
@@ -246,7 +249,13 @@ func validateGatewayWireGuard(wg networkprotocol.WireGuardConfiguration, publicK
 	return nil
 }
 
-func validateGatewayRoutes(routes []string, allowed map[string]struct{}) error {
+func validateGatewayRoutes(routes []string, allowed map[string]struct{}, extra ...map[string]struct{}) error {
+	allowed = cloneStringSet(allowed)
+	for _, values := range extra {
+		for value := range values {
+			allowed[value] = struct{}{}
+		}
+	}
 	seen := make(map[string]struct{}, len(routes))
 	for _, route := range routes {
 		prefix, err := canonicalIPPrefix(route, -1)
@@ -267,6 +276,23 @@ func validateGatewayRoutes(routes []string, allowed map[string]struct{}) error {
 		}
 	}
 	return nil
+}
+
+func subnetMappingRoutes(mappings []networkprotocol.WireGuardSubnetMapping) map[string]struct{} {
+	routes := make(map[string]struct{}, len(mappings)*2)
+	for _, mapping := range mappings {
+		routes[mapping.RealCIDR] = struct{}{}
+		routes[mapping.VirtualCIDR] = struct{}{}
+	}
+	return routes
+}
+
+func cloneStringSet(values map[string]struct{}) map[string]struct{} {
+	result := make(map[string]struct{}, len(values))
+	for value := range values {
+		result[value] = struct{}{}
+	}
+	return result
 }
 
 type gatewayPeerSources struct {
@@ -333,7 +359,7 @@ func validateGatewayPeerKind(peer networkprotocol.WireGuardPeer) (bool, error) {
 	return sitePeer, nil
 }
 
-func validateGatewayFirewall(rules []networkprotocol.WireGuardFirewallRule, peerSources gatewayPeerSources, networkLeases []networkprotocol.NetworkLease, resourceLeases []networkprotocol.ResourceLease, validUntil, now time.Time) error {
+func validateGatewayFirewall(rules []networkprotocol.WireGuardFirewallRule, peerSources gatewayPeerSources, mappings []networkprotocol.WireGuardSubnetMapping, networkLeases []networkprotocol.NetworkLease, resourceLeases []networkprotocol.ResourceLease, validUntil, now time.Time) error {
 	seenRules := make(map[string]struct{}, len(rules))
 	networkLeaseByID := make(map[string]networkprotocol.NetworkLease, len(networkLeases))
 	resourceLeaseIDs := make(map[string]struct{}, len(resourceLeases))
@@ -344,7 +370,7 @@ func validateGatewayFirewall(rules []networkprotocol.WireGuardFirewallRule, peer
 		resourceLeaseIDs[lease.ID] = struct{}{}
 	}
 	for index, rule := range rules {
-		destination, err := validateGatewayFirewallRule(rule, seenRules, peerSources, networkLeaseByID, resourceLeaseIDs, validUntil, now)
+		destination, err := validateGatewayFirewallRule(rule, seenRules, peerSources, mappings, networkLeaseByID, resourceLeaseIDs, validUntil, now)
 		if err != nil {
 			return err
 		}
@@ -356,7 +382,7 @@ func validateGatewayFirewall(rules []networkprotocol.WireGuardFirewallRule, peer
 	return nil
 }
 
-func validateGatewayFirewallRule(rule networkprotocol.WireGuardFirewallRule, seenRules map[string]struct{}, peerSources gatewayPeerSources, networkLeases map[string]networkprotocol.NetworkLease, resourceLeases map[string]struct{}, validUntil, now time.Time) (netip.Prefix, error) {
+func validateGatewayFirewallRule(rule networkprotocol.WireGuardFirewallRule, seenRules map[string]struct{}, peerSources gatewayPeerSources, mappings []networkprotocol.WireGuardSubnetMapping, networkLeases map[string]networkprotocol.NetworkLease, resourceLeases map[string]struct{}, validUntil, now time.Time) (netip.Prefix, error) {
 	if !identifierPattern.MatchString(rule.ID) {
 		return netip.Prefix{}, fmt.Errorf("gateway firewall rule ID is invalid")
 	}
@@ -383,7 +409,7 @@ func validateGatewayFirewallRule(rule networkprotocol.WireGuardFirewallRule, see
 	if err := validateGatewayFirewallSource(rule, source, destination, peerSources, validUntil, now); err != nil {
 		return netip.Prefix{}, err
 	}
-	if err := validateGatewayFirewallLease(rule, destination, networkLeases, resourceLeases, validUntil, now); err != nil {
+	if err := validateGatewayFirewallLease(rule, destination, mappings, networkLeases, resourceLeases, validUntil, now); err != nil {
 		return netip.Prefix{}, err
 	}
 	return destination, nil
@@ -412,7 +438,7 @@ func validateGatewayFirewallSource(rule networkprotocol.WireGuardFirewallRule, s
 	return nil
 }
 
-func validateGatewayFirewallLease(rule networkprotocol.WireGuardFirewallRule, destination netip.Prefix, networkLeases map[string]networkprotocol.NetworkLease, resourceLeases map[string]struct{}, validUntil, now time.Time) error {
+func validateGatewayFirewallLease(rule networkprotocol.WireGuardFirewallRule, destination netip.Prefix, mappings []networkprotocol.WireGuardSubnetMapping, networkLeases map[string]networkprotocol.NetworkLease, resourceLeases map[string]struct{}, validUntil, now time.Time) error {
 	if rule.Effect == "allow" && (rule.ExpiresAt == nil || rule.ExpiresAt.Before(validUntil) || !rule.ExpiresAt.After(now)) {
 		return fmt.Errorf("gateway allow rule is not bound to a live lease")
 	}
@@ -422,11 +448,28 @@ func validateGatewayFirewallLease(rule networkprotocol.WireGuardFirewallRule, de
 		if !networkLease && !resourceLease {
 			return fmt.Errorf("gateway allow rule references an unknown lease")
 		}
-		if networkLease && !prefixCoveredByAny(destination, lease.CIDRs) {
+		if networkLease && !prefixCoveredByAny(destination, lease.CIDRs) && !translatedDestinationCoveredByLease(destination, lease.CIDRs, mappings) {
 			return fmt.Errorf("gateway network allow exceeds its lease")
 		}
 	}
 	return nil
+}
+
+func translatedDestinationCoveredByLease(destination netip.Prefix, leaseCIDRs []string, mappings []networkprotocol.WireGuardSubnetMapping) bool {
+	for _, mapping := range mappings {
+		real, virtual, err := gatewayMappingPair(mapping)
+		if err != nil || destination.Addr().BitLen() != virtual.Addr().BitLen() || destination.Bits() < virtual.Bits() || !virtual.Contains(destination.Addr()) {
+			continue
+		}
+		address, ok := TranslateAddr1To1(destination.Addr(), virtual, real)
+		if !ok {
+			continue
+		}
+		if prefixCoveredByAny(netip.PrefixFrom(address, destination.Bits()), leaseCIDRs) {
+			return true
+		}
+	}
+	return false
 }
 
 func siteRuleCovered(prefixes []netip.Prefix, direction string, source, destination netip.Prefix) bool {
@@ -497,6 +540,11 @@ func BuildNftProgram(wg networkprotocol.WireGuardConfiguration, tableExists bool
 		return "", err
 	}
 	lines = append(lines, guard)
+	translationRules, err := SubnetTranslationNftRules(wg.SubnetMappings)
+	if err != nil {
+		return "", err
+	}
+	lines = appendNftPreroutingTranslation(lines, translationRules)
 	lines = append(lines,
 		"add chain inet "+firewallTable+" forward { type filter hook forward priority -20; policy accept; }",
 		"add rule inet "+firewallTable+" forward oifname "+strconv.Quote(wg.InterfaceName)+" ct state established,related meta mark & 0 @lease_guard accept comment \"return-established\"",
@@ -512,15 +560,50 @@ func BuildNftProgram(wg networkprotocol.WireGuardConfiguration, tableExists bool
 		"add rule inet "+firewallTable+" forward iifname "+strconv.Quote(wg.InterfaceName)+" drop comment \"default-deny-from-wireguard\"",
 		"add rule inet "+firewallTable+" forward oifname "+strconv.Quote(wg.InterfaceName)+" drop comment \"default-deny-to-wireguard\"",
 	)
-	if wg.RoutingMode == "snat" {
-		lines = append(lines, "add chain inet "+firewallTable+" postrouting { type nat hook postrouting priority srcnat; policy accept; }")
-		for _, rule := range wg.FirewallRules {
-			if rule.Effect == "allow" {
-				lines = append(lines, "add rule inet "+firewallTable+" postrouting ip saddr "+rule.SourceCIDR+" ip daddr "+rule.DestinationCIDR+" oifname "+strconv.Quote(egressInterface)+" masquerade comment "+strconv.Quote("snat-"+rule.ID))
-			}
+	lines, postroutingAdded := appendNftPostroutingTranslation(lines, translationRules)
+	lines = appendNftSNATRules(lines, wg, egressInterface, postroutingAdded)
+	return strings.Join(lines, "\n") + "\n", nil
+}
+
+func appendNftPreroutingTranslation(lines, translationRules []string) []string {
+	if len(translationRules) == 0 {
+		return lines
+	}
+	lines = append(lines, "add chain inet "+firewallTable+" prerouting { type nat hook prerouting priority dstnat; policy accept; }")
+	for _, rule := range translationRules {
+		if strings.HasPrefix(rule, "ip daddr ") || strings.HasPrefix(rule, "ip6 daddr ") {
+			lines = append(lines, "add rule inet "+firewallTable+" prerouting "+rule)
 		}
 	}
-	return strings.Join(lines, "\n") + "\n", nil
+	return lines
+}
+
+func appendNftPostroutingTranslation(lines, translationRules []string) ([]string, bool) {
+	if len(translationRules) == 0 {
+		return lines, false
+	}
+	lines = append(lines, "add chain inet "+firewallTable+" postrouting { type nat hook postrouting priority srcnat; policy accept; }")
+	for _, rule := range translationRules {
+		if strings.HasPrefix(rule, "ip saddr ") || strings.HasPrefix(rule, "ip6 saddr ") {
+			lines = append(lines, "add rule inet "+firewallTable+" postrouting "+rule)
+		}
+	}
+	return lines, true
+}
+
+func appendNftSNATRules(lines []string, wg networkprotocol.WireGuardConfiguration, egressInterface string, postroutingAdded bool) []string {
+	if wg.RoutingMode != "snat" {
+		return lines
+	}
+	if !postroutingAdded {
+		lines = append(lines, "add chain inet "+firewallTable+" postrouting { type nat hook postrouting priority srcnat; policy accept; }")
+	}
+	for _, rule := range wg.FirewallRules {
+		if rule.Effect == "allow" {
+			lines = append(lines, "add rule inet "+firewallTable+" postrouting ip saddr "+rule.SourceCIDR+" ip daddr "+rule.DestinationCIDR+" oifname "+strconv.Quote(egressInterface)+" masquerade comment "+strconv.Quote("snat-"+rule.ID))
+		}
+	}
+	return lines
 }
 
 func nftFilterRule(interfaceName string, rule networkprotocol.WireGuardFirewallRule) (string, error) {

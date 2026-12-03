@@ -18,6 +18,7 @@ const (
 	AppHostingGatewayBearerAuthScopes appHostingGatewayBearerAuthContextKey = "appHostingGatewayBearerAuth.Scopes"
 	BearerAuthScopes                  bearerAuthContextKey                  = "bearerAuth.Scopes"
 	NetworkControlMTLSScopes          networkControlMTLSContextKey          = "networkControlMTLS.Scopes"
+	NetworkIngestMTLSScopes           networkIngestMTLSContextKey           = "networkIngestMTLS.Scopes"
 	OutpostRuntimeExecutorAuthScopes  outpostRuntimeExecutorAuthContextKey  = "outpostRuntimeExecutorAuth.Scopes"
 	RuntimeBearerAuthScopes           runtimeBearerAuthContextKey           = "runtimeBearerAuth.Scopes"
 	SohaXAPIKeyScopes                 sohaXAPIKeyContextKey                 = "sohaXAPIKey.Scopes"
@@ -2068,13 +2069,13 @@ func (e CompanionInteractionDefinitionAction) Valid() bool {
 
 // Defines values for CompanionPackLicenseRedistributionAllowed.
 const (
-	True CompanionPackLicenseRedistributionAllowed = true
+	CompanionPackLicenseRedistributionAllowedTrue CompanionPackLicenseRedistributionAllowed = true
 )
 
 // Valid indicates whether the value is a known member of the CompanionPackLicenseRedistributionAllowed enum.
 func (e CompanionPackLicenseRedistributionAllowed) Valid() bool {
 	switch e {
-	case True:
+	case CompanionPackLicenseRedistributionAllowedTrue:
 		return true
 	default:
 		return false
@@ -5309,6 +5310,63 @@ func (e EndpointNetworkInterfaceStatus) Valid() bool {
 	}
 }
 
+// Defines values for EndpointOnboardingPolicyMode.
+const (
+	EndpointOnboardingPolicyModeApprovalRequired EndpointOnboardingPolicyMode = "approval_required"
+	EndpointOnboardingPolicyModeAutomatic        EndpointOnboardingPolicyMode = "automatic"
+	EndpointOnboardingPolicyModeDisabled         EndpointOnboardingPolicyMode = "disabled"
+)
+
+// Valid indicates whether the value is a known member of the EndpointOnboardingPolicyMode enum.
+func (e EndpointOnboardingPolicyMode) Valid() bool {
+	switch e {
+	case EndpointOnboardingPolicyModeApprovalRequired:
+		return true
+	case EndpointOnboardingPolicyModeAutomatic:
+		return true
+	case EndpointOnboardingPolicyModeDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EndpointOnboardingRequestStatus.
+const (
+	EndpointOnboardingRequestStatusApproved EndpointOnboardingRequestStatus = "approved"
+	EndpointOnboardingRequestStatusEnrolled EndpointOnboardingRequestStatus = "enrolled"
+	EndpointOnboardingRequestStatusExpired  EndpointOnboardingRequestStatus = "expired"
+	EndpointOnboardingRequestStatusIssued   EndpointOnboardingRequestStatus = "issued"
+	EndpointOnboardingRequestStatusPending  EndpointOnboardingRequestStatus = "pending"
+	EndpointOnboardingRequestStatusRejected EndpointOnboardingRequestStatus = "rejected"
+	EndpointOnboardingRequestStatusRemoved  EndpointOnboardingRequestStatus = "removed"
+	EndpointOnboardingRequestStatusRevoked  EndpointOnboardingRequestStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the EndpointOnboardingRequestStatus enum.
+func (e EndpointOnboardingRequestStatus) Valid() bool {
+	switch e {
+	case EndpointOnboardingRequestStatusApproved:
+		return true
+	case EndpointOnboardingRequestStatusEnrolled:
+		return true
+	case EndpointOnboardingRequestStatusExpired:
+		return true
+	case EndpointOnboardingRequestStatusIssued:
+		return true
+	case EndpointOnboardingRequestStatusPending:
+		return true
+	case EndpointOnboardingRequestStatusRejected:
+		return true
+	case EndpointOnboardingRequestStatusRemoved:
+		return true
+	case EndpointOnboardingRequestStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EnvironmentServiceReferenceState.
 const (
 	EnvironmentServiceReferenceStateActive EnvironmentServiceReferenceState = "active"
@@ -7058,6 +7116,24 @@ func (e KubernetesCustomResourceAccessAllowedActions) Valid() bool {
 	}
 }
 
+// Defines values for KubernetesFinOpsReplicaTrialConfidence.
+const (
+	FinOpsConfidenceLow  KubernetesFinOpsReplicaTrialConfidence = "low"
+	FinOpsConfidenceNone KubernetesFinOpsReplicaTrialConfidence = "none"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesFinOpsReplicaTrialConfidence enum.
+func (e KubernetesFinOpsReplicaTrialConfidence) Valid() bool {
+	switch e {
+	case FinOpsConfidenceLow:
+		return true
+	case FinOpsConfidenceNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for KubernetesImportCandidateWorkloadKind.
 const (
 	KubernetesImportCandidateWorkloadKindCronJob        KubernetesImportCandidateWorkloadKind = "CronJob"
@@ -7847,6 +7923,180 @@ func (e KubernetesServicePortProtocol) Valid() bool {
 	}
 }
 
+// Defines values for KubernetesTLSCertificateItemManagerStatus.
+const (
+	KubernetesTLSCertificateItemManagerStatusAmbiguous   KubernetesTLSCertificateItemManagerStatus = "ambiguous"
+	KubernetesTLSCertificateItemManagerStatusManaged     KubernetesTLSCertificateItemManagerStatus = "managed"
+	KubernetesTLSCertificateItemManagerStatusUnavailable KubernetesTLSCertificateItemManagerStatus = "unavailable"
+	KubernetesTLSCertificateItemManagerStatusUnmanaged   KubernetesTLSCertificateItemManagerStatus = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateItemManagerStatus enum.
+func (e KubernetesTLSCertificateItemManagerStatus) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateItemManagerStatusAmbiguous:
+		return true
+	case KubernetesTLSCertificateItemManagerStatusManaged:
+		return true
+	case KubernetesTLSCertificateItemManagerStatusUnavailable:
+		return true
+	case KubernetesTLSCertificateItemManagerStatusUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateItemState.
+const (
+	KubernetesTLSCertificateItemStateFailed  KubernetesTLSCertificateItemState = "failed"
+	KubernetesTLSCertificateItemStateHealthy KubernetesTLSCertificateItemState = "healthy"
+	KubernetesTLSCertificateItemStateIssued  KubernetesTLSCertificateItemState = "issued"
+	KubernetesTLSCertificateItemStateIssuing KubernetesTLSCertificateItemState = "issuing"
+	KubernetesTLSCertificateItemStateUnknown KubernetesTLSCertificateItemState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateItemState enum.
+func (e KubernetesTLSCertificateItemState) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateItemStateFailed:
+		return true
+	case KubernetesTLSCertificateItemStateHealthy:
+		return true
+	case KubernetesTLSCertificateItemStateIssued:
+		return true
+	case KubernetesTLSCertificateItemStateIssuing:
+		return true
+	case KubernetesTLSCertificateItemStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateManagerIssuing.
+const (
+	KubernetesTLSCertificateManagerIssuingFalse   KubernetesTLSCertificateManagerIssuing = "False"
+	KubernetesTLSCertificateManagerIssuingTrue    KubernetesTLSCertificateManagerIssuing = "True"
+	KubernetesTLSCertificateManagerIssuingUnknown KubernetesTLSCertificateManagerIssuing = "Unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateManagerIssuing enum.
+func (e KubernetesTLSCertificateManagerIssuing) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateManagerIssuingFalse:
+		return true
+	case KubernetesTLSCertificateManagerIssuingTrue:
+		return true
+	case KubernetesTLSCertificateManagerIssuingUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateManagerReady.
+const (
+	KubernetesTLSCertificateManagerReadyFalse   KubernetesTLSCertificateManagerReady = "False"
+	KubernetesTLSCertificateManagerReadyTrue    KubernetesTLSCertificateManagerReady = "True"
+	KubernetesTLSCertificateManagerReadyUnknown KubernetesTLSCertificateManagerReady = "Unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateManagerReady enum.
+func (e KubernetesTLSCertificateManagerReady) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateManagerReadyFalse:
+		return true
+	case KubernetesTLSCertificateManagerReadyTrue:
+		return true
+	case KubernetesTLSCertificateManagerReadyUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificatePageDegradedReason.
+const (
+	AgentUnsupported       KubernetesTLSCertificatePageDegradedReason = "agent_unsupported"
+	CertManagerUnavailable KubernetesTLSCertificatePageDegradedReason = "cert_manager_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificatePageDegradedReason enum.
+func (e KubernetesTLSCertificatePageDegradedReason) Valid() bool {
+	switch e {
+	case AgentUnsupported:
+		return true
+	case CertManagerUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateRetryEnvelopeDataOutcome.
+const (
+	KubernetesTLSCertificateRetryEnvelopeDataOutcomeAccepted       KubernetesTLSCertificateRetryEnvelopeDataOutcome = "accepted"
+	KubernetesTLSCertificateRetryEnvelopeDataOutcomeAlreadyIssuing KubernetesTLSCertificateRetryEnvelopeDataOutcome = "already_issuing"
+	KubernetesTLSCertificateRetryEnvelopeDataOutcomeUnknown        KubernetesTLSCertificateRetryEnvelopeDataOutcome = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateRetryEnvelopeDataOutcome enum.
+func (e KubernetesTLSCertificateRetryEnvelopeDataOutcome) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateRetryEnvelopeDataOutcomeAccepted:
+		return true
+	case KubernetesTLSCertificateRetryEnvelopeDataOutcomeAlreadyIssuing:
+		return true
+	case KubernetesTLSCertificateRetryEnvelopeDataOutcomeUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateSourceKind.
+const (
+	KubernetesTLSCertificateSourceKindGateway KubernetesTLSCertificateSourceKind = "Gateway"
+	KubernetesTLSCertificateSourceKindIngress KubernetesTLSCertificateSourceKind = "Ingress"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateSourceKind enum.
+func (e KubernetesTLSCertificateSourceKind) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateSourceKindGateway:
+		return true
+	case KubernetesTLSCertificateSourceKindIngress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesTLSCertificateSourceReferenceGrant.
+const (
+	KubernetesTLSCertificateSourceReferenceGrantAllowed       KubernetesTLSCertificateSourceReferenceGrant = "allowed"
+	KubernetesTLSCertificateSourceReferenceGrantDenied        KubernetesTLSCertificateSourceReferenceGrant = "denied"
+	KubernetesTLSCertificateSourceReferenceGrantSameNamespace KubernetesTLSCertificateSourceReferenceGrant = "same_namespace"
+	KubernetesTLSCertificateSourceReferenceGrantUnknown       KubernetesTLSCertificateSourceReferenceGrant = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesTLSCertificateSourceReferenceGrant enum.
+func (e KubernetesTLSCertificateSourceReferenceGrant) Valid() bool {
+	switch e {
+	case KubernetesTLSCertificateSourceReferenceGrantAllowed:
+		return true
+	case KubernetesTLSCertificateSourceReferenceGrantDenied:
+		return true
+	case KubernetesTLSCertificateSourceReferenceGrantSameNamespace:
+		return true
+	case KubernetesTLSCertificateSourceReferenceGrantUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for KubernetesTopologyCoverageState.
 const (
 	KubernetesTopologyCoverageStateAvailable    KubernetesTopologyCoverageState = "available"
@@ -8021,6 +8271,27 @@ func (e KubernetesTopologyResolution) Valid() bool {
 	case KubernetesTopologyResolutionUnresolved:
 		return true
 	case KubernetesTopologyResolutionUnsupportedFragment:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KubernetesWorkloadFinOpsKind.
+const (
+	FinOpsKindDaemonSets   KubernetesWorkloadFinOpsKind = "daemonsets"
+	FinOpsKindDeployments  KubernetesWorkloadFinOpsKind = "deployments"
+	FinOpsKindStatefulSets KubernetesWorkloadFinOpsKind = "statefulsets"
+)
+
+// Valid indicates whether the value is a known member of the KubernetesWorkloadFinOpsKind enum.
+func (e KubernetesWorkloadFinOpsKind) Valid() bool {
+	switch e {
+	case FinOpsKindDaemonSets:
+		return true
+	case FinOpsKindDeployments:
+		return true
+	case FinOpsKindStatefulSets:
 		return true
 	default:
 		return false
@@ -9088,37 +9359,37 @@ func (e ManagedContentReviewInputResolution) Valid() bool {
 
 // Defines values for ManifestConditionType.
 const (
-	Drifted            ManifestConditionType = "Drifted"
-	Healthy            ManifestConditionType = "Healthy"
-	PreflightPassed    ManifestConditionType = "PreflightPassed"
-	Progressing        ManifestConditionType = "Progressing"
-	Rendered           ManifestConditionType = "Rendered"
-	RollbackAvailable  ManifestConditionType = "RollbackAvailable"
-	SourceReady        ManifestConditionType = "SourceReady"
-	Synced             ManifestConditionType = "Synced"
-	VerificationPassed ManifestConditionType = "VerificationPassed"
+	ManifestConditionTypeDrifted            ManifestConditionType = "Drifted"
+	ManifestConditionTypeHealthy            ManifestConditionType = "Healthy"
+	ManifestConditionTypePreflightPassed    ManifestConditionType = "PreflightPassed"
+	ManifestConditionTypeProgressing        ManifestConditionType = "Progressing"
+	ManifestConditionTypeRendered           ManifestConditionType = "Rendered"
+	ManifestConditionTypeRollbackAvailable  ManifestConditionType = "RollbackAvailable"
+	ManifestConditionTypeSourceReady        ManifestConditionType = "SourceReady"
+	ManifestConditionTypeSynced             ManifestConditionType = "Synced"
+	ManifestConditionTypeVerificationPassed ManifestConditionType = "VerificationPassed"
 )
 
 // Valid indicates whether the value is a known member of the ManifestConditionType enum.
 func (e ManifestConditionType) Valid() bool {
 	switch e {
-	case Drifted:
+	case ManifestConditionTypeDrifted:
 		return true
-	case Healthy:
+	case ManifestConditionTypeHealthy:
 		return true
-	case PreflightPassed:
+	case ManifestConditionTypePreflightPassed:
 		return true
-	case Progressing:
+	case ManifestConditionTypeProgressing:
 		return true
-	case Rendered:
+	case ManifestConditionTypeRendered:
 		return true
-	case RollbackAvailable:
+	case ManifestConditionTypeRollbackAvailable:
 		return true
-	case SourceReady:
+	case ManifestConditionTypeSourceReady:
 		return true
-	case Synced:
+	case ManifestConditionTypeSynced:
 		return true
-	case VerificationPassed:
+	case ManifestConditionTypeVerificationPassed:
 		return true
 	default:
 		return false
@@ -11557,9 +11828,10 @@ func (e NetworkRADIUSPoolState) Valid() bool {
 
 // Defines values for NetworkResourceKind.
 const (
-	NetworkResourceKindCIDR NetworkResourceKind = "cidr"
-	NetworkResourceKindFQDN NetworkResourceKind = "fqdn"
-	NetworkResourceKindIP   NetworkResourceKind = "ip"
+	NetworkResourceKindCIDR           NetworkResourceKind = "cidr"
+	NetworkResourceKindFQDN           NetworkResourceKind = "fqdn"
+	NetworkResourceKindIP             NetworkResourceKind = "ip"
+	NetworkResourceKindWildcardDomain NetworkResourceKind = "wildcard_domain"
 )
 
 // Valid indicates whether the value is a known member of the NetworkResourceKind enum.
@@ -11570,6 +11842,8 @@ func (e NetworkResourceKind) Valid() bool {
 	case NetworkResourceKindFQDN:
 		return true
 	case NetworkResourceKindIP:
+		return true
+	case NetworkResourceKindWildcardDomain:
 		return true
 	default:
 		return false
@@ -11764,22 +12038,22 @@ func (e NetworkSpaceStatus) Valid() bool {
 
 // Defines values for NetworkTelemetryProducerProducerKind.
 const (
-	Endpoint       NetworkTelemetryProducerProducerKind = "endpoint"
-	Freeradius     NetworkTelemetryProducerProducerKind = "freeradius"
-	Gateway        NetworkTelemetryProducerProducerKind = "gateway"
-	NetworkControl NetworkTelemetryProducerProducerKind = "network-control"
+	NetworkTelemetryProducerProducerKindEndpoint       NetworkTelemetryProducerProducerKind = "endpoint"
+	NetworkTelemetryProducerProducerKindFreeradius     NetworkTelemetryProducerProducerKind = "freeradius"
+	NetworkTelemetryProducerProducerKindGateway        NetworkTelemetryProducerProducerKind = "gateway"
+	NetworkTelemetryProducerProducerKindNetworkControl NetworkTelemetryProducerProducerKind = "network-control"
 )
 
 // Valid indicates whether the value is a known member of the NetworkTelemetryProducerProducerKind enum.
 func (e NetworkTelemetryProducerProducerKind) Valid() bool {
 	switch e {
-	case Endpoint:
+	case NetworkTelemetryProducerProducerKindEndpoint:
 		return true
-	case Freeradius:
+	case NetworkTelemetryProducerProducerKindFreeradius:
 		return true
-	case Gateway:
+	case NetworkTelemetryProducerProducerKindGateway:
 		return true
-	case NetworkControl:
+	case NetworkTelemetryProducerProducerKindNetworkControl:
 		return true
 	default:
 		return false
@@ -11810,6 +12084,24 @@ func (e NetworkVPNAccessMode) Valid() bool {
 	}
 }
 
+// Defines values for NetworkVPNCoexistencePolicy.
+const (
+	NetworkVPNCoexistencePolicyIntersection      NetworkVPNCoexistencePolicy = "intersection"
+	NetworkVPNCoexistencePolicyVpnGlobalPriority NetworkVPNCoexistencePolicy = "vpn_global_priority"
+)
+
+// Valid indicates whether the value is a known member of the NetworkVPNCoexistencePolicy enum.
+func (e NetworkVPNCoexistencePolicy) Valid() bool {
+	switch e {
+	case NetworkVPNCoexistencePolicyIntersection:
+		return true
+	case NetworkVPNCoexistencePolicyVpnGlobalPriority:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NetworkVPNDecisionState.
 const (
 	NetworkVPNDecisionStateConnected    NetworkVPNDecisionState = "connected"
@@ -11831,6 +12123,27 @@ func (e NetworkVPNDecisionState) Valid() bool {
 	case NetworkVPNDecisionStateFailed:
 		return true
 	case NetworkVPNDecisionStateSelected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NetworkVPNInterceptionPreference.
+const (
+	NetworkVPNInterceptionPreferenceAuto    NetworkVPNInterceptionPreference = "auto"
+	NetworkVPNInterceptionPreferenceRouting NetworkVPNInterceptionPreference = "routing"
+	NetworkVPNInterceptionPreferenceTun     NetworkVPNInterceptionPreference = "tun"
+)
+
+// Valid indicates whether the value is a known member of the NetworkVPNInterceptionPreference enum.
+func (e NetworkVPNInterceptionPreference) Valid() bool {
+	switch e {
+	case NetworkVPNInterceptionPreferenceAuto:
+		return true
+	case NetworkVPNInterceptionPreferenceRouting:
+		return true
+	case NetworkVPNInterceptionPreferenceTun:
 		return true
 	default:
 		return false
@@ -11867,6 +12180,27 @@ func (e NetworkVPNProviderPreference) Valid() bool {
 	case NetworkVPNProviderPreferencePrefer:
 		return true
 	case NetworkVPNProviderPreferenceRequire:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NetworkVPNRoutingMode.
+const (
+	NetworkVPNRoutingModeGlobal         NetworkVPNRoutingMode = "global"
+	NetworkVPNRoutingModeSplit          NetworkVPNRoutingMode = "split"
+	NetworkVPNRoutingModeUserSelectable NetworkVPNRoutingMode = "user_selectable"
+)
+
+// Valid indicates whether the value is a known member of the NetworkVPNRoutingMode enum.
+func (e NetworkVPNRoutingMode) Valid() bool {
+	switch e {
+	case NetworkVPNRoutingModeGlobal:
+		return true
+	case NetworkVPNRoutingModeSplit:
+		return true
+	case NetworkVPNRoutingModeUserSelectable:
 		return true
 	default:
 		return false
@@ -12934,16 +13268,16 @@ func (e PersonalEnvironmentTemplateBackend) Valid() bool {
 
 // Defines values for PersonalEnvironmentTemplateMode.
 const (
-	PersonalEnvironmentTemplateModeObserveOnly     PersonalEnvironmentTemplateMode = "observe-only"
-	PersonalEnvironmentTemplateModeRestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
+	ObserveOnly     PersonalEnvironmentTemplateMode = "observe-only"
+	RestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
 )
 
 // Valid indicates whether the value is a known member of the PersonalEnvironmentTemplateMode enum.
 func (e PersonalEnvironmentTemplateMode) Valid() bool {
 	switch e {
-	case PersonalEnvironmentTemplateModeObserveOnly:
+	case ObserveOnly:
 		return true
-	case PersonalEnvironmentTemplateModeRestrictedWrite:
+	case RestrictedWrite:
 		return true
 	default:
 		return false
@@ -15772,25 +16106,25 @@ func (e WorkbenchAgentStatusEventProviderKind) Valid() bool {
 
 // Defines values for WorkbenchAgentStatusEventStatus.
 const (
-	Cancelled WorkbenchAgentStatusEventStatus = "cancelled"
-	Failed    WorkbenchAgentStatusEventStatus = "failed"
-	Queued    WorkbenchAgentStatusEventStatus = "queued"
-	Running   WorkbenchAgentStatusEventStatus = "running"
-	Succeeded WorkbenchAgentStatusEventStatus = "succeeded"
+	WorkbenchAgentStatusEventStatusCancelled WorkbenchAgentStatusEventStatus = "cancelled"
+	WorkbenchAgentStatusEventStatusFailed    WorkbenchAgentStatusEventStatus = "failed"
+	WorkbenchAgentStatusEventStatusQueued    WorkbenchAgentStatusEventStatus = "queued"
+	WorkbenchAgentStatusEventStatusRunning   WorkbenchAgentStatusEventStatus = "running"
+	WorkbenchAgentStatusEventStatusSucceeded WorkbenchAgentStatusEventStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentStatusEventStatus enum.
 func (e WorkbenchAgentStatusEventStatus) Valid() bool {
 	switch e {
-	case Cancelled:
+	case WorkbenchAgentStatusEventStatusCancelled:
 		return true
-	case Failed:
+	case WorkbenchAgentStatusEventStatusFailed:
 		return true
-	case Queued:
+	case WorkbenchAgentStatusEventStatusQueued:
 		return true
-	case Running:
+	case WorkbenchAgentStatusEventStatusRunning:
 		return true
-	case Succeeded:
+	case WorkbenchAgentStatusEventStatusSucceeded:
 		return true
 	default:
 		return false
@@ -17773,19 +18107,19 @@ func (e ListAIGatewayRelayUpstreamsParamsProviderKind) Valid() bool {
 
 // Defines values for ListAIGatewayRelayUpstreamsParamsStatus.
 const (
-	ListAIGatewayRelayUpstreamsParamsStatusActive   ListAIGatewayRelayUpstreamsParamsStatus = "active"
-	ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
-	ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+	Active   ListAIGatewayRelayUpstreamsParamsStatus = "active"
+	Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+	Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 )
 
 // Valid indicates whether the value is a known member of the ListAIGatewayRelayUpstreamsParamsStatus enum.
 func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 	switch e {
-	case ListAIGatewayRelayUpstreamsParamsStatusActive:
+	case Active:
 		return true
-	case ListAIGatewayRelayUpstreamsParamsStatusDegraded:
+	case Degraded:
 		return true
-	case ListAIGatewayRelayUpstreamsParamsStatusDisabled:
+	case Disabled:
 		return true
 	default:
 		return false
@@ -17843,21 +18177,87 @@ func (e ListApplicationEnvironmentTargetCandidatesParamsWorkloadKind) Valid() bo
 	}
 }
 
+// Defines values for ListKubernetesTLSCertificatesParamsSourceKind.
+const (
+	ListKubernetesTLSCertificatesParamsSourceKindGateway ListKubernetesTLSCertificatesParamsSourceKind = "Gateway"
+	ListKubernetesTLSCertificatesParamsSourceKindIngress ListKubernetesTLSCertificatesParamsSourceKind = "Ingress"
+)
+
+// Valid indicates whether the value is a known member of the ListKubernetesTLSCertificatesParamsSourceKind enum.
+func (e ListKubernetesTLSCertificatesParamsSourceKind) Valid() bool {
+	switch e {
+	case ListKubernetesTLSCertificatesParamsSourceKindGateway:
+		return true
+	case ListKubernetesTLSCertificatesParamsSourceKindIngress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListKubernetesTLSCertificatesParamsState.
+const (
+	ListKubernetesTLSCertificatesParamsStateExpiring ListKubernetesTLSCertificatesParamsState = "expiring"
+	ListKubernetesTLSCertificatesParamsStateFailed   ListKubernetesTLSCertificatesParamsState = "failed"
+	ListKubernetesTLSCertificatesParamsStateHealthy  ListKubernetesTLSCertificatesParamsState = "healthy"
+	ListKubernetesTLSCertificatesParamsStateIssued   ListKubernetesTLSCertificatesParamsState = "issued"
+	ListKubernetesTLSCertificatesParamsStateIssuing  ListKubernetesTLSCertificatesParamsState = "issuing"
+	ListKubernetesTLSCertificatesParamsStateUnknown  ListKubernetesTLSCertificatesParamsState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ListKubernetesTLSCertificatesParamsState enum.
+func (e ListKubernetesTLSCertificatesParamsState) Valid() bool {
+	switch e {
+	case ListKubernetesTLSCertificatesParamsStateExpiring:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateFailed:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateHealthy:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateIssued:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateIssuing:
+		return true
+	case ListKubernetesTLSCertificatesParamsStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListKubernetesTLSCertificatesParamsWindowDays.
+const (
+	N30 ListKubernetesTLSCertificatesParamsWindowDays = 30
+	N7  ListKubernetesTLSCertificatesParamsWindowDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ListKubernetesTLSCertificatesParamsWindowDays enum.
+func (e ListKubernetesTLSCertificatesParamsWindowDays) Valid() bool {
+	switch e {
+	case N30:
+		return true
+	case N7:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExecuteKubernetesWorkloadActionConditionalParamsKind.
 const (
-	DaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
-	Deployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
-	StatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
+	ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
+	ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
+	ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
 )
 
 // Valid indicates whether the value is a known member of the ExecuteKubernetesWorkloadActionConditionalParamsKind enum.
 func (e ExecuteKubernetesWorkloadActionConditionalParamsKind) Valid() bool {
 	switch e {
-	case DaemonSet:
+	case ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet:
 		return true
-	case Deployment:
+	case ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment:
 		return true
-	case StatefulSet:
+	case ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet:
 		return true
 	default:
 		return false
@@ -25500,6 +25900,16 @@ type EndpointChannelViewEnvelope struct {
 	Data EndpointChannelView `json:"data"`
 }
 
+// EndpointCredentialRenewInput defines model for EndpointCredentialRenewInput.
+type EndpointCredentialRenewInput struct {
+	// ControlCSR PEM encoded control CSR.
+	ControlCSR     string `json:"controlCSR"`
+	IdempotencyKey string `json:"idempotencyKey"`
+
+	// IngestCSR PEM encoded ingest CSR.
+	IngestCSR string `json:"ingestCSR"`
+}
+
 // EndpointDevice defines model for EndpointDevice.
 type EndpointDevice struct {
 	CreatedAt            time.Time          `json:"createdAt"`
@@ -25602,6 +26012,127 @@ type EndpointNetworkInterfaceKind string
 
 // EndpointNetworkInterfaceStatus defines model for EndpointNetworkInterfaceStatus.
 type EndpointNetworkInterfaceStatus string
+
+// EndpointOnboardingAuthorization defines model for EndpointOnboardingAuthorization.
+type EndpointOnboardingAuthorization struct {
+	Authorization string    `json:"authorization"`
+	ExpiresAt     time.Time `json:"expiresAt"`
+}
+
+// EndpointOnboardingAuthorizationEnvelope defines model for EndpointOnboardingAuthorizationEnvelope.
+type EndpointOnboardingAuthorizationEnvelope struct {
+	Data    EndpointOnboardingAuthorization `json:"data"`
+	Success bool                            `json:"success"`
+}
+
+// EndpointOnboardingCertificate defines model for EndpointOnboardingCertificate.
+type EndpointOnboardingCertificate struct {
+	ChallengeID      string                           `json:"challengeId,omitempty"`
+	Control          EndpointOnboardingTLSCredentials `json:"control"`
+	EnrollmentID     string                           `json:"enrollmentId,omitempty"`
+	EnrollmentToken  string                           `json:"enrollmentToken,omitempty"`
+	ExpiresAt        time.Time                        `json:"expiresAt"`
+	Generation       int                              `json:"generation"`
+	Ingest           EndpointOnboardingTLSCredentials `json:"ingest"`
+	IssuerCAPEM      string                           `json:"issuerCAPEM"`
+	OverlapExpiresAt *time.Time                       `json:"overlapExpiresAt,omitempty"`
+	RuntimeID        string                           `json:"runtimeId"`
+}
+
+// EndpointOnboardingCertificateEnvelope defines model for EndpointOnboardingCertificateEnvelope.
+type EndpointOnboardingCertificateEnvelope struct {
+	Data    EndpointOnboardingCertificate `json:"data"`
+	Success bool                          `json:"success"`
+}
+
+// EndpointOnboardingCertificateInput defines model for EndpointOnboardingCertificateInput.
+type EndpointOnboardingCertificateInput struct {
+	Authorization string `json:"authorization"`
+	Challenge     string `json:"challenge"`
+
+	// ControlCSR PEM encoded control CSR.
+	ControlCSR string `json:"controlCSR"`
+
+	// IngestCSR PEM encoded ingest CSR.
+	IngestCSR string `json:"ingestCSR"`
+}
+
+// EndpointOnboardingHandoffInput defines model for EndpointOnboardingHandoffInput.
+type EndpointOnboardingHandoffInput struct {
+	Challenge string `json:"challenge,omitempty"`
+	DeviceID  string `json:"deviceId"`
+}
+
+// EndpointOnboardingPolicy defines model for EndpointOnboardingPolicy.
+type EndpointOnboardingPolicy struct {
+	AutoApproveTeamIDs []string `json:"autoApproveTeamIds"`
+
+	// MaxDevicesPerUser Zero means unlimited.
+	MaxDevicesPerUser int                          `json:"maxDevicesPerUser"`
+	Mode              EndpointOnboardingPolicyMode `json:"mode"`
+}
+
+// EndpointOnboardingPolicyMode defines model for EndpointOnboardingPolicy.Mode.
+type EndpointOnboardingPolicyMode string
+
+// EndpointOnboardingPolicyEnvelope defines model for EndpointOnboardingPolicyEnvelope.
+type EndpointOnboardingPolicyEnvelope struct {
+	Data    EndpointOnboardingPolicy `json:"data"`
+	Success bool                     `json:"success"`
+}
+
+// EndpointOnboardingRequest defines model for EndpointOnboardingRequest.
+type EndpointOnboardingRequest struct {
+	Blocked      bool                            `json:"blocked"`
+	CreatedAt    time.Time                       `json:"createdAt"`
+	DeviceID     string                          `json:"deviceId"`
+	ExpiresAt    time.Time                       `json:"expiresAt"`
+	ID           openapi_types.UUID              `json:"id"`
+	RuntimeID    string                          `json:"runtimeId"`
+	ServerOrigin string                          `json:"serverOrigin"`
+	Status       EndpointOnboardingRequestStatus `json:"status"`
+	UpdatedAt    time.Time                       `json:"updatedAt"`
+	UserID       string                          `json:"userId"`
+}
+
+// EndpointOnboardingRequestStatus defines model for EndpointOnboardingRequest.Status.
+type EndpointOnboardingRequestStatus string
+
+// EndpointOnboardingRequestEnvelope defines model for EndpointOnboardingRequestEnvelope.
+type EndpointOnboardingRequestEnvelope struct {
+	Data    EndpointOnboardingRequest `json:"data"`
+	Success bool                      `json:"success"`
+}
+
+// EndpointOnboardingRequestInput Exactly one desktop identity is required. Windows sends windowsSid. macOS and Linux send unixUid.
+type EndpointOnboardingRequestInput struct {
+	Challenge             string `json:"challenge"`
+	ControlKeyFingerprint string `json:"controlKeyFingerprint"`
+	DeviceID              string `json:"deviceId"`
+	IdempotencyKey        string `json:"idempotencyKey"`
+	IngestKeyFingerprint  string `json:"ingestKeyFingerprint"`
+	ServerOrigin          string `json:"serverOrigin"`
+
+	// UnixUID macOS or Linux desktop UID. Mutually exclusive with windowsSid.
+	UnixUID *int `json:"unixUid,omitempty"`
+
+	// WindowsSid Windows desktop SID. Mutually exclusive with unixUid.
+	WindowsSid *string `json:"windowsSid,omitempty"`
+}
+
+// EndpointOnboardingRequestListEnvelope defines model for EndpointOnboardingRequestListEnvelope.
+type EndpointOnboardingRequestListEnvelope struct {
+	Data    []EndpointOnboardingRequest `json:"data"`
+	Success bool                        `json:"success"`
+}
+
+// EndpointOnboardingTLSCredentials defines model for EndpointOnboardingTLSCredentials.
+type EndpointOnboardingTLSCredentials struct {
+	CaPEM          string `json:"caPEM"`
+	CertificatePEM string `json:"certificatePEM"`
+	ServerName     string `json:"serverName"`
+	URL            string `json:"url"`
+}
 
 // EnvironmentServiceReference Active direct reference, not deployment or stream authorization. Reads reauthorize and freshly validate source identity/control and actual resource UIDs. Ordinary source configuration versions may refresh the preview; identity/control drift fails without cached fallback.
 type EnvironmentServiceReference struct {
@@ -29081,6 +29612,45 @@ type KubernetesFieldConflict struct {
 	Message string `json:"message"`
 }
 
+// KubernetesFinOpsContainer defines model for KubernetesFinOpsContainer.
+type KubernetesFinOpsContainer struct {
+	// CPU Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.
+	CPU KubernetesFinOpsResourceSignal `json:"cpu"`
+
+	// Memory Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.
+	Memory KubernetesFinOpsResourceSignal `json:"memory"`
+	Name   string                         `json:"name"`
+}
+
+// KubernetesFinOpsReplicaTrial defines model for KubernetesFinOpsReplicaTrial.
+type KubernetesFinOpsReplicaTrial struct {
+	Confidence           KubernetesFinOpsReplicaTrialConfidence `json:"confidence"`
+	Coverage             *float64                               `json:"coverage,omitempty"`
+	CPUP99Millicores     *float64                               `json:"cpuP99Millicores,omitempty"`
+	CPURequestMillicores *float64                               `json:"cpuRequestMillicores,omitempty"`
+	Current              *int32                                 `json:"current,omitempty"`
+	MemoryP99Bytes       *float64                               `json:"memoryP99Bytes,omitempty"`
+	MemoryRequestBytes   *float64                               `json:"memoryRequestBytes,omitempty"`
+	PdbMinimum           *int32                                 `json:"pdbMinimum,omitempty"`
+	Reason               *string                                `json:"reason,omitempty"`
+	Suggested            *int32                                 `json:"suggested,omitempty"`
+}
+
+// KubernetesFinOpsReplicaTrialConfidence defines model for KubernetesFinOpsReplicaTrial.Confidence.
+type KubernetesFinOpsReplicaTrialConfidence string
+
+// KubernetesFinOpsResourceSignal Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.
+type KubernetesFinOpsResourceSignal struct {
+	Coverage          *float64 `json:"coverage,omitempty"`
+	EstimatedRelease  *float64 `json:"estimatedRelease,omitempty"`
+	Limit             *float64 `json:"limit,omitempty"`
+	Percentile        *float64 `json:"percentile,omitempty"`
+	Reason            *string  `json:"reason,omitempty"`
+	ReductionFraction *float64 `json:"reductionFraction,omitempty"`
+	Request           *float64 `json:"request,omitempty"`
+	SuggestedRequest  *float64 `json:"suggestedRequest,omitempty"`
+}
+
 // KubernetesGRPCRoute defines model for KubernetesGRPCRoute.
 type KubernetesGRPCRoute struct {
 	AgeSeconds      int64    `json:"ageSeconds"`
@@ -31313,10 +31883,13 @@ type KubernetesRuntimeClassListEnvelope struct {
 
 // KubernetesSecretCertificate defines model for KubernetesSecretCertificate.
 type KubernetesSecretCertificate struct {
-	Name      string     `json:"name"`
-	Namespace string     `json:"namespace"`
-	NotAfter  *time.Time `json:"notAfter,omitempty"`
-	NotBefore *time.Time `json:"notBefore,omitempty"`
+	// Fingerprint SHA-256 of the first public X.509 certificate in DER form.
+	Fingerprint string     `json:"fingerprint,omitempty"`
+	Name        string     `json:"name"`
+	Namespace   string     `json:"namespace"`
+	NotAfter    *time.Time `json:"notAfter,omitempty"`
+	NotBefore   *time.Time `json:"notBefore,omitempty"`
+	SecretType  string     `json:"secretType,omitempty"`
 
 	// SelfSigned The first certificate is signed by its own key; this is not a trust validation result.
 	SelfSigned *bool                             `json:"selfSigned,omitempty"`
@@ -31665,6 +32238,111 @@ type KubernetesSubjectAccessReviewResultEnvelope struct {
 	Data KubernetesSubjectAccessReviewResult `json:"data"`
 }
 
+// KubernetesTLSCertificateItem defines model for KubernetesTLSCertificateItem.
+type KubernetesTLSCertificateItem struct {
+	CanRetry      bool                                      `json:"canRetry"`
+	Certificate   *KubernetesSecretCertificate              `json:"certificate,omitempty"`
+	Manager       *KubernetesTLSCertificateManager          `json:"manager,omitempty"`
+	ManagerStatus KubernetesTLSCertificateItemManagerStatus `json:"managerStatus,omitempty"`
+
+	// Namespace Target Secret namespace declared by the source.
+	Namespace      string                            `json:"namespace"`
+	SecretName     string                            `json:"secretName"`
+	SecretReadable bool                              `json:"secretReadable"`
+	SecretType     string                            `json:"secretType,omitempty"`
+	Sources        []KubernetesTLSCertificateSource  `json:"sources"`
+	State          KubernetesTLSCertificateItemState `json:"state"`
+}
+
+// KubernetesTLSCertificateItemManagerStatus defines model for KubernetesTLSCertificateItem.ManagerStatus.
+type KubernetesTLSCertificateItemManagerStatus string
+
+// KubernetesTLSCertificateItemState defines model for KubernetesTLSCertificateItem.State.
+type KubernetesTLSCertificateItemState string
+
+// KubernetesTLSCertificateManager defines model for KubernetesTLSCertificateManager.
+type KubernetesTLSCertificateManager struct {
+	Issuing         KubernetesTLSCertificateManagerIssuing `json:"issuing,omitempty"`
+	LastFailureTime *time.Time                             `json:"lastFailureTime,omitempty"`
+	LastIssuedAt    *time.Time                             `json:"lastIssuedAt,omitempty"`
+	Name            string                                 `json:"name"`
+	Namespace       string                                 `json:"namespace"`
+	Ready           KubernetesTLSCertificateManagerReady   `json:"ready,omitempty"`
+
+	// Reason A bounded condition reason. Raw controller messages can contain provider details and are omitted.
+	Reason          string     `json:"reason,omitempty"`
+	RenewalTime     *time.Time `json:"renewalTime,omitempty"`
+	ResourceVersion string     `json:"resourceVersion"`
+	Revision        int        `json:"revision,omitempty"`
+	UID             string     `json:"uid"`
+}
+
+// KubernetesTLSCertificateManagerIssuing defines model for KubernetesTLSCertificateManager.Issuing.
+type KubernetesTLSCertificateManagerIssuing string
+
+// KubernetesTLSCertificateManagerReady defines model for KubernetesTLSCertificateManager.Ready.
+type KubernetesTLSCertificateManagerReady string
+
+// KubernetesTLSCertificatePage defines model for KubernetesTLSCertificatePage.
+type KubernetesTLSCertificatePage struct {
+	CertificateLifecycle bool                                       `json:"certificateLifecycle"`
+	DegradedReason       KubernetesTLSCertificatePageDegradedReason `json:"degradedReason,omitempty"`
+	Expiring30           int                                        `json:"expiring30"`
+	Expiring7            int                                        `json:"expiring7"`
+	Failed               int                                        `json:"failed"`
+	Items                []KubernetesTLSCertificateItem             `json:"items"`
+	NextCursor           string                                     `json:"nextCursor,omitempty"`
+	ObservedAt           time.Time                                  `json:"observedAt"`
+
+	// Partial One or more source collections or observations were incomplete.
+	Partial bool `json:"partial"`
+
+	// Total Filtered unique declared Secret targets.
+	Total int `json:"total"`
+
+	// TotalReferences Visible source declarations for the filtered items.
+	TotalReferences int `json:"totalReferences"`
+}
+
+// KubernetesTLSCertificatePageDegradedReason defines model for KubernetesTLSCertificatePage.DegradedReason.
+type KubernetesTLSCertificatePageDegradedReason string
+
+// KubernetesTLSCertificateRetryEnvelope defines model for KubernetesTLSCertificateRetryEnvelope.
+type KubernetesTLSCertificateRetryEnvelope struct {
+	Data struct {
+		AcceptedAt  time.Time                                        `json:"acceptedAt"`
+		Certificate KubernetesTLSCertificateManager                  `json:"certificate"`
+		Outcome     KubernetesTLSCertificateRetryEnvelopeDataOutcome `json:"outcome"`
+	} `json:"data"`
+}
+
+// KubernetesTLSCertificateRetryEnvelopeDataOutcome defines model for KubernetesTLSCertificateRetryEnvelope.Data.Outcome.
+type KubernetesTLSCertificateRetryEnvelopeDataOutcome string
+
+// KubernetesTLSCertificateRetryInput defines model for KubernetesTLSCertificateRetryInput.
+type KubernetesTLSCertificateRetryInput struct {
+	ResourceVersion string `json:"resourceVersion"`
+	SecretName      string `json:"secretName"`
+	UID             string `json:"uid"`
+}
+
+// KubernetesTLSCertificateSource defines model for KubernetesTLSCertificateSource.
+type KubernetesTLSCertificateSource struct {
+	Hosts              []string                                     `json:"hosts,omitempty"`
+	Kind               KubernetesTLSCertificateSourceKind           `json:"kind"`
+	Listener           string                                       `json:"listener,omitempty"`
+	Name               string                                       `json:"name"`
+	Namespace          string                                       `json:"namespace"`
+	ReferenceGrant     KubernetesTLSCertificateSourceReferenceGrant `json:"referenceGrant"`
+	ReferenceGrantName string                                       `json:"referenceGrantName,omitempty"`
+}
+
+// KubernetesTLSCertificateSourceKind defines model for KubernetesTLSCertificateSource.Kind.
+type KubernetesTLSCertificateSourceKind string
+
+// KubernetesTLSCertificateSourceReferenceGrant defines model for KubernetesTLSCertificateSource.ReferenceGrant.
+type KubernetesTLSCertificateSourceReferenceGrant string
+
 // KubernetesTopologyCondition defines model for KubernetesTopologyCondition.
 type KubernetesTopologyCondition struct {
 	LastTransitionTime *time.Time `json:"lastTransitionTime,omitempty"`
@@ -31786,6 +32464,28 @@ type KubernetesWorkloadContainer struct {
 	StartedAt    string `json:"startedAt,omitempty"`
 	State        string `json:"state,omitempty"`
 }
+
+// KubernetesWorkloadFinOps defines model for KubernetesWorkloadFinOps.
+type KubernetesWorkloadFinOps struct {
+	Containers      []KubernetesFinOpsContainer  `json:"containers"`
+	Kind            KubernetesWorkloadFinOpsKind `json:"kind"`
+	MinimumCoverage float64                      `json:"minimumCoverage"`
+	Name            string                       `json:"name"`
+	Namespace       string                       `json:"namespace"`
+	Reasons         []string                     `json:"reasons"`
+	Replicas        KubernetesFinOpsReplicaTrial `json:"replicas"`
+	StepSeconds     int                          `json:"stepSeconds"`
+	WindowEnd       time.Time                    `json:"windowEnd"`
+	WindowStart     time.Time                    `json:"windowStart"`
+}
+
+// KubernetesWorkloadFinOpsEnvelope defines model for KubernetesWorkloadFinOpsEnvelope.
+type KubernetesWorkloadFinOpsEnvelope struct {
+	Data KubernetesWorkloadFinOps `json:"data"`
+}
+
+// KubernetesWorkloadFinOpsKind defines model for KubernetesWorkloadFinOpsKind.
+type KubernetesWorkloadFinOpsKind string
 
 // KubernetesWorkloadImportInput defines model for KubernetesWorkloadImportInput.
 type KubernetesWorkloadImportInput struct {
@@ -35328,7 +36028,7 @@ type NetworkProxyEndpointRef struct {
 	EndpointID string `json:"endpointId"`
 }
 
-// NetworkProxyEngine defines model for NetworkProxyEngine.
+// NetworkProxyEngine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
 type NetworkProxyEngine string
 
 // NetworkProxyEngineDescriptor defines model for NetworkProxyEngineDescriptor.
@@ -35404,11 +36104,13 @@ type NetworkProxyIngressCheckResult struct {
 // NetworkProxyInstance  External engine requires engineDescriptor; adapter selected by descriptor.engineId/adapterId, never legacy engine dispatch.
 type NetworkProxyInstance struct {
 	// Binding Administrative placement only. Does not authenticate proxy users or grant resource access.
-	Binding               *NetworkProxyBinding          `json:"binding,omitempty"`
-	Capabilities          []NetworkProxyCapability      `json:"capabilities"`
-	CreatedAt             time.Time                     `json:"createdAt"`
-	DesiredRevision       int64                         `json:"desiredRevision"`
-	Enabled               bool                          `json:"enabled"`
+	Binding         *NetworkProxyBinding     `json:"binding,omitempty"`
+	Capabilities    []NetworkProxyCapability `json:"capabilities"`
+	CreatedAt       time.Time                `json:"createdAt"`
+	DesiredRevision int64                    `json:"desiredRevision"`
+	Enabled         bool                     `json:"enabled"`
+
+	// Engine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
 	Engine                NetworkProxyEngine            `json:"engine"`
 	EngineDescriptor      *NetworkProxyEngineDescriptor `json:"engineDescriptor,omitempty"`
 	EngineVersion         string                        `json:"engineVersion,omitempty"`
@@ -35435,8 +36137,9 @@ type NetworkProxyInstanceEnvelope struct {
 	Data NetworkProxyInstance `json:"data"`
 }
 
-// NetworkProxyInstanceInput  External engine requires engineDescriptor; adapter selected by descriptor.engineId/adapterId, never legacy engine dispatch.
+// NetworkProxyInstanceInput Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection.
 type NetworkProxyInstanceInput struct {
+	// Engine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
 	Engine           NetworkProxyEngine            `json:"engine"`
 	EngineDescriptor *NetworkProxyEngineDescriptor `json:"engineDescriptor,omitempty"`
 	Host             string                        `json:"host,omitempty"`
@@ -36272,6 +36975,9 @@ type NetworkVPNCandidateDecision struct {
 	TimeoutPercent *float32   `json:"timeoutPercent,omitempty"`
 }
 
+// NetworkVPNCoexistencePolicy defines model for NetworkVPNCoexistencePolicy.
+type NetworkVPNCoexistencePolicy string
+
 // NetworkVPNConnectionIntentEnvelope defines model for NetworkVPNConnectionIntentEnvelope.
 type NetworkVPNConnectionIntentEnvelope struct {
 	Data NetworkVPNConnectionIntentSecret `json:"data"`
@@ -36294,19 +37000,23 @@ type NetworkVPNConnectionIntentSecret struct {
 
 // NetworkVPNConnectionOption defines model for NetworkVPNConnectionOption.
 type NetworkVPNConnectionOption struct {
-	AllowManualSelection    bool                        `json:"allowManualSelection"`
-	Available               bool                        `json:"available"`
-	Candidates              []NetworkVPNCandidate       `json:"candidates"`
-	Mode                    NetworkVPNAccessMode        `json:"mode"`
-	Name                    string                      `json:"name"`
-	NetworkSpaceID          string                      `json:"networkSpaceId"`
-	ProfileID               string                      `json:"profileId"`
-	ProfileRevision         int                         `json:"profileRevision"`
-	ReasonCode              string                      `json:"reasonCode"`
-	SelectionPolicyID       string                      `json:"selectionPolicyId"`
-	SelectionPolicyRevision int                         `json:"selectionPolicyRevision"`
-	SelectionStrategy       NetworkVPNSelectionStrategy `json:"selectionStrategy"`
-	SiteID                  string                      `json:"siteId"`
+	AllowManualSelection    bool                             `json:"allowManualSelection"`
+	Available               bool                             `json:"available"`
+	Candidates              []NetworkVPNCandidate            `json:"candidates"`
+	CoexistencePolicy       NetworkVPNCoexistencePolicy      `json:"coexistencePolicy,omitempty"`
+	InterceptionPreference  NetworkVPNInterceptionPreference `json:"interceptionPreference,omitempty"`
+	Mode                    NetworkVPNAccessMode             `json:"mode"`
+	Name                    string                           `json:"name"`
+	NetworkSpaceID          string                           `json:"networkSpaceId"`
+	ProfileID               string                           `json:"profileId"`
+	ProfileRevision         int                              `json:"profileRevision"`
+	ReasonCode              string                           `json:"reasonCode"`
+	RoutingMode             NetworkVPNRoutingMode            `json:"routingMode,omitempty"`
+	SelectionPolicyID       string                           `json:"selectionPolicyId"`
+	SelectionPolicyRevision int                              `json:"selectionPolicyRevision"`
+	SelectionStrategy       NetworkVPNSelectionStrategy      `json:"selectionStrategy"`
+	SiteID                  string                           `json:"siteId"`
+	SubnetMappings          []NetworkVPNSubnetMapping        `json:"subnetMappings,omitempty"`
 }
 
 // NetworkVPNConnectionOptionListEnvelope defines model for NetworkVPNConnectionOptionListEnvelope.
@@ -36429,6 +37139,9 @@ type NetworkVPNGatewayMetrics struct {
 	UploadBytesPerSecond   *float32   `json:"uploadBytesPerSecond,omitempty"`
 }
 
+// NetworkVPNInterceptionPreference defines model for NetworkVPNInterceptionPreference.
+type NetworkVPNInterceptionPreference string
+
 // NetworkVPNMissingMeasurements defines model for NetworkVPNMissingMeasurements.
 type NetworkVPNMissingMeasurements string
 
@@ -36443,12 +37156,16 @@ type NetworkVPNPreviewInput struct {
 
 // NetworkVPNProfile defines model for NetworkVPNProfile.
 type NetworkVPNProfile struct {
-	Configuration     NetworkVPNProfileConfig `json:"configuration"`
-	CreatedAt         time.Time               `json:"createdAt"`
-	ID                string                  `json:"id"`
-	PublishedRevision int                     `json:"publishedRevision"`
-	Revision          int                     `json:"revision"`
-	UpdatedAt         time.Time               `json:"updatedAt"`
+	CoexistencePolicy      NetworkVPNCoexistencePolicy      `json:"coexistencePolicy,omitempty"`
+	Configuration          NetworkVPNProfileConfig          `json:"configuration"`
+	CreatedAt              time.Time                        `json:"createdAt"`
+	ID                     string                           `json:"id"`
+	InterceptionPreference NetworkVPNInterceptionPreference `json:"interceptionPreference,omitempty"`
+	PublishedRevision      int                              `json:"publishedRevision"`
+	Revision               int                              `json:"revision"`
+	RoutingMode            NetworkVPNRoutingMode            `json:"routingMode,omitempty"`
+	SubnetMappings         []NetworkVPNSubnetMapping        `json:"subnetMappings,omitempty"`
+	UpdatedAt              time.Time                        `json:"updatedAt"`
 }
 
 // NetworkVPNProfileAssignment defines model for NetworkVPNProfileAssignment.
@@ -36460,16 +37177,20 @@ type NetworkVPNProfileAssignment struct {
 
 // NetworkVPNProfileConfig defines model for NetworkVPNProfileConfig.
 type NetworkVPNProfileConfig struct {
-	AllowManualSelection bool                        `json:"allowManualSelection"`
-	Assignments          NetworkVPNProfileAssignment `json:"assignments"`
-	Enabled              bool                        `json:"enabled"`
-	GatewayIDs           []string                    `json:"gatewayIds"`
-	Mode                 NetworkVPNAccessMode        `json:"mode"`
-	Name                 string                      `json:"name"`
-	NetworkSpaceID       string                      `json:"networkSpaceId"`
-	ResourceIDs          []string                    `json:"resourceIds"`
-	SelectionPolicyID    string                      `json:"selectionPolicyId"`
-	SiteID               string                      `json:"siteId"`
+	AllowManualSelection   bool                             `json:"allowManualSelection"`
+	Assignments            NetworkVPNProfileAssignment      `json:"assignments"`
+	CoexistencePolicy      NetworkVPNCoexistencePolicy      `json:"coexistencePolicy,omitempty"`
+	Enabled                bool                             `json:"enabled"`
+	GatewayIDs             []string                         `json:"gatewayIds"`
+	InterceptionPreference NetworkVPNInterceptionPreference `json:"interceptionPreference,omitempty"`
+	Mode                   NetworkVPNAccessMode             `json:"mode"`
+	Name                   string                           `json:"name"`
+	NetworkSpaceID         string                           `json:"networkSpaceId"`
+	ResourceIDs            []string                         `json:"resourceIds"`
+	RoutingMode            NetworkVPNRoutingMode            `json:"routingMode,omitempty"`
+	SelectionPolicyID      string                           `json:"selectionPolicyId"`
+	SiteID                 string                           `json:"siteId"`
+	SubnetMappings         []NetworkVPNSubnetMapping        `json:"subnetMappings,omitempty"`
 }
 
 // NetworkVPNProfileEnvelope defines model for NetworkVPNProfileEnvelope.
@@ -36479,8 +37200,12 @@ type NetworkVPNProfileEnvelope struct {
 
 // NetworkVPNProfileInput defines model for NetworkVPNProfileInput.
 type NetworkVPNProfileInput struct {
-	Configuration    NetworkVPNProfileConfig `json:"configuration"`
-	ExpectedRevision int                     `json:"expectedRevision"`
+	CoexistencePolicy      NetworkVPNCoexistencePolicy      `json:"coexistencePolicy,omitempty"`
+	Configuration          NetworkVPNProfileConfig          `json:"configuration"`
+	ExpectedRevision       int                              `json:"expectedRevision"`
+	InterceptionPreference NetworkVPNInterceptionPreference `json:"interceptionPreference,omitempty"`
+	RoutingMode            NetworkVPNRoutingMode            `json:"routingMode,omitempty"`
+	SubnetMappings         []NetworkVPNSubnetMapping        `json:"subnetMappings,omitempty"`
 }
 
 // NetworkVPNProfileListEnvelope defines model for NetworkVPNProfileListEnvelope.
@@ -36558,6 +37283,9 @@ type NetworkVPNRollbackInput struct {
 	TargetRevision   int `json:"targetRevision"`
 }
 
+// NetworkVPNRoutingMode defines model for NetworkVPNRoutingMode.
+type NetworkVPNRoutingMode string
+
 // NetworkVPNSelectionMode defines model for NetworkVPNSelectionMode.
 type NetworkVPNSelectionMode string
 
@@ -36630,6 +37358,19 @@ type NetworkVPNSeriesPoint struct {
 	LatencyP95Ms  *float32  `json:"latencyP95Ms,omitempty"`
 	Successes     int       `json:"successes"`
 	UploadBytes   int       `json:"uploadBytes,omitempty"`
+}
+
+// NetworkVPNSubnetMapping defines model for NetworkVPNSubnetMapping.
+type NetworkVPNSubnetMapping struct {
+	Description       string `json:"description,omitempty"`
+	PrimaryForRawCidr bool   `json:"primaryForRawCidr,omitempty"`
+
+	// RealCidr Non-default IPv4 or IPv6 CIDR syntax; Core additionally validates canonical network-address bits and compressed spelling.
+	RealCidr NetworkIPCIDR `json:"realCidr"`
+	SiteID   string        `json:"siteId"`
+
+	// VirtualCidr Non-default IPv4 or IPv6 CIDR syntax; Core additionally validates canonical network-address bits and compressed spelling.
+	VirtualCidr NetworkIPCIDR `json:"virtualCidr"`
 }
 
 // NetworkWorkloadBinding defines model for NetworkWorkloadBinding.
@@ -44680,6 +45421,9 @@ type bearerAuthContextKey string
 // networkControlMTLSContextKey is the context key for networkControlMTLS security scheme
 type networkControlMTLSContextKey string
 
+// networkIngestMTLSContextKey is the context key for networkIngestMTLS security scheme
+type networkIngestMTLSContextKey string
+
 // outpostRuntimeExecutorAuthContextKey is the context key for outpostRuntimeExecutorAuth security scheme
 type outpostRuntimeExecutorAuthContextKey string
 
@@ -45998,6 +46742,33 @@ type ApplyKubernetesServiceYamlParams struct {
 	Namespace string `form:"namespace" json:"namespace"`
 }
 
+// ListKubernetesTLSCertificatesParams defines parameters for ListKubernetesTLSCertificates.
+type ListKubernetesTLSCertificatesParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace  KubernetesNamespaceQuery                      `form:"namespace,omitempty" json:"namespace,omitempty"`
+	SourceKind ListKubernetesTLSCertificatesParamsSourceKind `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+
+	// SourceName Requires sourceKind and an explicit namespace.
+	SourceName string                                   `form:"sourceName,omitempty" json:"sourceName,omitempty"`
+	State      ListKubernetesTLSCertificatesParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// WindowDays Expiry window for the expiring state. Includes already expired items.
+	WindowDays ListKubernetesTLSCertificatesParamsWindowDays `form:"windowDays,omitempty" json:"windowDays,omitempty"`
+	Limit      int                                           `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Continuation from a page with the same source scope and filters.
+	Cursor string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListKubernetesTLSCertificatesParamsSourceKind defines parameters for ListKubernetesTLSCertificates.
+type ListKubernetesTLSCertificatesParamsSourceKind string
+
+// ListKubernetesTLSCertificatesParamsState defines parameters for ListKubernetesTLSCertificates.
+type ListKubernetesTLSCertificatesParamsState string
+
+// ListKubernetesTLSCertificatesParamsWindowDays defines parameters for ListKubernetesTLSCertificates.
+type ListKubernetesTLSCertificatesParamsWindowDays int
+
 // GetKubernetesNetworkTopologyParams defines parameters for GetKubernetesNetworkTopology.
 type GetKubernetesNetworkTopologyParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
@@ -46434,6 +47205,11 @@ type GetKubernetesStatefulSetRevisionYamlParams struct {
 type GetKubernetesStatefulSetYamlParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
+// GetKubernetesWorkloadFinOpsParams defines parameters for GetKubernetesWorkloadFinOps.
+type GetKubernetesWorkloadFinOpsParams struct {
+	Namespace string `form:"namespace" json:"namespace"`
 }
 
 // RecordCompanionInteractionParams defines parameters for RecordCompanionInteraction.
@@ -47028,6 +47804,16 @@ type ListNetworkEndpointMaintenanceWindowsParams struct {
 	SiteID   string `form:"siteId,omitempty" json:"siteId,omitempty"`
 	DeviceID string `form:"deviceId,omitempty" json:"deviceId,omitempty"`
 	Limit    int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAdminEndpointOnboardingRequestsParams defines parameters for ListAdminEndpointOnboardingRequests.
+type ListAdminEndpointOnboardingRequestsParams struct {
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListOwnEndpointOnboardingDevicesParams defines parameters for ListOwnEndpointOnboardingDevices.
+type ListOwnEndpointOnboardingDevicesParams struct {
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListNetworkEndpointResponseEventsParams defines parameters for ListNetworkEndpointResponseEvents.
@@ -48191,6 +48977,9 @@ type ApplyKubernetesReferenceGrantYamlJSONRequestBody = KubernetesResourceYamlIn
 // ApplyKubernetesServiceYamlJSONRequestBody defines body for ApplyKubernetesServiceYaml for application/json ContentType.
 type ApplyKubernetesServiceYamlJSONRequestBody = KubernetesObservedResourceYamlInput
 
+// RetryKubernetesTLSCertificateJSONRequestBody defines body for RetryKubernetesTLSCertificate for application/json ContentType.
+type RetryKubernetesTLSCertificateJSONRequestBody = KubernetesTLSCertificateRetryInput
+
 // DisableClusterLogCollectionJSONRequestBody defines body for DisableClusterLogCollection for application/json ContentType.
 type DisableClusterLogCollectionJSONRequestBody = LogCollectionDisableInput
 
@@ -48824,6 +49613,15 @@ type PublishEndpointChannelControlsJSONRequestBody = EndpointChannelPublishInput
 // CreateNetworkEndpointMaintenanceWindowJSONRequestBody defines body for CreateNetworkEndpointMaintenanceWindow for application/json ContentType.
 type CreateNetworkEndpointMaintenanceWindowJSONRequestBody = NetworkEndpointMaintenanceInput
 
+// PutEndpointOnboardingPolicyJSONRequestBody defines body for PutEndpointOnboardingPolicy for application/json ContentType.
+type PutEndpointOnboardingPolicyJSONRequestBody = EndpointOnboardingPolicy
+
+// CreateEndpointOnboardingRequestJSONRequestBody defines body for CreateEndpointOnboardingRequest for application/json ContentType.
+type CreateEndpointOnboardingRequestJSONRequestBody = EndpointOnboardingRequestInput
+
+// HandoffEndpointOnboardingDeviceJSONRequestBody defines body for HandoffEndpointOnboardingDevice for application/json ContentType.
+type HandoffEndpointOnboardingDeviceJSONRequestBody = EndpointOnboardingHandoffInput
+
 // RestoreNetworkEndpointResponseEventJSONRequestBody defines body for RestoreNetworkEndpointResponseEvent for application/json ContentType.
 type RestoreNetworkEndpointResponseEventJSONRequestBody = NetworkEndpointResponseRestoreInput
 
@@ -49007,6 +49805,9 @@ type AcknowledgeNetworkRADIUSRuntimeControlJSONRequestBody = NetworkRADIUSRuntim
 // ReportRuntimeChannelControlsJSONRequestBody defines body for ReportRuntimeChannelControls for application/json ContentType.
 type ReportRuntimeChannelControlsJSONRequestBody = EndpointChannelReport
 
+// RenewManagedEndpointCredentialsJSONRequestBody defines body for RenewManagedEndpointCredentials for application/json ContentType.
+type RenewManagedEndpointCredentialsJSONRequestBody = EndpointCredentialRenewInput
+
 // AcknowledgeNetworkProxyEmployeeProjectionJSONRequestBody defines body for AcknowledgeNetworkProxyEmployeeProjection for application/json ContentType.
 type AcknowledgeNetworkProxyEmployeeProjectionJSONRequestBody = NetworkProxyProjectionApplied
 
@@ -49069,6 +49870,9 @@ type DecidePortalInboxItemJSONRequestBody = PortalInboxDecisionInput
 
 // UpdatePortalOnboardingStateJSONRequestBody defines body for UpdatePortalOnboardingState for application/json ContentType.
 type UpdatePortalOnboardingStateJSONRequestBody = PortalOnboardingStateInput
+
+// ExchangeEndpointOnboardingCertificatesJSONRequestBody defines body for ExchangeEndpointOnboardingCertificates for application/json ContentType.
+type ExchangeEndpointOnboardingCertificatesJSONRequestBody = EndpointOnboardingCertificateInput
 
 // CreateRegistryConnectionJSONRequestBody defines body for CreateRegistryConnection for application/json ContentType.
 type CreateRegistryConnectionJSONRequestBody = RegistryConnectionInput
@@ -57601,10 +58405,10 @@ const Proxy IdentityProviderUserMetadataProtocol = "proxy"
 const Saml IdentityProviderUserMetadataProtocol = "saml"
 
 // Retained for Go SDK source compatibility.
-const ObserveOnly PersonalEnvironmentTemplateMode = "observe-only"
+const PersonalEnvironmentTemplateModeObserveOnly PersonalEnvironmentTemplateMode = "observe-only"
 
 // Retained for Go SDK source compatibility.
-const RestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
+const PersonalEnvironmentTemplateModeRestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
 
 // Retained for Go SDK source compatibility.
 const Wake PersonalEnvironmentActionRequestAction = "wake"
@@ -57682,13 +58486,13 @@ const Cancel DecideAIGatewayApprovalRequestParamsAction = "cancel"
 const Reject DecideAIGatewayApprovalRequestParamsAction = "reject"
 
 // Retained for Go SDK source compatibility.
-const Active ListAIGatewayRelayUpstreamsParamsStatus = "active"
+const ListAIGatewayRelayUpstreamsParamsStatusActive ListAIGatewayRelayUpstreamsParamsStatus = "active"
 
 // Retained for Go SDK source compatibility.
-const Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+const ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
 
 // Retained for Go SDK source compatibility.
-const Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+const ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 
 // Retained for Go SDK source compatibility.
 const Draft DeliveryPlanStatus = "draft"
@@ -57718,19 +58522,19 @@ const Accepted WorkflowRequestReceiptSubmissionStatus = "accepted"
 const Unknown WorkflowRequestReceiptSubmissionStatus = "unknown"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusCancelled WorkbenchAgentStatusEventStatus = "cancelled"
+const Cancelled WorkbenchAgentStatusEventStatus = "cancelled"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusFailed WorkbenchAgentStatusEventStatus = "failed"
+const Failed WorkbenchAgentStatusEventStatus = "failed"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusQueued WorkbenchAgentStatusEventStatus = "queued"
+const Queued WorkbenchAgentStatusEventStatus = "queued"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusRunning WorkbenchAgentStatusEventStatus = "running"
+const Running WorkbenchAgentStatusEventStatus = "running"
 
 // Retained for Go SDK source compatibility.
-const WorkbenchAgentStatusEventStatusSucceeded WorkbenchAgentStatusEventStatus = "succeeded"
+const Succeeded WorkbenchAgentStatusEventStatus = "succeeded"
 
 // Retained for Go SDK source compatibility.
 const Chat SearchWorkbenchMessagesParamsWorkspace = "chat"
@@ -57745,13 +58549,13 @@ const WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = 
 const WorkbenchAgentRunExecutionOwnerNative WorkbenchAgentRunExecutionOwner = "native"
 
 // Retained for Go SDK source compatibility.
-const ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
+const DaemonSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
 
 // Retained for Go SDK source compatibility.
-const ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
+const Deployment ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
 
 // Retained for Go SDK source compatibility.
-const ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
+const StatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
 
 // Retained for Go SDK source compatibility.
 const Restart ExecuteKubernetesWorkloadActionConditionalParamsAction = "restart"

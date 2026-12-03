@@ -609,7 +609,7 @@ func (s *metricsSupport) clusterPrometheusMetadata(ctx context.Context, clusterI
 		return nil
 	}
 	connection, err := s.resolver.GetConnection(ctx, clusterID)
-	if err != nil {
+	if err != nil || domaincluster.VerifyExecutionConnection(ctx, connection) != nil {
 		return nil
 	}
 	if validator, ok := s.resolver.(prometheusSourceValidator); ok && strings.TrimSpace(metadataValue(connection.Metadata, "prometheus_url")) != "" {

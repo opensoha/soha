@@ -12,6 +12,7 @@ import (
 	contractruntime "github.com/opensoha/soha/contracts/resource/runtime"
 	appresource "github.com/opensoha/soha/internal/application/resource"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
+	informerinfra "github.com/opensoha/soha/internal/infrastructure/informer"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -27,7 +28,7 @@ func (d *Direct) ListNamespaces(ctx context.Context, clusterID string) ([]domain
 		items  []corev1.Namespace
 		source string
 	)
-	if d.cache != nil {
+	if d.readCacheEnabled() {
 		cached, err := d.cache.ListNamespaces(clusterID)
 		if err == nil {
 			items, source = cached, "cache"
@@ -40,13 +41,17 @@ func (d *Direct) ListNamespaces(ctx context.Context, clusterID string) ([]domain
 		if err != nil {
 			return nil, "live", err
 		}
-		queryCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-		defer cancel()
-		result, err := bundle.Typed.CoreV1().Namespaces().List(queryCtx, metav1.ListOptions{})
+		items, err = shareLiveList(ctx, d, clusterID, bundle, liveListKey{resource: "namespaces"}, func(ctx context.Context) ([]corev1.Namespace, error) {
+			result, err := bundle.Typed.CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
+			if err != nil {
+				return nil, err
+			}
+			return result.Items, nil
+		})
 		if err != nil {
 			return nil, "live", err
 		}
-		items, source = result.Items, "live"
+		source = "live"
 	}
 	views := make([]domainresource.NamespaceView, 0, len(items))
 	for _, item := range items {
@@ -129,14 +134,16 @@ func (d *Direct) ListNodes(ctx context.Context, clusterID string) ([]domainresou
 	if err != nil {
 		return nil, source, err
 	}
-	pods, err := d.listAllPods(ctx, clusterID)
+	aggregates, podSource, err := d.listNodePodInventory(ctx, clusterID)
+	if podSource == "live" {
+		source = podSource
+	}
 	if err != nil {
 		return nil, source, err
 	}
-	aggregates := buildNodeAggregates(pods, false)
 	views := make([]domainresource.NodeView, 0, len(nodes))
 	for _, node := range nodes {
-		views = append(views, buildNodeView(node, aggregates[node.Name]))
+		views = append(views, buildNodeView(node, nodeAggregate{NodePodInventory: aggregates[node.Name]}))
 	}
 	sort.Slice(views, func(i, j int) bool { return views[i].Name < views[j].Name })
 	return views, source, nil
@@ -184,7 +191,7 @@ func (d *Direct) UpdateNode(ctx context.Context, clusterID, name string, input d
 	if err != nil {
 		return domainresource.NodeDetailView{}, err
 	}
-	pods, err := d.listAllPods(ctx, clusterID)
+	pods, err := d.listPodsLive(ctx, clusterID, bundle, metav1.NamespaceAll, "")
 	if err != nil {
 		return domainresource.NodeDetailView{}, err
 	}
@@ -304,7 +311,7 @@ func (d *Direct) DeleteNode(ctx context.Context, clusterID, name string) error {
 }
 
 func (d *Direct) listNodes(ctx context.Context, clusterID string) ([]corev1.Node, string, error) {
-	if d.cache != nil {
+	if d.readCacheEnabled() {
 		items, err := d.cache.ListNodes(clusterID)
 		if err == nil {
 			return items, "cache", nil
@@ -317,27 +324,44 @@ func (d *Direct) listNodes(ctx context.Context, clusterID string) ([]corev1.Node
 	if err != nil {
 		return nil, "live", err
 	}
-	queryCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	items, err := bundle.Typed.CoreV1().Nodes().List(queryCtx, metav1.ListOptions{})
+	items, err := shareLiveList(ctx, d, clusterID, bundle, liveListKey{resource: "nodes"}, func(ctx context.Context) ([]corev1.Node, error) {
+		result, err := bundle.Typed.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+		if err != nil {
+			return nil, err
+		}
+		return result.Items, nil
+	})
+	return items, "live", err
+}
+
+func (d *Direct) listNodePodInventory(ctx context.Context, clusterID string) (map[string]informerinfra.NodePodInventory, string, error) {
+	if d.readCacheEnabled() {
+		cached, err := d.cache.NodePodInventory(clusterID)
+		if err == nil || !d.cache.CacheUnavailable(err) {
+			return cached, "cache", err
+		}
+	}
+	bundle, err := d.directClients(ctx, clusterID)
 	if err != nil {
 		return nil, "live", err
 	}
-	return items.Items, "live", nil
-}
-
-func (d *Direct) listAllPods(ctx context.Context, clusterID string) ([]corev1.Pod, error) {
-	bundle, err := d.directClients(ctx, clusterID)
+	pods, err := d.listPodsLive(ctx, clusterID, bundle, metav1.NamespaceAll, "")
 	if err != nil {
-		return nil, err
+		return nil, "live", err
 	}
-	queryCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	items, err := bundle.Typed.CoreV1().Pods(metav1.NamespaceAll).List(queryCtx, metav1.ListOptions{})
-	if err != nil {
-		return nil, err
+	inventory := make(map[string]informerinfra.NodePodInventory)
+	for i := range pods {
+		pod := &pods[i]
+		name := pod.Spec.NodeName
+		if strings.TrimSpace(name) == "" {
+			continue
+		}
+		node := inventory[name]
+		requests, limits := informerinfra.PodResourceTotals(pod)
+		node.AddPod(pod.Status.Phase, requests, limits)
+		inventory[name] = node
 	}
-	return items.Items, nil
+	return inventory, "live", nil
 }
 
 func (d *Direct) nodeAndPods(ctx context.Context, clusterID, name string) (corev1.Node, []corev1.Pod, error) {
@@ -351,15 +375,14 @@ func (d *Direct) nodeAndPods(ctx context.Context, clusterID, name string) (corev
 	if err != nil {
 		return corev1.Node{}, nil, err
 	}
-	pods, err := d.listAllPods(ctx, clusterID)
+	pods, err := d.listPodsLive(ctx, clusterID, bundle, metav1.NamespaceAll, "")
 	return *node, pods, err
 }
 
-type resourceTotals struct{ cpuMilli, memoryBytes, ephemeralBytes, pods int64 }
+type resourceTotals = informerinfra.ResourceTotals
 type nodeAggregate struct {
-	podCount         int
-	requests, limits resourceTotals
-	pods             []domainresource.NodePodView
+	informerinfra.NodePodInventory
+	pods []domainresource.NodePodView
 }
 
 func buildNodeAggregates(pods []corev1.Pod, includePods bool) map[string]nodeAggregate {
@@ -369,12 +392,8 @@ func buildNodeAggregates(pods []corev1.Pod, includePods bool) map[string]nodeAgg
 			continue
 		}
 		aggregate := out[pod.Spec.NodeName]
-		aggregate.podCount++
 		requests, limits := podResourceTotals(pod)
-		if pod.Status.Phase != corev1.PodSucceeded && pod.Status.Phase != corev1.PodFailed {
-			aggregate.requests.add(requests)
-			aggregate.limits.add(limits)
-		}
+		aggregate.AddPod(pod.Status.Phase, requests, limits)
 		if includePods {
 			aggregate.pods = append(aggregate.pods, buildNodePodView(pod, requests, limits))
 		}
@@ -409,15 +428,15 @@ func buildNodeDetail(node corev1.Node, pods []corev1.Pod) domainresource.NodeDet
 }
 
 func buildNodeView(node corev1.Node, aggregate nodeAggregate) domainresource.NodeView {
-	capacity, allocatable := resourceTotalsFromList(node.Status.Capacity), resourceTotalsFromList(node.Status.Allocatable)
+	capacity, allocatable := informerinfra.ResourceTotalsFromList(node.Status.Capacity), informerinfra.ResourceTotalsFromList(node.Status.Allocatable)
 	return domainresource.NodeView{
 		Labels: cloneMap(node.Labels),
 		Name:   node.Name, Status: nodeStatus(node), Unschedulable: node.Spec.Unschedulable, Roles: nodeRoles(node), Version: node.Status.NodeInfo.KubeletVersion,
-		InternalIP: nodeInternalIP(node), PodCount: aggregate.podCount, AgeSeconds: secondsSince(node.CreationTimestamp.Time),
+		InternalIP: nodeInternalIP(node), PodCount: aggregate.PodCount, AgeSeconds: secondsSince(node.CreationTimestamp.Time),
 		Taints: mapNodeTaints(node.Spec.Taints), Conditions: mapNodeConditions(node),
 		Resources: domainresource.NodeResourceSummaryView{
-			Capacity: formatTotals(capacity), Allocatable: formatTotals(allocatable), Requests: formatTotals(aggregate.requests), Limits: formatTotals(aggregate.limits),
-			RequestPercentages: percentages(aggregate.requests, allocatable), LimitPercentages: percentages(aggregate.limits, allocatable),
+			Capacity: formatTotals(capacity), Allocatable: formatTotals(allocatable), Requests: formatTotals(aggregate.Requests), Limits: formatTotals(aggregate.Limits),
+			RequestPercentages: percentages(aggregate.Requests, allocatable), LimitPercentages: percentages(aggregate.Limits, allocatable),
 		},
 	}
 }
@@ -431,78 +450,27 @@ func buildNodePodView(pod corev1.Pod, requests, limits resourceTotals) domainres
 }
 
 func podResourceTotals(pod corev1.Pod) (resourceTotals, resourceTotals) {
-	var requests, limits resourceTotals
-	for _, container := range pod.Spec.Containers {
-		requests.add(resourceTotalsFromList(container.Resources.Requests))
-		limits.add(resourceTotalsFromList(container.Resources.Limits))
-	}
-	var initRequests, initLimits resourceTotals
-	for _, container := range pod.Spec.InitContainers {
-		initRequests.max(resourceTotalsFromList(container.Resources.Requests))
-		initLimits.max(resourceTotalsFromList(container.Resources.Limits))
-	}
-	requests.max(initRequests)
-	limits.max(initLimits)
-	requests.add(resourceTotalsFromList(pod.Spec.Overhead))
-	limits.add(resourceTotalsFromList(pod.Spec.Overhead))
-	return requests, limits
-}
-
-func resourceTotalsFromList(items corev1.ResourceList) resourceTotals {
-	var totals resourceTotals
-	if q, ok := items[corev1.ResourceCPU]; ok {
-		totals.cpuMilli = q.MilliValue()
-	}
-	if q, ok := items[corev1.ResourceMemory]; ok {
-		totals.memoryBytes = q.Value()
-	}
-	if q, ok := items[corev1.ResourceEphemeralStorage]; ok {
-		totals.ephemeralBytes = q.Value()
-	}
-	if q, ok := items[corev1.ResourcePods]; ok {
-		totals.pods = q.Value()
-	}
-	return totals
-}
-func (t *resourceTotals) add(o resourceTotals) {
-	t.cpuMilli += o.cpuMilli
-	t.memoryBytes += o.memoryBytes
-	t.ephemeralBytes += o.ephemeralBytes
-	t.pods += o.pods
-}
-func (t *resourceTotals) max(o resourceTotals) {
-	if o.cpuMilli > t.cpuMilli {
-		t.cpuMilli = o.cpuMilli
-	}
-	if o.memoryBytes > t.memoryBytes {
-		t.memoryBytes = o.memoryBytes
-	}
-	if o.ephemeralBytes > t.ephemeralBytes {
-		t.ephemeralBytes = o.ephemeralBytes
-	}
-	if o.pods > t.pods {
-		t.pods = o.pods
-	}
+	return informerinfra.PodResourceTotals(&pod)
 }
 
 func formatTotals(t resourceTotals) domainresource.ResourceQuantityView {
 	view := domainresource.ResourceQuantityView{}
-	if t.cpuMilli > 0 {
-		view.CPU = apiresource.NewMilliQuantity(t.cpuMilli, apiresource.DecimalSI).String()
+	if t.CPUMilli > 0 {
+		view.CPU = apiresource.NewMilliQuantity(t.CPUMilli, apiresource.DecimalSI).String()
 	}
-	if t.memoryBytes > 0 {
-		view.Memory = apiresource.NewQuantity(t.memoryBytes, apiresource.BinarySI).String()
+	if t.MemoryBytes > 0 {
+		view.Memory = apiresource.NewQuantity(t.MemoryBytes, apiresource.BinarySI).String()
 	}
-	if t.ephemeralBytes > 0 {
-		view.EphemeralStorage = apiresource.NewQuantity(t.ephemeralBytes, apiresource.BinarySI).String()
+	if t.EphemeralBytes > 0 {
+		view.EphemeralStorage = apiresource.NewQuantity(t.EphemeralBytes, apiresource.BinarySI).String()
 	}
-	if t.pods > 0 {
-		view.Pods = fmt.Sprintf("%d", t.pods)
+	if t.Pods > 0 {
+		view.Pods = fmt.Sprintf("%d", t.Pods)
 	}
 	return view
 }
 func percentages(current, total resourceTotals) domainresource.ResourcePercentageView {
-	return domainresource.ResourcePercentageView{CPU: percentage(current.cpuMilli, total.cpuMilli), Memory: percentage(current.memoryBytes, total.memoryBytes), EphemeralStorage: percentage(current.ephemeralBytes, total.ephemeralBytes), Pods: percentage(current.pods, total.pods)}
+	return domainresource.ResourcePercentageView{CPU: percentage(current.CPUMilli, total.CPUMilli), Memory: percentage(current.MemoryBytes, total.MemoryBytes), EphemeralStorage: percentage(current.EphemeralBytes, total.EphemeralBytes), Pods: percentage(current.Pods, total.Pods)}
 }
 func percentage(current, total int64) float64 {
 	if current <= 0 || total <= 0 {

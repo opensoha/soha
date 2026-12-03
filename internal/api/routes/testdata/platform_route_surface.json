@@ -973,6 +973,16 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/clusters/:clusterID/network/tls-certificates",
+      "classification": "public"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clusters/:clusterID/network/tls-certificates/:namespace/:name/retry",
+      "classification": "public"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/clusters/:clusterID/network/topology",
       "classification": "public"
     },
@@ -1160,6 +1170,11 @@
       "method": "PUT",
       "path": "/api/v1/clusters/:clusterID/storage/storageclasses/:name/yaml",
       "classification": "internal"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clusters/:clusterID/workloads/:kind/:name/finops",
+      "classification": "public"
     },
     {
       "method": "GET",

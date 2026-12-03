@@ -198,6 +198,14 @@ func (w *Workloads) routePodDeletion(connection domaincluster.Connection, cluste
 	return w.routePods(connection, clusterID)
 }
 
+func bindPodReadConnection(ctx context.Context, connection domaincluster.Connection) (context.Context, error) {
+	if connection.Summary.ConnectionMode == domaincluster.ConnectionModeAgent {
+		return ctx, nil
+	}
+	bound, _, err := bindPodExecutionConnection(ctx, connection)
+	return bound, err
+}
+
 func (r agentPodRoute) checkPodUID(ctx context.Context, namespace, name, expectedUID string) error {
 	if expectedUID == "" {
 		return nil

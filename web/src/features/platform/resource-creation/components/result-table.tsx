@@ -1,6 +1,7 @@
-import { Button, Table, Typography } from 'antd'
+import { Button, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { LinkOutlined } from '@ant-design/icons'
+import { AdminTable } from '@/components/admin-table'
 import { StatusTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import type { ResourceCreateResultItem, ResourceRef } from '../types'
@@ -78,6 +79,7 @@ export function ResourceCreateResultTable({ items }: { items: ResourceCreateResu
     {
       title: '',
       key: 'actions',
+      className: 'soha-table-actions-column',
       width: 90,
       render: (_value, item) => {
         const path = item.resourceRef ? resourcePath(item.resourceRef) : undefined
@@ -90,13 +92,14 @@ export function ResourceCreateResultTable({ items }: { items: ResourceCreateResu
     },
   ]
   return (
-    <Table
+    <AdminTable
       columns={canShowActions ? columns : columns.filter((column) => column.key !== 'actions')}
       dataSource={items}
+      enableColumnSelection={false}
       pagination={false}
-      rowKey={(item) => item.document.index}
+      rowKey={(item: ResourceCreateResultItem) => String(item.document.index)}
       scroll={{ x: 720 }}
-      size="small"
+      tableSize="small"
     />
   )
 }

@@ -379,13 +379,15 @@ describe('network access page', () => {
       await vi.waitFor(() => expect(container.textContent).toContain('macOS 15.6.1'))
     })
     expect(container.textContent).toContain('笔记本')
-    const trigger = container.querySelector<HTMLButtonElement>('button.soha-table-row-action-trigger')
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button.soha-table-row-action-trigger',
+    )
     expect(trigger).not.toBeNull()
     await act(async () => trigger?.click())
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
-    const view = Array.from(document.body.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')).find(
-      (item) => item.textContent?.includes('查看终端详情'),
-    )
+    const view = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item'),
+    ).find((item) => item.textContent?.includes('查看终端详情'))
     expect(view).toBeDefined()
     await act(async () => view?.click())
     const basicTab = Array.from(document.body.querySelectorAll<HTMLElement>('[role="tab"]')).find(
@@ -895,13 +897,60 @@ describe('network access page', () => {
     expect(container.textContent).toContain('gateway-a')
     expect(container.textContent).toContain('10.20.0.0/16')
     expect(container.textContent).toContain('新增网关')
-    const trigger = container.querySelector<HTMLButtonElement>('button.soha-table-row-action-trigger')
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button.soha-table-row-action-trigger',
+    )
     expect(trigger).not.toBeNull()
     await act(async () => trigger?.click())
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
-    const editGw = Array.from(document.body.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')).find(
-      (item) => item.textContent?.includes('编辑网关'),
-    )
+    const editGw = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item'),
+    ).find((item) => item.textContent?.includes('编辑网关'))
     expect(editGw).toBeDefined()
+  })
+
+  it('offers four resource kinds and rejects a bare wildcard target', async () => {
+    state.snapshot.permissionKeys = [
+      'network_access.resources.view',
+      'network_access.resources.create',
+    ]
+    await renderPage('/network-access/resources')
+
+    const create = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('新增资源'),
+    )
+    await act(async () => create?.click())
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement
+    expect(dialog).not.toBeNull()
+
+    const kind = dialog.querySelector('#kind')?.closest('.ant-select')
+    expect(kind).not.toBeNull()
+    await act(async () =>
+      kind
+        ?.querySelector('.ant-select-content')
+        ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })),
+    )
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
+    const options = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.ant-select-item-option'),
+    )
+    expect(options.map((option) => option.textContent)).toEqual(
+      expect.arrayContaining(['单 IP', 'IP 网段', '精确域名', '泛域名']),
+    )
+    const wildcard = options.find((option) => option.textContent === '泛域名')
+    await act(async () => {
+      wildcard?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      wildcard?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+
+    const target = dialog.querySelector('input#target') as HTMLInputElement
+    expect(target.placeholder).toBe('*.corp.internal')
+    expect(dialog.textContent).toContain('泛域名只匹配')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(target, '*')
+    target.dispatchEvent(new Event('input', { bubbles: true }))
+    target.dispatchEvent(new Event('change', { bubbles: true }))
+    target.dispatchEvent(new Event('blur', { bubbles: true }))
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
+    await vi.waitFor(() => expect(dialog.textContent).toContain('泛域名不能仅为 *'))
   })
 })

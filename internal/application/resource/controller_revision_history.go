@@ -16,12 +16,12 @@ func (w *Workloads) listControllerRolloutHistory(ctx context.Context, principal 
 		agent: func(client WorkloadAgent) ([]domainresource.RolloutHistoryView, error) {
 			return agentRead(client, ctx, namespace, name)
 		},
-		direct: func() ([]domainresource.RolloutHistoryView, string, error) {
+		direct: func(readCtx context.Context) ([]domainresource.RolloutHistoryView, string, error) {
 			return liveWorkload(func() ([]domainresource.RolloutHistoryView, error) {
 				if kind == "DaemonSet" {
-					return w.direct.ListDaemonSetRolloutHistory(ctx, clusterID, namespace, name)
+					return w.direct.ListDaemonSetRolloutHistory(readCtx, clusterID, namespace, name)
 				}
-				return w.direct.ListStatefulSetRolloutHistory(ctx, clusterID, namespace, name)
+				return w.direct.ListStatefulSetRolloutHistory(readCtx, clusterID, namespace, name)
 			})
 		},
 	})
@@ -35,12 +35,12 @@ func (w *Workloads) getControllerRevisionYAML(ctx context.Context, principal dom
 		agent: func(client WorkloadAgent) (domainresource.ResourceYAMLView, error) {
 			return agentRead(client, ctx, namespace, name, revisionName)
 		},
-		direct: func() (domainresource.ResourceYAMLView, string, error) {
+		direct: func(readCtx context.Context) (domainresource.ResourceYAMLView, string, error) {
 			return liveWorkload(func() (domainresource.ResourceYAMLView, error) {
 				if kind == "DaemonSet" {
-					return w.direct.GetDaemonSetRevisionYAML(ctx, clusterID, namespace, name, revisionName)
+					return w.direct.GetDaemonSetRevisionYAML(readCtx, clusterID, namespace, name, revisionName)
 				}
-				return w.direct.GetStatefulSetRevisionYAML(ctx, clusterID, namespace, name, revisionName)
+				return w.direct.GetStatefulSetRevisionYAML(readCtx, clusterID, namespace, name, revisionName)
 			})
 		},
 	})

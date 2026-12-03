@@ -77,7 +77,7 @@ func TestContentNASManagedTLSUsesCurrentMemberAndEndpointCredential(t *testing.T
 	load()
 	m.ExpectQuery(`SELECT id,expires_at,capabilities FROM network_runtime_credentials`).WithArgs(runtime, "fingerprint", now, now).WillReturnRows(sqlmock.NewRows([]string{"id", "expires_at", "capabilities"}).AddRow("runtime-credential", now.Add(time.Hour), []byte(`["radius-managed-runtime-v1"]`)))
 	m.ExpectQuery(`SELECT id, nas_id, runtime_id, site_id, name,`).WithArgs("binding").WillReturnRows(contentBindingRow(now, "radius-pool:pool", true))
-	m.ExpectQuery(`WITH current_control AS`).WithArgs("device", "subject", now, now, "endpoint", "endpoint", now, now).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	m.ExpectQuery(`WITH current_control AS`).WithArgs("device", "subject", now, now, now, "endpoint", "endpoint", now, now).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
 	ok, e := contentNASEnforceable(db, runtime, "nas", "site", "endpoint", "device", "subject", now)
 	if e != nil || !ok {
 		t.Fatalf("managed route=%v %v", ok, e)

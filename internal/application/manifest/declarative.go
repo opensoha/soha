@@ -87,6 +87,7 @@ type DeclarativeRuntimeDependencies struct {
 	Agents              func(domaincluster.Connection) (ManifestRuntime, error)
 	DeliveryGit         DeliveryGitReader
 	Renderer            ManifestRenderer
+	GitOps              GitOpsDocumentValidator
 	Direct              ManifestRuntime
 	Git                 ManifestRuntime
 	Tasks               ManifestTaskRuntime
@@ -106,6 +107,7 @@ type DeclarativeService struct {
 	base                *Service
 	repository          DeclarativeRepository
 	renderer            ManifestRenderer
+	gitOps              GitOpsDocumentValidator
 	direct              ManifestRuntime
 	git                 ManifestRuntime
 	tasks               ManifestTaskRuntime
@@ -123,6 +125,7 @@ func NewDeclarative(base *Service, repository DeclarativeRepository, runtime ...
 		service.agents = runtime[0].Agents
 		service.deliveryGit = runtime[0].DeliveryGit
 		service.renderer = runtime[0].Renderer
+		service.gitOps = runtime[0].GitOps
 		service.direct = runtime[0].Direct
 		service.git = runtime[0].Git
 		service.tasks = runtime[0].Tasks

@@ -162,6 +162,10 @@ spec:
             capabilities:
               drop:
                 - ALL
+          envFrom:
+            - configMapRef:
+                name: soha-endpoint-onboarding
+                optional: true
           env:
             - name: SOHA_CONFIG_FILE
               value: /app/configs/config.yaml
@@ -241,6 +245,9 @@ spec:
           volumeMounts:
             - name: soha-data
               mountPath: /app/data
+            - name: endpoint-issuer
+              mountPath: /run/soha-endpoint-issuer
+              readOnly: true
             - name: network-ingest-query-tls
               mountPath: /run/soha-network-ingest-query
               readOnly: true
@@ -248,6 +255,20 @@ spec:
         - name: soha-data
           persistentVolumeClaim:
             claimName: soha-data
+        - name: endpoint-issuer
+          secret:
+            secretName: soha-endpoint-issuer
+            optional: true
+            defaultMode: 0440
+            items:
+              - key: ca.crt
+                path: ca.crt
+              - key: ca.key
+                path: ca.key
+              - key: control-ca.crt
+                path: control-ca.crt
+              - key: ingest-ca.crt
+                path: ingest-ca.crt
         - name: network-ingest-query-tls
           secret:
             secretName: soha-network-runtime-tls

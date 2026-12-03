@@ -1,0 +1,5 @@
+{
+  "authorization": "testAuthorization0123456789abcdef",
+  "challenge": "testChallenge0123456789abcdef____",
+  "controlCSR": "example control PEM"
+}

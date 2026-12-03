@@ -214,6 +214,7 @@ export function StatefulSetDetailPage() {
         yamlLast
         header={
           <WorkloadDetailHeader
+            clusterId={scope.clusterId}
             kind="StatefulSet"
             name={name}
             namespace={detail.namespace}

@@ -17,6 +17,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementState } from '@/components/management-list'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { deliveryApi } from '../api'
@@ -243,6 +244,7 @@ function SourceEditor({
   const readOnlyRef = useRef(readOnly)
   readOnlyRef.current = readOnly
   const { message } = App.useApp()
+  const confirmDialog = useConfirmDialog()
   useUnsavedDocument(dirty)
   const client = useQueryClient()
   const repositories = useQuery(deliveryQueries.repositories.list({ search, limit: 200 }))
@@ -276,7 +278,14 @@ function SourceEditor({
           .catch(() => {})
       }}
       onCancel={() => {
-        if (!save.isPending && (!dirty || window.confirm('放弃未保存的来源配置？'))) onClose()
+        if (save.isPending) return
+        if (!dirty) {
+          onClose()
+          return
+        }
+        void confirmDialog({ title: '放弃未保存的来源配置？', danger: true }).then((ok) => {
+          if (ok) onClose()
+        })
       }}
     >
       <MutationFeedback

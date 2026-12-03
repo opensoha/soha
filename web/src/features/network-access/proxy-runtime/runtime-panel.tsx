@@ -17,6 +17,7 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { ApiError } from '@/services/api-error'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { workspaceApi } from './workspace-api'
+import { isRetiredEngine } from './engines'
 import { workspaceKeys, workspaceQueries } from './workspace-queries'
 type RuntimeRequest = { instanceId: string; input: NetworkProxyRuntimeCommandInput }
 const terminalStatuses = [
@@ -110,7 +111,11 @@ export function RuntimePanel({
     if (cancel.outcomeUnknown) cancel.resolveUnknown(submitted)
   }, [id, submitted, data, terminal, receipt.isError, queue, cancel])
   const blocked =
-    queue.blocked || Boolean(submitted && !terminal) || cancel.blocked || !instance.processEpoch
+    isRetiredEngine(instance.engine) ||
+    queue.blocked ||
+    Boolean(submitted && !terminal) ||
+    cancel.blocked ||
+    !instance.processEpoch
   const canCancel = Boolean(
     canUpdate &&
     submitted?.instanceId === id &&

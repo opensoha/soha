@@ -28,7 +28,7 @@ func TestGuardedUDPCapabilityRequiresProtectedMihomoTransport(t *testing.T) {
 			}
 		})
 	}
-	if err := validateCapabilities(domain.EngineSingBox, []string{"traffic", "protected_destinations_v1", "guarded_dns_tcp_v1"}); err != nil {
-		t.Fatal("legacy TCP capability changed", err)
+	if err := validateCapabilities(domain.EngineSingBox, []string{"traffic", "protected_destinations_v1", "guarded_dns_tcp_v1"}); err == nil {
+		t.Fatal("retired engine capability accepted")
 	}
 }

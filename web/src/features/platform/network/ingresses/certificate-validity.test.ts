@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { certificateValidity } from './certificate-validity'
+import { certificateValidity } from '../../configuration/secrets'
 
 describe('certificate time validity is separate from trust and transport', () => {
   const now = Date.parse('2026-11-02T08:00:00Z')

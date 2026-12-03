@@ -76,6 +76,11 @@ func TestNewRegistersRouteFamilies(t *testing.T) {
 	const uidBoundLogs = uidBoundPod + "/logs"
 	const uidBoundLogStream = uidBoundPod + "/logs/stream"
 	const uidBoundTerminal = uidBoundPod + "/terminal"
+	tlsLifecycleRoutes := []string{
+		http.MethodGet + " /api/v1/platform/network/tls-certificates/capabilities",
+		http.MethodGet + " /api/v1/platform/network/tls-certificates/managers",
+		http.MethodPost + " /api/v1/platform/network/tls-certificates/retry",
+	}
 	observedMutations := map[string]struct{}{
 		"DELETE /api/v1/platform/ownership-v2/resources/observed":              {},
 		"POST /api/v1/platform/ownership-v2/resources/yaml/observed/preflight": {},
@@ -92,6 +97,10 @@ func TestNewRegistersRouteFamilies(t *testing.T) {
 		}
 		if _, observed := observedMutations[signature]; observed {
 			delete(observedMutations, signature)
+			continue
+		}
+		// Task144 adds these routes independently of the historical baselines.
+		if slices.Contains(tlsLifecycleRoutes, signature) {
 			continue
 		}
 		if signature == http.MethodGet+" /api/v1/diagnostics/actions" || signature == http.MethodPost+" /api/v1/platform/network/topology/snapshot" || signature == http.MethodGet+" /api/v1/platform/infrastructure/resource-monitoring" {
@@ -144,7 +153,7 @@ func TestNewRegistersRouteFamilies(t *testing.T) {
 		t.Fatalf("route digest = %s, want %s", routeDigest, expectedRouteDigest)
 	}
 
-	expected := slices.Concat(task115RuntimeRoutes, task115GuardedRoutes, task117Routes, []string{
+	expected := slices.Concat(task115RuntimeRoutes, task115GuardedRoutes, task117Routes, tlsLifecycleRoutes, []string{
 		relationSnapshot,
 		uidBoundLogs,
 		uidBoundLogStream,

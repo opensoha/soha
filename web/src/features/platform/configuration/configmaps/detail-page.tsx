@@ -1,3 +1,4 @@
+import { ResourceComparisonEntry } from '../../resource-comparison/entry'
 import { WorkloadRelationships } from '@/features/platform/shared/resource-insights/workload-relationships'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -211,6 +212,10 @@ function ConfigMapDetailContent({
             }
             actions={
               <>
+                <ResourceComparisonEntry
+                  kind="configmaps"
+                  initialTarget={{ clusterId, namespace: detail.namespace, name: detail.name }}
+                />
                 <WorkloadRefresh
                   settings={refresh}
                   queries={[

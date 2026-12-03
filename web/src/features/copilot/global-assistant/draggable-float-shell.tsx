@@ -160,7 +160,17 @@ export function DraggableFloatShell({
   const [isDragging, setIsDragging] = useState(false)
   const dragRef = useRef<DragState | null>(null)
   const suppressClickRef = useRef(false)
+  const suppressClickTimerRef = useRef<number | null>(null)
   const shellSizeKey = `${shellSize.width}:${shellSize.height}`
+
+  useEffect(
+    () => () => {
+      if (suppressClickTimerRef.current !== null) {
+        window.clearTimeout(suppressClickTimerRef.current)
+      }
+    },
+    [],
+  )
 
   const commitPosition = useCallback(
     (nextPosition: FloatPosition) => {
@@ -246,7 +256,11 @@ export function DraggableFloatShell({
           x: drag.startX + deltaX,
           y: drag.startY + deltaY,
         })
-        window.setTimeout(() => {
+        if (suppressClickTimerRef.current !== null) {
+          window.clearTimeout(suppressClickTimerRef.current)
+        }
+        suppressClickTimerRef.current = window.setTimeout(() => {
+          suppressClickTimerRef.current = null
           suppressClickRef.current = false
         }, 0)
       }

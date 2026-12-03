@@ -11191,6 +11191,46 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
+  /clusters/{clusterID}/workloads/{kind}/{name}/finops:
+    get:
+      tags: [ Platform ]
+      operationId: getKubernetesWorkloadFinOps
+      description: >-
+        Read-only recommendations for the current workload UID. The caller needs view permission for the selected kind, cluster and namespace.
+        Recommendation history needs a configured cluster metric label, time-aligned Pod usage and UID-labelled controller ownership.
+        Deployment replica trials also require UID-labelled historical replica counts and permission to read workload protections.
+      x-soha-permissions:
+        mode: resource
+        keys:
+          - platform.deployment.view
+          - platform.workloads.daemon-sets.view
+          - platform.workloads.stateful-sets.view
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+        - name: kind
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/KubernetesWorkloadFinOpsKind" }
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 253 }
+        - name: namespace
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 63 }
+      responses:
+        "200":
+          description: Bounded 14-day recommendations with explicit data and guardrail gaps. No resources are modified.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KubernetesWorkloadFinOpsEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /clusters/{clusterID}/workloads/overview:
     get:
       tags: [ Platform ]
@@ -12861,6 +12901,72 @@ paths:
         "200": { description: Bounded Prometheus-backed Service metrics or an explicit unconfigured response., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesResourceMetricsEnvelope" } } } }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterID}/network/tls-certificates:
+    get:
+      tags: [Platform]
+      operationId: listKubernetesTLSCertificates
+      description: Lists TLS Secrets declared by visible Ingresses and Gateway listeners, deduplicated within the selected source scope. Each item carries its visible sources. Counts and cursors cover the selected filters. A declaration does not establish target existence or access.
+      x-soha-permissions:
+        mode: resource
+        keys: [platform.network.gateways.view, platform.network.ingresses.view]
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - name: sourceKind
+          in: query
+          schema: { type: string, enum: [Ingress, Gateway] }
+        - name: sourceName
+          in: query
+          description: Requires sourceKind and an explicit namespace.
+          schema: { type: string, minLength: 1, maxLength: 253 }
+        - name: state
+          in: query
+          schema: { type: string, enum: [failed, expiring, unknown, healthy, issuing, issued] }
+        - name: windowDays
+          in: query
+          description: Expiry window for the expiring state. Includes already expired items.
+          schema: { type: integer, enum: [7, 30], default: 30 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: cursor
+          in: query
+          description: Continuation from a page with the same source scope and filters.
+          schema: { type: string, maxLength: 1024 }
+      responses:
+        "200": { description: Permission-filtered TLS references and public lifecycle observations., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesTLSCertificatePage" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterID}/network/tls-certificates/{namespace}/{name}/retry:
+    post:
+      tags: [Platform]
+      operationId: retryKubernetesTLSCertificate
+      description: Requests a single cert-manager Certificate reissuance. Requires resource-scoped Certificate retry and Secret view in the target namespace. Changes only the Certificate status using the observed UID and resource version. An accepted request does not establish issuance or endpoint deployment.
+      x-soha-permissions:
+        mode: all
+        keys: [platform.network.certificates.retry]
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+        - $ref: "#/components/parameters/KubernetesResourceName"
+        - name: namespace
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 63 }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesTLSCertificateRetryInput" } } }
+      responses:
+        "200": { description: Accepted or already issuing with an observed Certificate identity., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesTLSCertificateRetryEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "501": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /clusters/{clusterID}/network/ingresses:
     get:
@@ -23572,6 +23678,321 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/requests/{requestID}/authorization:
+    post:
+      tags: [NetworkAccess]
+      operationId: authorizeEndpointOnboarding
+      summary: authorizeEndpointOnboarding
+      description: The same authenticated session and server may authorize an approved device request.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: requestID
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Secret response, served with Cache-Control no-store.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingAuthorizationEnvelope" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /public/network-access/endpoint-onboarding/requests/{requestID}/certificates:
+    post:
+      tags: [NetworkAccess]
+      operationId: exchangeEndpointOnboardingCertificates
+      summary: exchangeEndpointOnboardingCertificates
+      description: Bound one-use authorization and proof of possession of both approved keys are required. Exact proof may recover the existing issuance during the original authorization window.
+      security: []
+      parameters:
+        - name: requestID
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EndpointOnboardingCertificateInput" }
+      responses:
+        "200":
+          description: Secret response, served with Cache-Control no-store.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingCertificateEnvelope" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /network-access/endpoint-onboarding/policy:
+    get:
+      tags: [ Network Access ]
+      operationId: getEndpointOnboardingPolicy
+      x-soha-permissions:
+        mode: all
+        keys: [ network_access.enrollments.view ]
+      responses:
+        "200":
+          description: Effective endpoint onboarding policy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingPolicyEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [ Network Access ]
+      operationId: putEndpointOnboardingPolicy
+      x-soha-permissions:
+        mode: all
+        keys: [ network_access.policy.update ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EndpointOnboardingPolicy" }
+      responses:
+        "200":
+          description: Updated endpoint onboarding policy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingPolicyEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/requests:
+    post:
+      tags: [ Network Access ]
+      operationId: createEndpointOnboardingRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EndpointOnboardingRequestInput" }
+      responses:
+        "200":
+          description: Created or resumed an endpoint onboarding request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/requests/{requestID}:
+    get:
+      tags: [ Network Access ]
+      operationId: getEndpointOnboardingRequest
+      parameters:
+        - { name: requestID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Onboarding request owned by the caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/devices:
+    get:
+      tags: [ Network Access ]
+      operationId: listOwnEndpointOnboardingDevices
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        "200":
+          description: Onboarding devices owned by the caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/requests/{requestID}/handoff:
+    post:
+      tags: [ Network Access ]
+      operationId: handoffEndpointOnboardingDevice
+      description: Transfer the device registration to the caller's current user session after the prior binding was released. Requires the original device challenge. The new owner starts a separate onboarding request.
+      parameters:
+        - { name: requestID, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EndpointOnboardingHandoffInput" }
+      responses:
+        "204":
+          description: Device registration was transferred or already belongs to the same approved recipient.
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/devices/{requestID}/remove:
+    post:
+      tags: [ Network Access ]
+      operationId: removeOwnEndpointOnboardingDevice
+      parameters:
+        - { name: requestID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Removed endpoint onboarding device owned by the caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/admin/requests:
+    get:
+      tags: [ Network Access ]
+      operationId: listAdminEndpointOnboardingRequests
+      x-soha-permissions:
+        mode: all
+        keys: [ network_access.enrollments.view ]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        "200":
+          description: Endpoint onboarding requests visible to the operator.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/admin/requests/{requestID}/approve:
+    post:
+      tags: [ Network Access ]
+      operationId: approveEndpointOnboardingRequest
+      x-soha-permissions:
+        mode: all
+        keys: [ network_access.enrollments.create ]
+      parameters:
+        - { name: requestID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Endpoint onboarding request after the approve operation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/admin/requests/{requestID}/reject:
+    post:
+      tags: [ Network Access ]
+      operationId: rejectEndpointOnboardingRequest
+      x-soha-permissions:
+        mode: all
+        keys: [ network_access.enrollments.revoke ]
+      parameters:
+        - { name: requestID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Endpoint onboarding request after the reject operation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/admin/requests/{requestID}/revoke:
+    post:
+      tags: [ Network Access ]
+      operationId: revokeEndpointOnboardingRequest
+      x-soha-permissions:
+        mode: all
+        keys: [ network_access.enrollments.revoke ]
+      parameters:
+        - { name: requestID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Endpoint onboarding request after the revoke operation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /network-access/endpoint-onboarding/admin/requests/{requestID}/unblock:
+    post:
+      tags: [ Network Access ]
+      operationId: unblockEndpointOnboardingRequest
+      x-soha-permissions:
+        mode: all
+        keys: [ network_access.enrollments.revoke ]
+      parameters:
+        - { name: requestID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Endpoint onboarding request after the unblock operation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /network-access/enrollments:
     get:
       tags: [ Network Access ]
@@ -27723,6 +28144,108 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /network-control/v1/runtimes/{runtimeID}/endpoint-credentials:renew:
+    servers:
+      - url: /api
+    post:
+      tags: [NetworkControl]
+      operationId: renewManagedEndpointCredentials
+      summary: renewManagedEndpointCredentials
+      description: The current managed control identity can request the next generation with two independent new keys.
+      security: [{ networkControlMTLS: [] }]
+      parameters:
+        - name: runtimeID
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EndpointCredentialRenewInput" }
+      responses:
+        "200":
+          description: Secret response, served with Cache-Control no-store.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EndpointOnboardingCertificateEnvelope" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /network-control/v1/runtimes/{runtimeID}/endpoint-credentials:confirm:
+    servers:
+      - url: /api
+    post:
+      tags: [NetworkControl]
+      operationId: confirmManagedEndpointControlCredential
+      summary: confirmManagedEndpointControlCredential
+      description: Use the new control leaf to confirm receipt. The old generation retires after both listeners confirm the new generation.
+      security: [{ networkControlMTLS: [] }]
+      parameters:
+        - name: runtimeID
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: The authenticated endpoint credential was confirmed.
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /ingest/v1/endpoint-credentials:confirm:
+    servers:
+      - url: /api
+    post:
+      tags: [NetworkControl]
+      operationId: confirmManagedEndpointIngestCredential
+      summary: confirmManagedEndpointIngestCredential
+      description: Use the new ingest leaf to confirm receipt. The old generation retires after both listeners confirm the new generation.
+      security: [{ networkIngestMTLS: [] }]
+      responses:
+        "204":
+          description: The authenticated endpoint credential was confirmed.
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "410":
+          $ref: "#/components/responses/Error"
+        "429":
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
@@ -32656,6 +33179,9 @@ components:
       in: header
       name: x-api-key
       description: Anthropic-style Soha PAT/SAT credential header for native relay endpoints.
+    networkIngestMTLS:
+      type: mutualTLS
+      description: Verified managed endpoint certificate on the dedicated ingest listener.
     networkControlMTLS:
       type: mutualTLS
       description: Current network-control client certificate, bound to the endpoint runtime and credential generation. A console Bearer JWT does not authenticate this listener.
@@ -35144,6 +35670,34 @@ components:
       x-enum-varnames:
         - NetworkVPNMissingMeasurementsPriority
         - NetworkVPNMissingMeasurementsDeny
+    NetworkVPNRoutingMode:
+      type: string
+      enum:
+        - split
+        - global
+        - user_selectable
+      x-enum-varnames:
+        - NetworkVPNRoutingModeSplit
+        - NetworkVPNRoutingModeGlobal
+        - NetworkVPNRoutingModeUserSelectable
+    NetworkVPNCoexistencePolicy:
+      type: string
+      enum:
+        - intersection
+        - vpn_global_priority
+      x-enum-varnames:
+        - NetworkVPNCoexistencePolicyIntersection
+        - NetworkVPNCoexistencePolicyVpnGlobalPriority
+    NetworkVPNInterceptionPreference:
+      type: string
+      enum:
+        - auto
+        - routing
+        - tun
+      x-enum-varnames:
+        - NetworkVPNInterceptionPreferenceAuto
+        - NetworkVPNInterceptionPreferenceRouting
+        - NetworkVPNInterceptionPreferenceTun
     NetworkVPNSelectionPolicyConfig:
       type: object
       required:
@@ -35256,6 +35810,24 @@ components:
           items: *a1
           uniqueItems: true
       additionalProperties: false
+    NetworkVPNSubnetMapping:
+      type: object
+      required:
+        - siteId
+        - realCidr
+        - virtualCidr
+      properties:
+        siteId: *a1
+        realCidr:
+          $ref: "#/components/schemas/NetworkIPCIDR"
+        virtualCidr:
+          $ref: "#/components/schemas/NetworkIPCIDR"
+        primaryForRawCidr:
+          type: boolean
+        description:
+          type: string
+          maxLength: 200
+      additionalProperties: false
     NetworkVPNProfileConfig:
       type: object
       required:
@@ -35297,6 +35869,17 @@ components:
           type: boolean
         assignments:
           $ref: "#/components/schemas/NetworkVPNProfileAssignment"
+        routingMode:
+          $ref: "#/components/schemas/NetworkVPNRoutingMode"
+        coexistencePolicy:
+          $ref: "#/components/schemas/NetworkVPNCoexistencePolicy"
+        interceptionPreference:
+          $ref: "#/components/schemas/NetworkVPNInterceptionPreference"
+        subnetMappings:
+          type: array
+          maxItems: 256
+          items:
+            $ref: "#/components/schemas/NetworkVPNSubnetMapping"
       additionalProperties: false
       allOf:
         - if:
@@ -35350,6 +35933,17 @@ components:
           maximum: 2147483647
         configuration:
           $ref: "#/components/schemas/NetworkVPNProfileConfig"
+        routingMode:
+          $ref: "#/components/schemas/NetworkVPNRoutingMode"
+        coexistencePolicy:
+          $ref: "#/components/schemas/NetworkVPNCoexistencePolicy"
+        interceptionPreference:
+          $ref: "#/components/schemas/NetworkVPNInterceptionPreference"
+        subnetMappings:
+          type: array
+          maxItems: 256
+          items:
+            $ref: "#/components/schemas/NetworkVPNSubnetMapping"
       additionalProperties: false
     NetworkVPNProfile:
       type: object
@@ -35372,6 +35966,17 @@ components:
           maximum: 2147483647
         configuration:
           $ref: "#/components/schemas/NetworkVPNProfileConfig"
+        routingMode:
+          $ref: "#/components/schemas/NetworkVPNRoutingMode"
+        coexistencePolicy:
+          $ref: "#/components/schemas/NetworkVPNCoexistencePolicy"
+        interceptionPreference:
+          $ref: "#/components/schemas/NetworkVPNInterceptionPreference"
+        subnetMappings:
+          type: array
+          maxItems: 256
+          items:
+            $ref: "#/components/schemas/NetworkVPNSubnetMapping"
         createdAt: &a2
           type: string
           format: date-time
@@ -35604,6 +36209,17 @@ components:
           maxItems: 32
           items:
             $ref: "#/components/schemas/NetworkVPNCandidate"
+        routingMode:
+          $ref: "#/components/schemas/NetworkVPNRoutingMode"
+        coexistencePolicy:
+          $ref: "#/components/schemas/NetworkVPNCoexistencePolicy"
+        interceptionPreference:
+          $ref: "#/components/schemas/NetworkVPNInterceptionPreference"
+        subnetMappings:
+          type: array
+          maxItems: 256
+          items:
+            $ref: "#/components/schemas/NetworkVPNSubnetMapping"
         available:
           type: boolean
         reasonCode:
@@ -56189,6 +56805,71 @@ components:
       properties:
         data: { $ref: "#/components/schemas/KubernetesSubjectAccessReviewResult" }
       additionalProperties: false
+    KubernetesWorkloadFinOpsKind:
+      type: string
+      enum: [ deployments, statefulsets, daemonsets ]
+      x-enum-varnames: [ FinOpsKindDeployments, FinOpsKindStatefulSets, FinOpsKindDaemonSets ]
+    KubernetesFinOpsResourceSignal:
+      type: object
+      description: Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.
+      properties:
+        request: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        limit: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        percentile: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        coverage: { type: number, format: double, minimum: 0, maximum: 1, x-go-type-skip-optional-pointer: false }
+        suggestedRequest: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        estimatedRelease: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        reductionFraction: { type: number, format: double, minimum: 0, maximum: 1, x-go-type-skip-optional-pointer: false }
+        reason: { type: string, x-go-type-skip-optional-pointer: false }
+      additionalProperties: false
+    KubernetesFinOpsContainer:
+      type: object
+      required: [ name, cpu, memory ]
+      properties:
+        name: { type: string }
+        cpu: { $ref: "#/components/schemas/KubernetesFinOpsResourceSignal" }
+        memory: { $ref: "#/components/schemas/KubernetesFinOpsResourceSignal" }
+      additionalProperties: false
+    KubernetesFinOpsReplicaTrial:
+      type: object
+      required: [ confidence ]
+      properties:
+        confidence: { type: string, enum: [ none, low ], x-enum-varnames: [ FinOpsConfidenceNone, FinOpsConfidenceLow ] }
+        current: { type: integer, format: int32, minimum: 0, x-go-type-skip-optional-pointer: false }
+        suggested: { type: integer, format: int32, minimum: 2, x-go-type-skip-optional-pointer: false }
+        pdbMinimum: { type: integer, format: int32, minimum: 0, x-go-type-skip-optional-pointer: false }
+        cpuP99Millicores: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        memoryP99Bytes: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        cpuRequestMillicores: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        memoryRequestBytes: { type: number, format: double, minimum: 0, x-go-type-skip-optional-pointer: false }
+        coverage: { type: number, format: double, minimum: 0, maximum: 1, x-go-type-skip-optional-pointer: false }
+        reason: { type: string, x-go-type-skip-optional-pointer: false }
+      additionalProperties: false
+    KubernetesWorkloadFinOps:
+      type: object
+      required: [ kind, name, namespace, windowStart, windowEnd, stepSeconds, minimumCoverage, containers, replicas, reasons ]
+      properties:
+        kind: { $ref: "#/components/schemas/KubernetesWorkloadFinOpsKind" }
+        name: { type: string }
+        namespace: { type: string }
+        windowStart: { type: string, format: date-time }
+        windowEnd: { type: string, format: date-time }
+        stepSeconds: { type: integer, minimum: 1 }
+        minimumCoverage: { type: number, format: double, minimum: 0, maximum: 1 }
+        containers:
+          type: array
+          items: { $ref: "#/components/schemas/KubernetesFinOpsContainer" }
+        replicas: { $ref: "#/components/schemas/KubernetesFinOpsReplicaTrial" }
+        reasons:
+          type: array
+          items: { type: string }
+      additionalProperties: false
+    KubernetesWorkloadFinOpsEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/KubernetesWorkloadFinOps" }
+      additionalProperties: false
     KubernetesResourceMetrics:
       type: object
       required: [ resourceKind, resourceName, configured, source, generatedAt, rangeMinutes, stepSeconds ]
@@ -68104,8 +68785,8 @@ components:
       additionalProperties: false
     NetworkResourceKind:
       type: string
-      enum: [ cidr, ip, fqdn ]
-      x-enum-varnames: [ NetworkResourceKindCIDR, NetworkResourceKindIP, NetworkResourceKindFQDN ]
+      enum: [ cidr, ip, fqdn, wildcard_domain ]
+      x-enum-varnames: [ NetworkResourceKindCIDR, NetworkResourceKindIP, NetworkResourceKindFQDN, NetworkResourceKindWildcardDomain ]
     NetworkResourceProtocol:
       type: string
       enum: [ any, tcp, udp, icmp ]
@@ -68134,6 +68815,17 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
       additionalProperties: false
+      allOf:
+        - &networkResourceWildcardTarget
+          if:
+            properties:
+              kind:
+                const: wildcard_domain
+            required: [ kind ]
+          then:
+            properties:
+              target:
+                pattern: '^\*\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$'
     NetworkResourceInput:
       type: object
       required: [ spaceId, name, kind, target, protected, protocol, pathMode ]
@@ -68151,6 +68843,8 @@ components:
           items: { type: integer, minimum: 1, maximum: 65535 }
         pathMode: { $ref: "#/components/schemas/NetworkPathMode" }
       additionalProperties: false
+      allOf:
+        - *networkResourceWildcardTarget
     NetworkResourceEnvelope:
       type: object
       required: [ data ]
@@ -69108,6 +69802,7 @@ components:
       additionalProperties: false
     NetworkProxyEngine:
       type: string
+      description: sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
       enum:
         - mihomo
         - sing-box
@@ -69142,7 +69837,7 @@ components:
         engineDescriptor:
           $ref: "#/components/schemas/NetworkProxyEngineDescriptor"
       additionalProperties: false
-      description: " External engine requires engineDescriptor; adapter selected by descriptor.engineId/adapterId, never legacy engine dispatch."
+      description: Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection.
       allOf:
         - if:
             properties:
@@ -69540,6 +70235,128 @@ components:
       type: string
       enum: [ endpoint, gateway, nas, proxy ]
       x-enum-varnames: [ NetworkRuntimeKindEndpoint, NetworkRuntimeKindGateway, NetworkRuntimeKindNAS, NetworkRuntimeKindProxy ]
+    EndpointOnboardingPolicy:
+      type: object
+      required: [mode, maxDevicesPerUser, autoApproveTeamIds]
+      properties:
+        mode: { type: string, enum: [automatic, approval_required, disabled] }
+        maxDevicesPerUser: { type: integer, minimum: 0, maximum: 100, description: Zero means unlimited. }
+        autoApproveTeamIds:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 128 }
+    EndpointOnboardingAuthorization:
+      type: object
+      required: [authorization, expiresAt]
+      properties:
+        authorization: { type: string, minLength: 32, maxLength: 128 }
+        expiresAt: { type: string, format: date-time }
+    EndpointOnboardingAuthorizationEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean }
+        data: { $ref: "#/components/schemas/EndpointOnboardingAuthorization" }
+    EndpointOnboardingCertificateInput:
+      type: object
+      additionalProperties: false
+      required: [authorization, challenge, controlCSR, ingestCSR]
+      properties:
+        authorization: { type: string, minLength: 32, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$' }
+        challenge: { type: string, minLength: 32, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$' }
+        controlCSR: { type: string, minLength: 1, maxLength: 16384, description: PEM encoded control CSR. }
+        ingestCSR: { type: string, minLength: 1, maxLength: 16384, description: PEM encoded ingest CSR. }
+    EndpointCredentialRenewInput:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, controlCSR, ingestCSR]
+      properties:
+        idempotencyKey: { type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$' }
+        controlCSR: { type: string, minLength: 1, maxLength: 16384, description: PEM encoded control CSR. }
+        ingestCSR: { type: string, minLength: 1, maxLength: 16384, description: PEM encoded ingest CSR. }
+    EndpointOnboardingTLSCredentials:
+      type: object
+      required: [url, serverName, caPEM, certificatePEM]
+      properties:
+        url: { type: string, format: uri, maxLength: 512 }
+        serverName: { type: string, minLength: 1, maxLength: 253 }
+        caPEM: { type: string, minLength: 1 }
+        certificatePEM: { type: string, minLength: 1 }
+    EndpointOnboardingCertificate:
+      type: object
+      required: [runtimeId, generation, expiresAt, issuerCAPEM, control, ingest]
+      properties:
+        runtimeId: { type: string }
+        generation: { type: integer, minimum: 1 }
+        expiresAt: { type: string, format: date-time }
+        overlapExpiresAt: { type: string, format: date-time }
+        issuerCAPEM: { type: string, minLength: 1 }
+        control: { $ref: "#/components/schemas/EndpointOnboardingTLSCredentials" }
+        ingest: { $ref: "#/components/schemas/EndpointOnboardingTLSCredentials" }
+        enrollmentId: { type: string }
+        challengeId: { type: string }
+        enrollmentToken: { type: string }
+    EndpointOnboardingCertificateEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean }
+        data: { $ref: "#/components/schemas/EndpointOnboardingCertificate" }
+    EndpointOnboardingRequestInput:
+      type: object
+      description: Exactly one desktop identity is required. Windows sends windowsSid. macOS and Linux send unixUid.
+      required: [deviceId, serverOrigin, controlKeyFingerprint, ingestKeyFingerprint, challenge, idempotencyKey]
+      properties:
+        deviceId: { type: string, minLength: 1, maxLength: 128 }
+        serverOrigin: { type: string, format: uri, maxLength: 512 }
+        windowsSid: { type: string, minLength: 5, maxLength: 184, pattern: '^S-1(-[0-9]+)+$', x-go-type-skip-optional-pointer: false, description: 'Windows desktop SID. Mutually exclusive with unixUid.' }
+        unixUid: { type: integer, minimum: 1, maximum: 2147483647, x-go-type-skip-optional-pointer: false, description: 'macOS or Linux desktop UID. Mutually exclusive with windowsSid.' }
+        controlKeyFingerprint: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+        ingestKeyFingerprint: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+        challenge: { type: string, minLength: 32, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$' }
+        idempotencyKey: { type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$' }
+    EndpointOnboardingHandoffInput:
+      type: object
+      additionalProperties: false
+      required: [deviceId, challenge]
+      properties:
+        deviceId: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$' }
+        challenge: { type: string, minLength: 32, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$', writeOnly: true }
+    EndpointOnboardingRequest:
+      type: object
+      required: [id, deviceId, userId, serverOrigin, runtimeId, status, blocked, expiresAt, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        deviceId: { type: string }
+        userId: { type: string }
+        serverOrigin: { type: string, format: uri }
+        runtimeId: { type: string }
+        status: { type: string, enum: [pending, approved, issued, enrolled, rejected, revoked, removed, expired] }
+        blocked: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    EndpointOnboardingPolicyEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean }
+        data: { $ref: "#/components/schemas/EndpointOnboardingPolicy" }
+    EndpointOnboardingRequestEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean }
+        data: { $ref: "#/components/schemas/EndpointOnboardingRequest" }
+    EndpointOnboardingRequestListEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean }
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/EndpointOnboardingRequest" }
     NetworkRuntimeEnrollmentStatus:
       type: string
       enum: [ pending, consumed, revoked ]
@@ -73320,10 +74137,92 @@ components:
           type: boolean
           description: Require the YAML to include the UID and resource version of the object read before editing. A changed or replaced object returns conflict.
       additionalProperties: false
+    KubernetesTLSCertificateSource:
+      type: object
+      required: [kind, namespace, name, referenceGrant]
+      properties:
+        kind: { type: string, enum: [Ingress, Gateway] }
+        namespace: { type: string }
+        name: { type: string }
+        listener: { type: string }
+        hosts: { type: array, items: { type: string } }
+        referenceGrant: { type: string, enum: [same_namespace, allowed, denied, unknown] }
+        referenceGrantName: { type: string }
+      additionalProperties: false
+    KubernetesTLSCertificateManager:
+      type: object
+      required: [namespace, name, uid, resourceVersion]
+      properties:
+        namespace: { type: string }
+        name: { type: string }
+        uid: { type: string }
+        resourceVersion: { type: string }
+        ready: { type: string, enum: ['True', 'False', Unknown] }
+        issuing: { type: string, enum: ['True', 'False', Unknown] }
+        reason: { type: string, description: A bounded condition reason. Raw controller messages can contain provider details and are omitted. }
+        renewalTime: { type: string, format: date-time }
+        lastIssuedAt: { type: string, format: date-time }
+        lastFailureTime: { type: string, format: date-time }
+        revision: { type: integer, minimum: 1 }
+      additionalProperties: false
+    KubernetesTLSCertificateItem:
+      type: object
+      required: [namespace, secretName, sources, secretReadable, state, canRetry]
+      properties:
+        namespace: { type: string, description: Target Secret namespace declared by the source. }
+        secretName: { type: string }
+        sources: { type: array, items: { $ref: "#/components/schemas/KubernetesTLSCertificateSource" } }
+        secretReadable: { type: boolean }
+        secretType: { type: string }
+        certificate: { $ref: "#/components/schemas/KubernetesSecretCertificate" }
+        manager: { $ref: "#/components/schemas/KubernetesTLSCertificateManager" }
+        managerStatus: { type: string, enum: [managed, unmanaged, ambiguous, unavailable] }
+        state: { type: string, enum: [failed, unknown, healthy, issuing, issued] }
+        canRetry: { type: boolean }
+      additionalProperties: false
+    KubernetesTLSCertificatePage:
+      type: object
+      required: [items, total, totalReferences, failed, expiring30, expiring7, certificateLifecycle, observedAt, partial]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/KubernetesTLSCertificateItem" } }
+        total: { type: integer, minimum: 0, description: Filtered unique declared Secret targets. }
+        totalReferences: { type: integer, minimum: 0, description: Visible source declarations for the filtered items. }
+        failed: { type: integer, minimum: 0 }
+        expiring30: { type: integer, minimum: 0 }
+        expiring7: { type: integer, minimum: 0 }
+        certificateLifecycle: { type: boolean }
+        degradedReason: { type: string, enum: [agent_unsupported, cert_manager_unavailable] }
+        observedAt: { type: string, format: date-time }
+        partial: { type: boolean, description: One or more source collections or observations were incomplete. }
+        nextCursor: { type: string }
+      additionalProperties: false
+    KubernetesTLSCertificateRetryInput:
+      type: object
+      required: [uid, resourceVersion, secretName]
+      properties:
+        uid: { type: string, minLength: 1, maxLength: 128 }
+        resourceVersion: { type: string, minLength: 1, maxLength: 128 }
+        secretName: { type: string, minLength: 1, maxLength: 253 }
+      additionalProperties: false
+    KubernetesTLSCertificateRetryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [outcome, certificate, acceptedAt]
+          properties:
+            outcome: { type: string, enum: [accepted, already_issuing, unknown] }
+            certificate: { $ref: "#/components/schemas/KubernetesTLSCertificateManager" }
+            acceptedAt: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
     KubernetesSecretCertificate:
       type: object
       required: [name, namespace, status]
       properties:
+        secretType: { type: string }
+        fingerprint: { type: string, description: SHA-256 of the first public X.509 certificate in DER form. }
         name: { type: string }
         namespace: { type: string }
         status:

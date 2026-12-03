@@ -198,8 +198,13 @@ func (w *Workloads) StreamPodTerminal(ctx context.Context, principal domainident
 }
 
 func (w *Workloads) GetPodYAML(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ResourceYAMLView, error) {
+	ctx = namedResourceReadContext(ctx, name)
 	s := w
 	connection, _, err := s.authorize(ctx, principal, clusterID, namespace, "Pod", domainaccess.ActionView)
+	if err != nil {
+		return domainresource.ResourceYAMLView{}, err
+	}
+	ctx, err = bindPodReadConnection(ctx, connection)
 	if err != nil {
 		return domainresource.ResourceYAMLView{}, err
 	}

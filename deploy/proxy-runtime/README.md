@@ -8,13 +8,17 @@ Core Server 不启动代理内核；两个 chart 开关默认关闭。以下为�
 
 ## Images and identities / 镜像与身份
 
-Build `deploy/Dockerfile` targets `proxy-runtime-mihomo` (Mihomo v1.19.30),
-`proxy-runtime-sing-box` (v1.14.2), or `proxy-runtime-v2ray` (v5.53.0, amd64).
-The final `soha-runtime` target includes `/app/proxy-runtime-executor`.
-Use an immutable tested image digest. The chart does not build sibling sources.
-For sing-box set `engine=sing-box`, `engineBinary=/usr/local/bin/sing-box`;
-for V2Ray set `engine=v2ray`, `engineBinary=/usr/local/bin/v2ray`.
-Runtime images need `/bin/sh` for the ordinal identity entrypoint.
+Build the `proxy-runtime-mihomo` target in `deploy/Dockerfile` for the sole built-in
+engine (Mihomo v1.19.30). The final `soha-runtime` target includes
+`/app/proxy-runtime-executor`. Use an immutable tested image digest. Runtime images
+need `/bin/sh` for the ordinal identity entrypoint.
+
+Built-in sing-box and V2Ray are retired. Previously released images remain
+historical artifacts. Stop any existing sing-box or V2Ray workload through its
+managed lifecycle before upgrading, then install a Mihomo workload. Existing
+instance records retain their engine and remain readable. External engines still
+use the operator-registered adapter path. Source import still accepts sing-box and
+V2Ray JSON.
 
 For every ordinal independently enroll a real runtime through the existing enrollment
 and CA workflow. Never copy one runtime certificate across members. Precreate one

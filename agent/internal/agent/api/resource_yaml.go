@@ -28,7 +28,8 @@ type deleteResourceRequest struct {
 
 func registerResourceYAMLRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
 	platform.GET("/resources/stream", func(c *gin.Context) {
-		events, unsubscribe, err := client.SubscribeResourceEvents(c.Query("namespace"), splitAgentResourceKinds(c.Query("kinds")))
+		kinds := splitAgentResourceKinds(c.Query("kinds"))
+		events, unsubscribe, err := client.SubscribeResourceEvents(c.Query("namespace"), kinds)
 		if err != nil {
 			writeError(c, err)
 			return
@@ -40,7 +41,7 @@ func registerResourceYAMLRoutes(platform *gin.RouterGroup, client *k8sagent.Clie
 		_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
 		encoder := json.NewEncoder(c.Writer)
 		status := "warming"
-		if client.ResourceEventsReady() {
+		if client.ResourceEventsReadyFor(kinds) {
 			status = "live"
 		}
 		if err := encoder.Encode(map[string]any{"type": "status", "clusterId": client.ClusterID(), "observedAt": time.Now().UTC().Format(time.RFC3339Nano), "source": "agent-informer", "cacheStatus": status}); err != nil {

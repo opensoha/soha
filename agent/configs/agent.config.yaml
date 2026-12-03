@@ -155,6 +155,7 @@ kubernetes:
   name: Local Agent
   kubeconfig: $HOME/.kube/config
   context: ""
+  read_cache_mode: informer # live bypasses the list cache and keeps resource events active
   region: local
   environment: development
   labels:

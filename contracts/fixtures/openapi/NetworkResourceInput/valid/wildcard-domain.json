@@ -1,0 +1,10 @@
+{
+  "spaceId": "space-corp",
+  "name": "Corporate intranet wildcard",
+  "kind": "wildcard_domain",
+  "target": "*.corp.internal",
+  "protected": true,
+  "protocol": "tcp",
+  "ports": [443],
+  "pathMode": "wireguard_ztna"
+}

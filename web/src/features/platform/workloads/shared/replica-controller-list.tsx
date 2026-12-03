@@ -1,3 +1,4 @@
+import { ResourceComparisonEntry } from '../../resource-comparison/entry'
 import { WorkloadRefresh, useWorkloadRefresh } from './workload-refresh'
 import {
   useKubernetesResourceActions,
@@ -206,6 +207,7 @@ export function ReplicaControllerListPage<T extends ReplicaControllerRecord>({
         scroll={{ x: 'max-content' }}
         headerExtra={
           <ManagementTableToolbar>
+            <ResourceComparisonEntry kind={kind} />
             {densityButton}
             <WorkloadRefresh
               compact

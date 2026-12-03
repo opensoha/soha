@@ -133,6 +133,13 @@ describe('network access routes', () => {
         undefined,
       ],
       [
+        'network-access-endpoint-onboarding',
+        '/network-access/endpoint-onboarding',
+        'network-access-endpoint-onboarding',
+        undefined,
+      ],
+      ['account-endpoint-devices', '/account/endpoint-devices', undefined, undefined],
+      [
         'network-access-endpoint-response',
         '/network-access/endpoint-response',
         'network-access-endpoint-response',

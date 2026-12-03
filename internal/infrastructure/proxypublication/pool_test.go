@@ -18,10 +18,16 @@ func (s controlPoolFixture) ApprovedPool(context.Context, string) (deployment.Ap
 	return s.pool, nil
 }
 
-type controlInstanceFixture struct{ lookups []string }
+type controlInstanceFixture struct {
+	lookups []string
+	retired string
+}
 
 func (s *controlInstanceFixture) Get(_ context.Context, id string) (proxy.Instance, error) {
 	s.lookups = append(s.lookups, id)
+	if id == s.retired {
+		return proxy.Instance{ID: id, Engine: proxy.EngineSingBox, DesiredRevision: 4}, nil
+	}
 	switch id {
 	case "runtime-0":
 		return proxy.Instance{ID: id, DesiredRevision: 3}, nil
@@ -37,12 +43,15 @@ func TestProxyPoolUsesRuntimeIdentityAndInstalledEndpoint(t *testing.T) {
 	servingUntil := time.Now().UTC().Add(time.Minute)
 	pool := deployment.ApprovedPool{Owner: "soha-managed", Phase: "converged", ObservedReplicas: &observed, ServingUntil: &servingUntil, MasterID: "master", UID: "uid", OwnerEpoch: 2, Members: members, MaxReplicas: 2, DesiredReplicas: 1, MemberSetHash: (deployment.Slot{Members: members}).MemberSetHash()}
 	slot := config.ProxyRuntimeSlotConfig{ProxyID: "master", UID: "uid", Members: []config.ProxyRuntimeMemberConfig{{InstanceID: "pod-0", RuntimeID: "runtime-0", Ordinal: 0}, {InstanceID: "pod-1", RuntimeID: "runtime-1", Ordinal: 1}}, Endpoints: []config.ProxyEmployeeEndpointConfig{{EndpointID: "private", URL: "https://proxy.example"}}}
-	for _, name := range []string{"valid", "missing policy", "ambiguous policy", "altered members", "unmanaged"} {
+	for _, name := range []string{"valid", "retired member", "missing policy", "ambiguous policy", "altered members", "unmanaged"} {
 		t.Run(name, func(t *testing.T) {
 			p := pool
 			p.Members = append([]deployment.Member(nil), members...)
 			slots := []config.ProxyRuntimeSlotConfig{slot}
+			instances := &controlInstanceFixture{}
 			switch name {
+			case "retired member":
+				instances.retired = "runtime-0"
 			case "missing policy":
 				slots = nil
 			case "ambiguous policy":
@@ -52,11 +61,14 @@ func TestProxyPoolUsesRuntimeIdentityAndInstalledEndpoint(t *testing.T) {
 			case "unmanaged":
 				p.UID = ""
 			}
-			instances := &controlInstanceFixture{}
 			adapter := Pool{deployment: controlPoolFixture{p}, instances: instances, slots: slots}
 			got, err := adapter.ApprovedPool(context.Background(), "master")
 			if name == "valid" {
 				assertInstalledPool(t, got, err, servingUntil)
+			} else if name == "retired member" {
+				if err != nil || len(got.Members) != 1 || got.Members[0].RuntimeID != "runtime-1" || got.Members[0].Running || got.Members[0].Serving {
+					t.Fatalf("retired member remained eligible in pool=%+v err=%v", got, err)
+				}
 			} else if name == "unmanaged" {
 				if err != nil || len(got.Endpoints) != 0 || got.Members[0].Running {
 					t.Fatalf("unmanaged pool=%+v err=%v", got, err)

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hosted device alias allocation",
+  "description": "POST /api/v1/public/hosted/device-alias on the configured hosted allocator. Response 200 returns the device's stable alias. This credential is scoped to allocation and confers no login or enrollment privileges.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["credential"],
+      "properties": {
+        "credential": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alias"],
+      "properties": {
+        "alias": { "type": "string", "pattern": "^[a-z0-9]{8}$" }
+      }
+    }
+  }
+}

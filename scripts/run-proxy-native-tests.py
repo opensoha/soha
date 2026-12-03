@@ -27,6 +27,7 @@ COMPILER_SUFFIXES = {'.go', '.c', '.cc', '.cpp', '.cxx', '.m', '.h', '.hh', '.hp
                      '.f', '.F', '.for', '.f90', '.s', '.S', '.sx', '.swig', '.swigcxx', '.syso'}
 PURPOSE = 'proxy-native-race'
 LABEL = 'soha.test.run'
+SCHEMA_VERSION = 'proxy-native-gate/v2'
 SOURCE_MODULES = {'.': 'github.com/opensoha/soha', 'contracts': SDK,
                   'cli': 'github.com/opensoha/soha/cli', 'agent': 'github.com/opensoha/soha/agent'}
 SOURCE_WORKSPACE = 'go 1.27.4\n\nuse (\n\t.\n\t./contracts\n\t./cli\n\t./agent\n)\n'
@@ -498,7 +499,7 @@ class Resources:
 
 
 def install_kernel_metadata(resources, container, engines):
-    names = ('mihomo', 'sing-box', 'v2ray')
+    names = ('mihomo',)
     if set(engines) != set(names) or any(not re.fullmatch(r'[0-9a-f]{64}',
             engines[name].get('binary_sha256', '')) for name in names):
         raise ValueError('Invalid pinned kernel installation inputs')
@@ -719,7 +720,7 @@ def execute(args, report):
                 failed_profiles.append(profile)
         if failed_profiles:
             raise ValueError('Native profiles failed: ' + ', '.join(failed_profiles))
-        report['terminalTests'] = 26
+        report['terminalTests'] = sum(profile['evidence']['terminalTests'] for profile in report['profiles'].values())
     except Exception as exc:
         execution_error = exc
         report['executionError'] = error_message(exc)
@@ -744,7 +745,7 @@ def main():
     if any(p.exists() or p.is_symlink() for p in artifacts) or not args.out.parent.is_dir():
         parser.error('--out must be a new receipt in an existing directory')
     args.out = args.out.parent.resolve() / args.out.name
-    report = {'schemaVersion': 'proxy-native-gate/v1', 'runId': uuid.uuid4().hex, 'result': 'FAIL', 'resources': [], 'cleanup': []}
+    report = {'schemaVersion': SCHEMA_VERSION, 'runId': uuid.uuid4().hex, 'result': 'FAIL', 'resources': [], 'cleanup': []}
     def interrupted(signum, frame):
         raise InterruptedError('Native gate interrupted')
     previous = {s: signal.signal(s, interrupted) for s in (signal.SIGTERM, signal.SIGINT)}

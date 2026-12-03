@@ -24,7 +24,7 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-// Opt in with an operator-supplied directory of the three pinned real kernels.
+// Opt in with an operator-supplied directory of the pinned Mihomo kernel.
 // Run in a disposable Linux container. Upstreams only return their identity;
 // they never dial the requested destination. No UDP claim is made here.
 func TestRealEngineIntegration(t *testing.T) {
@@ -32,30 +32,20 @@ func TestRealEngineIntegration(t *testing.T) {
 	if dir == "" {
 		t.Skip("set SOHA_REAL_ENGINE_DIR to the pinned real kernel directory")
 	}
-	for _, tc := range []struct{ engine, binary, version string }{
-		{domain.EngineMihomo, "mihomo", "1.19.30"},
-		{domain.EngineSingBox, "sing-box", "1.14.2"},
-		{domain.EngineV2Ray, "v2ray", "5.53.0"},
-	} {
-		t.Run(tc.engine, func(t *testing.T) {
-			path := filepath.Join(dir, tc.binary)
-			args := []string{"version"}
-			if tc.engine == domain.EngineMihomo {
-				args = []string{"-v"}
-			}
-			output, err := exec.Command(path, args...).CombinedOutput()
-			if err != nil || !strings.Contains(string(output), tc.version) {
-				t.Fatalf("pinned version: %s %v", output, err)
-			}
-			raw, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Logf("real binary=%s sha256=%x version=%s", path, sha256.Sum256(raw), strings.TrimSpace(string(output)))
-			realEngineScenarios(t, tc.engine, path, false)
-		})
-	}
-	t.Run("external-reference", func(t *testing.T) { realEngineScenarios(t, domain.EngineMihomo, filepath.Join(dir, "mihomo"), true) })
+	path := filepath.Join(dir, "mihomo")
+	t.Run(domain.EngineMihomo, func(t *testing.T) {
+		output, err := exec.Command(path, "-v").CombinedOutput()
+		if err != nil || !strings.Contains(string(output), "1.19.30") {
+			t.Fatalf("pinned version: %s %v", output, err)
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("real binary=%s sha256=%x version=%s", path, sha256.Sum256(raw), strings.TrimSpace(string(output)))
+		realEngineScenarios(t, path, false)
+	})
+	t.Run("external-reference", func(t *testing.T) { realEngineScenarios(t, path, true) })
 }
 
 func realPrivateIP(t *testing.T) string {
@@ -120,18 +110,11 @@ func realFreePort(t *testing.T) int {
 	return p
 }
 
-func realEngineContent(engine, ip string, a, b, port int) string {
-	switch engine {
-	case domain.EngineMihomo:
-		return fmt.Sprintf("mixed-port: %d\nlog-level: silent\nproxies:\n - {name: node-a, type: http, server: %s, port: %d}\n - {name: node-b, type: http, server: %s, port: %d}\nproxy-groups:\n - {name: choice, type: select, proxies: [node-a, node-b]}\nrules: ['MATCH,choice']\n", port, ip, a, ip, b)
-	case domain.EngineSingBox:
-		return fmt.Sprintf(`{"log":{"disabled":true},"inbounds":[{"type":"socks","tag":"client","listen":"127.0.0.1","listen_port":%d}],"outbounds":[{"type":"http","tag":"node-a","server":"%s","server_port":%d},{"type":"http","tag":"node-b","server":"%s","server_port":%d}],"route":{"final":"node-a"}}`, port, ip, a, ip, b)
-	default:
-		return fmt.Sprintf(`{"log":{"loglevel":"none"},"inbounds":[{"tag":"client","listen":"127.0.0.1","port":%d,"protocol":"socks","settings":{"auth":"noauth","udp":false}}],"outbounds":[{"tag":"node-a","protocol":"http","settings":{"servers":[{"address":"%s","port":%d}]}},{"tag":"node-b","protocol":"http","settings":{"servers":[{"address":"%s","port":%d}]}}],"routing":{"rules":[{"type":"field","network":"tcp","outboundTag":"node-a"}]}}`, port, ip, a, ip, b)
-	}
+func realEngineContent(ip string, a, b, port int) string {
+	return fmt.Sprintf("mixed-port: %d\nlog-level: silent\nproxies:\n - {name: node-a, type: http, server: %s, port: %d}\n - {name: node-b, type: http, server: %s, port: %d}\nproxy-groups:\n - {name: choice, type: select, proxies: [node-a, node-b]}\nrules: ['MATCH,choice']\n", port, ip, a, ip, b)
 }
 
-func realEngineScenarios(t *testing.T, dialect, binary string, external bool) {
+func realEngineScenarios(t *testing.T, binary string, external bool) {
 	t.Helper()
 	binary, err := filepath.Abs(binary)
 	if err != nil {
@@ -142,25 +125,9 @@ func realEngineScenarios(t *testing.T, dialect, binary string, external bool) {
 	ip := realPrivateIP(t)
 	a, b := realHTTPUpstream(t, ip, "A"), realHTTPUpstream(t, ip, "B")
 	port := realFreePort(t)
-	config := Config{Engine: dialect, EngineBinary: binary, StateDir: state, ConfigFile: filepath.Join(state, "engine-config"), ControllerURL: fmt.Sprintf("http://127.0.0.1:%d", realFreePort(t))}
+	config := Config{Engine: domain.EngineMihomo, EngineBinary: binary, StateDir: state, ConfigFile: filepath.Join(state, "engine-config"), ControllerURL: fmt.Sprintf("http://127.0.0.1:%d", realFreePort(t))}
 	desired := lifecycleDesired(1, port)
-	desired.Engine = dialect
-	desired.Content = realEngineContent(dialect, ip, a, b, port)
-	kernelLog := filepath.Join(state, "kernel.log")
-	if dialect == domain.EngineSingBox {
-		var document map[string]any
-		if err := json.Unmarshal([]byte(desired.Content), &document); err != nil {
-			t.Fatal(err)
-		}
-		// Preserve real startup failures; the runtime intentionally discards child stdio.
-		t.Chdir(state)
-		document["log"] = map[string]any{"level": "info", "output": "kernel.log"}
-		content, err := json.Marshal(document)
-		if err != nil {
-			t.Fatal(err)
-		}
-		desired.Content = string(content)
-	}
+	desired.Content = realEngineContent(ip, a, b, port)
 	if external {
 		self, err := os.Executable()
 		if err != nil {
@@ -176,7 +143,7 @@ func realEngineScenarios(t *testing.T, dialect, binary string, external bool) {
 		if err := os.WriteFile(config.EngineBinary, raw, 0700); err != nil {
 			t.Fatal(err)
 		}
-		policy := adapterPolicy{BinaryApproval: proxyadapter.BinaryApproval{AdapterID: "soha-reference", Binary: path, SHA256: digest, Version: "1.0.0"}, EngineID: "reference-mihomo", Dialect: dialect, EngineSHA256: fmt.Sprintf("sha256:%x", sha256.Sum256(raw))}
+		policy := adapterPolicy{BinaryApproval: proxyadapter.BinaryApproval{AdapterID: "soha-reference", Binary: path, SHA256: digest, Version: "1.0.0"}, EngineID: "reference-mihomo", Dialect: domain.EngineMihomo, EngineSHA256: fmt.Sprintf("sha256:%x", sha256.Sum256(raw))}
 		payload, _ := json.Marshal(policy)
 		config.AdapterPolicyFile = filepath.Join(state, "policy.json")
 		if err := os.WriteFile(config.AdapterPolicyFile, payload, 0600); err != nil {
@@ -189,13 +156,6 @@ func realEngineScenarios(t *testing.T, dialect, binary string, external bool) {
 	e := newEngine(config, "real-test-controller-secret")
 	t.Cleanup(func() {
 		e.stop()
-		if t.Failed() && dialect == domain.EngineSingBox {
-			raw, err := os.ReadFile(kernelLog)
-			if len(raw) > 16<<10 {
-				raw = raw[len(raw)-(16<<10):]
-			}
-			t.Logf("real sing-box kernel log (last 16 KiB): %s (read error: %v)", raw, err)
-		}
 	})
 	if external {
 		if err := e.configureExternal(); err != nil {
@@ -205,18 +165,9 @@ func realEngineScenarios(t *testing.T, dialect, binary string, external bool) {
 	if result := e.apply(ctx, desired); result.Status != "applied" {
 		t.Fatalf("real apply: %+v", result)
 	}
-	if dialect == domain.EngineSingBox {
-		raw, err := os.ReadFile(kernelLog)
-		if err != nil || len(raw) == 0 {
-			t.Fatalf("real kernel diagnostics were not retained: bytes=%d err=%v", len(raw), err)
-		}
-		t.Logf("real sing-box kernel diagnostics: bytes=%d sha256=%x", len(raw), sha256.Sum256(raw))
-	}
-	if dialect == domain.EngineMihomo {
-		// Explicitly select both A and B: Mihomo can persist a previous choice.
-		if _, err := e.controller.request(ctx, http.MethodPut, "/proxies/choice", map[string]string{"name": "node-a"}); err != nil {
-			t.Fatal(err)
-		}
+	// Explicitly select both A and B: Mihomo can persist a previous choice.
+	if _, err := e.controller.request(ctx, http.MethodPut, "/proxies/choice", map[string]string{"name": "node-a"}); err != nil {
+		t.Fatal(err)
 	}
 	dial := func(destination string) (net.Conn, error) {
 		d, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), nil, &net.Dialer{Timeout: 2 * time.Second})
@@ -248,15 +199,6 @@ func realEngineScenarios(t *testing.T, dialect, binary string, external bool) {
 		sample, connections := e.adapter.observe(ctx)
 		if sample.Health != "healthy" || sample.DownloadTotal == 0 {
 			t.Fatalf("real observation: %+v", sample)
-		}
-		if dialect == domain.EngineV2Ray {
-			if e.adapter.supportsClose() || len(connections) != 0 || sample.ActiveConnections != nil {
-				t.Fatal("V2Ray falsely advertised connection inventory")
-			}
-			if _, err := e.close(ctx, "unsupported"); err == nil {
-				t.Fatal("V2Ray close falsely succeeded")
-			}
-			return
 		}
 		if !e.adapter.supportsClose() || len(connections) == 0 {
 			t.Fatalf("missing real connection inventory: %+v", sample)
@@ -313,19 +255,17 @@ func realEngineScenarios(t *testing.T, dialect, binary string, external bool) {
 			t.Fatalf("single close disrupted unrelated stream: %q %v", one, err)
 		}
 	})
-	if dialect == domain.EngineMihomo {
-		t.Run("select-maps-B", func(t *testing.T) {
-			if _, err := e.controller.request(ctx, http.MethodPut, "/proxies/choice", map[string]string{"name": "node-b"}); err != nil {
-				t.Fatal(err)
-			}
-			c, err := dial("192.0.2.1:443")
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer c.Close()
-			identity(t, c, "B")
-		})
-	}
+	t.Run("select-maps-B", func(t *testing.T) {
+		if _, err := e.controller.request(ctx, http.MethodPut, "/proxies/choice", map[string]string{"name": "node-b"}); err != nil {
+			t.Fatal(err)
+		}
+		c, err := dial("192.0.2.1:443")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		identity(t, c, "B")
+	})
 	t.Run("protected-fixed-listener", func(t *testing.T) {
 		for _, target := range []string{"10.0.0.1:443", "protected.example:443"} {
 			c, err := dial(target)
@@ -368,12 +308,6 @@ func realEngineScenarios(t *testing.T, dialect, binary string, external bool) {
 		bad := desired
 		bad.Revision++
 		bad.Content = strings.Replace(desired.Content, "log-level: silent", "log-level: invalid-log-level", 1)
-		if dialect == domain.EngineSingBox {
-			bad.Content = strings.Replace(desired.Content, fmt.Sprintf(`"listen_port":%d`, port), `"listen_port":-1`, 1)
-		}
-		if dialect == domain.EngineV2Ray {
-			bad.Content = strings.Replace(desired.Content, fmt.Sprintf(`"port":%d`, port), `"port":-1`, 1)
-		}
 		if result := e.apply(ctx, bad); result.Status == "applied" || e.process != nil || e.egress != nil {
 			t.Fatalf("invalid config retained engine: %+v", result)
 		}

@@ -524,12 +524,23 @@ describe('platform configuration list pages', () => {
       container.querySelectorAll('[data-testid="header-extra"] button'),
     ).map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))
     expect(headerButtons).toEqual([
+      '差异对比',
       '新增',
       '选择创建方式',
       '切换表格密度',
       '自动刷新：自动刷新正常，每 15 秒 · 关闭自动刷新',
       '刷新 ConfigMaps',
     ])
+
+    const compareButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[data-testid="header-extra"] button'),
+    ).find((button) => button.textContent?.trim() === '差异对比')
+    expect(compareButton).toBeInstanceOf(HTMLButtonElement)
+    await act(async () => {
+      compareButton!.click()
+      await Promise.resolve()
+    })
+    expect(document.body.textContent).toContain('资源差异对比')
 
     const input = container.querySelector(
       'input[placeholder="搜索 ConfigMaps 名称 / 命名空间"]',

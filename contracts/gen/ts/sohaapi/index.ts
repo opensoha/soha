@@ -6355,6 +6355,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clusters/{clusterID}/workloads/{kind}/{name}/finops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read-only recommendations for the current workload UID. The caller needs view permission for the selected kind, cluster and namespace. Recommendation history needs a configured cluster metric label, time-aligned Pod usage and UID-labelled controller ownership. Deployment replica trials also require UID-labelled historical replica counts and permission to read workload protections. */
+        get: operations["getKubernetesWorkloadFinOps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clusters/{clusterID}/workloads/overview": {
         parameters: {
             query?: never;
@@ -7502,6 +7519,40 @@ export interface paths {
         get: operations["getKubernetesServiceMetrics"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/network/tls-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists TLS Secrets declared by visible Ingresses and Gateway listeners, deduplicated within the selected source scope. Each item carries its visible sources. Counts and cursors cover the selected filters. A declaration does not establish target existence or access. */
+        get: operations["listKubernetesTLSCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/network/tls-certificates/{namespace}/{name}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requests a single cert-manager Certificate reissuance. Requires resource-scoped Certificate retry and Secret view in the target namespace. Changes only the Certificate status using the observed UID and resource version. An accepted request does not establish issuance or endpoint deployment. */
+        post: operations["retryKubernetesTLSCertificate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13693,6 +13744,223 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/network-access/endpoint-onboarding/requests/{requestID}/authorization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * authorizeEndpointOnboarding
+         * @description The same authenticated session and server may authorize an approved device request.
+         */
+        post: operations["authorizeEndpointOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/network-access/endpoint-onboarding/requests/{requestID}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * exchangeEndpointOnboardingCertificates
+         * @description Bound one-use authorization and proof of possession of both approved keys are required. Exact proof may recover the existing issuance during the original authorization window.
+         */
+        post: operations["exchangeEndpointOnboardingCertificates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEndpointOnboardingPolicy"];
+        put: operations["putEndpointOnboardingPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createEndpointOnboardingRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/requests/{requestID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEndpointOnboardingRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOwnEndpointOnboardingDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/requests/{requestID}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Transfer the device registration to the caller's current user session after the prior binding was released. Requires the original device challenge. The new owner starts a separate onboarding request. */
+        post: operations["handoffEndpointOnboardingDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/devices/{requestID}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeOwnEndpointOnboardingDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/admin/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminEndpointOnboardingRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/admin/requests/{requestID}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveEndpointOnboardingRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/admin/requests/{requestID}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectEndpointOnboardingRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/admin/requests/{requestID}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeEndpointOnboardingRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-access/endpoint-onboarding/admin/requests/{requestID}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unblockEndpointOnboardingRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/network-access/enrollments": {
         parameters: {
             query?: never;
@@ -15526,6 +15794,66 @@ export interface paths {
         put?: never;
         /** @description Explicit publish; independent publish permission plus device and all-subjects ABAC. New revision is required to release controls. */
         post: operations["publishEndpointChannelControls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-control/v1/runtimes/{runtimeID}/endpoint-credentials:renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * renewManagedEndpointCredentials
+         * @description The current managed control identity can request the next generation with two independent new keys.
+         */
+        post: operations["renewManagedEndpointCredentials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/network-control/v1/runtimes/{runtimeID}/endpoint-credentials:confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * confirmManagedEndpointControlCredential
+         * @description Use the new control leaf to confirm receipt. The old generation retires after both listeners confirm the new generation.
+         */
+        post: operations["confirmManagedEndpointControlCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ingest/v1/endpoint-credentials:confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * confirmManagedEndpointIngestCredential
+         * @description Use the new ingest leaf to confirm receipt. The old generation retires after both listeners confirm the new generation.
+         */
+        post: operations["confirmManagedEndpointIngestCredential"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17646,6 +17974,12 @@ export interface components {
         NetworkVPNProviderPreference: "prefer" | "require";
         /** @enum {string} */
         NetworkVPNMissingMeasurements: "priority" | "deny";
+        /** @enum {string} */
+        NetworkVPNRoutingMode: "split" | "global" | "user_selectable";
+        /** @enum {string} */
+        NetworkVPNCoexistencePolicy: "intersection" | "vpn_global_priority";
+        /** @enum {string} */
+        NetworkVPNInterceptionPreference: "auto" | "routing" | "tun";
         NetworkVPNSelectionPolicyConfig: {
             name: string;
             strategy: components["schemas"]["NetworkVPNSelectionStrategy"];
@@ -17666,6 +18000,13 @@ export interface components {
             teamIds: string[];
             deviceIds: string[];
         };
+        NetworkVPNSubnetMapping: {
+            siteId: string;
+            realCidr: components["schemas"]["NetworkIPCIDR"];
+            virtualCidr: components["schemas"]["NetworkIPCIDR"];
+            primaryForRawCidr?: boolean;
+            description?: string;
+        };
         NetworkVPNProfileConfig: {
             name: string;
             siteId: string;
@@ -17677,6 +18018,10 @@ export interface components {
             allowManualSelection: boolean;
             enabled: boolean;
             assignments: components["schemas"]["NetworkVPNProfileAssignment"];
+            routingMode?: components["schemas"]["NetworkVPNRoutingMode"];
+            coexistencePolicy?: components["schemas"]["NetworkVPNCoexistencePolicy"];
+            interceptionPreference?: components["schemas"]["NetworkVPNInterceptionPreference"];
+            subnetMappings?: components["schemas"]["NetworkVPNSubnetMapping"][];
         } & unknown;
         NetworkVPNRevisionInput: {
             expectedRevision: number;
@@ -17688,12 +18033,20 @@ export interface components {
         NetworkVPNProfileInput: {
             expectedRevision: number;
             configuration: components["schemas"]["NetworkVPNProfileConfig"];
+            routingMode?: components["schemas"]["NetworkVPNRoutingMode"];
+            coexistencePolicy?: components["schemas"]["NetworkVPNCoexistencePolicy"];
+            interceptionPreference?: components["schemas"]["NetworkVPNInterceptionPreference"];
+            subnetMappings?: components["schemas"]["NetworkVPNSubnetMapping"][];
         };
         NetworkVPNProfile: {
             id: string;
             revision: number;
             publishedRevision: number;
             configuration: components["schemas"]["NetworkVPNProfileConfig"];
+            routingMode?: components["schemas"]["NetworkVPNRoutingMode"];
+            coexistencePolicy?: components["schemas"]["NetworkVPNCoexistencePolicy"];
+            interceptionPreference?: components["schemas"]["NetworkVPNInterceptionPreference"];
+            subnetMappings?: components["schemas"]["NetworkVPNSubnetMapping"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -17771,6 +18124,10 @@ export interface components {
             selectionPolicyRevision: number;
             selectionStrategy: components["schemas"]["NetworkVPNSelectionStrategy"];
             candidates: components["schemas"]["NetworkVPNCandidate"][];
+            routingMode?: components["schemas"]["NetworkVPNRoutingMode"];
+            coexistencePolicy?: components["schemas"]["NetworkVPNCoexistencePolicy"];
+            interceptionPreference?: components["schemas"]["NetworkVPNInterceptionPreference"];
+            subnetMappings?: components["schemas"]["NetworkVPNSubnetMapping"][];
             available: boolean;
             reasonCode: string;
         };
@@ -29786,6 +30143,70 @@ export interface components {
         KubernetesSubjectAccessReviewResultEnvelope: {
             data: components["schemas"]["KubernetesSubjectAccessReviewResult"];
         };
+        /** @enum {string} */
+        KubernetesWorkloadFinOpsKind: "deployments" | "statefulsets" | "daemonsets";
+        /** @description Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one. */
+        KubernetesFinOpsResourceSignal: {
+            /** Format: double */
+            request?: number;
+            /** Format: double */
+            limit?: number;
+            /** Format: double */
+            percentile?: number;
+            /** Format: double */
+            coverage?: number;
+            /** Format: double */
+            suggestedRequest?: number;
+            /** Format: double */
+            estimatedRelease?: number;
+            /** Format: double */
+            reductionFraction?: number;
+            reason?: string;
+        };
+        KubernetesFinOpsContainer: {
+            name: string;
+            cpu: components["schemas"]["KubernetesFinOpsResourceSignal"];
+            memory: components["schemas"]["KubernetesFinOpsResourceSignal"];
+        };
+        KubernetesFinOpsReplicaTrial: {
+            /** @enum {string} */
+            confidence: "none" | "low";
+            /** Format: int32 */
+            current?: number;
+            /** Format: int32 */
+            suggested?: number;
+            /** Format: int32 */
+            pdbMinimum?: number;
+            /** Format: double */
+            cpuP99Millicores?: number;
+            /** Format: double */
+            memoryP99Bytes?: number;
+            /** Format: double */
+            cpuRequestMillicores?: number;
+            /** Format: double */
+            memoryRequestBytes?: number;
+            /** Format: double */
+            coverage?: number;
+            reason?: string;
+        };
+        KubernetesWorkloadFinOps: {
+            kind: components["schemas"]["KubernetesWorkloadFinOpsKind"];
+            name: string;
+            namespace: string;
+            /** Format: date-time */
+            windowStart: string;
+            /** Format: date-time */
+            windowEnd: string;
+            stepSeconds: number;
+            /** Format: double */
+            minimumCoverage: number;
+            containers: components["schemas"]["KubernetesFinOpsContainer"][];
+            replicas: components["schemas"]["KubernetesFinOpsReplicaTrial"];
+            reasons: string[];
+        };
+        KubernetesWorkloadFinOpsEnvelope: {
+            data: components["schemas"]["KubernetesWorkloadFinOps"];
+        };
         KubernetesResourceMetrics: {
             resourceKind: string;
             resourceName: string;
@@ -35977,7 +36398,7 @@ export interface components {
             items: components["schemas"]["NetworkSpace"][];
         };
         /** @enum {string} */
-        NetworkResourceKind: "cidr" | "ip" | "fqdn";
+        NetworkResourceKind: "cidr" | "ip" | "fqdn" | "wildcard_domain";
         /** @enum {string} */
         NetworkResourceProtocol: "any" | "tcp" | "udp" | "icmp";
         /** @enum {string} */
@@ -35996,7 +36417,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-        };
+        } & unknown;
         NetworkResourceInput: {
             spaceId: string;
             name: string;
@@ -36006,7 +36427,7 @@ export interface components {
             protocol: components["schemas"]["NetworkResourceProtocol"];
             ports?: number[];
             pathMode: components["schemas"]["NetworkPathMode"];
-        };
+        } & unknown;
         NetworkResourceEnvelope: {
             data: components["schemas"]["NetworkResource"];
         };
@@ -36431,9 +36852,12 @@ export interface components {
         NetworkSiteProfileBindingListEnvelope: {
             items: components["schemas"]["NetworkSiteProfileBinding"][];
         };
-        /** @enum {string} */
+        /**
+         * @description sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
+         * @enum {string}
+         */
         NetworkProxyEngine: "mihomo" | "sing-box" | "v2ray" | "external";
-        /** @description External engine requires engineDescriptor; adapter selected by descriptor.engineId/adapterId, never legacy engine dispatch. */
+        /** @description Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection. */
         NetworkProxyInstanceInput: {
             id: string;
             name: string;
@@ -36570,6 +36994,110 @@ export interface components {
         };
         /** @enum {string} */
         NetworkRuntimeKind: "endpoint" | "gateway" | "nas" | "proxy";
+        EndpointOnboardingPolicy: {
+            /** @enum {string} */
+            mode: "automatic" | "approval_required" | "disabled";
+            /** @description Zero means unlimited. */
+            maxDevicesPerUser: number;
+            autoApproveTeamIds: string[];
+        };
+        EndpointOnboardingAuthorization: {
+            authorization: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        EndpointOnboardingAuthorizationEnvelope: {
+            success: boolean;
+            data: components["schemas"]["EndpointOnboardingAuthorization"];
+        };
+        EndpointOnboardingCertificateInput: {
+            authorization: string;
+            challenge: string;
+            /** @description PEM encoded control CSR. */
+            controlCSR: string;
+            /** @description PEM encoded ingest CSR. */
+            ingestCSR: string;
+        };
+        EndpointCredentialRenewInput: {
+            idempotencyKey: string;
+            /** @description PEM encoded control CSR. */
+            controlCSR: string;
+            /** @description PEM encoded ingest CSR. */
+            ingestCSR: string;
+        };
+        EndpointOnboardingTLSCredentials: {
+            /** Format: uri */
+            url: string;
+            serverName: string;
+            caPEM: string;
+            certificatePEM: string;
+        };
+        EndpointOnboardingCertificate: {
+            runtimeId: string;
+            generation: number;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            overlapExpiresAt?: string;
+            issuerCAPEM: string;
+            control: components["schemas"]["EndpointOnboardingTLSCredentials"];
+            ingest: components["schemas"]["EndpointOnboardingTLSCredentials"];
+            enrollmentId?: string;
+            challengeId?: string;
+            enrollmentToken?: string;
+        };
+        EndpointOnboardingCertificateEnvelope: {
+            success: boolean;
+            data: components["schemas"]["EndpointOnboardingCertificate"];
+        };
+        /** @description Exactly one desktop identity is required. Windows sends windowsSid. macOS and Linux send unixUid. */
+        EndpointOnboardingRequestInput: {
+            deviceId: string;
+            /** Format: uri */
+            serverOrigin: string;
+            /** @description Windows desktop SID. Mutually exclusive with unixUid. */
+            windowsSid?: string;
+            /** @description macOS or Linux desktop UID. Mutually exclusive with windowsSid. */
+            unixUid?: number;
+            controlKeyFingerprint: string;
+            ingestKeyFingerprint: string;
+            challenge: string;
+            idempotencyKey: string;
+        };
+        EndpointOnboardingHandoffInput: {
+            deviceId: string;
+            challenge: string;
+        };
+        EndpointOnboardingRequest: {
+            /** Format: uuid */
+            id: string;
+            deviceId: string;
+            userId: string;
+            /** Format: uri */
+            serverOrigin: string;
+            runtimeId: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "issued" | "enrolled" | "rejected" | "revoked" | "removed" | "expired";
+            blocked: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        EndpointOnboardingPolicyEnvelope: {
+            success: boolean;
+            data: components["schemas"]["EndpointOnboardingPolicy"];
+        };
+        EndpointOnboardingRequestEnvelope: {
+            success: boolean;
+            data: components["schemas"]["EndpointOnboardingRequest"];
+        };
+        EndpointOnboardingRequestListEnvelope: {
+            success: boolean;
+            data: components["schemas"]["EndpointOnboardingRequest"][];
+        };
         /** @enum {string} */
         NetworkRuntimeEnrollmentStatus: "pending" | "consumed" | "revoked";
         /** @description For proxy runtimes, runtimeId identifies an existing proxy instance and deviceId and subjectId must equal runtimeId. */
@@ -38088,7 +38616,87 @@ export interface components {
             /** @description Require the YAML to include the UID and resource version of the object read before editing. A changed or replaced object returns conflict. */
             requireObservedIdentity?: boolean;
         };
+        KubernetesTLSCertificateSource: {
+            /** @enum {string} */
+            kind: "Ingress" | "Gateway";
+            namespace: string;
+            name: string;
+            listener?: string;
+            hosts?: string[];
+            /** @enum {string} */
+            referenceGrant: "same_namespace" | "allowed" | "denied" | "unknown";
+            referenceGrantName?: string;
+        };
+        KubernetesTLSCertificateManager: {
+            namespace: string;
+            name: string;
+            uid: string;
+            resourceVersion: string;
+            /** @enum {string} */
+            ready?: "True" | "False" | "Unknown";
+            /** @enum {string} */
+            issuing?: "True" | "False" | "Unknown";
+            /** @description A bounded condition reason. Raw controller messages can contain provider details and are omitted. */
+            reason?: string;
+            /** Format: date-time */
+            renewalTime?: string;
+            /** Format: date-time */
+            lastIssuedAt?: string;
+            /** Format: date-time */
+            lastFailureTime?: string;
+            revision?: number;
+        };
+        KubernetesTLSCertificateItem: {
+            /** @description Target Secret namespace declared by the source. */
+            namespace: string;
+            secretName: string;
+            sources: components["schemas"]["KubernetesTLSCertificateSource"][];
+            secretReadable: boolean;
+            secretType?: string;
+            certificate?: components["schemas"]["KubernetesSecretCertificate"];
+            manager?: components["schemas"]["KubernetesTLSCertificateManager"];
+            /** @enum {string} */
+            managerStatus?: "managed" | "unmanaged" | "ambiguous" | "unavailable";
+            /** @enum {string} */
+            state: "failed" | "unknown" | "healthy" | "issuing" | "issued";
+            canRetry: boolean;
+        };
+        KubernetesTLSCertificatePage: {
+            items: components["schemas"]["KubernetesTLSCertificateItem"][];
+            /** @description Filtered unique declared Secret targets. */
+            total: number;
+            /** @description Visible source declarations for the filtered items. */
+            totalReferences: number;
+            failed: number;
+            expiring30: number;
+            expiring7: number;
+            certificateLifecycle: boolean;
+            /** @enum {string} */
+            degradedReason?: "agent_unsupported" | "cert_manager_unavailable";
+            /** Format: date-time */
+            observedAt: string;
+            /** @description One or more source collections or observations were incomplete. */
+            partial: boolean;
+            nextCursor?: string;
+        };
+        KubernetesTLSCertificateRetryInput: {
+            uid: string;
+            resourceVersion: string;
+            secretName: string;
+        };
+        KubernetesTLSCertificateRetryEnvelope: {
+            data: {
+                /** @enum {string} */
+                outcome: "accepted" | "already_issuing" | "unknown";
+                certificate: components["schemas"]["KubernetesTLSCertificateManager"];
+                /** Format: date-time */
+                acceptedAt: string;
+            };
+        };
         KubernetesSecretCertificate: {
+            secretType?: string;
+            /** @description SHA-256 of the first public X.509 certificate in DER form. */
+            fingerprint?: string;
             name: string;
             namespace: string;
             /** @enum {string} */
@@ -39606,8 +40214,12 @@ export type NetworkVPNSelectionMode = components['schemas']['NetworkVPNSelection
 export type NetworkVPNSelectionStrategy = components['schemas']['NetworkVPNSelectionStrategy'];
 export type NetworkVPNProviderPreference = components['schemas']['NetworkVPNProviderPreference'];
 export type NetworkVPNMissingMeasurements = components['schemas']['NetworkVPNMissingMeasurements'];
+export type NetworkVPNRoutingMode = components['schemas']['NetworkVPNRoutingMode'];
+export type NetworkVPNCoexistencePolicy = components['schemas']['NetworkVPNCoexistencePolicy'];
+export type NetworkVPNInterceptionPreference = components['schemas']['NetworkVPNInterceptionPreference'];
 export type NetworkVPNSelectionPolicyConfig = components['schemas']['NetworkVPNSelectionPolicyConfig'];
 export type NetworkVPNProfileAssignment = components['schemas']['NetworkVPNProfileAssignment'];
+export type NetworkVPNSubnetMapping = components['schemas']['NetworkVPNSubnetMapping'];
 export type NetworkVPNProfileConfig = components['schemas']['NetworkVPNProfileConfig'];
 export type NetworkVPNRevisionInput = components['schemas']['NetworkVPNRevisionInput'];
 export type NetworkVPNRollbackInput = components['schemas']['NetworkVPNRollbackInput'];
@@ -41003,6 +41615,12 @@ export type KubernetesSubjectAccessReviewInput = components['schemas']['Kubernet
 export type KubernetesAccessReviewDecision = components['schemas']['KubernetesAccessReviewDecision'];
 export type KubernetesSubjectAccessReviewResult = components['schemas']['KubernetesSubjectAccessReviewResult'];
 export type KubernetesSubjectAccessReviewResultEnvelope = components['schemas']['KubernetesSubjectAccessReviewResultEnvelope'];
+export type KubernetesWorkloadFinOpsKind = components['schemas']['KubernetesWorkloadFinOpsKind'];
+export type KubernetesFinOpsResourceSignal = components['schemas']['KubernetesFinOpsResourceSignal'];
+export type KubernetesFinOpsContainer = components['schemas']['KubernetesFinOpsContainer'];
+export type KubernetesFinOpsReplicaTrial = components['schemas']['KubernetesFinOpsReplicaTrial'];
+export type KubernetesWorkloadFinOps = components['schemas']['KubernetesWorkloadFinOps'];
+export type KubernetesWorkloadFinOpsEnvelope = components['schemas']['KubernetesWorkloadFinOpsEnvelope'];
 export type KubernetesResourceMetrics = components['schemas']['KubernetesResourceMetrics'];
 export type KubernetesResourceMetricsEnvelope = components['schemas']['KubernetesResourceMetricsEnvelope'];
 export type KubernetesDeploymentRolloutStatus = components['schemas']['KubernetesDeploymentRolloutStatus'];
@@ -41827,6 +42445,20 @@ export type NetworkProxyConnection = components['schemas']['NetworkProxyConnecti
 export type NetworkProxyConnectionsEnvelope = components['schemas']['NetworkProxyConnectionsEnvelope'];
 export type NetworkProxyCloseCommandEnvelope = components['schemas']['NetworkProxyCloseCommandEnvelope'];
 export type NetworkRuntimeKind = components['schemas']['NetworkRuntimeKind'];
+export type EndpointOnboardingPolicy = components['schemas']['EndpointOnboardingPolicy'];
+export type EndpointOnboardingAuthorization = components['schemas']['EndpointOnboardingAuthorization'];
+export type EndpointOnboardingAuthorizationEnvelope = components['schemas']['EndpointOnboardingAuthorizationEnvelope'];
+export type EndpointOnboardingCertificateInput = components['schemas']['EndpointOnboardingCertificateInput'];
+export type EndpointCredentialRenewInput = components['schemas']['EndpointCredentialRenewInput'];
+export type EndpointOnboardingTLSCredentials = components['schemas']['EndpointOnboardingTLSCredentials'];
+export type EndpointOnboardingCertificate = components['schemas']['EndpointOnboardingCertificate'];
+export type EndpointOnboardingCertificateEnvelope = components['schemas']['EndpointOnboardingCertificateEnvelope'];
+export type EndpointOnboardingRequestInput = components['schemas']['EndpointOnboardingRequestInput'];
+export type EndpointOnboardingHandoffInput = components['schemas']['EndpointOnboardingHandoffInput'];
+export type EndpointOnboardingRequest = components['schemas']['EndpointOnboardingRequest'];
+export type EndpointOnboardingPolicyEnvelope = components['schemas']['EndpointOnboardingPolicyEnvelope'];
+export type EndpointOnboardingRequestEnvelope = components['schemas']['EndpointOnboardingRequestEnvelope'];
+export type EndpointOnboardingRequestListEnvelope = components['schemas']['EndpointOnboardingRequestListEnvelope'];
 export type NetworkRuntimeEnrollmentStatus = components['schemas']['NetworkRuntimeEnrollmentStatus'];
 export type NetworkRuntimeEnrollmentInput = components['schemas']['NetworkRuntimeEnrollmentInput'];
 export type NetworkRuntimeEnrollment = components['schemas']['NetworkRuntimeEnrollment'];
@@ -42028,6 +42660,12 @@ export type ManagedContentNetworkHold = components['schemas']['ManagedContentNet
 export type ManagedContentNetworkEnvelope = components['schemas']['ManagedContentNetworkEnvelope'];
 export type KubernetesPodContainerStatus = components['schemas']['KubernetesPodContainerStatus'];
 export type KubernetesObservedResourceYamlInput = components['schemas']['KubernetesObservedResourceYamlInput'];
+export type KubernetesTLSCertificateSource = components['schemas']['KubernetesTLSCertificateSource'];
+export type KubernetesTLSCertificateManager = components['schemas']['KubernetesTLSCertificateManager'];
+export type KubernetesTLSCertificateItem = components['schemas']['KubernetesTLSCertificateItem'];
+export type KubernetesTLSCertificatePage = components['schemas']['KubernetesTLSCertificatePage'];
+export type KubernetesTLSCertificateRetryInput = components['schemas']['KubernetesTLSCertificateRetryInput'];
+export type KubernetesTLSCertificateRetryEnvelope = components['schemas']['KubernetesTLSCertificateRetryEnvelope'];
 export type KubernetesSecretCertificate = components['schemas']['KubernetesSecretCertificate'];
 export type KubernetesSecretCertificateEnvelope = components['schemas']['KubernetesSecretCertificateEnvelope'];
 export type KubernetesHelmReleaseValuesUpdateInput = components['schemas']['KubernetesHelmReleaseValuesUpdateInput'];
@@ -55609,6 +56247,37 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    getKubernetesWorkloadFinOps: {
+        parameters: {
+            query: {
+                namespace: string;
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                kind: components["schemas"]["KubernetesWorkloadFinOpsKind"];
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded 14-day recommendations with explicit data and guardrail gaps. No resources are modified. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesWorkloadFinOpsEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getKubernetesWorkloadOverview: {
         parameters: {
             query?: {
@@ -57656,6 +58325,78 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listKubernetesTLSCertificates: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                sourceKind?: "Ingress" | "Gateway";
+                /** @description Requires sourceKind and an explicit namespace. */
+                sourceName?: string;
+                state?: "failed" | "expiring" | "unknown" | "healthy" | "issuing" | "issued";
+                /** @description Expiry window for the expiring state. Includes already expired items. */
+                windowDays?: 7 | 30;
+                limit?: number;
+                /** @description Continuation from a page with the same source scope and filters. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permission-filtered TLS references and public lifecycle observations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesTLSCertificatePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    retryKubernetesTLSCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+                namespace: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesTLSCertificateRetryInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted or already issuing with an observed Certificate identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesTLSCertificateRetryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            501: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -70824,6 +71565,409 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    authorizeEndpointOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Secret response, served with Cache-Control no-store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingAuthorizationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exchangeEndpointOnboardingCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointOnboardingCertificateInput"];
+            };
+        };
+        responses: {
+            /** @description Secret response, served with Cache-Control no-store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingCertificateEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getEndpointOnboardingPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective endpoint onboarding policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingPolicyEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putEndpointOnboardingPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointOnboardingPolicy"];
+            };
+        };
+        responses: {
+            /** @description Updated endpoint onboarding policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingPolicyEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createEndpointOnboardingRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointOnboardingRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created or resumed an endpoint onboarding request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getEndpointOnboardingRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Onboarding request owned by the caller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listOwnEndpointOnboardingDevices: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Onboarding devices owned by the caller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    handoffEndpointOnboardingDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointOnboardingHandoffInput"];
+            };
+        };
+        responses: {
+            /** @description Device registration was transferred or already belongs to the same approved recipient. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeOwnEndpointOnboardingDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed endpoint onboarding device owned by the caller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAdminEndpointOnboardingRequests: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Endpoint onboarding requests visible to the operator. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    approveEndpointOnboardingRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Endpoint onboarding request after the approve operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rejectEndpointOnboardingRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Endpoint onboarding request after the reject operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revokeEndpointOnboardingRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Endpoint onboarding request after the revoke operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    unblockEndpointOnboardingRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Endpoint onboarding request after the unblock operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listNetworkRuntimeEnrollments: {
         parameters: {
             query?: {
@@ -74602,6 +75746,94 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    renewManagedEndpointCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runtimeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointCredentialRenewInput"];
+            };
+        };
+        responses: {
+            /** @description Secret response, served with Cache-Control no-store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointOnboardingCertificateEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    confirmManagedEndpointControlCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runtimeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authenticated endpoint credential was confirmed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    confirmManagedEndpointIngestCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authenticated endpoint credential was confirmed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

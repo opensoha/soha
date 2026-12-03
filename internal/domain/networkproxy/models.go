@@ -4,9 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"time"
+
 	api "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	domainaccess "github.com/opensoha/soha/internal/domain/networkaccess"
-	"time"
 )
 
 const (
@@ -15,6 +17,17 @@ const (
 	EngineSingBox  = "sing-box"
 	EngineV2Ray    = "v2ray"
 )
+
+const (
+	RetiredEngineReason    = "engine_retired"
+	RetiredEngineErrorCode = "proxy_engine_retired"
+	RetiredEngineMessageEN = "This proxy engine is retired. Use mihomo or an external adapter."
+	RetiredEngineMessageZH = "此代理引擎已停用，请使用 mihomo 或外部适配器。"
+)
+
+func RetiredEngines() []string { return []string{EngineSingBox, EngineV2Ray} }
+
+func RetiredEngine(engine string) bool { return slices.Contains(RetiredEngines(), engine) }
 
 type EngineDescriptor struct {
 	EngineID      string   `json:"engineId"`

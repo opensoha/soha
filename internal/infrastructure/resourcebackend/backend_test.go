@@ -41,7 +41,7 @@ func TestClustersExposeMetadataThroughApplicationPort(t *testing.T) {
 
 func TestCacheUnavailableMapsInfrastructureSentinel(t *testing.T) {
 	t.Parallel()
-	cache := NewCache(nil)
+	cache := NewCache(nil, false)
 	if !cache.CacheUnavailable(informerinfra.ErrCacheNotReady) {
 		t.Fatal("CacheUnavailable() = false for informer sentinel")
 	}

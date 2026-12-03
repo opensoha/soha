@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	domain "github.com/opensoha/soha/internal/domain/networkproxy"
 	"github.com/opensoha/soha/internal/networkidentity"
 	"github.com/opensoha/soha/internal/platform/securefile"
 )
@@ -107,7 +108,10 @@ func (c Config) validate() error {
 	if err := c.validateRequired(); err != nil {
 		return err
 	}
-	if c.Engine != "mihomo" && c.Engine != "sing-box" && c.Engine != "v2ray" && c.Engine != "external" {
+	if domain.RetiredEngine(c.Engine) {
+		return fmt.Errorf("proxy engine is retired")
+	}
+	if c.Engine != domain.EngineMihomo && c.Engine != domain.EngineExternal {
 		return fmt.Errorf("proxy engine is invalid")
 	}
 	if err := loopbackHTTP(c.ControllerURL); err != nil {
@@ -122,7 +126,7 @@ func (c Config) validate() error {
 	if err := validateHTTPSOrigin(c.IngestURL, "proxy ingest"); err != nil {
 		return err
 	}
-	if c.Engine != "v2ray" && c.ControllerSecretFile == "" {
+	if c.ControllerSecretFile == "" {
 		return fmt.Errorf("controller secret file is required")
 	}
 	if err := c.validateEnrollment(); err != nil {

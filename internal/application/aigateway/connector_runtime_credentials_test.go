@@ -16,6 +16,7 @@ import (
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainsecret "github.com/opensoha/soha/internal/domain/secret"
+	"github.com/opensoha/soha/internal/infrastructure/aigatewayconnector"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
@@ -40,7 +41,7 @@ func credentialTestRuntime(t *testing.T, protocol string, action http.HandlerFun
 		action(w, r)
 	}))
 	t.Cleanup(server.Close)
-	discovered, err := DiscoverConnectorRuntime(context.Background(), server.URL, server.Client(), WithConnectorRuntimeToken(uuid.NewString()))
+	discovered, err := DiscoverConnectorRuntime(context.Background(), server.URL, aigatewayconnector.NewHTTPTransport(server.Client()), WithConnectorRuntimeToken(uuid.NewString()))
 	if err != nil {
 		t.Fatal(err)
 	}

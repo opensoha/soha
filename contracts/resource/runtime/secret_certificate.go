@@ -2,7 +2,9 @@ package runtime
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"time"
 
@@ -14,7 +16,7 @@ import (
 // SecretCertificateMetadata reads only tls.crt, never a private key. Both the
 // direct and Agent adapters use this bounded projection of the first certificate.
 func SecretCertificateMetadata(name, namespace, secretType string, certificatePEM []byte) cr.SecretCertificateView {
-	view := cr.SecretCertificateView{Name: name, Namespace: namespace, Status: "unsupported_type"}
+	view := cr.SecretCertificateView{Name: name, Namespace: namespace, Status: "unsupported_type", SecretType: secretType}
 	if secretType != string(corev1.SecretTypeTLS) {
 		return view
 	}
@@ -35,6 +37,8 @@ func SecretCertificateMetadata(name, namespace, secretType string, certificatePE
 		return view
 	}
 	view.Status = "available"
+	fingerprint := sha256.Sum256(certificate.Raw)
+	view.Fingerprint = hex.EncodeToString(fingerprint[:])
 	view.NotBefore = certificate.NotBefore.UTC().Format(time.RFC3339)
 	view.NotAfter = certificate.NotAfter.UTC().Format(time.RFC3339)
 	selfSigned := bytes.Equal(certificate.RawIssuer, certificate.RawSubject) &&

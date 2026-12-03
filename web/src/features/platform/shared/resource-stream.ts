@@ -124,8 +124,9 @@ export function useKubernetesResourceStream({
               const resyncResult = resync()
               void Promise.resolve(resyncResult).then(
                 () => {
-                  if (!stopped && revision === resyncRevision && event.type !== 'error')
-                    setStatus('live')
+                  if (stopped || revision !== resyncRevision || event.type === 'error') return
+                  if (event.cacheStatus === 'warming') setStatus('connecting')
+                  else if (event.cacheStatus !== 'degraded') setStatus('live')
                 },
                 () => {
                   if (!stopped && revision === resyncRevision) setStatus('degraded')

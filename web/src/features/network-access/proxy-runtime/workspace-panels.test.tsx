@@ -92,7 +92,7 @@ describe('proxy workspace visible boundaries', () => {
           {
             id: 'a',
             name: 'A',
-            engine: 'v2ray',
+            engine: 'mihomo',
             processEpoch: 'epoch',
             capabilities: [],
             enabled: true,
@@ -172,7 +172,7 @@ it.each(['known reject', 'unknown result', 'read-only cancel'])(
           {
             id: 'a',
             name: 'A',
-            engine: 'v2ray',
+            engine: 'mihomo',
             processEpoch: 'epoch',
             capabilities: ['groups'],
           } as NetworkProxyInstance

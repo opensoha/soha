@@ -24832,6 +24832,35 @@
         ],
         "type": "object"
       },
+      "EndpointCredentialRenewInput": {
+        "additionalProperties": false,
+        "properties": {
+          "controlCSR": {
+            "description": "PEM encoded control CSR.",
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "maxLength": 128,
+            "minLength": 16,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "ingestCSR": {
+            "description": "PEM encoded ingest CSR.",
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "controlCSR",
+          "ingestCSR"
+        ],
+        "type": "object"
+      },
       "EndpointDevice": {
         "additionalProperties": false,
         "properties": {
@@ -25245,6 +25274,392 @@
           "EndpointNetworkInterfaceStatusDown",
           "EndpointNetworkInterfaceStatusUnknown"
         ]
+      },
+      "EndpointOnboardingAuthorization": {
+        "properties": {
+          "authorization": {
+            "maxLength": 128,
+            "minLength": 32,
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingAuthorizationEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EndpointOnboardingAuthorization"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingCertificate": {
+        "properties": {
+          "challengeId": {
+            "type": "string"
+          },
+          "control": {
+            "$ref": "#/components/schemas/EndpointOnboardingTLSCredentials"
+          },
+          "enrollmentId": {
+            "type": "string"
+          },
+          "enrollmentToken": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "generation": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ingest": {
+            "$ref": "#/components/schemas/EndpointOnboardingTLSCredentials"
+          },
+          "issuerCAPEM": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "overlapExpiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "runtimeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runtimeId",
+          "generation",
+          "expiresAt",
+          "issuerCAPEM",
+          "control",
+          "ingest"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingCertificateEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EndpointOnboardingCertificate"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingCertificateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "authorization": {
+            "maxLength": 128,
+            "minLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "challenge": {
+            "maxLength": 128,
+            "minLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "controlCSR": {
+            "description": "PEM encoded control CSR.",
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ingestCSR": {
+            "description": "PEM encoded ingest CSR.",
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization",
+          "challenge",
+          "controlCSR",
+          "ingestCSR"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingHandoffInput": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge": {
+            "maxLength": 128,
+            "minLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string",
+            "writeOnly": true
+          },
+          "deviceId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceId",
+          "challenge"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingPolicy": {
+        "properties": {
+          "autoApproveTeamIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "maxDevicesPerUser": {
+            "description": "Zero means unlimited.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "automatic",
+              "approval_required",
+              "disabled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "maxDevicesPerUser",
+          "autoApproveTeamIds"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingPolicyEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EndpointOnboardingPolicy"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingRequest": {
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "runtimeId": {
+            "type": "string"
+          },
+          "serverOrigin": {
+            "format": "uri",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "issued",
+              "enrolled",
+              "rejected",
+              "revoked",
+              "removed",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deviceId",
+          "userId",
+          "serverOrigin",
+          "runtimeId",
+          "status",
+          "blocked",
+          "expiresAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingRequestEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EndpointOnboardingRequest"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingRequestInput": {
+        "description": "Exactly one desktop identity is required. Windows sends windowsSid. macOS and Linux send unixUid.",
+        "properties": {
+          "challenge": {
+            "maxLength": 128,
+            "minLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "controlKeyFingerprint": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "deviceId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "maxLength": 128,
+            "minLength": 16,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "ingestKeyFingerprint": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "serverOrigin": {
+            "format": "uri",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "unixUid": {
+            "description": "macOS or Linux desktop UID. Mutually exclusive with windowsSid.",
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "windowsSid": {
+            "description": "Windows desktop SID. Mutually exclusive with unixUid.",
+            "maxLength": 184,
+            "minLength": 5,
+            "pattern": "^S-1(-[0-9]+)+$",
+            "type": "string",
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "required": [
+          "deviceId",
+          "serverOrigin",
+          "controlKeyFingerprint",
+          "ingestKeyFingerprint",
+          "challenge",
+          "idempotencyKey"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingRequestListEnvelope": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointOnboardingRequest"
+            },
+            "type": "array"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "type": "object"
+      },
+      "EndpointOnboardingTLSCredentials": {
+        "properties": {
+          "caPEM": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "certificatePEM": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "serverName": {
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "serverName",
+          "caPEM",
+          "certificatePEM"
+        ],
+        "type": "object"
       },
       "EnvironmentServiceReference": {
         "additionalProperties": false,
@@ -36831,6 +37246,154 @@
         ],
         "type": "object"
       },
+      "KubernetesFinOpsContainer": {
+        "additionalProperties": false,
+        "properties": {
+          "cpu": {
+            "$ref": "#/components/schemas/KubernetesFinOpsResourceSignal"
+          },
+          "memory": {
+            "$ref": "#/components/schemas/KubernetesFinOpsResourceSignal"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cpu",
+          "memory"
+        ],
+        "type": "object"
+      },
+      "KubernetesFinOpsReplicaTrial": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "enum": [
+              "none",
+              "low"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "FinOpsConfidenceNone",
+              "FinOpsConfidenceLow"
+            ]
+          },
+          "coverage": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "cpuP99Millicores": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "cpuRequestMillicores": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "current": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "memoryP99Bytes": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "memoryRequestBytes": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "pdbMinimum": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "reason": {
+            "type": "string",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "suggested": {
+            "format": "int32",
+            "minimum": 2,
+            "type": "integer",
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "required": [
+          "confidence"
+        ],
+        "type": "object"
+      },
+      "KubernetesFinOpsResourceSignal": {
+        "additionalProperties": false,
+        "description": "Per-container CPU in millicores or memory in bytes. Percentile is the observed CPU P95 or memory P99. Coverage and reduction are fractions from zero to one.",
+        "properties": {
+          "coverage": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "estimatedRelease": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "limit": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "percentile": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "reason": {
+            "type": "string",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "reductionFraction": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "request": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          },
+          "suggestedRequest": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "type": "object"
+      },
       "KubernetesGateway": {
         "additionalProperties": false,
         "properties": {
@@ -44723,6 +45286,10 @@
       "KubernetesSecretCertificate": {
         "additionalProperties": false,
         "properties": {
+          "fingerprint": {
+            "description": "SHA-256 of the first public X.509 certificate in DER form.",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -44735,6 +45302,9 @@
           },
           "notBefore": {
             "format": "date-time",
+            "type": "string"
+          },
+          "secretType": {
             "type": "string"
           },
           "selfSigned": {
@@ -45869,6 +46439,300 @@
         ],
         "type": "object"
       },
+      "KubernetesTLSCertificateItem": {
+        "additionalProperties": false,
+        "properties": {
+          "canRetry": {
+            "type": "boolean"
+          },
+          "certificate": {
+            "$ref": "#/components/schemas/KubernetesSecretCertificate"
+          },
+          "manager": {
+            "$ref": "#/components/schemas/KubernetesTLSCertificateManager"
+          },
+          "managerStatus": {
+            "enum": [
+              "managed",
+              "unmanaged",
+              "ambiguous",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "namespace": {
+            "description": "Target Secret namespace declared by the source.",
+            "type": "string"
+          },
+          "secretName": {
+            "type": "string"
+          },
+          "secretReadable": {
+            "type": "boolean"
+          },
+          "secretType": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/KubernetesTLSCertificateSource"
+            },
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "failed",
+              "unknown",
+              "healthy",
+              "issuing",
+              "issued"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace",
+          "secretName",
+          "sources",
+          "secretReadable",
+          "state",
+          "canRetry"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateManager": {
+        "additionalProperties": false,
+        "properties": {
+          "issuing": {
+            "enum": [
+              "True",
+              "False",
+              "Unknown"
+            ],
+            "type": "string"
+          },
+          "lastFailureTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastIssuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "ready": {
+            "enum": [
+              "True",
+              "False",
+              "Unknown"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "A bounded condition reason. Raw controller messages can contain provider details and are omitted.",
+            "type": "string"
+          },
+          "renewalTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resourceVersion": {
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "uid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace",
+          "name",
+          "uid",
+          "resourceVersion"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificatePage": {
+        "additionalProperties": false,
+        "properties": {
+          "certificateLifecycle": {
+            "type": "boolean"
+          },
+          "degradedReason": {
+            "enum": [
+              "agent_unsupported",
+              "cert_manager_unavailable"
+            ],
+            "type": "string"
+          },
+          "expiring30": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expiring7": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KubernetesTLSCertificateItem"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "partial": {
+            "description": "One or more source collections or observations were incomplete.",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "Filtered unique declared Secret targets.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "totalReferences": {
+            "description": "Visible source declarations for the filtered items.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "totalReferences",
+          "failed",
+          "expiring30",
+          "expiring7",
+          "certificateLifecycle",
+          "observedAt",
+          "partial"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateRetryEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acceptedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "certificate": {
+                "$ref": "#/components/schemas/KubernetesTLSCertificateManager"
+              },
+              "outcome": {
+                "enum": [
+                  "accepted",
+                  "already_issuing",
+                  "unknown"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "certificate",
+              "acceptedAt"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateRetryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "resourceVersion": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secretName": {
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "uid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "resourceVersion",
+          "secretName"
+        ],
+        "type": "object"
+      },
+      "KubernetesTLSCertificateSource": {
+        "additionalProperties": false,
+        "properties": {
+          "hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "Ingress",
+              "Gateway"
+            ],
+            "type": "string"
+          },
+          "listener": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "referenceGrant": {
+            "enum": [
+              "same_namespace",
+              "allowed",
+              "denied",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "referenceGrantName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "namespace",
+          "name",
+          "referenceGrant"
+        ],
+        "type": "object"
+      },
       "KubernetesTopologyCondition": {
         "additionalProperties": false,
         "properties": {
@@ -46531,6 +47395,91 @@
           "restartCount"
         ],
         "type": "object"
+      },
+      "KubernetesWorkloadFinOps": {
+        "additionalProperties": false,
+        "properties": {
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/KubernetesFinOpsContainer"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KubernetesWorkloadFinOpsKind"
+          },
+          "minimumCoverage": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "replicas": {
+            "$ref": "#/components/schemas/KubernetesFinOpsReplicaTrial"
+          },
+          "stepSeconds": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "windowEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "windowStart": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "namespace",
+          "windowStart",
+          "windowEnd",
+          "stepSeconds",
+          "minimumCoverage",
+          "containers",
+          "replicas",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "KubernetesWorkloadFinOpsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/KubernetesWorkloadFinOps"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "KubernetesWorkloadFinOpsKind": {
+        "enum": [
+          "deployments",
+          "statefulsets",
+          "daemonsets"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "FinOpsKindDeployments",
+          "FinOpsKindStatefulSets",
+          "FinOpsKindDaemonSets"
+        ]
       },
       "KubernetesWorkloadImportInput": {
         "additionalProperties": false,
@@ -59943,6 +60892,7 @@
         "type": "object"
       },
       "NetworkProxyEngine": {
+        "description": "sing-box and v2ray identify historical instances and remain valid in read responses and list filters.",
         "enum": [
           "mihomo",
           "sing-box",
@@ -60423,7 +61373,7 @@
             }
           }
         ],
-        "description": " External engine requires engineDescriptor; adapter selected by descriptor.engineId/adapterId, never legacy engine dispatch.",
+        "description": "Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection.",
         "properties": {
           "engine": {
             "$ref": "#/components/schemas/NetworkProxyEngine"
@@ -62689,6 +63639,27 @@
       },
       "NetworkResource": {
         "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "wildcard_domain"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "pattern": "^\\*\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+                }
+              }
+            }
+          }
+        ],
         "properties": {
           "createdAt": {
             "format": "date-time",
@@ -62769,6 +63740,27 @@
       },
       "NetworkResourceInput": {
         "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "wildcard_domain"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "pattern": "^\\*\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+                }
+              }
+            }
+          }
+        ],
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/NetworkResourceKind"
@@ -62823,13 +63815,15 @@
         "enum": [
           "cidr",
           "ip",
-          "fqdn"
+          "fqdn",
+          "wildcard_domain"
         ],
         "type": "string",
         "x-enum-varnames": [
           "NetworkResourceKindCIDR",
           "NetworkResourceKindIP",
-          "NetworkResourceKindFQDN"
+          "NetworkResourceKindFQDN",
+          "NetworkResourceKindWildcardDomain"
         ]
       },
       "NetworkResourceListEnvelope": {
@@ -64107,6 +65101,17 @@
         ],
         "type": "object"
       },
+      "NetworkVPNCoexistencePolicy": {
+        "enum": [
+          "intersection",
+          "vpn_global_priority"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "NetworkVPNCoexistencePolicyIntersection",
+          "NetworkVPNCoexistencePolicyVpnGlobalPriority"
+        ]
+      },
       "NetworkVPNConnectionIntentEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -64221,6 +65226,12 @@
             "minItems": 0,
             "type": "array"
           },
+          "coexistencePolicy": {
+            "$ref": "#/components/schemas/NetworkVPNCoexistencePolicy"
+          },
+          "interceptionPreference": {
+            "$ref": "#/components/schemas/NetworkVPNInterceptionPreference"
+          },
           "mode": {
             "$ref": "#/components/schemas/NetworkVPNAccessMode"
           },
@@ -64250,6 +65261,9 @@
             "maxLength": 128,
             "type": "string"
           },
+          "routingMode": {
+            "$ref": "#/components/schemas/NetworkVPNRoutingMode"
+          },
           "selectionPolicyId": {
             "maxLength": 128,
             "minLength": 1,
@@ -64269,6 +65283,13 @@
             "minLength": 1,
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
             "type": "string"
+          },
+          "subnetMappings": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkVPNSubnetMapping"
+            },
+            "maxItems": 256,
+            "type": "array"
           }
         },
         "required": [
@@ -64844,6 +65865,19 @@
         ],
         "type": "object"
       },
+      "NetworkVPNInterceptionPreference": {
+        "enum": [
+          "auto",
+          "routing",
+          "tun"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "NetworkVPNInterceptionPreferenceAuto",
+          "NetworkVPNInterceptionPreferenceRouting",
+          "NetworkVPNInterceptionPreferenceTun"
+        ]
+      },
       "NetworkVPNMissingMeasurements": {
         "enum": [
           "priority",
@@ -64896,6 +65930,9 @@
       "NetworkVPNProfile": {
         "additionalProperties": false,
         "properties": {
+          "coexistencePolicy": {
+            "$ref": "#/components/schemas/NetworkVPNCoexistencePolicy"
+          },
           "configuration": {
             "$ref": "#/components/schemas/NetworkVPNProfileConfig"
           },
@@ -64909,6 +65946,9 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
             "type": "string"
           },
+          "interceptionPreference": {
+            "$ref": "#/components/schemas/NetworkVPNInterceptionPreference"
+          },
           "publishedRevision": {
             "maximum": 2147483647,
             "minimum": 0,
@@ -64918,6 +65958,16 @@
             "maximum": 2147483647,
             "minimum": 1,
             "type": "integer"
+          },
+          "routingMode": {
+            "$ref": "#/components/schemas/NetworkVPNRoutingMode"
+          },
+          "subnetMappings": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkVPNSubnetMapping"
+            },
+            "maxItems": 256,
+            "type": "array"
           },
           "updatedAt": {
             "format": "date-time",
@@ -65018,6 +66068,9 @@
           "assignments": {
             "$ref": "#/components/schemas/NetworkVPNProfileAssignment"
           },
+          "coexistencePolicy": {
+            "$ref": "#/components/schemas/NetworkVPNCoexistencePolicy"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -65032,6 +66085,9 @@
             "minItems": 1,
             "type": "array",
             "uniqueItems": true
+          },
+          "interceptionPreference": {
+            "$ref": "#/components/schemas/NetworkVPNInterceptionPreference"
           },
           "mode": {
             "$ref": "#/components/schemas/NetworkVPNAccessMode"
@@ -65059,6 +66115,9 @@
             "type": "array",
             "uniqueItems": true
           },
+          "routingMode": {
+            "$ref": "#/components/schemas/NetworkVPNRoutingMode"
+          },
           "selectionPolicyId": {
             "maxLength": 128,
             "minLength": 1,
@@ -65070,6 +66129,13 @@
             "minLength": 1,
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
             "type": "string"
+          },
+          "subnetMappings": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkVPNSubnetMapping"
+            },
+            "maxItems": 256,
+            "type": "array"
           }
         },
         "required": [
@@ -65101,6 +66167,9 @@
       "NetworkVPNProfileInput": {
         "additionalProperties": false,
         "properties": {
+          "coexistencePolicy": {
+            "$ref": "#/components/schemas/NetworkVPNCoexistencePolicy"
+          },
           "configuration": {
             "$ref": "#/components/schemas/NetworkVPNProfileConfig"
           },
@@ -65108,6 +66177,19 @@
             "maximum": 2147483647,
             "minimum": 0,
             "type": "integer"
+          },
+          "interceptionPreference": {
+            "$ref": "#/components/schemas/NetworkVPNInterceptionPreference"
+          },
+          "routingMode": {
+            "$ref": "#/components/schemas/NetworkVPNRoutingMode"
+          },
+          "subnetMappings": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkVPNSubnetMapping"
+            },
+            "maxItems": 256,
+            "type": "array"
           }
         },
         "required": [
@@ -65355,6 +66437,19 @@
           "targetRevision"
         ],
         "type": "object"
+      },
+      "NetworkVPNRoutingMode": {
+        "enum": [
+          "split",
+          "global",
+          "user_selectable"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "NetworkVPNRoutingModeSplit",
+          "NetworkVPNRoutingModeGlobal",
+          "NetworkVPNRoutingModeUserSelectable"
+        ]
       },
       "NetworkVPNSelectionMode": {
         "enum": [
@@ -65682,6 +66777,36 @@
           "attempts",
           "successes",
           "fallbacks"
+        ],
+        "type": "object"
+      },
+      "NetworkVPNSubnetMapping": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "primaryForRawCidr": {
+            "type": "boolean"
+          },
+          "realCidr": {
+            "$ref": "#/components/schemas/NetworkIPCIDR"
+          },
+          "siteId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "virtualCidr": {
+            "$ref": "#/components/schemas/NetworkIPCIDR"
+          }
+        },
+        "required": [
+          "siteId",
+          "realCidr",
+          "virtualCidr"
         ],
         "type": "object"
       },
@@ -90497,6 +91622,10 @@
         "description": "Current network-control client certificate, bound to the endpoint runtime and credential generation. A console Bearer JWT does not authenticate this listener.",
         "type": "mutualTLS"
       },
+      "networkIngestMTLS": {
+        "description": "Verified managed endpoint certificate on the dedicated ingest listener.",
+        "type": "mutualTLS"
+      },
       "outpostRuntimeExecutorAuth": {
         "description": "Dedicated installer-provisioned Outpost workload executor token bound to one executor identity and its approved workload slots. Administrator and general runner credentials do not authorize this API.",
         "scheme": "bearer",
@@ -111754,6 +112883,197 @@
         }
       }
     },
+    "/clusters/{clusterID}/network/tls-certificates": {
+      "get": {
+        "description": "Lists TLS Secrets declared by visible Ingresses and Gateway listeners, deduplicated within the selected source scope. Each item carries its visible sources. Counts and cursors cover the selected filters. A declaration does not establish target existence or access.",
+        "operationId": "listKubernetesTLSCertificates",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          },
+          {
+            "in": "query",
+            "name": "sourceKind",
+            "schema": {
+              "enum": [
+                "Ingress",
+                "Gateway"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Requires sourceKind and an explicit namespace.",
+            "in": "query",
+            "name": "sourceName",
+            "schema": {
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "enum": [
+                "failed",
+                "expiring",
+                "unknown",
+                "healthy",
+                "issuing",
+                "issued"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Expiry window for the expiring state. Includes already expired items.",
+            "in": "query",
+            "name": "windowDays",
+            "schema": {
+              "default": 30,
+              "enum": [
+                7,
+                30
+              ],
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Continuation from a page with the same source scope and filters.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "maxLength": 1024,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesTLSCertificatePage"
+                }
+              }
+            },
+            "description": "Permission-filtered TLS references and public lifecycle observations."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.network.gateways.view",
+            "platform.network.ingresses.view"
+          ],
+          "mode": "resource"
+        }
+      }
+    },
+    "/clusters/{clusterID}/network/tls-certificates/{namespace}/{name}/retry": {
+      "post": {
+        "description": "Requests a single cert-manager Certificate reissuance. Requires resource-scoped Certificate retry and Secret view in the target namespace. Changes only the Certificate status using the observed UID and resource version. An accepted request does not establish issuance or endpoint deployment.",
+        "operationId": "retryKubernetesTLSCertificate",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "in": "path",
+            "name": "namespace",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesTLSCertificateRetryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesTLSCertificateRetryEnvelope"
+                }
+              }
+            },
+            "description": "Accepted or already issuing with an observed Certificate identity."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.network.certificates.retry"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/clusters/{clusterID}/network/topology": {
       "get": {
         "operationId": "getKubernetesNetworkTopology",
@@ -113311,6 +114631,84 @@
             "platform.storage.storage-classes.view"
           ],
           "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/workloads/{kind}/{name}/finops": {
+      "get": {
+        "description": "Read-only recommendations for the current workload UID. The caller needs view permission for the selected kind, cluster and namespace. Recommendation history needs a configured cluster metric label, time-aligned Pod usage and UID-labelled controller ownership. Deployment replica trials also require UID-labelled historical replica counts and permission to read workload protections.",
+        "operationId": "getKubernetesWorkloadFinOps",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/KubernetesWorkloadFinOpsKind"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "namespace",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesWorkloadFinOpsEnvelope"
+                }
+              }
+            },
+            "description": "Bounded 14-day recommendations with explicit data and guardrail gaps. No resources are modified."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.deployment.view",
+            "platform.workloads.daemon-sets.view",
+            "platform.workloads.stateful-sets.view"
+          ],
+          "mode": "resource"
         }
       }
     },
@@ -131918,6 +133316,55 @@
         ]
       }
     },
+    "/ingest/v1/endpoint-credentials:confirm": {
+      "post": {
+        "description": "Use the new ingest leaf to confirm receipt. The old generation retires after both listeners confirm the new generation.",
+        "operationId": "confirmManagedEndpointIngestCredential",
+        "responses": {
+          "204": {
+            "description": "The authenticated endpoint credential was confirmed."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "networkIngestMTLS": []
+          }
+        ],
+        "summary": "confirmManagedEndpointIngestCredential",
+        "tags": [
+          "NetworkControl"
+        ]
+      },
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ]
+    },
     "/integrations/gitlab/branches": {
       "get": {
         "operationId": "listGitLabBranches",
@@ -135851,6 +137298,686 @@
           ],
           "mode": "all"
         }
+      }
+    },
+    "/network-access/endpoint-onboarding/admin/requests": {
+      "get": {
+        "operationId": "listAdminEndpointOnboardingRequests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestListEnvelope"
+                }
+              }
+            },
+            "description": "Endpoint onboarding requests visible to the operator."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "network_access.enrollments.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/network-access/endpoint-onboarding/admin/requests/{requestID}/approve": {
+      "post": {
+        "operationId": "approveEndpointOnboardingRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestEnvelope"
+                }
+              }
+            },
+            "description": "Endpoint onboarding request after the approve operation."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "network_access.enrollments.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/network-access/endpoint-onboarding/admin/requests/{requestID}/reject": {
+      "post": {
+        "operationId": "rejectEndpointOnboardingRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestEnvelope"
+                }
+              }
+            },
+            "description": "Endpoint onboarding request after the reject operation."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "network_access.enrollments.revoke"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/network-access/endpoint-onboarding/admin/requests/{requestID}/revoke": {
+      "post": {
+        "operationId": "revokeEndpointOnboardingRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestEnvelope"
+                }
+              }
+            },
+            "description": "Endpoint onboarding request after the revoke operation."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "network_access.enrollments.revoke"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/network-access/endpoint-onboarding/admin/requests/{requestID}/unblock": {
+      "post": {
+        "operationId": "unblockEndpointOnboardingRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestEnvelope"
+                }
+              }
+            },
+            "description": "Endpoint onboarding request after the unblock operation."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "network_access.enrollments.revoke"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/network-access/endpoint-onboarding/devices": {
+      "get": {
+        "operationId": "listOwnEndpointOnboardingDevices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestListEnvelope"
+                }
+              }
+            },
+            "description": "Onboarding devices owned by the caller."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ]
+      }
+    },
+    "/network-access/endpoint-onboarding/devices/{requestID}/remove": {
+      "post": {
+        "operationId": "removeOwnEndpointOnboardingDevice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestEnvelope"
+                }
+              }
+            },
+            "description": "Removed endpoint onboarding device owned by the caller."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ]
+      }
+    },
+    "/network-access/endpoint-onboarding/policy": {
+      "get": {
+        "operationId": "getEndpointOnboardingPolicy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingPolicyEnvelope"
+                }
+              }
+            },
+            "description": "Effective endpoint onboarding policy."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "network_access.enrollments.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "put": {
+        "operationId": "putEndpointOnboardingPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointOnboardingPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingPolicyEnvelope"
+                }
+              }
+            },
+            "description": "Updated endpoint onboarding policy."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "network_access.policy.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/network-access/endpoint-onboarding/requests": {
+      "post": {
+        "operationId": "createEndpointOnboardingRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointOnboardingRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestEnvelope"
+                }
+              }
+            },
+            "description": "Created or resumed an endpoint onboarding request."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ]
+      }
+    },
+    "/network-access/endpoint-onboarding/requests/{requestID}": {
+      "get": {
+        "operationId": "getEndpointOnboardingRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingRequestEnvelope"
+                }
+              }
+            },
+            "description": "Onboarding request owned by the caller."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ]
+      }
+    },
+    "/network-access/endpoint-onboarding/requests/{requestID}/authorization": {
+      "post": {
+        "description": "The same authenticated session and server may authorize an approved device request.",
+        "operationId": "authorizeEndpointOnboarding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingAuthorizationEnvelope"
+                }
+              }
+            },
+            "description": "Secret response, served with Cache-Control no-store."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "authorizeEndpointOnboarding",
+        "tags": [
+          "NetworkAccess"
+        ]
+      }
+    },
+    "/network-access/endpoint-onboarding/requests/{requestID}/handoff": {
+      "post": {
+        "description": "Transfer the device registration to the caller's current user session after the prior binding was released. Requires the original device challenge. The new owner starts a separate onboarding request.",
+        "operationId": "handoffEndpointOnboardingDevice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointOnboardingHandoffInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Device registration was transferred or already belongs to the same approved recipient."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Network Access"
+        ]
       }
     },
     "/network-access/endpoint-response-events": {
@@ -144155,6 +146282,143 @@
         }
       ]
     },
+    "/network-control/v1/runtimes/{runtimeID}/endpoint-credentials:confirm": {
+      "post": {
+        "description": "Use the new control leaf to confirm receipt. The old generation retires after both listeners confirm the new generation.",
+        "operationId": "confirmManagedEndpointControlCredential",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runtimeID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The authenticated endpoint credential was confirmed."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "networkControlMTLS": []
+          }
+        ],
+        "summary": "confirmManagedEndpointControlCredential",
+        "tags": [
+          "NetworkControl"
+        ]
+      },
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ]
+    },
+    "/network-control/v1/runtimes/{runtimeID}/endpoint-credentials:renew": {
+      "post": {
+        "description": "The current managed control identity can request the next generation with two independent new keys.",
+        "operationId": "renewManagedEndpointCredentials",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runtimeID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointCredentialRenewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingCertificateEnvelope"
+                }
+              }
+            },
+            "description": "Secret response, served with Cache-Control no-store."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "networkControlMTLS": []
+          }
+        ],
+        "summary": "renewManagedEndpointCredentials",
+        "tags": [
+          "NetworkControl"
+        ]
+      },
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ]
+    },
     "/network-control/v1/runtimes/{runtimeID}/mihomo-profiles/{profileID}/direct-projection": {
       "get": {
         "description": "Explicit direct_subscription bundle delivery to the assigned, currently authorized device only. Validate endpoint credential, requested boot nonce and current profile/bundle/direct disclosure authorization. Response deliberately contains validated upstream parameters, never original source URL, and carries no gateway credential. private/no-store; never log content or pass it through IPC/exports. No automatic fallback to or from the protected /projection path. Acknowledge through existing /projection/receipt using NetworkProxyProjectionApplied. No server-relay readiness is implied.",
@@ -146933,6 +149197,74 @@
         },
         "tags": [
           "Portal"
+        ]
+      }
+    },
+    "/public/network-access/endpoint-onboarding/requests/{requestID}/certificates": {
+      "post": {
+        "description": "Bound one-use authorization and proof of possession of both approved keys are required. Exact proof may recover the existing issuance during the original authorization window.",
+        "operationId": "exchangeEndpointOnboardingCertificates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointOnboardingCertificateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOnboardingCertificateEnvelope"
+                }
+              }
+            },
+            "description": "Secret response, served with Cache-Control no-store."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "exchangeEndpointOnboardingCertificates",
+        "tags": [
+          "NetworkAccess"
         ]
       }
     },

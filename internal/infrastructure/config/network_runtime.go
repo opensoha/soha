@@ -21,6 +21,7 @@ type MutualTLSConfig struct {
 }
 
 type NetworkControlConfig struct {
+	EndpointOnboarding       EndpointOnboardingConfig     `mapstructure:"-"`
 	RadiusSlots              []RadiusRuntimeSlotConfig    `mapstructure:"-"`
 	PasswordVerifier         RadiusPasswordVerifierConfig `mapstructure:"password_verifier"`
 	PasswordAuth             AuthConfig                   `mapstructure:"-"`
@@ -46,23 +47,25 @@ type EAPIssuerConfig struct {
 }
 
 type IngestConfig struct {
-	HTTP              HTTPConfig      `mapstructure:"http"`
-	Logger            LoggerConfig    `mapstructure:"logger"`
-	Database          DatabaseConfig  `mapstructure:"database"`
-	TLS               MutualTLSConfig `mapstructure:"tls"`
-	MaxBodyBytes      int64           `mapstructure:"max_body_bytes"`
-	MaxEventsPerBatch int             `mapstructure:"max_events_per_batch"`
-	RequestsPerMinute int             `mapstructure:"requests_per_minute"`
-	MaxClockSkew      time.Duration   `mapstructure:"max_clock_skew"`
-	Retention         time.Duration   `mapstructure:"retention"`
+	EndpointStatusDSNFile string          `mapstructure:"endpoint_status_dsn_file"`
+	HTTP                  HTTPConfig      `mapstructure:"http"`
+	Logger                LoggerConfig    `mapstructure:"logger"`
+	Database              DatabaseConfig  `mapstructure:"database"`
+	TLS                   MutualTLSConfig `mapstructure:"tls"`
+	MaxBodyBytes          int64           `mapstructure:"max_body_bytes"`
+	MaxEventsPerBatch     int             `mapstructure:"max_events_per_batch"`
+	RequestsPerMinute     int             `mapstructure:"requests_per_minute"`
+	MaxClockSkew          time.Duration   `mapstructure:"max_clock_skew"`
+	Retention             time.Duration   `mapstructure:"retention"`
 }
 
 type networkRuntimeConfig struct {
-	Auth           AuthConfig           `mapstructure:"auth"`
-	Runtime        RuntimeConfig        `mapstructure:"runtime"`
-	NetworkControl NetworkControlConfig `mapstructure:"network_control"`
-	Ingest         IngestConfig         `mapstructure:"ingest"`
-	Security       struct {
+	EndpointOnboarding EndpointOnboardingConfig `mapstructure:"endpoint_onboarding"`
+	Auth               AuthConfig               `mapstructure:"auth"`
+	Runtime            RuntimeConfig            `mapstructure:"runtime"`
+	NetworkControl     NetworkControlConfig     `mapstructure:"network_control"`
+	Ingest             IngestConfig             `mapstructure:"ingest"`
+	Security           struct {
 		CredentialEncryptionKey string `mapstructure:"credential_encryption_key"`
 	} `mapstructure:"security"`
 }
@@ -106,6 +109,7 @@ func loadNetworkRuntimeConfig() (networkRuntimeConfig, error) {
 	if err := runtimeConfigError(append(validateProxyRuntimeConfig(cfg.Runtime), validateRadiusRuntimeConfig(cfg.Runtime)...)); err != nil {
 		return networkRuntimeConfig{}, err
 	}
+	cfg.NetworkControl.EndpointOnboarding = cfg.EndpointOnboarding
 	cfg.NetworkControl.RadiusSlots = cfg.Runtime.RadiusSlots
 	cfg.NetworkControl.PasswordAuth = cfg.Auth
 	cfg.NetworkControl.ProxySlots = cfg.Runtime.ProxySlots
@@ -122,6 +126,9 @@ func loadNetworkRuntimeConfig() (networkRuntimeConfig, error) {
 
 func (c NetworkControlConfig) Validate() error {
 	problems := validateRuntimeConfig("network_control", c.HTTP, c.Logger, c.Database, c.TLS)
+	if err := c.EndpointOnboarding.Validate(); err != nil {
+		problems = append(problems, err.Error())
+	}
 	if err := c.PasswordVerifier.Validate(); err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -173,6 +180,8 @@ func (c IngestConfig) Validate() error {
 }
 
 func (c *networkRuntimeConfig) expandEnv() {
+	c.EndpointOnboarding.expandEnv()
+	c.Ingest.EndpointStatusDSNFile = os.ExpandEnv(c.Ingest.EndpointStatusDSNFile)
 	c.NetworkControl.EAPIssuer.CAFile = os.ExpandEnv(c.NetworkControl.EAPIssuer.CAFile)
 	c.NetworkControl.EAPIssuer.KeyFile = os.ExpandEnv(c.NetworkControl.EAPIssuer.KeyFile)
 	for _, value := range []*string{&c.NetworkControl.IngestQuery.URL, &c.NetworkControl.IngestQuery.CAFile, &c.NetworkControl.IngestQuery.CertFile, &c.NetworkControl.IngestQuery.KeyFile, &c.NetworkControl.IngestQuery.ServerName} {
@@ -268,6 +277,7 @@ func runtimeConfigError(problems []string) error {
 }
 
 func setNetworkRuntimeDefaults(v *viper.Viper) {
+	endpointOnboardingDefaults(v)
 	v.SetDefault("network_control.password_verifier.enabled", false)
 	v.SetDefault("network_control.password_verifier.allowed_peer_cidrs", []string{})
 	v.SetDefault("auth.login_verification.slider_enabled", false)
@@ -287,6 +297,7 @@ func setNetworkRuntimeDefaults(v *viper.Viper) {
 	v.SetDefault("network_control.ingest_query.timeout", "2s")
 	v.SetDefault("network_control.ingest_query.max_response_bytes", 1<<20)
 	v.SetDefault("security.credential_encryption_key", defaultSystemSecret)
+	v.SetDefault("ingest.endpoint_status_dsn_file", "")
 	v.SetDefault("ingest.max_body_bytes", 8<<20)
 	v.SetDefault("ingest.max_events_per_batch", 1000)
 	v.SetDefault("ingest.requests_per_minute", 1200)

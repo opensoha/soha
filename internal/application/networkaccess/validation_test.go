@@ -257,3 +257,60 @@ func TestValidateMihomoProfileInput(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateWildcardDomainAndB4VPNProfile(t *testing.T) {
+	validResource := domainnetworkaccess.ResourceInput{SpaceID: "space-1", Name: "wildcard", Kind: domainnetworkaccess.ResourceKindWildcardDomain, Target: "*.corp.internal", Protocol: "tcp", Ports: []int{443}, Protected: true, PathMode: domainnetworkaccess.PathWireGuardZTNA}
+	if err := validateResourceInput(validResource); err != nil {
+		t.Fatalf("valid wildcard resource rejected: %v", err)
+	}
+	for _, target := range []string{"*", "*foo.com", "*.*.corp", "*.corp"} {
+		input := validResource
+		input.Target = target
+		if err := validateResourceInput(input); !errors.Is(err, apperrors.ErrInvalidArgument) {
+			t.Fatalf("wildcard %q error = %v, want invalid argument", target, err)
+		}
+	}
+
+	profile := domainnetworkaccess.VPNProfileConfig{
+		Name: "office", SiteID: "site-1", NetworkSpaceID: "space-1", Mode: domainnetworkaccess.ModeExternalVPN,
+		GatewayIDs: []string{"gateway-1"}, SelectionPolicyID: "policy-1", Enabled: true,
+		Assignments: domainnetworkaccess.VPNAssignment{UserIDs: []string{"user-1"}},
+		RoutingMode: "split", CoexistencePolicy: "intersection", InterceptionPreference: "routing",
+		SubnetMappings: []domainnetworkaccess.VPNSubnetMapping{{SiteID: "site-1", RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.1.0/24", PrimaryForRawCIDR: true}},
+	}
+	if err := validateVPNProfileShape(profile, true); err != nil {
+		t.Fatalf("valid B4 VPN profile rejected: %v", err)
+	}
+	for name, mutate := range map[string]func(*domainnetworkaccess.VPNProfileConfig){
+		"routing mode":     func(input *domainnetworkaccess.VPNProfileConfig) { input.RoutingMode = "policy" },
+		"coexistence":      func(input *domainnetworkaccess.VPNProfileConfig) { input.CoexistencePolicy = "override" },
+		"interception":     func(input *domainnetworkaccess.VPNProfileConfig) { input.InterceptionPreference = "proxy" },
+		"uncanonical real": func(input *domainnetworkaccess.VPNProfileConfig) { input.SubnetMappings[0].RealCIDR = "192.168.1.7/24" },
+		"family mismatch": func(input *domainnetworkaccess.VPNProfileConfig) {
+			input.SubnetMappings[0].VirtualCIDR = "fd00:96::/64"
+		},
+		"prefix mismatch": func(input *domainnetworkaccess.VPNProfileConfig) {
+			input.SubnetMappings[0].VirtualCIDR = "100.96.1.0/25"
+		},
+		"fake ip overlap": func(input *domainnetworkaccess.VPNProfileConfig) {
+			input.SubnetMappings[0].VirtualCIDR = "198.18.1.0/24"
+		},
+		"real overlap": func(input *domainnetworkaccess.VPNProfileConfig) {
+			input.SubnetMappings[0].VirtualCIDR = "192.168.1.0/24"
+		},
+		"second primary": func(input *domainnetworkaccess.VPNProfileConfig) {
+			input.SubnetMappings = append(input.SubnetMappings, domainnetworkaccess.VPNSubnetMapping{RealCIDR: "192.168.1.0/24", VirtualCIDR: "100.96.2.0/24", PrimaryForRawCIDR: true})
+		},
+	} {
+		input := profile
+		input.SubnetMappings = append([]domainnetworkaccess.VPNSubnetMapping(nil), profile.SubnetMappings...)
+		mutate(&input)
+		if err := validateVPNProfileShape(input, true); !errors.Is(err, apperrors.ErrInvalidArgument) {
+			t.Errorf("%s error = %v, want invalid argument", name, err)
+		}
+	}
+	profile.SubnetMappings = append(profile.SubnetMappings, domainnetworkaccess.VPNSubnetMapping{RealCIDR: "192.168.2.0/24", VirtualCIDR: "100.96.1.0/24"})
+	if err := validateVPNProfileShape(profile, true); !errors.Is(err, apperrors.ErrInvalidArgument) {
+		t.Fatalf("overlapping virtual mappings error = %v, want invalid argument", err)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	app "github.com/opensoha/soha/internal/application/proxydeployment"
 	"github.com/opensoha/soha/internal/domain/delivery"
+	proxy "github.com/opensoha/soha/internal/domain/networkproxy"
 	domain "github.com/opensoha/soha/internal/domain/proxydeployment"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"gorm.io/driver/postgres"
@@ -173,7 +174,7 @@ func TestProxyDeploymentDisabledStartCanBeReadyWithoutTraffic(t *testing.T) {
 }
 
 func TestProxyDeploymentGrantAuthenticatesIndependentIdentityAndFencesLiveEpoch(t *testing.T) {
-	for _, name := range []string{"new member", "active previous boot", "revoked certificate", "retired boot"} {
+	for _, name := range []string{"new member", "active previous boot", "revoked certificate", "retired boot", "retired engine"} {
 		t.Run(name, func(t *testing.T) {
 			repo, mock := sqlRepository(t)
 			now := time.Now().UTC()
@@ -188,11 +189,16 @@ func TestProxyDeploymentGrantAuthenticatesIndependentIdentityAndFencesLiveEpoch(
 			pin, _ := app.SlotPolicyHash(slot)
 			raw, _ := json.Marshal(domain.State{ProxyID: "master", SlotID: slot.ID, UID: slot.UID, Slot: &slot, Owner: "soha-managed", OwnerEpoch: 2, ControlRevision: 3, DesiredReplicas: 1, Members: []domain.Member{{InstanceID: "pool-0", RuntimeID: "p1", Ordinal: 0}}})
 			mock.ExpectQuery(`SELECT state FROM network_proxy_deployments`).WillReturnRows(sqlmock.NewRows([]string{"state"}).AddRow(raw))
-			cred := mock.ExpectQuery(`SELECT id,generation,expires_at FROM network_runtime_credentials.*FOR SHARE`).WithArgs("p1", "sha256:cert", sqlmock.AnyArg(), sqlmock.AnyArg())
+			cred := mock.ExpectQuery(`SELECT c\.id,c\.generation,c\.expires_at,i\.engine FROM network_runtime_credentials.*JOIN network_proxy_instances i ON i\.id=c\.runtime_id.*FOR SHARE`).WithArgs("p1", "sha256:cert", sqlmock.AnyArg(), sqlmock.AnyArg())
+			columns := []string{"id", "generation", "expires_at", "engine"}
 			if name == "revoked certificate" {
-				cred.WillReturnRows(sqlmock.NewRows([]string{"id", "generation", "expires_at"}))
+				cred.WillReturnRows(sqlmock.NewRows(columns))
 			} else {
-				cred.WillReturnRows(sqlmock.NewRows([]string{"id", "generation", "expires_at"}).AddRow("cred", 2, now.Add(time.Hour)))
+				engine := proxy.EngineMihomo
+				if name == "retired engine" {
+					engine = proxy.EngineSingBox
+				}
+				cred.WillReturnRows(sqlmock.NewRows(columns).AddRow("cred", 2, now.Add(time.Hour), engine))
 				record := memberRecord{}
 				if name == "active previous boot" {
 					record.Grant = domain.InstanceControl{ProcessEpoch: "old", ExpiresAt: now.Add(time.Hour)}
@@ -214,6 +220,8 @@ func TestProxyDeploymentGrantAuthenticatesIndependentIdentityAndFencesLiveEpoch(
 				if err != nil || control.RuntimeID != "p1" || control.InstanceID != "pool-0" || !control.AcceptingRequests || control.CredentialEpoch != 2 {
 					t.Fatalf("wrong independent member grant %+v %v", control, err)
 				}
+			} else if name == "retired engine" && !errors.Is(err, apperrors.ErrAccessDenied) {
+				t.Fatalf("retired member grant error = %v", err)
 			} else if err == nil {
 				t.Fatal("untrusted boot granted")
 			}

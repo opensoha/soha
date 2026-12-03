@@ -3,6 +3,7 @@ package proxydeployment
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	domain "github.com/opensoha/soha/internal/domain/proxydeployment"
 	worker "github.com/opensoha/soha/internal/infrastructure/proxydeployment"
 	"github.com/opensoha/soha/internal/networkidentity"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 // Each callback persists the real repository transition, then waits for the
@@ -193,6 +195,31 @@ func TestShrinkOnlyRemovedMemberReceivesStopControl(t *testing.T) {
 	}
 }
 
+func TestRetiredMemberOnlyReceivesStopConfirmation(t *testing.T) {
+	for _, engine := range []string{proxy.EngineSingBox, proxy.EngineV2Ray} {
+		t.Run(engine, func(t *testing.T) {
+			now := time.Now().UTC()
+			state := memberShrinkState(now, 2, 1)
+			cred := credential{ID: "cert", Engine: engine, Generation: 2, ExpiresAt: now.Add(time.Hour)}
+			repo, mock := sqlRepository(t)
+			if grant, err := grantMemberControl(context.Background(), repo.db, &state, cred, "p1", "pool-1", "same-boot", now); !errors.Is(err, apperrors.ErrAccessDenied) || grant.RuntimeID != "" {
+				t.Fatalf("pre-stop grant=%+v error=%v", grant, err)
+			}
+			drain := now.Add(-time.Second)
+			confirm := now.Add(20 * time.Second)
+			state.DrainUntil, state.StopConfirmUntil = &drain, &confirm
+			expectShrinkTask(mock, state, now.Add(time.Minute))
+			grant, err := grantMemberControl(context.Background(), repo.db, &state, cred, "p1", "pool-1", "same-boot", now)
+			if err != nil || !grant.StopRequired || grant.AcceptingRequests || !grant.ExpiresAt.Equal(confirm) {
+				t.Fatalf("stop grant=%+v error=%v", grant, err)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestShrinkSurvivorAcceptingACKPersistsWithNonzeroFlows(t *testing.T) {
 	now := time.Now().UTC()
 	state := memberShrinkState(now, 2, 1)
@@ -208,7 +235,7 @@ func TestShrinkSurvivorAcceptingACKPersistsWithNonzeroFlows(t *testing.T) {
 	}
 	raw, _ := json.Marshal(state)
 	mock.ExpectQuery(`SELECT state FROM network_proxy_deployments`).WillReturnRows(sqlmock.NewRows([]string{"state"}).AddRow(raw))
-	mock.ExpectQuery(`SELECT id,generation,expires_at FROM network_runtime_credentials.*FOR SHARE`).WillReturnRows(sqlmock.NewRows([]string{"id", "generation", "expires_at"}).AddRow("cert", 2, now.Add(time.Hour)))
+	mock.ExpectQuery(`SELECT c\.id,c\.generation,c\.expires_at,i\.engine FROM network_runtime_credentials.*FOR SHARE`).WillReturnRows(sqlmock.NewRows([]string{"id", "generation", "expires_at", "engine"}).AddRow("cert", 2, now.Add(time.Hour), proxy.EngineMihomo))
 	raw, _ = json.Marshal(memberRecord{Grant: grant})
 	mock.ExpectQuery(`SELECT record FROM network_proxy_deployment_instances.*FOR UPDATE`).WillReturnRows(sqlmock.NewRows([]string{"record"}).AddRow(raw))
 	protection := &proxy.Protection{PolicyVersion: 1}

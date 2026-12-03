@@ -1833,17 +1833,15 @@ describe('ApplicationsPage workspace layout', () => {
 
   it('saves a build draft with its loaded revision without changing published bindings', async () => {
     testState.forceHighBuildTemplateUsage = true
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const container = await renderWithProviders(<BuildTemplatesPage />, '/build-templates')
 
     await clickButton(findToolbarButton(container, '.soha-build-template-toolbar', '保存草稿'))
 
-    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(document.querySelector('.ant-modal-confirm')).toBeNull()
     expect(testState.apiPut).toHaveBeenCalledWith(
       '/build-templates/tpl-1',
       expect.objectContaining({ publish: false, expectedRevision: 7 }),
     )
-    confirmSpy.mockRestore()
   })
 
   it('keeps build template management controls disabled for readonly users', async () => {

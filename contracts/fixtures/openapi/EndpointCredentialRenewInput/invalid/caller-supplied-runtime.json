@@ -1,0 +1,6 @@
+{
+  "idempotencyKey": "testRotation1234567890",
+  "controlCSR": "example rotated control PEM",
+  "ingestCSR": "example rotated ingest PEM",
+  "runtimeId": "other-endpoint"
+}

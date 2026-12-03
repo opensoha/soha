@@ -73,6 +73,7 @@ export function K8sYamlEditor({
   editorHeight = 'clamp(360px, 64vh, 620px)',
   applyLabel,
   readOnly = false,
+  comparisonMode = false,
   header,
 }: {
   value: string
@@ -81,10 +82,10 @@ export function K8sYamlEditor({
   onCompareLatest?: () => void
   loading?: boolean
   error?: Error | null
-  onChange: (value: string) => void
-  onReset: () => void
-  onSave: () => void
-  onApply: () => void
+  onChange?: (value: string) => void
+  onReset?: () => void
+  onSave?: () => void
+  onApply?: () => void
   saveDisabled?: boolean
   applyDisabled?: boolean
   applyDisabledReason?: string
@@ -92,6 +93,7 @@ export function K8sYamlEditor({
   editorHeight?: number | string
   applyLabel?: ReactNode
   readOnly?: boolean
+  comparisonMode?: boolean
   header?: ReactNode
 }) {
   const { t, localeCode } = useI18n()
@@ -102,7 +104,9 @@ export function K8sYamlEditor({
   const editorPath = `file:///k8s/${encodeURIComponent(id)}/draft.yaml`
   const standalonePath = `file:///k8s/${encodeURIComponent(id)}/standalone.yaml`
   const originalPath = `file:///k8s/${encodeURIComponent(id)}/original.yaml`
-  const [view, setView] = useState<'edit' | 'split' | 'review'>('edit')
+  const [selectedView, setView] = useState<'edit' | 'split' | 'review'>('edit')
+  const comparing = original !== undefined && (!readOnly || comparisonMode)
+  const view = readOnly && comparing && selectedView === 'edit' ? 'split' : selectedView
   const [onlyChanges, setOnlyChanges] = useState(true)
   const [diff, setDiff] = useState<{
     original: string
@@ -141,7 +145,6 @@ export function K8sYamlEditor({
   // useToken also rerenders this surface when a system theme changes.
   const dark = resolveThemeMode(preference) === 'dark'
   const editorTheme = dark ? 'soha-yaml-dark' : 'soha-yaml-light'
-  const comparing = original !== undefined
   const changed = comparing && value !== original
   const busy = Boolean(loading || applying)
 
@@ -256,7 +259,7 @@ export function K8sYamlEditor({
       diffEditor.onDidUpdateDiff(countChanges),
       diffEditor.getModifiedEditor().onDidChangeModelContent(() => {
         const next = diffEditor.getModifiedEditor().getValue()
-        if (next !== valueRef.current) changeRef.current(next)
+        if (next !== valueRef.current) changeRef.current?.(next)
       }),
     ]
     countChanges()
@@ -350,7 +353,7 @@ export function K8sYamlEditor({
                 value={view}
                 onChange={setView}
                 options={[
-                  { value: 'edit', label: zh ? '编辑' : 'Edit' },
+                  ...(readOnly ? [] : [{ value: 'edit' as const, label: zh ? '编辑' : 'Edit' }]),
                   { value: 'split', label: zh ? '双栏对比' : 'Side by side' },
                   { value: 'review', label: zh ? '变更审阅' : 'Change review' },
                 ]}
@@ -526,9 +529,13 @@ export function K8sYamlEditor({
                         : 'No changes yet'}
                   </Text>
                   <Text type="secondary">
-                    {zh
-                      ? '编辑右侧草稿后，在这里查看改动字段与前后值。'
-                      : 'Edit the draft to see changed fields and their before/after values here.'}
+                    {readOnly
+                      ? zh
+                        ? '在此查看两侧资源不同的字段和值。'
+                        : 'Changed fields and values appear here.'
+                      : zh
+                        ? '编辑右侧草稿后，在这里查看改动字段与前后值。'
+                        : 'Edit the draft to see changed fields and their before/after values here.'}
                   </Text>
                 </div>
               ) : null}
@@ -573,14 +580,24 @@ export function K8sYamlEditor({
             <div className="soha-k8s-yaml-labels">
               {comparing && view !== 'edit' ? (
                 <span className="soha-k8s-yaml-original-label">
-                  {zh ? '集群基准 · 只读' : 'Cluster baseline · Read-only'}
+                  {readOnly
+                    ? zh
+                      ? '左侧资源 · 只读'
+                      : 'Left resource · Read-only'
+                    : zh
+                      ? '集群基准 · 只读'
+                      : 'Cluster baseline · Read-only'}
                 </span>
               ) : null}
               <span>
                 {readOnly
                   ? zh
-                    ? '资源内容 · 只读'
-                    : 'Resource content · Read-only'
+                    ? comparing
+                      ? '右侧资源 · 只读'
+                      : '资源内容 · 只读'
+                    : comparing
+                      ? 'Right resource · Read-only'
+                      : 'Resource content · Read-only'
                   : zh
                     ? '待应用草稿 · 可编辑'
                     : 'Draft · Editable'}
@@ -609,8 +626,20 @@ export function K8sYamlEditor({
                       options={{
                         ...options,
                         originalEditable: false,
-                        originalAriaLabel: zh ? '集群基准，只读' : 'Cluster baseline, read-only',
-                        modifiedAriaLabel: zh ? '待应用 YAML 草稿' : 'YAML draft to apply',
+                        originalAriaLabel: readOnly
+                          ? zh
+                            ? '左侧资源，只读'
+                            : 'Left resource, read-only'
+                          : zh
+                            ? '集群基准，只读'
+                            : 'Cluster baseline, read-only',
+                        modifiedAriaLabel: readOnly
+                          ? zh
+                            ? '右侧资源，只读'
+                            : 'Right resource, read-only'
+                          : zh
+                            ? '待应用 YAML 草稿'
+                            : 'YAML draft to apply',
                         renderSideBySide: view === 'split',
                         renderSideBySideInlineBreakpoint: 760,
                         useInlineViewWhenSpaceIsLimited: true,
@@ -645,12 +674,12 @@ export function K8sYamlEditor({
                   path={standalonePath}
                   theme={editorTheme}
                   value={value}
-                  onChange={(nextValue) => onChange(nextValue ?? '')}
+                  onChange={(nextValue) => onChange?.(nextValue ?? '')}
                   options={options}
                 />
               )}
             </div>
-            {comparing ? (
+            {comparing && !readOnly ? (
               <div className="soha-k8s-yaml-footer">
                 <span>{zh ? '集群基准 ↔ 本地草稿' : 'Cluster baseline ↔ Local draft'}</span>
                 <span>

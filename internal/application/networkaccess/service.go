@@ -27,7 +27,7 @@ type Store interface {
 	ListDevices(context.Context, domainnetworkaccess.DeviceFilter) ([]domainnetworkaccess.Device, error)
 	GetDevice(context.Context, string) (domainnetworkaccess.Device, error)
 	RegisterDevice(context.Context, domainnetworkaccess.Device) (domainnetworkaccess.Device, error)
-	UpdateDevice(context.Context, string, domainnetworkaccess.DeviceInput, time.Time) (domainnetworkaccess.Device, error)
+	UpdateDevice(ctx context.Context, id, expectedOwner string, input domainnetworkaccess.DeviceInput, updatedAt time.Time) (domainnetworkaccess.Device, error)
 	ListSites(context.Context, domainnetworkaccess.SiteFilter) ([]domainnetworkaccess.Site, error)
 	GetSite(context.Context, string) (domainnetworkaccess.Site, error)
 	CreateSite(context.Context, domainnetworkaccess.Site) (domainnetworkaccess.Site, error)
@@ -207,7 +207,7 @@ func (s *Service) UpdateDevice(ctx context.Context, principal domainidentity.Pri
 	if err := s.authorizeScope(ctx, principal, appaccess.PermNetworkAccessEndpointDevicesUpdate, deviceScope(existing)); err != nil {
 		return domainnetworkaccess.Device{}, err
 	}
-	item, err := s.store.UpdateDevice(ctx, strings.TrimSpace(id), input, time.Now().UTC())
+	item, err := s.store.UpdateDevice(ctx, strings.TrimSpace(id), existing.OwnerUserID, input, time.Now().UTC())
 	if err == nil {
 		s.recordMutation(ctx, principal, "network_access.endpoint_devices.update", "EndpointDevice", item.ID, item.Name)
 	}

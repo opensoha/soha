@@ -74,7 +74,7 @@ func RunKernelPreflight(ctx context.Context, inputFile string) (report KernelPre
 	}
 	report.Engine, report.SourceRef = input.Engine, input.SourceRef
 	report.ConfigurationRevision, report.ProtectionVersion = input.ConfigurationRevision, input.ProtectionVersion
-	if input.Engine == domain.EngineExternal {
+	if input.Engine == domain.EngineExternal || domain.RetiredEngine(input.Engine) {
 		report.Reason = "unsupported_engine"
 		return report
 	}
@@ -138,7 +138,7 @@ func readKernelPreflightInput(path string) (KernelPreflightInput, error) {
 }
 
 func (input KernelPreflightInput) validate() error {
-	if input.SchemaVersion != "kernel-preflight/v1" || !slices.Contains([]string{domain.EngineMihomo, domain.EngineSingBox, domain.EngineV2Ray, domain.EngineExternal}, input.Engine) {
+	if input.SchemaVersion != "kernel-preflight/v1" || (input.Engine != domain.EngineMihomo && input.Engine != domain.EngineExternal && !domain.RetiredEngine(input.Engine)) {
 		return errors.New("invalid schema or engine")
 	}
 	if !filepath.IsAbs(input.Binary) || !filepath.IsAbs(input.ConfigFile) || !configurationDigestPattern.MatchString(input.ExpectedSHA256) || !configurationDigestPattern.MatchString(input.ConfigurationHash) {

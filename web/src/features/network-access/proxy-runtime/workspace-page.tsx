@@ -9,6 +9,7 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import type { NetworkProxyInstance } from '@opensoha/contracts/gen/ts/sohaapi'
 import { proxyQueries } from './queries'
+import { isRetiredEngine } from './engines'
 import { workspaceKeys } from './workspace-queries'
 import { SourcesPanel } from './sources-panel'
 import { RuntimePanel } from './runtime-panel'
@@ -46,6 +47,7 @@ export default function ProxyWorkspacePage() {
         />
       </>
     )
+  const retired = isRetiredEngine(selected.engine)
   return (
     <main className="soha-server-proxy-page soha-proxy-workspace">
       <ReadFeedback canRead query={instances} label="代理实例" />
@@ -61,8 +63,12 @@ export default function ProxyWorkspacePage() {
         </div>
         <Link to="/network-access/proxy-instances">返回代理实例</Link>
       </div>
-      {!canUpdate && (
-        <ContextFeedback type="info" title="当前仅可查看，配置与发布操作需要修改权限" />
+      {retired ? (
+        <ContextFeedback type="info" title={`${selected.engine} 内置运行时已退役`} />
+      ) : (
+        !canUpdate && (
+          <ContextFeedback type="info" title="当前仅可查看，配置与发布操作需要修改权限" />
+        )
       )}
       <Workspace key={`${instanceID}:${canUpdate}`} instance={selected} canUpdate={canUpdate} />
     </main>
@@ -76,6 +82,7 @@ function Workspace({
   canUpdate: boolean
 }) {
   const [tab, setTab] = useState('sources')
+  const retired = isRetiredEngine(instance.engine)
   return (
     <Tabs
       className="soha-resource-tabs"
@@ -86,7 +93,7 @@ function Workspace({
         {
           key: 'sources',
           label: '来源与发布',
-          children: <SourcesPanel id={instance.id} canUpdate={canUpdate} />,
+          children: <SourcesPanel id={instance.id} canUpdate={canUpdate && !retired} />,
         },
         {
           key: 'runtime',
@@ -96,7 +103,7 @@ function Workspace({
         {
           key: 'rules',
           label: '组织规则',
-          children: <RulesPanel id={instance.id} canUpdate={canUpdate} />,
+          children: <RulesPanel id={instance.id} canUpdate={canUpdate && !retired} />,
         },
         {
           key: 'diagnostics',
@@ -106,7 +113,7 @@ function Workspace({
         {
           key: 'deployment',
           label: '部署',
-          children: <DeploymentPanel id={instance.id} canUpdate={canUpdate} />,
+          children: <DeploymentPanel id={instance.id} canUpdate={canUpdate} retired={retired} />,
         },
       ]}
     />
