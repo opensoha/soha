@@ -13,7 +13,6 @@ import (
 	"time"
 
 	appaccess "github.com/opensoha/soha/internal/application/access"
-	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -201,15 +200,6 @@ func (f fakeDemos) DemosByAuthor(ctx context.Context, _ domainidentity.Principal
 		}
 	}
 	return f.demos, f.err
-}
-
-type fakeAuditor struct {
-	entries []string
-}
-
-func (f *fakeAuditor) Record(_ context.Context, entry domainaudit.Entry) error {
-	f.entries = append(f.entries, entry.Action)
-	return nil
 }
 
 func officeFloor(id string) Floor {

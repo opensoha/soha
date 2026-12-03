@@ -128,6 +128,25 @@ func TestAssistantVisitsCursorBindsActorFiltersAndWindow(t *testing.T) {
 		source.queries[1].After == nil || *source.queries[1].After != marker || source.queries[1].VisitorQuery != "a raw query" {
 		t.Fatalf("second = %+v, queries=%+v, err=%v", second, source.queries, err)
 	}
+	assertRejectedVisitCursors(t, svc, actor, other, input, first)
+	roles.matrix["reviewer"] = []string{appaccess.PermIdentityPortalView}
+	if _, err := svc.ListAssistantVisits(t.Context(), actor, testAccess(), input); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("cursor survived permission revocation: %v", err)
+	}
+	if len(source.queries) != 2 || len(audit.entries) != 2 {
+		t.Fatalf("queries=%d audits=%d after rejected cursors", len(source.queries), len(audit.entries))
+	}
+	assertVisitAuditEntries(t, audit.entries, first.NextCursor)
+}
+
+func assertRejectedVisitCursors(
+	t *testing.T,
+	svc *Service,
+	actor, other identity.Principal,
+	input AssistantVisitRequest,
+	first AssistantVisitPage,
+) {
+	t.Helper()
 	for _, attempt := range []struct {
 		actor  identity.Principal
 		change func(*AssistantVisitRequest)
@@ -148,16 +167,13 @@ func TestAssistantVisitsCursorBindsActorFiltersAndWindow(t *testing.T) {
 			t.Fatalf("changed cursor query %+v error=%v", changed, err)
 		}
 	}
-	roles.matrix["reviewer"] = []string{appaccess.PermIdentityPortalView}
-	if _, err := svc.ListAssistantVisits(t.Context(), actor, testAccess(), input); !errors.Is(err, apperrors.ErrAccessDenied) {
-		t.Fatalf("cursor survived permission revocation: %v", err)
-	}
-	if len(source.queries) != 2 || len(audit.entries) != 2 {
-		t.Fatalf("queries=%d audits=%d after rejected cursors", len(source.queries), len(audit.entries))
-	}
-	for i, entry := range audit.entries {
+}
+
+func assertVisitAuditEntries(t *testing.T, entries []domainaudit.Entry, cursor string) {
+	t.Helper()
+	for i, entry := range entries {
 		data, err := json.Marshal(entry)
-		if err != nil || strings.Contains(strings.ToLower(string(data)), "a raw query") || strings.Contains(string(data), first.NextCursor) ||
+		if err != nil || strings.Contains(strings.ToLower(string(data)), "a raw query") || strings.Contains(string(data), cursor) ||
 			entry.Metadata["scope"] != visitScopeOrganization || entry.Metadata["hasVisitorQuery"] != true || entry.Metadata["cursorPage"] != (i == 1) {
 			t.Fatalf("audit %d has incorrect metadata %s, err=%v", i, data, err)
 		}
