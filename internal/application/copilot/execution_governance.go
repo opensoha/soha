@@ -194,7 +194,10 @@ func (s *Service) queuedDSHBindings(ctx context.Context, principal domainidentit
 	}
 	bindings = append(bindings, domaincopilot.AgentToolBinding{ID: "harness.request_input", ToolName: "harness.request_input", ToolKind: "internal_api", AdapterID: "harness", PermissionKey: appaccess.PermObserveAIChatUse})
 	if input.AssistantMeshMCP != nil {
-		bindings = []domaincopilot.AgentToolBinding{{ID: "docker.projects.get", ToolName: "docker.projects.get", ToolKind: "mcp", AdapterID: "docker.v1", PermissionKey: appaccess.PermDockerProjectsView}}
+		toolName := input.AssistantMeshMCP.EffectiveToolName()
+		adapterID := firstNonEmpty(input.AssistantMeshMCP.AdapterID, "docker.v1")
+		permissionKey := firstNonEmpty(input.AssistantMeshMCP.PermissionKey, appaccess.PermDockerProjectsView)
+		bindings = []domaincopilot.AgentToolBinding{{ID: toolName, ToolName: toolName, ToolKind: "mcp", AdapterID: adapterID, PermissionKey: permissionKey}}
 	}
 	bindings = slices.DeleteFunc(bindings, func(b domaincopilot.AgentToolBinding) bool {
 		return b.ToolName == "agent.delegate" || b.ToolName == "artifact.preview" || b.ToolName == "change.request" || slices.Contains(metadata.Toolset.DisabledToolNames, b.ToolName)
@@ -208,7 +211,9 @@ func (s *Service) queuedDSHBindings(ctx context.Context, principal domainidentit
 		return nil, nativeCatalogSnapshot{}, err
 	}
 	if input.AssistantMeshMCP != nil {
-		if catalog.Tools["docker.projects.get"].Version != "1" {
+		toolName := input.AssistantMeshMCP.EffectiveToolName()
+		entry, ok := catalog.Tools[toolName]
+		if !ok || (toolName == "docker.projects.get" && entry.Version != "1") {
 			return nil, nativeCatalogSnapshot{}, apperrors.ErrAccessDenied
 		}
 		catalog.Tasks = nil

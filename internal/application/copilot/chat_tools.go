@@ -96,21 +96,42 @@ func (s *Service) executeChatAgentTool(ctx context.Context, run domaincopilot.Ag
 		ctx = appaigateway.WithNativeWorkbenchInvocation(ctx)
 	}
 	request := domainaigateway.ToolInvocationRequest{ToolName: binding.ToolName, CapabilityVersion: version, SessionID: run.SessionID, Input: arguments}
-	if binding.ToolName == "docker.projects.get" {
-		request.RequestID = run.ID
-		ctx = appaigateway.WithAssistantMeshProjectGrant(ctx)
+	ctx, request, meshBound, err := prepareAssistantMeshToolInvocation(ctx, run, binding.ToolName, request)
+	if err != nil {
+		return nil, err
 	}
 	result, err := gateway.InvokeTool(ctx, principal, request)
 	if err != nil {
 		return nil, err
 	}
-	if binding.ToolName == "docker.projects.get" && (result.RequiresApproval || result.Output == nil) {
+	if meshBound && (result.RequiresApproval || result.Output == nil || (result.RiskLevel != "" && result.RiskLevel != domainaigateway.RiskLevelRead)) {
 		return nil, apperrors.ErrAccessDenied
 	}
 	return chatToolOutput(binding.ToolName, result, remaining)
 }
 
+func prepareAssistantMeshToolInvocation(ctx context.Context, run domaincopilot.AgentRun, toolName string, request domainaigateway.ToolInvocationRequest) (context.Context, domainaigateway.ToolInvocationRequest, bool, error) {
+	meshRef, err := assistantMeshRunMCP(run)
+	if err != nil {
+		return ctx, request, false, err
+	}
+	if meshRef == nil && toolName != "docker.projects.get" {
+		return ctx, request, false, nil
+	}
+	if meshRef != nil && toolName != meshRef.EffectiveToolName() {
+		return ctx, request, false, apperrors.ErrAccessDenied
+	}
+	request.RequestID = run.ID
+	return assistantMeshGrantContext(ctx, toolName), request, true, nil
+}
+
 func chatAgentToolArguments(run domaincopilot.AgentRun, toolName string, input map[string]any) (map[string]any, error) {
+	if ref, err := assistantMeshRunMCP(run); err != nil || ref != nil {
+		if err != nil {
+			return nil, err
+		}
+		return assistantMeshToolArguments(run, toolName, input)
+	}
 	switch toolName {
 	case "docker.projects.get":
 		return assistantMeshProjectArguments(run, input)
@@ -144,7 +165,18 @@ func chatToolOutput(toolName string, result domainaigateway.ToolInvocationResult
 	if err != nil {
 		return nil, err
 	}
-	content := []rune(redaction.Text(string(data)))
+	redactedBytes := data
+	if toolName != "knowledge.search" && !strings.HasPrefix(toolName, "copilot.") {
+		var normalized any
+		if err := json.Unmarshal(data, &normalized); err != nil {
+			return nil, err
+		}
+		redactedBytes, err = json.Marshal(redaction.Value(normalized))
+		if err != nil {
+			return nil, err
+		}
+	}
+	content := []rune(redaction.Text(string(redactedBytes)))
 	maxCharacters := min(8000, remaining*4)
 	truncated := len(content) > maxCharacters
 	if truncated {

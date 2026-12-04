@@ -20879,9 +20879,10 @@ type AssistantMeshActionRequest_Parameters_AdditionalProperties struct {
 
 // AssistantMeshActionResult defines model for AssistantMeshActionResult.
 type AssistantMeshActionResult struct {
-	Asset   AssistantMeshAsset          `json:"asset"`
-	Project *AssistantMeshProjectResult `json:"project,omitempty"`
-	RunID   string                      `json:"runId,omitempty"`
+	Asset      AssistantMeshAsset                `json:"asset"`
+	Invocation *AssistantMeshMCPInvocationResult `json:"invocation,omitempty"`
+	Project    *AssistantMeshProjectResult       `json:"project,omitempty"`
+	RunID      string                            `json:"runId,omitempty"`
 }
 
 // AssistantMeshAsset defines model for AssistantMeshAsset.
@@ -20930,9 +20931,12 @@ type AssistantMeshAssetInput struct {
 	} `json:"parameters,omitempty"`
 
 	// SkillRef Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. On draft updates, omit this field to keep the existing reference or send null to clear it.
-	SkillRef   *AssistantMeshSkillReference `json:"skillRef,omitempty"`
-	Title      string                       `json:"title"`
-	WorkStatus AssistantMeshWorkStatus      `json:"workStatus,omitempty"`
+	SkillRef *AssistantMeshSkillReference `json:"skillRef,omitempty"`
+	Title    string                       `json:"title"`
+
+	// ToolName Optional allowlisted read-only AI Gateway tool name for kind=mcp proposals. Defaults to docker.projects.get when omitted.
+	ToolName   string                  `json:"toolName,omitempty"`
+	WorkStatus AssistantMeshWorkStatus `json:"workStatus,omitempty"`
 }
 
 // AssistantMeshAssetInputKind defines model for AssistantMeshAssetInput.Kind.
@@ -21283,6 +21287,14 @@ type AssistantMeshInquiryShareReplyInputKind string
 
 // AssistantMeshInquiryShareReplyInputMode Publishes one experience card to teams the assignee belongs to. Omit to use the existing publication workflow.
 type AssistantMeshInquiryShareReplyInputMode string
+
+// AssistantMeshMCPInvocationResult defines model for AssistantMeshMCPInvocationResult.
+type AssistantMeshMCPInvocationResult struct {
+	CapabilityVersion string `json:"capabilityVersion"`
+	OutputSummary     string `json:"outputSummary"`
+	Result            string `json:"result"`
+	ToolName          string `json:"toolName"`
+}
 
 // AssistantMeshManagedDevice defines model for AssistantMeshManagedDevice.
 type AssistantMeshManagedDevice struct {

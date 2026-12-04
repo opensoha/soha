@@ -140,6 +140,46 @@ class ValidatorAlignmentGuardTest(unittest.TestCase):
         self.assertFalse(gateway_approval_required(["plugins.installed.list"], tools))
         self.assertTrue(gateway_approval_required(["plugins.installed.list", "plugins.install"], tools))
 
+    def test_gateway_catalog_has_no_stale_baseline_approved_entries(self):
+        catalog = load_capability_catalog()
+        for section in ("tools", "resources", "prompts"):
+            stale = [item["name"] for item in catalog.get(section, []) if item.get("status") == "baseline-approved"]
+            self.assertEqual(stale, [], f"unexpected baseline-approved {section}: {stale}")
+
+    def test_every_official_skill_is_covered_by_preset_and_profile(self):
+        import validate_assets as va
+
+        catalog = load_capability_catalog()
+        gateway_tools = {tool["name"]: tool for tool in catalog["tools"]}
+        platform_catalog = va.load_platform_capability_catalog()
+        platform_caps = {cap["key"]: cap for cap in platform_catalog["capabilities"]}
+        ai_catalog = va.load_ai_platform_capability_catalog()
+        ai_caps = {cap["key"]: cap for cap in ai_catalog["capabilities"]}
+        permission_catalog, known_permissions = va.load_permission_catalog(va.default_contracts_permission_catalog())
+        skills_by_id, _ = va.validate_skills(
+            "0.1.5",
+            va.default_contracts_skill_schema(),
+            ai_caps,
+            known_permissions,
+            permission_catalog,
+        )
+        presets_by_id = va.validate_mcp_presets(
+            skills_by_id,
+            gateway_tools,
+            platform_caps,
+            va.default_contracts_mcp_preset_schema(),
+        )
+        profiles_by_id = va.validate_agent_profiles(
+            skills_by_id,
+            presets_by_id,
+            platform_caps,
+            va.default_contracts_agent_profile_schema(),
+        )
+        preset_skills = {sid for preset in presets_by_id.values() for sid in preset["skillRefs"]}
+        profile_skills = {sid for profile in profiles_by_id.values() for sid in profile["skillRefs"]}
+        self.assertEqual(sorted(set(skills_by_id) - preset_skills), [])
+        self.assertEqual(sorted(set(skills_by_id) - profile_skills), [])
+
 
 if __name__ == "__main__":
     unittest.main()

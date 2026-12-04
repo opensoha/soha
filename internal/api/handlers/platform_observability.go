@@ -302,14 +302,6 @@ func parsePlatformOperationFilter(c *gin.Context) (domainoperation.Filter, error
 		Limit:             parseLimit(c.Query("limit"), 50),
 	}, nil
 }
-func (h *PlatformHandler) ListMCPCapabilities(c *gin.Context) {
-	items, err := h.integration.ListCapabilities(c.Request.Context())
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Items(c, http.StatusOK, items)
-}
 
 type ReadinessProbe interface {
 	Ping(context.Context) error

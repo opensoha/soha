@@ -35,7 +35,7 @@ func TestNewPlatformHandlerWithResourcesAcceptsCapabilityDependency(t *testing.T
 	handler, err := NewPlatformHandlerWithResources(PlatformDependencies{
 		Clusters: &stubPlatformClusterService{}, Resources: resources,
 		Audit: &stubPlatformAuditService{}, Events: &stubPlatformEventService{},
-		Operations: &stubPlatformOperationService{}, Integration: stubPlatformIntegrationService{},
+		Operations: &stubPlatformOperationService{},
 	})
 	if err != nil {
 		t.Fatalf("NewPlatformHandlerWithResources() error = %v", err)
@@ -74,7 +74,7 @@ func TestNewPlatformHandlerWithResourcesRejectsTypedNilDependency(t *testing.T) 
 	_, err := NewPlatformHandlerWithResources(PlatformDependencies{
 		Clusters: clusters, Resources: resources,
 		Audit: &stubPlatformAuditService{}, Events: &stubPlatformEventService{},
-		Operations: &stubPlatformOperationService{}, Integration: stubPlatformIntegrationService{},
+		Operations: &stubPlatformOperationService{},
 	})
 	if err == nil || !strings.Contains(err.Error(), "clusters dependency is required") {
 		t.Fatalf("NewPlatformHandlerWithResources() error = %v, want typed nil clusters error", err)

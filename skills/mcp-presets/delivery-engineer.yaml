@@ -1,0 +1,384 @@
+schemaVersion: opensoha.dev/mcp-preset/v1
+id: delivery-engineer
+name: Delivery Engineering and App Hosting
+version: 0.1.0
+description: Delivery lifecycle preset covering application onboarding, release planning/execution, failure analysis, and workspace App Hosting publishing.
+riskLevel: execute
+skillRefs:
+  - delivery-developer
+  - delivery-tester
+  - app-hosting-publisher
+platformCapabilityRefs:
+  - cluster.inventory
+  - workload.read
+  - delivery.actions
+  - metrics
+requiredScopes:
+  - application
+  - environment
+  - cluster
+  - namespace
+tools:
+  - name: delivery.applications.list
+    description: List Applications
+    riskLevel: read
+    requiredScopes:
+      - businessLine
+      - application
+  - name: delivery.applications.detail
+    description: Get Application Detail
+    riskLevel: read
+    requiredScopes:
+      - businessLine
+      - application
+  - name: delivery.applications.create
+    description: Create Application
+    riskLevel: mutate
+    requiredScopes:
+      - businessLine
+  - name: delivery.onboarding.analyze_repo
+    description: Analyze Repository For Onboarding
+    riskLevel: analyze
+    requiredScopes:
+      - businessLine
+      - repository
+  - name: delivery.standards.dockerfile.generate
+    description: Generate Dockerfile Draft
+    riskLevel: analyze
+    requiredScopes:
+      - businessLine
+      - repository
+  - name: delivery.standards.dockerfile.validate
+    description: Validate Dockerfile Draft
+    riskLevel: analyze
+    requiredScopes:
+      - businessLine
+      - repository
+  - name: delivery.standards.helm.generate
+    description: Generate Helm Draft
+    riskLevel: analyze
+    requiredScopes:
+      - businessLine
+      - repository
+      - environment
+  - name: delivery.standards.k8s.validate
+    description: Validate Kubernetes Manifests
+    riskLevel: analyze
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.spec.render
+    description: Render Delivery Spec
+    riskLevel: analyze
+    requiredScopes:
+      - businessLine
+      - application
+      - environment
+  - name: delivery.application.bootstrap
+    description: Prepare Application Bootstrap
+    riskLevel: analyze
+    requiredScopes:
+      - businessLine
+      - application
+      - environment
+  - name: delivery.drafts.create
+    description: Create Delivery Draft
+    riskLevel: mutate
+    requiredScopes:
+      - businessLine
+      - application
+  - name: delivery.drafts.confirm
+    description: Confirm Delivery Draft
+    riskLevel: mutate
+    requiredScopes:
+      - businessLine
+      - application
+  - name: delivery.application_environments.list
+    description: List Application Environment Bindings
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.application_environments.runtime_summary
+    description: Read Application Environment Runtime Summary
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.application_environments.pods.list
+    description: List Application Service Pods
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.application_services.list
+    description: List Application Services
+    riskLevel: read
+    requiredScopes:
+      - application
+  - name: delivery.build_sources.list
+    description: List Build Sources
+    riskLevel: read
+    requiredScopes:
+      - application
+  - name: delivery.release_targets.list
+    description: List Release Targets
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.release_bundles.list
+    description: List Release Bundles
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.execution_tasks.list
+    description: List Execution Tasks
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.execution_logs.list
+    description: List Execution Logs
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+      - executionTask
+  - name: delivery.release.plan
+    description: Plan Delivery Release
+    riskLevel: analyze
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.plans.create
+    description: Create Delivery Plan
+    riskLevel: mutate
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.plans.confirm
+    description: Confirm Delivery Plan
+    riskLevel: execute
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.release_context.diff
+    description: Build Release Diff Context
+    riskLevel: analyze
+    requiredScopes:
+      - application
+      - environment
+      - releaseBundle
+  - name: delivery.rollback.context
+    description: Build Rollback Context
+    riskLevel: analyze
+    requiredScopes:
+      - application
+      - environment
+      - releaseBundle
+      - executionTask
+  - name: delivery.actions.trigger
+    description: Trigger Delivery Action
+    riskLevel: execute
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.workflows.create
+    description: Create Delivery Workflow
+    riskLevel: execute
+    requiredScopes:
+      - application
+      - service
+      - applicationEnvironment
+  - name: delivery.workflows.get
+    description: Get Delivery Workflow
+    riskLevel: read
+    requiredScopes:
+      - application
+      - service
+      - applicationEnvironment
+  - name: delivery.batches.create
+    description: Start Delivery Batch
+    riskLevel: execute
+    requiredScopes:
+      - application
+      - service
+      - applicationEnvironment
+  - name: delivery.batches.get
+    description: Get Delivery Batch
+    riskLevel: read
+    requiredScopes:
+      - application
+      - service
+      - applicationEnvironment
+  - name: delivery.batches.cancel
+    description: Cancel Delivery Batch
+    riskLevel: execute
+    requiredScopes:
+      - application
+      - service
+      - applicationEnvironment
+  - name: delivery.batches.assess
+    description: Assess Deployed Target
+    riskLevel: read
+    requiredScopes:
+      - application
+      - service
+      - applicationEnvironment
+  - name: delivery.template_updates.targets.list
+    description: List Delivery Template Update Targets
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+  - name: observability.metrics.assess
+    description: Assess Metric Conditions
+    riskLevel: read
+    requiredScopes:
+      - dataSource
+  - name: diagnosis.release_failure.analyze
+    description: Analyze Release Failure
+    riskLevel: analyze
+    requiredScopes:
+      - application
+      - environment
+      - executionTask
+  - name: gateway.manifest.read
+    description: Read Gateway Manifest
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.audience.search
+    description: Search App Hosting Audience Candidates
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.list
+    description: List Hosted Applications
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.create
+    description: Create Hosted Application
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.get
+    description: Get Hosted Application
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.visibility.set
+    description: Set Hosted Application Visibility
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.maintainers
+    description: Update Hosted Application Maintainers
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.offline
+    description: Take Hosted Application Offline
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.online
+    description: Bring Hosted Application Online
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.preflight
+    description: Preflight Hosted Application Bundle
+    riskLevel: analyze
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.revisions.list
+    description: List Hosted Application Revisions
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.rollback
+    description: Rollback Hosted Application Revision
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.workspace.publish
+    description: Publish Hosted Application From Assistant Workspace
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.approvals.list
+    description: List App Hosting Visibility Approvals
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.approvals.decide
+    description: Decide App Hosting Visibility Approval
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.suspend
+    description: Suspend Hosted Application
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.apps.unsuspend
+    description: Unsuspend Hosted Application
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.revisions.logs.read
+    description: Read Hosted App Revision Logs
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: apphosting.runtime_usage.read
+    description: Read Hosted App Runtime Usage
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+resources:
+  - name: "soha://delivery/applications"
+    description: Scoped application delivery topology, environments, and release targets.
+    requiredScopes:
+      - application
+      - environment
+  - name: "soha://delivery/execution-tasks"
+    description: Scoped execution tasks and logs for delivery and App Hosting operations.
+    requiredScopes:
+      - application
+      - environment
+prompts:
+  - name: soha.delivery.plan_release
+    description: Release planning prompt bounded to Gateway delivery evidence and approval gates.
+    requiredScopes:
+      - application
+      - environment
+guardrails:
+  - gateway_only
+  - approval_required_for_execute
+  - preserve_delivery_evidence
+  - no_direct_runtime_access
+  - no_secret_output

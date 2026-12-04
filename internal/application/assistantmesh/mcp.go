@@ -18,14 +18,16 @@ import (
 	identity "github.com/opensoha/soha/internal/domain/identity"
 	knowledge "github.com/opensoha/soha/internal/domain/knowledge"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/platform/redaction"
 )
 
 type CoreMCPGateway interface {
 	InvokeTool(context.Context, identity.Principal, gateway.ToolInvocationRequest) (gateway.ToolInvocationResult, error)
 }
 
-// MCPService shares a fixed Core capability. Endpoint and credential mode are
-// owned by AI Gateway and cannot be supplied by an employee or model.
+// MCPService shares policy-allowlisted read-only Core capabilities through AI
+// Gateway. Endpoint, credentials, and tool grants remain owned by AI Gateway
+// and cannot be supplied by an employee or model.
 type MCPService struct {
 	store       Store
 	settings    Settings
@@ -33,10 +35,21 @@ type MCPService struct {
 	gateway     CoreMCPGateway
 	audit       Audit
 	users       Users
+	policy      MCPToolPolicy
 }
 
 func NewMCPService(store Store, settings Settings, permissions *appaccess.PermissionResolver, gateway CoreMCPGateway, audit Audit, users Users) *MCPService {
-	return &MCPService{store: store, settings: settings, permissions: permissions, gateway: gateway, audit: audit, users: users}
+	return &MCPService{
+		store: store, settings: settings, permissions: permissions,
+		gateway: gateway, audit: audit, users: users, policy: DefaultMCPToolPolicy(),
+	}
+}
+
+func (s *MCPService) toolPolicy() MCPToolPolicy {
+	if s.policy != nil {
+		return s.policy
+	}
+	return DefaultMCPToolPolicy()
 }
 
 type mcpProposal struct {
@@ -85,11 +98,18 @@ func decodeMCP(rec domain.Record) (mcpProposal, error) {
 }
 
 func inspectMCPProposal(ctx context.Context, in domain.AssetInput) []string {
-	decision := appdlp.Inspect(ctx, meshDLPPolicy, []byte(in.Title+"\n"+in.Body))
+	decision := appdlp.Inspect(ctx, meshDLPPolicy, []byte(in.Title+"\n"+in.ToolName+"\n"+in.Body))
 	if !decision.Allowed && len(decision.MatchedRuleIDs) == 0 {
 		return []string{"inspection_unavailable"}
 	}
 	return decision.MatchedRuleIDs
+}
+
+func (p mcpProposal) effectiveToolName() string {
+	if tool := strings.TrimSpace(p.Input.ToolName); tool != "" {
+		return tool
+	}
+	return defaultMCPToolName
 }
 
 func (s *MCPService) visible(ctx context.Context, rec domain.Record, item mcpProposal, p identity.Principal) bool {
@@ -127,9 +147,22 @@ func (s *MCPService) Create(ctx context.Context, p identity.Principal, input dom
 	if err := s.authorize(ctx, p); err != nil {
 		return nil, err
 	}
-	if input.Kind != "mcp" || len(input.Files)+len(input.Dependencies)+len(input.Parameters) != 0 || input.Applicability != "" ||
-		strings.TrimSpace(input.Title) == "" || utf8.RuneCountInString(input.Title) > 256 || strings.TrimSpace(input.Body) == "" || len(input.Body) > 16<<10 {
+	if input.Kind != "mcp" || len(input.Files)+len(input.Dependencies)+len(input.Parameters) != 0 ||
+		input.Applicability != "" || input.SkillRef != nil || input.SkillRefSet ||
+		input.WorkStatus != "" || input.BlockerReason != "" ||
+		!utf8.ValidString(input.Title+input.Body+input.ToolName) ||
+		strings.TrimSpace(input.Title) == "" || utf8.RuneCountInString(input.Title) > 256 ||
+		strings.TrimSpace(input.Body) == "" || len(input.Body) > 16<<10 {
 		return nil, apperrors.ErrInvalidArgument
+	}
+	if input.ToolName != "" {
+		trimmed := strings.TrimSpace(input.ToolName)
+		if trimmed != input.ToolName {
+			return nil, apperrors.ErrInvalidArgument
+		}
+		if _, ok := s.toolPolicy().Lookup(trimmed); !ok {
+			return nil, apperrors.ErrInvalidArgument
+		}
 	}
 	if hits := inspectMCPProposal(ctx, input); len(hits) != 0 {
 		return nil, apperrors.ErrInvalidArgument
@@ -260,6 +293,9 @@ func (s *MCPService) transition(ctx context.Context, p identity.Principal, item 
 		if err := domain.ValidateAudience(p, req.Audience); err != nil {
 			return apperrors.ErrInvalidArgument
 		}
+		if _, ok := s.toolPolicy().Lookup(item.effectiveToolName()); !ok {
+			return apperrors.ErrAccessDenied
+		}
 		if len(inspectMCPProposal(ctx, item.Input)) != 0 {
 			return apperrors.ErrInvalidArgument
 		}
@@ -270,6 +306,9 @@ func (s *MCPService) transition(ctx context.Context, p identity.Principal, item 
 			return apperrors.ErrAccessDenied
 		}
 		if action == "approve" {
+			if _, ok := s.toolPolicy().Lookup(item.effectiveToolName()); !ok {
+				return apperrors.ErrAccessDenied
+			}
 			item.Status, item.Approved = "approved", time.Now().UTC()
 		} else {
 			if strings.TrimSpace(req.Reason) == "" || len(req.Reason) > 512 {
@@ -294,11 +333,26 @@ func (s *MCPService) transition(ctx context.Context, p identity.Principal, item 
 }
 
 func (s *MCPService) AuthorizeMCP(ctx context.Context, p identity.Principal, id, digest string) error {
-	if err := s.authorize(ctx, p); err != nil {
-		return err
-	}
-	_, _, err := s.approved(ctx, p, id, digest)
+	_, _, _, err := s.ResolveMCPTool(ctx, p, id, digest)
 	return err
+}
+
+func (s *MCPService) ResolveMCPTool(ctx context.Context, p identity.Principal, id, digest string) (string, string, string, error) {
+	if err := s.authorize(ctx, p); err != nil {
+		return "", "", "", err
+	}
+	_, item, err := s.approved(ctx, p, id, digest)
+	if err != nil {
+		return "", "", "", err
+	}
+	spec, ok := s.toolPolicy().Lookup(item.effectiveToolName())
+	if !ok {
+		return "", "", "", apperrors.ErrAccessDenied
+	}
+	if spec.CapabilityVersion == "" {
+		return "", "", "", apperrors.ErrUnsupportedOperation
+	}
+	return spec.ToolName, spec.AdapterID, spec.PermissionKey, nil
 }
 
 func (s *MCPService) approved(ctx context.Context, p identity.Principal, id, digest string) (domain.Record, mcpProposal, error) {
@@ -317,42 +371,119 @@ func (s *MCPService) approved(ctx context.Context, p identity.Principal, id, dig
 }
 
 func (s *MCPService) invoke(ctx context.Context, p identity.Principal, id string, req ActionRequest) (map[string]any, error) {
+	if len(req.RequestID) > 128 {
+		return nil, apperrors.ErrInvalidArgument
+	}
 	rec, item, err := s.approved(ctx, p, id, req.ExpectedDigest)
 	if err != nil {
 		return nil, err
 	}
-	projectID, err := uuid.Parse(req.ResourceID)
-	if err != nil || projectID.String() != req.ResourceID {
-		return nil, apperrors.ErrInvalidArgument
+	toolName := item.effectiveToolName()
+	spec, allowed := s.toolPolicy().Lookup(toolName)
+	if !allowed {
+		s.recordInvokeAudit(ctx, p, id, toolName, "deny")
+		return nil, apperrors.ErrAccessDenied
+	}
+	toolInput, err := spec.BuildInput(req)
+	if err != nil {
+		return nil, err
 	}
 	if s.gateway == nil {
 		return nil, apperrors.ErrServiceUnavailable
 	}
-	result, err := s.gateway.InvokeTool(appaigateway.WithAssistantMeshProjectGrant(ctx), p, gateway.ToolInvocationRequest{
-		ToolName: "docker.projects.get", CapabilityVersion: "1",
-		Input: map[string]any{"projectId": req.ResourceID}, RequestID: req.RequestID,
+	invokeCtx := appaigateway.WithAssistantMeshToolGrant(ctx, spec.ToolName)
+	if spec.ToolName == defaultMCPToolName {
+		invokeCtx = appaigateway.WithAssistantMeshProjectGrant(invokeCtx)
+	}
+	result, err := s.gateway.InvokeTool(invokeCtx, p, gateway.ToolInvocationRequest{
+		ToolName: spec.ToolName, CapabilityVersion: spec.CapabilityVersion,
+		Input: toolInput, RequestID: req.RequestID,
 	})
 	if err != nil {
+		s.recordInvokeAudit(ctx, p, id, spec.ToolName, "deny")
 		return nil, err
 	}
-	return mcpInvocationResult(rec, item, req.ResourceID, result)
+	out, err := mcpInvocationResult(rec, item, spec, toolInput, result)
+	if err != nil {
+		s.recordInvokeAudit(ctx, p, id, spec.ToolName, "deny")
+		return nil, err
+	}
+	s.recordInvokeAudit(ctx, p, id, spec.ToolName, "success")
+	return out, nil
 }
 
-func mcpInvocationResult(rec domain.Record, p mcpProposal, requested string, result gateway.ToolInvocationResult) (map[string]any, error) {
+func (s *MCPService) recordInvokeAudit(ctx context.Context, p identity.Principal, id, toolName, outcome string) {
+	if s.audit == nil {
+		return
+	}
+	_ = s.audit.Record(ctx, audit.Entry{
+		ActorID: p.UserID, ResourceKind: "AssistantMeshMCP", ResourceName: id,
+		Action: "assistant_mesh.mcp.invoke", Result: outcome,
+		Metadata: map[string]any{"toolName": toolName},
+	})
+}
+
+func mcpInvocationResult(rec domain.Record, p mcpProposal, spec MCPToolSpec, toolInput map[string]any, result gateway.ToolInvocationResult) (map[string]any, error) {
 	if result.RequiresApproval || result.Output == nil {
+		return nil, apperrors.ErrAccessDenied
+	}
+	if result.RiskLevel != "" && result.RiskLevel != gateway.RiskLevelRead {
 		return nil, apperrors.ErrAccessDenied
 	}
 	data, err := json.Marshal(result.Output)
 	if err != nil {
 		return nil, err
 	}
-	var project struct {
-		ID     string `json:"id"`
-		Name   string `json:"name"`
-		Status string `json:"status"`
+	var normalized any
+	if err := json.Unmarshal(data, &normalized); err != nil {
+		return nil, err
 	}
-	if json.Unmarshal(data, &project) != nil || project.ID != requested {
-		return nil, apperrors.ErrConflict
+	redactedData, err := json.Marshal(redaction.Value(normalized))
+	if err != nil {
+		return nil, err
 	}
-	return map[string]any{"asset": mcpView(rec, p, false), "project": project}, nil
+	summary := redactedOutputSummary(redactedData)
+	version := strings.TrimSpace(result.CapabilityVersion)
+	if version == "" {
+		version = strings.TrimSpace(spec.CapabilityVersion)
+	}
+	if version == "" {
+		version = "1"
+	}
+	invocation := map[string]any{
+		"toolName":          spec.ToolName,
+		"capabilityVersion": version,
+		"result":            firstNonEmptyResult(result.Result),
+		"outputSummary":     summary,
+	}
+	out := map[string]any{"asset": mcpView(rec, p, false), "invocation": invocation}
+	if spec.ToolName == defaultMCPToolName {
+		var project struct {
+			ID     string `json:"id"`
+			Name   string `json:"name"`
+			Status string `json:"status"`
+		}
+		requested, _ := toolInput["projectId"].(string)
+		if json.Unmarshal(data, &project) != nil || project.ID != requested {
+			return nil, apperrors.ErrConflict
+		}
+		out["project"] = project
+	}
+	return out, nil
+}
+
+func redactedOutputSummary(data []byte) string {
+	const maxRunes = 8000
+	text := []rune(redaction.Text(string(data)))
+	if len(text) > maxRunes {
+		return string(text[:maxRunes])
+	}
+	return string(text)
+}
+
+func firstNonEmptyResult(value string) string {
+	if trimmed := strings.TrimSpace(value); trimmed != "" {
+		return trimmed
+	}
+	return "success"
 }

@@ -10465,6 +10465,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @deprecated
+         * @description Deprecated and removed from Soha Core runtime (Task148 B3). Use GET /api/v1/ai-gateway/capabilities instead. Retained in OpenAPI 0.2.x as a deprecated tombstone for SDK baseline compatibility.
+         */
         get: operations["listMCPCapabilities"];
         put?: never;
         post?: never;
@@ -22482,6 +22486,8 @@ export interface components {
             kind: "skill" | "experience_card" | "work_pulse" | "mcp";
             title: string;
             body: string;
+            /** @description Optional allowlisted read-only AI Gateway tool name for kind=mcp proposals. Defaults to docker.projects.get when omitted. */
+            toolName?: string;
             applicability?: string;
             /** @description Only experience cards can reference a Skill. The reference must identify a currently published, successfully trialed Skill version that the publishing user is authorized to use. On draft updates, omit this field to keep the existing reference or send null to clear it. */
             skillRef?: components["schemas"]["AssistantMeshSkillReference"] | null;
@@ -22619,6 +22625,13 @@ export interface components {
             asset: components["schemas"]["AssistantMeshAsset"];
             runId?: string;
             project?: components["schemas"]["AssistantMeshProjectResult"];
+            invocation?: components["schemas"]["AssistantMeshMCPInvocationResult"];
+        };
+        AssistantMeshMCPInvocationResult: {
+            toolName: string;
+            capabilityVersion: string;
+            result: string;
+            outputSummary: string;
         };
         AssistantMeshActionEnvelope: {
             data: components["schemas"]["AssistantMeshActionResult"];
@@ -42019,6 +42032,7 @@ export type AssistantMeshExtractRequest = components['schemas']['AssistantMeshEx
 export type AssistantMeshActionRequest = components['schemas']['AssistantMeshActionRequest'];
 export type AssistantMeshProjectResult = components['schemas']['AssistantMeshProjectResult'];
 export type AssistantMeshActionResult = components['schemas']['AssistantMeshActionResult'];
+export type AssistantMeshMCPInvocationResult = components['schemas']['AssistantMeshMCPInvocationResult'];
 export type AssistantMeshActionEnvelope = components['schemas']['AssistantMeshActionEnvelope'];
 export type AssistantMeshSettings = components['schemas']['AssistantMeshSettings'];
 export type AssistantMeshInquiryAuditInput = components['schemas']['AssistantMeshInquiryAuditInput'];

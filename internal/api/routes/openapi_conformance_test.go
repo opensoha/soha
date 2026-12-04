@@ -459,3 +459,22 @@ func normalizeBidirectionalRoutePattern(path string) string {
 	}
 	return strings.Join(segments, "/")
 }
+
+func TestLegacyMCPCapabilitiesRouteRemoved(t *testing.T) {
+	document := decodeOpenAPIDocument(t)
+	baseURL := strings.TrimSuffix(document.Servers[0].URL, "/")
+
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	registerPublicRoutes(router.Group(baseURL), allRoutesEnabledConfig(), routeTestDependencies())
+	registerProtectedRoutes(router.Group(baseURL), allRoutesEnabledConfig(), routeTestDependencies())
+	for _, route := range router.Routes() {
+		if route.Method == "GET" && normalizeRoutePattern(route.Path) == baseURL+"/mcp/capabilities" {
+			t.Fatalf("legacy route %s %s must remain removed from Core runtime", route.Method, route.Path)
+		}
+	}
+	legacy, ok := document.Paths["/mcp/capabilities"]
+	if !ok || legacy.Get == nil || !legacy.Get.Deprecated {
+		t.Fatalf("OpenAPI GET /mcp/capabilities must be marked deprecated for 0.2.x SDK compatibility")
+	}
+}

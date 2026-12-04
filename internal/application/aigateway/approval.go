@@ -21,8 +21,8 @@ import (
 )
 
 func (s *Service) holdToolInvocation(ctx context.Context, principal domainidentity.Principal, input domainaigateway.ToolInvocationRequest, tool domainaigateway.ToolCapability, decision gatewayRiskDecision, redactionSummary gatewayRedactionAuditSummary) (domainaigateway.ToolInvocationResult, error) {
-	if assistantMeshProjectGrantRequired(ctx) {
-		_ = s.recordToolAuditWithRedaction(ctx, principal, input, tool, "deny", "shared project read requires immediate authorization", nil, redactionSummary)
+	if assistantMeshRestrictedInvocation(ctx) {
+		_ = s.recordToolAuditWithRedaction(ctx, principal, input, tool, "deny", "shared Assistant Mesh tool read requires immediate read-only authorization", nil, redactionSummary)
 		return domainaigateway.ToolInvocationResult{}, apperrors.ErrAccessDenied
 	}
 	if nativeUnownedApproval(ctx) {

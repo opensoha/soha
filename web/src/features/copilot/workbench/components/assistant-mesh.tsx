@@ -1172,8 +1172,13 @@ export function AssistantMesh({
                     >
                       <Space orientation="vertical" size={10} style={{ width: '100%' }}>
                         <Flex gap={8} wrap="wrap" align="center">
-                          <Text>固定工具</Text>
-                          <Tag>native · docker.projects.get</Tag>
+                          <Text>委托工具</Text>
+                          <Tag>
+                            native ·{' '}
+                            {asset.published?.input.toolName ||
+                              asset.draft?.toolName ||
+                              'docker.projects.get'}
+                          </Tag>
                           <Text type="secondary">按调用人 Soha 权限（RBAC）</Text>
                         </Flex>
                         <Text type="secondary">

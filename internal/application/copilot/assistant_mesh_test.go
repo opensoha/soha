@@ -116,3 +116,45 @@ func TestAssistantMeshSkillReauthorizesFrozenPackage(t *testing.T) {
 		t.Fatalf("revoked run continued: %v", err)
 	}
 }
+
+type meshGenericGateway struct {
+	expectedTool string
+	allowed      string
+	seen         []string
+}
+
+func (m *meshGenericGateway) InvokeTool(_ context.Context, p identity.Principal, call gateway.ToolInvocationRequest) (gateway.ToolInvocationResult, error) {
+	cluster, _ := call.Input["clusterId"].(string)
+	m.seen = append(m.seen, call.ToolName+":"+cluster)
+	if p.UserID != "caller" || call.ToolName != m.expectedTool || cluster != m.allowed || len(call.SecretRefs) != 0 {
+		return gateway.ToolInvocationResult{}, apperrors.ErrAccessDenied
+	}
+	return gateway.ToolInvocationResult{Output: map[string]any{"clusterId": cluster, "namespaces": []string{"default"}}}, nil
+}
+
+func TestAssistantMeshMCPNonDockerToolRechecksReceipt(t *testing.T) {
+	tools := &meshGenericGateway{expectedTool: "k8s.namespaces.list", allowed: "cluster-a"}
+	s := &Service{}
+	s.runtime.Tools = tools
+	run := domain.AgentRun{
+		ID: "agent:mesh-ns",
+		Input: map[string]any{
+			"_sohaAssistantMeshMCP": domain.AssistantMeshMCP{AssetID: "proposal-ns", ToolName: "k8s.namespaces.list"},
+		},
+	}
+	principal := identity.Principal{UserID: "caller"}
+	raw, _ := json.Marshal(map[string]any{"clusterId": "cluster-a"})
+	in := domain.DSHToolCall{ToolName: "k8s_namespaces_list", CallID: "ns-call", InputHash: "h1", Input: raw}
+	cp := dshCheckpoint{ToolResults: map[string]domain.DSHToolResult{
+		"ns-call": {InputHash: "h1", Output: json.RawMessage(`{"content":"{\"clusterId\":\"cluster-a\",\"namespaces\":[\"default\"]}"}`)},
+	}}
+	res, err := s.settleDSHTool(t.Context(), domain.NativeLease{Run: run}, cp, principal, in)
+	if err != nil || len(res.Output) == 0 {
+		t.Fatalf("authorized non-docker mesh tool lost receipt: %+v, %v", res, err)
+	}
+	// Revoking cluster access must block cached receipt replay.
+	tools.allowed = ""
+	if _, err := s.settleDSHTool(t.Context(), domain.NativeLease{Run: run}, cp, principal, in); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("revoked non-docker mesh tool returned stale receipt: %v", err)
+	}
+}

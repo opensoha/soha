@@ -49,6 +49,7 @@ type AssetInput struct {
 	Kind          string               `json:"kind"`
 	Title         string               `json:"title"`
 	Body          string               `json:"body"`
+	ToolName      string               `json:"toolName,omitempty"`
 	Applicability string               `json:"applicability,omitempty"`
 	SkillRef      *SkillReference      `json:"skillRef,omitempty"`
 	Files         map[string]string    `json:"files,omitempty"`
@@ -94,6 +95,9 @@ type Parameter struct {
 func (in AssetInput) Validate() error {
 	if err := in.validateKindFields(); err != nil {
 		return err
+	}
+	if in.ToolName != "" {
+		return invalid("only mcp proposals can declare toolName")
 	}
 	if in.Kind != KindWorkPulse && (in.WorkStatus != "" || in.BlockerReason != "") {
 		return invalid("this asset kind cannot define work pulse fields")

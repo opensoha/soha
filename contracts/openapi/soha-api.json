@@ -8301,6 +8301,9 @@
           "asset": {
             "$ref": "#/components/schemas/AssistantMeshAsset"
           },
+          "invocation": {
+            "$ref": "#/components/schemas/AssistantMeshMCPInvocationResult"
+          },
           "project": {
             "$ref": "#/components/schemas/AssistantMeshProjectResult"
           },
@@ -8489,6 +8492,13 @@
           "title": {
             "maxLength": 256,
             "minLength": 1,
+            "type": "string"
+          },
+          "toolName": {
+            "description": "Optional allowlisted read-only AI Gateway tool name for kind=mcp proposals. Defaults to docker.projects.get when omitted.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
             "type": "string"
           },
           "workStatus": {
@@ -9605,6 +9615,37 @@
         "required": [
           "deviceId",
           "proofHash"
+        ],
+        "type": "object"
+      },
+      "AssistantMeshMCPInvocationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilityVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "outputSummary": {
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "result": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "toolName": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "capabilityVersion",
+          "result",
+          "outputSummary"
         ],
         "type": "object"
       },
@@ -139207,6 +139248,8 @@
     },
     "/mcp/capabilities": {
       "get": {
+        "deprecated": true,
+        "description": "Deprecated and removed from Soha Core runtime (Task148 B3). Use GET /api/v1/ai-gateway/capabilities instead. Retained in OpenAPI 0.2.x as a deprecated tombstone for SDK baseline compatibility.",
         "operationId": "listMCPCapabilities",
         "responses": {
           "200": {

@@ -1,0 +1,46 @@
+schemaVersion: opensoha.dev/agent-profile/v1
+id: platform-readonly-governance
+name: Platform Readonly Governance
+version: 0.1.0
+description: Read-only profile for unified compute inspection and AI Gateway governance/audit review.
+mode: inspection
+providerKind: soha-agent-runtime
+skillRefs:
+  - compute-sre
+  - gateway-governance
+mcpPresetRefs:
+  - platform-readonly-governance
+capabilityRefs:
+  - compute_sre_inspection
+  - gateway_governance_review
+platformCapabilityRefs:
+  - cluster.inventory
+  - configuration.inventory
+  - rbac.inventory
+requiredScopes:
+  - cluster
+  - namespace
+enabledToolRefs:
+  - compute.overview.read
+  - compute.resources.read
+  - compute.resource_relations.list
+  - compute.tasks.list
+  - compute.tasks.get
+  - compute.task_logs.list
+  - gateway.manifest.read
+  - gateway.governance.status
+  - gateway.audit_logs.list
+disabledToolRefs:
+  - k8s.exec
+  - k8s.apply
+  - k8s.delete
+  - delivery.actions.trigger
+budgets:
+  defaultTimeRangeMinutes: 60
+  timeoutSeconds: 120
+  maxLogLines: 500
+guardrails:
+  - read_only
+  - no_direct_provider_access
+  - no_secret_output
+  - scoped_governance_evidence

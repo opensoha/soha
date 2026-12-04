@@ -28,6 +28,7 @@ type AssistantMeshSkillReader interface {
 
 type AssistantMeshMCPReader interface {
 	AuthorizeMCP(context.Context, identity.Principal, string, string) error
+	ResolveMCPTool(context.Context, identity.Principal, string, string) (string, string, string, error)
 }
 
 func (s *Service) SetAssistantMeshSkills(reader AssistantMeshSkillReader) {
@@ -58,9 +59,11 @@ func (s *Service) LaunchAssistantMeshMCP(ctx context.Context, principal identity
 	if s.assistantMeshMCP == nil {
 		return "", apperrors.ErrServiceUnavailable
 	}
-	if err := s.assistantMeshMCP.AuthorizeMCP(ctx, principal, ref.AssetID, ref.Digest); err != nil {
+	toolName, adapterID, permissionKey, err := s.assistantMeshMCP.ResolveMCPTool(ctx, principal, ref.AssetID, ref.Digest)
+	if err != nil {
 		return "", err
 	}
+	ref.ToolName, ref.AdapterID, ref.PermissionKey = toolName, adapterID, permissionKey
 	return s.launchAssistantMeshRun(ctx, principal, sessionID, domain.WorkbenchSendMessageInput{
 		Content: prompt, RequestID: requestID, AssistantMeshMCP: &ref,
 	})
@@ -291,14 +294,32 @@ func (s *Service) requireAssistantMeshDependencies(ctx context.Context, principa
 	return nil
 }
 
+func assistantMeshRunMCP(run domain.AgentRun) (*domain.AssistantMeshMCP, error) {
+	value, exists := run.Input["_sohaAssistantMeshMCP"]
+	if !exists || value == nil {
+		return nil, nil
+	}
+	raw, err := json.Marshal(value)
+	var ref domain.AssistantMeshMCP
+	if err != nil || json.Unmarshal(raw, &ref) != nil {
+		return nil, apperrors.ErrAccessDenied
+	}
+	return &ref, nil
+}
+
 func (s *Service) reauthorizeAssistantMeshRun(ctx context.Context, principal identity.Principal, run domain.AgentRun) error {
-	if value, exists := run.Input["_sohaAssistantMeshMCP"]; exists {
-		raw, err := json.Marshal(value)
-		var ref domain.AssistantMeshMCP
-		if err != nil || json.Unmarshal(raw, &ref) != nil || s.assistantMeshMCP == nil {
+	if ref, err := assistantMeshRunMCP(run); err != nil || ref != nil {
+		if err != nil || s.assistantMeshMCP == nil {
 			return apperrors.ErrAccessDenied
 		}
-		return s.assistantMeshMCP.AuthorizeMCP(ctx, principal, ref.AssetID, ref.Digest)
+		toolName, _, _, err := s.assistantMeshMCP.ResolveMCPTool(ctx, principal, ref.AssetID, ref.Digest)
+		if err != nil {
+			return err
+		}
+		if toolName != ref.EffectiveToolName() {
+			return apperrors.ErrAccessDenied
+		}
+		return nil
 	}
 	ref, err := assistantMeshRunSkill(run)
 	if err != nil || ref == nil {
@@ -309,7 +330,8 @@ func (s *Service) reauthorizeAssistantMeshRun(ctx context.Context, principal ide
 }
 
 func assistantMeshProjectArguments(run domain.AgentRun, input map[string]any) (map[string]any, error) {
-	if run.Input["_sohaAssistantMeshMCP"] == nil {
+	ref, err := assistantMeshRunMCP(run)
+	if err != nil || ref == nil || ref.EffectiveToolName() != "docker.projects.get" {
 		return nil, apperrors.ErrAccessDenied
 	}
 	project, ok := input["projectId"].(string)
@@ -320,12 +342,134 @@ func assistantMeshProjectArguments(run domain.AgentRun, input map[string]any) (m
 	return map[string]any{"projectId": project}, nil
 }
 
-func (s *Service) recheckAssistantMeshProject(ctx context.Context, run domain.AgentRun, principal identity.Principal, raw json.RawMessage, expectedContent string) error {
+func assistantMeshToolArguments(run domain.AgentRun, toolName string, input map[string]any) (map[string]any, error) {
+	ref, err := assistantMeshRunMCP(run)
+	if err != nil || ref == nil || ref.EffectiveToolName() != toolName {
+		return nil, apperrors.ErrAccessDenied
+	}
+	if toolName == "docker.projects.get" {
+		return assistantMeshProjectArguments(run, input)
+	}
+	if toolName == "k8s.namespaces.list" {
+		args, err := boundedStringIntArgs(input, []string{"clusterId"}, nil, 0)
+		if err != nil || stringValue(args["clusterId"]) == "" {
+			return nil, apperrors.ErrInvalidArgument
+		}
+		return args, nil
+	}
+	if chatKubernetesReadTool(toolName) {
+		args, err := chatResourceToolArguments(run, toolName, input)
+		if err != nil {
+			return nil, err
+		}
+		return validateMeshK8sBounds(toolName, args)
+	}
+	return assistantMeshNonK8sArguments(toolName, input)
+}
+
+func validateMeshK8sBounds(toolName string, args map[string]any) (map[string]any, error) {
+	for _, v := range args {
+		if text, ok := v.(string); ok && strings.TrimSpace(text) == "*" {
+			return nil, apperrors.ErrInvalidArgument
+		}
+	}
+	if toolName == "k8s.events.list" {
+		if raw, exists := args["limit"]; exists {
+			limit, ok := exactBoundedInt(raw, 1, 200)
+			if !ok {
+				return nil, apperrors.ErrInvalidArgument
+			}
+			args["limit"] = limit
+		}
+	}
+	return args, nil
+}
+
+func assistantMeshNonK8sArguments(toolName string, input map[string]any) (map[string]any, error) {
+	switch toolName {
+	case "compute.overview.read", "gateway.manifest.read":
+		if len(input) != 0 {
+			return nil, apperrors.ErrInvalidArgument
+		}
+		return map[string]any{}, nil
+	case "delivery.applications.list":
+		return boundedStringIntArgs(input, []string{"search"}, []string{"limit"}, 100)
+	case "delivery.applications.detail":
+		args, err := boundedStringIntArgs(input, []string{"applicationId"}, nil, 0)
+		if err != nil || stringValue(args["applicationId"]) == "" {
+			return nil, apperrors.ErrInvalidArgument
+		}
+		return args, nil
+	case "delivery.execution_tasks.list":
+		args, err := boundedStringIntArgs(input, []string{"applicationId", "applicationEnvironmentId"}, []string{"limit"}, 100)
+		if err != nil || stringValue(args["applicationId"]) == "" {
+			return nil, apperrors.ErrInvalidArgument
+		}
+		return args, nil
+	default:
+		return nil, apperrors.ErrAccessDenied
+	}
+}
+
+func exactBoundedInt(val any, minVal, maxVal int) (int, bool) {
+	switch v := val.(type) {
+	case int:
+		return v, v >= minVal && v <= maxVal
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) || math.Trunc(v) != v || v < float64(minVal) || v > float64(maxVal) {
+			return 0, false
+		}
+		return int(v), true
+	default:
+		return 0, false
+	}
+}
+
+func boundedStringIntArgs(input map[string]any, stringKeys, intKeys []string, maxInt int) (map[string]any, error) {
+	out := make(map[string]any, len(input))
+	for key, val := range input {
+		switch {
+		case slices.Contains(stringKeys, key):
+			text, ok := val.(string)
+			text = strings.TrimSpace(text)
+			if !ok || text == "" || text == "*" || len(text) > 256 {
+				return nil, apperrors.ErrInvalidArgument
+			}
+			out[key] = text
+		case slices.Contains(intKeys, key):
+			num, ok := exactBoundedInt(val, 1, maxInt)
+			if !ok {
+				return nil, apperrors.ErrInvalidArgument
+			}
+			out[key] = num
+		default:
+			return nil, apperrors.ErrInvalidArgument
+		}
+	}
+	return out, nil
+}
+
+func assistantMeshGrantContext(ctx context.Context, toolName string) context.Context {
+	ctx = appaigateway.WithAssistantMeshToolGrant(ctx, toolName)
+	if toolName == "docker.projects.get" {
+		return appaigateway.WithAssistantMeshProjectGrant(ctx)
+	}
+	return ctx
+}
+
+func assistantMeshCapabilityVersion(toolName string) string {
+	if toolName == "docker.projects.get" || strings.HasPrefix(toolName, "k8s.") {
+		return "1"
+	}
+	return ""
+}
+
+func (s *Service) recheckAssistantMeshTool(ctx context.Context, run domain.AgentRun, principal identity.Principal, toolName string, raw json.RawMessage, expectedContent string) error {
 	var input map[string]any
 	if err := json.Unmarshal(raw, &input); err != nil {
 		return apperrors.ErrInvalidArgument
 	}
-	args, err := assistantMeshProjectArguments(run, input)
+	args, err := assistantMeshToolArguments(run, toolName, input)
 	if err != nil {
 		return err
 	}
@@ -333,17 +477,17 @@ func (s *Service) recheckAssistantMeshProject(ctx context.Context, run domain.Ag
 		return apperrors.ErrServiceUnavailable
 	}
 	ctx = appaigateway.WithNativeWorkbenchInvocation(ctx)
-	ctx = appaigateway.WithAssistantMeshProjectGrant(ctx)
+	ctx = assistantMeshGrantContext(ctx, toolName)
 	current, err := s.runtime.Tools.InvokeTool(ctx, principal, domainaigateway.ToolInvocationRequest{
-		ToolName: "docker.projects.get", CapabilityVersion: "1", SessionID: run.SessionID, RequestID: run.ID, Input: args,
+		ToolName: toolName, CapabilityVersion: assistantMeshCapabilityVersion(toolName), SessionID: run.SessionID, RequestID: run.ID, Input: args,
 	})
 	if err != nil {
 		return err
 	}
-	if current.RequiresApproval || current.Output == nil {
+	if current.RequiresApproval || current.Output == nil || (current.RiskLevel != "" && current.RiskLevel != domainaigateway.RiskLevelRead) {
 		return apperrors.ErrAccessDenied
 	}
-	projected, err := chatToolOutput("docker.projects.get", current, 8000)
+	projected, err := chatToolOutput(toolName, current, 8000)
 	if err != nil {
 		return err
 	}
@@ -354,26 +498,35 @@ func (s *Service) recheckAssistantMeshProject(ctx context.Context, run domain.Ag
 }
 
 func (s *Service) recheckAssistantMeshToolObservation(ctx context.Context, run domain.AgentRun, principal identity.Principal, input, output json.RawMessage) error {
+	ref, err := assistantMeshRunMCP(run)
+	if err != nil || ref == nil {
+		return apperrors.ErrAccessDenied
+	}
 	var evidence map[string]any
 	if json.Unmarshal(output, &evidence) != nil {
 		return apperrors.ErrAccessDenied
 	}
-	return s.recheckAssistantMeshProject(ctx, run, principal, input, stringValue(evidence["content"]))
+	return s.recheckAssistantMeshTool(ctx, run, principal, ref.EffectiveToolName(), input, stringValue(evidence["content"]))
 }
 
 func (s *Service) recheckAssistantMeshProjectHistory(ctx context.Context, run domain.AgentRun, principal identity.Principal) error {
-	if run.Input["_sohaAssistantMeshMCP"] == nil {
+	ref, err := assistantMeshRunMCP(run)
+	if err != nil {
+		return err
+	}
+	if ref == nil {
 		return nil
 	}
+	toolName := ref.EffectiveToolName()
 	for _, execution := range run.ToolExecutions {
-		if execution.ToolName != "docker.projects.get" || execution.Status != "success" {
+		if execution.ToolName != toolName || execution.Status != "success" {
 			continue
 		}
 		raw, err := json.Marshal(execution.Input["input"])
 		if err != nil {
 			return err
 		}
-		if err := s.recheckAssistantMeshProject(ctx, run, principal, raw, stringValue(execution.Output["content"])); err != nil {
+		if err := s.recheckAssistantMeshTool(ctx, run, principal, toolName, raw, stringValue(execution.Output["content"])); err != nil {
 			return err
 		}
 	}

@@ -18633,6 +18633,8 @@ paths:
     get:
       tags: [ MCP ]
       operationId: listMCPCapabilities
+      deprecated: true
+      description: Deprecated and removed from Soha Core runtime (Task148 B3). Use GET /api/v1/ai-gateway/capabilities instead. Retained in OpenAPI 0.2.x as a deprecated tombstone for SDK baseline compatibility.
       responses:
         "200":
           description: MCP adapter capability list.
@@ -44860,6 +44862,12 @@ components:
           type: string
           minLength: 1
           maxLength: 16384
+        toolName:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+          description: Optional allowlisted read-only AI Gateway tool name for kind=mcp proposals. Defaults to docker.projects.get when omitted.
         applicability:
           type: string
           maxLength: 4096
@@ -45234,6 +45242,32 @@ components:
           maxLength: 128
         project:
           $ref: "#/components/schemas/AssistantMeshProjectResult"
+        invocation:
+          $ref: "#/components/schemas/AssistantMeshMCPInvocationResult"
+      additionalProperties: false
+    AssistantMeshMCPInvocationResult:
+      type: object
+      required:
+        - toolName
+        - capabilityVersion
+        - result
+        - outputSummary
+      properties:
+        toolName:
+          type: string
+          minLength: 1
+          maxLength: 128
+        capabilityVersion:
+          type: string
+          minLength: 1
+          maxLength: 32
+        result:
+          type: string
+          minLength: 1
+          maxLength: 64
+        outputSummary:
+          type: string
+          maxLength: 8192
       additionalProperties: false
     AssistantMeshActionEnvelope:
       type: object

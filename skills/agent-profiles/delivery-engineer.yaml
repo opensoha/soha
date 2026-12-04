@@ -1,0 +1,97 @@
+schemaVersion: opensoha.dev/agent-profile/v1
+id: delivery-engineer
+name: Delivery Engineer
+version: 0.1.0
+description: Delivery engineering profile for application onboarding, release execution/rollback, failure diagnosis, and App Hosting publishing.
+mode: delivery_failure
+providerKind: soha-agent-runtime
+skillRefs:
+  - delivery-developer
+  - delivery-tester
+  - app-hosting-publisher
+mcpPresetRefs:
+  - delivery-engineer
+capabilityRefs:
+  - delivery_engineering
+  - delivery_testing
+  - app_hosting_publishing
+platformCapabilityRefs:
+  - cluster.inventory
+  - workload.read
+  - delivery.actions
+  - metrics
+requiredScopes:
+  - application
+  - environment
+  - cluster
+  - namespace
+enabledToolRefs:
+  - delivery.applications.list
+  - delivery.applications.detail
+  - delivery.applications.create
+  - delivery.onboarding.analyze_repo
+  - delivery.standards.dockerfile.generate
+  - delivery.standards.dockerfile.validate
+  - delivery.standards.helm.generate
+  - delivery.standards.k8s.validate
+  - delivery.spec.render
+  - delivery.application.bootstrap
+  - delivery.drafts.create
+  - delivery.drafts.confirm
+  - delivery.application_environments.list
+  - delivery.application_environments.runtime_summary
+  - delivery.application_environments.pods.list
+  - delivery.application_services.list
+  - delivery.build_sources.list
+  - delivery.release_targets.list
+  - delivery.release_bundles.list
+  - delivery.execution_tasks.list
+  - delivery.execution_logs.list
+  - delivery.release.plan
+  - delivery.plans.create
+  - delivery.plans.confirm
+  - delivery.release_context.diff
+  - delivery.rollback.context
+  - delivery.actions.trigger
+  - delivery.workflows.create
+  - delivery.workflows.get
+  - delivery.batches.create
+  - delivery.batches.get
+  - delivery.batches.cancel
+  - delivery.batches.assess
+  - delivery.template_updates.targets.list
+  - observability.metrics.assess
+  - diagnosis.release_failure.analyze
+  - gateway.manifest.read
+  - apphosting.audience.search
+  - apphosting.apps.list
+  - apphosting.apps.create
+  - apphosting.apps.get
+  - apphosting.apps.visibility.set
+  - apphosting.apps.maintainers
+  - apphosting.apps.offline
+  - apphosting.apps.online
+  - apphosting.apps.preflight
+  - apphosting.apps.revisions.list
+  - apphosting.apps.rollback
+  - apphosting.workspace.publish
+  - apphosting.approvals.list
+  - apphosting.approvals.decide
+  - apphosting.apps.suspend
+  - apphosting.apps.unsuspend
+  - apphosting.revisions.logs.read
+  - apphosting.runtime_usage.read
+disabledToolRefs:
+  - k8s.exec
+  - k8s.apply
+  - k8s.delete
+budgets:
+  defaultTimeRangeMinutes: 240
+  timeoutSeconds: 240
+  maxLogLines: 1000
+guardrails:
+  - gateway_only
+  - approval_required_for_execute
+  - preserve_delivery_evidence
+  - no_direct_runtime_access
+  - no_secret_output

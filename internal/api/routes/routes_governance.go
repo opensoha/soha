@@ -32,7 +32,6 @@ func registerOperationalAuditRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.GET("/operations/summary", deps.Platform.OperationSummary)
 	protected.GET("/events", deps.Platform.ListEvents)
 	protected.GET("/events/:eventID", deps.Platform.GetEvent)
-	protected.GET("/mcp/capabilities", deps.Platform.ListMCPCapabilities)
 }
 
 func registerAccessRoutes(protected gin.IRoutes, deps Dependencies) {

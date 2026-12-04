@@ -1010,7 +1010,11 @@ func (s *Service) InvokeDSHTool(ctx context.Context, grant string, in domaincopi
 }
 
 func (s *Service) settleDSHTool(ctx context.Context, lease domaincopilot.NativeLease, cp dshCheckpoint, principal domainidentity.Principal, in domaincopilot.DSHToolCall) (domaincopilot.DSHToolResult, error) {
-	meshRead := lease.Run.Input["_sohaAssistantMeshMCP"] != nil && in.ToolName == "docker_projects_get"
+	meshRef, meshErr := assistantMeshRunMCP(lease.Run)
+	if meshErr != nil {
+		return domaincopilot.DSHToolResult{}, meshErr
+	}
+	meshRead := meshRef != nil && in.ToolName == nativeFunctionName(meshRef.EffectiveToolName())
 	if result, ok := cp.ToolResults[in.CallID]; ok {
 		if result.InputHash != in.InputHash {
 			return domaincopilot.DSHToolResult{}, apperrors.ErrConflict

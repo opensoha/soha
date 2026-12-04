@@ -1,0 +1,50 @@
+schemaVersion: opensoha.dev/agent-profile/v1
+id: ai-knowledge-ops
+name: AI Knowledge and Evaluation Ops
+version: 0.1.0
+description: Profile for knowledge research/curation, RAG quality, memory privacy, evaluation release gates, and AI provider rollout workflows.
+mode: inspection
+providerKind: soha-agent-runtime
+skillRefs:
+  - ai-evaluation-engineer
+  - evaluation-release-gate-reviewer
+  - knowledge-connector-operator
+  - knowledge-curator
+  - knowledge-researcher
+  - memory-privacy-curator
+  - provider-rollout-operator
+  - rag-quality-engineer
+mcpPresetRefs:
+  - ai-knowledge-ops
+capabilityRefs:
+  - knowledge_operations
+  - rag_quality_engineering
+  - memory_privacy_governance
+  - ai_evaluation_and_rollout
+platformCapabilityRefs:
+  - cluster.inventory
+  - configuration.inventory
+  - workload.read
+requiredScopes:
+  - cluster
+  - namespace
+enabledToolRefs:
+  - gateway.manifest.read
+  - delivery.execution_tasks.list
+  - delivery.execution_logs.list
+  - knowledge.search
+disabledToolRefs:
+  - k8s.exec
+  - k8s.apply
+  - k8s.delete
+  - delivery.actions.trigger
+budgets:
+  defaultTimeRangeMinutes: 120
+  timeoutSeconds: 180
+  maxLogLines: 800
+guardrails:
+  - runtime_manifest_gate
+  - explicit_approval_for_http_mutations
+  - opaque_secret_refs
+  - citation_and_lineage_required
+  - no_secret_output

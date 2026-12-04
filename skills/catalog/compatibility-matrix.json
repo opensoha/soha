@@ -1,8 +1,8 @@
 {
   "$schema": "../schemas/compatibility-matrix.schema.json",
   "schemaVersion": "opensoha.dev/skills-compatibility-matrix/v1",
-  "skillsVersion": "0.1.4",
-  "gatewayCapabilityCatalogVersion": "0.1.1",
+  "skillsVersion": "0.1.5",
+  "gatewayCapabilityCatalogVersion": "0.1.2",
   "platformCapabilityCatalogVersion": "0.1.0",
   "requiredScopes": [
     "aiClient",

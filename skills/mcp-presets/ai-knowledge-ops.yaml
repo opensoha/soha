@@ -1,0 +1,54 @@
+schemaVersion: opensoha.dev/mcp-preset/v1
+id: ai-knowledge-ops
+name: AI Knowledge and Evaluation Operations
+version: 0.1.0
+description: Role preset for knowledge search/curation, RAG quality, memory privacy, AI evaluation, and provider rollout workflows; HTTP mutations remain governed by explicit per-skill approval.
+riskLevel: read
+skillRefs:
+  - ai-evaluation-engineer
+  - evaluation-release-gate-reviewer
+  - knowledge-connector-operator
+  - knowledge-curator
+  - knowledge-researcher
+  - memory-privacy-curator
+  - provider-rollout-operator
+  - rag-quality-engineer
+platformCapabilityRefs:
+  - cluster.inventory
+  - configuration.inventory
+  - workload.read
+requiredScopes:
+  - cluster
+  - namespace
+tools:
+  - name: gateway.manifest.read
+    description: Read Gateway Manifest
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: delivery.execution_tasks.list
+    description: List Execution Tasks
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+  - name: delivery.execution_logs.list
+    description: List Execution Logs
+    riskLevel: read
+    requiredScopes:
+      - application
+      - environment
+      - executionTask
+  - name: knowledge.search
+    description: Search Knowledge
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+guardrails:
+  - runtime_manifest_gate
+  - explicit_approval_for_http_mutations
+  - opaque_secret_refs
+  - citation_and_lineage_required
+  - no_secret_output

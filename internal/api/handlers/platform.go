@@ -12,7 +12,6 @@ import (
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domainevent "github.com/opensoha/soha/internal/domain/event"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
-	domainmcp "github.com/opensoha/soha/internal/domain/mcp"
 	domainoperation "github.com/opensoha/soha/internal/domain/operation"
 )
 
@@ -51,10 +50,6 @@ type OperationService interface {
 	ListAuthorized(context.Context, domainidentity.Principal, domainoperation.Filter) ([]domainoperation.Entry, error)
 	SummaryAuthorized(context.Context, domainidentity.Principal, domainoperation.Filter) (domainoperation.Summary, error)
 	ExportCSVAuthorized(context.Context, domainidentity.Principal, domainoperation.Filter) (domainoperation.Export, error)
-}
-
-type IntegrationService interface {
-	ListCapabilities(context.Context) ([]domainmcp.Capability, error)
 }
 
 type podResourceHandler struct {
@@ -180,20 +175,18 @@ type PlatformHandler struct {
 	*resourceGraphHandler
 	*securityPostureHandler
 
-	audit       AuditService
-	events      EventService
-	operations  OperationService
-	integration IntegrationService
+	audit      AuditService
+	events     EventService
+	operations OperationService
 }
 
 // PlatformDependencies groups the independently replaceable platform capabilities.
 type PlatformDependencies struct {
-	Clusters    ClusterService
-	Resources   ResourceServices
-	Audit       AuditService
-	Events      EventService
-	Operations  OperationService
-	Integration IntegrationService
+	Clusters   ClusterService
+	Resources  ResourceServices
+	Audit      AuditService
+	Events     EventService
+	Operations OperationService
 }
 
 var podTerminalUpgrader = websocket.Upgrader{
@@ -288,14 +281,13 @@ func NewPlatformHandlerWithResources(deps PlatformDependencies) (*PlatformHandle
 		audit:                       deps.Audit,
 		events:                      deps.Events,
 		operations:                  deps.Operations,
-		integration:                 deps.Integration,
 	}, nil
 }
 
 func validatePlatformDependencies(deps PlatformDependencies) error {
 	required := map[string]any{
 		"clusters": deps.Clusters, "audit": deps.Audit, "events": deps.Events,
-		"operations": deps.Operations, "integration": deps.Integration,
+		"operations": deps.Operations,
 		"pod reader": deps.Resources.PodReader, "pod editor": deps.Resources.PodEditor,
 		"pod diagnostics": deps.Resources.PodDiagnostics, "pod streams": deps.Resources.PodStreams,
 		"cluster logs":      deps.Resources.Logs,

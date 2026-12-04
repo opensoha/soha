@@ -1,0 +1,57 @@
+schemaVersion: opensoha.dev/agent-profile/v1
+id: platform-ops-operator
+name: Platform Operations Operator
+version: 0.1.0
+description: Approval-bound profile for conditional Kubernetes operations, audited Pod execution, and encrypted platform backups.
+mode: platform_resource_diagnosis
+providerKind: soha-agent-runtime
+skillRefs:
+  - k8s-operator
+  - k8s-pod-executor
+  - platform-backup-operator
+mcpPresetRefs:
+  - platform-ops
+capabilityRefs:
+  - k8s_conditional_operations
+  - k8s_pod_execution
+  - platform_backup_operations
+platformCapabilityRefs:
+  - cluster.inventory
+  - workload.mutations
+  - resource.yaml.apply
+  - pod.exec
+  - configuration.inventory
+requiredScopes:
+  - cluster
+  - namespace
+  - pod
+enabledToolRefs:
+  - k8s.resources.identity.read
+  - k8s.resources.conditional.preflight
+  - k8s.resources.conditional.update
+  - k8s.resources.conditional.delete
+  - k8s.resources.conditional.assess
+  - k8s.workloads.conditional.preflight
+  - k8s.workloads.conditional.action
+  - k8s.workloads.scale
+  - k8s.workloads.scale.assess
+  - k8s.deployments.rollout_status
+  - k8s.pods.exec
+  - k8s.pods.exec.receipt
+  - k8s.pods.exec.assess
+  - backup.config.read
+  - backup.records.list
+  - backup.create
+disabledToolRefs:
+  - k8s.apply
+  - k8s.delete
+budgets:
+  defaultTimeRangeMinutes: 60
+  timeoutSeconds: 240
+  maxLogLines: 1000
+guardrails:
+  - discover_live_capabilities
+  - plan_before_execute
+  - approval_required_for_execute
+  - original_uid_and_receipt_verification
+  - no_secret_output
