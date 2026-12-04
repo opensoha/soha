@@ -34,8 +34,8 @@ func NewNetworkOpsCapabilityProvider(service NetworkOpsCapabilityService) (Capab
 		{
 			Name: "network_access.vpn.dashboard.read", Title: "Read VPN Dashboard",
 			Description: "Inspect VPN gateway status, active sessions, and policy coverage across authorized sites.",
-			Action: "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "network_access.vpn_dashboard.view"},
+			Action:      "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermNetworkAccessVPNDashboardView},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"siteId":    gatewayStringSchema("Optional site filter."),
 				"gatewayId": gatewayStringSchema("Optional gateway filter."),
@@ -44,8 +44,8 @@ func NewNetworkOpsCapabilityProvider(service NetworkOpsCapabilityService) (Capab
 		{
 			Name: "network_access.vpn.profiles.list", Title: "List VPN Profiles",
 			Description: "List authorized VPN profiles and revision states.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "network_access.vpn_profiles.view"},
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermNetworkAccessVPNProfilesView},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"siteId": gatewayStringSchema("Optional site filter."),
 				"status": gatewayStringSchema("Optional status filter."),
@@ -54,8 +54,8 @@ func NewNetworkOpsCapabilityProvider(service NetworkOpsCapabilityService) (Capab
 		{
 			Name: "network_access.vpn.selection_policies.list", Title: "List VPN Selection Policies",
 			Description: "List authorized VPN selection policies and revision states.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "network_access.vpn_selection_policies.view"},
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermNetworkAccessVPNSelectionPoliciesView},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"siteId": gatewayStringSchema("Optional site filter."),
 				"status": gatewayStringSchema("Optional status filter."),
@@ -64,7 +64,7 @@ func NewNetworkOpsCapabilityProvider(service NetworkOpsCapabilityService) (Capab
 		{
 			Name: "network_access.endpoint_onboarding.requests.list", Title: "List Endpoint Onboarding Requests",
 			Description: "List administrative endpoint device onboarding requests.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermNetworkAccessEnrollmentsView},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 200},
@@ -73,8 +73,8 @@ func NewNetworkOpsCapabilityProvider(service NetworkOpsCapabilityService) (Capab
 		{
 			Name: "network_access.endpoint_response.events.list", Title: "List Endpoint Response Events",
 			Description: "List endpoint quarantine and response events across authorized devices.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "network_access.endpoint_response_events.view"},
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermNetworkAccessEndpointResponseEventsView},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"deviceId": gatewayStringSchema("Optional device id filter."),
 				"status":   gatewayStringSchema("Optional status filter."),
@@ -84,7 +84,7 @@ func NewNetworkOpsCapabilityProvider(service NetworkOpsCapabilityService) (Capab
 		{
 			Name: "network_access.proxy_instances.list", Title: "List Proxy Instances",
 			Description: "List registered proxy instances and runtime status.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermNetworkAccessProxyInstancesView},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"search": gatewayStringSchema("Optional search query."),
@@ -95,7 +95,7 @@ func NewNetworkOpsCapabilityProvider(service NetworkOpsCapabilityService) (Capab
 		{
 			Name: "network_access.proxy_connections.list", Title: "List Proxy Connections",
 			Description: "Inspect active proxy connections observed on a registered proxy instance.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermNetworkAccessProxyInstancesView, appaccess.PermNetworkAccessProxyConnectionsView},
 			InputSchema: gatewayObjectSchema([]string{"instanceId"}, map[string]any{
 				"instanceId": gatewayStringSchema("Proxy instance id."),

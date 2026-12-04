@@ -33,15 +33,15 @@ func NewBackupCapabilityProvider(service BackupCapabilityService) (CapabilityPro
 		{
 			Name: "backup.config.read", Title: "Read Backup Configuration",
 			Description: "Read redacted encrypted control-plane backup configuration, schedule status, and destination readiness.",
-			Action: "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "settings.backup.view"},
+			Action:      "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermSettingsBackupView},
 			InputSchema:    gatewayObjectSchema(nil, map[string]any{}),
 		},
 		{
 			Name: "backup.records.list", Title: "List Control-Plane Backups",
 			Description: "List encrypted control-plane backup records newest first.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "settings.backup.view"},
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermSettingsBackupView},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 200},
 			}),
@@ -49,8 +49,8 @@ func NewBackupCapabilityProvider(service BackupCapabilityService) (CapabilityPro
 		{
 			Name: "backup.create", Title: "Create Control-Plane Backup",
 			Description: "Create a new encrypted control-plane backup snapshot in the configured object store.",
-			Action: "create", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true, Execution: syncCreate,
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "settings.backup.manage"},
+			Action:      "create", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true, Execution: syncCreate,
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermSettingsBackupManage},
 			Effects:        []string{"backup.created"},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"note": map[string]any{"type": "string", "maxLength": 500},
@@ -82,7 +82,7 @@ func (*backupCapabilityProvider) Skills() []domainai.SkillCapability {
 			Category:       "platform",
 			Description:    "Inspect encrypted control-plane backup readiness and records, and trigger approval-bound backup snapshots without exposing encryption passphrases.",
 			CapabilityRefs: []string{"backup.config.read", "backup.records.list", "backup.create"},
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "settings.backup.view"},
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermSettingsBackupView},
 			RequiredScopes: []string{"aiClient", "skill"},
 		},
 	}
@@ -123,7 +123,7 @@ func NewPortalInboxCapabilityProvider(service PortalInboxCapabilityService) (Cap
 	tool := domainai.ToolCapability{
 		Name: "portal.inbox.list", Title: "List Portal Inbox Items",
 		Description: "List pending approvals, inquiries, and action items visible in the caller's personal portal inbox.",
-		Version: "1", Domain: "portal", Action: "list", RiskLevel: domainai.RiskLevelRead,
+		Version:     "1", Domain: "portal", Action: "list", RiskLevel: domainai.RiskLevelRead,
 		MCPAdapterID: "portal.v1", MCPToolName: "portal.inbox.list",
 		PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermIdentityPortalView},
 		RequiredScopes: []string{"aiClient", "skill"},
@@ -179,7 +179,7 @@ func NewAssistantMeshCapabilityProvider(service AssistantMeshCapabilityService) 
 		{
 			Name: "assistant_mesh.assets.list", Title: "List Assistant Mesh Assets",
 			Description: "List Heya assistant mesh assets visible to the caller.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermObserveAIChatUse},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"view":   gatewayStringSchema("Optional view filter (mine, shared, review)."),
@@ -190,7 +190,7 @@ func NewAssistantMeshCapabilityProvider(service AssistantMeshCapabilityService) 
 		{
 			Name: "assistant_mesh.inquiries.list", Title: "List Assistant Mesh Inquiries",
 			Description: "List colleague assistant inquiries sent or received by the caller.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermObserveAIChatUse},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"direction": gatewayStringSchema("Optional direction filter (all, incoming, outgoing)."),
@@ -199,7 +199,7 @@ func NewAssistantMeshCapabilityProvider(service AssistantMeshCapabilityService) 
 		{
 			Name: "assistant_mesh.inquiries.get", Title: "Get Assistant Mesh Inquiry",
 			Description: "Inspect one colleague assistant inquiry thread and grounded answer metadata.",
-			Action: "get", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "get", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermObserveAIChatUse},
 			InputSchema: gatewayObjectSchema([]string{"inquiryId"}, map[string]any{
 				"inquiryId": gatewayStringSchema("Inquiry id."),
@@ -208,7 +208,7 @@ func NewAssistantMeshCapabilityProvider(service AssistantMeshCapabilityService) 
 		{
 			Name: "assistant_mesh.delegations.list", Title: "List Assistant Mesh Delegations",
 			Description: "List cross-assistant task delegations visible to the caller.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermObserveAIChatUse},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"direction": gatewayStringSchema("Optional direction filter (all, incoming, outgoing)."),

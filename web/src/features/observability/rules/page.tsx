@@ -53,12 +53,8 @@ export function AlertRulesPage() {
   const queryClient = useQueryClient()
   const permissionSnapshotQuery = usePermissionSnapshot()
   const permissionSnapshot = permissionSnapshotQuery.data?.data
-  const canCreateRule =
-    hasPermission(permissionSnapshot, 'observe.alert-rules.create') ||
-    hasPermission(permissionSnapshot, 'observe.alert-rules.manage')
-  const canUpdateRule =
-    hasPermission(permissionSnapshot, 'observe.alert-rules.update') ||
-    hasPermission(permissionSnapshot, 'observe.alert-rules.manage')
+  const canCreateRule = hasPermission(permissionSnapshot, 'observe.alert-rules.create')
+  const canUpdateRule = hasPermission(permissionSnapshot, 'observe.alert-rules.update')
   const canTestRule = hasPermission(permissionSnapshot, 'observe.alert-rules.view')
   const [searchParams] = useSearchParams()
   const dashboardDraftOpened = useRef(false)

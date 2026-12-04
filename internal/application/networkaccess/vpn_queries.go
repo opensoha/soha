@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	identity "github.com/opensoha/soha/internal/domain/identity"
 	domain "github.com/opensoha/soha/internal/domain/networkaccess"
 	"github.com/opensoha/soha/internal/networkprotocol"
@@ -66,7 +67,7 @@ func (s *VPNService) CurrentConnection(ctx context.Context, p identity.Principal
 }
 
 func (s *VPNService) PreviewSelection(ctx context.Context, p identity.Principal, input domain.VPNPreviewInput) (domain.VPNDecision, error) {
-	const key = "network_access.vpn_selection_policies.preview"
+	const key = appaccess.PermNetworkAccessVPNSelectionPoliciesPreview
 	profile, err := s.profiles.GetVPNProfile(ctx, input.ProfileID)
 	if err != nil {
 		return domain.VPNDecision{}, err

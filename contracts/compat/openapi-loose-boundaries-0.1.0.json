@@ -4,34 +4,6 @@
   "entries": [
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AIEnvironmentTemplate/properties/networkPolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AIEnvironmentTemplate/properties/resourcePolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AIEnvironmentTemplateInput/properties/networkPolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AIEnvironmentTemplateInput/properties/resourcePolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AISkillSettings/properties/inputSchema/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AISkillSettings/properties/outputSchema/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AgentProviderConformanceRun/properties/results/items/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/AgentRun/additionalProperties"
     },
     {
@@ -76,10 +48,6 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AgentRunCallbackWorkbenchMessageDoneEvent/allOf/1/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/AgentRunToolCallRequest/properties/input/additionalProperties"
     },
     {
@@ -96,6 +64,14 @@
     },
     {
       "kind": "additionalPropertiesTrue",
+      "path": "components/schemas/AISkillSettings/properties/inputSchema/additionalProperties"
+    },
+    {
+      "kind": "additionalPropertiesTrue",
+      "path": "components/schemas/AISkillSettings/properties/outputSchema/additionalProperties"
+    },
+    {
+      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/AnthropicMessagesRequest/additionalProperties"
     },
     {
@@ -109,62 +85,6 @@
     {
       "kind": "additionalPropertiesTrue",
       "path": "components/schemas/AnthropicModelsResponse/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/Application/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationDeliveryActionRequest/properties/buildArgs/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationDeliveryActionRequest/properties/variables/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationInput/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationService/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceContainer/properties/envSchema/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceContainer/properties/healthCheck/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceContainer/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceContainer/properties/resourceProfile/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceContainerInput/properties/envSchema/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceContainerInput/properties/healthCheck/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceContainerInput/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceContainerInput/properties/resourceProfile/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ApplicationServiceInput/properties/metadata/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
@@ -208,27 +128,7 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/BuildPolicy/properties/buildArgs/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/BuildPolicy/properties/variables/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/BuildRecord/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/BuildTemplate/properties/defaultVariables/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/BuildTemplate/properties/variableSchema/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/BuildTemplateInput/properties/defaultVariables/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
@@ -256,30 +156,6 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/DeliveryPlan/properties/buildArgs/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/DeliveryPlan/properties/impact/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/DeliveryPlan/properties/variables/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/DeliveryPlanInput/properties/buildArgs/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/DeliveryPlanInput/properties/impact/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/DeliveryPlanInput/properties/variables/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/DockerOperation/additionalProperties"
     },
     {
@@ -292,15 +168,7 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ExecutionArtifact/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/ExecutionCallbackRequest/properties/payload/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ExecutionLog/properties/metadata/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
@@ -360,119 +228,11 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/IdentityApplication/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/IdentityApplicationInput/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/IdentityProvider/properties/config/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/IdentityProvider/properties/secretRefs/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/IdentityProviderInput/properties/config/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/InstalledPlugin/properties/metadata/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
       "path": "components/schemas/JSONSchema/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/KnowledgeConnectorInput/properties/config/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMCallLog/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMCallLog/properties/routeTrace/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMModelRoute/properties/cachePolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMModelRoute/properties/fallbackPolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMModelRoute/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMModelRoute/properties/transformPolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMModelRouteInput/properties/cachePolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMModelRouteInput/properties/fallbackPolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMModelRouteInput/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMModelRouteInput/properties/transformPolicy/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMRelayCacheStats/properties/byModel/items/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMRelayCacheStats/properties/byUpstream/items/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMTokenMetadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMUpstream/properties/defaultHeaders/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMUpstream/properties/health/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMUpstream/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMUpstreamInput/properties/defaultHeaders/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMUpstreamInput/properties/health/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/LLMUpstreamInput/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/MarketplaceCatalog/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/MarketplacePluginVersion/properties/metadata/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
@@ -548,15 +308,7 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/PluginExtensionContribution/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/PluginManifest/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/PluginRuntimeSpec/properties/metadata/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
@@ -581,22 +333,6 @@
     {
       "kind": "additionalPropertiesTrue",
       "path": "components/schemas/PromptGetResult/properties/relatedIds/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ReleaseBundle/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ReleaseRecord/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ReleaseTarget/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/ReleaseTargetInput/properties/metadata/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
@@ -660,14 +396,6 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/WorkbenchMessageDoneEvent/allOf/1/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/WorkflowRun/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/WorkflowTemplate/properties/definition/additionalProperties"
     },
     {
@@ -686,51 +414,6 @@
     },
     {
       "kind": "schemaRef",
-      "path": "components/schemas/AlertRule/properties/datasourceSelector",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/AlertRule/properties/querySpec",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/AlertRule/properties/thresholdSpec",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/AlertRuleInput/properties/datasourceSelector",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/AlertRuleInput/properties/querySpec",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/AlertRuleInput/properties/thresholdSpec",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/AlertRuleRun/properties/result",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/AlertRuleTestResult/properties/notificationPreview/items",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/AlertRuleTestResult/properties/samples/items",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
       "path": "components/schemas/AnthropicMessagesRequest/properties/system",
       "target": "#/components/schemas/AnyValue"
     },
@@ -738,36 +421,6 @@
       "kind": "schemaRef",
       "path": "components/schemas/ApprovalRequest/properties/output",
       "target": "#/components/schemas/AnyValue"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/DeliveryBlueprint/properties/executionHints",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/DeliveryBlueprintInput/properties/executionHints",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/DeliveryDraft/properties/executionHints",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/DeliveryDraftApplication/properties/metadata",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/DeliveryDraftInput/properties/executionHints",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/DeliveryDraftService/properties/metadata",
-      "target": "#/components/schemas/GenericObject"
     },
     {
       "kind": "schemaRef",
@@ -781,16 +434,6 @@
     },
     {
       "kind": "schemaRef",
-      "path": "components/schemas/IdentityOutpost/properties/metadata",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/IdentityOutpostInput/properties/metadata",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
       "path": "components/schemas/OpenAIEmbeddingRequest/properties/input",
       "target": "#/components/schemas/AnyValue"
     },
@@ -798,26 +441,6 @@
       "kind": "schemaRef",
       "path": "components/schemas/OpenAIResponseRequest/properties/input",
       "target": "#/components/schemas/AnyValue"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/PlatformAuditLog/properties/metadata",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/PlatformOperationLog/properties/metadata",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/PlatformOperationLog/properties/targetScope",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/RenderedDeliverySpec/properties/executionHints",
-      "target": "#/components/schemas/GenericObject"
     },
     {
       "kind": "schemaRef",
@@ -837,16 +460,6 @@
     {
       "kind": "schemaRef",
       "path": "components/schemas/WorkbenchCardCommandEvent/allOf/1/properties/command",
-      "target": "#/components/schemas/AnyValue"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/WorkbenchSendMessageStreamRequest/properties/scopeOverrides",
-      "target": "#/components/schemas/AnyValue"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "components/schemas/WorkbenchSendMessageStreamRequest/properties/toolset",
       "target": "#/components/schemas/AnyValue"
     },
     {

@@ -15,10 +15,12 @@ func runNetworkAccess(ctx context.Context, args []string, rt Runtime) error {
 		switch args[0] {
 		case "vpn", "onboarding", "response", "proxy-instances":
 			return runNetworkAccessPack03(ctx, args[0], args[1:], rt)
+		case "sites", "gateways", "radius-pools":
+			return runNetworkAccessInfra(ctx, args[0], args[1:], rt)
 		}
 	}
 	if len(args) < 2 {
-		return usageError{message: "network-access requires sessions, telemetry, enrollments, access-grants, policy, conflicts, vpn, onboarding, response, or proxy-instances and an action"}
+		return usageError{message: "network-access requires sessions, telemetry, enrollments, access-grants, policy, conflicts, sites, gateways, radius-pools, vpn, onboarding, response, or proxy-instances and an action"}
 	}
 	resource, action := args[0], args[1]
 	if resource == "sessions" && action == "execute" {

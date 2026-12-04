@@ -254,3 +254,113 @@ func f(s svc) error {
 		t.Fatalf("permissions.go missing: %v", err)
 	}
 }
+
+func loadActivePermissionKeys(t *testing.T) map[string]bool {
+	t.Helper()
+	var catalog legacyPermissionCatalog
+	if err := json.Unmarshal(contractsauth.PermissionCatalogJSON(), &catalog); err != nil {
+		t.Fatalf("decode permission catalog: %v", err)
+	}
+	active := make(map[string]bool, len(catalog.Permissions))
+	for _, perm := range catalog.Permissions {
+		if perm.Status == "active" && perm.Assignable {
+			active[perm.Key] = true
+		}
+	}
+	return active
+}
+
+func scanRawPermissionLiterals(filename string, src any, activeKeys map[string]bool, scanAllStrings bool) ([]string, error) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, filename, src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	var violations []string
+	recordLiteral := func(lit *ast.BasicLit, context string) {
+		if lit.Kind != token.STRING {
+			return
+		}
+		if val, err := strconv.Unquote(lit.Value); err == nil && activeKeys[val] {
+			pos := fset.Position(lit.Pos())
+			violations = append(violations, pos.String()+": raw permission literal "+strconv.Quote(val)+" in "+context)
+		}
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if scanAllStrings {
+			if lit, ok := n.(*ast.BasicLit); ok {
+				recordLiteral(lit, "menu visibility")
+			}
+			return true
+		}
+		switch node := n.(type) {
+		case *ast.CallExpr:
+			if name := selectorName(node.Fun); isDirectAuthzCall(node.Fun) || name == "AuthorizeRuntimePermission" || name == "AuthorizeAnyRuntimePermission" {
+				for _, arg := range node.Args {
+					if lit, ok := arg.(*ast.BasicLit); ok {
+						recordLiteral(lit, name)
+					}
+				}
+			}
+		case *ast.KeyValueExpr:
+			if ident, ok := node.Key.(*ast.Ident); ok && ident.Name == "PermissionKeys" {
+				ast.Inspect(node.Value, func(sub ast.Node) bool {
+					if lit, ok := sub.(*ast.BasicLit); ok {
+						recordLiteral(lit, "PermissionKeys")
+					}
+					return true
+				})
+			}
+		case *ast.AssignStmt:
+			for _, lhs := range node.Lhs {
+				if selectorName(lhs) == "PermissionKeys" {
+					for _, rhs := range node.Rhs {
+						ast.Inspect(rhs, func(sub ast.Node) bool {
+							if lit, ok := sub.(*ast.BasicLit); ok {
+								recordLiteral(lit, "PermissionKeys")
+							}
+							return true
+						})
+					}
+				}
+			}
+		}
+		return true
+	})
+	return violations, nil
+}
+
+func TestMenuAndAIGatewayUsePermissionConstants(t *testing.T) {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot resolve test path")
+	}
+	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
+	activeKeys := loadActivePermissionKeys(t)
+
+	var allViolations []string
+	menuPath := filepath.Join(repoRoot, "internal", "application", "menu", "visibility.go")
+	if v, err := scanRawPermissionLiterals(menuPath, nil, activeKeys, true); err != nil {
+		t.Fatalf("scan %s: %v", menuPath, err)
+	} else {
+		allViolations = append(allViolations, v...)
+	}
+
+	err := filepath.WalkDir(filepath.Join(repoRoot, "internal", "application", "aigateway"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		v, err := scanRawPermissionLiterals(path, nil, activeKeys, false)
+		if err != nil {
+			return err
+		}
+		allViolations = append(allViolations, v...)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk aigateway/: %v", err)
+	}
+	if len(allViolations) > 0 {
+		t.Fatalf("found %d raw permission string literals (use appaccess.Perm* constants):\n%s", len(allViolations), strings.Join(allViolations, "\n"))
+	}
+}

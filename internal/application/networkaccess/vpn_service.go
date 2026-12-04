@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	access "github.com/opensoha/soha/internal/domain/access"
 	identity "github.com/opensoha/soha/internal/domain/identity"
 	domain "github.com/opensoha/soha/internal/domain/networkaccess"
@@ -97,7 +98,7 @@ func (s *VPNService) authorizeProfile(ctx context.Context, p identity.Principal,
 }
 
 func (s *VPNService) ListProfiles(ctx context.Context, p identity.Principal, filter domain.VPNDocumentFilter) ([]domain.VPNProfile, error) {
-	const key = "network_access.vpn_profiles.view"
+	const key = appaccess.PermNetworkAccessVPNProfilesView
 	if err := s.base.authorize(ctx, p, key); err != nil {
 		return nil, err
 	}
@@ -132,18 +133,18 @@ func (s *VPNService) GetProfile(ctx context.Context, p identity.Principal, id st
 	if err != nil {
 		return item, err
 	}
-	return item, s.authorizeProfile(ctx, p, "network_access.vpn_profiles.view", item)
+	return item, s.authorizeProfile(ctx, p, appaccess.PermNetworkAccessVPNProfilesView, item)
 }
 
 func (s *VPNService) SaveProfile(ctx context.Context, p identity.Principal, id string, expected int, config domain.VPNProfileConfig) (domain.VPNProfile, error) {
 	config = normalizeVPNProfile(config)
-	key := "network_access.vpn_profiles.update"
+	key := appaccess.PermNetworkAccessVPNProfilesUpdate
 	if id == "" {
 		if expected != 0 {
 			return domain.VPNProfile{}, invalid("new profile expectedRevision must be zero")
 		}
 		id = uuid.NewString()
-		key = "network_access.vpn_profiles.create"
+		key = appaccess.PermNetworkAccessVPNProfilesCreate
 	} else {
 		previous, err := s.profiles.GetVPNProfile(ctx, id)
 		if err != nil {
@@ -174,7 +175,7 @@ func (s *VPNService) PublishProfile(ctx context.Context, p identity.Principal, i
 	if err != nil {
 		return item, err
 	}
-	const key = "network_access.vpn_profiles.publish"
+	const key = appaccess.PermNetworkAccessVPNProfilesPublish
 	if err := s.authorizeProfile(ctx, p, key, item); err != nil {
 		return domain.VPNProfile{}, err
 	}
@@ -217,7 +218,7 @@ func (s *VPNService) DeleteProfile(ctx context.Context, p identity.Principal, id
 	if err != nil {
 		return err
 	}
-	const key = "network_access.vpn_profiles.delete"
+	const key = appaccess.PermNetworkAccessVPNProfilesDelete
 	if err := s.authorizeProfile(ctx, p, key, item); err != nil {
 		return err
 	}
@@ -238,7 +239,7 @@ func (s *VPNService) ProfileRevisions(ctx context.Context, p identity.Principal,
 	}
 	result := make([]domain.VPNRevision[domain.VPNProfileConfig], 0, len(items))
 	for _, item := range items {
-		if err := s.authorize(ctx, p, "network_access.vpn_profiles.view", "NetworkVPNProfile", id, item.Configuration.SiteID, item.Configuration.NetworkSpaceID); errors.Is(err, apperrors.ErrAccessDenied) {
+		if err := s.authorize(ctx, p, appaccess.PermNetworkAccessVPNProfilesView, "NetworkVPNProfile", id, item.Configuration.SiteID, item.Configuration.NetworkSpaceID); errors.Is(err, apperrors.ErrAccessDenied) {
 			continue
 		} else if err != nil {
 			return nil, err
@@ -249,7 +250,7 @@ func (s *VPNService) ProfileRevisions(ctx context.Context, p identity.Principal,
 }
 
 func (s *VPNService) ListSelectionPolicies(ctx context.Context, p identity.Principal, filter domain.VPNDocumentFilter) ([]domain.VPNSelectionPolicy, error) {
-	const key = "network_access.vpn_selection_policies.view"
+	const key = appaccess.PermNetworkAccessVPNSelectionPoliciesView
 	if err := s.base.authorize(ctx, p, key); err != nil {
 		return nil, err
 	}
@@ -280,20 +281,20 @@ func (s *VPNService) ListSelectionPolicies(ctx context.Context, p identity.Princ
 }
 
 func (s *VPNService) GetSelectionPolicy(ctx context.Context, p identity.Principal, id string) (domain.VPNSelectionPolicy, error) {
-	if err := s.authorize(ctx, p, "network_access.vpn_selection_policies.view", "NetworkVPNSelectionPolicy", id, "", ""); err != nil {
+	if err := s.authorize(ctx, p, appaccess.PermNetworkAccessVPNSelectionPoliciesView, "NetworkVPNSelectionPolicy", id, "", ""); err != nil {
 		return domain.VPNSelectionPolicy{}, err
 	}
 	return s.policies.GetVPNSelectionPolicy(ctx, id)
 }
 
 func (s *VPNService) SaveSelectionPolicy(ctx context.Context, p identity.Principal, id string, expected int, config domain.VPNSelectionPolicyConfig) (domain.VPNSelectionPolicy, error) {
-	key := "network_access.vpn_selection_policies.update"
+	key := appaccess.PermNetworkAccessVPNSelectionPoliciesUpdate
 	if id == "" {
 		if expected != 0 {
 			return domain.VPNSelectionPolicy{}, invalid("new policy expectedRevision must be zero")
 		}
 		id = uuid.NewString()
-		key = "network_access.vpn_selection_policies.create"
+		key = appaccess.PermNetworkAccessVPNSelectionPoliciesCreate
 	} else if expected < 1 {
 		return domain.VPNSelectionPolicy{}, apperrors.ErrConflict
 	}
@@ -312,7 +313,7 @@ func (s *VPNService) SaveSelectionPolicy(ctx context.Context, p identity.Princip
 }
 
 func (s *VPNService) PublishSelectionPolicy(ctx context.Context, p identity.Principal, id string, expected, target int) (domain.VPNSelectionPolicy, error) {
-	const key = "network_access.vpn_selection_policies.publish"
+	const key = appaccess.PermNetworkAccessVPNSelectionPoliciesPublish
 	if err := s.authorize(ctx, p, key, "NetworkVPNSelectionPolicy", id, "", ""); err != nil {
 		return domain.VPNSelectionPolicy{}, err
 	}
@@ -330,7 +331,7 @@ func (s *VPNService) PublishSelectionPolicy(ctx context.Context, p identity.Prin
 }
 
 func (s *VPNService) DeleteSelectionPolicy(ctx context.Context, p identity.Principal, id string, expected int) error {
-	const key = "network_access.vpn_selection_policies.delete"
+	const key = appaccess.PermNetworkAccessVPNSelectionPoliciesDelete
 	if err := s.authorize(ctx, p, key, "NetworkVPNSelectionPolicy", id, "", ""); err != nil {
 		return err
 	}

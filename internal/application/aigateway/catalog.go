@@ -2043,7 +2043,7 @@ func defaultSkills() []domainaigateway.SkillCapability {
 			Category:       "platform",
 			Description:    "Search authorized knowledge bases with grounded citations.",
 			CapabilityRefs: []string{"gateway.manifest.read", "knowledge.search"},
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "ai.knowledge.view"},
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAIKnowledgeView},
 			RequiredScopes: []string{"aiClient", "skill"},
 		},
 		{
@@ -2052,7 +2052,7 @@ func defaultSkills() []domainaigateway.SkillCapability {
 			Category:       "platform",
 			Description:    "Curate knowledge bases, sources, and index revisions through governed workflows.",
 			CapabilityRefs: []string{"gateway.manifest.read", "knowledge.search"},
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "ai.knowledge.view"},
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAIKnowledgeView},
 			RequiredScopes: []string{"aiClient", "skill"},
 		},
 		{
@@ -2061,7 +2061,7 @@ func defaultSkills() []domainaigateway.SkillCapability {
 			Category:       "platform",
 			Description:    "Operate and validate external knowledge connectors under secret-reference policies.",
 			CapabilityRefs: []string{"gateway.manifest.read", "knowledge.search"},
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "ai.knowledge.connectors.view"},
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAIKnowledgeConnectorsView},
 			RequiredScopes: []string{"aiClient", "skill"},
 		},
 		{
@@ -2070,7 +2070,7 @@ func defaultSkills() []domainaigateway.SkillCapability {
 			Category:       "platform",
 			Description:    "Evaluate retrieval quality and citation grounding across authorized knowledge bases.",
 			CapabilityRefs: []string{"gateway.manifest.read", "knowledge.search"},
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "ai.knowledge.view"},
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAIKnowledgeView},
 			RequiredScopes: []string{"aiClient", "skill"},
 		},
 		{
@@ -2079,7 +2079,7 @@ func defaultSkills() []domainaigateway.SkillCapability {
 			Category:       "security",
 			Description:    "Audit and enforce privacy governance over personal and scoped AI memory records.",
 			CapabilityRefs: []string{"gateway.manifest.read"},
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "ai.memory.view"},
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAIMemoryView},
 			RequiredScopes: []string{"aiClient", "skill"},
 		},
 		{

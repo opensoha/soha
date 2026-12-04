@@ -22,6 +22,7 @@ type openAPIPermissionExtension struct {
 type openAPIRouteOperation struct {
 	OperationID          string                      `json:"operationId"`
 	Deprecated           bool                        `json:"deprecated"`
+	Security             json.RawMessage             `json:"security"`
 	Capability           json.RawMessage             `json:"x-soha-capability"`
 	ImplementationStatus string                      `json:"x-soha-implementation-status"`
 	Permissions          *openAPIPermissionExtension `json:"x-soha-permissions"`
@@ -227,6 +228,109 @@ func TestOpenAPIPermissionExtensionsUseActiveCatalogKeys(t *testing.T) {
 	}
 }
 
+var validOpenAPIPermissionModes = map[string]bool{
+	"all":            true,
+	"any":            true,
+	"authenticated":  true,
+	"subject":        true,
+	"resource":       true,
+	"install-ticket": true,
+}
+
+func isExplicitEmptySecurity(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var requirements []map[string][]string
+	if err := json.Unmarshal(raw, &requirements); err != nil {
+		return false
+	}
+	return len(requirements) == 0
+}
+
+func validateOpenAPIProtectedOperationPermissions(document openAPIDocument, baseURL string, protectedRoutes map[string]struct{}) []string {
+	var violations []string
+	for p, pathItem := range document.Paths {
+		for method, op := range pathItemOperations(pathItem) {
+			if op == nil || op.Deprecated {
+				continue
+			}
+			routeKey := method + " " + normalizeBidirectionalRoutePattern(strings.TrimSuffix(baseURL, "/")+p)
+			_, isProtectedRoute := protectedRoutes[routeKey]
+			if isExplicitEmptySecurity(op.Security) {
+				if isProtectedRoute {
+					violations = append(violations, method+" "+p+" ("+op.OperationID+"): declares security: [] but is registered under protected routes")
+				}
+				continue
+			}
+			if op.Permissions == nil {
+				violations = append(violations, method+" "+p+" ("+op.OperationID+"): missing x-soha-permissions")
+				continue
+			}
+			mode := strings.TrimSpace(op.Permissions.Mode)
+			if !validOpenAPIPermissionModes[mode] {
+				violations = append(violations, method+" "+p+" ("+op.OperationID+"): unsupported x-soha-permissions.mode "+mode)
+				continue
+			}
+			if (mode == "all" || mode == "any") && len(op.Permissions.Keys) == 0 {
+				violations = append(violations, method+" "+p+" ("+op.OperationID+"): x-soha-permissions.mode "+mode+" requires non-empty keys")
+			}
+		}
+	}
+	sort.Strings(violations)
+	return violations
+}
+
+func TestOpenAPIProtectedOperationsDeclarePermissions(t *testing.T) {
+	document := decodeOpenAPIDocument(t)
+	baseURL := strings.TrimSuffix(document.Servers[0].URL, "/")
+
+	gin.SetMode(gin.TestMode)
+	protectedRouter := gin.New()
+	registerProtectedRoutes(protectedRouter.Group(baseURL), allRoutesEnabledConfig(), routeTestDependencies())
+	protectedRoutes := make(map[string]struct{})
+	for _, route := range protectedRouter.Routes() {
+		protectedRoutes[route.Method+" "+normalizeBidirectionalRoutePattern(route.Path)] = struct{}{}
+	}
+
+	violations := validateOpenAPIProtectedOperationPermissions(document, baseURL, protectedRoutes)
+	if len(violations) > 0 {
+		t.Fatalf("protected OpenAPI operations failed x-soha-permissions validation (%d):\n%s", len(violations), strings.Join(violations, "\n"))
+	}
+}
+
+func TestValidateOpenAPIProtectedOperationPermissionsRejectsBypasses(t *testing.T) {
+	synthetic := openAPIDocument{
+		Paths: map[string]openAPIRoutePathItem{
+			"/demo/empty-keys": {
+				Post: &openAPIRouteOperation{
+					OperationID: "emptyKeys",
+					Permissions: &openAPIPermissionExtension{Mode: "all"},
+				},
+			},
+			"/demo/bad-mode": {
+				Get: &openAPIRouteOperation{
+					OperationID: "badMode",
+					Permissions: &openAPIPermissionExtension{Mode: "bogus"},
+				},
+			},
+			"/demo/public-spoof": {
+				Delete: &openAPIRouteOperation{
+					OperationID: "spoofPublicOnProtected",
+					Security:    json.RawMessage(`[]`),
+				},
+			},
+		},
+	}
+	protectedRoutes := map[string]struct{}{
+		"DELETE /api/v1/demo/public-spoof": {},
+	}
+	violations := validateOpenAPIProtectedOperationPermissions(synthetic, "/api/v1", protectedRoutes)
+	if len(violations) != 3 {
+		t.Fatalf("expected 3 bypass violations, got %d: %v", len(violations), violations)
+	}
+}
+
 func TestOpenAPIPermissionExtensionRejectsLegacyOrUnknownKey(t *testing.T) {
 	activeKeys := loadActivePermissionCatalogKeys(t)
 	synthetic := openAPIDocument{
@@ -378,22 +482,18 @@ func buildOpenAPIRouteExclusionSnapshot(liveRoutes, openAPIRoutes map[string]str
 	}
 
 	reasons := map[string]string{
-		"kubernetes_internal_crud":     "Kubernetes cluster resource CRUD/YAML/stream internal endpoints pending B4 OpenAPI review",
-		"protocol_and_oauth_oidc_scim": "Protocol endpoints (OIDC/OAuth2/SAML/SCIM/Provider Portal/Proxy) governed by protocol specs or pending B4 review",
-		"docker_internal":              "Docker host/project/service internal endpoints pending B4 OpenAPI review",
-		"monitoring_and_oncall_legacy": "Observability, alert integrations, notification policies, and on-call endpoints pending B4 OpenAPI review",
-		"ai_gateway_and_access_admin":  "AI Gateway governance, access/team/policy admin, and copilot endpoints pending B4 OpenAPI review",
-		"network_and_proxy_control":    "Network control, proxy runtime, and RADIUS executor endpoints pending B4 OpenAPI review",
-		"other_pending_openapi":        "Remaining live endpoints pending Task148 B4 OpenAPI classification",
+		"kubernetes_passthrough_crud_and_yaml":    "Dynamically typed Kubernetes resource CRUD/YAML/exec/port-forward/scale/restart/rollback and Helm chart values/install endpoints governed by Kubernetes API schemas",
+		"protocol_and_oauth_oidc_proxy":           "Protocol endpoints governed by OIDC/OAuth2 specs, browser login redirects, HTTP reverse proxy catch-all verbs, and Outpost internal control-plane protocol",
+		"streaming_and_terminal_endpoints":        "Long-lived SSE log streams and WebSocket interactive terminal endpoints across Delivery, Docker, and Kubernetes",
+		"internal_executor_and_webhook_callbacks": "Internal worker executor claim/callback/status endpoints and external webhook/connector ingestion receivers",
+		"parameterized_route_aliases":             "Concrete Gin action routes already covered generically by parameterized OpenAPI paths",
 	}
 	order := []string{
-		"kubernetes_internal_crud",
-		"protocol_and_oauth_oidc_scim",
-		"docker_internal",
-		"monitoring_and_oncall_legacy",
-		"ai_gateway_and_access_admin",
-		"network_and_proxy_control",
-		"other_pending_openapi",
+		"kubernetes_passthrough_crud_and_yaml",
+		"protocol_and_oauth_oidc_proxy",
+		"streaming_and_terminal_endpoints",
+		"internal_executor_and_webhook_callbacks",
+		"parameterized_route_aliases",
 	}
 
 	groups := make([]openAPIRouteExclusionGroup, 0, len(order))
@@ -410,7 +510,7 @@ func buildOpenAPIRouteExclusionSnapshot(liveRoutes, openAPIRoutes map[string]str
 		})
 	}
 	return openAPIRouteExclusionSnapshot{
-		Description:      "Reviewed explicit exclusions for live Gin routes not currently declared in contracts/openapi/soha-api.yaml. Any new live route must be added to OpenAPI or explicitly reviewed here; stale entries are rejected automatically.",
+		Description:      "Reviewed explicit exclusions for live Gin routes intentionally excluded from static OpenAPI REST DTOs (Task148 B4 finalized). Any new live route must be added to OpenAPI or explicitly reviewed here; stale entries are rejected automatically.",
 		PrefixExclusions: prefixes,
 		Groups:           groups,
 	}
@@ -419,24 +519,20 @@ func buildOpenAPIRouteExclusionSnapshot(liveRoutes, openAPIRoutes map[string]str
 func classifyExcludedRoute(route string) string {
 	parts := strings.SplitN(route, " ", 2)
 	if len(parts) != 2 {
-		return "other_pending_openapi"
+		return "internal_executor_and_webhook_callbacks"
 	}
 	p := strings.TrimPrefix(parts[1], "/api/v1")
 	switch {
+	case strings.HasSuffix(p, "/logs/stream"), strings.HasSuffix(p, "/terminal"):
+		return "streaming_and_terminal_endpoints"
+	case strings.HasPrefix(p, "/ai-gateway/approval-requests/"):
+		return "parameterized_route_aliases"
+	case strings.HasPrefix(p, "/provider"), strings.HasPrefix(p, "/oauth2"), strings.HasPrefix(p, "/scim"), strings.HasPrefix(p, "/saml"), strings.HasPrefix(p, "/.well-known"), strings.HasPrefix(p, "/auth/providers/"):
+		return "protocol_and_oauth_oidc_proxy"
 	case strings.HasPrefix(p, "/clusters"):
-		return "kubernetes_internal_crud"
-	case strings.HasPrefix(p, "/provider"), strings.HasPrefix(p, "/oauth2"), strings.HasPrefix(p, "/scim"), strings.HasPrefix(p, "/saml"), strings.HasPrefix(p, "/.well-known"):
-		return "protocol_and_oauth_oidc_scim"
-	case strings.HasPrefix(p, "/docker"):
-		return "docker_internal"
-	case strings.HasPrefix(p, "/oncall"), strings.HasPrefix(p, "/alert-"), strings.HasPrefix(p, "/alerts"), strings.HasPrefix(p, "/notification-"), strings.HasPrefix(p, "/monitoring"), strings.HasPrefix(p, "/observability"), strings.HasPrefix(p, "/events"):
-		return "monitoring_and_oncall_legacy"
-	case strings.HasPrefix(p, "/ai-gateway"), strings.HasPrefix(p, "/access"), strings.HasPrefix(p, "/copilot"), strings.HasPrefix(p, "/ai/"):
-		return "ai_gateway_and_access_admin"
-	case strings.HasPrefix(p, "/network"), strings.HasPrefix(p, "/proxy"), strings.HasPrefix(p, "/radius"):
-		return "network_and_proxy_control"
+		return "kubernetes_passthrough_crud_and_yaml"
 	default:
-		return "other_pending_openapi"
+		return "internal_executor_and_webhook_callbacks"
 	}
 }
 

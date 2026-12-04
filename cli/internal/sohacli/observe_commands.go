@@ -11,7 +11,10 @@ import (
 
 func runObserve(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) == 0 {
-		return usageError{message: "observe requires summary, metrics, traces, alerts, events or healing-runs"}
+		return usageError{message: "observe requires summary, metrics, traces, alerts, events, healing-runs, or oncall"}
+	}
+	if args[0] == "oncall" {
+		return runObserveOnCall(ctx, args[1:], rt)
 	}
 	resource, action, rest := args[0], "get", args[1:]
 	if resource != "summary" {

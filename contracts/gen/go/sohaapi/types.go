@@ -258,6 +258,42 @@ func (e AIProductionOperationInputKind) Valid() bool {
 	}
 }
 
+// Defines values for AccessPolicyEffect.
+const (
+	AccessPolicyEffectAllow AccessPolicyEffect = "allow"
+	AccessPolicyEffectDeny  AccessPolicyEffect = "deny"
+)
+
+// Valid indicates whether the value is a known member of the AccessPolicyEffect enum.
+func (e AccessPolicyEffect) Valid() bool {
+	switch e {
+	case AccessPolicyEffectAllow:
+		return true
+	case AccessPolicyEffectDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessPolicyInputEffect.
+const (
+	AccessPolicyInputEffectAllow AccessPolicyInputEffect = "allow"
+	AccessPolicyInputEffectDeny  AccessPolicyInputEffect = "deny"
+)
+
+// Valid indicates whether the value is a known member of the AccessPolicyInputEffect enum.
+func (e AccessPolicyInputEffect) Valid() bool {
+	switch e {
+	case AccessPolicyInputEffectAllow:
+		return true
+	case AccessPolicyInputEffectDeny:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentChatMessageRole.
 const (
 	AgentChatRoleAssistant AgentChatMessageRole = "assistant"
@@ -4584,6 +4620,27 @@ func (e DockerResourceIdentityResourceKind) Valid() bool {
 	case DockerResourceIdentityResourceKindDockerHost:
 		return true
 	case DockerResourceIdentityResourceKindDockerProject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DockerServiceActionInputAction.
+const (
+	DockerServiceActionInputActionRestart DockerServiceActionInputAction = "restart"
+	DockerServiceActionInputActionStart   DockerServiceActionInputAction = "start"
+	DockerServiceActionInputActionStop    DockerServiceActionInputAction = "stop"
+)
+
+// Valid indicates whether the value is a known member of the DockerServiceActionInputAction enum.
+func (e DockerServiceActionInputAction) Valid() bool {
+	switch e {
+	case DockerServiceActionInputActionRestart:
+		return true
+	case DockerServiceActionInputActionStart:
+		return true
+	case DockerServiceActionInputActionStop:
 		return true
 	default:
 		return false
@@ -18518,16 +18575,16 @@ func (e ListDeliveryExecutionHistoryParamsStatus) Valid() bool {
 
 // Defines values for ListDeliveryTriggersParamsTargetKind.
 const (
-	TemplateSource ListDeliveryTriggersParamsTargetKind = "template_source"
-	Workflow       ListDeliveryTriggersParamsTargetKind = "workflow"
+	ListDeliveryTriggersParamsTargetKindTemplateSource ListDeliveryTriggersParamsTargetKind = "template_source"
+	ListDeliveryTriggersParamsTargetKindWorkflow       ListDeliveryTriggersParamsTargetKind = "workflow"
 )
 
 // Valid indicates whether the value is a known member of the ListDeliveryTriggersParamsTargetKind enum.
 func (e ListDeliveryTriggersParamsTargetKind) Valid() bool {
 	switch e {
-	case TemplateSource:
+	case ListDeliveryTriggersParamsTargetKindTemplateSource:
 		return true
-	case Workflow:
+	case ListDeliveryTriggersParamsTargetKindWorkflow:
 		return true
 	default:
 		return false
@@ -18842,16 +18899,16 @@ type AIEnvironmentTemplate struct {
 	ID            string                             `json:"id"`
 	IsolationMode AIEnvironmentTemplateIsolationMode `json:"isolationMode"`
 	Name          string                             `json:"name"`
-	NetworkPolicy map[string]any                     `json:"networkPolicy,omitempty"`
+	NetworkPolicy map[string]StructuredJSONValue     `json:"networkPolicy,omitempty"`
 
 	// PersonalDocker Administrator-selected registered Agent connection and hard personal-data quota. No user-entered URL, Docker handle, image or credential. Only container templates can use this policy; existing bindings freeze it and cannot silently move or resize their data. Runtime readiness still requires real Agent receipts.
 	PersonalDocker *PersonalDockerEnvironmentPolicy `json:"personalDocker,omitempty"`
 
 	// PersonalVM Administrator assignment of an existing Soha-managed PVE VM and independent data disk to one user. The server checks administrator VM access update scope and the current approved owner's VM view scope. Binding freezes fresh provider and disk identity; saving or binding does not initialize data or grant runtime readiness. No provider URL, credential, root disk or arbitrary device path is accepted.
-	PersonalVM     *PersonalVMEnvironmentPolicy `json:"personalVM,omitempty"`
-	ResourcePolicy map[string]any               `json:"resourcePolicy,omitempty"`
-	Status         string                       `json:"status"`
-	UpdatedAt      time.Time                    `json:"updatedAt"`
+	PersonalVM     *PersonalVMEnvironmentPolicy   `json:"personalVM,omitempty"`
+	ResourcePolicy map[string]StructuredJSONValue `json:"resourcePolicy,omitempty"`
+	Status         string                         `json:"status"`
+	UpdatedAt      time.Time                      `json:"updatedAt"`
 }
 
 // AIEnvironmentTemplateBackend defines model for AIEnvironmentTemplate.Backend.
@@ -18872,14 +18929,14 @@ type AIEnvironmentTemplateInput struct {
 	ID            string                                  `json:"id"`
 	IsolationMode AIEnvironmentTemplateInputIsolationMode `json:"isolationMode"`
 	Name          string                                  `json:"name"`
-	NetworkPolicy map[string]any                          `json:"networkPolicy,omitempty"`
+	NetworkPolicy map[string]StructuredJSONValue          `json:"networkPolicy,omitempty"`
 
 	// PersonalDocker Administrator-selected registered Agent connection and hard personal-data quota. No user-entered URL, Docker handle, image or credential. Only container templates can use this policy; existing bindings freeze it and cannot silently move or resize their data. Runtime readiness still requires real Agent receipts.
 	PersonalDocker *PersonalDockerEnvironmentPolicy `json:"personalDocker,omitempty"`
 
 	// PersonalVM Administrator assignment of an existing Soha-managed PVE VM and independent data disk to one user. The server checks administrator VM access update scope and the current approved owner's VM view scope. Binding freezes fresh provider and disk identity; saving or binding does not initialize data or grant runtime readiness. No provider URL, credential, root disk or arbitrary device path is accepted.
-	PersonalVM     *PersonalVMEnvironmentPolicy `json:"personalVM,omitempty"`
-	ResourcePolicy map[string]any               `json:"resourcePolicy,omitempty"`
+	PersonalVM     *PersonalVMEnvironmentPolicy   `json:"personalVM,omitempty"`
+	ResourcePolicy map[string]StructuredJSONValue `json:"resourcePolicy,omitempty"`
 }
 
 // AIEnvironmentTemplateInputBackend defines model for AIEnvironmentTemplateInput.Backend.
@@ -18891,6 +18948,104 @@ type AIEnvironmentTemplateInputIsolationMode string
 // AIEnvironmentTemplateListEnvelope defines model for AIEnvironmentTemplateListEnvelope.
 type AIEnvironmentTemplateListEnvelope struct {
 	Items []AIEnvironmentTemplate `json:"items"`
+}
+
+// AIGatewayAccessPolicy defines model for AIGatewayAccessPolicy.
+type AIGatewayAccessPolicy struct {
+	AIClientID string `json:"aiClientId,omitempty"`
+
+	// ApprovalPolicy Bounded key-value map of typed JSON values.
+	ApprovalPolicy *StructuredJSONMap `json:"approvalPolicy,omitempty"`
+
+	// Conditions Bounded key-value map of typed JSON values.
+	Conditions  *StructuredJSONMap `json:"conditions,omitempty"`
+	CreatedAt   *time.Time         `json:"createdAt,omitempty"`
+	CreatedBy   string             `json:"createdBy,omitempty"`
+	Description string             `json:"description,omitempty"`
+	Effect      string             `json:"effect"`
+	Enabled     bool               `json:"enabled"`
+	ID          string             `json:"id"`
+	Name        string             `json:"name"`
+
+	// ResourceScopes Bounded key-value map of typed JSON values.
+	ResourceScopes *StructuredJSONMap `json:"resourceScopes,omitempty"`
+	RiskLevels     []RiskLevel        `json:"riskLevels,omitempty"`
+	SkillIDs       []string           `json:"skillIds,omitempty"`
+	SubjectID      string             `json:"subjectId"`
+	SubjectType    string             `json:"subjectType"`
+	ToolPatterns   []string           `json:"toolPatterns,omitempty"`
+	UpdatedAt      *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// AIGatewayAccessPolicyEnvelope defines model for AIGatewayAccessPolicyEnvelope.
+type AIGatewayAccessPolicyEnvelope struct {
+	Data AIGatewayAccessPolicy `json:"data"`
+}
+
+// AIGatewayAccessPolicyInput defines model for AIGatewayAccessPolicyInput.
+type AIGatewayAccessPolicyInput struct {
+	AIClientID string `json:"aiClientId,omitempty"`
+
+	// ApprovalPolicy Bounded key-value map of typed JSON values.
+	ApprovalPolicy *StructuredJSONMap `json:"approvalPolicy,omitempty"`
+
+	// Conditions Bounded key-value map of typed JSON values.
+	Conditions  *StructuredJSONMap `json:"conditions,omitempty"`
+	Description string             `json:"description,omitempty"`
+	Effect      string             `json:"effect"`
+	Enabled     bool               `json:"enabled,omitempty"`
+	Name        string             `json:"name"`
+
+	// ResourceScopes Bounded key-value map of typed JSON values.
+	ResourceScopes *StructuredJSONMap `json:"resourceScopes,omitempty"`
+	RiskLevels     []RiskLevel        `json:"riskLevels,omitempty"`
+	SkillIDs       []string           `json:"skillIds,omitempty"`
+	SubjectID      string             `json:"subjectId"`
+	SubjectType    string             `json:"subjectType"`
+	ToolPatterns   []string           `json:"toolPatterns,omitempty"`
+}
+
+// AIGatewayAccessPolicyListEnvelope defines model for AIGatewayAccessPolicyListEnvelope.
+type AIGatewayAccessPolicyListEnvelope struct {
+	Items []AIGatewayAccessPolicy `json:"items"`
+}
+
+// AIGatewayClient defines model for AIGatewayClient.
+type AIGatewayClient struct {
+	AllowedOrigins []string   `json:"allowedOrigins,omitempty"`
+	CreatedAt      *time.Time `json:"createdAt,omitempty"`
+	CreatedBy      string     `json:"createdBy,omitempty"`
+	ID             string     `json:"id"`
+	Kind           string     `json:"kind"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata     *StructuredJSONMap `json:"metadata,omitempty"`
+	Name         string             `json:"name"`
+	RedirectUris []string           `json:"redirectUris,omitempty"`
+	Status       string             `json:"status"`
+	UpdatedAt    *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// AIGatewayClientEnvelope defines model for AIGatewayClientEnvelope.
+type AIGatewayClientEnvelope struct {
+	Data AIGatewayClient `json:"data"`
+}
+
+// AIGatewayClientInput defines model for AIGatewayClientInput.
+type AIGatewayClientInput struct {
+	AllowedOrigins []string `json:"allowedOrigins,omitempty"`
+	Kind           string   `json:"kind"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata     *StructuredJSONMap `json:"metadata,omitempty"`
+	Name         string             `json:"name"`
+	RedirectUris []string           `json:"redirectUris,omitempty"`
+	Status       string             `json:"status,omitempty"`
+}
+
+// AIGatewayClientListEnvelope defines model for AIGatewayClientListEnvelope.
+type AIGatewayClientListEnvelope struct {
+	Items []AIGatewayClient `json:"items"`
 }
 
 // AIGatewayManifest defines model for AIGatewayManifest.
@@ -18921,6 +19076,92 @@ type AIGatewayManifest struct {
 // AIGatewayManifestEnvelope defines model for AIGatewayManifestEnvelope.
 type AIGatewayManifestEnvelope struct {
 	Data AIGatewayManifest `json:"data"`
+}
+
+// AIGatewaySkillBinding defines model for AIGatewaySkillBinding.
+type AIGatewaySkillBinding struct {
+	AIClientID     string     `json:"aiClientId,omitempty"`
+	CapabilityRefs []string   `json:"capabilityRefs,omitempty"`
+	CreatedAt      *time.Time `json:"createdAt,omitempty"`
+	CreatedBy      string     `json:"createdBy,omitempty"`
+	Enabled        bool       `json:"enabled"`
+	ID             string     `json:"id"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata    *StructuredJSONMap `json:"metadata,omitempty"`
+	SkillID     string             `json:"skillId"`
+	SubjectID   string             `json:"subjectId"`
+	SubjectType string             `json:"subjectType"`
+	UpdatedAt   *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// AIGatewaySkillBindingEnvelope defines model for AIGatewaySkillBindingEnvelope.
+type AIGatewaySkillBindingEnvelope struct {
+	Data AIGatewaySkillBinding `json:"data"`
+}
+
+// AIGatewaySkillBindingInput defines model for AIGatewaySkillBindingInput.
+type AIGatewaySkillBindingInput struct {
+	AIClientID     string   `json:"aiClientId,omitempty"`
+	CapabilityRefs []string `json:"capabilityRefs,omitempty"`
+	Enabled        bool     `json:"enabled,omitempty"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata    *StructuredJSONMap `json:"metadata,omitempty"`
+	SkillID     string             `json:"skillId"`
+	SubjectID   string             `json:"subjectId"`
+	SubjectType string             `json:"subjectType"`
+}
+
+// AIGatewaySkillBindingListEnvelope defines model for AIGatewaySkillBindingListEnvelope.
+type AIGatewaySkillBindingListEnvelope struct {
+	Items []AIGatewaySkillBinding `json:"items"`
+}
+
+// AIGatewayToolGrant defines model for AIGatewayToolGrant.
+type AIGatewayToolGrant struct {
+	AIClientID       string     `json:"aiClientId,omitempty"`
+	CreatedAt        *time.Time `json:"createdAt,omitempty"`
+	CreatedBy        string     `json:"createdBy,omitempty"`
+	Effect           string     `json:"effect"`
+	ExpiresAt        *time.Time `json:"expiresAt,omitempty"`
+	ID               string     `json:"id"`
+	PermissionKeys   []string   `json:"permissionKeys,omitempty"`
+	RequiresApproval bool       `json:"requiresApproval,omitempty"`
+
+	// ResourceScopes Bounded key-value map of typed JSON values.
+	ResourceScopes *StructuredJSONMap `json:"resourceScopes,omitempty"`
+	RiskLevel      RiskLevel          `json:"riskLevel,omitempty"`
+	SubjectID      string             `json:"subjectId"`
+	SubjectType    string             `json:"subjectType"`
+	ToolName       string             `json:"toolName"`
+	UpdatedAt      *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// AIGatewayToolGrantEnvelope defines model for AIGatewayToolGrantEnvelope.
+type AIGatewayToolGrantEnvelope struct {
+	Data AIGatewayToolGrant `json:"data"`
+}
+
+// AIGatewayToolGrantInput defines model for AIGatewayToolGrantInput.
+type AIGatewayToolGrantInput struct {
+	AIClientID       string     `json:"aiClientId,omitempty"`
+	Effect           string     `json:"effect"`
+	ExpiresAt        *time.Time `json:"expiresAt,omitempty"`
+	PermissionKeys   []string   `json:"permissionKeys,omitempty"`
+	RequiresApproval bool       `json:"requiresApproval,omitempty"`
+
+	// ResourceScopes Bounded key-value map of typed JSON values.
+	ResourceScopes *StructuredJSONMap `json:"resourceScopes,omitempty"`
+	RiskLevel      RiskLevel          `json:"riskLevel,omitempty"`
+	SubjectID      string             `json:"subjectId"`
+	SubjectType    string             `json:"subjectType"`
+	ToolName       string             `json:"toolName"`
+}
+
+// AIGatewayToolGrantListEnvelope defines model for AIGatewayToolGrantListEnvelope.
+type AIGatewayToolGrantListEnvelope struct {
+	Items []AIGatewayToolGrant `json:"items"`
 }
 
 // AIMemoryPolicy defines model for AIMemoryPolicy.
@@ -19147,6 +19388,93 @@ type AIWorkbenchModelSettings struct {
 	Enabled        bool   `json:"enabled"`
 }
 
+// AccessLabelMatcher defines model for AccessLabelMatcher.
+type AccessLabelMatcher map[string][]string
+
+// AccessPolicy defines model for AccessPolicy.
+type AccessPolicy struct {
+	Actions    []string                      `json:"actions,omitempty"`
+	Clusters   *AccessPolicyClusterMatcher   `json:"clusters,omitempty"`
+	Conditions *AccessPolicyConditions       `json:"conditions,omitempty"`
+	Effect     AccessPolicyEffect            `json:"effect"`
+	ID         string                        `json:"id"`
+	Name       string                        `json:"name"`
+	Namespaces *AccessPolicyNamespaceMatcher `json:"namespaces,omitempty"`
+	Priority   int                           `json:"priority,omitempty"`
+	Reason     string                        `json:"reason,omitempty"`
+	Resources  *AccessPolicyResourceMatcher  `json:"resources,omitempty"`
+	Subjects   *AccessPolicySubjectMatcher   `json:"subjects,omitempty"`
+}
+
+// AccessPolicyEffect defines model for AccessPolicy.Effect.
+type AccessPolicyEffect string
+
+// AccessPolicyClusterMatcher defines model for AccessPolicyClusterMatcher.
+type AccessPolicyClusterMatcher struct {
+	Environments []string            `json:"environments,omitempty"`
+	IDs          []string            `json:"ids,omitempty"`
+	Labels       *AccessLabelMatcher `json:"labels,omitempty"`
+	Regions      []string            `json:"regions,omitempty"`
+}
+
+// AccessPolicyConditions defines model for AccessPolicyConditions.
+type AccessPolicyConditions struct {
+	ApprovalStates []string `json:"approvalStates,omitempty"`
+	Sources        []string `json:"sources,omitempty"`
+}
+
+// AccessPolicyEnvelope defines model for AccessPolicyEnvelope.
+type AccessPolicyEnvelope struct {
+	Data AccessPolicy `json:"data"`
+}
+
+// AccessPolicyInput defines model for AccessPolicyInput.
+type AccessPolicyInput struct {
+	Actions    []string                      `json:"actions,omitempty"`
+	Clusters   *AccessPolicyClusterMatcher   `json:"clusters,omitempty"`
+	Conditions *AccessPolicyConditions       `json:"conditions,omitempty"`
+	Effect     AccessPolicyInputEffect       `json:"effect,omitempty"`
+	ID         string                        `json:"id,omitempty"`
+	Name       string                        `json:"name"`
+	Namespaces *AccessPolicyNamespaceMatcher `json:"namespaces,omitempty"`
+	Priority   int                           `json:"priority,omitempty"`
+	Reason     string                        `json:"reason,omitempty"`
+	Resources  *AccessPolicyResourceMatcher  `json:"resources,omitempty"`
+	Subjects   *AccessPolicySubjectMatcher   `json:"subjects,omitempty"`
+}
+
+// AccessPolicyInputEffect defines model for AccessPolicyInput.Effect.
+type AccessPolicyInputEffect string
+
+// AccessPolicyListEnvelope defines model for AccessPolicyListEnvelope.
+type AccessPolicyListEnvelope struct {
+	Items []AccessPolicy `json:"items"`
+}
+
+// AccessPolicyNamespaceMatcher defines model for AccessPolicyNamespaceMatcher.
+type AccessPolicyNamespaceMatcher struct {
+	Labels     *AccessLabelMatcher `json:"labels,omitempty"`
+	Names      []string            `json:"names,omitempty"`
+	OwnerTeams []string            `json:"ownerTeams,omitempty"`
+}
+
+// AccessPolicyResourceMatcher defines model for AccessPolicyResourceMatcher.
+type AccessPolicyResourceMatcher struct {
+	Kinds  []string            `json:"kinds,omitempty"`
+	Labels *AccessLabelMatcher `json:"labels,omitempty"`
+	Names  []string            `json:"names,omitempty"`
+}
+
+// AccessPolicySubjectMatcher defines model for AccessPolicySubjectMatcher.
+type AccessPolicySubjectMatcher struct {
+	Labels   *AccessLabelMatcher `json:"labels,omitempty"`
+	Projects []string            `json:"projects,omitempty"`
+	Roles    []string            `json:"roles,omitempty"`
+	Tags     []string            `json:"tags,omitempty"`
+	Teams    []string            `json:"teams,omitempty"`
+	Users    []string            `json:"users,omitempty"`
+}
+
 // AccessRole defines model for AccessRole.
 type AccessRole struct {
 	// Capabilities Legacy role-global action aliases retained only for migration.
@@ -19183,6 +19511,98 @@ type AccessRoleInput struct {
 // AccessRoleListEnvelope defines model for AccessRoleListEnvelope.
 type AccessRoleListEnvelope struct {
 	Items []AccessRole `json:"items"`
+}
+
+// AccessTeam defines model for AccessTeam.
+type AccessTeam struct {
+	ExternalID string `json:"externalId,omitempty"`
+	ID         string `json:"id"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata  *StructuredJSONMap `json:"metadata,omitempty"`
+	Name      string             `json:"name"`
+	ParentID  string             `json:"parentId,omitempty"`
+	Path      string             `json:"path,omitempty"`
+	Slug      string             `json:"slug"`
+	Source    string             `json:"source,omitempty"`
+	UserCount int                `json:"userCount,omitempty"`
+}
+
+// AccessTeamEnvelope defines model for AccessTeamEnvelope.
+type AccessTeamEnvelope struct {
+	Data AccessTeam `json:"data"`
+}
+
+// AccessTeamInput defines model for AccessTeamInput.
+type AccessTeamInput struct {
+	ExternalID string `json:"externalId,omitempty"`
+	ID         string `json:"id,omitempty"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata *StructuredJSONMap `json:"metadata,omitempty"`
+	Name     string             `json:"name"`
+	ParentID string             `json:"parentId,omitempty"`
+	Path     string             `json:"path,omitempty"`
+	Slug     string             `json:"slug,omitempty"`
+	Source   string             `json:"source,omitempty"`
+}
+
+// AccessTeamListEnvelope defines model for AccessTeamListEnvelope.
+type AccessTeamListEnvelope struct {
+	Items []AccessTeam `json:"items"`
+}
+
+// AccessUser defines model for AccessUser.
+type AccessUser struct {
+	AvatarFit    string                  `json:"avatarFit,omitempty"`
+	AvatarURL    string                  `json:"avatarUrl,omitempty"`
+	DisplayName  string                  `json:"displayName,omitempty"`
+	Email        string                  `json:"email,omitempty"`
+	ID           string                  `json:"id"`
+	LastLoginAt  *time.Time              `json:"lastLoginAt,omitempty"`
+	LoginSources []AccessUserLoginSource `json:"loginSources,omitempty"`
+	Projects     []string                `json:"projects,omitempty"`
+	Roles        []string                `json:"roles,omitempty"`
+	Status       string                  `json:"status"`
+	Tags         []string                `json:"tags,omitempty"`
+	Teams        []string                `json:"teams,omitempty"`
+	Username     string                  `json:"username"`
+}
+
+// AccessUserEnvelope defines model for AccessUserEnvelope.
+type AccessUserEnvelope struct {
+	Data AccessUser `json:"data"`
+}
+
+// AccessUserInput defines model for AccessUserInput.
+type AccessUserInput struct {
+	DisplayName string `json:"displayName,omitempty"`
+	Email       string `json:"email,omitempty"`
+	ID          string `json:"id,omitempty"`
+	Password    string `json:"password,omitempty"`
+
+	// Preferences Bounded key-value map of typed JSON values.
+	Preferences *StructuredJSONMap `json:"preferences,omitempty"`
+	RoleIDs     []string           `json:"roleIds,omitempty"`
+	Status      string             `json:"status,omitempty"`
+	Tags        []string           `json:"tags,omitempty"`
+	TeamIDs     []string           `json:"teamIds,omitempty"`
+	Username    string             `json:"username"`
+}
+
+// AccessUserListEnvelope defines model for AccessUserListEnvelope.
+type AccessUserListEnvelope struct {
+	Items []AccessUser `json:"items"`
+}
+
+// AccessUserLoginSource defines model for AccessUserLoginSource.
+type AccessUserLoginSource struct {
+	Email           string     `json:"email,omitempty"`
+	ExternalSubject string     `json:"externalSubject,omitempty"`
+	LinkedAt        *time.Time `json:"linkedAt,omitempty"`
+	ProviderID      string     `json:"providerId,omitempty"`
+	ProviderName    string     `json:"providerName,omitempty"`
+	ProviderType    string     `json:"providerType,omitempty"`
 }
 
 // AgentChatInput Conversation input carried in AgentRun.chat for capabilityId general. History contains prior user and successful assistant messages, oldest first; the current question is separate. The control plane bounds total history and reports omitted messages through historyTruncated. This is conversation data, not an authorization grant or a request to run an analysis workflow.
@@ -19240,14 +19660,14 @@ type AgentProviderConformanceResult struct {
 
 // AgentProviderConformanceRun defines model for AgentProviderConformanceRun.
 type AgentProviderConformanceRun struct {
-	CreatedAt      time.Time        `json:"createdAt"`
-	EnvironmentRef string           `json:"environmentRef"`
-	ID             string           `json:"id"`
-	ProviderRef    string           `json:"providerRef"`
-	Results        []map[string]any `json:"results,omitempty"`
-	Status         string           `json:"status"`
-	SuiteVersion   string           `json:"suiteVersion"`
-	UpdatedAt      time.Time        `json:"updatedAt"`
+	CreatedAt      time.Time           `json:"createdAt"`
+	EnvironmentRef string              `json:"environmentRef"`
+	ID             string              `json:"id"`
+	ProviderRef    string              `json:"providerRef"`
+	Results        []StructuredJSONMap `json:"results,omitempty"`
+	Status         string              `json:"status"`
+	SuiteVersion   string              `json:"suiteVersion"`
+	UpdatedAt      time.Time           `json:"updatedAt"`
 }
 
 // AgentProviderConformanceRunEnvelope defines model for AgentProviderConformanceRunEnvelope.
@@ -19560,7 +19980,7 @@ type AgentRunCallbackWorkbenchMessageDoneEvent struct {
 	CreatedAt *time.Time                                    `json:"createdAt,omitempty"`
 	ID        string                                        `json:"id,omitempty"`
 	MessageID string                                        `json:"messageId,omitempty"`
-	Metadata  map[string]any                                `json:"metadata,omitempty"`
+	Metadata  map[string]StructuredJSONValue                `json:"metadata,omitempty"`
 	Role      AgentRunCallbackWorkbenchMessageDoneEventRole `json:"role"`
 	RunID     string                                        `json:"runId,omitempty"`
 	Sequence  int                                           `json:"sequence,omitempty"`
@@ -19833,17 +20253,163 @@ type AgentToolCallResultEnvelope struct {
 	Data AgentToolCallResult `json:"data"`
 }
 
+// AlertDeliveryLog defines model for AlertDeliveryLog.
+type AlertDeliveryLog struct {
+	AlertID   string     `json:"alertId"`
+	ChannelID string     `json:"channelId,omitempty"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	ID        string     `json:"id"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata *StructuredJSONMap `json:"metadata,omitempty"`
+	Status   string             `json:"status"`
+	Summary  string             `json:"summary,omitempty"`
+}
+
+// AlertDeliveryLogListEnvelope defines model for AlertDeliveryLogListEnvelope.
+type AlertDeliveryLogListEnvelope struct {
+	Items []AlertDeliveryLog `json:"items"`
+}
+
+// AlertIngestItem defines model for AlertIngestItem.
+type AlertIngestItem struct {
+	Annotations  *AlertRuleStringMap `json:"annotations,omitempty"`
+	ClusterID    string              `json:"clusterId,omitempty"`
+	EndsAt       *time.Time          `json:"endsAt,omitempty"`
+	Fingerprint  string              `json:"fingerprint"`
+	GeneratorURL string              `json:"generatorUrl,omitempty"`
+	Labels       *AlertRuleStringMap `json:"labels,omitempty"`
+	Namespace    string              `json:"namespace,omitempty"`
+	Receiver     string              `json:"receiver,omitempty"`
+	Severity     string              `json:"severity"`
+	StartsAt     *time.Time          `json:"startsAt,omitempty"`
+	Status       string              `json:"status"`
+	Summary      string              `json:"summary,omitempty"`
+	Title        string              `json:"title"`
+}
+
+// AlertIntegration defines model for AlertIntegration.
+type AlertIntegration struct {
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+	// DedupeConfig Bounded key-value map of typed JSON values.
+	DedupeConfig    *StructuredJSONMap `json:"dedupeConfig,omitempty"`
+	Description     string             `json:"description,omitempty"`
+	Enabled         bool               `json:"enabled"`
+	ID              string             `json:"id"`
+	IntegrationType string             `json:"integrationType"`
+
+	// LabelMapping Bounded key-value map of typed JSON values.
+	LabelMapping   *StructuredJSONMap `json:"labelMapping,omitempty"`
+	LastError      string             `json:"lastError,omitempty"`
+	LastReceivedAt *time.Time         `json:"lastReceivedAt,omitempty"`
+	Name           string             `json:"name"`
+	Status         string             `json:"status"`
+	Token          string             `json:"token,omitempty"`
+	TokenPreview   string             `json:"tokenPreview,omitempty"`
+	UpdatedAt      *time.Time         `json:"updatedAt,omitempty"`
+	WebhookPath    string             `json:"webhookPath,omitempty"`
+}
+
+// AlertIntegrationEnvelope defines model for AlertIntegrationEnvelope.
+type AlertIntegrationEnvelope struct {
+	Data AlertIntegration `json:"data"`
+}
+
+// AlertIntegrationInput defines model for AlertIntegrationInput.
+type AlertIntegrationInput struct {
+	// DedupeConfig Bounded key-value map of typed JSON values.
+	DedupeConfig    *StructuredJSONMap `json:"dedupeConfig,omitempty"`
+	Description     string             `json:"description,omitempty"`
+	Enabled         bool               `json:"enabled,omitempty"`
+	ID              string             `json:"id,omitempty"`
+	IntegrationType string             `json:"integrationType"`
+
+	// LabelMapping Bounded key-value map of typed JSON values.
+	LabelMapping *StructuredJSONMap `json:"labelMapping,omitempty"`
+	Name         string             `json:"name"`
+	Token        string             `json:"token,omitempty"`
+}
+
+// AlertIntegrationListEnvelope defines model for AlertIntegrationListEnvelope.
+type AlertIntegrationListEnvelope struct {
+	Items []AlertIntegration `json:"items"`
+}
+
+// AlertIntegrationTestInput defines model for AlertIntegrationTestInput.
+type AlertIntegrationTestInput struct {
+	// DedupeConfig Bounded key-value map of typed JSON values.
+	DedupeConfig    *StructuredJSONMap `json:"dedupeConfig,omitempty"`
+	IntegrationType string             `json:"integrationType"`
+
+	// LabelMapping Bounded key-value map of typed JSON values.
+	LabelMapping *StructuredJSONMap `json:"labelMapping,omitempty"`
+
+	// Payload Bounded key-value map of typed JSON values.
+	Payload StructuredJSONMap `json:"payload"`
+}
+
+// AlertIntegrationTestResult defines model for AlertIntegrationTestResult.
+type AlertIntegrationTestResult struct {
+	AcceptedCount   int               `json:"acceptedCount"`
+	Alerts          []AlertIngestItem `json:"alerts"`
+	IntegrationType string            `json:"integrationType"`
+	Source          string            `json:"source"`
+	Summary         string            `json:"summary,omitempty"`
+}
+
+// AlertIntegrationTestResultEnvelope defines model for AlertIntegrationTestResultEnvelope.
+type AlertIntegrationTestResultEnvelope struct {
+	Data AlertIntegrationTestResult `json:"data"`
+}
+
 // AlertOwnershipInput defines model for AlertOwnershipInput.
 type AlertOwnershipInput struct {
 	Assignee  string `json:"assignee"`
 	OwnerTeam string `json:"ownerTeam"`
 }
 
+// AlertRoute defines model for AlertRoute.
+type AlertRoute struct {
+	ChannelIDs []string   `json:"channelIds,omitempty"`
+	CreatedAt  *time.Time `json:"createdAt,omitempty"`
+	Enabled    bool       `json:"enabled"`
+	ID         string     `json:"id"`
+
+	// Matchers Bounded key-value map of typed JSON values.
+	Matchers  *StructuredJSONMap `json:"matchers,omitempty"`
+	Name      string             `json:"name"`
+	UpdatedAt *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// AlertRouteEnvelope defines model for AlertRouteEnvelope.
+type AlertRouteEnvelope struct {
+	Data AlertRoute `json:"data"`
+}
+
+// AlertRouteInput defines model for AlertRouteInput.
+type AlertRouteInput struct {
+	ChannelIDs []string `json:"channelIds,omitempty"`
+	Enabled    bool     `json:"enabled,omitempty"`
+	ID         string   `json:"id,omitempty"`
+
+	// Matchers Bounded key-value map of typed JSON values.
+	Matchers *StructuredJSONMap `json:"matchers,omitempty"`
+	Name     string             `json:"name"`
+}
+
+// AlertRouteListEnvelope defines model for AlertRouteListEnvelope.
+type AlertRouteListEnvelope struct {
+	Items []AlertRoute `json:"items"`
+}
+
 // AlertRule defines model for AlertRule.
 type AlertRule struct {
-	Annotations          *AlertRuleStringMap `json:"annotations,omitempty"`
-	CreatedAt            time.Time           `json:"createdAt"`
-	DatasourceSelector   *GenericObject      `json:"datasourceSelector,omitempty"`
+	Annotations *AlertRuleStringMap `json:"annotations,omitempty"`
+	CreatedAt   time.Time           `json:"createdAt"`
+
+	// DatasourceSelector Bounded key-value map of typed JSON values.
+	DatasourceSelector   *StructuredJSONMap  `json:"datasourceSelector,omitempty"`
 	Enabled              bool                `json:"enabled"`
 	ForSeconds           int                 `json:"forSeconds"`
 	GroupBy              []string            `json:"groupBy,omitempty"`
@@ -19852,10 +20418,14 @@ type AlertRule struct {
 	Labels               *AlertRuleStringMap `json:"labels,omitempty"`
 	Name                 string              `json:"name"`
 	NotificationPolicyID string              `json:"notificationPolicyId,omitempty"`
-	QuerySpec            *GenericObject      `json:"querySpec,omitempty"`
-	RuleType             AlertRuleType       `json:"ruleType"`
-	ThresholdSpec        *GenericObject      `json:"thresholdSpec,omitempty"`
-	UpdatedAt            time.Time           `json:"updatedAt"`
+
+	// QuerySpec Bounded key-value map of typed JSON values.
+	QuerySpec *StructuredJSONMap `json:"querySpec,omitempty"`
+	RuleType  AlertRuleType      `json:"ruleType"`
+
+	// ThresholdSpec Bounded key-value map of typed JSON values.
+	ThresholdSpec *StructuredJSONMap `json:"thresholdSpec,omitempty"`
+	UpdatedAt     time.Time          `json:"updatedAt"`
 }
 
 // AlertRuleEnvelope defines model for AlertRuleEnvelope.
@@ -19865,8 +20435,10 @@ type AlertRuleEnvelope struct {
 
 // AlertRuleInput defines model for AlertRuleInput.
 type AlertRuleInput struct {
-	Annotations          *AlertRuleStringMap `json:"annotations,omitempty"`
-	DatasourceSelector   *GenericObject      `json:"datasourceSelector,omitempty"`
+	Annotations *AlertRuleStringMap `json:"annotations,omitempty"`
+
+	// DatasourceSelector Bounded key-value map of typed JSON values.
+	DatasourceSelector   *StructuredJSONMap  `json:"datasourceSelector,omitempty"`
 	Enabled              bool                `json:"enabled,omitempty"`
 	ForSeconds           int                 `json:"forSeconds,omitempty"`
 	GroupBy              []string            `json:"groupBy,omitempty"`
@@ -19875,9 +20447,13 @@ type AlertRuleInput struct {
 	Labels               *AlertRuleStringMap `json:"labels,omitempty"`
 	Name                 string              `json:"name"`
 	NotificationPolicyID string              `json:"notificationPolicyId,omitempty"`
-	QuerySpec            *GenericObject      `json:"querySpec,omitempty"`
-	RuleType             AlertRuleType       `json:"ruleType"`
-	ThresholdSpec        *GenericObject      `json:"thresholdSpec,omitempty"`
+
+	// QuerySpec Bounded key-value map of typed JSON values.
+	QuerySpec *StructuredJSONMap `json:"querySpec,omitempty"`
+	RuleType  AlertRuleType      `json:"ruleType"`
+
+	// ThresholdSpec Bounded key-value map of typed JSON values.
+	ThresholdSpec *StructuredJSONMap `json:"thresholdSpec,omitempty"`
 }
 
 // AlertRuleListEnvelope defines model for AlertRuleListEnvelope.
@@ -19893,11 +20469,13 @@ type AlertRuleRun struct {
 	ID            string                      `json:"id"`
 	Matched       bool                        `json:"matched"`
 	QuerySnapshot *ObservabilityQuerySnapshot `json:"querySnapshot,omitempty"`
-	Result        *GenericObject              `json:"result,omitempty"`
-	RuleID        string                      `json:"ruleId"`
-	Status        string                      `json:"status"`
-	Summary       string                      `json:"summary,omitempty"`
-	UpdatedAt     time.Time                   `json:"updatedAt"`
+
+	// Result Bounded key-value map of typed JSON values.
+	Result    *StructuredJSONMap `json:"result,omitempty"`
+	RuleID    string             `json:"ruleId"`
+	Status    string             `json:"status"`
+	Summary   string             `json:"summary,omitempty"`
+	UpdatedAt time.Time          `json:"updatedAt"`
 }
 
 // AlertRuleRunListEnvelope defines model for AlertRuleRunListEnvelope.
@@ -19914,11 +20492,11 @@ type AlertRuleTestResult struct {
 	Errors              []string                    `json:"errors,omitempty"`
 	ExecutedAt          time.Time                   `json:"executedAt"`
 	Matched             bool                        `json:"matched"`
-	NotificationPreview []GenericObject             `json:"notificationPreview,omitempty"`
+	NotificationPreview []StructuredJSONMap         `json:"notificationPreview,omitempty"`
 	QuerySnapshot       *ObservabilityQuerySnapshot `json:"querySnapshot,omitempty"`
 	RuleID              string                      `json:"ruleId,omitempty"`
 	RuleType            AlertRuleType               `json:"ruleType,omitempty"`
-	Samples             []GenericObject             `json:"samples,omitempty"`
+	Samples             []StructuredJSONMap         `json:"samples,omitempty"`
 	State               string                      `json:"state,omitempty"`
 	Summary             string                      `json:"summary,omitempty"`
 }
@@ -19930,6 +20508,44 @@ type AlertRuleTestResultEnvelope struct {
 
 // AlertRuleType defines model for AlertRuleType.
 type AlertRuleType string
+
+// AlertSilence defines model for AlertSilence.
+type AlertSilence struct {
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	Enabled   bool       `json:"enabled"`
+	EndsAt    time.Time  `json:"endsAt"`
+	ID        string     `json:"id"`
+
+	// Matchers Bounded key-value map of typed JSON values.
+	Matchers  *StructuredJSONMap `json:"matchers,omitempty"`
+	Name      string             `json:"name"`
+	Reason    string             `json:"reason,omitempty"`
+	StartsAt  time.Time          `json:"startsAt"`
+	UpdatedAt *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// AlertSilenceEnvelope defines model for AlertSilenceEnvelope.
+type AlertSilenceEnvelope struct {
+	Data AlertSilence `json:"data"`
+}
+
+// AlertSilenceInput defines model for AlertSilenceInput.
+type AlertSilenceInput struct {
+	Enabled bool      `json:"enabled,omitempty"`
+	EndsAt  time.Time `json:"endsAt"`
+	ID      string    `json:"id,omitempty"`
+
+	// Matchers Bounded key-value map of typed JSON values.
+	Matchers *StructuredJSONMap `json:"matchers,omitempty"`
+	Name     string             `json:"name"`
+	Reason   string             `json:"reason,omitempty"`
+	StartsAt time.Time          `json:"startsAt"`
+}
+
+// AlertSilenceListEnvelope defines model for AlertSilenceListEnvelope.
+type AlertSilenceListEnvelope struct {
+	Items []AlertSilence `json:"items"`
+}
 
 // AnnouncementEnvelope defines model for AnnouncementEnvelope.
 type AnnouncementEnvelope struct {
@@ -20151,28 +20767,28 @@ type AppHostingSettingsUpdateRequest struct {
 
 // Application defines model for Application.
 type Application struct {
-	BuildContextDir     string         `json:"buildContextDir,omitempty"`
-	BuildImage          string         `json:"buildImage,omitempty"`
-	BuildSources        []BuildSource  `json:"buildSources,omitempty"`
-	BusinessLineID      string         `json:"businessLineId,omitempty"`
-	CreatedAt           time.Time      `json:"createdAt"`
-	DefaultBranch       string         `json:"defaultBranch,omitempty"`
-	DefaultTag          string         `json:"defaultTag,omitempty"`
-	Description         string         `json:"description,omitempty"`
-	DockerfilePath      string         `json:"dockerfilePath,omitempty"`
-	Enabled             bool           `json:"enabled"`
-	EnvironmentCount    int            `json:"environmentCount,omitempty"`
-	Group               string         `json:"group"`
-	ID                  string         `json:"id"`
-	Key                 string         `json:"key"`
-	Language            string         `json:"language"`
-	Metadata            map[string]any `json:"metadata,omitempty"`
-	Name                string         `json:"name"`
-	OwnerTeam           string         `json:"ownerTeam,omitempty"`
-	RepositoryIDs       []string       `json:"repositoryIds,omitempty"`
-	RepositoryPath      string         `json:"repositoryPath,omitempty"`
-	RepositoryProjectID string         `json:"repositoryProjectId,omitempty"`
-	RepositoryProvider  string         `json:"repositoryProvider,omitempty"`
+	BuildContextDir     string                         `json:"buildContextDir,omitempty"`
+	BuildImage          string                         `json:"buildImage,omitempty"`
+	BuildSources        []BuildSource                  `json:"buildSources,omitempty"`
+	BusinessLineID      string                         `json:"businessLineId,omitempty"`
+	CreatedAt           time.Time                      `json:"createdAt"`
+	DefaultBranch       string                         `json:"defaultBranch,omitempty"`
+	DefaultTag          string                         `json:"defaultTag,omitempty"`
+	Description         string                         `json:"description,omitempty"`
+	DockerfilePath      string                         `json:"dockerfilePath,omitempty"`
+	Enabled             bool                           `json:"enabled"`
+	EnvironmentCount    int                            `json:"environmentCount,omitempty"`
+	Group               string                         `json:"group"`
+	ID                  string                         `json:"id"`
+	Key                 string                         `json:"key"`
+	Language            string                         `json:"language"`
+	Metadata            map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Name                string                         `json:"name"`
+	OwnerTeam           string                         `json:"ownerTeam,omitempty"`
+	RepositoryIDs       []string                       `json:"repositoryIds,omitempty"`
+	RepositoryPath      string                         `json:"repositoryPath,omitempty"`
+	RepositoryProjectID string                         `json:"repositoryProjectId,omitempty"`
+	RepositoryProvider  string                         `json:"repositoryProvider,omitempty"`
 
 	// ServiceCount Count of services in this application when the caller has service read permission.
 	ServiceCount int `json:"serviceCount,omitempty"`
@@ -20220,22 +20836,22 @@ type ApplicationDeliveryActionRelatedIDs struct {
 
 // ApplicationDeliveryActionRequest defines model for ApplicationDeliveryActionRequest.
 type ApplicationDeliveryActionRequest struct {
-	Action                   ApplicationDeliveryActionKind `json:"action"`
-	ApplicationEnvironmentID string                        `json:"applicationEnvironmentId"`
-	BuildArgs                map[string]any                `json:"buildArgs,omitempty"`
-	BuildSourceID            string                        `json:"buildSourceId,omitempty"`
-	ContainerName            string                        `json:"containerName,omitempty"`
-	ImageTag                 string                        `json:"imageTag,omitempty"`
-	RefName                  string                        `json:"refName,omitempty"`
-	RefType                  string                        `json:"refType,omitempty"`
-	ReleaseBundleID          string                        `json:"releaseBundleId,omitempty"`
-	ReleaseName              string                        `json:"releaseName,omitempty"`
-	RepositoryRefs           []BuildRepositoryRefInput     `json:"repositoryRefs,omitempty"`
-	TargetID                 string                        `json:"targetId,omitempty"`
+	Action                   ApplicationDeliveryActionKind  `json:"action"`
+	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId"`
+	BuildArgs                map[string]StructuredJSONValue `json:"buildArgs,omitempty"`
+	BuildSourceID            string                         `json:"buildSourceId,omitempty"`
+	ContainerName            string                         `json:"containerName,omitempty"`
+	ImageTag                 string                         `json:"imageTag,omitempty"`
+	RefName                  string                         `json:"refName,omitempty"`
+	RefType                  string                         `json:"refType,omitempty"`
+	ReleaseBundleID          string                         `json:"releaseBundleId,omitempty"`
+	ReleaseName              string                         `json:"releaseName,omitempty"`
+	RepositoryRefs           []BuildRepositoryRefInput      `json:"repositoryRefs,omitempty"`
+	TargetID                 string                         `json:"targetId,omitempty"`
 
 	// ValuesContent Complete Helm values YAML used when the selected target is a managed Helm release.
-	ValuesContent string         `json:"valuesContent,omitempty"`
-	Variables     map[string]any `json:"variables,omitempty"`
+	ValuesContent string                         `json:"valuesContent,omitempty"`
+	Variables     map[string]StructuredJSONValue `json:"variables,omitempty"`
 }
 
 // ApplicationDeliveryActionResult defines model for ApplicationDeliveryActionResult.
@@ -20413,18 +21029,18 @@ type ApplicationInput struct {
 	Enabled         bool               `json:"enabled"`
 
 	// ExpectedVersion Optional for legacy clients. When provided, atomically compare the application configuration version and reject stale writes with HTTP 409. Omission keeps legacy unconditional updates and does not prevent lost writes.
-	ExpectedVersion     int64          `json:"expectedVersion,omitempty"`
-	Group               string         `json:"group,omitempty"`
-	ID                  string         `json:"id,omitempty"`
-	Key                 string         `json:"key"`
-	Language            string         `json:"language,omitempty"`
-	Metadata            map[string]any `json:"metadata,omitempty"`
-	Name                string         `json:"name"`
-	OwnerTeam           string         `json:"ownerTeam,omitempty"`
-	RepositoryIDs       []string       `json:"repositoryIds,omitempty"`
-	RepositoryPath      string         `json:"repositoryPath,omitempty"`
-	RepositoryProjectID string         `json:"repositoryProjectId,omitempty"`
-	RepositoryProvider  string         `json:"repositoryProvider,omitempty"`
+	ExpectedVersion     int64                          `json:"expectedVersion,omitempty"`
+	Group               string                         `json:"group,omitempty"`
+	ID                  string                         `json:"id,omitempty"`
+	Key                 string                         `json:"key"`
+	Language            string                         `json:"language,omitempty"`
+	Metadata            map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Name                string                         `json:"name"`
+	OwnerTeam           string                         `json:"ownerTeam,omitempty"`
+	RepositoryIDs       []string                       `json:"repositoryIds,omitempty"`
+	RepositoryPath      string                         `json:"repositoryPath,omitempty"`
+	RepositoryProjectID string                         `json:"repositoryProjectId,omitempty"`
+	RepositoryProvider  string                         `json:"repositoryProvider,omitempty"`
 }
 
 // ApplicationListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
@@ -20509,7 +21125,7 @@ type ApplicationService struct {
 	Enabled             bool                              `json:"enabled"`
 	ID                  string                            `json:"id"`
 	Key                 string                            `json:"key"`
-	Metadata            map[string]any                    `json:"metadata,omitempty"`
+	Metadata            map[string]StructuredJSONValue    `json:"metadata,omitempty"`
 	Name                string                            `json:"name"`
 	OwnerTeam           string                            `json:"ownerTeam,omitempty"`
 	RepositoryID        string                            `json:"repositoryId,omitempty"`
@@ -20526,35 +21142,35 @@ type ApplicationServiceServiceKind string
 
 // ApplicationServiceContainer defines model for ApplicationServiceContainer.
 type ApplicationServiceContainer struct {
-	BuildContextDir    string         `json:"buildContextDir,omitempty"`
-	CreatedAt          *time.Time     `json:"createdAt,omitempty"`
-	DefaultTagTemplate string         `json:"defaultTagTemplate,omitempty"`
-	DockerfilePath     string         `json:"dockerfilePath,omitempty"`
-	EnvSchema          map[string]any `json:"envSchema,omitempty"`
-	HealthCheck        map[string]any `json:"healthCheck,omitempty"`
-	ID                 string         `json:"id"`
-	ImageRepository    string         `json:"imageRepository,omitempty"`
-	Metadata           map[string]any `json:"metadata,omitempty"`
-	Name               string         `json:"name"`
-	ResourceProfile    map[string]any `json:"resourceProfile,omitempty"`
-	RuntimePorts       []int          `json:"runtimePorts,omitempty"`
-	ServiceID          string         `json:"serviceId,omitempty"`
-	UpdatedAt          *time.Time     `json:"updatedAt,omitempty"`
+	BuildContextDir    string                         `json:"buildContextDir,omitempty"`
+	CreatedAt          *time.Time                     `json:"createdAt,omitempty"`
+	DefaultTagTemplate string                         `json:"defaultTagTemplate,omitempty"`
+	DockerfilePath     string                         `json:"dockerfilePath,omitempty"`
+	EnvSchema          map[string]StructuredJSONValue `json:"envSchema,omitempty"`
+	HealthCheck        map[string]StructuredJSONValue `json:"healthCheck,omitempty"`
+	ID                 string                         `json:"id"`
+	ImageRepository    string                         `json:"imageRepository,omitempty"`
+	Metadata           map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Name               string                         `json:"name"`
+	ResourceProfile    map[string]StructuredJSONValue `json:"resourceProfile,omitempty"`
+	RuntimePorts       []int                          `json:"runtimePorts,omitempty"`
+	ServiceID          string                         `json:"serviceId,omitempty"`
+	UpdatedAt          *time.Time                     `json:"updatedAt,omitempty"`
 }
 
 // ApplicationServiceContainerInput defines model for ApplicationServiceContainerInput.
 type ApplicationServiceContainerInput struct {
-	BuildContextDir    string         `json:"buildContextDir,omitempty"`
-	DefaultTagTemplate string         `json:"defaultTagTemplate,omitempty"`
-	DockerfilePath     string         `json:"dockerfilePath,omitempty"`
-	EnvSchema          map[string]any `json:"envSchema,omitempty"`
-	HealthCheck        map[string]any `json:"healthCheck,omitempty"`
-	ID                 string         `json:"id,omitempty"`
-	ImageRepository    string         `json:"imageRepository,omitempty"`
-	Metadata           map[string]any `json:"metadata,omitempty"`
-	Name               string         `json:"name"`
-	ResourceProfile    map[string]any `json:"resourceProfile,omitempty"`
-	RuntimePorts       []int          `json:"runtimePorts,omitempty"`
+	BuildContextDir    string                         `json:"buildContextDir,omitempty"`
+	DefaultTagTemplate string                         `json:"defaultTagTemplate,omitempty"`
+	DockerfilePath     string                         `json:"dockerfilePath,omitempty"`
+	EnvSchema          map[string]StructuredJSONValue `json:"envSchema,omitempty"`
+	HealthCheck        map[string]StructuredJSONValue `json:"healthCheck,omitempty"`
+	ID                 string                         `json:"id,omitempty"`
+	ImageRepository    string                         `json:"imageRepository,omitempty"`
+	Metadata           map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Name               string                         `json:"name"`
+	ResourceProfile    map[string]StructuredJSONValue `json:"resourceProfile,omitempty"`
+	RuntimePorts       []int                          `json:"runtimePorts,omitempty"`
 }
 
 // ApplicationServiceDirectoryEnvelope defines model for ApplicationServiceDirectoryEnvelope.
@@ -20591,7 +21207,7 @@ type ApplicationServiceInput struct {
 	ExpectedVersion     int64                              `json:"expectedVersion,omitempty"`
 	ID                  string                             `json:"id,omitempty"`
 	Key                 string                             `json:"key"`
-	Metadata            map[string]any                     `json:"metadata,omitempty"`
+	Metadata            map[string]StructuredJSONValue     `json:"metadata,omitempty"`
 	Name                string                             `json:"name"`
 	OwnerTeam           string                             `json:"ownerTeam,omitempty"`
 	RepositoryID        string                             `json:"repositoryId,omitempty"`
@@ -21650,25 +22266,25 @@ type BrowserHandoffEnvelope struct {
 
 // BuildPolicy defines model for BuildPolicy.
 type BuildPolicy struct {
-	BuildArgs        map[string]any `json:"buildArgs,omitempty"`
-	ImageTagMode     string         `json:"imageTagMode,omitempty"`
-	ImageTagTemplate string         `json:"imageTagTemplate,omitempty"`
-	RefType          string         `json:"refType,omitempty"`
-	RefValue         string         `json:"refValue,omitempty"`
-	SourceID         string         `json:"sourceId,omitempty"`
-	Variables        map[string]any `json:"variables,omitempty"`
+	BuildArgs        map[string]StructuredJSONValue `json:"buildArgs,omitempty"`
+	ImageTagMode     string                         `json:"imageTagMode,omitempty"`
+	ImageTagTemplate string                         `json:"imageTagTemplate,omitempty"`
+	RefType          string                         `json:"refType,omitempty"`
+	RefValue         string                         `json:"refValue,omitempty"`
+	SourceID         string                         `json:"sourceId,omitempty"`
+	Variables        map[string]StructuredJSONValue `json:"variables,omitempty"`
 }
 
 // BuildRecord defines model for BuildRecord.
 type BuildRecord struct {
-	ApplicationID string         `json:"applicationId"`
-	CreatedAt     time.Time      `json:"createdAt"`
-	FinishedAt    *time.Time     `json:"finishedAt,omitempty"`
-	ID            string         `json:"id"`
-	Metadata      map[string]any `json:"metadata,omitempty"`
-	SourceSystem  string         `json:"sourceSystem"`
-	StartedAt     *time.Time     `json:"startedAt,omitempty"`
-	Status        string         `json:"status"`
+	ApplicationID string                         `json:"applicationId"`
+	CreatedAt     time.Time                      `json:"createdAt"`
+	FinishedAt    *time.Time                     `json:"finishedAt,omitempty"`
+	ID            string                         `json:"id"`
+	Metadata      map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	SourceSystem  string                         `json:"sourceSystem"`
+	StartedAt     *time.Time                     `json:"startedAt,omitempty"`
+	Status        string                         `json:"status"`
 }
 
 // BuildRecordEnvelope defines model for BuildRecordEnvelope.
@@ -21789,10 +22405,10 @@ type BuildTemplate struct {
 	BuilderKind   string   `json:"builderKind,omitempty"`
 
 	// ContentDigest Digest of the immutable published content, absent for drafts.
-	ContentDigest    string         `json:"contentDigest,omitempty"`
-	CreatedAt        time.Time      `json:"createdAt"`
-	DefaultVariables map[string]any `json:"defaultVariables,omitempty"`
-	Description      string         `json:"description,omitempty"`
+	ContentDigest    string                         `json:"contentDigest,omitempty"`
+	CreatedAt        time.Time                      `json:"createdAt"`
+	DefaultVariables map[string]StructuredJSONValue `json:"defaultVariables,omitempty"`
+	Description      string                         `json:"description,omitempty"`
 
 	// DockerfileTemplate Immutable Dockerfile content rendered into .soha-template.Dockerfile in the build workspace. Declared {{name}} placeholders accept inert literal tokens; undeclared or unsafe substitutions are rejected.
 	DockerfileTemplate string                   `json:"dockerfileTemplate,omitempty"`
@@ -21825,9 +22441,9 @@ type BuildTemplateInput struct {
 	BuilderKind   string   `json:"builderKind,omitempty"`
 
 	// CopiedFrom Create-only derivation audit. References a readable template of the same kind. Does not transfer Git management, publication, or execution authority. The server rejects a stale revision; version, when present, selects immutable published content.
-	CopiedFrom       *TemplateCopyOrigin `json:"copiedFrom,omitempty"`
-	DefaultVariables map[string]any      `json:"defaultVariables,omitempty"`
-	Description      string              `json:"description,omitempty"`
+	CopiedFrom       *TemplateCopyOrigin            `json:"copiedFrom,omitempty"`
+	DefaultVariables map[string]StructuredJSONValue `json:"defaultVariables,omitempty"`
+	Description      string                         `json:"description,omitempty"`
 
 	// DockerfileTemplate Dockerfile content rendered into .soha-template.Dockerfile at execution. When buildCommands is empty, the configured container builder builds and pushes it. {{name}} substitutions must be inert literal tokens; DOCKERFILE_PATH, CONTEXT_DIR and IMAGE_REF are system values.
 	DockerfileTemplate string `json:"dockerfileTemplate,omitempty"`
@@ -23531,14 +24147,16 @@ type DeliveryBlueprint struct {
 	Description         string                            `json:"description,omitempty"`
 	Enabled             bool                              `json:"enabled"`
 	EnvironmentBindings []DeliveryDraftEnvironmentBinding `json:"environmentBindings,omitempty"`
-	ExecutionHints      *GenericObject                    `json:"executionHints,omitempty"`
-	Files               []DeliveryDraftFileTemplate       `json:"files,omitempty"`
-	ID                  string                            `json:"id"`
-	Key                 string                            `json:"key"`
-	Name                string                            `json:"name"`
-	PostCreateActions   []string                          `json:"postCreateActions,omitempty"`
-	Services            []DeliveryDraftService            `json:"services,omitempty"`
-	UpdatedAt           time.Time                         `json:"updatedAt"`
+
+	// ExecutionHints Bounded key-value map of typed JSON values.
+	ExecutionHints    *StructuredJSONMap          `json:"executionHints,omitempty"`
+	Files             []DeliveryDraftFileTemplate `json:"files,omitempty"`
+	ID                string                      `json:"id"`
+	Key               string                      `json:"key"`
+	Name              string                      `json:"name"`
+	PostCreateActions []string                    `json:"postCreateActions,omitempty"`
+	Services          []DeliveryDraftService      `json:"services,omitempty"`
+	UpdatedAt         time.Time                   `json:"updatedAt"`
 }
 
 // DeliveryBlueprintEnvelope defines model for DeliveryBlueprintEnvelope.
@@ -23553,13 +24171,15 @@ type DeliveryBlueprintInput struct {
 	Description         string                            `json:"description,omitempty"`
 	Enabled             bool                              `json:"enabled"`
 	EnvironmentBindings []DeliveryDraftEnvironmentBinding `json:"environmentBindings,omitempty"`
-	ExecutionHints      *GenericObject                    `json:"executionHints,omitempty"`
-	Files               []DeliveryDraftFileTemplate       `json:"files,omitempty"`
-	ID                  string                            `json:"id,omitempty"`
-	Key                 string                            `json:"key"`
-	Name                string                            `json:"name"`
-	PostCreateActions   []string                          `json:"postCreateActions,omitempty"`
-	Services            []DeliveryDraftService            `json:"services,omitempty"`
+
+	// ExecutionHints Bounded key-value map of typed JSON values.
+	ExecutionHints    *StructuredJSONMap          `json:"executionHints,omitempty"`
+	Files             []DeliveryDraftFileTemplate `json:"files,omitempty"`
+	ID                string                      `json:"id,omitempty"`
+	Key               string                      `json:"key"`
+	Name              string                      `json:"name"`
+	PostCreateActions []string                    `json:"postCreateActions,omitempty"`
+	Services          []DeliveryDraftService      `json:"services,omitempty"`
 }
 
 // DeliveryBlueprintListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
@@ -23954,14 +24574,16 @@ type DeliveryDraft struct {
 	CreatedAt           time.Time                         `json:"createdAt"`
 	CreatedBy           string                            `json:"createdBy,omitempty"`
 	EnvironmentBindings []DeliveryDraftEnvironmentBinding `json:"environmentBindings,omitempty"`
-	ExecutionHints      *GenericObject                    `json:"executionHints,omitempty"`
-	Files               []DeliveryDraftFileTemplate       `json:"files,omitempty"`
-	ID                  string                            `json:"id"`
-	PostCreateActions   []string                          `json:"postCreateActions,omitempty"`
-	Services            []DeliveryDraftService            `json:"services,omitempty"`
-	Source              DeliveryDraftSource               `json:"source"`
-	Status              DeliveryDraftStatus               `json:"status"`
-	UpdatedAt           time.Time                         `json:"updatedAt"`
+
+	// ExecutionHints Bounded key-value map of typed JSON values.
+	ExecutionHints    *StructuredJSONMap          `json:"executionHints,omitempty"`
+	Files             []DeliveryDraftFileTemplate `json:"files,omitempty"`
+	ID                string                      `json:"id"`
+	PostCreateActions []string                    `json:"postCreateActions,omitempty"`
+	Services          []DeliveryDraftService      `json:"services,omitempty"`
+	Source            DeliveryDraftSource         `json:"source"`
+	Status            DeliveryDraftStatus         `json:"status"`
+	UpdatedAt         time.Time                   `json:"updatedAt"`
 }
 
 // DeliveryDraftSource defines model for DeliveryDraft.Source.
@@ -23982,17 +24604,19 @@ type DeliveryDraftApplication struct {
 	Enabled         bool   `json:"enabled"`
 
 	// ExpectedVersion Application configuration version captured when creating a draft for an existing application. Confirmation uses it unchanged; stale or unversioned existing-application drafts must be recreated.
-	ExpectedVersion     int64          `json:"expectedVersion,omitempty"`
-	Group               string         `json:"group"`
-	ID                  string         `json:"id,omitempty"`
-	Key                 string         `json:"key"`
-	Language            string         `json:"language"`
-	Metadata            *GenericObject `json:"metadata,omitempty"`
-	Name                string         `json:"name"`
-	OwnerTeam           string         `json:"ownerTeam,omitempty"`
-	RepositoryPath      string         `json:"repositoryPath,omitempty"`
-	RepositoryProjectID string         `json:"repositoryProjectId,omitempty"`
-	RepositoryProvider  string         `json:"repositoryProvider,omitempty"`
+	ExpectedVersion int64  `json:"expectedVersion,omitempty"`
+	Group           string `json:"group"`
+	ID              string `json:"id,omitempty"`
+	Key             string `json:"key"`
+	Language        string `json:"language"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata            *StructuredJSONMap `json:"metadata,omitempty"`
+	Name                string             `json:"name"`
+	OwnerTeam           string             `json:"ownerTeam,omitempty"`
+	RepositoryPath      string             `json:"repositoryPath,omitempty"`
+	RepositoryProjectID string             `json:"repositoryProjectId,omitempty"`
+	RepositoryProvider  string             `json:"repositoryProvider,omitempty"`
 }
 
 // DeliveryDraftConfirmResult defines model for DeliveryDraftConfirmResult.
@@ -24043,9 +24667,11 @@ type DeliveryDraftInput struct {
 	ApplicationDraft    DeliveryDraftApplication          `json:"applicationDraft"`
 	BuildSources        []BuildSourceInput                `json:"buildSources,omitempty"`
 	EnvironmentBindings []DeliveryDraftEnvironmentBinding `json:"environmentBindings,omitempty"`
-	ExecutionHints      *GenericObject                    `json:"executionHints,omitempty"`
-	Files               []DeliveryDraftFileTemplate       `json:"files,omitempty"`
-	ID                  string                            `json:"id,omitempty"`
+
+	// ExecutionHints Bounded key-value map of typed JSON values.
+	ExecutionHints *StructuredJSONMap          `json:"executionHints,omitempty"`
+	Files          []DeliveryDraftFileTemplate `json:"files,omitempty"`
+	ID             string                      `json:"id,omitempty"`
 
 	// IdempotencyKey Optional actor-scoped creation key. Identical retries return the original draft receipt; changed input conflicts.
 	IdempotencyKey    string                   `json:"idempotencyKey,omitempty"`
@@ -24067,10 +24693,12 @@ type DeliveryDraftService struct {
 	Enabled            bool                               `json:"enabled"`
 
 	// ExpectedVersion Version of the existing service to update; required when changing its deployment template. Confirmation rejects concurrent service changes.
-	ExpectedVersion     int64                           `json:"expectedVersion,omitempty"`
-	ID                  string                          `json:"id,omitempty"`
-	Key                 string                          `json:"key"`
-	Metadata            *GenericObject                  `json:"metadata,omitempty"`
+	ExpectedVersion int64  `json:"expectedVersion,omitempty"`
+	ID              string `json:"id,omitempty"`
+	Key             string `json:"key"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata            *StructuredJSONMap              `json:"metadata,omitempty"`
 	Name                string                          `json:"name"`
 	OwnerTeam           string                          `json:"ownerTeam,omitempty"`
 	RepositoryPath      string                          `json:"repositoryPath,omitempty"`
@@ -24150,40 +24778,40 @@ type DeliveryGitLabPushEvent_Project struct {
 
 // DeliveryPlan defines model for DeliveryPlan.
 type DeliveryPlan struct {
-	Action                   ApplicationDeliveryActionKind `json:"action"`
-	ApplicationEnvironmentID string                        `json:"applicationEnvironmentId"`
-	ApplicationID            string                        `json:"applicationId"`
-	ApplicationName          string                        `json:"applicationName,omitempty"`
-	BuildArgs                map[string]any                `json:"buildArgs,omitempty"`
-	BuildSourceID            string                        `json:"buildSourceId,omitempty"`
-	ConfirmedAt              *time.Time                    `json:"confirmedAt,omitempty"`
-	ContainerName            string                        `json:"containerName,omitempty"`
-	CreatedAt                time.Time                     `json:"createdAt"`
-	CreatedBy                string                        `json:"createdBy,omitempty"`
-	DockerSnapshots          []DockerDeliverySnapshot      `json:"dockerSnapshots,omitempty"`
-	EnvironmentKey           string                        `json:"environmentKey,omitempty"`
-	HelmSnapshots            []HelmDeliverySnapshot        `json:"helmSnapshots,omitempty"`
-	ID                       string                        `json:"id"`
-	ImageTag                 string                        `json:"imageTag,omitempty"`
+	Action                   ApplicationDeliveryActionKind  `json:"action"`
+	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId"`
+	ApplicationID            string                         `json:"applicationId"`
+	ApplicationName          string                         `json:"applicationName,omitempty"`
+	BuildArgs                map[string]StructuredJSONValue `json:"buildArgs,omitempty"`
+	BuildSourceID            string                         `json:"buildSourceId,omitempty"`
+	ConfirmedAt              *time.Time                     `json:"confirmedAt,omitempty"`
+	ContainerName            string                         `json:"containerName,omitempty"`
+	CreatedAt                time.Time                      `json:"createdAt"`
+	CreatedBy                string                         `json:"createdBy,omitempty"`
+	DockerSnapshots          []DockerDeliverySnapshot       `json:"dockerSnapshots,omitempty"`
+	EnvironmentKey           string                         `json:"environmentKey,omitempty"`
+	HelmSnapshots            []HelmDeliverySnapshot         `json:"helmSnapshots,omitempty"`
+	ID                       string                         `json:"id"`
+	ImageTag                 string                         `json:"imageTag,omitempty"`
 
 	// Impact General caller-visible Plan impact. Service-reference impact may contain only a server-produced opaque revision and an existence hint; never include the private complete consumer snapshot, hidden consumer IDs or counts. Read current authorized consumer details from the dedicated service-reference-impact endpoint.
-	Impact              map[string]any             `json:"impact,omitempty"`
-	ManifestSnapshots   []ManifestDeliverySnapshot `json:"manifestSnapshots,omitempty"`
-	Reason              string                     `json:"reason,omitempty"`
-	RefName             string                     `json:"refName,omitempty"`
-	RefType             string                     `json:"refType,omitempty"`
-	ReleaseBundleID     string                     `json:"releaseBundleId,omitempty"`
-	ReleaseName         string                     `json:"releaseName,omitempty"`
-	RequiresApproval    bool                       `json:"requiresApproval"`
-	RiskLevel           string                     `json:"riskLevel,omitempty"`
-	RollbackStrategy    string                     `json:"rollbackStrategy,omitempty"`
-	Source              DeliveryPlanSource         `json:"source"`
-	Status              DeliveryPlanStatus         `json:"status"`
-	TargetID            string                     `json:"targetId,omitempty"`
-	TargetSummary       string                     `json:"targetSummary,omitempty"`
-	TemplateCandidateID string                     `json:"templateCandidateId,omitempty"`
-	UpdatedAt           time.Time                  `json:"updatedAt"`
-	Variables           map[string]any             `json:"variables,omitempty"`
+	Impact              map[string]StructuredJSONValue `json:"impact,omitempty"`
+	ManifestSnapshots   []ManifestDeliverySnapshot     `json:"manifestSnapshots,omitempty"`
+	Reason              string                         `json:"reason,omitempty"`
+	RefName             string                         `json:"refName,omitempty"`
+	RefType             string                         `json:"refType,omitempty"`
+	ReleaseBundleID     string                         `json:"releaseBundleId,omitempty"`
+	ReleaseName         string                         `json:"releaseName,omitempty"`
+	RequiresApproval    bool                           `json:"requiresApproval"`
+	RiskLevel           string                         `json:"riskLevel,omitempty"`
+	RollbackStrategy    string                         `json:"rollbackStrategy,omitempty"`
+	Source              DeliveryPlanSource             `json:"source"`
+	Status              DeliveryPlanStatus             `json:"status"`
+	TargetID            string                         `json:"targetId,omitempty"`
+	TargetSummary       string                         `json:"targetSummary,omitempty"`
+	TemplateCandidateID string                         `json:"templateCandidateId,omitempty"`
+	UpdatedAt           time.Time                      `json:"updatedAt"`
+	Variables           map[string]StructuredJSONValue `json:"variables,omitempty"`
 }
 
 // DeliveryPlanSource defines model for DeliveryPlan.Source.
@@ -24219,35 +24847,35 @@ type DeliveryPlanEnvelope struct {
 
 // DeliveryPlanInput defines model for DeliveryPlanInput.
 type DeliveryPlanInput struct {
-	Action                   ApplicationDeliveryActionKind `json:"action"`
-	ApplicationEnvironmentID string                        `json:"applicationEnvironmentId"`
-	ApplicationID            string                        `json:"applicationId"`
-	ApplicationName          string                        `json:"applicationName,omitempty"`
-	BuildArgs                map[string]any                `json:"buildArgs,omitempty"`
-	BuildSourceID            string                        `json:"buildSourceId,omitempty"`
-	ContainerName            string                        `json:"containerName,omitempty"`
-	EnvironmentKey           string                        `json:"environmentKey,omitempty"`
+	Action                   ApplicationDeliveryActionKind  `json:"action"`
+	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId"`
+	ApplicationID            string                         `json:"applicationId"`
+	ApplicationName          string                         `json:"applicationName,omitempty"`
+	BuildArgs                map[string]StructuredJSONValue `json:"buildArgs,omitempty"`
+	BuildSourceID            string                         `json:"buildSourceId,omitempty"`
+	ContainerName            string                         `json:"containerName,omitempty"`
+	EnvironmentKey           string                         `json:"environmentKey,omitempty"`
 
 	// HelmRevision Existing owned Helm revision to restore through a new approved plan.
-	HelmRevision int            `json:"helmRevision,omitempty"`
-	ID           string         `json:"id,omitempty"`
-	ImageTag     string         `json:"imageTag,omitempty"`
-	Impact       map[string]any `json:"impact,omitempty"`
+	HelmRevision int                            `json:"helmRevision,omitempty"`
+	ID           string                         `json:"id,omitempty"`
+	ImageTag     string                         `json:"imageTag,omitempty"`
+	Impact       map[string]StructuredJSONValue `json:"impact,omitempty"`
 
 	// ManifestRevision Optional published Manifest revision for a single manifest_ssa target. Omit to use the current published revision.
-	ManifestRevision int                     `json:"manifestRevision,omitempty"`
-	Reason           string                  `json:"reason,omitempty"`
-	RefName          string                  `json:"refName,omitempty"`
-	RefType          string                  `json:"refType,omitempty"`
-	ReleaseBundleID  string                  `json:"releaseBundleId,omitempty"`
-	ReleaseName      string                  `json:"releaseName,omitempty"`
-	RequiresApproval bool                    `json:"requiresApproval,omitempty"`
-	RiskLevel        string                  `json:"riskLevel,omitempty"`
-	RollbackStrategy string                  `json:"rollbackStrategy,omitempty"`
-	Source           DeliveryPlanInputSource `json:"source,omitempty"`
-	TargetID         string                  `json:"targetId,omitempty"`
-	TargetSummary    string                  `json:"targetSummary,omitempty"`
-	Variables        map[string]any          `json:"variables,omitempty"`
+	ManifestRevision int                            `json:"manifestRevision,omitempty"`
+	Reason           string                         `json:"reason,omitempty"`
+	RefName          string                         `json:"refName,omitempty"`
+	RefType          string                         `json:"refType,omitempty"`
+	ReleaseBundleID  string                         `json:"releaseBundleId,omitempty"`
+	ReleaseName      string                         `json:"releaseName,omitempty"`
+	RequiresApproval bool                           `json:"requiresApproval,omitempty"`
+	RiskLevel        string                         `json:"riskLevel,omitempty"`
+	RollbackStrategy string                         `json:"rollbackStrategy,omitempty"`
+	Source           DeliveryPlanInputSource        `json:"source,omitempty"`
+	TargetID         string                         `json:"targetId,omitempty"`
+	TargetSummary    string                         `json:"targetSummary,omitempty"`
+	Variables        map[string]StructuredJSONValue `json:"variables,omitempty"`
 }
 
 // DeliveryPlanInputSource defines model for DeliveryPlanInput.Source.
@@ -25435,6 +26063,40 @@ type DockerHostAgentInstallationEnvelope struct {
 	Data DockerHostAgentInstallation `json:"data"`
 }
 
+// DockerHostEnvelope defines model for DockerHostEnvelope.
+type DockerHostEnvelope struct {
+	Data DockerHost `json:"data"`
+}
+
+// DockerHostInput defines model for DockerHostInput.
+type DockerHostInput struct {
+	AgentID            string              `json:"agentId,omitempty"`
+	AgentVersion       string              `json:"agentVersion,omitempty"`
+	Architecture       string              `json:"architecture,omitempty"`
+	AvailablePortEnd   int                 `json:"availablePortEnd,omitempty"`
+	AvailablePortStart int                 `json:"availablePortStart,omitempty"`
+	ComposeVersion     string              `json:"composeVersion,omitempty"`
+	CPUCoreCount       int                 `json:"cpuCoreCount,omitempty"`
+	DiskBytes          int64               `json:"diskBytes,omitempty"`
+	DockerVersion      string              `json:"dockerVersion,omitempty"`
+	Endpoint           string              `json:"endpoint,omitempty"`
+	Environment        string              `json:"environment,omitempty"`
+	ID                 string              `json:"id,omitempty"`
+	IPAddress          string              `json:"ipAddress,omitempty"`
+	Labels             *AlertRuleStringMap `json:"labels,omitempty"`
+	MemoryBytes        int64               `json:"memoryBytes,omitempty"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata                   *StructuredJSONMap `json:"metadata,omitempty"`
+	Name                       string             `json:"name"`
+	Owner                      string             `json:"owner,omitempty"`
+	Status                     string             `json:"status,omitempty"`
+	Team                       string             `json:"team,omitempty"`
+	VirtualizationConnectionID string             `json:"virtualizationConnectionId,omitempty"`
+	VMID                       string             `json:"vmId,omitempty"`
+	VMName                     string             `json:"vmName,omitempty"`
+}
+
 // DockerHostPage defines model for DockerHostPage.
 type DockerHostPage struct {
 	Items    []DockerHost `json:"items"`
@@ -25576,6 +26238,36 @@ type DockerOperationEnvelope struct {
 	Data DockerOperation `json:"data"`
 }
 
+// DockerOperationLog defines model for DockerOperationLog.
+type DockerOperationLog struct {
+	CreatedAt   *time.Time `json:"createdAt,omitempty"`
+	ID          string     `json:"id"`
+	LogLevel    string     `json:"logLevel"`
+	Message     string     `json:"message"`
+	OperationID string     `json:"operationId"`
+
+	// Payload Bounded key-value map of typed JSON values.
+	Payload *StructuredJSONMap `json:"payload,omitempty"`
+}
+
+// DockerOperationLogListEnvelope defines model for DockerOperationLogListEnvelope.
+type DockerOperationLogListEnvelope struct {
+	Items []DockerOperationLog `json:"items"`
+}
+
+// DockerOperationPage defines model for DockerOperationPage.
+type DockerOperationPage struct {
+	Items    []DockerOperation `json:"items"`
+	Page     int               `json:"page"`
+	PageSize int               `json:"pageSize"`
+	Total    int               `json:"total"`
+}
+
+// DockerOperationPageEnvelope defines model for DockerOperationPageEnvelope.
+type DockerOperationPageEnvelope struct {
+	Data DockerOperationPage `json:"data"`
+}
+
 // DockerPayloadScalarValue defines model for DockerPayloadScalarValue.
 type DockerPayloadScalarValue struct {
 	union json.RawMessage
@@ -25603,6 +26295,74 @@ type DockerPayloadValue1 = []DockerPayloadScalarValue
 
 // DockerPayloadValue2 defines model for .
 type DockerPayloadValue2 map[string]DockerPayloadScalarValue
+
+// DockerPortMapping defines model for DockerPortMapping.
+type DockerPortMapping struct {
+	AccessURL string `json:"accessUrl,omitempty"`
+
+	// Config Bounded key-value map of typed JSON values.
+	Config           *StructuredJSONMap `json:"config,omitempty"`
+	ContainerPort    int                `json:"containerPort"`
+	CreatedAt        *time.Time         `json:"createdAt,omitempty"`
+	DomainName       string             `json:"domainName,omitempty"`
+	DomainScheme     string             `json:"domainScheme,omitempty"`
+	DomainTLSEnabled bool               `json:"domainTlsEnabled,omitempty"`
+	ExpiresAt        *time.Time         `json:"expiresAt,omitempty"`
+	ExposureScope    string             `json:"exposureScope"`
+	HostID           string             `json:"hostId"`
+	HostIP           string             `json:"hostIp,omitempty"`
+	HostPort         int                `json:"hostPort"`
+	ID               string             `json:"id"`
+	Name             string             `json:"name"`
+	Owner            string             `json:"owner,omitempty"`
+	ProjectID        string             `json:"projectId,omitempty"`
+	Protocol         string             `json:"protocol"`
+	ServiceID        string             `json:"serviceId,omitempty"`
+	Status           string             `json:"status"`
+	UpdatedAt        *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// DockerPortMappingEnvelope defines model for DockerPortMappingEnvelope.
+type DockerPortMappingEnvelope struct {
+	Data DockerPortMapping `json:"data"`
+}
+
+// DockerPortMappingInput defines model for DockerPortMappingInput.
+type DockerPortMappingInput struct {
+	AccessURL string `json:"accessUrl,omitempty"`
+
+	// Config Bounded key-value map of typed JSON values.
+	Config           *StructuredJSONMap `json:"config,omitempty"`
+	ContainerPort    int                `json:"containerPort"`
+	DomainName       string             `json:"domainName,omitempty"`
+	DomainScheme     string             `json:"domainScheme,omitempty"`
+	DomainTLSEnabled bool               `json:"domainTlsEnabled,omitempty"`
+	ExpiresAt        *time.Time         `json:"expiresAt,omitempty"`
+	ExposureScope    string             `json:"exposureScope,omitempty"`
+	HostID           string             `json:"hostId"`
+	HostIP           string             `json:"hostIp,omitempty"`
+	HostPort         int                `json:"hostPort"`
+	ID               string             `json:"id,omitempty"`
+	Name             string             `json:"name"`
+	Owner            string             `json:"owner,omitempty"`
+	ProjectID        string             `json:"projectId,omitempty"`
+	Protocol         string             `json:"protocol,omitempty"`
+	ServiceID        string             `json:"serviceId,omitempty"`
+	Status           string             `json:"status,omitempty"`
+}
+
+// DockerPortMappingPage defines model for DockerPortMappingPage.
+type DockerPortMappingPage struct {
+	Items    []DockerPortMapping `json:"items"`
+	Page     int                 `json:"page"`
+	PageSize int                 `json:"pageSize"`
+	Total    int                 `json:"total"`
+}
+
+// DockerPortMappingPageEnvelope defines model for DockerPortMappingPageEnvelope.
+type DockerPortMappingPageEnvelope struct {
+	Data DockerPortMappingPage `json:"data"`
+}
 
 // DockerProject defines model for DockerProject.
 type DockerProject struct {
@@ -25690,6 +26450,61 @@ type DockerProjectPage struct {
 type DockerProjectPageEnvelope struct {
 	Data DockerProjectPage `json:"data"`
 	Meta ResponseMeta      `json:"meta"`
+}
+
+// DockerProjectRuntimeLogs defines model for DockerProjectRuntimeLogs.
+type DockerProjectRuntimeLogs struct {
+	ContainerID string `json:"containerId,omitempty"`
+	Content     string `json:"content"`
+	ProjectID   string `json:"projectId"`
+	ServiceName string `json:"serviceName,omitempty"`
+	Source      string `json:"source"`
+	TailLines   int    `json:"tailLines"`
+	Truncated   bool   `json:"truncated,omitempty"`
+}
+
+// DockerProjectRuntimeLogsEnvelope defines model for DockerProjectRuntimeLogsEnvelope.
+type DockerProjectRuntimeLogsEnvelope struct {
+	Data DockerProjectRuntimeLogs `json:"data"`
+}
+
+// DockerProjectVolume defines model for DockerProjectVolume.
+type DockerProjectVolume struct {
+	BrowseSupported bool   `json:"browseSupported"`
+	Name            string `json:"name,omitempty"`
+	ReadOnly        bool   `json:"readOnly"`
+	Source          string `json:"source,omitempty"`
+	SubPath         string `json:"subPath,omitempty"`
+	Target          string `json:"target"`
+	Type            string `json:"type,omitempty"`
+}
+
+// DockerProjectVolumeFileEntry defines model for DockerProjectVolumeFileEntry.
+type DockerProjectVolumeFileEntry struct {
+	Kind       string `json:"kind"`
+	ModifiedAt string `json:"modifiedAt,omitempty"`
+	Name       string `json:"name"`
+	Path       string `json:"path"`
+	SizeBytes  int64  `json:"sizeBytes"`
+}
+
+// DockerProjectVolumeFileList defines model for DockerProjectVolumeFileList.
+type DockerProjectVolumeFileList struct {
+	Items       []DockerProjectVolumeFileEntry `json:"items"`
+	Path        string                         `json:"path"`
+	ProjectID   string                         `json:"projectId"`
+	ServiceName string                         `json:"serviceName"`
+	Target      string                         `json:"target"`
+}
+
+// DockerProjectVolumeFileListEnvelope defines model for DockerProjectVolumeFileListEnvelope.
+type DockerProjectVolumeFileListEnvelope struct {
+	Data DockerProjectVolumeFileList `json:"data"`
+}
+
+// DockerProjectVolumeListEnvelope defines model for DockerProjectVolumeListEnvelope.
+type DockerProjectVolumeListEnvelope struct {
+	Items []DockerProjectVolume `json:"items"`
 }
 
 // DockerQuickCreateHostInput defines model for DockerQuickCreateHostInput.
@@ -25797,10 +26612,66 @@ type DockerService struct {
 	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
 }
 
+// DockerServiceActionInput defines model for DockerServiceActionInput.
+type DockerServiceActionInput struct {
+	Action DockerServiceActionInputAction `json:"action"`
+}
+
+// DockerServiceActionInputAction defines model for DockerServiceActionInput.Action.
+type DockerServiceActionInputAction string
+
 // DockerServiceListEnvelope defines model for DockerServiceListEnvelope.
 type DockerServiceListEnvelope struct {
 	Data []DockerService `json:"data"`
 	Meta ResponseMeta    `json:"meta"`
+}
+
+// DockerTemplate defines model for DockerTemplate.
+type DockerTemplate struct {
+	ComposeContent string     `json:"composeContent,omitempty"`
+	CreatedAt      *time.Time `json:"createdAt,omitempty"`
+	Description    string     `json:"description,omitempty"`
+	Enabled        bool       `json:"enabled"`
+	EnvContent     string     `json:"envContent,omitempty"`
+	ID             string     `json:"id"`
+	Name           string     `json:"name"`
+	TemplateKind   string     `json:"templateKind"`
+	UpdatedAt      *time.Time `json:"updatedAt,omitempty"`
+
+	// Variables Bounded key-value map of typed JSON values.
+	Variables *StructuredJSONMap `json:"variables,omitempty"`
+}
+
+// DockerTemplateEnvelope defines model for DockerTemplateEnvelope.
+type DockerTemplateEnvelope struct {
+	Data DockerTemplate `json:"data"`
+}
+
+// DockerTemplateInput defines model for DockerTemplateInput.
+type DockerTemplateInput struct {
+	ComposeContent string `json:"composeContent,omitempty"`
+	Description    string `json:"description,omitempty"`
+	Enabled        bool   `json:"enabled,omitempty"`
+	EnvContent     string `json:"envContent,omitempty"`
+	ID             string `json:"id,omitempty"`
+	Name           string `json:"name"`
+	TemplateKind   string `json:"templateKind,omitempty"`
+
+	// Variables Bounded key-value map of typed JSON values.
+	Variables *StructuredJSONMap `json:"variables,omitempty"`
+}
+
+// DockerTemplatePage defines model for DockerTemplatePage.
+type DockerTemplatePage struct {
+	Items    []DockerTemplate `json:"items"`
+	Page     int              `json:"page"`
+	PageSize int              `json:"pageSize"`
+	Total    int              `json:"total"`
+}
+
+// DockerTemplatePageEnvelope defines model for DockerTemplatePageEnvelope.
+type DockerTemplatePageEnvelope struct {
+	Data DockerTemplatePage `json:"data"`
 }
 
 // DockerVolumeDLPAppeal defines model for DockerVolumeDLPAppeal.
@@ -26965,25 +27836,25 @@ type EvaluationSampleOutput struct {
 
 // ExecutionArtifact defines model for ExecutionArtifact.
 type ExecutionArtifact struct {
-	ApplicationEnvironmentID string         `json:"applicationEnvironmentId,omitempty"`
-	ApplicationID            string         `json:"applicationId,omitempty"`
-	CreatedAt                *time.Time     `json:"createdAt,omitempty"`
-	Digest                   string         `json:"digest,omitempty"`
-	ExecutionTaskID          string         `json:"executionTaskId,omitempty"`
-	ID                       string         `json:"id,omitempty"`
-	Kind                     string         `json:"kind"`
-	Metadata                 map[string]any `json:"metadata,omitempty"`
-	ModifiedAt               *time.Time     `json:"modifiedAt,omitempty"`
-	Name                     string         `json:"name,omitempty"`
-	Path                     string         `json:"path,omitempty"`
-	Ref                      string         `json:"ref,omitempty"`
-	ReleaseBundleID          string         `json:"releaseBundleId,omitempty"`
-	RetentionUntil           *time.Time     `json:"retentionUntil,omitempty"`
-	SizeBytes                int64          `json:"sizeBytes,omitempty"`
-	Status                   string         `json:"status,omitempty"`
-	UpdatedAt                *time.Time     `json:"updatedAt,omitempty"`
-	WorkflowNodeID           string         `json:"workflowNodeId,omitempty"`
-	WorkflowRunID            string         `json:"workflowRunId,omitempty"`
+	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId,omitempty"`
+	ApplicationID            string                         `json:"applicationId,omitempty"`
+	CreatedAt                *time.Time                     `json:"createdAt,omitempty"`
+	Digest                   string                         `json:"digest,omitempty"`
+	ExecutionTaskID          string                         `json:"executionTaskId,omitempty"`
+	ID                       string                         `json:"id,omitempty"`
+	Kind                     string                         `json:"kind"`
+	Metadata                 map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	ModifiedAt               *time.Time                     `json:"modifiedAt,omitempty"`
+	Name                     string                         `json:"name,omitempty"`
+	Path                     string                         `json:"path,omitempty"`
+	Ref                      string                         `json:"ref,omitempty"`
+	ReleaseBundleID          string                         `json:"releaseBundleId,omitempty"`
+	RetentionUntil           *time.Time                     `json:"retentionUntil,omitempty"`
+	SizeBytes                int64                          `json:"sizeBytes,omitempty"`
+	Status                   string                         `json:"status,omitempty"`
+	UpdatedAt                *time.Time                     `json:"updatedAt,omitempty"`
+	WorkflowNodeID           string                         `json:"workflowNodeId,omitempty"`
+	WorkflowRunID            string                         `json:"workflowRunId,omitempty"`
 }
 
 // ExecutionArtifactListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
@@ -27004,12 +27875,12 @@ type ExecutionCallbackRequest struct {
 
 // ExecutionLog defines model for ExecutionLog.
 type ExecutionLog struct {
-	CreatedAt       time.Time      `json:"createdAt"`
-	ExecutionTaskID string         `json:"executionTaskId"`
-	ID              string         `json:"id"`
-	LogLevel        string         `json:"logLevel"`
-	Message         string         `json:"message"`
-	Metadata        map[string]any `json:"metadata,omitempty"`
+	CreatedAt       time.Time                      `json:"createdAt"`
+	ExecutionTaskID string                         `json:"executionTaskId"`
+	ID              string                         `json:"id"`
+	LogLevel        string                         `json:"logLevel"`
+	Message         string                         `json:"message"`
+	Metadata        map[string]StructuredJSONValue `json:"metadata,omitempty"`
 }
 
 // ExecutionLogListEnvelope defines model for ExecutionLogListEnvelope.
@@ -27476,6 +28347,50 @@ type HealingOriginalRunApprovalStatus string
 
 // HealingOriginalRunSubmissionStatus defines model for HealingOriginalRun.SubmissionStatus.
 type HealingOriginalRunSubmissionStatus string
+
+// HealingPolicy defines model for HealingPolicy.
+type HealingPolicy struct {
+	ApprovalPolicyRef string     `json:"approvalPolicyRef,omitempty"`
+	ConcurrencyKey    string     `json:"concurrencyKey,omitempty"`
+	CooldownSeconds   int        `json:"cooldownSeconds,omitempty"`
+	CreatedAt         *time.Time `json:"createdAt,omitempty"`
+
+	// Definition Bounded key-value map of typed JSON values.
+	Definition          *StructuredJSONMap `json:"definition,omitempty"`
+	Enabled             bool               `json:"enabled"`
+	ID                  string             `json:"id"`
+	Name                string             `json:"name"`
+	SafetyWindowSeconds int                `json:"safetyWindowSeconds,omitempty"`
+	TriggerMode         string             `json:"triggerMode"`
+	UpdatedAt           *time.Time         `json:"updatedAt,omitempty"`
+	WorkflowTemplateID  string             `json:"workflowTemplateId"`
+}
+
+// HealingPolicyEnvelope defines model for HealingPolicyEnvelope.
+type HealingPolicyEnvelope struct {
+	Data HealingPolicy `json:"data"`
+}
+
+// HealingPolicyInput defines model for HealingPolicyInput.
+type HealingPolicyInput struct {
+	ApprovalPolicyRef string `json:"approvalPolicyRef,omitempty"`
+	ConcurrencyKey    string `json:"concurrencyKey,omitempty"`
+	CooldownSeconds   int    `json:"cooldownSeconds,omitempty"`
+
+	// Definition Bounded key-value map of typed JSON values.
+	Definition          *StructuredJSONMap `json:"definition,omitempty"`
+	Enabled             bool               `json:"enabled,omitempty"`
+	ID                  string             `json:"id,omitempty"`
+	Name                string             `json:"name"`
+	SafetyWindowSeconds int                `json:"safetyWindowSeconds,omitempty"`
+	TriggerMode         string             `json:"triggerMode"`
+	WorkflowTemplateID  string             `json:"workflowTemplateId"`
+}
+
+// HealingPolicyListEnvelope defines model for HealingPolicyListEnvelope.
+type HealingPolicyListEnvelope struct {
+	Items []HealingPolicy `json:"items"`
+}
 
 // HelmChartInspection defines model for HelmChartInspection.
 type HelmChartInspection struct {
@@ -28066,7 +28981,7 @@ type IdentityApplication struct {
 	ID             string                          `json:"id"`
 	LastLaunchedAt *time.Time                      `json:"lastLaunchedAt,omitempty"`
 	LaunchURL      string                          `json:"launchUrl,omitempty"`
-	Metadata       map[string]any                  `json:"metadata,omitempty"`
+	Metadata       map[string]StructuredJSONValue  `json:"metadata,omitempty"`
 	Name           string                          `json:"name"`
 	PortalVisible  bool                            `json:"portalVisible,omitempty"`
 	ProviderID     string                          `json:"providerId,omitempty"`
@@ -28116,7 +29031,7 @@ type IdentityApplicationInput struct {
 	Featured      bool                                 `json:"featured,omitempty"`
 	IconURL       string                               `json:"iconUrl,omitempty"`
 	LaunchURL     string                               `json:"launchUrl,omitempty"`
-	Metadata      map[string]any                       `json:"metadata,omitempty"`
+	Metadata      map[string]StructuredJSONValue       `json:"metadata,omitempty"`
 	Name          string                               `json:"name"`
 	PortalVisible bool                                 `json:"portalVisible,omitempty"`
 	ProviderID    string                               `json:"providerId,omitempty"`
@@ -28250,8 +29165,10 @@ type IdentityOutpost struct {
 
 	// LastSeenAt Legacy last contact time; a configuration poll is not a healthy heartbeat.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	LastSeenAt      *time.Time               `json:"lastSeenAt,omitempty"`
-	Metadata        *GenericObject           `json:"metadata,omitempty"`
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata        *StructuredJSONMap       `json:"metadata,omitempty"`
 	Mode            IdentityOutpostMode      `json:"mode"`
 	Name            string                   `json:"name"`
 	ProtocolVersion string                   `json:"protocolVersion,omitempty"`
@@ -28370,10 +29287,12 @@ type IdentityOutpostInput struct {
 	Endpoint string `json:"endpoint,omitempty"`
 
 	// ForwardAuthURL Absolute edge-facing Forward Auth URL.
-	ForwardAuthURL string              `json:"forwardAuthUrl,omitempty"`
-	Metadata       *GenericObject      `json:"metadata,omitempty"`
-	Mode           IdentityOutpostMode `json:"mode"`
-	Name           string              `json:"name"`
+	ForwardAuthURL string `json:"forwardAuthUrl,omitempty"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata *StructuredJSONMap  `json:"metadata,omitempty"`
+	Mode     IdentityOutpostMode `json:"mode"`
+	Name     string              `json:"name"`
 
 	// Status Legacy Outpost management status; use runtimeStatus for observed health.
 	Status IdentityOutpostStatus `json:"status"`
@@ -28615,17 +29534,17 @@ type IdentityProvider struct {
 	ApplicationID string `json:"applicationId"`
 
 	// Config Non-secret provider configuration.
-	Config                  map[string]any `json:"config,omitempty"`
-	ConfiguredSecretAliases []string       `json:"configuredSecretAliases,omitempty"`
-	CreatedAt               time.Time      `json:"createdAt"`
-	CreatedBy               string         `json:"createdBy,omitempty"`
-	Enabled                 bool           `json:"enabled"`
-	ID                      string         `json:"id"`
-	Name                    string         `json:"name"`
+	Config                  map[string]StructuredJSONValue `json:"config,omitempty"`
+	ConfiguredSecretAliases []string                       `json:"configuredSecretAliases,omitempty"`
+	CreatedAt               time.Time                      `json:"createdAt"`
+	CreatedBy               string                         `json:"createdBy,omitempty"`
+	Enabled                 bool                           `json:"enabled"`
+	ID                      string                         `json:"id"`
+	Name                    string                         `json:"name"`
 
 	// SecretRefs Deprecated response field retained for 0.1.x SDK compatibility; current servers omit it.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	SecretRefs map[string]any         `json:"secretRefs,omitempty"`
+	SecretRefs map[string]string      `json:"secretRefs,omitempty"`
 	Status     IdentityResourceStatus `json:"status"`
 	Type       IdentityProviderType   `json:"type"`
 	UpdatedAt  time.Time              `json:"updatedAt"`
@@ -28655,10 +29574,10 @@ type IdentityProviderEnvelope struct {
 
 // IdentityProviderInput defines model for IdentityProviderInput.
 type IdentityProviderInput struct {
-	ApplicationID string         `json:"applicationId"`
-	Config        map[string]any `json:"config"`
-	Enabled       bool           `json:"enabled"`
-	Name          string         `json:"name"`
+	ApplicationID string                         `json:"applicationId"`
+	Config        map[string]StructuredJSONValue `json:"config"`
+	Enabled       bool                           `json:"enabled"`
+	Name          string                         `json:"name"`
 
 	// SecretRefs Omit on update to preserve existing references; send an empty object to clear them.
 	SecretRefs SecretReferenceMap     `json:"secretRefs,omitempty"`
@@ -28943,12 +29862,12 @@ type KnowledgeCitation struct {
 // KnowledgeConnector defines model for KnowledgeConnector.
 type KnowledgeConnector struct {
 	// Config External connector config may include importPolicy conforming to knowledge/source-import-policy.schema.json. Core uses this trusted ceiling; fetched ACLs cannot expand it. Omission defaults to the knowledge-base owner. Credentials use secretRef and Gateway authorization, never config values.
-	Config          map[string]any         `json:"config"`
-	CreatedAt       time.Time              `json:"createdAt"`
-	ID              string                 `json:"id"`
-	Kind            KnowledgeConnectorKind `json:"kind"`
-	KnowledgeBaseID string                 `json:"knowledgeBaseId"`
-	Name            string                 `json:"name"`
+	Config          map[string]StructuredJSONValue `json:"config"`
+	CreatedAt       time.Time                      `json:"createdAt"`
+	ID              string                         `json:"id"`
+	Kind            KnowledgeConnectorKind         `json:"kind"`
+	KnowledgeBaseID string                         `json:"knowledgeBaseId"`
+	Name            string                         `json:"name"`
 
 	// SecretRef Gateway execution uses soha://secrets/<id> with an optional /versions/<n>. Legacy secret: references remain readable but require explicit configuration migration before execution.
 	SecretRef  string              `json:"secretRef"`
@@ -28969,10 +29888,10 @@ type KnowledgeConnectorEnvelope struct {
 // KnowledgeConnectorInput defines model for KnowledgeConnectorInput.
 type KnowledgeConnectorInput struct {
 	// Config External connector config may include importPolicy conforming to knowledge/source-import-policy.schema.json. Core uses this trusted ceiling; fetched ACLs cannot expand it. Omission defaults to the knowledge-base owner. Credentials use secretRef and Gateway authorization, never config values.
-	Config          map[string]any              `json:"config"`
-	Kind            KnowledgeConnectorInputKind `json:"kind"`
-	KnowledgeBaseID string                      `json:"knowledgeBaseId"`
-	Name            string                      `json:"name"`
+	Config          map[string]StructuredJSONValue `json:"config"`
+	Kind            KnowledgeConnectorInputKind    `json:"kind"`
+	KnowledgeBaseID string                         `json:"knowledgeBaseId"`
+	Name            string                         `json:"name"`
 
 	// SecretRef Gateway execution uses soha://secrets/<id> with an optional /versions/<n>. Legacy secret: references remain readable but require explicit configuration migration before execution.
 	SecretRef  string              `json:"secretRef"`
@@ -33051,28 +33970,28 @@ type LLMCallLog struct {
 	InputBytes      int64  `json:"inputBytes,omitempty"`
 
 	// Metadata Redacted metadata only; prompt bodies, raw provider payloads, full headers, and credentials are not included.
-	Metadata        map[string]any         `json:"metadata,omitempty"`
-	OutputBytes     int64                  `json:"outputBytes,omitempty"`
-	PromptTokens    int                    `json:"promptTokens,omitempty"`
-	ProviderKind    LLMCallLogProviderKind `json:"providerKind,omitempty"`
-	PublicModel     string                 `json:"publicModel,omitempty"`
-	ReasoningTokens int                    `json:"reasoningTokens,omitempty"`
-	RequestID       string                 `json:"requestId,omitempty"`
-	RouteTrace      map[string]any         `json:"routeTrace,omitempty"`
-	SourceIP        string                 `json:"sourceIp,omitempty"`
-	Status          LLMCallLogStatus       `json:"status"`
-	Stream          bool                   `json:"stream"`
-	TokenID         string                 `json:"tokenId,omitempty"`
-	TokenKind       LLMCallLogTokenKind    `json:"tokenKind,omitempty"`
-	TokenPrefix     string                 `json:"tokenPrefix,omitempty"`
-	TotalTokens     int                    `json:"totalTokens,omitempty"`
-	TtfbMs          int64                  `json:"ttfbMs,omitempty"`
-	TtftMs          int64                  `json:"ttftMs,omitempty"`
-	UpstreamID      string                 `json:"upstreamId,omitempty"`
-	UpstreamModel   string                 `json:"upstreamModel,omitempty"`
-	UpstreamName    string                 `json:"upstreamName,omitempty"`
-	UpstreamStatus  int                    `json:"upstreamStatus,omitempty"`
-	UserAgent       string                 `json:"userAgent,omitempty"`
+	Metadata        map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	OutputBytes     int64                          `json:"outputBytes,omitempty"`
+	PromptTokens    int                            `json:"promptTokens,omitempty"`
+	ProviderKind    LLMCallLogProviderKind         `json:"providerKind,omitempty"`
+	PublicModel     string                         `json:"publicModel,omitempty"`
+	ReasoningTokens int                            `json:"reasoningTokens,omitempty"`
+	RequestID       string                         `json:"requestId,omitempty"`
+	RouteTrace      map[string]StructuredJSONValue `json:"routeTrace,omitempty"`
+	SourceIP        string                         `json:"sourceIp,omitempty"`
+	Status          LLMCallLogStatus               `json:"status"`
+	Stream          bool                           `json:"stream"`
+	TokenID         string                         `json:"tokenId,omitempty"`
+	TokenKind       LLMCallLogTokenKind            `json:"tokenKind,omitempty"`
+	TokenPrefix     string                         `json:"tokenPrefix,omitempty"`
+	TotalTokens     int                            `json:"totalTokens,omitempty"`
+	TtfbMs          int64                          `json:"ttfbMs,omitempty"`
+	TtftMs          int64                          `json:"ttftMs,omitempty"`
+	UpstreamID      string                         `json:"upstreamId,omitempty"`
+	UpstreamModel   string                         `json:"upstreamModel,omitempty"`
+	UpstreamName    string                         `json:"upstreamName,omitempty"`
+	UpstreamStatus  int                            `json:"upstreamStatus,omitempty"`
+	UserAgent       string                         `json:"userAgent,omitempty"`
 }
 
 // LLMCallLogCacheStatus defines model for LLMCallLog.CacheStatus.
@@ -33094,26 +34013,26 @@ type LLMCallLogListEnvelope struct {
 
 // LLMModelRoute defines model for LLMModelRoute.
 type LLMModelRoute struct {
-	CachePolicy    map[string]any `json:"cachePolicy,omitempty"`
-	CreatedAt      time.Time      `json:"createdAt"`
-	Enabled        bool           `json:"enabled"`
-	FallbackPolicy map[string]any `json:"fallbackPolicy,omitempty"`
-	ID             string         `json:"id"`
+	CachePolicy    map[string]StructuredJSONValue `json:"cachePolicy,omitempty"`
+	CreatedAt      time.Time                      `json:"createdAt"`
+	Enabled        bool                           `json:"enabled"`
+	FallbackPolicy map[string]StructuredJSONValue `json:"fallbackPolicy,omitempty"`
+	ID             string                         `json:"id"`
 
 	// Metadata Optional contextWindowTokens declares this route model window as a positive integer token count. Missing or invalid values mean unknown capacity; model names are never used to guess it.
-	Metadata           map[string]any            `json:"metadata,omitempty"`
-	Priority           int                       `json:"priority"`
-	ProviderKind       LLMModelRouteProviderKind `json:"providerKind,omitempty"`
-	PublicModel        string                    `json:"publicModel"`
-	RateLimitProfileID string                    `json:"rateLimitProfileId,omitempty"`
-	RouteGroup         string                    `json:"routeGroup,omitempty"`
+	Metadata           map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Priority           int                            `json:"priority"`
+	ProviderKind       LLMModelRouteProviderKind      `json:"providerKind,omitempty"`
+	PublicModel        string                         `json:"publicModel"`
+	RateLimitProfileID string                         `json:"rateLimitProfileId,omitempty"`
+	RouteGroup         string                         `json:"routeGroup,omitempty"`
 
 	// TransformPolicy Optional relay format conversion policy. Set `mode: convert` and `targetProviderKind` to `openai` or `anthropic` to enable text-only non-streaming OpenAI Chat Completions <-> Anthropic Messages conversion for this route. Streaming, tool/function, multimodal, audio, image, and file payloads are not converted.
-	TransformPolicy map[string]any `json:"transformPolicy,omitempty"`
-	UpdatedAt       time.Time      `json:"updatedAt"`
-	UpstreamID      string         `json:"upstreamId,omitempty"`
-	UpstreamModel   string         `json:"upstreamModel"`
-	Weight          int            `json:"weight"`
+	TransformPolicy map[string]StructuredJSONValue `json:"transformPolicy,omitempty"`
+	UpdatedAt       time.Time                      `json:"updatedAt"`
+	UpstreamID      string                         `json:"upstreamId,omitempty"`
+	UpstreamModel   string                         `json:"upstreamModel"`
+	Weight          int                            `json:"weight"`
 }
 
 // LLMModelRouteProviderKind defines model for LLMModelRoute.ProviderKind.
@@ -33126,13 +34045,13 @@ type LLMModelRouteEnvelope struct {
 
 // LLMModelRouteInput defines model for LLMModelRouteInput.
 type LLMModelRouteInput struct {
-	CachePolicy    map[string]any `json:"cachePolicy,omitempty"`
-	Enabled        bool           `json:"enabled,omitempty"`
-	FallbackPolicy map[string]any `json:"fallbackPolicy,omitempty"`
-	ID             string         `json:"id,omitempty"`
+	CachePolicy    map[string]StructuredJSONValue `json:"cachePolicy,omitempty"`
+	Enabled        bool                           `json:"enabled,omitempty"`
+	FallbackPolicy map[string]StructuredJSONValue `json:"fallbackPolicy,omitempty"`
+	ID             string                         `json:"id,omitempty"`
 
 	// Metadata Optional contextWindowTokens declares this route model window as a positive integer token count. Missing or invalid values mean unknown capacity; model names are never used to guess it.
-	Metadata           map[string]any                 `json:"metadata,omitempty"`
+	Metadata           map[string]StructuredJSONValue `json:"metadata,omitempty"`
 	Priority           int                            `json:"priority,omitempty"`
 	ProviderKind       LLMModelRouteInputProviderKind `json:"providerKind,omitempty"`
 	PublicModel        string                         `json:"publicModel"`
@@ -33140,10 +34059,10 @@ type LLMModelRouteInput struct {
 	RouteGroup         string                         `json:"routeGroup,omitempty"`
 
 	// TransformPolicy Optional relay format conversion policy. Set `mode: convert` and `targetProviderKind` to `openai` or `anthropic` to enable text-only non-streaming OpenAI Chat Completions <-> Anthropic Messages conversion for this route. Streaming, tool/function, multimodal, audio, image, and file payloads are not converted.
-	TransformPolicy map[string]any `json:"transformPolicy,omitempty"`
-	UpstreamID      string         `json:"upstreamId,omitempty"`
-	UpstreamModel   string         `json:"upstreamModel"`
-	Weight          int            `json:"weight,omitempty"`
+	TransformPolicy map[string]StructuredJSONValue `json:"transformPolicy,omitempty"`
+	UpstreamID      string                         `json:"upstreamId,omitempty"`
+	UpstreamModel   string                         `json:"upstreamModel"`
+	Weight          int                            `json:"weight,omitempty"`
 }
 
 // LLMModelRouteInputProviderKind defines model for LLMModelRouteInput.ProviderKind.
@@ -33177,17 +34096,17 @@ type LLMRelayCachePurgeResultEnvelope struct {
 
 // LLMRelayCacheStats defines model for LLMRelayCacheStats.
 type LLMRelayCacheStats struct {
-	ByModel                   []map[string]any `json:"byModel,omitempty"`
-	ByUpstream                []map[string]any `json:"byUpstream,omitempty"`
-	GeneratedAt               time.Time        `json:"generatedAt"`
-	ProviderCachedReadTokens  int              `json:"providerCachedReadTokens,omitempty"`
-	ProviderCachedWriteTokens int              `json:"providerCachedWriteTokens,omitempty"`
-	ResponseCacheBypasses     int              `json:"responseCacheBypasses,omitempty"`
-	ResponseCacheEnabled      bool             `json:"responseCacheEnabled"`
-	ResponseCacheHits         int              `json:"responseCacheHits,omitempty"`
-	ResponseCacheMisses       int              `json:"responseCacheMisses,omitempty"`
-	ResponseCacheWrites       int              `json:"responseCacheWrites,omitempty"`
-	WindowHours               int              `json:"windowHours"`
+	ByModel                   []LLMRelayModelCacheStats    `json:"byModel,omitempty"`
+	ByUpstream                []LLMRelayUpstreamCacheStats `json:"byUpstream,omitempty"`
+	GeneratedAt               time.Time                    `json:"generatedAt"`
+	ProviderCachedReadTokens  int                          `json:"providerCachedReadTokens,omitempty"`
+	ProviderCachedWriteTokens int                          `json:"providerCachedWriteTokens,omitempty"`
+	ResponseCacheBypasses     int                          `json:"responseCacheBypasses,omitempty"`
+	ResponseCacheEnabled      bool                         `json:"responseCacheEnabled"`
+	ResponseCacheHits         int                          `json:"responseCacheHits,omitempty"`
+	ResponseCacheMisses       int                          `json:"responseCacheMisses,omitempty"`
+	ResponseCacheWrites       int                          `json:"responseCacheWrites,omitempty"`
+	WindowHours               int                          `json:"windowHours"`
 }
 
 // LLMRelayCacheStatsEnvelope defines model for LLMRelayCacheStatsEnvelope.
@@ -33276,6 +34195,28 @@ type LLMRelayMetricsEnvelope struct {
 	Data LLMRelayMetrics `json:"data"`
 }
 
+// LLMRelayModelCacheStats defines model for LLMRelayModelCacheStats.
+type LLMRelayModelCacheStats struct {
+	ProviderCachedReadTokens  int    `json:"providerCachedReadTokens,omitempty"`
+	ProviderCachedWriteTokens int    `json:"providerCachedWriteTokens,omitempty"`
+	PublicModel               string `json:"publicModel"`
+	ResponseCacheBypasses     int    `json:"responseCacheBypasses,omitempty"`
+	ResponseCacheHits         int    `json:"responseCacheHits,omitempty"`
+	ResponseCacheMisses       int    `json:"responseCacheMisses,omitempty"`
+	ResponseCacheWrites       int    `json:"responseCacheWrites,omitempty"`
+}
+
+// LLMRelayUpstreamCacheStats defines model for LLMRelayUpstreamCacheStats.
+type LLMRelayUpstreamCacheStats struct {
+	ProviderCachedReadTokens  int    `json:"providerCachedReadTokens,omitempty"`
+	ProviderCachedWriteTokens int    `json:"providerCachedWriteTokens,omitempty"`
+	ResponseCacheBypasses     int    `json:"responseCacheBypasses,omitempty"`
+	ResponseCacheHits         int    `json:"responseCacheHits,omitempty"`
+	ResponseCacheMisses       int    `json:"responseCacheMisses,omitempty"`
+	ResponseCacheWrites       int    `json:"responseCacheWrites,omitempty"`
+	UpstreamID                string `json:"upstreamId"`
+}
+
 // LLMUpstream defines model for LLMUpstream.
 type LLMUpstream struct {
 	// APIKeyPrefix Display-only prefix for the encrypted upstream API key. The full key is never returned.
@@ -33285,12 +34226,12 @@ type LLMUpstream struct {
 	CreatedBy    string    `json:"createdBy"`
 
 	// DefaultHeaders Non-sensitive upstream headers only.
-	DefaultHeaders map[string]any `json:"defaultHeaders,omitempty"`
-	Health         map[string]any `json:"health,omitempty"`
-	ID             string         `json:"id"`
-	MaxConcurrency int            `json:"maxConcurrency"`
-	Metadata       map[string]any `json:"metadata,omitempty"`
-	Name           string         `json:"name"`
+	DefaultHeaders map[string]string              `json:"defaultHeaders,omitempty"`
+	Health         map[string]StructuredJSONValue `json:"health,omitempty"`
+	ID             string                         `json:"id"`
+	MaxConcurrency int                            `json:"maxConcurrency"`
+	Metadata       map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Name           string                         `json:"name"`
 
 	// Priority Lower values are selected first.
 	Priority             int                     `json:"priority"`
@@ -33318,22 +34259,22 @@ type LLMUpstreamEnvelope struct {
 // LLMUpstreamInput defines model for LLMUpstreamInput.
 type LLMUpstreamInput struct {
 	// APIKey Upstream provider key. It must be encrypted at rest and never returned by read APIs.
-	APIKey               string                       `json:"apiKey,omitempty"`
-	BaseURL              string                       `json:"baseUrl"`
-	DefaultHeaders       map[string]any               `json:"defaultHeaders,omitempty"`
-	Health               map[string]any               `json:"health,omitempty"`
-	ID                   string                       `json:"id,omitempty"`
-	MaxConcurrency       int                          `json:"maxConcurrency,omitempty"`
-	Metadata             map[string]any               `json:"metadata,omitempty"`
-	Name                 string                       `json:"name"`
-	Priority             int                          `json:"priority,omitempty"`
-	ProviderKind         LLMUpstreamInputProviderKind `json:"providerKind"`
-	ProxyURL             string                       `json:"proxyUrl,omitempty"`
-	Status               LLMUpstreamInputStatus       `json:"status,omitempty"`
-	StreamTimeoutSeconds int                          `json:"streamTimeoutSeconds,omitempty"`
-	SupportedModels      []string                     `json:"supportedModels,omitempty"`
-	TimeoutSeconds       int                          `json:"timeoutSeconds,omitempty"`
-	Weight               int                          `json:"weight,omitempty"`
+	APIKey               string                         `json:"apiKey,omitempty"`
+	BaseURL              string                         `json:"baseUrl"`
+	DefaultHeaders       map[string]string              `json:"defaultHeaders,omitempty"`
+	Health               map[string]StructuredJSONValue `json:"health,omitempty"`
+	ID                   string                         `json:"id,omitempty"`
+	MaxConcurrency       int                            `json:"maxConcurrency,omitempty"`
+	Metadata             map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Name                 string                         `json:"name"`
+	Priority             int                            `json:"priority,omitempty"`
+	ProviderKind         LLMUpstreamInputProviderKind   `json:"providerKind"`
+	ProxyURL             string                         `json:"proxyUrl,omitempty"`
+	Status               LLMUpstreamInputStatus         `json:"status,omitempty"`
+	StreamTimeoutSeconds int                            `json:"streamTimeoutSeconds,omitempty"`
+	SupportedModels      []string                       `json:"supportedModels,omitempty"`
+	TimeoutSeconds       int                            `json:"timeoutSeconds,omitempty"`
+	Weight               int                            `json:"weight,omitempty"`
 }
 
 // LLMUpstreamInputProviderKind defines model for LLMUpstreamInput.ProviderKind.
@@ -34911,13 +35852,13 @@ type MarketplaceAdvisorySeverity string
 
 // MarketplaceCatalog defines model for MarketplaceCatalog.
 type MarketplaceCatalog struct {
-	Advisories    []MarketplaceAdvisory `json:"advisories,omitempty"`
-	GeneratedAt   time.Time             `json:"generatedAt"`
-	Metadata      map[string]any        `json:"metadata,omitempty"`
-	Plugins       []MarketplacePlugin   `json:"plugins"`
-	SchemaVersion string                `json:"schemaVersion"`
-	SourceID      string                `json:"sourceId"`
-	SourceURL     string                `json:"sourceUrl,omitempty"`
+	Advisories    []MarketplaceAdvisory          `json:"advisories,omitempty"`
+	GeneratedAt   time.Time                      `json:"generatedAt"`
+	Metadata      map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Plugins       []MarketplacePlugin            `json:"plugins"`
+	SchemaVersion string                         `json:"schemaVersion"`
+	SourceID      string                         `json:"sourceId"`
+	SourceURL     string                         `json:"sourceUrl,omitempty"`
 }
 
 // MarketplacePlugin defines model for MarketplacePlugin.
@@ -34978,17 +35919,17 @@ type MarketplacePluginVersion struct {
 	Checksum string `json:"checksum,omitempty"`
 
 	// CommitSha Publisher-declared source commit for this immutable release. This declaration is not a signature or proof of origin.
-	CommitSha      string                   `json:"commitSha,omitempty"`
-	Deprecated     bool                     `json:"deprecated,omitempty"`
-	ManifestURL    string                   `json:"manifestUrl"`
-	Metadata       map[string]any           `json:"metadata,omitempty"`
-	MinSohaVersion string                   `json:"minSohaVersion,omitempty"`
-	Package        *PluginPackageDescriptor `json:"package,omitempty"`
-	PackageURL     string                   `json:"packageUrl,omitempty"`
-	PublishedAt    *time.Time               `json:"publishedAt,omitempty"`
-	Signature      string                   `json:"signature,omitempty"`
-	Suspended      bool                     `json:"suspended,omitempty"`
-	Version        string                   `json:"version"`
+	CommitSha      string                         `json:"commitSha,omitempty"`
+	Deprecated     bool                           `json:"deprecated,omitempty"`
+	ManifestURL    string                         `json:"manifestUrl"`
+	Metadata       map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	MinSohaVersion string                         `json:"minSohaVersion,omitempty"`
+	Package        *PluginPackageDescriptor       `json:"package,omitempty"`
+	PackageURL     string                         `json:"packageUrl,omitempty"`
+	PublishedAt    *time.Time                     `json:"publishedAt,omitempty"`
+	Signature      string                         `json:"signature,omitempty"`
+	Suspended      bool                           `json:"suspended,omitempty"`
+	Version        string                         `json:"version"`
 }
 
 // MarketplacePublisher defines model for MarketplacePublisher.
@@ -37829,6 +38770,137 @@ type NetworkWorkloadBindingListEnvelope struct {
 	Items []NetworkWorkloadBinding `json:"items"`
 }
 
+// NotificationChannel defines model for NotificationChannel.
+type NotificationChannel struct {
+	ChannelType string `json:"channelType"`
+
+	// Config Bounded key-value map of typed JSON values.
+	Config    *StructuredJSONMap `json:"config,omitempty"`
+	CreatedAt *time.Time         `json:"createdAt,omitempty"`
+	Enabled   bool               `json:"enabled"`
+	ID        string             `json:"id"`
+	Name      string             `json:"name"`
+	UpdatedAt *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// NotificationChannelEnvelope defines model for NotificationChannelEnvelope.
+type NotificationChannelEnvelope struct {
+	Data NotificationChannel `json:"data"`
+}
+
+// NotificationChannelInput defines model for NotificationChannelInput.
+type NotificationChannelInput struct {
+	ChannelType string `json:"channelType"`
+
+	// Config Bounded key-value map of typed JSON values.
+	Config  *StructuredJSONMap `json:"config,omitempty"`
+	Enabled bool               `json:"enabled,omitempty"`
+	ID      string             `json:"id,omitempty"`
+	Name    string             `json:"name"`
+}
+
+// NotificationChannelListEnvelope defines model for NotificationChannelListEnvelope.
+type NotificationChannelListEnvelope struct {
+	Items []NotificationChannel `json:"items"`
+}
+
+// NotificationPolicy defines model for NotificationPolicy.
+type NotificationPolicy struct {
+	ChannelRefs     []string   `json:"channelRefs,omitempty"`
+	CooldownSeconds int        `json:"cooldownSeconds,omitempty"`
+	CreatedAt       *time.Time `json:"createdAt,omitempty"`
+	Enabled         bool       `json:"enabled"`
+	ID              string     `json:"id"`
+
+	// Matchers Bounded key-value map of typed JSON values.
+	Matchers       *StructuredJSONMap `json:"matchers,omitempty"`
+	Name           string             `json:"name"`
+	OncallRef      string             `json:"oncallRef,omitempty"`
+	ProcessorChain []string           `json:"processorChain,omitempty"`
+	SendResolved   bool               `json:"sendResolved,omitempty"`
+	UpdatedAt      *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// NotificationPolicyEnvelope defines model for NotificationPolicyEnvelope.
+type NotificationPolicyEnvelope struct {
+	Data NotificationPolicy `json:"data"`
+}
+
+// NotificationPolicyInput defines model for NotificationPolicyInput.
+type NotificationPolicyInput struct {
+	ChannelRefs     []string `json:"channelRefs,omitempty"`
+	CooldownSeconds int      `json:"cooldownSeconds,omitempty"`
+	Enabled         bool     `json:"enabled,omitempty"`
+	ID              string   `json:"id,omitempty"`
+
+	// Matchers Bounded key-value map of typed JSON values.
+	Matchers       *StructuredJSONMap `json:"matchers,omitempty"`
+	Name           string             `json:"name"`
+	OncallRef      string             `json:"oncallRef,omitempty"`
+	ProcessorChain []string           `json:"processorChain,omitempty"`
+	SendResolved   bool               `json:"sendResolved,omitempty"`
+}
+
+// NotificationPolicyListEnvelope defines model for NotificationPolicyListEnvelope.
+type NotificationPolicyListEnvelope struct {
+	Items []NotificationPolicy `json:"items"`
+}
+
+// NotificationPolicyPreviewListEnvelope defines model for NotificationPolicyPreviewListEnvelope.
+type NotificationPolicyPreviewListEnvelope struct {
+	Items []StructuredJSONMap `json:"items"`
+}
+
+// NotificationTemplate defines model for NotificationTemplate.
+type NotificationTemplate struct {
+	BodyTemplate string     `json:"bodyTemplate,omitempty"`
+	ContentType  string     `json:"contentType"`
+	CreatedAt    *time.Time `json:"createdAt,omitempty"`
+	Enabled      bool       `json:"enabled"`
+
+	// Headers Bounded key-value map of typed JSON values.
+	Headers *StructuredJSONMap `json:"headers,omitempty"`
+	ID      string             `json:"id"`
+	Name    string             `json:"name"`
+
+	// QueryParams Bounded key-value map of typed JSON values.
+	QueryParams *StructuredJSONMap `json:"queryParams,omitempty"`
+
+	// SamplePayload Bounded key-value map of typed JSON values.
+	SamplePayload *StructuredJSONMap `json:"samplePayload,omitempty"`
+	TemplateType  string             `json:"templateType"`
+	UpdatedAt     *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// NotificationTemplateEnvelope defines model for NotificationTemplateEnvelope.
+type NotificationTemplateEnvelope struct {
+	Data NotificationTemplate `json:"data"`
+}
+
+// NotificationTemplateInput defines model for NotificationTemplateInput.
+type NotificationTemplateInput struct {
+	BodyTemplate string `json:"bodyTemplate,omitempty"`
+	ContentType  string `json:"contentType"`
+	Enabled      bool   `json:"enabled,omitempty"`
+
+	// Headers Bounded key-value map of typed JSON values.
+	Headers *StructuredJSONMap `json:"headers,omitempty"`
+	ID      string             `json:"id,omitempty"`
+	Name    string             `json:"name"`
+
+	// QueryParams Bounded key-value map of typed JSON values.
+	QueryParams *StructuredJSONMap `json:"queryParams,omitempty"`
+
+	// SamplePayload Bounded key-value map of typed JSON values.
+	SamplePayload *StructuredJSONMap `json:"samplePayload,omitempty"`
+	TemplateType  string             `json:"templateType"`
+}
+
+// NotificationTemplateListEnvelope defines model for NotificationTemplateListEnvelope.
+type NotificationTemplateListEnvelope struct {
+	Items []NotificationTemplate `json:"items"`
+}
+
 // OIDCClient defines model for OIDCClient.
 type OIDCClient struct {
 	AccessTokenTTLSeconds int                           `json:"accessTokenTtlSeconds,omitempty"`
@@ -38550,6 +39622,204 @@ type ObservabilityTraceSpan struct {
 	TraceID      string            `json:"traceId"`
 }
 
+// OnCallAssignmentRule defines model for OnCallAssignmentRule.
+type OnCallAssignmentRule struct {
+	AlertCategory   string     `json:"alertCategory,omitempty"`
+	AlertName       string     `json:"alertName,omitempty"`
+	BusinessLineID  string     `json:"businessLineId,omitempty"`
+	CreatedAt       *time.Time `json:"createdAt,omitempty"`
+	Enabled         bool       `json:"enabled"`
+	GroupBy         []string   `json:"groupBy,omitempty"`
+	ID              string     `json:"id"`
+	IntegrationID   string     `json:"integrationId,omitempty"`
+	IntegrationType string     `json:"integrationType,omitempty"`
+
+	// Matchers Bounded key-value map of typed JSON values.
+	Matchers   *StructuredJSONMap `json:"matchers,omitempty"`
+	Name       string             `json:"name"`
+	Priority   int                `json:"priority,omitempty"`
+	Role       string             `json:"role,omitempty"`
+	RouteOrder int                `json:"routeOrder,omitempty"`
+	Service    string             `json:"service,omitempty"`
+	Severity   string             `json:"severity,omitempty"`
+	TargetRef  string             `json:"targetRef"`
+	TargetType string             `json:"targetType"`
+	UpdatedAt  *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// OnCallAssignmentRuleEnvelope defines model for OnCallAssignmentRuleEnvelope.
+type OnCallAssignmentRuleEnvelope struct {
+	Data OnCallAssignmentRule `json:"data"`
+}
+
+// OnCallAssignmentRuleInput defines model for OnCallAssignmentRuleInput.
+type OnCallAssignmentRuleInput struct {
+	AlertCategory   string   `json:"alertCategory,omitempty"`
+	AlertName       string   `json:"alertName,omitempty"`
+	BusinessLineID  string   `json:"businessLineId,omitempty"`
+	Enabled         bool     `json:"enabled,omitempty"`
+	GroupBy         []string `json:"groupBy,omitempty"`
+	ID              string   `json:"id,omitempty"`
+	IntegrationID   string   `json:"integrationId,omitempty"`
+	IntegrationType string   `json:"integrationType,omitempty"`
+
+	// Matchers Bounded key-value map of typed JSON values.
+	Matchers   *StructuredJSONMap `json:"matchers,omitempty"`
+	Name       string             `json:"name"`
+	Priority   int                `json:"priority,omitempty"`
+	Role       string             `json:"role,omitempty"`
+	RouteOrder int                `json:"routeOrder,omitempty"`
+	Service    string             `json:"service,omitempty"`
+	Severity   string             `json:"severity,omitempty"`
+	TargetRef  string             `json:"targetRef"`
+	TargetType string             `json:"targetType"`
+}
+
+// OnCallAssignmentRuleListEnvelope defines model for OnCallAssignmentRuleListEnvelope.
+type OnCallAssignmentRuleListEnvelope struct {
+	Items []OnCallAssignmentRule `json:"items"`
+}
+
+// OnCallCurrentEnvelope defines model for OnCallCurrentEnvelope.
+type OnCallCurrentEnvelope struct {
+	// Data Bounded key-value map of typed JSON values.
+	Data StructuredJSONMap `json:"data"`
+}
+
+// OnCallEscalationPolicy defines model for OnCallEscalationPolicy.
+type OnCallEscalationPolicy struct {
+	CreatedAt *time.Time          `json:"createdAt,omitempty"`
+	Enabled   bool                `json:"enabled"`
+	ID        string              `json:"id"`
+	Name      string              `json:"name"`
+	Steps     []StructuredJSONMap `json:"steps,omitempty"`
+	UpdatedAt *time.Time          `json:"updatedAt,omitempty"`
+}
+
+// OnCallEscalationPolicyEnvelope defines model for OnCallEscalationPolicyEnvelope.
+type OnCallEscalationPolicyEnvelope struct {
+	Data OnCallEscalationPolicy `json:"data"`
+}
+
+// OnCallEscalationPolicyInput defines model for OnCallEscalationPolicyInput.
+type OnCallEscalationPolicyInput struct {
+	Enabled bool                `json:"enabled,omitempty"`
+	ID      string              `json:"id,omitempty"`
+	Name    string              `json:"name"`
+	Steps   []StructuredJSONMap `json:"steps,omitempty"`
+}
+
+// OnCallEscalationPolicyListEnvelope defines model for OnCallEscalationPolicyListEnvelope.
+type OnCallEscalationPolicyListEnvelope struct {
+	Items []OnCallEscalationPolicy `json:"items"`
+}
+
+// OnCallResolveEnvelope defines model for OnCallResolveEnvelope.
+type OnCallResolveEnvelope struct {
+	// Data Bounded key-value map of typed JSON values.
+	Data StructuredJSONMap `json:"data"`
+}
+
+// OnCallRotation defines model for OnCallRotation.
+type OnCallRotation struct {
+	CreatedAt    *time.Time `json:"createdAt,omitempty"`
+	Enabled      bool       `json:"enabled"`
+	ID           string     `json:"id"`
+	Name         string     `json:"name"`
+	Participants []string   `json:"participants,omitempty"`
+
+	// RotationConfig Bounded key-value map of typed JSON values.
+	RotationConfig *StructuredJSONMap `json:"rotationConfig,omitempty"`
+	ScheduleID     string             `json:"scheduleId"`
+	UpdatedAt      *time.Time         `json:"updatedAt,omitempty"`
+}
+
+// OnCallRotationEnvelope defines model for OnCallRotationEnvelope.
+type OnCallRotationEnvelope struct {
+	Data OnCallRotation `json:"data"`
+}
+
+// OnCallRotationInput defines model for OnCallRotationInput.
+type OnCallRotationInput struct {
+	Enabled      bool     `json:"enabled,omitempty"`
+	ID           string   `json:"id,omitempty"`
+	Name         string   `json:"name"`
+	Participants []string `json:"participants,omitempty"`
+
+	// RotationConfig Bounded key-value map of typed JSON values.
+	RotationConfig *StructuredJSONMap `json:"rotationConfig,omitempty"`
+	ScheduleID     string             `json:"scheduleId"`
+}
+
+// OnCallRotationListEnvelope defines model for OnCallRotationListEnvelope.
+type OnCallRotationListEnvelope struct {
+	Items []OnCallRotation `json:"items"`
+}
+
+// OnCallSchedule defines model for OnCallSchedule.
+type OnCallSchedule struct {
+	CreatedAt   *time.Time `json:"createdAt,omitempty"`
+	Description string     `json:"description,omitempty"`
+	Enabled     bool       `json:"enabled"`
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	TimeZone    string     `json:"timeZone,omitempty"`
+	UpdatedAt   *time.Time `json:"updatedAt,omitempty"`
+}
+
+// OnCallScheduleEnvelope defines model for OnCallScheduleEnvelope.
+type OnCallScheduleEnvelope struct {
+	Data OnCallSchedule `json:"data"`
+}
+
+// OnCallScheduleInput defines model for OnCallScheduleInput.
+type OnCallScheduleInput struct {
+	Description string `json:"description,omitempty"`
+	Enabled     bool   `json:"enabled,omitempty"`
+	ID          string `json:"id,omitempty"`
+	Name        string `json:"name"`
+	TimeZone    string `json:"timeZone,omitempty"`
+}
+
+// OnCallScheduleListEnvelope defines model for OnCallScheduleListEnvelope.
+type OnCallScheduleListEnvelope struct {
+	Items []OnCallSchedule `json:"items"`
+}
+
+// OnCallTask defines model for OnCallTask.
+type OnCallTask struct {
+	BusinessLineID     string              `json:"businessLineId,omitempty"`
+	ClusterID          string              `json:"clusterId,omitempty"`
+	CreatedAt          *time.Time          `json:"createdAt,omitempty"`
+	CurrentParticipant string              `json:"currentParticipant,omitempty"`
+	EventID            string              `json:"eventId"`
+	GroupBy            []string            `json:"groupBy,omitempty"`
+	GroupKey           string              `json:"groupKey,omitempty"`
+	ID                 string              `json:"id"`
+	IntegrationID      string              `json:"integrationId,omitempty"`
+	IntegrationType    string              `json:"integrationType,omitempty"`
+	Labels             *AlertRuleStringMap `json:"labels,omitempty"`
+	LastSeenAt         *time.Time          `json:"lastSeenAt,omitempty"`
+	Namespace          string              `json:"namespace,omitempty"`
+	Participants       []string            `json:"participants,omitempty"`
+	ResolutionStatus   string              `json:"resolutionStatus"`
+	RouteID            string              `json:"routeId,omitempty"`
+	RouteName          string              `json:"routeName,omitempty"`
+	Service            string              `json:"service,omitempty"`
+	Severity           string              `json:"severity"`
+	Status             string              `json:"status"`
+	Summary            string              `json:"summary,omitempty"`
+	TargetRef          string              `json:"targetRef,omitempty"`
+	TargetType         string              `json:"targetType,omitempty"`
+	Title              string              `json:"title"`
+	UpdatedAt          *time.Time          `json:"updatedAt,omitempty"`
+}
+
+// OnCallTaskListEnvelope defines model for OnCallTaskListEnvelope.
+type OnCallTaskListEnvelope struct {
+	Items []OnCallTask `json:"items"`
+}
+
 // OpenAIAudioSpeechRequest defines model for OpenAIAudioSpeechRequest.
 type OpenAIAudioSpeechRequest struct {
 	Input        string `json:"input"`
@@ -38713,6 +39983,11 @@ type OperationState struct {
 
 // OperationStatus defines model for OperationStatus.
 type OperationStatus struct {
+	Status string `json:"status"`
+}
+
+// OperationStatusResponse defines model for OperationStatusResponse.
+type OperationStatusResponse struct {
 	Status string `json:"status"`
 }
 
@@ -39271,13 +40546,15 @@ type PersonalWorkspaceRuntimeEnvelope struct {
 
 // PlatformAuditLog defines model for PlatformAuditLog.
 type PlatformAuditLog struct {
-	Action        string                 `json:"action"`
-	ActorID       string                 `json:"actorId"`
-	ActorName     string                 `json:"actorName"`
-	ClusterID     string                 `json:"clusterId,omitempty"`
-	CreatedAt     time.Time              `json:"createdAt"`
-	ID            string                 `json:"id"`
-	Metadata      *GenericObject         `json:"metadata,omitempty"`
+	Action    string    `json:"action"`
+	ActorID   string    `json:"actorId"`
+	ActorName string    `json:"actorName"`
+	ClusterID string    `json:"clusterId,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	ID        string    `json:"id"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata      *StructuredJSONMap     `json:"metadata,omitempty"`
 	Namespace     string                 `json:"namespace,omitempty"`
 	RequestID     string                 `json:"requestId,omitempty"`
 	RequestMethod string                 `json:"requestMethod,omitempty"`
@@ -39316,13 +40593,40 @@ type PlatformAuditSummaryEnvelope struct {
 	Data PlatformAuditSummary `json:"data"`
 }
 
+// PlatformEvent defines model for PlatformEvent.
+type PlatformEvent struct {
+	Category   string     `json:"category"`
+	ClusterID  string     `json:"clusterId,omitempty"`
+	ID         string     `json:"id"`
+	Namespace  string     `json:"namespace,omitempty"`
+	OccurredAt *time.Time `json:"occurredAt,omitempty"`
+
+	// Payload Bounded key-value map of typed JSON values.
+	Payload  *StructuredJSONMap `json:"payload,omitempty"`
+	Severity string             `json:"severity"`
+	Source   string             `json:"source"`
+	Summary  string             `json:"summary"`
+}
+
+// PlatformEventEnvelope defines model for PlatformEventEnvelope.
+type PlatformEventEnvelope struct {
+	Data PlatformEvent `json:"data"`
+}
+
+// PlatformEventListEnvelope defines model for PlatformEventListEnvelope.
+type PlatformEventListEnvelope struct {
+	Items []PlatformEvent `json:"items"`
+}
+
 // PlatformOperationLog defines model for PlatformOperationLog.
 type PlatformOperationLog struct {
-	ActorID       string                     `json:"actorId"`
-	ActorName     string                     `json:"actorName,omitempty"`
-	CreatedAt     time.Time                  `json:"createdAt"`
-	ID            string                     `json:"id"`
-	Metadata      GenericObject              `json:"metadata"`
+	ActorID   string    `json:"actorId"`
+	ActorName string    `json:"actorName,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	ID        string    `json:"id"`
+
+	// Metadata Bounded key-value map of typed JSON values.
+	Metadata      StructuredJSONMap          `json:"metadata"`
 	OperationType string                     `json:"operationType"`
 	RequestID     string                     `json:"requestId,omitempty"`
 	RequestMethod string                     `json:"requestMethod,omitempty"`
@@ -39330,7 +40634,9 @@ type PlatformOperationLog struct {
 	Result        PlatformOperationLogResult `json:"result"`
 	SourceIP      string                     `json:"sourceIp,omitempty"`
 	Summary       string                     `json:"summary"`
-	TargetScope   GenericObject              `json:"targetScope"`
+
+	// TargetScope Bounded key-value map of typed JSON values.
+	TargetScope StructuredJSONMap `json:"targetScope"`
 }
 
 // PlatformOperationLogResult defines model for PlatformOperationLog.Result.
@@ -39534,16 +40840,16 @@ type PluginDesktopComponentPackageTargets string
 
 // PluginExtensionContribution defines model for PluginExtensionContribution.
 type PluginExtensionContribution struct {
-	ActionRef      string         `json:"actionRef,omitempty"`
-	ConfigSchema   JSONSchema     `json:"configSchema,omitempty"`
-	Description    string         `json:"description,omitempty"`
-	ID             string         `json:"id"`
-	Label          string         `json:"label,omitempty"`
-	Match          JSONSchema     `json:"match,omitempty"`
-	Metadata       map[string]any `json:"metadata,omitempty"`
-	PermissionKeys []string       `json:"permissionKeys,omitempty"`
-	ResourceKinds  []string       `json:"resourceKinds,omitempty"`
-	UISchema       JSONSchema     `json:"uiSchema,omitempty"`
+	ActionRef      string                         `json:"actionRef,omitempty"`
+	ConfigSchema   JSONSchema                     `json:"configSchema,omitempty"`
+	Description    string                         `json:"description,omitempty"`
+	ID             string                         `json:"id"`
+	Label          string                         `json:"label,omitempty"`
+	Match          JSONSchema                     `json:"match,omitempty"`
+	Metadata       map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	PermissionKeys []string                       `json:"permissionKeys,omitempty"`
+	ResourceKinds  []string                       `json:"resourceKinds,omitempty"`
+	UISchema       JSONSchema                     `json:"uiSchema,omitempty"`
 }
 
 // PluginExtensionPoints defines model for PluginExtensionPoints.
@@ -39884,16 +41190,16 @@ type PluginResourceExtensions struct {
 
 // PluginRuntimeSpec defines model for PluginRuntimeSpec.
 type PluginRuntimeSpec struct {
-	ActionPath     string                `json:"actionPath,omitempty"`
-	BundleMode     PluginBundleMode      `json:"bundleMode,omitempty"`
-	Endpoint       string                `json:"endpoint,omitempty"`
-	HealthPath     string                `json:"healthPath,omitempty"`
-	ManifestPath   string                `json:"manifestPath,omitempty"`
-	Metadata       map[string]any        `json:"metadata,omitempty"`
-	MetricsPath    string                `json:"metricsPath,omitempty"`
-	Mode           PluginRuntimeSpecMode `json:"mode"`
-	TimeoutSeconds int                   `json:"timeoutSeconds,omitempty"`
-	WebhookPath    string                `json:"webhookPath,omitempty"`
+	ActionPath     string                         `json:"actionPath,omitempty"`
+	BundleMode     PluginBundleMode               `json:"bundleMode,omitempty"`
+	Endpoint       string                         `json:"endpoint,omitempty"`
+	HealthPath     string                         `json:"healthPath,omitempty"`
+	ManifestPath   string                         `json:"manifestPath,omitempty"`
+	Metadata       map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	MetricsPath    string                         `json:"metricsPath,omitempty"`
+	Mode           PluginRuntimeSpecMode          `json:"mode"`
+	TimeoutSeconds int                            `json:"timeoutSeconds,omitempty"`
+	WebhookPath    string                         `json:"webhookPath,omitempty"`
 }
 
 // PluginRuntimeSpecMode defines model for PluginRuntimeSpec.Mode.
@@ -40466,18 +41772,18 @@ type ReleaseBoardListEnvelope struct {
 
 // ReleaseBundle defines model for ReleaseBundle.
 type ReleaseBundle struct {
-	ApplicationEnvironmentID string              `json:"applicationEnvironmentId,omitempty"`
-	ApplicationID            string              `json:"applicationId"`
-	ArtifactDigest           string              `json:"artifactDigest,omitempty"`
-	ArtifactRef              string              `json:"artifactRef,omitempty"`
-	Artifacts                []ExecutionArtifact `json:"artifacts,omitempty"`
-	CreatedAt                time.Time           `json:"createdAt"`
-	ID                       string              `json:"id"`
-	Metadata                 map[string]any      `json:"metadata,omitempty"`
-	SourceType               string              `json:"sourceType"`
-	Status                   string              `json:"status"`
-	UpdatedAt                time.Time           `json:"updatedAt"`
-	Version                  string              `json:"version"`
+	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId,omitempty"`
+	ApplicationID            string                         `json:"applicationId"`
+	ArtifactDigest           string                         `json:"artifactDigest,omitempty"`
+	ArtifactRef              string                         `json:"artifactRef,omitempty"`
+	Artifacts                []ExecutionArtifact            `json:"artifacts,omitempty"`
+	CreatedAt                time.Time                      `json:"createdAt"`
+	ID                       string                         `json:"id"`
+	Metadata                 map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	SourceType               string                         `json:"sourceType"`
+	Status                   string                         `json:"status"`
+	UpdatedAt                time.Time                      `json:"updatedAt"`
+	Version                  string                         `json:"version"`
 }
 
 // ReleaseBundleEnvelope defines model for ReleaseBundleEnvelope.
@@ -40502,15 +41808,15 @@ type ReleasePolicy struct {
 
 // ReleaseRecord defines model for ReleaseRecord.
 type ReleaseRecord struct {
-	ApplicationID  string         `json:"applicationId"`
-	ClusterID      string         `json:"clusterId"`
-	CreatedAt      time.Time      `json:"createdAt"`
-	DeployedAt     *time.Time     `json:"deployedAt,omitempty"`
-	DeploymentName string         `json:"deploymentName"`
-	ID             string         `json:"id"`
-	Metadata       map[string]any `json:"metadata,omitempty"`
-	Namespace      string         `json:"namespace"`
-	Status         string         `json:"status"`
+	ApplicationID  string                         `json:"applicationId"`
+	ClusterID      string                         `json:"clusterId"`
+	CreatedAt      time.Time                      `json:"createdAt"`
+	DeployedAt     *time.Time                     `json:"deployedAt,omitempty"`
+	DeploymentName string                         `json:"deploymentName"`
+	ID             string                         `json:"id"`
+	Metadata       map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Namespace      string                         `json:"namespace"`
+	Status         string                         `json:"status"`
 }
 
 // ReleaseRecordEnvelope defines model for ReleaseRecordEnvelope.
@@ -40536,15 +41842,15 @@ type ReleaseTarget struct {
 	CreatedAt     *time.Time `json:"createdAt,omitempty"`
 
 	// Docker A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests.
-	Docker       *DockerDeliveryConfiguration `json:"docker,omitempty"`
-	Enabled      bool                         `json:"enabled"`
-	ExecutorKind string                       `json:"executorKind,omitempty"`
-	GroupKey     string                       `json:"groupKey,omitempty"`
-	Helm         *HelmDeliveryConfiguration   `json:"helm,omitempty"`
-	ID           string                       `json:"id"`
-	Metadata     map[string]any               `json:"metadata,omitempty"`
-	Namespace    string                       `json:"namespace"`
-	RegionKey    string                       `json:"regionKey,omitempty"`
+	Docker       *DockerDeliveryConfiguration   `json:"docker,omitempty"`
+	Enabled      bool                           `json:"enabled"`
+	ExecutorKind string                         `json:"executorKind,omitempty"`
+	GroupKey     string                         `json:"groupKey,omitempty"`
+	Helm         *HelmDeliveryConfiguration     `json:"helm,omitempty"`
+	ID           string                         `json:"id"`
+	Metadata     map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Namespace    string                         `json:"namespace"`
+	RegionKey    string                         `json:"regionKey,omitempty"`
 
 	// ServiceID Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
 	ServiceID    string     `json:"serviceId,omitempty"`
@@ -40564,15 +41870,15 @@ type ReleaseTargetInput struct {
 	ContainerName string `json:"containerName,omitempty"`
 
 	// Docker A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests.
-	Docker       *DockerDeliveryConfiguration `json:"docker,omitempty"`
-	Enabled      bool                         `json:"enabled"`
-	ExecutorKind string                       `json:"executorKind,omitempty"`
-	GroupKey     string                       `json:"groupKey,omitempty"`
-	Helm         *HelmDeliveryConfiguration   `json:"helm,omitempty"`
-	ID           string                       `json:"id,omitempty"`
-	Metadata     map[string]any               `json:"metadata,omitempty"`
-	Namespace    string                       `json:"namespace"`
-	RegionKey    string                       `json:"regionKey,omitempty"`
+	Docker       *DockerDeliveryConfiguration   `json:"docker,omitempty"`
+	Enabled      bool                           `json:"enabled"`
+	ExecutorKind string                         `json:"executorKind,omitempty"`
+	GroupKey     string                         `json:"groupKey,omitempty"`
+	Helm         *HelmDeliveryConfiguration     `json:"helm,omitempty"`
+	ID           string                         `json:"id,omitempty"`
+	Metadata     map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Namespace    string                         `json:"namespace"`
+	RegionKey    string                         `json:"regionKey,omitempty"`
 
 	// ServiceID Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
 	ServiceID    string `json:"serviceId,omitempty"`
@@ -40597,15 +41903,27 @@ type RenderedDeliverySpec struct {
 	ApplicationDraft    DeliveryDraftApplication          `json:"applicationDraft"`
 	BuildSources        []BuildSourceInput                `json:"buildSources,omitempty"`
 	EnvironmentBindings []DeliveryDraftEnvironmentBinding `json:"environmentBindings,omitempty"`
-	ExecutionHints      *GenericObject                    `json:"executionHints,omitempty"`
-	Files               []DeliveryDraftFileTemplate       `json:"files,omitempty"`
-	PostCreateActions   []string                          `json:"postCreateActions,omitempty"`
-	Services            []DeliveryDraftService            `json:"services,omitempty"`
+
+	// ExecutionHints Bounded key-value map of typed JSON values.
+	ExecutionHints    *StructuredJSONMap          `json:"executionHints,omitempty"`
+	Files             []DeliveryDraftFileTemplate `json:"files,omitempty"`
+	PostCreateActions []string                    `json:"postCreateActions,omitempty"`
+	Services          []DeliveryDraftService      `json:"services,omitempty"`
 }
 
 // RenderedDeliverySpecEnvelope defines model for RenderedDeliverySpecEnvelope.
 type RenderedDeliverySpecEnvelope struct {
 	Data RenderedDeliverySpec `json:"data"`
+}
+
+// ReplaceAccessUserRolesRequest defines model for ReplaceAccessUserRolesRequest.
+type ReplaceAccessUserRolesRequest struct {
+	RoleIDs []string `json:"roleIds"`
+}
+
+// ReplaceAccessUserTeamsRequest defines model for ReplaceAccessUserTeamsRequest.
+type ReplaceAccessUserTeamsRequest struct {
+	TeamIDs []string `json:"teamIds"`
 }
 
 // Repository defines model for Repository.
@@ -42244,6 +43562,12 @@ type StreamTicketRequest struct {
 	// Path Same-origin stream pathname. UID-aware Pod sessions include expectedUid, namespace, container and shell query fields to bind the one-use ticket to that exact target; other query fields are not part of the binding.
 	Path string `json:"path"`
 }
+
+// StructuredJSONMap Bounded key-value map of typed JSON values.
+type StructuredJSONMap map[string]StructuredJSONValue
+
+// StructuredJSONValue Bounded JSON value (scalar, null, array, or object). Depth and size limits remain enforced at runtime.
+type StructuredJSONValue = any
 
 // SystemIntegration defines model for SystemIntegration.
 type SystemIntegration struct {
@@ -44584,11 +45908,11 @@ type WorkbenchMessageDeltaEventType string
 
 // WorkbenchMessageDoneEvent defines model for WorkbenchMessageDoneEvent.
 type WorkbenchMessageDoneEvent struct {
-	Content   string         `json:"content"`
-	CreatedAt time.Time      `json:"createdAt"`
-	ID        string         `json:"id"`
-	MessageID string         `json:"messageId,omitempty"`
-	Metadata  map[string]any `json:"metadata,omitempty"`
+	Content   string                         `json:"content"`
+	CreatedAt time.Time                      `json:"createdAt"`
+	ID        string                         `json:"id"`
+	MessageID string                         `json:"messageId,omitempty"`
+	Metadata  map[string]StructuredJSONValue `json:"metadata,omitempty"`
 
 	// Role Native failed or canceled terminal notices use system; generated assistant replies use assistant. This does not widen runner callback input roles.
 	Role      WorkbenchMessageDoneEventRole `json:"role"`
@@ -44915,13 +46239,13 @@ type WorkbenchSendMessageStreamRequest struct {
 
 	// RequestID Stable client turn identifier of at most 128 Unicode code points. Native and dsh turns deduplicate by user, session and key and reject changed input; dsh reports providerKind=dsh and executionOwner=external. Assistant appearance tasks have separate reuse checks. Other synchronous and external provider paths do not guarantee deduplication. Preserve the original key after an uncertain response; a missing native-request lookup is not proof that submission cannot commit later.
 	RequestID        string                     `json:"requestId,omitempty"`
-	ScopeOverrides   AnyValue                   `json:"scopeOverrides,omitempty"`
+	ScopeOverrides   *WorkbenchSessionScope     `json:"scopeOverrides,omitempty"`
 	SelectionContext *WorkbenchSelectionContext `json:"selectionContext,omitempty"`
 	Source           string                     `json:"source,omitempty"`
 
 	// TaskIntent Capability preferences and explicit query parameters for this turn only. Does not change session mode, grant permission, or create scheduled inspections.
-	TaskIntent *WorkbenchTaskIntent `json:"taskIntent,omitempty"`
-	Toolset    AnyValue             `json:"toolset,omitempty"`
+	TaskIntent *WorkbenchTaskIntent     `json:"taskIntent,omitempty"`
+	Toolset    *WorkbenchSessionToolset `json:"toolset,omitempty"`
 }
 
 // WorkbenchSession defines model for WorkbenchSession.
@@ -45323,20 +46647,20 @@ type WorkflowRequestReceiptEnvelope struct {
 
 // WorkflowRun defines model for WorkflowRun.
 type WorkflowRun struct {
-	ApplicationID   string            `json:"applicationId"`
-	ClusterID       string            `json:"clusterId,omitempty"`
-	CreatedAt       string            `json:"createdAt"`
-	DeliveryBatchID string            `json:"deliveryBatchId,omitempty"`
-	DeploymentName  string            `json:"deploymentName,omitempty"`
-	ID              string            `json:"id"`
-	Metadata        map[string]any    `json:"metadata,omitempty"`
-	Namespace       string            `json:"namespace,omitempty"`
-	NodeRuns        []WorkflowNodeRun `json:"nodeRuns,omitempty"`
-	Scope           WorkflowRunScope  `json:"scope,omitempty"`
-	Status          string            `json:"status"`
-	Steps           []WorkflowStep    `json:"steps"`
-	UpdatedAt       string            `json:"updatedAt"`
-	WorkflowName    string            `json:"workflowName"`
+	ApplicationID   string                         `json:"applicationId"`
+	ClusterID       string                         `json:"clusterId,omitempty"`
+	CreatedAt       string                         `json:"createdAt"`
+	DeliveryBatchID string                         `json:"deliveryBatchId,omitempty"`
+	DeploymentName  string                         `json:"deploymentName,omitempty"`
+	ID              string                         `json:"id"`
+	Metadata        map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Namespace       string                         `json:"namespace,omitempty"`
+	NodeRuns        []WorkflowNodeRun              `json:"nodeRuns,omitempty"`
+	Scope           WorkflowRunScope               `json:"scope,omitempty"`
+	Status          string                         `json:"status"`
+	Steps           []WorkflowStep                 `json:"steps"`
+	UpdatedAt       string                         `json:"updatedAt"`
+	WorkflowName    string                         `json:"workflowName"`
 }
 
 // WorkflowRunScope defines model for WorkflowRun.Scope.
@@ -45967,6 +47291,15 @@ type ConnectClusterAgentSessionParams struct {
 	ClusterID ClusterIDQuery `form:"clusterId" json:"clusterId"`
 }
 
+// ListAIGatewayAccessPoliciesParams defines parameters for ListAIGatewayAccessPolicies.
+type ListAIGatewayAccessPoliciesParams struct {
+	SubjectType     string `form:"subjectType,omitempty" json:"subjectType,omitempty"`
+	SubjectID       string `form:"subjectId,omitempty" json:"subjectId,omitempty"`
+	AIClientID      string `form:"aiClientId,omitempty" json:"aiClientId,omitempty"`
+	Effect          string `form:"effect,omitempty" json:"effect,omitempty"`
+	IncludeDisabled bool   `form:"includeDisabled,omitempty" json:"includeDisabled,omitempty"`
+}
+
 // ListAIGatewayApprovalRequestsParams defines parameters for ListAIGatewayApprovalRequests.
 type ListAIGatewayApprovalRequestsParams struct {
 	// ID Canonical approval request id query parameter. The server also accepts requestID and approvalRequestId.
@@ -46482,6 +47815,15 @@ type ListAIGatewayRelayUpstreamsParamsProviderKind string
 // ListAIGatewayRelayUpstreamsParamsStatus defines parameters for ListAIGatewayRelayUpstreams.
 type ListAIGatewayRelayUpstreamsParamsStatus string
 
+// ListAIGatewaySkillBindingsParams defines parameters for ListAIGatewaySkillBindings.
+type ListAIGatewaySkillBindingsParams struct {
+	SubjectType     string `form:"subjectType,omitempty" json:"subjectType,omitempty"`
+	SubjectID       string `form:"subjectId,omitempty" json:"subjectId,omitempty"`
+	AIClientID      string `form:"aiClientId,omitempty" json:"aiClientId,omitempty"`
+	SkillID         string `form:"skillId,omitempty" json:"skillId,omitempty"`
+	IncludeDisabled bool   `form:"includeDisabled,omitempty" json:"includeDisabled,omitempty"`
+}
+
 // ListCapabilityTasksParams defines parameters for ListCapabilityTasks.
 type ListCapabilityTasksParams struct {
 	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -46491,6 +47833,15 @@ type ListCapabilityTasksParams struct {
 type GetCapabilityTaskParams struct {
 	// PlanVersion Read an archived plan and its execution evidence. Omit for the current plan.
 	PlanVersion int `form:"planVersion,omitempty" json:"planVersion,omitempty"`
+}
+
+// ListAIGatewayToolGrantsParams defines parameters for ListAIGatewayToolGrants.
+type ListAIGatewayToolGrantsParams struct {
+	SubjectType    string `form:"subjectType,omitempty" json:"subjectType,omitempty"`
+	SubjectID      string `form:"subjectId,omitempty" json:"subjectId,omitempty"`
+	AIClientID     string `form:"aiClientId,omitempty" json:"aiClientId,omitempty"`
+	ToolName       string `form:"toolName,omitempty" json:"toolName,omitempty"`
+	IncludeExpired bool   `form:"includeExpired,omitempty" json:"includeExpired,omitempty"`
 }
 
 // GetAgentProviderRegistrySnapshotParams defines parameters for GetAgentProviderRegistrySnapshot.
@@ -46528,6 +47879,13 @@ type ListAIMemoryRecordsParams struct {
 
 	// IncludeDeleted Include only the current user's own tombstones; false by default.
 	IncludeDeleted bool `form:"includeDeleted,omitempty" json:"includeDeleted,omitempty"`
+}
+
+// ListAlertDeliveryLogsParams defines parameters for ListAlertDeliveryLogs.
+type ListAlertDeliveryLogsParams struct {
+	AlertID string `form:"alertId,omitempty" json:"alertId,omitempty"`
+	Status  string `form:"status,omitempty" json:"status,omitempty"`
+	Limit   int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListAlertEventRecordsParams defines parameters for ListAlertEventRecords.
@@ -48227,6 +49585,25 @@ type QuickCreateDockerHostParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ListDockerOperationsParams defines parameters for ListDockerOperations.
+type ListDockerOperationsParams struct {
+	HostID        string `form:"hostId,omitempty" json:"hostId,omitempty"`
+	ProjectID     string `form:"projectId,omitempty" json:"projectId,omitempty"`
+	ServiceID     string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Status        string `form:"status,omitempty" json:"status,omitempty"`
+	OperationKind string `form:"operationKind,omitempty" json:"operationKind,omitempty"`
+	Search        string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// ListDockerPortMappingsParams defines parameters for ListDockerPortMappings.
+type ListDockerPortMappingsParams struct {
+	HostID    string `form:"hostId,omitempty" json:"hostId,omitempty"`
+	ProjectID string `form:"projectId,omitempty" json:"projectId,omitempty"`
+	ServiceID string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Status    string `form:"status,omitempty" json:"status,omitempty"`
+	Search    string `form:"search,omitempty" json:"search,omitempty"`
+}
+
 // ListDockerProjectsParams defines parameters for ListDockerProjects.
 type ListDockerProjectsParams struct {
 	HostID      string `form:"hostId,omitempty" json:"hostId,omitempty"`
@@ -48252,6 +49629,12 @@ type GetOriginalDockerProjectDeploymentParams struct {
 
 // GetOriginalDockerProjectDeploymentParamsAction defines parameters for GetOriginalDockerProjectDeployment.
 type GetOriginalDockerProjectDeploymentParamsAction string
+
+// GetDockerProjectRuntimeLogsParams defines parameters for GetDockerProjectRuntimeLogs.
+type GetDockerProjectRuntimeLogsParams struct {
+	ServiceName string `form:"serviceName,omitempty" json:"serviceName,omitempty"`
+	Tail        int    `form:"tail,omitempty" json:"tail,omitempty"`
+}
 
 // ReadDockerRuntimeFileV1Params defines parameters for ReadDockerRuntimeFileV1.
 type ReadDockerRuntimeFileV1Params struct {
@@ -48290,6 +49673,18 @@ type ReadDockerProjectVolumeFileParams struct {
 	LimitBytes  int64  `form:"limitBytes,omitempty" json:"limitBytes,omitempty"`
 }
 
+// ListDockerProjectRuntimeVolumeFilesParams defines parameters for ListDockerProjectRuntimeVolumeFiles.
+type ListDockerProjectRuntimeVolumeFilesParams struct {
+	ServiceName string `form:"serviceName,omitempty" json:"serviceName,omitempty"`
+	Target      string `form:"target" json:"target"`
+	Path        string `form:"path,omitempty" json:"path,omitempty"`
+}
+
+// ListDockerProjectRuntimeVolumesParams defines parameters for ListDockerProjectRuntimeVolumes.
+type ListDockerProjectRuntimeVolumesParams struct {
+	ServiceName string `form:"serviceName,omitempty" json:"serviceName,omitempty"`
+}
+
 // StreamDockerNativeTerminalParams defines parameters for StreamDockerNativeTerminal.
 type StreamDockerNativeTerminalParams struct {
 	XSohaTerminalTicket string `json:"X-Soha-Terminal-Ticket"`
@@ -48300,6 +49695,18 @@ type ListDockerServicesParams struct {
 	ProjectID string `form:"projectId,omitempty" json:"projectId,omitempty"`
 	HostID    string `form:"hostId,omitempty" json:"hostId,omitempty"`
 	Status    string `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListDockerTemplatesParams defines parameters for ListDockerTemplates.
+type ListDockerTemplatesParams struct {
+	Kind    string `form:"kind,omitempty" json:"kind,omitempty"`
+	Search  string `form:"search,omitempty" json:"search,omitempty"`
+	Enabled bool   `form:"enabled,omitempty" json:"enabled,omitempty"`
+}
+
+// ListPlatformEventsParams defines parameters for ListPlatformEvents.
+type ListPlatformEventsParams struct {
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListHealingRunRecordsParams defines parameters for ListHealingRunRecords.
@@ -48656,6 +50063,11 @@ type GetNetworkProxyEmployeeProjectionParams struct {
 	ProcessEpoch string `form:"processEpoch" json:"processEpoch"`
 }
 
+// PreviewNotificationPolicyParams defines parameters for PreviewNotificationPolicy.
+type PreviewNotificationPolicyParams struct {
+	EventID string `form:"eventId,omitempty" json:"eventId,omitempty"`
+}
+
 // ListObservabilityMetricCatalogParams defines parameters for ListObservabilityMetricCatalog.
 type ListObservabilityMetricCatalogParams struct {
 	DataSourceID ObservabilityDataSourceIDQuery `form:"dataSourceId,omitempty" json:"dataSourceId,omitempty"`
@@ -48690,6 +50102,31 @@ type GetObservabilityServiceTopologyParams struct {
 	Namespace    ObservabilityNamespaceQuery    `form:"namespace,omitempty" json:"namespace,omitempty"`
 	TimeFrom     ObservabilityTimeFromQuery     `form:"timeFrom" json:"timeFrom"`
 	TimeTo       ObservabilityTimeToQuery       `form:"timeTo" json:"timeTo"`
+}
+
+// GetCurrentOnCallParams defines parameters for GetCurrentOnCall.
+type GetCurrentOnCallParams struct {
+	Ref string `form:"ref" json:"ref"`
+}
+
+// ResolveOnCallAssignmentParams defines parameters for ResolveOnCallAssignment.
+type ResolveOnCallAssignmentParams struct {
+	AlertID         string `form:"alertId,omitempty" json:"alertId,omitempty"`
+	IntegrationID   string `form:"integrationId,omitempty" json:"integrationId,omitempty"`
+	IntegrationType string `form:"integrationType,omitempty" json:"integrationType,omitempty"`
+	BusinessLineID  string `form:"businessLineId,omitempty" json:"businessLineId,omitempty"`
+	AlertCategory   string `form:"alertCategory,omitempty" json:"alertCategory,omitempty"`
+	AlertName       string `form:"alertName,omitempty" json:"alertName,omitempty"`
+	Severity        string `form:"severity,omitempty" json:"severity,omitempty"`
+	Service         string `form:"service,omitempty" json:"service,omitempty"`
+	Role            string `form:"role,omitempty" json:"role,omitempty"`
+	ClusterID       string `form:"clusterId,omitempty" json:"clusterId,omitempty"`
+	Namespace       string `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
+// ListOnCallTasksParams defines parameters for ListOnCallTasks.
+type ListOnCallTasksParams struct {
+	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListPlatformOperationLogsParams defines parameters for ListPlatformOperationLogs.
@@ -49063,6 +50500,12 @@ type UpdateDirectoryConnectionJSONRequestBody = DirectoryConnectionInput
 // CreateDirectorySynchronizationRequestJSONRequestBody defines body for CreateDirectorySynchronizationRequest for application/json ContentType.
 type CreateDirectorySynchronizationRequestJSONRequestBody = DirectorySyncRequestInput
 
+// CreateAccessPolicyJSONRequestBody defines body for CreateAccessPolicy for application/json ContentType.
+type CreateAccessPolicyJSONRequestBody = AccessPolicyInput
+
+// UpdateAccessPolicyJSONRequestBody defines body for UpdateAccessPolicy for application/json ContentType.
+type UpdateAccessPolicyJSONRequestBody = AccessPolicyInput
+
 // CreateAccessRoleJSONRequestBody defines body for CreateAccessRole for application/json ContentType.
 type CreateAccessRoleJSONRequestBody = AccessRoleInput
 
@@ -49075,17 +50518,47 @@ type CreateScopeGrantJSONRequestBody = ScopeGrantInput
 // UpdateScopeGrantJSONRequestBody defines body for UpdateScopeGrant for application/json ContentType.
 type UpdateScopeGrantJSONRequestBody = ScopeGrantInput
 
+// CreateAccessTeamJSONRequestBody defines body for CreateAccessTeam for application/json ContentType.
+type CreateAccessTeamJSONRequestBody = AccessTeamInput
+
+// UpdateAccessTeamJSONRequestBody defines body for UpdateAccessTeam for application/json ContentType.
+type UpdateAccessTeamJSONRequestBody = AccessTeamInput
+
 // CreateTeamScopeGrantJSONRequestBody defines body for CreateTeamScopeGrant for application/json ContentType.
 type CreateTeamScopeGrantJSONRequestBody = ScopeGrantInput
 
 // UpdateTeamScopeGrantJSONRequestBody defines body for UpdateTeamScopeGrant for application/json ContentType.
 type UpdateTeamScopeGrantJSONRequestBody = ScopeGrantInput
 
+// CreateAccessUserJSONRequestBody defines body for CreateAccessUser for application/json ContentType.
+type CreateAccessUserJSONRequestBody = AccessUserInput
+
+// UpdateAccessUserJSONRequestBody defines body for UpdateAccessUser for application/json ContentType.
+type UpdateAccessUserJSONRequestBody = AccessUserInput
+
+// ReplaceAccessUserRolesJSONRequestBody defines body for ReplaceAccessUserRoles for application/json ContentType.
+type ReplaceAccessUserRolesJSONRequestBody = ReplaceAccessUserRolesRequest
+
 // CreateUserScopeGrantJSONRequestBody defines body for CreateUserScopeGrant for application/json ContentType.
 type CreateUserScopeGrantJSONRequestBody = ScopeGrantInput
 
 // UpdateUserScopeGrantJSONRequestBody defines body for UpdateUserScopeGrant for application/json ContentType.
 type UpdateUserScopeGrantJSONRequestBody = ScopeGrantInput
+
+// ReplaceAccessUserTeamsJSONRequestBody defines body for ReplaceAccessUserTeams for application/json ContentType.
+type ReplaceAccessUserTeamsJSONRequestBody = ReplaceAccessUserTeamsRequest
+
+// CreateAIGatewayAccessPolicyJSONRequestBody defines body for CreateAIGatewayAccessPolicy for application/json ContentType.
+type CreateAIGatewayAccessPolicyJSONRequestBody = AIGatewayAccessPolicyInput
+
+// UpdateAIGatewayAccessPolicyJSONRequestBody defines body for UpdateAIGatewayAccessPolicy for application/json ContentType.
+type UpdateAIGatewayAccessPolicyJSONRequestBody = AIGatewayAccessPolicyInput
+
+// CreateAIGatewayClientJSONRequestBody defines body for CreateAIGatewayClient for application/json ContentType.
+type CreateAIGatewayClientJSONRequestBody = AIGatewayClientInput
+
+// UpdateAIGatewayClientJSONRequestBody defines body for UpdateAIGatewayClient for application/json ContentType.
+type UpdateAIGatewayClientJSONRequestBody = AIGatewayClientInput
 
 // DecideAIGatewayApprovalRequestJSONRequestBody defines body for DecideAIGatewayApprovalRequest for application/json ContentType.
 type DecideAIGatewayApprovalRequestJSONRequestBody = ApprovalDecisionInput
@@ -49216,11 +50689,20 @@ type CreateServiceAccountJSONRequestBody = ServiceAccountInput
 // CreateServiceAccountTokenJSONRequestBody defines body for CreateServiceAccountToken for application/json ContentType.
 type CreateServiceAccountTokenJSONRequestBody = ServiceAccountTokenInput
 
+// CreateAIGatewaySkillBindingJSONRequestBody defines body for CreateAIGatewaySkillBinding for application/json ContentType.
+type CreateAIGatewaySkillBindingJSONRequestBody = AIGatewaySkillBindingInput
+
+// UpdateAIGatewaySkillBindingJSONRequestBody defines body for UpdateAIGatewaySkillBinding for application/json ContentType.
+type UpdateAIGatewaySkillBindingJSONRequestBody = AIGatewaySkillBindingInput
+
 // CreateCapabilityTaskJSONRequestBody defines body for CreateCapabilityTask for application/json ContentType.
 type CreateCapabilityTaskJSONRequestBody = CapabilityTaskInput
 
 // ResumeCapabilityTaskJSONRequestBody defines body for ResumeCapabilityTask for application/json ContentType.
 type ResumeCapabilityTaskJSONRequestBody = CapabilityTaskRevisionInput
+
+// CreateAIGatewayToolGrantJSONRequestBody defines body for CreateAIGatewayToolGrant for application/json ContentType.
+type CreateAIGatewayToolGrantJSONRequestBody = AIGatewayToolGrantInput
 
 // InvokeAIGatewayToolJSONRequestBody defines body for InvokeAIGatewayTool for application/json ContentType.
 type InvokeAIGatewayToolJSONRequestBody = ToolInvocationRequest
@@ -49312,6 +50794,21 @@ type StartAIProductionOperationJSONRequestBody = AIProductionOperationInput
 // CreateOriginalHealingRequestJSONRequestBody defines body for CreateOriginalHealingRequest for application/json ContentType.
 type CreateOriginalHealingRequestJSONRequestBody = HealingOriginalRequestInput
 
+// CreateAlertIntegrationJSONRequestBody defines body for CreateAlertIntegration for application/json ContentType.
+type CreateAlertIntegrationJSONRequestBody = AlertIntegrationInput
+
+// TestAlertIntegrationJSONRequestBody defines body for TestAlertIntegration for application/json ContentType.
+type TestAlertIntegrationJSONRequestBody = AlertIntegrationTestInput
+
+// UpdateAlertIntegrationJSONRequestBody defines body for UpdateAlertIntegration for application/json ContentType.
+type UpdateAlertIntegrationJSONRequestBody = AlertIntegrationInput
+
+// CreateAlertRouteJSONRequestBody defines body for CreateAlertRoute for application/json ContentType.
+type CreateAlertRouteJSONRequestBody = AlertRouteInput
+
+// UpdateAlertRouteJSONRequestBody defines body for UpdateAlertRoute for application/json ContentType.
+type UpdateAlertRouteJSONRequestBody = AlertRouteInput
+
 // CreateAlertRuleJSONRequestBody defines body for CreateAlertRule for application/json ContentType.
 type CreateAlertRuleJSONRequestBody = AlertRuleInput
 
@@ -49323,6 +50820,12 @@ type TestAlertRuleJSONRequestBody = AlertRuleInput
 
 // ValidateAlertRuleJSONRequestBody defines body for ValidateAlertRule for application/json ContentType.
 type ValidateAlertRuleJSONRequestBody = AlertRuleInput
+
+// CreateAlertSilenceJSONRequestBody defines body for CreateAlertSilence for application/json ContentType.
+type CreateAlertSilenceJSONRequestBody = AlertSilenceInput
+
+// UpdateAlertSilenceJSONRequestBody defines body for UpdateAlertSilence for application/json ContentType.
+type UpdateAlertSilenceJSONRequestBody = AlertSilenceInput
 
 // AssignAlertOwnershipJSONRequestBody defines body for AssignAlertOwnership for application/json ContentType.
 type AssignAlertOwnershipJSONRequestBody = AlertOwnershipInput
@@ -50008,6 +51511,9 @@ type ExchangeDockerHostAgentEnrollmentJSONRequestBody = DockerHostAgentEnrollmen
 // StartDockerContainerJSONRequestBody defines body for StartDockerContainer for application/json ContentType.
 type StartDockerContainerJSONRequestBody = DockerContainerStartInput
 
+// CreateDockerHostJSONRequestBody defines body for CreateDockerHost for application/json ContentType.
+type CreateDockerHostJSONRequestBody = DockerHostInput
+
 // QuickCreateDockerHostJSONRequestBody defines body for QuickCreateDockerHost for application/json ContentType.
 type QuickCreateDockerHostJSONRequestBody = DockerQuickCreateHostInput
 
@@ -50016,6 +51522,9 @@ type PlanDockerHostQuickCreateJSONRequestBody = DockerQuickCreateHostInput
 
 // RegisterDockerHostConfigurationJSONRequestBody defines body for RegisterDockerHostConfiguration for application/json ContentType.
 type RegisterDockerHostConfigurationJSONRequestBody = DockerHostRegistrationInput
+
+// UpdateDockerHostJSONRequestBody defines body for UpdateDockerHost for application/json ContentType.
+type UpdateDockerHostJSONRequestBody = DockerHostInput
 
 // PatchDockerHostConfigurationJSONRequestBody defines body for PatchDockerHostConfiguration for application/json ContentType.
 type PatchDockerHostConfigurationJSONRequestBody = DockerConfigurationPatchInput
@@ -50029,8 +51538,17 @@ type RecordDockerOperationCallbackJSONRequestBody = DockerOperationCallbackReque
 // ClaimDockerOperationJSONRequestBody defines body for ClaimDockerOperation for application/json ContentType.
 type ClaimDockerOperationJSONRequestBody = DockerOperationClaimRequest
 
+// CreateDockerPortMappingJSONRequestBody defines body for CreateDockerPortMapping for application/json ContentType.
+type CreateDockerPortMappingJSONRequestBody = DockerPortMappingInput
+
+// UpdateDockerPortMappingJSONRequestBody defines body for UpdateDockerPortMapping for application/json ContentType.
+type UpdateDockerPortMappingJSONRequestBody = DockerPortMappingInput
+
 // CreateDockerProjectJSONRequestBody defines body for CreateDockerProject for application/json ContentType.
 type CreateDockerProjectJSONRequestBody = DockerProjectInput
+
+// UpdateDockerProjectJSONRequestBody defines body for UpdateDockerProject for application/json ContentType.
+type UpdateDockerProjectJSONRequestBody = DockerProjectInput
 
 // PatchDockerProjectConfigurationJSONRequestBody defines body for PatchDockerProjectConfiguration for application/json ContentType.
 type PatchDockerProjectConfigurationJSONRequestBody = DockerConfigurationPatchInput
@@ -50073,6 +51591,21 @@ type ReadDockerProjectVolumeTransferJSONRequestBody = DockerVolumeFileReadInput
 
 // CreateDockerNativeTerminalJSONRequestBody defines body for CreateDockerNativeTerminal for application/json ContentType.
 type CreateDockerNativeTerminalJSONRequestBody = DockerNativeTerminalInput
+
+// ExecuteDockerServiceActionJSONRequestBody defines body for ExecuteDockerServiceAction for application/json ContentType.
+type ExecuteDockerServiceActionJSONRequestBody = DockerServiceActionInput
+
+// CreateDockerTemplateJSONRequestBody defines body for CreateDockerTemplate for application/json ContentType.
+type CreateDockerTemplateJSONRequestBody = DockerTemplateInput
+
+// UpdateDockerTemplateJSONRequestBody defines body for UpdateDockerTemplate for application/json ContentType.
+type UpdateDockerTemplateJSONRequestBody = DockerTemplateInput
+
+// CreateHealingPolicyJSONRequestBody defines body for CreateHealingPolicy for application/json ContentType.
+type CreateHealingPolicyJSONRequestBody = HealingPolicyInput
+
+// UpdateHealingPolicyJSONRequestBody defines body for UpdateHealingPolicy for application/json ContentType.
+type UpdateHealingPolicyJSONRequestBody = HealingPolicyInput
 
 // ApproveHealingRunRecordJSONRequestBody defines body for ApproveHealingRunRecord for application/json ContentType.
 type ApproveHealingRunRecordJSONRequestBody = OperationCommentInput
@@ -50458,6 +51991,24 @@ type RenewManagedEndpointCredentialsJSONRequestBody = EndpointCredentialRenewInp
 // AcknowledgeNetworkProxyEmployeeProjectionJSONRequestBody defines body for AcknowledgeNetworkProxyEmployeeProjection for application/json ContentType.
 type AcknowledgeNetworkProxyEmployeeProjectionJSONRequestBody = NetworkProxyProjectionApplied
 
+// CreateNotificationChannelJSONRequestBody defines body for CreateNotificationChannel for application/json ContentType.
+type CreateNotificationChannelJSONRequestBody = NotificationChannelInput
+
+// UpdateNotificationChannelJSONRequestBody defines body for UpdateNotificationChannel for application/json ContentType.
+type UpdateNotificationChannelJSONRequestBody = NotificationChannelInput
+
+// CreateNotificationPolicyJSONRequestBody defines body for CreateNotificationPolicy for application/json ContentType.
+type CreateNotificationPolicyJSONRequestBody = NotificationPolicyInput
+
+// UpdateNotificationPolicyJSONRequestBody defines body for UpdateNotificationPolicy for application/json ContentType.
+type UpdateNotificationPolicyJSONRequestBody = NotificationPolicyInput
+
+// CreateNotificationTemplateJSONRequestBody defines body for CreateNotificationTemplate for application/json ContentType.
+type CreateNotificationTemplateJSONRequestBody = NotificationTemplateInput
+
+// UpdateNotificationTemplateJSONRequestBody defines body for UpdateNotificationTemplate for application/json ContentType.
+type UpdateNotificationTemplateJSONRequestBody = NotificationTemplateInput
+
 // ImportGrafanaDashboardJSONRequestBody defines body for ImportGrafanaDashboard for application/json ContentType.
 type ImportGrafanaDashboardJSONRequestBody = ObservabilityGrafanaDashboardImportInput
 
@@ -50475,6 +52026,36 @@ type QueryObservabilityMetricsJSONRequestBody = ObservabilityMetricQueryInput
 
 // QueryObservabilityTracesJSONRequestBody defines body for QueryObservabilityTraces for application/json ContentType.
 type QueryObservabilityTracesJSONRequestBody = ObservabilityTraceQueryInput
+
+// CreateOnCallAssignmentRuleJSONRequestBody defines body for CreateOnCallAssignmentRule for application/json ContentType.
+type CreateOnCallAssignmentRuleJSONRequestBody = OnCallAssignmentRuleInput
+
+// UpdateOnCallAssignmentRuleJSONRequestBody defines body for UpdateOnCallAssignmentRule for application/json ContentType.
+type UpdateOnCallAssignmentRuleJSONRequestBody = OnCallAssignmentRuleInput
+
+// CreateOnCallEscalationPolicyJSONRequestBody defines body for CreateOnCallEscalationPolicy for application/json ContentType.
+type CreateOnCallEscalationPolicyJSONRequestBody = OnCallEscalationPolicyInput
+
+// UpdateOnCallEscalationPolicyJSONRequestBody defines body for UpdateOnCallEscalationPolicy for application/json ContentType.
+type UpdateOnCallEscalationPolicyJSONRequestBody = OnCallEscalationPolicyInput
+
+// CreateOnCallRotationJSONRequestBody defines body for CreateOnCallRotation for application/json ContentType.
+type CreateOnCallRotationJSONRequestBody = OnCallRotationInput
+
+// UpdateOnCallRotationJSONRequestBody defines body for UpdateOnCallRotation for application/json ContentType.
+type UpdateOnCallRotationJSONRequestBody = OnCallRotationInput
+
+// CreateOnCallRouteJSONRequestBody defines body for CreateOnCallRoute for application/json ContentType.
+type CreateOnCallRouteJSONRequestBody = OnCallAssignmentRuleInput
+
+// UpdateOnCallRouteJSONRequestBody defines body for UpdateOnCallRoute for application/json ContentType.
+type UpdateOnCallRouteJSONRequestBody = OnCallAssignmentRuleInput
+
+// CreateOnCallScheduleJSONRequestBody defines body for CreateOnCallSchedule for application/json ContentType.
+type CreateOnCallScheduleJSONRequestBody = OnCallScheduleInput
+
+// UpdateOnCallScheduleJSONRequestBody defines body for UpdateOnCallSchedule for application/json ContentType.
+type UpdateOnCallScheduleJSONRequestBody = OnCallScheduleInput
 
 // InstallPluginJSONRequestBody defines body for InstallPlugin for application/json ContentType.
 type InstallPluginJSONRequestBody = PluginInstallRequest

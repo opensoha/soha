@@ -1,3 +1,4 @@
+import type { StructuredJSONMap } from '@opensoha/contracts/gen/ts/sohaapi'
 import { operationModalStyles } from '@/components/modal-styles'
 import { App, Collapse, Form, Input, Modal, Select } from 'antd'
 import type { ReactNode } from 'react'
@@ -21,14 +22,14 @@ interface IdentityOutpostFormModalProps {
   open: boolean
   submitting: boolean
 }
-function parseMetadata(value?: string) {
+function parseMetadata(value?: string): StructuredJSONMap {
   const trimmed = String(value ?? '').trim()
   if (!trimmed) return {}
   const parsed: unknown = JSON.parse(trimmed)
   if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
     throw new Error('metadata must be a JSON object')
   }
-  return parsed as Record<string, unknown>
+  return parsed as StructuredJSONMap
 }
 function formValues(outpost?: IdentityOutpost | null): IdentityOutpostFormValues {
   return {

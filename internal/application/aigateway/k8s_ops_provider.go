@@ -47,7 +47,7 @@ func NewK8sOpsCapabilityProvider(service K8sOpsCapabilityService) (CapabilityPro
 		{
 			Name: "k8s.tls_certificates.list", Title: "List Cluster TLS Certificates",
 			Description: "List TLS certificate bindings, expiry status, and cert-manager issuance state across authorized namespaces.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermWorkspaceResourceView},
 			RequiredScopes: []string{"cluster", "namespace"},
 			InputSchema: gatewayObjectSchema([]string{"clusterId"}, map[string]any{
@@ -64,8 +64,8 @@ func NewK8sOpsCapabilityProvider(service K8sOpsCapabilityService) (CapabilityPro
 		{
 			Name: "k8s.secrets.certificate.read", Title: "Read Secret Public Certificate Metadata",
 			Description: "Inspect parsed public X.509 certificate metadata (subject, issuer, SANs, validity) of a TLS Secret without revealing private key or raw Secret data.",
-			Action: "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "platform.configuration.secrets.view"},
+			Action:      "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermPlatformConfigurationSecretsView},
 			RequiredScopes: []string{"cluster", "namespace"},
 			InputSchema: gatewayObjectSchema([]string{"clusterId", "namespace", "name"}, map[string]any{
 				"clusterId": gatewayStringSchema("Cluster id."),
@@ -76,9 +76,9 @@ func NewK8sOpsCapabilityProvider(service K8sOpsCapabilityService) (CapabilityPro
 		{
 			Name: "k8s.tls_certificates.retry", Title: "Retry TLS Certificate Issuance",
 			Description: "Request a fenced cert-manager retry for a failed TLS Certificate against its reviewed UID, resourceVersion, and bound Secret name.",
-			Action: "retry", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true,
-			Execution: &domainai.ToolExecutionContract{Mode: "sync", Idempotent: false},
-			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, "platform.network.certificates.retry", "platform.configuration.secrets.view"},
+			Action:      "retry", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true,
+			Execution:      &domainai.ToolExecutionContract{Mode: "sync", Idempotent: false},
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermPlatformNetworkCertificatesRetry, appaccess.PermPlatformConfigurationSecretsView},
 			RequiredScopes: []string{"cluster", "namespace"},
 			Effects:        []string{"k8s.tls_certificate.retried"},
 			InputSchema: gatewayObjectSchema([]string{"clusterId", "namespace", "name", "uid", "resourceVersion", "secretName"}, map[string]any{
@@ -93,7 +93,7 @@ func NewK8sOpsCapabilityProvider(service K8sOpsCapabilityService) (CapabilityPro
 		{
 			Name: "k8s.workloads.finops.read", Title: "Read Workload FinOps Insights",
 			Description: "Read 14-day container CPU/memory utilization recommendations and replica right-sizing signals for an authorized Kubernetes workload.",
-			Action: "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermWorkspaceResourceView},
 			RequiredScopes: []string{"cluster", "namespace"},
 			InputSchema: gatewayObjectSchema([]string{"clusterId", "namespace", "kind", "name"}, map[string]any{

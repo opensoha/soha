@@ -1,8 +1,9 @@
+import type { StructuredJSONMap } from '@opensoha/contracts/gen/ts/sohaapi'
 import { describe, expect, it } from 'vitest'
 import { summarizeDeliveryGovernance } from './governance'
 import type { ExecutionTask, ReleaseBundle } from '../types'
 
-const bundle = (metadata: Record<string, unknown> = {}): ReleaseBundle => ({
+const bundle = (metadata: StructuredJSONMap = {}): ReleaseBundle => ({
   id: 'bundle-1',
   applicationId: 'app-1',
   version: '1.0.0',

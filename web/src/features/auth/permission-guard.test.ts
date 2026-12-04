@@ -19,12 +19,8 @@ const CATALOG_META_ALLOWLIST = new Set([
   'src/features/access/roles/permission-model.tsx',
 ])
 
-// Temporary B4-R12 backward-compatibility checks (must shrink to empty once removed).
-const TEMPORARY_LEGACY_COMPAT_ALLOWLIST = new Set([
-  'src/features/observability/dashboards/detail-page.tsx::observe.alert-rules.manage',
-  'src/features/observability/rules/page.tsx::observe.alert-rules.manage',
-  'src/features/plugins/shared/permissions.ts::plugin.manage',
-])
+// Temporary B4-R12 backward-compatibility checks (emptied in Task148 B4).
+const TEMPORARY_LEGACY_COMPAT_ALLOWLIST = new Set<string>([])
 
 function collectSourceFiles(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

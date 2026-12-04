@@ -6,6 +6,7 @@ import type {
   SAMLMetadataValidation,
   SAMLLoginSource,
   SAMLServiceProviderInput,
+  StructuredJSONMap,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 
 export type IdentityRuntimeProviderType = 'oidc' | 'proxy' | 'saml'
@@ -24,7 +25,7 @@ export interface IdentityProvider {
   name: string
   type: IdentityRuntimeProviderType
   enabled: boolean
-  config?: Record<string, unknown>
+  config?: StructuredJSONMap
   configuredSecretAliases?: string[]
   status: IdentityRuntimeProviderStatus
   createdBy?: string
@@ -38,7 +39,7 @@ export interface IdentityProviderInput {
   name: string
   type: IdentityRuntimeProviderType
   enabled: boolean
-  config: Record<string, unknown>
+  config: StructuredJSONMap
   secretRefs?: Record<string, string>
   status: IdentityRuntimeProviderStatus
 }

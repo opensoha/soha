@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	audit "github.com/opensoha/soha/internal/domain/audit"
 	identity "github.com/opensoha/soha/internal/domain/identity"
 	domain "github.com/opensoha/soha/internal/domain/networkaccess"
@@ -39,7 +40,7 @@ func (s *VPNService) revocationSession(ctx context.Context, p identity.Principal
 }
 
 func (s *VPNService) GetSessionRevocation(ctx context.Context, p identity.Principal, id string) (*domain.VPNRevocation, error) {
-	session, err := s.revocationSession(ctx, p, id, "network_access.vpn_sessions.view")
+	session, err := s.revocationSession(ctx, p, id, appaccess.PermNetworkAccessVPNSessionsView)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +55,7 @@ func (s *VPNService) GetSessionRevocation(ctx context.Context, p identity.Princi
 }
 
 func (s *VPNService) RevokeSession(ctx context.Context, p identity.Principal, id string) (domain.VPNRevocation, error) {
-	session, err := s.revocationSession(ctx, p, id, "network_access.vpn_sessions.revoke")
+	session, err := s.revocationSession(ctx, p, id, appaccess.PermNetworkAccessVPNSessionsRevoke)
 	if err != nil {
 		return domain.VPNRevocation{}, err
 	}
@@ -72,7 +73,7 @@ func (s *VPNService) ReleaseSessionRevocation(ctx context.Context, p identity.Pr
 	if expected < 1 {
 		return domain.VPNRevocation{}, invalid("expectedEpoch must be positive")
 	}
-	session, err := s.revocationSession(ctx, p, id, "network_access.vpn_sessions.release")
+	session, err := s.revocationSession(ctx, p, id, appaccess.PermNetworkAccessVPNSessionsRelease)
 	if err != nil {
 		return domain.VPNRevocation{}, err
 	}

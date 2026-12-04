@@ -262,7 +262,7 @@ func (s *Service) createAIClientRegistrationApprovalRequest(ctx context.Context,
 	return created, nil
 }
 func (s *Service) ListApprovalRequests(ctx context.Context, principal domainidentity.Principal, filter domainaigateway.ApprovalRequestFilter) ([]domainaigateway.ApprovalRequest, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.approvals.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayApprovalsView); err != nil {
 		return nil, err
 	}
 	repo := s.approvalRepository()
@@ -307,7 +307,7 @@ func (s *Service) ListApprovalRequests(ctx context.Context, principal domainiden
 	return enrichApprovalRequests(items), nil
 }
 func (s *Service) GetApprovalTimeline(ctx context.Context, principal domainidentity.Principal, requestID string) (domainaigateway.ApprovalTimeline, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.approvals.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayApprovalsView); err != nil {
 		return domainaigateway.ApprovalTimeline{}, err
 	}
 	repo := s.approvalRepository()

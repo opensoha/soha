@@ -553,7 +553,7 @@ func activeItemsForPrincipal[T any](principal domainidentity.Principal, aiClient
 	return out, nil
 }
 func (s *Service) ListAIClients(ctx context.Context, principal domainidentity.Principal) ([]domainaigateway.AIClient, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.clients.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayClientsView); err != nil {
 		return nil, err
 	}
 	repo := s.clientRepository()
@@ -631,7 +631,7 @@ func (s *Service) UpdateAIClient(ctx context.Context, principal domainidentity.P
 	return updated, nil
 }
 func (s *Service) ListToolGrants(ctx context.Context, principal domainidentity.Principal, filter domainaigateway.ToolGrantFilter) ([]domainaigateway.ToolGrant, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.grants.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayGrantsView); err != nil {
 		return nil, err
 	}
 	repo := s.toolGrantRepository()
@@ -690,7 +690,7 @@ func (s *Service) DeleteToolGrant(ctx context.Context, principal domainidentity.
 	return nil
 }
 func (s *Service) ListAccessPolicies(ctx context.Context, principal domainidentity.Principal, filter domainaigateway.AccessPolicyFilter) ([]domainaigateway.AccessPolicy, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.policies.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayPoliciesView); err != nil {
 		return nil, err
 	}
 	repo := s.accessPolicyRepository()
@@ -781,7 +781,7 @@ func (s *Service) DeleteAccessPolicy(ctx context.Context, principal domainidenti
 	return nil
 }
 func (s *Service) ListSkillBindings(ctx context.Context, principal domainidentity.Principal, filter domainaigateway.SkillBindingFilter) ([]domainaigateway.SkillBinding, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.skills.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewaySkillsView); err != nil {
 		return nil, err
 	}
 	repo := s.skillBindingRepository()

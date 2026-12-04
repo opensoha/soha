@@ -38,7 +38,7 @@ func vmSSHCapabilities() ([]domain.ToolCapability, error) {
 	for i := range tools {
 		tool := &tools[i]
 		tool.Version, tool.Domain, tool.MCPAdapterID, tool.MCPToolName = "1", "virtualization", "virtualization.v1", tool.Name
-		tool.PermissionKeys = []string{appaccess.PermAIGatewayInvoke, "virtualization.vms.connect", appaccess.PermSecretUse}
+		tool.PermissionKeys = []string{appaccess.PermAIGatewayInvoke, appaccess.PermVirtualizationVMsConnect, appaccess.PermSecretUse}
 		tool.RequiredScopes = []string{"virtualizationConnection", "vm"}
 		tool.Execution = &domain.ToolExecutionContract{Mode: "sync", Idempotent: true}
 		tool.InputSemantics = []domain.CapabilityValueSemantic{{Path: "/vmId", Kind: "virtualization.vm"}}
