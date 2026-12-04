@@ -16,7 +16,7 @@ const (
 	alignmentPermissionsVersionKey = "bootstrap.alignment_permissions_version"
 	alignmentPermissionsVersion    = "2026-12-04-v0.1.16-alignment"
 	alignmentMenusVersionKey       = "bootstrap.alignment_menus_version"
-	alignmentMenusVersion          = "2026-12-04-v0.1.16-alignment"
+	alignmentMenusVersion          = "2026-12-04-v0.1.16-alignment-b2"
 )
 
 // alignmentUpgradePermissionKeys enumerates active permissions added after
@@ -221,11 +221,19 @@ func syncAlignmentMenuMetadata(ctx context.Context, db *gorm.DB, now time.Time) 
 	`, now).Error; err != nil {
 		return err
 	}
-	return db.WithContext(ctx).Exec(`
+	if err := db.WithContext(ctx).Exec(`
 		UPDATE menus
 		SET sort_order = 10, updated_at = ?
 		WHERE id = 'network-topology'
 			AND path = '/network/topology'
 			AND sort_order = 40
+	`, now).Error; err != nil {
+		return err
+	}
+	return db.WithContext(ctx).Exec(`
+		UPDATE menus
+		SET enabled = false, updated_at = ?
+		WHERE id IN ('delivery-onboarding', 'delivery-manifest-library')
+			AND enabled = true
 	`, now).Error
 }

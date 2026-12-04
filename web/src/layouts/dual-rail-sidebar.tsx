@@ -6,6 +6,7 @@ import {
   EnvironmentOutlined,
   HddOutlined,
   InboxOutlined,
+  LaptopOutlined,
   RadarChartOutlined,
   RightOutlined,
   RobotOutlined,
@@ -25,12 +26,6 @@ import {
   normalizeComputeWorkbenchNav,
 } from '@/features/compute/navigation'
 import { providerPortalQueries } from '@/features/provider-portal'
-import {
-  SPACE_ASSISTANTS_PATH,
-  SPACE_MACHINE_ROOM_PATH,
-  SPACE_NETWORK_PATH,
-  SPACE_OFFICE_PATH,
-} from '@/features/space-map/routes'
 import { resolveMenuIcon } from '@/features/system/menu-icons'
 import { resolveMenuSectionLabel } from '@/features/system/menu-schema'
 import {
@@ -42,6 +37,12 @@ import {
   type WorkbenchId,
 } from '@/routes/meta'
 import type { PermissionSnapshot, RuntimeMenuNode } from '@/types'
+import {
+  canAccessShortcut,
+  PORTAL_WORKBENCH_SHORTCUTS,
+  SPACE_WORKBENCH_SHORTCUTS,
+  type WorkbenchShortcutSpec,
+} from './workbench-shortcuts'
 
 export type DualRailCollapseStage = 'expanded' | 'rail-only'
 
@@ -510,39 +511,44 @@ export function DualRailSidebar({
   })
   const portalApps = portalBootstrapQuery.data?.applications
 
+  const renderShortcutIcon = (icon: WorkbenchShortcutSpec['sidebarIcon']): ReactNode => {
+    switch (icon) {
+      case 'environment':
+        return <EnvironmentOutlined />
+      case 'hdd':
+        return <HddOutlined />
+      case 'cluster':
+        return <ClusterOutlined />
+      case 'robot':
+        return <RobotOutlined />
+      case 'team':
+        return <TeamOutlined />
+      case 'code':
+        return <CodeOutlined />
+      case 'inbox':
+        return <InboxOutlined />
+      case 'safety':
+        return <SafetyCertificateOutlined />
+      case 'laptop':
+        return <LaptopOutlined />
+      case 'user':
+        return <UserOutlined />
+      default:
+        return <AppstoreOutlined />
+    }
+  }
+
   const activeModel = useMemo<UnifiedWorkbenchMenuModel>(() => {
     if (activeWorkbenchKey === 'space') {
-      const leaves: UnifiedNavLeaf[] = [
-        {
-          id: 'space-office',
-          label: localeCode === 'en_US' ? 'Office' : '办公区',
-          icon: <EnvironmentOutlined />,
-          path: SPACE_OFFICE_PATH,
-        },
-        {
-          id: 'space-machine-room',
-          label: localeCode === 'en_US' ? 'Machine Room' : '机房',
-          icon: <HddOutlined />,
-          path: SPACE_MACHINE_ROOM_PATH,
-        },
-        {
-          id: 'space-network',
-          label: localeCode === 'en_US' ? 'Company Network' : '公司网络',
-          icon: <ClusterOutlined />,
-          path: SPACE_NETWORK_PATH,
-        },
-        {
-          id: 'space-assistants',
-          label: localeCode === 'en_US' ? 'Personal Assistants' : '个人助手',
-          icon: <RobotOutlined />,
-          path: SPACE_ASSISTANTS_PATH,
-        },
-      ]
       return {
-        directItems: leaves.filter(({ path }) => {
-          const route = getRouteMeta(path)
-          return route.path === path && canAccessRoute(route, snapshot)
-        }),
+        directItems: SPACE_WORKBENCH_SHORTCUTS.filter((item) =>
+          canAccessShortcut(item, snapshot),
+        ).map((item) => ({
+          id: item.id,
+          label: localeCode === 'en_US' ? item.labelEn : item.labelZh,
+          icon: renderShortcutIcon(item.sidebarIcon),
+          path: item.path,
+        })),
         groups: [],
       }
     }
@@ -551,6 +557,24 @@ export function DualRailSidebar({
       const apps = portalApps ?? []
       const favCount = apps.filter((app) => app.favorite).length
       const tags = Array.from(new Set(apps.flatMap((app) => app.tags?.filter(Boolean) ?? [])))
+      const shortcutItems = PORTAL_WORKBENCH_SHORTCUTS.filter((item) => {
+        if (item.requireInboxAvailable && portalInboxCount === undefined) {
+          return false
+        }
+        return canAccessShortcut(item, snapshot)
+      }).map<UnifiedNavLeaf>((item) => ({
+        id: item.id,
+        label: localeCode === 'en_US' ? item.labelEn : item.labelZh,
+        icon: renderShortcutIcon(item.sidebarIcon),
+        path: item.path,
+        count: item.id === 'portal-inbox' ? portalInboxCount || undefined : undefined,
+      }))
+      const topShortcuts = shortcutItems.filter((item) =>
+        ['portal-colleague-works', 'portal-my-apps', 'portal-inbox'].includes(item.id),
+      )
+      const accountShortcuts = shortcutItems.filter(
+        (item) => !['portal-colleague-works', 'portal-my-apps', 'portal-inbox'].includes(item.id),
+      )
       return {
         directItems: [
           {
@@ -560,33 +584,7 @@ export function DualRailSidebar({
             path: '/portal',
             count: apps.length,
           },
-          {
-            id: 'portal-colleague-works',
-            label: localeCode === 'en_US' ? 'Colleague Works' : '同事作品',
-            icon: <TeamOutlined />,
-            path: '/portal/colleague-works',
-          },
-          ...(canAccessRoute(getRouteMeta('/portal/my-apps'), snapshot)
-            ? [
-                {
-                  id: 'portal-my-apps',
-                  label: localeCode === 'en_US' ? 'My Apps' : '我的作品',
-                  icon: <CodeOutlined />,
-                  path: '/portal/my-apps',
-                },
-              ]
-            : []),
-          ...(portalInboxCount !== undefined
-            ? [
-                {
-                  id: 'portal-inbox',
-                  label: localeCode === 'en_US' ? 'Inbox' : '待办收件箱',
-                  icon: <InboxOutlined />,
-                  path: '/portal/inbox',
-                  count: portalInboxCount || undefined,
-                },
-              ]
-            : []),
+          ...topShortcuts,
           {
             id: 'portal-favorites',
             label: localeCode === 'en_US' ? 'Favorites' : '收藏',
@@ -594,18 +592,7 @@ export function DualRailSidebar({
             path: '/portal?group=favorites',
             count: favCount,
           },
-          {
-            id: 'portal-security',
-            label: localeCode === 'en_US' ? 'Account Security' : '账户安全',
-            icon: <SafetyCertificateOutlined />,
-            path: '/portal/security',
-          },
-          {
-            id: 'portal-profile',
-            label: localeCode === 'en_US' ? 'Personal Settings' : '个人设置',
-            icon: <UserOutlined />,
-            path: '/portal/profile',
-          },
+          ...accountShortcuts,
         ],
         groups:
           tags.length > 0

@@ -82,6 +82,7 @@ import {
 import { getNormalizedBranding, useBrandingSettings } from '@/features/settings'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
+import { getAccessibleCommandShortcuts } from './workbench-shortcuts'
 import {
   ACCENT_PRESETS,
   CORNER_RADIUS_PRESETS,
@@ -1162,25 +1163,13 @@ export function AppLayout() {
     visitNav(primaryNav)
 
     const seenPaths = new Set(entries.map((entry) => entry.meta))
-    const quickShortcuts: Array<{ id: string; path: string; zh: string; en: string; icon: string; perm?: string }> = [
-      { id: 'portal-inbox', path: '/portal/inbox', zh: '门户 / 待办收件箱', en: 'Portal / Inbox', icon: 'mail', perm: 'identity.portal.view' },
-      { id: 'portal-colleague-works', path: '/portal/colleague-works', zh: '门户 / 同事作品', en: 'Portal / Colleague Works', icon: 'blocks', perm: 'identity.portal.view' },
-      { id: 'portal-my-apps', path: '/portal/my-apps', zh: '门户 / 我的作品', en: 'Portal / My Apps', icon: 'globe', perm: 'apphosting.apps.view' },
-      { id: 'space-office', path: '/space/office', zh: '空间工作台 / 办公区', en: 'Space / Office', icon: 'map', perm: 'identity.portal.view' },
-      { id: 'space-machine-room', path: '/space/machine-room', zh: '空间工作台 / 机房', en: 'Space / Machine Room', icon: 'server', perm: 'space_map.machine_room.view' },
-      { id: 'space-assistants', path: '/space/assistants', zh: '空间工作台 / 个人助手', en: 'Space / Assistants', icon: 'bot', perm: 'identity.portal.view' },
-      { id: 'space-network', path: '/space/network', zh: '空间工作台 / 公司网络', en: 'Space / Corporate Network', icon: 'network', perm: 'identity.portal.view' },
-      { id: 'heya-home', path: '/heya', zh: 'Heya 个人助手', en: 'Heya Assistant', icon: 'sparkles', perm: 'observe.ai.chat' },
-      { id: 'account-devices', path: '/account/endpoint-devices', zh: '个人中心 / 我的设备', en: 'Account / My Devices', icon: 'desktop' },
-    ]
-    quickShortcuts.forEach((shortcut) => {
+    getAccessibleCommandShortcuts(snapshot).forEach((shortcut) => {
       if (seenPaths.has(shortcut.path)) return
-      if (shortcut.perm && !snapshot?.permissionKeys?.includes(shortcut.perm)) return
       entries.push({
         group: navGroup,
-        icon: resolveMenuIcon(shortcut.icon) ?? <SearchOutlined />,
+        icon: resolveMenuIcon(shortcut.iconKey) ?? <SearchOutlined />,
         id: `shortcut-${shortcut.id}`,
-        label: localeCode === 'en_US' ? shortcut.en : shortcut.zh,
+        label: localeCode === 'en_US' ? shortcut.commandLabelEn : shortcut.commandLabelZh,
         meta: shortcut.path,
         onRun: () => navigate(shortcut.path),
       })
