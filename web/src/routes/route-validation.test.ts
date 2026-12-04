@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import permissionCatalogArtifact from '@opensoha/contracts/auth/permission-catalog.json'
 import type { PermissionCatalog } from '@opensoha/contracts/gen/ts/sohaapi'
 import { describe, expect, it } from 'vitest'
@@ -254,5 +256,44 @@ describe('route registry validation', () => {
     expect(codes).toContain('duplicate-path')
     expect(codes).toContain('invalid-behavior')
     expect(codes).toContain('invalid-navigation')
+  })
+
+  it('keeps every navVisible route bound to a seeded backend menu id and aligned workbench permissions', () => {
+    const navVisibleMissingMenuId = routeMeta
+      .filter((meta) => meta.navVisible && !meta.menuId)
+      .map((meta) => meta.id)
+    expect(navVisibleMissingMenuId).toEqual([])
+
+    const backendMenusFile = path.resolve(
+      __dirname,
+      '../../../internal/bootstrap/database_menus.go',
+    )
+    const backendMenuSource = fs.readFileSync(backendMenusFile, 'utf8')
+    const seededMenuIds = new Set(
+      [...backendMenuSource.matchAll(/ID:\s*"([^"]+)"/g)].map((match) => match[1]),
+    )
+    const unseededNavMenus = routeMeta
+      .filter((meta) => meta.navVisible && meta.menuId && !seededMenuIds.has(meta.menuId))
+      .map((meta) => `${meta.id} (${meta.menuId})`)
+    expect(unseededNavMenus).toEqual([])
+
+    const byId = new Map(routeMeta.map((meta) => [meta.id, meta]))
+    expect(byId.get('internal-workbench-overview')?.permissionKeysAny).toEqual(
+      expect.arrayContaining([
+        'identity.applications.view',
+        'apphosting.admin.view',
+        'network_access.vpn_profiles.view',
+        'network_access.proxy_instances.view',
+      ]),
+    )
+    expect(byId.get('monitoring-workbench')?.permissionKeysAny).toEqual(
+      expect.arrayContaining(['observe.monitoring.view', 'observe.alert-integrations.view']),
+    )
+    expect(byId.get('network-access-proxy-connections')?.permissionKeysAll).toEqual(
+      expect.arrayContaining([
+        'network_access.proxy_instances.view',
+        'network_access.proxy_connections.view',
+      ]),
+    )
   })
 })

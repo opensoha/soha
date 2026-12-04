@@ -30,7 +30,7 @@ func check(root string) error {
 				}
 				return nil
 			}
-			return checkFile(path, entry)
+			return checkFile(root, path, entry)
 		})
 		if err != nil {
 			return err
@@ -39,11 +39,14 @@ func check(root string) error {
 	return nil
 }
 
-func checkFile(path string, entry fs.DirEntry) error {
+func checkFile(root, path string, entry fs.DirEntry) error {
 	if entry.Type()&os.ModeSymlink != 0 {
 		if filepath.Ext(path) != ".go" {
 			info, err := os.Stat(path)
 			if err != nil || !info.IsDir() {
+				return nil
+			}
+			if isConfinedPnpmPackageSymlink(root, path) {
 				return nil
 			}
 		}
@@ -66,6 +69,48 @@ func checkFile(path string, entry fs.DirEntry) error {
 		}
 	}
 	return nil
+}
+
+func isConfinedPnpmPackageSymlink(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	inNodeModules := false
+	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
+		if part == "node_modules" {
+			inNodeModules = true
+			break
+		}
+	}
+	if !inNodeModules {
+		return false
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
+	pnpmStore := filepath.Join(realRoot, "node_modules", ".pnpm")
+	relTarget, err := filepath.Rel(pnpmStore, resolved)
+	if err != nil || relTarget == "." || relTarget == ".." || strings.HasPrefix(relTarget, ".."+string(filepath.Separator)) {
+		return false
+	}
+	hasGo := false
+	walkErr := filepath.WalkDir(resolved, func(p string, _ fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if filepath.Ext(p) == ".go" {
+			hasGo = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return walkErr == nil && !hasGo
 }
 
 func main() {

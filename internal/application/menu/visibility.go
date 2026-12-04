@@ -636,3 +636,14 @@ func isVisibleByPermissions(item domainmenu.Record, permissionKeys []string) boo
 	}
 	return false
 }
+
+// PermissionRuleKeys exposes the configured visibility permission keys for one
+// built-in menu so bootstrap and parity guard tests can verify coverage and
+// active-permission alignment without duplicating visibility rules.
+func PermissionRuleKeys(item domainmenu.Record) (permissions []string, required []string, mapped bool) {
+	rule, ok := permissionRuleForMenu(item)
+	if !ok {
+		return nil, nil, false
+	}
+	return append([]string(nil), rule.permissions...), append([]string(nil), rule.requiredPermissions...), true
+}

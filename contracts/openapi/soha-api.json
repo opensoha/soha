@@ -102180,7 +102180,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "observe.healing.manage"
+            "observe.healing.heal"
           ],
           "mode": "all"
         }
@@ -102359,7 +102359,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "observe.alerts.manage"
+            "observe.alerts.update"
           ],
           "mode": "all"
         }
@@ -136015,7 +136015,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "observe.healing.manage"
+            "observe.healing.approve"
           ],
           "mode": "all"
         }
@@ -136079,7 +136079,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "observe.healing.manage"
+            "observe.healing.reject"
           ],
           "mode": "all"
         }
@@ -136133,7 +136133,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "observe.healing.manage"
+            "observe.healing.retry"
           ],
           "mode": "all"
         }

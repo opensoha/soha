@@ -26722,7 +26722,7 @@ paths:
       x-soha-permissions:
         mode: all
         keys:
-          - observe.alerts.manage
+          - observe.alerts.update
       parameters:
         - name: eventID
           in: path
@@ -26757,7 +26757,7 @@ paths:
       x-soha-permissions:
         mode: all
         keys:
-          - observe.healing.manage
+          - observe.healing.heal
       parameters:
         - name: eventID
           in: path
@@ -26843,7 +26843,7 @@ paths:
       x-soha-permissions:
         mode: all
         keys:
-          - observe.healing.manage
+          - observe.healing.approve
       parameters:
         - name: runID
           in: path
@@ -26884,7 +26884,7 @@ paths:
       x-soha-permissions:
         mode: all
         keys:
-          - observe.healing.manage
+          - observe.healing.reject
       parameters:
         - name: runID
           in: path
@@ -26925,7 +26925,7 @@ paths:
       x-soha-permissions:
         mode: all
         keys:
-          - observe.healing.manage
+          - observe.healing.retry
       parameters:
         - name: runID
           in: path
