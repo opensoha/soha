@@ -19931,6 +19931,28 @@ type AlertRuleTestResultEnvelope struct {
 // AlertRuleType defines model for AlertRuleType.
 type AlertRuleType string
 
+// AnnouncementEnvelope defines model for AnnouncementEnvelope.
+type AnnouncementEnvelope struct {
+	Data AnnouncementRecord `json:"data"`
+	Meta ResponseMeta       `json:"meta"`
+}
+
+// AnnouncementInput defines model for AnnouncementInput.
+type AnnouncementInput struct {
+	AudienceScope string     `json:"audienceScope,omitempty"`
+	Content       string     `json:"content"`
+	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
+	Pinned        bool       `json:"pinned,omitempty"`
+	Severity      string     `json:"severity,omitempty"`
+	Title         string     `json:"title"`
+}
+
+// AnnouncementListEnvelope defines model for AnnouncementListEnvelope.
+type AnnouncementListEnvelope struct {
+	Data []AnnouncementRecord `json:"data"`
+	Meta ResponseMeta         `json:"meta"`
+}
+
 // AnnouncementReceipt defines model for AnnouncementReceipt.
 type AnnouncementReceipt struct {
 	DisplayName string     `json:"displayName"`
@@ -19959,6 +19981,23 @@ type AnnouncementReceiptPageEnvelope struct {
 
 // AnnouncementReceiptState defines model for AnnouncementReceiptState.
 type AnnouncementReceiptState string
+
+// AnnouncementRecord defines model for AnnouncementRecord.
+type AnnouncementRecord struct {
+	AudienceScope string     `json:"audienceScope,omitempty"`
+	Content       string     `json:"content,omitempty"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	CreatedBy     string     `json:"createdBy,omitempty"`
+	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
+	ID            string     `json:"id"`
+	Pinned        bool       `json:"pinned,omitempty"`
+	PublishedAt   *time.Time `json:"publishedAt,omitempty"`
+	Read          bool       `json:"read,omitempty"`
+	Severity      string     `json:"severity,omitempty"`
+	Status        string     `json:"status"`
+	Title         string     `json:"title"`
+	UpdatedAt     time.Time  `json:"updatedAt"`
+}
 
 // AnthropicMessagesRequest defines model for AnthropicMessagesRequest.
 type AnthropicMessagesRequest struct {
@@ -21468,6 +21507,19 @@ type AuthProvider struct {
 	Type     string `json:"type"`
 }
 
+// AuthProviderLinkEnvelope defines model for AuthProviderLinkEnvelope.
+type AuthProviderLinkEnvelope struct {
+	Data AuthProviderLinkResult `json:"data"`
+	Meta ResponseMeta           `json:"meta"`
+}
+
+// AuthProviderLinkResult defines model for AuthProviderLinkResult.
+type AuthProviderLinkResult struct {
+	ProviderID  string `json:"providerId"`
+	RedirectURL string `json:"redirectUrl"`
+	State       string `json:"state,omitempty"`
+}
+
 // AuthProviderListEnvelope defines model for AuthProviderListEnvelope.
 type AuthProviderListEnvelope struct {
 	Items []AuthProvider `json:"items"`
@@ -21482,6 +21534,26 @@ type AuthResult struct {
 // AuthResultEnvelope defines model for AuthResultEnvelope.
 type AuthResultEnvelope struct {
 	Data AuthResult `json:"data"`
+}
+
+// AuthSessionListEnvelope defines model for AuthSessionListEnvelope.
+type AuthSessionListEnvelope struct {
+	Data []AuthSessionRecord `json:"data"`
+	Meta ResponseMeta        `json:"meta"`
+}
+
+// AuthSessionRecord defines model for AuthSessionRecord.
+type AuthSessionRecord struct {
+	ClientType string     `json:"clientType,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	Current    bool       `json:"current,omitempty"`
+	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	ID         string     `json:"id"`
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
+	SourceIP   string     `json:"sourceIp,omitempty"`
+	Status     string     `json:"status"`
+	UserAgent  string     `json:"userAgent,omitempty"`
+	UserID     string     `json:"userId"`
 }
 
 // BlueprintBootstrapResult defines model for BlueprintBootstrapResult.
@@ -21585,6 +21657,12 @@ type BuildRecord struct {
 	SourceSystem  string         `json:"sourceSystem"`
 	StartedAt     *time.Time     `json:"startedAt,omitempty"`
 	Status        string         `json:"status"`
+}
+
+// BuildRecordEnvelope defines model for BuildRecordEnvelope.
+type BuildRecordEnvelope struct {
+	Data BuildRecord  `json:"data"`
+	Meta ResponseMeta `json:"meta"`
 }
 
 // BuildRepositoryBinding defines model for BuildRepositoryBinding.
@@ -24707,6 +24785,27 @@ type DeliveryWorkflowTemplateSpec_Definition struct {
 	union json.RawMessage
 }
 
+// DeliveryWorkloadRuntimeDetail defines model for DeliveryWorkloadRuntimeDetail.
+type DeliveryWorkloadRuntimeDetail struct {
+	ApplicationEnvironmentID string     `json:"applicationEnvironmentId,omitempty"`
+	ApplicationID            string     `json:"applicationId,omitempty"`
+	ClusterID                string     `json:"clusterId,omitempty"`
+	DesiredReplicas          int        `json:"desiredReplicas,omitempty"`
+	Image                    string     `json:"image,omitempty"`
+	Namespace                string     `json:"namespace,omitempty"`
+	ReadyReplicas            int        `json:"readyReplicas,omitempty"`
+	Status                   string     `json:"status"`
+	UpdatedAt                *time.Time `json:"updatedAt,omitempty"`
+	WorkloadKind             string     `json:"workloadKind,omitempty"`
+	WorkloadName             string     `json:"workloadName"`
+}
+
+// DeliveryWorkloadRuntimeEnvelope defines model for DeliveryWorkloadRuntimeEnvelope.
+type DeliveryWorkloadRuntimeEnvelope struct {
+	Data DeliveryWorkloadRuntimeDetail `json:"data"`
+	Meta ResponseMeta                  `json:"meta"`
+}
+
 // DeploymentTemplateGitSource defines model for DeploymentTemplateGitSource.
 type DeploymentTemplateGitSource struct {
 	Commit       string `json:"commit"`
@@ -24824,8 +24923,126 @@ type DesktopAuthAttemptExchangeRequest struct {
 	CodeVerifier string `json:"codeVerifier"`
 }
 
+// DirectoryActionResult defines model for DirectoryActionResult.
+type DirectoryActionResult struct {
+	ID      string `json:"id,omitempty"`
+	Message string `json:"message,omitempty"`
+	Status  string `json:"status"`
+}
+
+// DirectoryActionResultEnvelope defines model for DirectoryActionResultEnvelope.
+type DirectoryActionResultEnvelope struct {
+	Data DirectoryActionResult `json:"data"`
+	Meta ResponseMeta          `json:"meta"`
+}
+
 // DirectoryCallbackStatus defines model for DirectoryCallbackStatus.
 type DirectoryCallbackStatus string
+
+// DirectoryConflict defines model for DirectoryConflict.
+type DirectoryConflict struct {
+	ConnectionID string     `json:"connectionId"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	ExternalID   string     `json:"externalId"`
+	ID           string     `json:"id"`
+	ObjectType   string     `json:"objectType"`
+	Reason       string     `json:"reason"`
+	Resolution   string     `json:"resolution,omitempty"`
+	ResolvedAt   *time.Time `json:"resolvedAt,omitempty"`
+	ResolvedBy   string     `json:"resolvedBy,omitempty"`
+	Status       string     `json:"status"`
+}
+
+// DirectoryConflictEnvelope defines model for DirectoryConflictEnvelope.
+type DirectoryConflictEnvelope struct {
+	Data DirectoryConflict `json:"data"`
+	Meta ResponseMeta      `json:"meta"`
+}
+
+// DirectoryConflictListEnvelope defines model for DirectoryConflictListEnvelope.
+type DirectoryConflictListEnvelope struct {
+	Data []DirectoryConflict `json:"data"`
+	Meta ResponseMeta        `json:"meta"`
+}
+
+// DirectoryConflictResolutionInput defines model for DirectoryConflictResolutionInput.
+type DirectoryConflictResolutionInput struct {
+	Comment      string `json:"comment,omitempty"`
+	Resolution   string `json:"resolution"`
+	TargetUserID string `json:"targetUserId,omitempty"`
+}
+
+// DirectoryConnection defines model for DirectoryConnection.
+type DirectoryConnection struct {
+	CreatedAt       *time.Time                 `json:"createdAt,omitempty"`
+	CreatedBy       string                     `json:"createdBy,omitempty"`
+	CredentialRef   string                     `json:"credentialRef,omitempty"`
+	Enabled         bool                       `json:"enabled"`
+	ID              string                     `json:"id"`
+	LastValidatedAt *time.Time                 `json:"lastValidatedAt,omitempty"`
+	LoginProviderID string                     `json:"loginProviderId,omitempty"`
+	Name            string                     `json:"name"`
+	Policy          *DirectoryConnectionPolicy `json:"policy,omitempty"`
+	ProviderType    string                     `json:"providerType"`
+	Status          string                     `json:"status"`
+	UpdatedAt       *time.Time                 `json:"updatedAt,omitempty"`
+	UpdatedBy       string                     `json:"updatedBy,omitempty"`
+}
+
+// DirectoryConnectionEnvelope defines model for DirectoryConnectionEnvelope.
+type DirectoryConnectionEnvelope struct {
+	Data DirectoryConnection `json:"data"`
+	Meta ResponseMeta        `json:"meta"`
+}
+
+// DirectoryConnectionInput defines model for DirectoryConnectionInput.
+type DirectoryConnectionInput struct {
+	CredentialRef   string                     `json:"credentialRef,omitempty"`
+	Enabled         bool                       `json:"enabled,omitempty"`
+	LoginProviderID string                     `json:"loginProviderId,omitempty"`
+	Name            string                     `json:"name"`
+	Policy          *DirectoryConnectionPolicy `json:"policy,omitempty"`
+	ProviderType    string                     `json:"providerType"`
+}
+
+// DirectoryConnectionListEnvelope defines model for DirectoryConnectionListEnvelope.
+type DirectoryConnectionListEnvelope struct {
+	Data []DirectoryConnection `json:"data"`
+	Meta ResponseMeta          `json:"meta"`
+}
+
+// DirectoryConnectionPolicy defines model for DirectoryConnectionPolicy.
+type DirectoryConnectionPolicy struct {
+	ConnectionID          string            `json:"connectionId,omitempty"`
+	FieldMappings         map[string]string `json:"fieldMappings,omitempty"`
+	FullReconcileSchedule string            `json:"fullReconcileSchedule,omitempty"`
+	MissingObjectPolicy   string            `json:"missingObjectPolicy,omitempty"`
+	Mode                  string            `json:"mode,omitempty"`
+	ProvisionMode         string            `json:"provisionMode,omitempty"`
+	Schedule              string            `json:"schedule,omitempty"`
+	SyncOrganizations     bool              `json:"syncOrganizations,omitempty"`
+	SyncPeople            bool              `json:"syncPeople,omitempty"`
+	TrustedEmailDomains   []string          `json:"trustedEmailDomains,omitempty"`
+	UpdatedAt             *time.Time        `json:"updatedAt,omitempty"`
+	UpdatedBy             string            `json:"updatedBy,omitempty"`
+	UserDisablePolicy     string            `json:"userDisablePolicy,omitempty"`
+	VerifiedEmailAutoLink bool              `json:"verifiedEmailAutoLink,omitempty"`
+}
+
+// DirectoryConnectionValidation defines model for DirectoryConnectionValidation.
+type DirectoryConnectionValidation struct {
+	CheckedAt    *time.Time `json:"checkedAt,omitempty"`
+	ConnectionID string     `json:"connectionId"`
+	Message      string     `json:"message,omitempty"`
+	Status       string     `json:"status,omitempty"`
+	Valid        bool       `json:"valid"`
+}
+
+// DirectoryConnectionValidationEnvelope defines model for DirectoryConnectionValidationEnvelope.
+type DirectoryConnectionValidationEnvelope struct {
+	Data DirectoryConnectionValidation `json:"data"`
+	Meta ResponseMeta                  `json:"meta"`
+}
 
 // DirectoryEvent defines model for DirectoryEvent.
 type DirectoryEvent struct {
@@ -25138,6 +25355,34 @@ type DockerGitBuildInput struct {
 	RepositoryURL  string `json:"repositoryUrl"`
 }
 
+// DockerHost defines model for DockerHost.
+type DockerHost struct {
+	AgentID                    string     `json:"agentId,omitempty"`
+	AgentVersion               string     `json:"agentVersion,omitempty"`
+	Architecture               string     `json:"architecture,omitempty"`
+	AvailablePortEnd           int        `json:"availablePortEnd,omitempty"`
+	AvailablePortStart         int        `json:"availablePortStart,omitempty"`
+	ComposeVersion             string     `json:"composeVersion,omitempty"`
+	CPUCoreCount               int        `json:"cpuCoreCount,omitempty"`
+	CreatedAt                  time.Time  `json:"createdAt"`
+	DiskBytes                  int64      `json:"diskBytes,omitempty"`
+	DockerVersion              string     `json:"dockerVersion,omitempty"`
+	Endpoint                   string     `json:"endpoint,omitempty"`
+	Environment                string     `json:"environment,omitempty"`
+	ID                         string     `json:"id"`
+	IPAddress                  string     `json:"ipAddress,omitempty"`
+	LastHeartbeatAt            *time.Time `json:"lastHeartbeatAt,omitempty"`
+	MemoryBytes                int64      `json:"memoryBytes,omitempty"`
+	Name                       string     `json:"name"`
+	Owner                      string     `json:"owner,omitempty"`
+	Status                     string     `json:"status"`
+	Team                       string     `json:"team,omitempty"`
+	UpdatedAt                  time.Time  `json:"updatedAt"`
+	VirtualizationConnectionID string     `json:"virtualizationConnectionId,omitempty"`
+	VMID                       string     `json:"vmId,omitempty"`
+	VMName                     string     `json:"vmName,omitempty"`
+}
+
 // DockerHostAgentCredentials defines model for DockerHostAgentCredentials.
 type DockerHostAgentCredentials struct {
 	// AgentBearerToken Credential for the Agent's local HTTP API, returned only by the successful enrollment response.
@@ -25176,6 +25421,20 @@ type DockerHostAgentInstallation struct {
 // DockerHostAgentInstallationEnvelope defines model for DockerHostAgentInstallationEnvelope.
 type DockerHostAgentInstallationEnvelope struct {
 	Data DockerHostAgentInstallation `json:"data"`
+}
+
+// DockerHostPage defines model for DockerHostPage.
+type DockerHostPage struct {
+	Items    []DockerHost `json:"items"`
+	Page     int          `json:"page,omitempty"`
+	PageSize int          `json:"pageSize,omitempty"`
+	Total    int          `json:"total"`
+}
+
+// DockerHostPageEnvelope defines model for DockerHostPageEnvelope.
+type DockerHostPageEnvelope struct {
+	Data DockerHostPage `json:"data"`
+	Meta ResponseMeta   `json:"meta"`
 }
 
 // DockerHostRegistration defines model for DockerHostRegistration.
@@ -25407,6 +25666,20 @@ type DockerProjectInput struct {
 	TTLSeconds int    `json:"ttlSeconds,omitempty"`
 }
 
+// DockerProjectPage defines model for DockerProjectPage.
+type DockerProjectPage struct {
+	Items    []DockerProject `json:"items"`
+	Page     int             `json:"page,omitempty"`
+	PageSize int             `json:"pageSize,omitempty"`
+	Total    int             `json:"total"`
+}
+
+// DockerProjectPageEnvelope defines model for DockerProjectPageEnvelope.
+type DockerProjectPageEnvelope struct {
+	Data DockerProjectPage `json:"data"`
+	Meta ResponseMeta      `json:"meta"`
+}
+
 // DockerQuickCreateHostInput defines model for DockerQuickCreateHostInput.
 type DockerQuickCreateHostInput struct {
 	Architecture       string `json:"architecture,omitempty"`
@@ -25496,6 +25769,27 @@ type DockerRuntimeReadResult1 struct {
 
 // DockerRuntimeVolume defines model for DockerRuntimeVolume.
 type DockerRuntimeVolume = interface{}
+
+// DockerService defines model for DockerService.
+type DockerService struct {
+	ContainerID  string     `json:"containerId,omitempty"`
+	DesiredState string     `json:"desiredState,omitempty"`
+	HostID       string     `json:"hostId,omitempty"`
+	ID           string     `json:"id"`
+	Image        string     `json:"image,omitempty"`
+	Name         string     `json:"name"`
+	Ports        []string   `json:"ports,omitempty"`
+	ProjectID    string     `json:"projectId"`
+	Replicas     int        `json:"replicas,omitempty"`
+	Status       string     `json:"status"`
+	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
+}
+
+// DockerServiceListEnvelope defines model for DockerServiceListEnvelope.
+type DockerServiceListEnvelope struct {
+	Data []DockerService `json:"data"`
+	Meta ResponseMeta    `json:"meta"`
+}
 
 // DockerVolumeDLPAppeal defines model for DockerVolumeDLPAppeal.
 type DockerVolumeDLPAppeal struct {
@@ -27874,6 +28168,27 @@ type IdentityApplicationOnboardingInputAccessMode string
 // IdentityApplicationProviderType defines model for IdentityApplicationProviderType.
 type IdentityApplicationProviderType string
 
+// IdentityAuditEvent defines model for IdentityAuditEvent.
+type IdentityAuditEvent struct {
+	ActorID       string    `json:"actorId,omitempty"`
+	ActorName     string    `json:"actorName,omitempty"`
+	ApplicationID string    `json:"applicationId,omitempty"`
+	CreatedAt     time.Time `json:"createdAt"`
+	EventType     string    `json:"eventType"`
+	ID            string    `json:"id"`
+	OutpostID     string    `json:"outpostId,omitempty"`
+	ProviderID    string    `json:"providerId,omitempty"`
+	Reason        string    `json:"reason,omitempty"`
+	Result        string    `json:"result"`
+	SourceIP      string    `json:"sourceIp,omitempty"`
+}
+
+// IdentityAuditEventListEnvelope defines model for IdentityAuditEventListEnvelope.
+type IdentityAuditEventListEnvelope struct {
+	Data []IdentityAuditEvent `json:"data"`
+	Meta ResponseMeta         `json:"meta"`
+}
+
 // IdentityCapability defines model for IdentityCapability.
 type IdentityCapability struct {
 	Available bool                     `json:"available"`
@@ -28224,6 +28539,20 @@ type IdentityOutpostRuntimeMutationResult struct {
 // IdentityOutpostStatus Legacy Outpost management status; use runtimeStatus for observed health.
 type IdentityOutpostStatus string
 
+// IdentityOutpostTokenRotationEnvelope defines model for IdentityOutpostTokenRotationEnvelope.
+type IdentityOutpostTokenRotationEnvelope struct {
+	Data IdentityOutpostTokenRotationResult `json:"data"`
+	Meta ResponseMeta                       `json:"meta"`
+}
+
+// IdentityOutpostTokenRotationResult defines model for IdentityOutpostTokenRotationResult.
+type IdentityOutpostTokenRotationResult struct {
+	OutpostID   string    `json:"outpostId"`
+	RotatedAt   time.Time `json:"rotatedAt"`
+	Token       string    `json:"token,omitempty"`
+	TokenPrefix string    `json:"tokenPrefix"`
+}
+
 // IdentityPolicy defines model for IdentityPolicy.
 type IdentityPolicy struct {
 	ApplicationIDs []string               `json:"applicationIds"`
@@ -28289,6 +28618,22 @@ type IdentityProvider struct {
 	Type       IdentityProviderType   `json:"type"`
 	UpdatedAt  time.Time              `json:"updatedAt"`
 	UpdatedBy  string                 `json:"updatedBy,omitempty"`
+}
+
+// IdentityProviderCapability defines model for IdentityProviderCapability.
+type IdentityProviderCapability struct {
+	Description  string   `json:"description,omitempty"`
+	DisplayName  string   `json:"displayName"`
+	Maturity     string   `json:"maturity,omitempty"`
+	Protocols    []string `json:"protocols,omitempty"`
+	ProviderType string   `json:"providerType"`
+	Supported    bool     `json:"supported"`
+}
+
+// IdentityProviderCapabilityListEnvelope defines model for IdentityProviderCapabilityListEnvelope.
+type IdentityProviderCapabilityListEnvelope struct {
+	Data []IdentityProviderCapability `json:"data"`
+	Meta ResponseMeta                 `json:"meta"`
 }
 
 // IdentityProviderEnvelope defines model for IdentityProviderEnvelope.
@@ -28418,6 +28763,25 @@ type IdentitySettingsEnvelope struct {
 	Data IdentitySettings `json:"data"`
 }
 
+// IdentitySigningKey defines model for IdentitySigningKey.
+type IdentitySigningKey struct {
+	Algorithm      string     `json:"algorithm"`
+	CertificatePem string     `json:"certificatePem,omitempty"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	ID             string     `json:"id"`
+	KeyID          string     `json:"keyId"`
+	ProviderID     string     `json:"providerId"`
+	PublicKeyPem   string     `json:"publicKeyPem,omitempty"`
+	RotatedAt      *time.Time `json:"rotatedAt,omitempty"`
+	Status         string     `json:"status"`
+}
+
+// IdentitySigningKeyEnvelope defines model for IdentitySigningKeyEnvelope.
+type IdentitySigningKeyEnvelope struct {
+	Data IdentitySigningKey `json:"data"`
+	Meta ResponseMeta       `json:"meta"`
+}
+
 // InstalledPlugin defines model for InstalledPlugin.
 type InstalledPlugin struct {
 	ActiveVersion        string                 `json:"activeVersion,omitempty"`
@@ -28481,6 +28845,34 @@ type KnowledgeAccessScope struct {
 
 // KnowledgeAccessScopeVisibility defines model for KnowledgeAccessScope.Visibility.
 type KnowledgeAccessScopeVisibility string
+
+// KnowledgeAgenticSearchEnvelope defines model for KnowledgeAgenticSearchEnvelope.
+type KnowledgeAgenticSearchEnvelope struct {
+	Data KnowledgeAgenticSearchResult `json:"data"`
+	Meta ResponseMeta                 `json:"meta"`
+}
+
+// KnowledgeAgenticSearchRequest defines model for KnowledgeAgenticSearchRequest.
+type KnowledgeAgenticSearchRequest struct {
+	Goal             string     `json:"goal,omitempty"`
+	KnowledgeBaseIDs []string   `json:"knowledgeBaseIds,omitempty"`
+	RoundQueries     [][]string `json:"roundQueries"`
+	TopK             int        `json:"topK,omitempty"`
+}
+
+// KnowledgeAgenticSearchResult defines model for KnowledgeAgenticSearchResult.
+type KnowledgeAgenticSearchResult struct {
+	Citations []KnowledgeCitation           `json:"citations"`
+	Goal      string                        `json:"goal,omitempty"`
+	Rounds    []KnowledgeAgenticSearchRound `json:"rounds"`
+}
+
+// KnowledgeAgenticSearchRound defines model for KnowledgeAgenticSearchRound.
+type KnowledgeAgenticSearchRound struct {
+	HitCount int      `json:"hitCount"`
+	Queries  []string `json:"queries"`
+	Round    int      `json:"round"`
+}
 
 // KnowledgeBase defines model for KnowledgeBase.
 type KnowledgeBase struct {
@@ -34654,6 +35046,21 @@ type MenuListEnvelope struct {
 	Items []Menu `json:"items"`
 }
 
+// ModuleStateListEnvelope defines model for ModuleStateListEnvelope.
+type ModuleStateListEnvelope struct {
+	Data []ModuleStateSummary `json:"data"`
+	Meta ResponseMeta         `json:"meta"`
+}
+
+// ModuleStateSummary defines model for ModuleStateSummary.
+type ModuleStateSummary struct {
+	Description string `json:"description,omitempty"`
+	Enabled     bool   `json:"enabled"`
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+	Status      string `json:"status,omitempty"`
+}
+
 // MultiAgentBudget defines model for MultiAgentBudget.
 type MultiAgentBudget struct {
 	DeadlineSeconds int     `json:"deadlineSeconds"`
@@ -38387,6 +38794,12 @@ type PermissionSnapshot struct {
 	VisibleMenus   []VisibleMenu `json:"visibleMenus"`
 }
 
+// PermissionSnapshotEnvelope defines model for PermissionSnapshotEnvelope.
+type PermissionSnapshotEnvelope struct {
+	Data PermissionSnapshot `json:"data"`
+	Meta ResponseMeta       `json:"meta"`
+}
+
 // PermissionStatus defines model for PermissionStatus.
 type PermissionStatus string
 
@@ -39134,6 +39547,26 @@ type PluginExtensionPoints struct {
 	Observability *PluginObservabilityExtensions `json:"observability,omitempty"`
 	Resource      *PluginResourceExtensions      `json:"resource,omitempty"`
 	UI            *PluginUIExtensions            `json:"ui,omitempty"`
+}
+
+// PluginExtensionRecord defines model for PluginExtensionRecord.
+type PluginExtensionRecord struct {
+	Capabilities []string `json:"capabilities,omitempty"`
+	Enabled      bool     `json:"enabled,omitempty"`
+	ID           string   `json:"id,omitempty"`
+	PluginID     string   `json:"pluginId"`
+	Point        string   `json:"point"`
+	Scope        string   `json:"scope"`
+	Slot         string   `json:"slot,omitempty"`
+	Status       string   `json:"status,omitempty"`
+	Title        string   `json:"title,omitempty"`
+	Version      string   `json:"version"`
+}
+
+// PluginExtensionRecordListEnvelope defines model for PluginExtensionRecordListEnvelope.
+type PluginExtensionRecordListEnvelope struct {
+	Data []PluginExtensionRecord `json:"data"`
+	Meta ResponseMeta            `json:"meta"`
 }
 
 // PluginGatewayExtensions defines model for PluginGatewayExtensions.
@@ -40068,6 +40501,18 @@ type ReleaseRecord struct {
 	Status         string         `json:"status"`
 }
 
+// ReleaseRecordEnvelope defines model for ReleaseRecordEnvelope.
+type ReleaseRecordEnvelope struct {
+	Data ReleaseRecord `json:"data"`
+	Meta ResponseMeta  `json:"meta"`
+}
+
+// ReleaseRecordListEnvelope defines model for ReleaseRecordListEnvelope.
+type ReleaseRecordListEnvelope struct {
+	Data []ReleaseRecord `json:"data"`
+	Meta ResponseMeta    `json:"meta"`
+}
+
 // ReleaseTarget defines model for ReleaseTarget.
 type ReleaseTarget struct {
 	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
@@ -40123,6 +40568,16 @@ type ReleaseTargetInput struct {
 	WaveKey      string `json:"waveKey,omitempty"`
 	WorkloadKind string `json:"workloadKind"`
 	WorkloadName string `json:"workloadName"`
+}
+
+// ReleaseTriggerRequest defines model for ReleaseTriggerRequest.
+type ReleaseTriggerRequest struct {
+	ApplicationEnvironmentID string `json:"applicationEnvironmentId,omitempty"`
+	ApplicationID            string `json:"applicationId"`
+	BundleID                 string `json:"bundleId,omitempty"`
+	Comment                  string `json:"comment,omitempty"`
+	EnvironmentID            string `json:"environmentId"`
+	Version                  string `json:"version,omitempty"`
 }
 
 // RenderedDeliverySpec defines model for RenderedDeliverySpec.
@@ -41879,6 +42334,22 @@ type SystemIntegrationUpdateRequest struct {
 	Name            string                             `json:"name,omitempty"`
 }
 
+// SystemRuntimeMetrics defines model for SystemRuntimeMetrics.
+type SystemRuntimeMetrics struct {
+	GcCount        int        `json:"gcCount,omitempty"`
+	Goroutines     int        `json:"goroutines"`
+	HeapAllocBytes int64      `json:"heapAllocBytes"`
+	ObservedAt     *time.Time `json:"observedAt,omitempty"`
+	SysBytes       int64      `json:"sysBytes,omitempty"`
+	UptimeSeconds  int64      `json:"uptimeSeconds"`
+}
+
+// SystemRuntimeMetricsEnvelope defines model for SystemRuntimeMetricsEnvelope.
+type SystemRuntimeMetricsEnvelope struct {
+	Data SystemRuntimeMetrics `json:"data"`
+	Meta ResponseMeta         `json:"meta"`
+}
+
 // TemplateCopyOrigin Create-only derivation audit. References a readable template of the same kind. Does not transfer Git management, publication, or execution authority. The server rejects a stale revision; version, when present, selects immutable published content.
 type TemplateCopyOrigin struct {
 	ID       string `json:"id"`
@@ -42143,6 +42614,22 @@ type TemplateUpdateTargetPage struct {
 // TemplateUpdateTargetPageEnvelope defines model for TemplateUpdateTargetPageEnvelope.
 type TemplateUpdateTargetPageEnvelope struct {
 	Data TemplateUpdateTargetPage `json:"data"`
+}
+
+// TemplateUsageItem defines model for TemplateUsageItem.
+type TemplateUsageItem struct {
+	ApplicationID   string `json:"applicationId"`
+	ApplicationName string `json:"applicationName"`
+	EnvironmentID   string `json:"environmentId,omitempty"`
+	EnvironmentName string `json:"environmentName,omitempty"`
+	ServiceID       string `json:"serviceId,omitempty"`
+	ServiceName     string `json:"serviceName,omitempty"`
+}
+
+// TemplateUsageListEnvelope defines model for TemplateUsageListEnvelope.
+type TemplateUsageListEnvelope struct {
+	Data []TemplateUsageItem `json:"data"`
+	Meta ResponseMeta        `json:"meta"`
 }
 
 // TemplateVersionReference defines model for TemplateVersionReference.
@@ -45022,6 +45509,9 @@ type AutomationPolicyID = string
 // BrowserHandoffID defines model for BrowserHandoffID.
 type BrowserHandoffID = string
 
+// BuildID defines model for BuildID.
+type BuildID = string
+
 // BuildTemplateID defines model for BuildTemplateID.
 type BuildTemplateID = string
 
@@ -45073,6 +45563,9 @@ type DashboardPanelID = string
 // DataSourceID defines model for DataSourceID.
 type DataSourceID = string
 
+// DirectoryConflictID defines model for DirectoryConflictID.
+type DirectoryConflictID = string
+
 // DirectoryConnectionID defines model for DirectoryConnectionID.
 type DirectoryConnectionID = string
 
@@ -45106,6 +45599,9 @@ type IdempotencyKey = string
 // IdentityApplicationID defines model for IdentityApplicationID.
 type IdentityApplicationID = string
 
+// IdentityLinkID defines model for IdentityLinkID.
+type IdentityLinkID = string
+
 // IdentityOutpostID defines model for IdentityOutpostID.
 type IdentityOutpostID = string
 
@@ -45114,6 +45610,9 @@ type IdentityPolicyID = string
 
 // IdentityProviderID defines model for IdentityProviderID.
 type IdentityProviderID = string
+
+// IdentitySuppressionID defines model for IdentitySuppressionID.
+type IdentitySuppressionID = string
 
 // IdentityUserID defines model for IdentityUserID.
 type IdentityUserID = string
@@ -45316,6 +45815,9 @@ type RegistryConnectionID = string
 // RelayState defines model for RelayState.
 type RelayState = string
 
+// ReleaseID defines model for ReleaseID.
+type ReleaseID = string
+
 // RepositoryID defines model for RepositoryID.
 type RepositoryID = string
 
@@ -45400,6 +45902,9 @@ type UserID = string
 // WorkflowTemplateID defines model for WorkflowTemplateID.
 type WorkflowTemplateID = string
 
+// WorkloadName defines model for WorkloadName.
+type WorkloadName = string
+
 // ComputeError defines model for ComputeError.
 type ComputeError = ErrorEnvelope
 
@@ -45432,6 +45937,12 @@ type runtimeBearerAuthContextKey string
 
 // sohaXAPIKeyContextKey is the context key for sohaXAPIKey security scheme
 type sohaXAPIKeyContextKey string
+
+// ListDirectoryConflictsParams defines parameters for ListDirectoryConflicts.
+type ListDirectoryConflictsParams struct {
+	ConnectionID string `form:"connectionId,omitempty" json:"connectionId,omitempty"`
+	Status       string `form:"status,omitempty" json:"status,omitempty"`
+}
 
 // ListDirectoryEventsParams defines parameters for ListDirectoryEvents.
 type ListDirectoryEventsParams struct {
@@ -46283,6 +46794,12 @@ type GetKubernetesRoleBindingDetailParams struct {
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
+// GetKubernetesRoleBindingYamlParams defines parameters for GetKubernetesRoleBindingYaml.
+type GetKubernetesRoleBindingYamlParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
 // ListKubernetesRolesParams defines parameters for ListKubernetesRoles.
 type ListKubernetesRolesParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
@@ -46295,6 +46812,12 @@ type GetKubernetesRoleDetailParams struct {
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
+// GetKubernetesRoleYamlParams defines parameters for GetKubernetesRoleYaml.
+type GetKubernetesRoleYamlParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
 // ListKubernetesServiceAccountsParams defines parameters for ListKubernetesServiceAccounts.
 type ListKubernetesServiceAccountsParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
@@ -46303,6 +46826,12 @@ type ListKubernetesServiceAccountsParams struct {
 
 // GetKubernetesServiceAccountDetailParams defines parameters for GetKubernetesServiceAccountDetail.
 type GetKubernetesServiceAccountDetailParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
+// GetKubernetesServiceAccountYamlParams defines parameters for GetKubernetesServiceAccountYaml.
+type GetKubernetesServiceAccountYamlParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
@@ -46327,6 +46856,12 @@ type GetKubernetesConfigMapDetailParams struct {
 
 // ListKubernetesConfigMapReferencesParams defines parameters for ListKubernetesConfigMapReferences.
 type ListKubernetesConfigMapReferencesParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
+// GetKubernetesConfigMapYamlParams defines parameters for GetKubernetesConfigMapYaml.
+type GetKubernetesConfigMapYamlParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
@@ -46446,6 +46981,12 @@ type GetKubernetesSecretDetailParams struct {
 
 // ListKubernetesSecretReferencesParams defines parameters for ListKubernetesSecretReferences.
 type ListKubernetesSecretReferencesParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
+// GetKubernetesSecretYamlParams defines parameters for GetKubernetesSecretYaml.
+type GetKubernetesSecretYamlParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
@@ -46669,6 +47210,12 @@ type GetKubernetesIngressDetailParams struct {
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
+// GetKubernetesIngressYamlParams defines parameters for GetKubernetesIngressYaml.
+type GetKubernetesIngressYamlParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
 // ApplyKubernetesIngressYamlParams defines parameters for ApplyKubernetesIngressYaml.
 type ApplyKubernetesIngressYamlParams struct {
 	Namespace string `form:"namespace" json:"namespace"`
@@ -46735,6 +47282,12 @@ type GetKubernetesServiceMetricsParams struct {
 
 	// StepSeconds Requested step. The server may increase it to keep the response below 1440 points per series.
 	StepSeconds KubernetesMetricsStepSecondsQuery `form:"stepSeconds,omitempty" json:"stepSeconds,omitempty"`
+}
+
+// GetKubernetesServiceYamlParams defines parameters for GetKubernetesServiceYaml.
+type GetKubernetesServiceYamlParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
 // ApplyKubernetesServiceYamlParams defines parameters for ApplyKubernetesServiceYaml.
@@ -46875,6 +47428,12 @@ type ListKubernetesPersistentVolumeClaimsParams struct {
 
 // GetKubernetesPersistentVolumeClaimDetailParams defines parameters for GetKubernetesPersistentVolumeClaimDetail.
 type GetKubernetesPersistentVolumeClaimDetailParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
+// GetKubernetesPersistentVolumeClaimYamlParams defines parameters for GetKubernetesPersistentVolumeClaimYaml.
+type GetKubernetesPersistentVolumeClaimYamlParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
@@ -47640,9 +48199,32 @@ type ListWorkflowCatalogParams struct {
 // ListWorkflowCatalogParamsKind defines parameters for ListWorkflowCatalog.
 type ListWorkflowCatalogParamsKind string
 
+// ListDockerHostsParams defines parameters for ListDockerHosts.
+type ListDockerHostsParams struct {
+	Status       string `form:"status,omitempty" json:"status,omitempty"`
+	Search       string `form:"search,omitempty" json:"search,omitempty"`
+	Environment  string `form:"environment,omitempty" json:"environment,omitempty"`
+	Architecture string `form:"architecture,omitempty" json:"architecture,omitempty"`
+	Page         int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // QuickCreateDockerHostParams defines parameters for QuickCreateDockerHost.
 type QuickCreateDockerHostParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ListDockerProjectsParams defines parameters for ListDockerProjects.
+type ListDockerProjectsParams struct {
+	HostID      string `form:"hostId,omitempty" json:"hostId,omitempty"`
+	Status      string `form:"status,omitempty" json:"status,omitempty"`
+	SourceKind  string `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+	Search      string `form:"search,omitempty" json:"search,omitempty"`
+	Environment string `form:"environment,omitempty" json:"environment,omitempty"`
+	Page        int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize    int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit       int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeployDockerProjectParams defines parameters for DeployDockerProject.
@@ -47701,12 +48283,26 @@ type StreamDockerNativeTerminalParams struct {
 	XSohaTerminalTicket string `json:"X-Soha-Terminal-Ticket"`
 }
 
+// ListDockerServicesParams defines parameters for ListDockerServices.
+type ListDockerServicesParams struct {
+	ProjectID string `form:"projectId,omitempty" json:"projectId,omitempty"`
+	HostID    string `form:"hostId,omitempty" json:"hostId,omitempty"`
+	Status    string `form:"status,omitempty" json:"status,omitempty"`
+}
+
 // ListHealingRunRecordsParams defines parameters for ListHealingRunRecords.
 type ListHealingRunRecordsParams struct {
 	Status   string `form:"status,omitempty" json:"status,omitempty"`
 	PolicyID string `form:"policyId,omitempty" json:"policyId,omitempty"`
 	EventID  string `form:"eventId,omitempty" json:"eventId,omitempty"`
 	Limit    int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListIdentityAuditEventsParams defines parameters for ListIdentityAuditEvents.
+type ListIdentityAuditEventsParams struct {
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ProviderID    string `form:"providerId,omitempty" json:"providerId,omitempty"`
+	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetIdentityOutpostRuntimeExecutionStatusParams defines parameters for GetIdentityOutpostRuntimeExecutionStatus.
@@ -48176,6 +48772,12 @@ type ListRegistryConnectionsParams struct {
 	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListReleasesParams defines parameters for ListReleases.
+type ListReleasesParams struct {
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	EnvironmentID string `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+}
+
 // ListRepositoriesParams defines parameters for ListRepositories.
 type ListRepositoriesParams struct {
 	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
@@ -48437,6 +49039,15 @@ type ListWorkflowRunsParams struct {
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ResolveDirectoryConflictJSONRequestBody defines body for ResolveDirectoryConflict for application/json ContentType.
+type ResolveDirectoryConflictJSONRequestBody = DirectoryConflictResolutionInput
+
+// CreateDirectoryConnectionJSONRequestBody defines body for CreateDirectoryConnection for application/json ContentType.
+type CreateDirectoryConnectionJSONRequestBody = DirectoryConnectionInput
+
+// UpdateDirectoryConnectionJSONRequestBody defines body for UpdateDirectoryConnection for application/json ContentType.
+type UpdateDirectoryConnectionJSONRequestBody = DirectoryConnectionInput
+
 // CreateDirectorySynchronizationRequestJSONRequestBody defines body for CreateDirectorySynchronizationRequest for application/json ContentType.
 type CreateDirectorySynchronizationRequestJSONRequestBody = DirectorySyncRequestInput
 
@@ -48668,6 +49279,9 @@ type CreateKnowledgeSourceJSONRequestBody = KnowledgeSourceInput
 // CreateKnowledgeIngestionJobJSONRequestBody defines body for CreateKnowledgeIngestionJob for application/json ContentType.
 type CreateKnowledgeIngestionJobJSONRequestBody = KnowledgeIngestionJobInput
 
+// RunKnowledgeAgenticSearchJSONRequestBody defines body for RunKnowledgeAgenticSearch for application/json ContentType.
+type RunKnowledgeAgenticSearchJSONRequestBody = KnowledgeAgenticSearchRequest
+
 // CreateKnowledgeConnectorJSONRequestBody defines body for CreateKnowledgeConnector for application/json ContentType.
 type CreateKnowledgeConnectorJSONRequestBody = KnowledgeConnectorInput
 
@@ -48700,6 +49314,12 @@ type ValidateAlertRuleJSONRequestBody = AlertRuleInput
 
 // AssignAlertOwnershipJSONRequestBody defines body for AssignAlertOwnership for application/json ContentType.
 type AssignAlertOwnershipJSONRequestBody = AlertOwnershipInput
+
+// CreateAnnouncementJSONRequestBody defines body for CreateAnnouncement for application/json ContentType.
+type CreateAnnouncementJSONRequestBody = AnnouncementInput
+
+// UpdateAnnouncementJSONRequestBody defines body for UpdateAnnouncement for application/json ContentType.
+type UpdateAnnouncementJSONRequestBody = AnnouncementInput
 
 // ApproveHostedAppVisibilityJSONRequestBody defines body for ApproveHostedAppVisibility for application/json ContentType.
 type ApproveHostedAppVisibilityJSONRequestBody = ApproveHostedAppVisibilityRequest
@@ -49454,6 +50074,9 @@ type CreateIdentityApplicationJSONRequestBody = IdentityApplicationInput
 // OnboardIdentityApplicationJSONRequestBody defines body for OnboardIdentityApplication for application/json ContentType.
 type OnboardIdentityApplicationJSONRequestBody = IdentityApplicationOnboardingInput
 
+// PatchIdentityApplicationJSONRequestBody defines body for PatchIdentityApplication for application/json ContentType.
+type PatchIdentityApplicationJSONRequestBody = IdentityApplicationInput
+
 // UpdateIdentityApplicationJSONRequestBody defines body for UpdateIdentityApplication for application/json ContentType.
 type UpdateIdentityApplicationJSONRequestBody = IdentityApplicationInput
 
@@ -49469,6 +50092,9 @@ type VerifyWebAuthnChallengeJSONRequestBody = MFAWebAuthnResponse
 // CreateIdentityOIDCClientJSONRequestBody defines body for CreateIdentityOIDCClient for application/json ContentType.
 type CreateIdentityOIDCClientJSONRequestBody = OIDCClientInput
 
+// PatchIdentityOIDCClientJSONRequestBody defines body for PatchIdentityOIDCClient for application/json ContentType.
+type PatchIdentityOIDCClientJSONRequestBody = OIDCClientInput
+
 // UpdateIdentityOIDCClientJSONRequestBody defines body for UpdateIdentityOIDCClient for application/json ContentType.
 type UpdateIdentityOIDCClientJSONRequestBody = OIDCClientInput
 
@@ -49483,6 +50109,9 @@ type CreateIdentityOutpostJSONRequestBody = IdentityOutpostInput
 
 // ClaimIdentityOutpostRuntimeJSONRequestBody defines body for ClaimIdentityOutpostRuntime for application/json ContentType.
 type ClaimIdentityOutpostRuntimeJSONRequestBody = IdentityOutpostClaimRequest
+
+// PatchIdentityOutpostJSONRequestBody defines body for PatchIdentityOutpost for application/json ContentType.
+type PatchIdentityOutpostJSONRequestBody = IdentityOutpostInput
 
 // UpdateIdentityOutpostJSONRequestBody defines body for UpdateIdentityOutpost for application/json ContentType.
 type UpdateIdentityOutpostJSONRequestBody = IdentityOutpostInput
@@ -49505,11 +50134,17 @@ type ControlIdentityOutpostRuntimeJSONRequestBody = IdentityOutpostRuntimeContro
 // CreateIdentityPolicyJSONRequestBody defines body for CreateIdentityPolicy for application/json ContentType.
 type CreateIdentityPolicyJSONRequestBody = IdentityPolicyInput
 
+// PatchIdentityPolicyJSONRequestBody defines body for PatchIdentityPolicy for application/json ContentType.
+type PatchIdentityPolicyJSONRequestBody = IdentityPolicyInput
+
 // UpdateIdentityPolicyJSONRequestBody defines body for UpdateIdentityPolicy for application/json ContentType.
 type UpdateIdentityPolicyJSONRequestBody = IdentityPolicyInput
 
 // CreateIdentityProviderJSONRequestBody defines body for CreateIdentityProvider for application/json ContentType.
 type CreateIdentityProviderJSONRequestBody = IdentityProviderInput
+
+// PatchIdentityProviderJSONRequestBody defines body for PatchIdentityProvider for application/json ContentType.
+type PatchIdentityProviderJSONRequestBody = IdentityProviderInput
 
 // UpdateIdentityProviderJSONRequestBody defines body for UpdateIdentityProvider for application/json ContentType.
 type UpdateIdentityProviderJSONRequestBody = IdentityProviderInput
@@ -49879,6 +50514,9 @@ type CreateRegistryConnectionJSONRequestBody = RegistryConnectionInput
 
 // UpdateRegistryConnectionJSONRequestBody defines body for UpdateRegistryConnection for application/json ContentType.
 type UpdateRegistryConnectionJSONRequestBody = RegistryConnectionInput
+
+// TriggerReleaseJSONRequestBody defines body for TriggerRelease for application/json ContentType.
+type TriggerReleaseJSONRequestBody = ReleaseTriggerRequest
 
 // CreateRepositoryJSONRequestBody defines body for CreateRepository for application/json ContentType.
 type CreateRepositoryJSONRequestBody = RepositoryInput

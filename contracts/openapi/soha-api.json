@@ -212,6 +212,15 @@
           "type": "string"
         }
       },
+      "BuildID": {
+        "in": "path",
+        "name": "buildID",
+        "required": true,
+        "schema": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
       "BuildTemplateID": {
         "in": "path",
         "name": "buildTemplateID",
@@ -402,6 +411,15 @@
           "type": "string"
         }
       },
+      "DirectoryConflictID": {
+        "in": "path",
+        "name": "conflictID",
+        "required": true,
+        "schema": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
       "DirectoryConnectionID": {
         "in": "path",
         "name": "connectionID",
@@ -508,6 +526,15 @@
           "type": "string"
         }
       },
+      "IdentityLinkID": {
+        "in": "path",
+        "name": "identityID",
+        "required": true,
+        "schema": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
       "IdentityOutpostID": {
         "in": "path",
         "name": "identityOutpostID",
@@ -534,6 +561,15 @@
         "required": true,
         "schema": {
           "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "IdentitySuppressionID": {
+        "in": "path",
+        "name": "suppressionID",
+        "required": true,
+        "schema": {
           "minLength": 1,
           "type": "string"
         }
@@ -1180,6 +1216,15 @@
           "type": "string"
         }
       },
+      "ReleaseID": {
+        "in": "path",
+        "name": "releaseID",
+        "required": true,
+        "schema": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
       "RepositoryID": {
         "in": "path",
         "name": "repositoryID",
@@ -1448,6 +1493,15 @@
         "name": "workflowTemplateID",
         "required": true,
         "schema": {
+          "type": "string"
+        }
+      },
+      "WorkloadName": {
+        "in": "path",
+        "name": "workloadName",
+        "required": true,
+        "schema": {
+          "minLength": 1,
           "type": "string"
         }
       }
@@ -5420,6 +5474,70 @@
           "AlertRuleTypeExternalPassthrough"
         ]
       },
+      "AnnouncementEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnnouncementRecord"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "AnnouncementInput": {
+        "additionalProperties": false,
+        "properties": {
+          "audienceScope": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "content"
+        ],
+        "type": "object"
+      },
+      "AnnouncementListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementRecord"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "AnnouncementReceipt": {
         "additionalProperties": false,
         "properties": {
@@ -5522,6 +5640,62 @@
           "unread"
         ],
         "type": "string"
+      },
+      "AnnouncementRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "audienceScope": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
       },
       "AnthropicMessagesRequest": {
         "additionalProperties": true,
@@ -10189,6 +10363,41 @@
         ],
         "type": "object"
       },
+      "AuthProviderLinkEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AuthProviderLinkResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "AuthProviderLinkResult": {
+        "additionalProperties": false,
+        "properties": {
+          "providerId": {
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId",
+          "redirectUrl"
+        ],
+        "type": "object"
+      },
       "AuthProviderListEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -10229,6 +10438,70 @@
         },
         "required": [
           "data"
+        ],
+        "type": "object"
+      },
+      "AuthSessionListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AuthSessionRecord"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "AuthSessionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "clientType": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sourceIp": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "userAgent": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "status",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -10651,6 +10924,22 @@
           "sourceSystem",
           "status",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "BuildRecordEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BuildRecord"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -20286,6 +20575,66 @@
         ],
         "type": "object"
       },
+      "DeliveryWorkloadRuntimeDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "string"
+          },
+          "desiredReplicas": {
+            "type": "integer"
+          },
+          "image": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "readyReplicas": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "workloadKind": {
+            "type": "string"
+          },
+          "workloadName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workloadName",
+          "status"
+        ],
+        "type": "object"
+      },
+      "DeliveryWorkloadRuntimeEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryWorkloadRuntimeDetail"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "DeploymentTemplateGitSource": {
         "additionalProperties": false,
         "properties": {
@@ -20702,6 +21051,40 @@
         ],
         "type": "object"
       },
+      "DirectoryActionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "DirectoryActionResultEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DirectoryActionResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "DirectoryCallbackStatus": {
         "enum": [
           "not_configured",
@@ -20714,6 +21097,321 @@
           "DirectoryCallbackStatusAwaitingEvent",
           "DirectoryCallbackStatusVerified"
         ]
+      },
+      "DirectoryConflict": {
+        "additionalProperties": false,
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolvedBy": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "connectionId",
+          "objectType",
+          "externalId",
+          "reason",
+          "status",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "DirectoryConflictEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DirectoryConflict"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "DirectoryConflictListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryConflict"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "DirectoryConflictResolutionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "targetUserId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolution"
+        ],
+        "type": "object"
+      },
+      "DirectoryConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "credentialRef": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastValidatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "loginProviderId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/DirectoryConnectionPolicy"
+          },
+          "providerType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "providerType",
+          "status",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "DirectoryConnectionEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DirectoryConnection"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "DirectoryConnectionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "credentialRef": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "loginProviderId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/DirectoryConnectionPolicy"
+          },
+          "providerType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "providerType"
+        ],
+        "type": "object"
+      },
+      "DirectoryConnectionListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryConnection"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "DirectoryConnectionPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "fieldMappings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "fullReconcileSchedule": {
+            "type": "string"
+          },
+          "missingObjectPolicy": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "provisionMode": {
+            "type": "string"
+          },
+          "schedule": {
+            "type": "string"
+          },
+          "syncOrganizations": {
+            "type": "boolean"
+          },
+          "syncPeople": {
+            "type": "boolean"
+          },
+          "trustedEmailDomains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "userDisablePolicy": {
+            "type": "string"
+          },
+          "verifiedEmailAutoLink": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "DirectoryConnectionValidation": {
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "connectionId": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connectionId",
+          "valid"
+        ],
+        "type": "object"
+      },
+      "DirectoryConnectionValidationEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DirectoryConnectionValidation"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
       },
       "DirectoryEmploymentStatus": {
         "enum": [
@@ -22122,6 +22820,96 @@
         ],
         "type": "object"
       },
+      "DockerHost": {
+        "additionalProperties": false,
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "agentVersion": {
+            "type": "string"
+          },
+          "architecture": {
+            "type": "string"
+          },
+          "availablePortEnd": {
+            "type": "integer"
+          },
+          "availablePortStart": {
+            "type": "integer"
+          },
+          "composeVersion": {
+            "type": "string"
+          },
+          "cpuCoreCount": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "diskBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "dockerVersion": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ipAddress": {
+            "type": "string"
+          },
+          "lastHeartbeatAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "memoryBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "virtualizationConnectionId": {
+            "type": "string"
+          },
+          "vmId": {
+            "type": "string"
+          },
+          "vmName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "DockerHostAgentCredentials": {
         "additionalProperties": false,
         "properties": {
@@ -22243,6 +23031,47 @@
         },
         "required": [
           "data"
+        ],
+        "type": "object"
+      },
+      "DockerHostPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DockerHost"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "DockerHostPageEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DockerHostPage"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -22925,6 +23754,47 @@
         ],
         "type": "object"
       },
+      "DockerProjectPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DockerProject"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "DockerProjectPageEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DockerProjectPage"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "DockerQuickCreateHostInput": {
         "additionalProperties": false,
         "properties": {
@@ -23467,6 +24337,74 @@
           "type",
           "readOnly",
           "browseSupported"
+        ],
+        "type": "object"
+      },
+      "DockerService": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "type": "string"
+          },
+          "desiredState": {
+            "type": "string"
+          },
+          "hostId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ports": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "replicas": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "DockerServiceListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DockerService"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -31568,6 +32506,71 @@
         ],
         "type": "string"
       },
+      "IdentityAuditEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "actorId": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "outpostId": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "sourceIp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "eventType",
+          "result",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "IdentityAuditEventListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityAuditEvent"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "IdentityCapability": {
         "additionalProperties": false,
         "properties": {
@@ -32622,6 +33625,46 @@
         ],
         "type": "string"
       },
+      "IdentityOutpostTokenRotationEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/IdentityOutpostTokenRotationResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "IdentityOutpostTokenRotationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "outpostId": {
+            "type": "string"
+          },
+          "rotatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "tokenPrefix": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "outpostId",
+          "tokenPrefix",
+          "rotatedAt"
+        ],
+        "type": "object"
+      },
       "IdentityPolicy": {
         "additionalProperties": false,
         "properties": {
@@ -32863,6 +33906,57 @@
           "status",
           "createdAt",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "IdentityProviderCapability": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "maturity": {
+            "type": "string"
+          },
+          "protocols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "providerType": {
+            "type": "string"
+          },
+          "supported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providerType",
+          "displayName",
+          "supported"
+        ],
+        "type": "object"
+      },
+      "IdentityProviderCapabilityListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityProviderCapability"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -33225,6 +34319,65 @@
         ],
         "type": "object"
       },
+      "IdentitySigningKey": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "type": "string"
+          },
+          "certificatePem": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "publicKeyPem": {
+            "type": "string"
+          },
+          "rotatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "providerId",
+          "keyId",
+          "algorithm",
+          "status",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "IdentitySigningKeyEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/IdentitySigningKey"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "InstalledPlugin": {
         "additionalProperties": false,
         "properties": {
@@ -33415,6 +34568,104 @@
         },
         "required": [
           "visibility"
+        ],
+        "type": "object"
+      },
+      "KnowledgeAgenticSearchEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/KnowledgeAgenticSearchResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "KnowledgeAgenticSearchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "type": "string"
+          },
+          "knowledgeBaseIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roundQueries": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "topK": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "roundQueries"
+        ],
+        "type": "object"
+      },
+      "KnowledgeAgenticSearchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeCitation"
+            },
+            "type": "array"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeAgenticSearchRound"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rounds",
+          "citations"
+        ],
+        "type": "object"
+      },
+      "KnowledgeAgenticSearchRound": {
+        "additionalProperties": false,
+        "properties": {
+          "hitCount": {
+            "type": "integer"
+          },
+          "queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "round": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round",
+          "queries",
+          "hitCount"
         ],
         "type": "object"
       },
@@ -54832,6 +56083,51 @@
         ],
         "type": "object"
       },
+      "ModuleStateListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleStateSummary"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "ModuleStateSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "enabled"
+        ],
+        "type": "object"
+      },
       "MultiAgentBudget": {
         "additionalProperties": false,
         "properties": {
@@ -70210,6 +71506,22 @@
         ],
         "type": "object"
       },
+      "PermissionSnapshotEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PermissionSnapshot"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "PermissionStatus": {
         "enum": [
           "active",
@@ -72661,6 +73973,70 @@
             "$ref": "#/components/schemas/PluginUIExtensions"
           }
         },
+        "type": "object"
+      },
+      "PluginExtensionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "pluginId": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId",
+          "version",
+          "scope",
+          "point"
+        ],
+        "type": "object"
+      },
+      "PluginExtensionRecordListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PluginExtensionRecord"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
         "type": "object"
       },
       "PluginGatewayExtensions": {
@@ -75792,6 +77168,41 @@
         ],
         "type": "object"
       },
+      "ReleaseRecordEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReleaseRecord"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "ReleaseRecordListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRecord"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "ReleaseTarget": {
         "additionalProperties": false,
         "properties": {
@@ -75936,6 +77347,34 @@
           "workloadKind",
           "workloadName",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "ReleaseTriggerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "bundleId": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "environmentId"
         ],
         "type": "object"
       },
@@ -82159,6 +83598,55 @@
         ],
         "type": "object"
       },
+      "SystemRuntimeMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "gcCount": {
+            "type": "integer"
+          },
+          "goroutines": {
+            "type": "integer"
+          },
+          "heapAllocBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sysBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "uptimeSeconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "goroutines",
+          "heapAllocBytes",
+          "uptimeSeconds"
+        ],
+        "type": "object"
+      },
+      "SystemRuntimeMetricsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SystemRuntimeMetrics"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "TemplateCopyOrigin": {
         "additionalProperties": false,
         "description": "Create-only derivation audit. References a readable template of the same kind. Does not transfer Git management, publication, or execution authority. The server rejects a stale revision; version, when present, selects immutable published content.",
@@ -83165,6 +84653,53 @@
         },
         "required": [
           "data"
+        ],
+        "type": "object"
+      },
+      "TemplateUsageItem": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationId": {
+            "type": "string"
+          },
+          "applicationName": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "environmentName": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationName"
+        ],
+        "type": "object"
+      },
+      "TemplateUsageListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateUsageItem"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ],
         "type": "object"
       },
@@ -91651,6 +93186,381 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/access/directory-conflicts": {
+      "get": {
+        "operationId": "listDirectoryConflicts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "connectionId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryConflictListEnvelope"
+                }
+              }
+            },
+            "description": "Directory identity synchronization conflicts."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/access/directory-conflicts/{conflictID}/resolve": {
+      "post": {
+        "operationId": "resolveDirectoryConflict",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DirectoryConflictID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryConflictResolutionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryConflictEnvelope"
+                }
+              }
+            },
+            "description": "Resolved directory conflict."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.people.resolve"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/access/directory-connections": {
+      "get": {
+        "operationId": "listDirectoryConnections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryConnectionListEnvelope"
+                }
+              }
+            },
+            "description": "Directory sync connections."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createDirectoryConnection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryConnectionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryConnectionEnvelope"
+                }
+              }
+            },
+            "description": "Created directory sync connection."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/access/directory-connections/{connectionID}": {
+      "delete": {
+        "operationId": "deleteDirectoryConnection",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DirectoryConnectionID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryActionResultEnvelope"
+                }
+              }
+            },
+            "description": "Deleted directory sync connection."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.delete"
+          ],
+          "mode": "all"
+        }
+      },
+      "get": {
+        "operationId": "getDirectoryConnection",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DirectoryConnectionID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryConnectionEnvelope"
+                }
+              }
+            },
+            "description": "Directory sync connection detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "put": {
+        "operationId": "updateDirectoryConnection",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DirectoryConnectionID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryConnectionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryConnectionEnvelope"
+                }
+              }
+            },
+            "description": "Updated directory sync connection."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/access/directory-connections/{connectionID}/events": {
       "get": {
         "operationId": "listDirectoryEvents",
@@ -92081,6 +93991,56 @@
         }
       }
     },
+    "/access/directory-connections/{connectionID}/sync/cancel": {
+      "post": {
+        "operationId": "cancelDirectoryConnectionSync",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DirectoryConnectionID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryActionResultEnvelope"
+                }
+              }
+            },
+            "description": "Cancelled active directory sync run."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.sync"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/access/directory-connections/{connectionID}/sync/preview": {
       "post": {
         "description": "Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.",
@@ -92130,6 +94090,56 @@
         "x-soha-permissions": {
           "keys": [
             "access.directory.sync"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/access/directory-connections/{connectionID}/validate": {
+      "post": {
+        "operationId": "validateDirectoryConnection",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DirectoryConnectionID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryConnectionValidationEnvelope"
+                }
+              }
+            },
+            "description": "Directory sync connection validation result."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.directory.validate"
           ],
           "mode": "all"
         }
@@ -92187,6 +94197,145 @@
           ],
           "mode": "all"
         }
+      }
+    },
+    "/access/identity-link-suppressions/{suppressionID}/clear": {
+      "post": {
+        "operationId": "clearDirectoryIdentityLinkSuppression",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdentitySuppressionID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryActionResultEnvelope"
+                }
+              }
+            },
+            "description": "Cleared external identity link suppression."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.identity.link.unlink"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/access/identity-links/{identityID}/unlink": {
+      "post": {
+        "operationId": "unlinkDirectoryIdentityLink",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdentityLinkID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryActionResultEnvelope"
+                }
+              }
+            },
+            "description": "Unlinked external identity record."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "access.identity.link.unlink"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/access/permission-snapshot": {
+      "get": {
+        "operationId": "getAccessPermissionSnapshot",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionSnapshotEnvelope"
+                }
+              }
+            },
+            "description": "Effective permission and visible menu snapshot for the current principal."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Access"
+        ],
+        "x-soha-implementation-status": "implemented"
       }
     },
     "/access/permissions": {
@@ -99199,6 +101348,61 @@
         ]
       }
     },
+    "/ai/knowledge/agentic-search": {
+      "post": {
+        "operationId": "runKnowledgeAgenticSearch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeAgenticSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeAgenticSearchEnvelope"
+                }
+              }
+            },
+            "description": "Multi-round agentic knowledge search result."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "AI"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "ai.knowledge.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/ai/knowledge/connectors": {
       "get": {
         "operationId": "listKnowledgeConnectors",
@@ -99915,7 +102119,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "observe.alerts.acknowledge"
+            "observe.alerts.ack"
           ],
           "mode": "all"
         }
@@ -100637,7 +102841,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "observe.alerts.acknowledge"
+            "observe.alerts.ack"
           ],
           "mode": "all"
         }
@@ -100705,6 +102909,354 @@
           ],
           "mode": "all"
         }
+      }
+    },
+    "/announcements": {
+      "get": {
+        "operationId": "listAnnouncements",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementListEnvelope"
+                }
+              }
+            },
+            "description": "System announcements."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "system.announcements.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createAnnouncement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementEnvelope"
+                }
+              }
+            },
+            "description": "Created announcement."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "system.announcements.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/announcements/{announcementID}": {
+      "delete": {
+        "operationId": "deleteAnnouncement",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryActionResultEnvelope"
+                }
+              }
+            },
+            "description": "Deleted announcement."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "system.announcements.delete"
+          ],
+          "mode": "all"
+        }
+      },
+      "get": {
+        "operationId": "getAnnouncement",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementEnvelope"
+                }
+              }
+            },
+            "description": "Announcement detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "system.announcements.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "put": {
+        "operationId": "updateAnnouncement",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementEnvelope"
+                }
+              }
+            },
+            "description": "Updated announcement."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "system.announcements.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/announcements/{announcementID}/publish": {
+      "post": {
+        "operationId": "publishAnnouncement",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementEnvelope"
+                }
+              }
+            },
+            "description": "Announcement publish succeeded."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "system.announcements.publish"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/announcements/{announcementID}/read": {
+      "post": {
+        "operationId": "markAnnouncementRead",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementEnvelope"
+                }
+              }
+            },
+            "description": "Announcement read succeeded."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented"
       }
     },
     "/announcements/{announcementID}/receipts": {
@@ -100780,6 +103332,95 @@
           ],
           "mode": "all"
         }
+      }
+    },
+    "/announcements/{announcementID}/withdraw": {
+      "post": {
+        "operationId": "withdrawAnnouncement",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementEnvelope"
+                }
+              }
+            },
+            "description": "Announcement withdraw succeeded."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "system.announcements.withdraw"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/announcements/inbox": {
+      "get": {
+        "operationId": "listAnnouncementInbox",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementListEnvelope"
+                }
+              }
+            },
+            "description": "Published announcements visible in the caller inbox."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented"
       }
     },
     "/app-hosting/approvals": {
@@ -100860,7 +103501,14 @@
         "summary": "List organization visibility approval requests in requester or administrator scope",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/approvals/{approvalId}/approve": {
@@ -100914,7 +103562,13 @@
         "summary": "Approve a pending organization visibility request and switch the hosted application to organization visibility",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/app-hosting/approvals/{approvalId}/reject": {
@@ -100968,7 +103622,13 @@
         "summary": "Reject a pending organization visibility request while keeping the hosted application's current visibility",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/app-hosting/apps": {
@@ -101076,6 +103736,14 @@
           ],
           "requiresApproval": false,
           "riskLevel": "read"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
         }
       },
       "post": {
@@ -101142,6 +103810,13 @@
           ],
           "requiresApproval": false,
           "riskLevel": "mutate"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -101192,6 +103867,14 @@
           ],
           "requiresApproval": false,
           "riskLevel": "read"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
         }
       },
       "patch": {
@@ -101244,7 +103927,14 @@
         "summary": "Update hosted application display metadata or SPA fallback mode",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/delete": {
@@ -101298,7 +103988,14 @@
         "summary": "Permanently delete a hosted application and purge its stored revision objects after name confirmation",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/deployments/preflight": {
@@ -101358,6 +104055,13 @@
           ],
           "requiresApproval": false,
           "riskLevel": "analyze"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -101421,6 +104125,13 @@
           ],
           "requiresApproval": false,
           "riskLevel": "mutate"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -101484,6 +104195,13 @@
           ],
           "requiresApproval": false,
           "riskLevel": "mutate"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -101547,6 +104265,13 @@
           ],
           "requiresApproval": false,
           "riskLevel": "mutate"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -101618,6 +104343,14 @@
           ],
           "requiresApproval": false,
           "riskLevel": "read"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
         }
       },
       "post": {
@@ -101743,7 +104476,14 @@
         "summary": "Upload a tar.gz bundle for static activation or dynamic build",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/revisions/{revisionId}": {
@@ -101787,7 +104527,15 @@
         "summary": "Get detail of a specific hosted application revision",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/revisions/{revisionId}/logs": {
@@ -101834,7 +104582,15 @@
         "summary": "Read redacted platform build and runtime events for a revision",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/rollback": {
@@ -101897,6 +104653,13 @@
           ],
           "requiresApproval": false,
           "riskLevel": "mutate"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -101941,7 +104704,15 @@
         "summary": "Read masked dynamic application configuration",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
+        }
       },
       "put": {
         "operationId": "updateHostedAppRuntimeConfig",
@@ -101993,7 +104764,14 @@
         "summary": "Update dynamic application configuration for subsequent revisions",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/runtime-usage": {
@@ -102037,7 +104815,15 @@
         "summary": "Read bounded managed database usage and warning state",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/suspend": {
@@ -102091,7 +104877,13 @@
         "summary": "Administratively suspend a hosted application and immediately revoke visitor access",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/app-hosting/apps/{appId}/transfer": {
@@ -102145,7 +104937,14 @@
         "summary": "Transfer ownership of a hosted application to another user and advance route generation",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/unsuspend": {
@@ -102199,7 +104998,13 @@
         "summary": "Lift administrative suspension on a hosted application",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/app-hosting/apps/{appId}/visibility": {
@@ -102262,6 +105067,13 @@
           ],
           "requiresApproval": false,
           "riskLevel": "mutate"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -102316,7 +105128,14 @@
         "summary": "Withdraw the pending organization visibility approval request for a hosted application",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/apps/{appId}/visitor-attributes": {
@@ -102360,7 +105179,15 @@
         "summary": "Read the application visitor attribute grant and pending request",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
+        }
       },
       "post": {
         "operationId": "requestHostedAppVisitorAttributes",
@@ -102412,7 +105239,14 @@
         "summary": "Request additional visitor attributes as the application owner",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       },
       "put": {
         "operationId": "decideHostedAppVisitorAttributes",
@@ -102464,7 +105298,14 @@
         "summary": "Review a pending request or revoke granted visitor attributes as an administrator",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/audience-candidates": {
@@ -102528,6 +105369,14 @@
           ],
           "requiresApproval": false,
           "riskLevel": "read"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -102593,7 +105442,15 @@
         "summary": "Start browser SSO handoff for a hosted application subdomain",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view",
+            "apphosting.apps.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/gateway/access-check": {
@@ -102649,7 +105506,14 @@
         "summary": "Evaluate real-time visitor access, route generation, and manifest files for standalone app-gateway",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/gateway/tickets/exchange": {
@@ -102708,7 +105572,14 @@
         "summary": "Exchange a one-time host-bound SSO ticket from standalone app-gateway",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/app-hosting/portal/apps": {
@@ -102790,7 +105661,13 @@
         "summary": "List online non-private hosted applications visible to the current portal visitor",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/app-hosting/settings": {
@@ -102820,7 +105697,14 @@
         "summary": "Get workspace App Hosting platform settings and governance limits",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.admin.view"
+          ],
+          "mode": "any"
+        }
       },
       "put": {
         "operationId": "updateAppHostingSettings",
@@ -102864,7 +105748,13 @@
         "summary": "Update workspace App Hosting platform settings and governance limits",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/app-hosting/settings/gateway-token/rotate": {
@@ -102915,7 +105805,13 @@
         "summary": "Rotate the dedicated App Hosting gateway bearer token",
         "tags": [
           "AppHosting"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/app-hosting/workspace-deployments": {
@@ -102993,6 +105889,13 @@
           ],
           "requiresApproval": false,
           "riskLevel": "mutate"
+        },
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.apps.publish",
+            "observe.ai.chat"
+          ],
+          "mode": "all"
         }
       }
     },
@@ -104609,6 +107512,63 @@
           "Applications",
           "Delivery"
         ]
+      }
+    },
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/workloads/{workloadName}/runtime": {
+      "get": {
+        "operationId": "getApplicationEnvironmentWorkloadRuntime",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationID"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationEnvironmentID"
+          },
+          {
+            "$ref": "#/components/parameters/WorkloadName"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryWorkloadRuntimeEnvelope"
+                }
+              }
+            },
+            "description": "Live workload runtime summary for an application environment."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.view",
+            "delivery.applications.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/applications/{applicationID}/buildpacks-capability": {
@@ -106626,6 +109586,50 @@
         ]
       }
     },
+    "/auth/profile/identities/{providerID}/link": {
+      "post": {
+        "operationId": "linkAuthProfileIdentity",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProviderID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProviderLinkEnvelope"
+                }
+              }
+            },
+            "description": "Identity provider linking flow initiated."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "x-soha-implementation-status": "implemented"
+      }
+    },
     "/auth/profile/password": {
       "post": {
         "operationId": "changeCurrentUserPassword",
@@ -106826,6 +109830,89 @@
           "Auth",
           "Identity"
         ]
+      }
+    },
+    "/auth/sessions": {
+      "get": {
+        "operationId": "listAuthSessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSessionListEnvelope"
+                }
+              }
+            },
+            "description": "Current user active sessions."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "x-soha-implementation-status": "implemented"
+      }
+    },
+    "/auth/sessions/{sessionID}/revoke": {
+      "post": {
+        "operationId": "revokeAuthSession",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryActionResultEnvelope"
+                }
+              }
+            },
+            "description": "Session revoked."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "x-soha-implementation-status": "implemented"
       }
     },
     "/auth/stream-ticket": {
@@ -107043,6 +110130,56 @@
         ]
       }
     },
+    "/build-templates/{buildTemplateID}/usage": {
+      "get": {
+        "operationId": "listBuildTemplateUsage",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BuildTemplateID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateUsageListEnvelope"
+                }
+              }
+            },
+            "description": "Applications referencing this build template."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.build-templates.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/build-templates/{buildTemplateID}/versions": {
       "get": {
         "operationId": "listBuildTemplateVersions",
@@ -107182,6 +110319,56 @@
         "tags": [
           "Delivery"
         ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.applications.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/builds/{buildID}": {
+      "get": {
+        "operationId": "getBuild",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BuildID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildRecordEnvelope"
+                }
+              }
+            },
+            "description": "Build record detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
         "x-soha-permissions": {
           "keys": [
             "delivery.applications.view"
@@ -107612,6 +110799,62 @@
         }
       }
     },
+    "/clusters/{clusterID}/access-control/rolebindings/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesRoleBindingYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.access-control.role-bindings.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/clusters/{clusterID}/access-control/roles": {
       "get": {
         "operationId": "listKubernetesRoles",
@@ -107703,6 +110946,62 @@
         }
       }
     },
+    "/clusters/{clusterID}/access-control/roles/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesRoleYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.access-control.roles.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/clusters/{clusterID}/access-control/serviceaccounts": {
       "get": {
         "operationId": "listKubernetesServiceAccounts",
@@ -107776,6 +111075,62 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.access-control.service-accounts.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/access-control/serviceaccounts/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesServiceAccountYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "503": {
@@ -108122,6 +111477,62 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.configuration.config-maps.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/configuration/configmaps/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesConfigMapYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "503": {
@@ -109302,6 +112713,61 @@
       }
     },
     "/clusters/{clusterID}/configuration/secrets/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesSecretYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.configuration.secret-data.view",
+            "platform.configuration.secrets.view"
+          ],
+          "mode": "all"
+        }
+      },
       "put": {
         "operationId": "applyKubernetesSecretYaml",
         "parameters": [
@@ -112240,6 +115706,60 @@
       }
     },
     "/clusters/{clusterID}/network/ingresses/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesIngressYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.network.ingresses.view"
+          ],
+          "mode": "all"
+        }
+      },
       "put": {
         "operationId": "applyKubernetesIngressYaml",
         "parameters": [
@@ -112812,6 +116332,60 @@
       }
     },
     "/clusters/{clusterID}/network/services/{serviceName}/yaml": {
+      "get": {
+        "operationId": "getKubernetesServiceYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesServiceName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.network.services.view"
+          ],
+          "mode": "all"
+        }
+      },
       "put": {
         "operationId": "applyKubernetesServiceYaml",
         "parameters": [
@@ -114464,6 +118038,62 @@
         }
       }
     },
+    "/clusters/{clusterID}/storage/persistentvolumeclaims/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesPersistentVolumeClaimYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.storage.persistent-volume-claims.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/clusters/{clusterID}/storage/persistentvolumes": {
       "get": {
         "operationId": "listKubernetesPersistentVolumes",
@@ -114549,6 +118179,59 @@
         }
       }
     },
+    "/clusters/{clusterID}/storage/persistentvolumes/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesPersistentVolumeYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.storage.persistent-volumes.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/clusters/{clusterID}/storage/storageclasses": {
       "get": {
         "operationId": "listKubernetesStorageClasses",
@@ -114616,6 +118299,59 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.storage.storage-classes.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/storage/storageclasses/{name}/yaml": {
+      "get": {
+        "operationId": "getKubernetesStorageClassYaml",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesResourceName"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesResourceYamlEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Kubernetes resource YAML."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "503": {
@@ -119100,7 +122836,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "operationId": "createAssistantMeshAsset",
@@ -119149,7 +122891,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/assets/{assetId}": {
@@ -119234,7 +122982,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       },
       "put": {
         "operationId": "updateAssistantMeshDraft",
@@ -119294,7 +123048,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/assets/{assetId}/actions/{action}": {
@@ -119386,7 +123146,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/assets/extract": {
@@ -119437,7 +123203,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/assistants/search": {
@@ -119479,7 +123251,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/delegations": {
@@ -119528,7 +123306,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "operationId": "createAssistantMeshDelegation",
@@ -119571,7 +123355,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/delegations/{id}": {
@@ -119617,7 +123407,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/delegations/{id}/approve": {
@@ -119673,7 +123469,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/delegations/{id}/claim": {
@@ -119729,7 +123531,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/delegations/{id}/decline": {
@@ -119785,7 +123593,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/delegations/{id}/deliver": {
@@ -119841,7 +123655,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/delegations/{id}/report": {
@@ -119897,7 +123717,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/delegations/native-device": {
@@ -119942,7 +123768,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/governance/inheritance": {
@@ -119997,7 +123829,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "access.users.inherit-heya-assets"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "description": "Requires the dedicated access.users.inherit-heya-assets permission. Reassigns published Skills or experience cards from an inactive owner to an active heir, preserving their published versions and audiences.",
@@ -120041,7 +123879,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "access.users.inherit-heya-assets"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/governance/inheritance/retire": {
@@ -120087,7 +123931,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "access.users.inherit-heya-assets"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/governance/inquiry-audit": {
@@ -120133,7 +123983,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "system.audit.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/inquiries": {
@@ -120177,7 +124033,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "operationId": "createAssistantMeshInquiry",
@@ -120223,7 +124085,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/inquiries/{inquiryId}": {
@@ -120275,7 +124143,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/inquiries/{inquiryId}/reply": {
@@ -120334,7 +124208,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/inquiries/{inquiryId}/reply-and-publish": {
@@ -120394,7 +124274,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/inquiries/{inquiryId}/reuse-feedback": {
@@ -120454,7 +124340,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/inquiries/preview": {
@@ -120496,7 +124388,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant-mesh/profile": {
@@ -120522,7 +124420,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       },
       "put": {
         "operationId": "updateAssistantMeshReceptionProfile",
@@ -120562,7 +124466,13 @@
         },
         "tags": [
           "assistant-mesh"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/copilot/assistant/access": {
@@ -125776,6 +129686,56 @@
         ]
       }
     },
+    "/delivery/manifest-packages/{manifestPackageID}/publish": {
+      "post": {
+        "operationId": "publishManifestPackage",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ManifestPackageID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManifestPackageEnvelope"
+                }
+              }
+            },
+            "description": "Published manifest package."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/delivery/manifest-packages/{manifestPackageID}/render": {
       "post": {
         "operationId": "renderManifestPackage",
@@ -126497,6 +130457,206 @@
         "tags": [
           "Delivery"
         ]
+      }
+    },
+    "/delivery/runtime/builds/{buildID}": {
+      "get": {
+        "operationId": "getDeliveryRuntimeBuild",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BuildID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildRecordEnvelope"
+                }
+              }
+            },
+            "description": "Runtime build detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.applications.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/runtime/execution-tasks/{taskID}": {
+      "get": {
+        "operationId": "getDeliveryRuntimeExecutionTask",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TaskID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionTaskEnvelope"
+                }
+              }
+            },
+            "description": "Runtime execution task detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.execution-tasks.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/runtime/release-bundles/{bundleID}": {
+      "get": {
+        "operationId": "getDeliveryRuntimeReleaseBundle",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BundleID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseBundleEnvelope"
+                }
+              }
+            },
+            "description": "Runtime release bundle detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/runtime/releases/{releaseID}": {
+      "get": {
+        "operationId": "getDeliveryRuntimeRelease",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ReleaseID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRecordEnvelope"
+                }
+              }
+            },
+            "description": "Runtime release detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/delivery/runtime/workflows/{workflowRunID}": {
@@ -128619,6 +132779,107 @@
         ]
       }
     },
+    "/docker/hosts": {
+      "get": {
+        "operationId": "listDockerHosts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "architecture",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerHostPageEnvelope"
+                }
+              }
+            },
+            "description": "Docker inventory listing."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Docker"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "docker.hosts.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/docker/hosts/{dockerHostID}/agent-installation": {
       "post": {
         "operationId": "createDockerHostAgentInstallation",
@@ -129093,6 +133354,112 @@
       }
     },
     "/docker/projects": {
+      "get": {
+        "operationId": "listDockerProjects",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hostId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sourceKind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerProjectPageEnvelope"
+                }
+              }
+            },
+            "description": "Docker inventory listing."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Docker"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "docker.projects.view"
+          ],
+          "mode": "all"
+        }
+      },
       "post": {
         "operationId": "createDockerProject",
         "requestBody": {
@@ -131025,6 +135392,442 @@
         }
       }
     },
+    "/docker/services": {
+      "get": {
+        "operationId": "listDockerServices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hostId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerServiceListEnvelope"
+                }
+              }
+            },
+            "description": "Docker inventory listing."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Docker"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "docker.services.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/extensions/ai": {
+      "get": {
+        "operationId": "listAIPluginExtensions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginExtensionRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Active plugin extensions registered for scope ai."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.extensions.view",
+            "plugin.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/extensions/alerts": {
+      "get": {
+        "operationId": "listAlertPluginExtensions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginExtensionRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Active plugin extensions registered for scope alerts."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.extensions.view",
+            "plugin.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/extensions/auth": {
+      "get": {
+        "operationId": "listAuthPluginExtensions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginExtensionRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Active plugin extensions registered for scope auth."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.extensions.view",
+            "plugin.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/extensions/identity": {
+      "get": {
+        "operationId": "listIdentityPluginExtensions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginExtensionRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Active plugin extensions registered for scope identity."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.extensions.view",
+            "plugin.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/extensions/metrics": {
+      "get": {
+        "operationId": "listMetricsPluginExtensions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginExtensionRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Active plugin extensions registered for scope metrics."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.extensions.view",
+            "plugin.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/extensions/resource": {
+      "get": {
+        "operationId": "listResourcePluginExtensions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginExtensionRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Active plugin extensions registered for scope resource."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.extensions.view",
+            "plugin.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/extensions/runtime": {
+      "get": {
+        "operationId": "listRuntimePluginExtensions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginExtensionRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Active plugin extensions registered for scope runtime."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.extensions.view",
+            "plugin.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/extensions/ui": {
+      "get": {
+        "operationId": "listUIPluginExtensions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginExtensionRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Active plugin extensions registered for scope ui."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Plugins"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.extensions.view",
+            "plugin.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
     "/healing-runs": {
       "get": {
         "description": "Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.",
@@ -131377,7 +136180,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.view"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "operationId": "createIdentityApplication",
@@ -131411,7 +136220,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.create"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/applications/{identityApplicationID}": {
@@ -131427,7 +136242,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.delete"
+          ],
+          "mode": "all"
+        }
       },
       "get": {
         "operationId": "getIdentityApplication",
@@ -131448,13 +136269,60 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
           "$ref": "#/components/parameters/IdentityApplicationID"
         }
       ],
+      "patch": {
+        "operationId": "patchIdentityApplication",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityApplicationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityApplicationEnvelope"
+                }
+              }
+            },
+            "description": "Updated identity application."
+          },
+          "400": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.update"
+          ],
+          "mode": "all"
+        }
+      },
       "put": {
         "operationId": "updateIdentityApplication",
         "requestBody": {
@@ -131487,7 +136355,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/applications/onboard": {
@@ -131527,7 +136401,84 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/identity/audit/events": {
+      "get": {
+        "operationId": "listIdentityAuditEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "providerId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAuditEventListEnvelope"
+                }
+              }
+            },
+            "description": "Identity login and access audit events."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.audit.view",
+            "system.audit.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/capabilities": {
@@ -131550,7 +136501,15 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.view",
+            "identity.outposts.view",
+            "identity.providers.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/mfa/challenges/{mfaChallengeID}/verify": {
@@ -131821,7 +136780,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.view"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "deprecated": true,
@@ -131853,7 +136818,14 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.create",
+            "identity.providers.update"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/oidc-clients/{oidcClientID}": {
@@ -131869,7 +136841,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.delete"
+          ],
+          "mode": "all"
+        }
       },
       "get": {
         "operationId": "getIdentityOIDCClient",
@@ -131890,13 +136868,60 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
           "$ref": "#/components/parameters/OIDCClientID"
         }
       ],
+      "patch": {
+        "operationId": "patchIdentityOIDCClient",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCClientInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OIDCClientEnvelope"
+                }
+              }
+            },
+            "description": "Updated OIDC client."
+          },
+          "400": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.update"
+          ],
+          "mode": "all"
+        }
+      },
       "put": {
         "operationId": "updateIdentityOIDCClient",
         "requestBody": {
@@ -131929,7 +136954,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/oidc-clients/{oidcClientID}/secret/reveal": {
@@ -131971,7 +137002,14 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.create",
+            "identity.providers.update"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/outpost-runtime-executor/callback": {
@@ -132148,7 +137186,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.view"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "operationId": "createIdentityOutpost",
@@ -132179,7 +137223,14 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.create",
+            "identity.outposts.update"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/outposts/{identityOutpostID}": {
@@ -132195,7 +137246,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.delete"
+          ],
+          "mode": "all"
+        }
       },
       "get": {
         "operationId": "getIdentityOutpost",
@@ -132216,13 +137273,60 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
           "$ref": "#/components/parameters/IdentityOutpostID"
         }
       ],
+      "patch": {
+        "operationId": "patchIdentityOutpost",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityOutpostInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityOutpostEnvelope"
+                }
+              }
+            },
+            "description": "Updated identity outpost."
+          },
+          "400": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.update"
+          ],
+          "mode": "all"
+        }
+      },
       "put": {
         "operationId": "updateIdentityOutpost",
         "requestBody": {
@@ -132255,7 +137359,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/outposts/{identityOutpostID}/check": {
@@ -132417,7 +137527,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
@@ -132463,7 +137579,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/outposts/{identityOutpostID}/runtime/control": {
@@ -132511,7 +137633,64 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.create",
+            "identity.outposts.update"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/identity/outposts/{identityOutpostID}/token/rotate": {
+      "post": {
+        "operationId": "rotateIdentityOutpostToken",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdentityOutpostID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityOutpostTokenRotationEnvelope"
+                }
+              }
+            },
+            "description": "Rotated outpost runtime token."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.outposts.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/outposts/runtime/claim": {
@@ -132569,9 +137748,17 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.policies.view"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
+        "deprecated": true,
+        "description": "Deprecated: not mounted on the live Soha server. Update per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}.",
         "operationId": "createIdentityPolicy",
         "requestBody": {
           "content": {
@@ -132600,11 +137787,19 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.policies.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/policies/{identityPolicyID}": {
       "delete": {
+        "deprecated": true,
+        "description": "Deprecated: not mounted on the live Soha server. Manage per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}.",
         "operationId": "deleteIdentityPolicy",
         "responses": {
           "204": {
@@ -132616,7 +137811,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.policies.update"
+          ],
+          "mode": "all"
+        }
       },
       "get": {
         "operationId": "getIdentityPolicy",
@@ -132637,13 +137838,60 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.policies.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
           "$ref": "#/components/parameters/IdentityPolicyID"
         }
       ],
+      "patch": {
+        "operationId": "patchIdentityPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityPolicyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityPolicyEnvelope"
+                }
+              }
+            },
+            "description": "Updated identity policy."
+          },
+          "400": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.policies.update"
+          ],
+          "mode": "all"
+        }
+      },
       "put": {
         "operationId": "updateIdentityPolicy",
         "requestBody": {
@@ -132676,7 +137924,59 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.policies.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/identity/provider-capabilities": {
+      "get": {
+        "operationId": "listIdentityProviderCapabilities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityProviderCapabilityListEnvelope"
+                }
+              }
+            },
+            "description": "Supported identity provider protocol capabilities."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.applications.view",
+            "identity.providers.view"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/providers": {
@@ -132696,7 +137996,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.view"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "operationId": "createIdentityProvider",
@@ -132727,7 +138033,14 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.create",
+            "identity.providers.update"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/providers/{identityProviderID}": {
@@ -132743,7 +138056,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.delete"
+          ],
+          "mode": "all"
+        }
       },
       "get": {
         "operationId": "getIdentityProvider",
@@ -132764,13 +138083,60 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
           "$ref": "#/components/parameters/IdentityProviderID"
         }
       ],
+      "patch": {
+        "operationId": "patchIdentityProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityProviderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityProviderEnvelope"
+                }
+              }
+            },
+            "description": "Updated identity provider."
+          },
+          "400": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.update"
+          ],
+          "mode": "all"
+        }
+      },
       "put": {
         "operationId": "updateIdentityProvider",
         "requestBody": {
@@ -132803,7 +138169,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/providers/{identityProviderID}/oidc-clients": {
@@ -132823,7 +138195,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
@@ -132867,7 +138245,14 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.create",
+            "identity.providers.update"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/providers/{identityProviderID}/saml/certificate/rotate": {
@@ -132908,7 +138293,14 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.create",
+            "identity.providers.update"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/providers/{identityProviderID}/setup": {
@@ -132935,13 +138327,69 @@
         "summary": "Read saved provider configuration and server-derived integration endpoints.",
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
           "$ref": "#/components/parameters/IdentityProviderID"
         }
       ]
+    },
+    "/identity/providers/{identityProviderID}/signing-keys/rotate": {
+      "post": {
+        "operationId": "rotateIdentityProviderSigningKey",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdentityProviderID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySigningKeyEnvelope"
+                }
+              }
+            },
+            "description": "Rotated identity provider signing key."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.update"
+          ],
+          "mode": "all"
+        }
+      }
     },
     "/identity/providers/{identityProviderID}/users/{userID}/metadata": {
       "get": {
@@ -132984,7 +138432,13 @@
         "summary": "Preview application attributes for a selected active user without signing tokens or creating a session.",
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
@@ -133039,7 +138493,14 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.create",
+            "identity.providers.update"
+          ],
+          "mode": "any"
+        }
       }
     },
     "/identity/saml/login-sources": {
@@ -133059,7 +138520,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.identity.view"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "operationId": "createSAMLLoginSource",
@@ -133090,7 +138557,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.identity.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/saml/login-sources/{samlLoginSourceID}": {
@@ -133106,7 +138579,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.identity.update"
+          ],
+          "mode": "all"
+        }
       },
       "get": {
         "operationId": "getSAMLLoginSource",
@@ -133127,7 +138606,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.identity.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
@@ -133166,7 +138651,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.identity.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/saml/login-sources/import": {
@@ -133199,7 +138690,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.identity.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/saml/metadata/validate": {
@@ -133232,7 +138729,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.identity.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/users/{identityUserID}/mfa/credentials/{mfaCredentialID}/revoke": {
@@ -133269,7 +138772,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "access.users.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/identity/users/{identityUserID}/mfa/reset": {
@@ -133313,7 +138822,13 @@
         },
         "tags": [
           "Identity"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "access.users.update"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/ingest/v1/endpoint-credentials:confirm": {
@@ -133894,6 +139409,45 @@
             "description": "Menu tree visible to the authenticated principal."
           },
           "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented"
+      }
+    },
+    "/modules": {
+      "get": {
+        "operationId": "listModules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleStateListEnvelope"
+                }
+              }
+            },
+            "description": "Enabled Soha platform modules."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -142449,7 +148003,8 @@
     },
     "/network-access/session-commands/{commandID}": {
       "get": {
-        "description": "Read command progress only after authorizing its parent session scope. Applied ACK is distinct from verified network effects.",
+        "deprecated": true,
+        "description": "Deprecated: not mounted on the live Soha server. Inspect network session actions via /network-access/sessions/{sessionID}/actions/{actionId}.",
         "operationId": "getNetworkSessionCommand",
         "parameters": [
           {
@@ -147614,7 +153169,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.remove"
+          ],
+          "mode": "all"
+        }
       },
       "get": {
         "operationId": "getInstalledPlugin",
@@ -147637,7 +153198,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/{pluginID}/actions": {
@@ -147759,7 +153326,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.lifecycle"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/{pluginID}/assets/{assetPath}": {
@@ -147834,7 +153407,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/{pluginID}/config": {
@@ -147869,7 +153448,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.configure"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/{pluginID}/disable": {
@@ -147894,7 +153479,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.lifecycle"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/{pluginID}/enable": {
@@ -147919,7 +153510,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.lifecycle"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/{pluginID}/manifest": {
@@ -147944,7 +153541,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/{pluginID}/repository/rollback": {
@@ -148111,7 +153714,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.upgrade"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/{pluginID}/sandbox/assets/{assetPath}": {
@@ -148364,7 +153973,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.upgrade"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/install": {
@@ -148397,7 +154012,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.install"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/installed": {
@@ -148417,7 +154038,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/marketplace": {
@@ -148503,7 +154130,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/marketplace/{pluginID}": {
@@ -148552,7 +154185,13 @@
         },
         "tags": [
           "Plugins"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "plugin.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/plugins/repository/install": {
@@ -148807,7 +154446,13 @@
         },
         "tags": [
           "Portal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/applications/{applicationID}": {
@@ -148836,7 +154481,13 @@
         },
         "tags": [
           "Portal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
@@ -148860,7 +154511,13 @@
         },
         "tags": [
           "Portal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
@@ -148892,7 +154549,13 @@
         },
         "tags": [
           "Portal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/applications/{applicationID}/launch": {
@@ -148939,7 +154602,13 @@
         },
         "tags": [
           "Portal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/bootstrap": {
@@ -148962,7 +154631,13 @@
         },
         "tags": [
           "Portal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/inbox": {
@@ -149027,7 +154702,13 @@
         },
         "tags": [
           "ProviderPortal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/inbox/{itemId}/decide": {
@@ -149074,7 +154755,13 @@
         },
         "tags": [
           "ProviderPortal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/onboarding": {
@@ -149100,7 +154787,13 @@
         },
         "tags": [
           "ProviderPortal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/onboarding/state": {
@@ -149139,7 +154832,13 @@
         },
         "tags": [
           "ProviderPortal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/recent": {
@@ -149174,7 +154873,13 @@
         },
         "tags": [
           "Portal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/portal/security": {
@@ -149197,7 +154902,13 @@
         },
         "tags": [
           "Portal"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/public/network-access/endpoint-onboarding/requests/{requestID}/certificates": {
@@ -149429,6 +155140,172 @@
         "tags": [
           "Delivery"
         ]
+      }
+    },
+    "/releases": {
+      "get": {
+        "operationId": "listReleases",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environmentId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRecordListEnvelope"
+                }
+              }
+            },
+            "description": "Release records."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/releases/{releaseID}": {
+      "get": {
+        "operationId": "getRelease",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ReleaseID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRecordEnvelope"
+                }
+              }
+            },
+            "description": "Release record detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/releases/trigger": {
+      "post": {
+        "operationId": "triggerRelease",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseTriggerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRecordEnvelope"
+                }
+              }
+            },
+            "description": "Release triggered."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/repositories": {
@@ -150657,7 +156534,13 @@
         },
         "tags": [
           "Settings"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.backup.view"
+          ],
+          "mode": "all"
+        }
       },
       "post": {
         "operationId": "createControlPlaneBackup",
@@ -150704,7 +156587,13 @@
         },
         "tags": [
           "Settings"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.backup.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/settings/backups/{backupId}": {
@@ -150726,7 +156615,13 @@
         },
         "tags": [
           "Settings"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.backup.manage"
+          ],
+          "mode": "all"
+        }
       },
       "get": {
         "operationId": "getControlPlaneBackup",
@@ -150753,7 +156648,13 @@
         },
         "tags": [
           "Settings"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.backup.view"
+          ],
+          "mode": "all"
+        }
       },
       "parameters": [
         {
@@ -150808,7 +156709,13 @@
         },
         "tags": [
           "Settings"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.backup.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/settings/backups/config": {
@@ -150834,7 +156741,13 @@
         },
         "tags": [
           "Settings"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.backup.view"
+          ],
+          "mode": "all"
+        }
       },
       "put": {
         "operationId": "updateControlPlaneBackupConfig",
@@ -150871,7 +156784,13 @@
         },
         "tags": [
           "Settings"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.backup.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/settings/backups/config/test": {
@@ -150910,7 +156829,13 @@
         },
         "tags": [
           "Settings"
-        ]
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.backup.manage"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/settings/branding": {
@@ -152923,6 +158848,51 @@
         "tags": [
           "System Integrations"
         ]
+      }
+    },
+    "/system/runtime-metrics": {
+      "get": {
+        "operationId": "getSystemRuntimeMetrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemRuntimeMetricsEnvelope"
+                }
+              }
+            },
+            "description": "Soha server runtime metrics snapshot."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "System"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "system.operations.view"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/virtualization/capacity/check": {
@@ -155788,6 +161758,56 @@
         ]
       }
     },
+    "/workflow-templates/{workflowTemplateID}/usage": {
+      "get": {
+        "operationId": "listWorkflowTemplateUsage",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkflowTemplateID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateUsageListEnvelope"
+                }
+              }
+            },
+            "description": "Applications referencing this workflow template."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.workflow-templates.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/workflow-templates/{workflowTemplateID}/versions": {
       "get": {
         "operationId": "listWorkflowTemplateVersions",
@@ -156047,7 +162067,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "delivery.application_env.approve"
+            "delivery.application-environments.approve"
           ],
           "mode": "all"
         }
@@ -156111,7 +162131,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "delivery.application_env.approve"
+            "delivery.application-environments.approve"
           ],
           "mode": "all"
         }

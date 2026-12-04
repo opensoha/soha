@@ -4992,7 +4992,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["listDockerProjects"];
         put?: never;
         post: operations["createDockerProject"];
         delete?: never;
@@ -12478,7 +12478,7 @@ export interface paths {
         delete: operations["deleteIdentityApplication"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["patchIdentityApplication"];
         trace?: never;
     };
     "/identity/providers": {
@@ -12512,7 +12512,7 @@ export interface paths {
         delete: operations["deleteIdentityProvider"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["patchIdentityProvider"];
         trace?: never;
     };
     "/identity/providers/{identityProviderID}/setup": {
@@ -12584,6 +12584,10 @@ export interface paths {
         };
         get: operations["listIdentityPolicies"];
         put?: never;
+        /**
+         * @deprecated
+         * @description Deprecated: not mounted on the live Soha server. Update per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}.
+         */
         post: operations["createIdentityPolicy"];
         delete?: never;
         options?: never;
@@ -12603,10 +12607,14 @@ export interface paths {
         get: operations["getIdentityPolicy"];
         put: operations["updateIdentityPolicy"];
         post?: never;
+        /**
+         * @deprecated
+         * @description Deprecated: not mounted on the live Soha server. Manage per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}.
+         */
         delete: operations["deleteIdentityPolicy"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["patchIdentityPolicy"];
         trace?: never;
     };
     "/identity/outposts": {
@@ -12640,7 +12648,7 @@ export interface paths {
         delete: operations["deleteIdentityOutpost"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["patchIdentityOutpost"];
         trace?: never;
     };
     "/identity/oidc-clients": {
@@ -12694,7 +12702,7 @@ export interface paths {
         delete: operations["deleteIdentityOIDCClient"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["patchIdentityOIDCClient"];
         trace?: never;
     };
     "/identity/oidc-clients/{oidcClientID}/secret/reveal": {
@@ -15738,7 +15746,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Read command progress only after authorizing its parent session scope. Applied ACK is distinct from verified network effects. */
+        /**
+         * @deprecated
+         * @description Deprecated: not mounted on the live Soha server. Inspect network session actions via /network-access/sessions/{sessionID}/actions/{actionId}.
+         */
         get: operations["getNetworkSessionCommand"];
         put?: never;
         post?: never;
@@ -16471,7 +16482,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getKubernetesServiceYaml"];
         put: operations["applyKubernetesServiceYaml"];
         post?: never;
         delete?: never;
@@ -16487,7 +16498,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getKubernetesIngressYaml"];
         put: operations["applyKubernetesIngressYaml"];
         post?: never;
         delete?: never;
@@ -16503,7 +16514,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getKubernetesSecretYaml"];
         put: operations["applyKubernetesSecretYaml"];
         post?: never;
         delete?: never;
@@ -17572,6 +17583,870 @@ export interface paths {
         put?: never;
         /** Evaluate real-time visitor access, route generation, and manifest files for standalone app-gateway */
         post: operations["checkHostedAppGatewayAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/configuration/configmaps/{name}/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getKubernetesConfigMapYaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/storage/persistentvolumeclaims/{name}/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getKubernetesPersistentVolumeClaimYaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/storage/persistentvolumes/{name}/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getKubernetesPersistentVolumeYaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/storage/storageclasses/{name}/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getKubernetesStorageClassYaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/access-control/serviceaccounts/{name}/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getKubernetesServiceAccountYaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/access-control/roles/{name}/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getKubernetesRoleYaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/access-control/rolebindings/{name}/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getKubernetesRoleBindingYaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/docker/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDockerHosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/docker/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDockerServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/provider-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listIdentityProviderCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/audit/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listIdentityAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/providers/{identityProviderID}/signing-keys/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rotateIdentityProviderSigningKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/outposts/{identityOutpostID}/token/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rotateIdentityOutpostToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRuntimePluginExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/resource": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listResourcePluginExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMetricsPluginExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAlertPluginExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAIPluginExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAuthPluginExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listIdentityPluginExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/ui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listUIPluginExtensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/directory-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDirectoryConnections"];
+        put?: never;
+        post: operations["createDirectoryConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/directory-connections/{connectionID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDirectoryConnection"];
+        put: operations["updateDirectoryConnection"];
+        post?: never;
+        delete: operations["deleteDirectoryConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/directory-connections/{connectionID}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validateDirectoryConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/directory-connections/{connectionID}/sync/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelDirectoryConnectionSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/directory-conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDirectoryConflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/directory-conflicts/{conflictID}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveDirectoryConflict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/identity-links/{identityID}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unlinkDirectoryIdentityLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/identity-link-suppressions/{suppressionID}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["clearDirectoryIdentityLinkSuppression"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAuthSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions/{sessionID}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeAuthSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/profile/identities/{providerID}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["linkAuthProfileIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/knowledge/agentic-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["runKnowledgeAgenticSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/manifest-packages/{manifestPackageID}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publishManifestPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/build-templates/{buildTemplateID}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listBuildTemplateUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-templates/{workflowTemplateID}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkflowTemplateUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/runtime/builds/{buildID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryRuntimeBuild"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/runtime/releases/{releaseID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryRuntimeRelease"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/runtime/release-bundles/{bundleID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryRuntimeReleaseBundle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/runtime/execution-tasks/{taskID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryRuntimeExecutionTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/builds/{buildID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBuild"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/{releaseID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRelease"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["triggerRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/workloads/{workloadName}/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApplicationEnvironmentWorkloadRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/runtime-metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSystemRuntimeMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/permission-snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAccessPermissionSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAnnouncements"];
+        put?: never;
+        post: operations["createAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcements/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAnnouncementInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcements/{announcementID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAnnouncement"];
+        put: operations["updateAnnouncement"];
+        post?: never;
+        delete: operations["deleteAnnouncement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcements/{announcementID}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markAnnouncementRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcements/{announcementID}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publishAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcements/{announcementID}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawAnnouncement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -39954,6 +40829,415 @@ export interface components {
         HostedAppGatewayAccessCheckResponse: {
             data: components["schemas"]["HostedAppGatewayAccessDecision"];
         };
+        DockerHost: {
+            id: string;
+            name: string;
+            status: string;
+            endpoint?: string;
+            agentId?: string;
+            agentVersion?: string;
+            dockerVersion?: string;
+            composeVersion?: string;
+            architecture?: string;
+            environment?: string;
+            owner?: string;
+            team?: string;
+            virtualizationConnectionId?: string;
+            vmId?: string;
+            vmName?: string;
+            ipAddress?: string;
+            cpuCoreCount?: number;
+            /** Format: int64 */
+            memoryBytes?: number;
+            /** Format: int64 */
+            diskBytes?: number;
+            availablePortStart?: number;
+            availablePortEnd?: number;
+            /** Format: date-time */
+            lastHeartbeatAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DockerHostPage: {
+            items: components["schemas"]["DockerHost"][];
+            total: number;
+            page?: number;
+            pageSize?: number;
+        };
+        DockerHostPageEnvelope: {
+            data: components["schemas"]["DockerHostPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        DockerProjectPage: {
+            items: components["schemas"]["DockerProject"][];
+            total: number;
+            page?: number;
+            pageSize?: number;
+        };
+        DockerProjectPageEnvelope: {
+            data: components["schemas"]["DockerProjectPage"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        DockerService: {
+            id: string;
+            projectId: string;
+            hostId?: string;
+            name: string;
+            image?: string;
+            status: string;
+            desiredState?: string;
+            containerId?: string;
+            replicas?: number;
+            ports?: string[];
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        DockerServiceListEnvelope: {
+            data: components["schemas"]["DockerService"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        PluginExtensionRecord: {
+            pluginId: string;
+            version: string;
+            scope: string;
+            point: string;
+            id?: string;
+            title?: string;
+            status?: string;
+            enabled?: boolean;
+            slot?: string;
+            capabilities?: string[];
+        };
+        PluginExtensionRecordListEnvelope: {
+            data: components["schemas"]["PluginExtensionRecord"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        IdentityProviderCapability: {
+            providerType: string;
+            displayName: string;
+            supported: boolean;
+            maturity?: string;
+            protocols?: string[];
+            description?: string;
+        };
+        IdentityProviderCapabilityListEnvelope: {
+            data: components["schemas"]["IdentityProviderCapability"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        IdentitySigningKey: {
+            id: string;
+            providerId: string;
+            keyId: string;
+            algorithm: string;
+            status: string;
+            publicKeyPem?: string;
+            certificatePem?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            rotatedAt?: string;
+        };
+        IdentitySigningKeyEnvelope: {
+            data: components["schemas"]["IdentitySigningKey"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        IdentityOutpostTokenRotationResult: {
+            outpostId: string;
+            token?: string;
+            tokenPrefix: string;
+            /** Format: date-time */
+            rotatedAt: string;
+        };
+        IdentityOutpostTokenRotationEnvelope: {
+            data: components["schemas"]["IdentityOutpostTokenRotationResult"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        IdentityAuditEvent: {
+            id: string;
+            eventType: string;
+            actorId?: string;
+            actorName?: string;
+            applicationId?: string;
+            providerId?: string;
+            outpostId?: string;
+            result: string;
+            reason?: string;
+            sourceIp?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IdentityAuditEventListEnvelope: {
+            data: components["schemas"]["IdentityAuditEvent"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        DirectoryConnectionPolicy: {
+            connectionId?: string;
+            syncOrganizations?: boolean;
+            syncPeople?: boolean;
+            mode?: string;
+            schedule?: string;
+            fullReconcileSchedule?: string;
+            provisionMode?: string;
+            trustedEmailDomains?: string[];
+            verifiedEmailAutoLink?: boolean;
+            userDisablePolicy?: string;
+            missingObjectPolicy?: string;
+            fieldMappings?: {
+                [key: string]: string;
+            };
+            updatedBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        DirectoryConnection: {
+            id: string;
+            name: string;
+            providerType: string;
+            loginProviderId?: string;
+            credentialRef?: string;
+            status: string;
+            enabled: boolean;
+            /** Format: date-time */
+            lastValidatedAt?: string;
+            createdBy?: string;
+            updatedBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            policy?: components["schemas"]["DirectoryConnectionPolicy"];
+        };
+        DirectoryConnectionInput: {
+            name: string;
+            providerType: string;
+            loginProviderId?: string;
+            credentialRef?: string;
+            enabled?: boolean;
+            policy?: components["schemas"]["DirectoryConnectionPolicy"];
+        };
+        DirectoryConnectionEnvelope: {
+            data: components["schemas"]["DirectoryConnection"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        DirectoryConnectionListEnvelope: {
+            data: components["schemas"]["DirectoryConnection"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        DirectoryConnectionValidation: {
+            connectionId: string;
+            valid: boolean;
+            status?: string;
+            message?: string;
+            /** Format: date-time */
+            checkedAt?: string;
+        };
+        DirectoryConnectionValidationEnvelope: {
+            data: components["schemas"]["DirectoryConnectionValidation"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        DirectoryConflict: {
+            id: string;
+            connectionId: string;
+            objectType: string;
+            externalId: string;
+            reason: string;
+            status: string;
+            resolution?: string;
+            resolvedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+        };
+        DirectoryConflictEnvelope: {
+            data: components["schemas"]["DirectoryConflict"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        DirectoryConflictListEnvelope: {
+            data: components["schemas"]["DirectoryConflict"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        DirectoryConflictResolutionInput: {
+            resolution: string;
+            targetUserId?: string;
+            comment?: string;
+        };
+        DirectoryActionResult: {
+            status: string;
+            id?: string;
+            message?: string;
+        };
+        DirectoryActionResultEnvelope: {
+            data: components["schemas"]["DirectoryActionResult"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        AuthSessionRecord: {
+            id: string;
+            userId: string;
+            clientType?: string;
+            status: string;
+            sourceIp?: string;
+            userAgent?: string;
+            current?: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        AuthSessionListEnvelope: {
+            data: components["schemas"]["AuthSessionRecord"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        AuthProviderLinkResult: {
+            providerId: string;
+            redirectUrl: string;
+            state?: string;
+        };
+        AuthProviderLinkEnvelope: {
+            data: components["schemas"]["AuthProviderLinkResult"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        KnowledgeAgenticSearchRequest: {
+            knowledgeBaseIds?: string[];
+            goal?: string;
+            roundQueries: string[][];
+            topK?: number;
+        };
+        KnowledgeAgenticSearchRound: {
+            round: number;
+            queries: string[];
+            hitCount: number;
+        };
+        KnowledgeAgenticSearchResult: {
+            goal?: string;
+            rounds: components["schemas"]["KnowledgeAgenticSearchRound"][];
+            citations: components["schemas"]["KnowledgeCitation"][];
+        };
+        KnowledgeAgenticSearchEnvelope: {
+            data: components["schemas"]["KnowledgeAgenticSearchResult"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        ModuleStateSummary: {
+            key: string;
+            name: string;
+            enabled: boolean;
+            status?: string;
+            description?: string;
+        };
+        ModuleStateListEnvelope: {
+            data: components["schemas"]["ModuleStateSummary"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        SystemRuntimeMetrics: {
+            goroutines: number;
+            /** Format: int64 */
+            heapAllocBytes: number;
+            /** Format: int64 */
+            sysBytes?: number;
+            gcCount?: number;
+            /** Format: int64 */
+            uptimeSeconds: number;
+            /** Format: date-time */
+            observedAt?: string;
+        };
+        SystemRuntimeMetricsEnvelope: {
+            data: components["schemas"]["SystemRuntimeMetrics"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        PermissionSnapshotEnvelope: {
+            data: components["schemas"]["PermissionSnapshot"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        AnnouncementRecord: {
+            id: string;
+            title: string;
+            content?: string;
+            severity?: string;
+            status: string;
+            audienceScope?: string;
+            pinned?: boolean;
+            read?: boolean;
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AnnouncementInput: {
+            title: string;
+            content: string;
+            severity?: string;
+            audienceScope?: string;
+            pinned?: boolean;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        AnnouncementEnvelope: {
+            data: components["schemas"]["AnnouncementRecord"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        AnnouncementListEnvelope: {
+            data: components["schemas"]["AnnouncementRecord"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        TemplateUsageItem: {
+            applicationId: string;
+            applicationName: string;
+            environmentId?: string;
+            environmentName?: string;
+            serviceId?: string;
+            serviceName?: string;
+        };
+        TemplateUsageListEnvelope: {
+            data: components["schemas"]["TemplateUsageItem"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        BuildRecordEnvelope: {
+            data: components["schemas"]["BuildRecord"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        ReleaseRecordEnvelope: {
+            data: components["schemas"]["ReleaseRecord"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        ReleaseRecordListEnvelope: {
+            data: components["schemas"]["ReleaseRecord"][];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        ReleaseTriggerRequest: {
+            applicationId: string;
+            environmentId: string;
+            applicationEnvironmentId?: string;
+            bundleId?: string;
+            version?: string;
+            comment?: string;
+        };
+        DeliveryWorkloadRuntimeDetail: {
+            applicationId?: string;
+            applicationEnvironmentId?: string;
+            clusterId?: string;
+            namespace?: string;
+            workloadKind?: string;
+            workloadName: string;
+            status: string;
+            readyReplicas?: number;
+            desiredReplicas?: number;
+            image?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        DeliveryWorkloadRuntimeEnvelope: {
+            data: components["schemas"]["DeliveryWorkloadRuntimeDetail"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
     };
     responses: {
         /** @description Stable redacted Identity protocol or management error. */
@@ -40144,6 +41428,12 @@ export interface components {
         SohaCacheModeHeader: "default" | "bypass" | "read-only" | "refresh";
         /** @description Kubernetes UID observed in the workload list or detail. When supplied, deletion requires this identity and rejects a same-name replacement. */
         KubernetesExpectedWorkloadUID: string;
+        DirectoryConflictID: string;
+        IdentityLinkID: string;
+        IdentitySuppressionID: string;
+        BuildID: string;
+        ReleaseID: string;
+        WorkloadName: string;
     };
     requestBodies: never;
     headers: {
@@ -42818,6 +44108,61 @@ export type HostedAppAccessDecisionKind = components['schemas']['HostedAppAccess
 export type HostedAppGatewayAccessDecision = components['schemas']['HostedAppGatewayAccessDecision'];
 export type AppHostingGatewayAccessDecision = components['schemas']['AppHostingGatewayAccessDecision'];
 export type HostedAppGatewayAccessCheckResponse = components['schemas']['HostedAppGatewayAccessCheckResponse'];
+export type DockerHost = components['schemas']['DockerHost'];
+export type DockerHostPage = components['schemas']['DockerHostPage'];
+export type DockerHostPageEnvelope = components['schemas']['DockerHostPageEnvelope'];
+export type DockerProjectPage = components['schemas']['DockerProjectPage'];
+export type DockerProjectPageEnvelope = components['schemas']['DockerProjectPageEnvelope'];
+export type DockerService = components['schemas']['DockerService'];
+export type DockerServiceListEnvelope = components['schemas']['DockerServiceListEnvelope'];
+export type PluginExtensionRecord = components['schemas']['PluginExtensionRecord'];
+export type PluginExtensionRecordListEnvelope = components['schemas']['PluginExtensionRecordListEnvelope'];
+export type IdentityProviderCapability = components['schemas']['IdentityProviderCapability'];
+export type IdentityProviderCapabilityListEnvelope = components['schemas']['IdentityProviderCapabilityListEnvelope'];
+export type IdentitySigningKey = components['schemas']['IdentitySigningKey'];
+export type IdentitySigningKeyEnvelope = components['schemas']['IdentitySigningKeyEnvelope'];
+export type IdentityOutpostTokenRotationResult = components['schemas']['IdentityOutpostTokenRotationResult'];
+export type IdentityOutpostTokenRotationEnvelope = components['schemas']['IdentityOutpostTokenRotationEnvelope'];
+export type IdentityAuditEvent = components['schemas']['IdentityAuditEvent'];
+export type IdentityAuditEventListEnvelope = components['schemas']['IdentityAuditEventListEnvelope'];
+export type DirectoryConnectionPolicy = components['schemas']['DirectoryConnectionPolicy'];
+export type DirectoryConnection = components['schemas']['DirectoryConnection'];
+export type DirectoryConnectionInput = components['schemas']['DirectoryConnectionInput'];
+export type DirectoryConnectionEnvelope = components['schemas']['DirectoryConnectionEnvelope'];
+export type DirectoryConnectionListEnvelope = components['schemas']['DirectoryConnectionListEnvelope'];
+export type DirectoryConnectionValidation = components['schemas']['DirectoryConnectionValidation'];
+export type DirectoryConnectionValidationEnvelope = components['schemas']['DirectoryConnectionValidationEnvelope'];
+export type DirectoryConflict = components['schemas']['DirectoryConflict'];
+export type DirectoryConflictEnvelope = components['schemas']['DirectoryConflictEnvelope'];
+export type DirectoryConflictListEnvelope = components['schemas']['DirectoryConflictListEnvelope'];
+export type DirectoryConflictResolutionInput = components['schemas']['DirectoryConflictResolutionInput'];
+export type DirectoryActionResult = components['schemas']['DirectoryActionResult'];
+export type DirectoryActionResultEnvelope = components['schemas']['DirectoryActionResultEnvelope'];
+export type AuthSessionRecord = components['schemas']['AuthSessionRecord'];
+export type AuthSessionListEnvelope = components['schemas']['AuthSessionListEnvelope'];
+export type AuthProviderLinkResult = components['schemas']['AuthProviderLinkResult'];
+export type AuthProviderLinkEnvelope = components['schemas']['AuthProviderLinkEnvelope'];
+export type KnowledgeAgenticSearchRequest = components['schemas']['KnowledgeAgenticSearchRequest'];
+export type KnowledgeAgenticSearchRound = components['schemas']['KnowledgeAgenticSearchRound'];
+export type KnowledgeAgenticSearchResult = components['schemas']['KnowledgeAgenticSearchResult'];
+export type KnowledgeAgenticSearchEnvelope = components['schemas']['KnowledgeAgenticSearchEnvelope'];
+export type ModuleStateSummary = components['schemas']['ModuleStateSummary'];
+export type ModuleStateListEnvelope = components['schemas']['ModuleStateListEnvelope'];
+export type SystemRuntimeMetrics = components['schemas']['SystemRuntimeMetrics'];
+export type SystemRuntimeMetricsEnvelope = components['schemas']['SystemRuntimeMetricsEnvelope'];
+export type PermissionSnapshotEnvelope = components['schemas']['PermissionSnapshotEnvelope'];
+export type AnnouncementRecord = components['schemas']['AnnouncementRecord'];
+export type AnnouncementInput = components['schemas']['AnnouncementInput'];
+export type AnnouncementEnvelope = components['schemas']['AnnouncementEnvelope'];
+export type AnnouncementListEnvelope = components['schemas']['AnnouncementListEnvelope'];
+export type TemplateUsageItem = components['schemas']['TemplateUsageItem'];
+export type TemplateUsageListEnvelope = components['schemas']['TemplateUsageListEnvelope'];
+export type BuildRecordEnvelope = components['schemas']['BuildRecordEnvelope'];
+export type ReleaseRecordEnvelope = components['schemas']['ReleaseRecordEnvelope'];
+export type ReleaseRecordListEnvelope = components['schemas']['ReleaseRecordListEnvelope'];
+export type ReleaseTriggerRequest = components['schemas']['ReleaseTriggerRequest'];
+export type DeliveryWorkloadRuntimeDetail = components['schemas']['DeliveryWorkloadRuntimeDetail'];
+export type DeliveryWorkloadRuntimeEnvelope = components['schemas']['DeliveryWorkloadRuntimeEnvelope'];
 export type ResponseIdentityError = components['responses']['IdentityError'];
 export type ResponseError = components['responses']['Error'];
 export type ResponseComputeError = components['responses']['ComputeError'];
@@ -42967,6 +44312,12 @@ export type ParameterSohaUpstreamIdHeader = components['parameters']['SohaUpstre
 export type ParameterSohaRouteTraceHeader = components['parameters']['SohaRouteTraceHeader'];
 export type ParameterSohaCacheModeHeader = components['parameters']['SohaCacheModeHeader'];
 export type ParameterKubernetesExpectedWorkloadUid = components['parameters']['KubernetesExpectedWorkloadUID'];
+export type ParameterDirectoryConflictId = components['parameters']['DirectoryConflictID'];
+export type ParameterIdentityLinkId = components['parameters']['IdentityLinkID'];
+export type ParameterIdentitySuppressionId = components['parameters']['IdentitySuppressionID'];
+export type ParameterBuildId = components['parameters']['BuildID'];
+export type ParameterReleaseId = components['parameters']['ReleaseID'];
+export type ParameterWorkloadName = components['parameters']['WorkloadName'];
 export type HeaderSohaRouteIdHeader = components['headers']['SohaRouteIDHeader'];
 export type HeaderSohaSelectedUpstreamIdHeader = components['headers']['SohaSelectedUpstreamIDHeader'];
 export type HeaderSohaProviderKindHeader = components['headers']['SohaProviderKindHeader'];
@@ -53585,6 +54936,41 @@ export interface operations {
             400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listDockerProjects: {
+        parameters: {
+            query?: {
+                hostId?: string;
+                status?: string;
+                sourceKind?: string;
+                search?: string;
+                environment?: string;
+                page?: number;
+                pageSize?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Docker inventory listing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DockerProjectPageEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     createDockerProject: {
@@ -68516,6 +69902,34 @@ export interface operations {
             404: components["responses"]["IdentityError"];
         };
     };
+    patchIdentityApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityApplicationID: components["parameters"]["IdentityApplicationID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityApplicationInput"];
+            };
+        };
+        responses: {
+            /** @description Updated identity application. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityApplicationEnvelope"];
+                };
+            };
+            400: components["responses"]["IdentityError"];
+            404: components["responses"]["IdentityError"];
+        };
+    };
     listIdentityProviders: {
         parameters: {
             query?: never;
@@ -68630,6 +70044,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["IdentityError"];
+        };
+    };
+    patchIdentityProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityProviderID: components["parameters"]["IdentityProviderID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityProviderInput"];
+            };
+        };
+        responses: {
+            /** @description Updated identity provider. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityProviderEnvelope"];
+                };
+            };
+            400: components["responses"]["IdentityError"];
             404: components["responses"]["IdentityError"];
         };
     };
@@ -68832,6 +70274,34 @@ export interface operations {
             404: components["responses"]["IdentityError"];
         };
     };
+    patchIdentityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityPolicyID: components["parameters"]["IdentityPolicyID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Updated identity policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityPolicyEnvelope"];
+                };
+            };
+            400: components["responses"]["IdentityError"];
+            404: components["responses"]["IdentityError"];
+        };
+    };
     listIdentityOutposts: {
         parameters: {
             query?: never;
@@ -68946,6 +70416,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["IdentityError"];
+        };
+    };
+    patchIdentityOutpost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityOutpostID: components["parameters"]["IdentityOutpostID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityOutpostInput"];
+            };
+        };
+        responses: {
+            /** @description Updated identity outpost. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityOutpostEnvelope"];
+                };
+            };
+            400: components["responses"]["IdentityError"];
             404: components["responses"]["IdentityError"];
         };
     };
@@ -69114,6 +70612,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["IdentityError"];
+        };
+    };
+    patchIdentityOIDCClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oidcClientID: components["parameters"]["OIDCClientID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCClientInput"];
+            };
+        };
+        responses: {
+            /** @description Updated OIDC client. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCClientEnvelope"];
+                };
+            };
+            400: components["responses"]["IdentityError"];
             404: components["responses"]["IdentityError"];
         };
     };
@@ -77768,6 +79294,38 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    getKubernetesServiceYaml: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                serviceName: components["parameters"]["KubernetesServiceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     applyKubernetesServiceYaml: {
         parameters: {
             query: {
@@ -77803,6 +79361,38 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    getKubernetesIngressYaml: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     applyKubernetesIngressYaml: {
         parameters: {
             query: {
@@ -77835,6 +79425,38 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             501: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesSecretYaml: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -80316,6 +81938,1710 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesConfigMapYaml: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesPersistentVolumeClaimYaml: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesPersistentVolumeYaml: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesStorageClassYaml: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesServiceAccountYaml: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesRoleYaml: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getKubernetesRoleBindingYaml: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                name: components["parameters"]["KubernetesResourceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Kubernetes resource YAML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResourceYamlEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listDockerHosts: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                environment?: string;
+                architecture?: string;
+                page?: number;
+                pageSize?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Docker inventory listing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DockerHostPageEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listDockerServices: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                hostId?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Docker inventory listing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DockerServiceListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listIdentityProviderCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Supported identity provider protocol capabilities. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityProviderCapabilityListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listIdentityAuditEvents: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                providerId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identity login and access audit events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityAuditEventListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rotateIdentityProviderSigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityProviderID: components["parameters"]["IdentityProviderID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rotated identity provider signing key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySigningKeyEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rotateIdentityOutpostToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityOutpostID: components["parameters"]["IdentityOutpostID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rotated outpost runtime token. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityOutpostTokenRotationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listRuntimePluginExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active plugin extensions registered for scope runtime. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginExtensionRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listResourcePluginExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active plugin extensions registered for scope resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginExtensionRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMetricsPluginExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active plugin extensions registered for scope metrics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginExtensionRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAlertPluginExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active plugin extensions registered for scope alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginExtensionRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAIPluginExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active plugin extensions registered for scope ai. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginExtensionRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAuthPluginExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active plugin extensions registered for scope auth. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginExtensionRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listIdentityPluginExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active plugin extensions registered for scope identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginExtensionRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listUIPluginExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active plugin extensions registered for scope ui. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginExtensionRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listDirectoryConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Directory sync connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryConnectionListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createDirectoryConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectoryConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description Created directory sync connection. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryConnectionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getDirectoryConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionID: components["parameters"]["DirectoryConnectionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Directory sync connection detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryConnectionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateDirectoryConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionID: components["parameters"]["DirectoryConnectionID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectoryConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description Updated directory sync connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryConnectionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteDirectoryConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionID: components["parameters"]["DirectoryConnectionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted directory sync connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryActionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    validateDirectoryConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionID: components["parameters"]["DirectoryConnectionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Directory sync connection validation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryConnectionValidationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    cancelDirectoryConnectionSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionID: components["parameters"]["DirectoryConnectionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled active directory sync run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryActionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listDirectoryConflicts: {
+        parameters: {
+            query?: {
+                connectionId?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Directory identity synchronization conflicts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryConflictListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    resolveDirectoryConflict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conflictID: components["parameters"]["DirectoryConflictID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectoryConflictResolutionInput"];
+            };
+        };
+        responses: {
+            /** @description Resolved directory conflict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryConflictEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    unlinkDirectoryIdentityLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityID: components["parameters"]["IdentityLinkID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked external identity record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryActionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    clearDirectoryIdentityLinkSuppression: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suppressionID: components["parameters"]["IdentitySuppressionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared external identity link suppression. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryActionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAuthSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current user active sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revokeAuthSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: components["parameters"]["SessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryActionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    linkAuthProfileIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerID: components["parameters"]["ProviderID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identity provider linking flow initiated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthProviderLinkEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    runKnowledgeAgenticSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeAgenticSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Multi-round agentic knowledge search result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeAgenticSearchEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    publishManifestPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestPackageID: components["parameters"]["ManifestPackageID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published manifest package. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManifestPackageEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBuildTemplateUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                buildTemplateID: components["parameters"]["BuildTemplateID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Applications referencing this build template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateUsageListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkflowTemplateUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowTemplateID: components["parameters"]["WorkflowTemplateID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Applications referencing this workflow template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateUsageListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getDeliveryRuntimeBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                buildID: components["parameters"]["BuildID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime build detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildRecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getDeliveryRuntimeRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseID: components["parameters"]["ReleaseID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime release detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getDeliveryRuntimeReleaseBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bundleID: components["parameters"]["BundleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime release bundle detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseBundleEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getDeliveryRuntimeExecutionTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskID: components["parameters"]["TaskID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime execution task detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionTaskEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                buildID: components["parameters"]["BuildID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Build record detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildRecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listReleases: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                environmentId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Release records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRecordListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseID: components["parameters"]["ReleaseID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Release record detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    triggerRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseTriggerRequest"];
+            };
+        };
+        responses: {
+            /** @description Release triggered. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getApplicationEnvironmentWorkloadRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                workloadName: components["parameters"]["WorkloadName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live workload runtime summary for an application environment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryWorkloadRuntimeEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled Soha platform modules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleStateListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getSystemRuntimeMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Soha server runtime metrics snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemRuntimeMetricsEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAccessPermissionSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective permission and visible menu snapshot for the current principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionSnapshotEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description System announcements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementInput"];
+            };
+        };
+        responses: {
+            /** @description Created announcement. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAnnouncementInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published announcements visible in the caller inbox. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcementID: components["parameters"]["AnnouncementID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Announcement detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcementID: components["parameters"]["AnnouncementID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementInput"];
+            };
+        };
+        responses: {
+            /** @description Updated announcement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcementID: components["parameters"]["AnnouncementID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted announcement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryActionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    markAnnouncementRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcementID: components["parameters"]["AnnouncementID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Announcement read succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    publishAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcementID: components["parameters"]["AnnouncementID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Announcement publish succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcementID: components["parameters"]["AnnouncementID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Announcement withdraw succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

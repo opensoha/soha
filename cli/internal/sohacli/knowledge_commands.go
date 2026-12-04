@@ -12,7 +12,7 @@ var secretReferencePattern = regexp.MustCompile(`^(?:secret:[^\s]{1,240}|soha://
 
 func runKnowledge(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) == 0 {
-		return fmt.Errorf("knowledge requires a subcommand: search, connectors, sync, or rebuild")
+		return fmt.Errorf("knowledge requires a subcommand: bases, sources, documents, sync-runs, index-revisions, search, connectors, sync, or rebuild")
 	}
 	switch args[0] {
 	case "bases", "sources", "documents", "sync-runs", "index-revisions":

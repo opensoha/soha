@@ -418,13 +418,15 @@ def validate_catalog_permission_keys(
             raise ValidationError(
                 f"{rel(source)}: {item_kind} {item[identity_field]!r} references unknown permission keys {unknown}"
             )
-        legacy_manage = sorted(
-            key for key in item.get("permissionKeys", []) if definitions[key].get("action") == "manage"
+        legacy_or_inactive = sorted(
+            key
+            for key in item.get("permissionKeys", [])
+            if definitions[key].get("status") != "active" or definitions[key].get("assignable") is not True
         )
-        if legacy_manage:
+        if legacy_or_inactive:
             raise ValidationError(
-                f"{rel(source)}: {item_kind} {item[identity_field]!r} references legacy manage "
-                f"permission keys {legacy_manage}"
+                f"{rel(source)}: {item_kind} {item[identity_field]!r} references non-active or legacy "
+                f"permission keys {legacy_or_inactive}"
             )
 
 
@@ -644,6 +646,7 @@ def validate_skill_capabilities(
     catalog_tools: dict[str, dict[str, Any]],
     ai_platform_capabilities: dict[str, dict[str, Any]],
     known_permission_keys: set[str] | None,
+    permission_catalog: dict[str, Any] | None = None,
 ) -> None:
     category = meta["category"]
     if category not in ALLOWED_SKILL_CATEGORIES:
@@ -679,6 +682,17 @@ def validate_skill_capabilities(
         unknown_permissions = sorted(set(meta.get("permissionKeys", [])) - known_permission_keys)
         if unknown_permissions:
             raise ValidationError(f"{rel(path)}: unknown permission keys {unknown_permissions}")
+        if permission_catalog is not None:
+            definitions = {p["key"]: p for p in permission_catalog["permissions"]}
+            inactive_permissions = sorted(
+                key
+                for key in meta.get("permissionKeys", [])
+                if definitions[key].get("status") != "active" or definitions[key].get("assignable") is not True
+            )
+            if inactive_permissions:
+                raise ValidationError(
+                    f"{rel(path)}: references non-active or legacy permission keys {inactive_permissions}"
+                )
 
 
 def extract_gateway_capability_names_from_source(path: Path, function_name: str, type_name: str) -> set[str]:
@@ -703,13 +717,33 @@ def extract_gateway_tool_names_from_source(path: Path) -> set[str]:
         re.DOTALL,
     )
     if catalogs:
-        names = set(re.findall(r'(?m)^\s*Name:\s+"([^"]+)"', "\n".join(catalogs)))
+        names = set(re.findall(r'(?m)^\s*Name:\s+"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"', "\n".join(catalogs)))
     else:
         names = extract_gateway_capability_names_from_source(path, "defaultTools", "ToolCapability")
-    for provider_name in ("knowledge_provider.go", "delivery_provider.go", "draft_provider.go", "docker_project_provider.go", "observability_provider.go", "virtualization_provider.go", "resource_creation_provider.go", "conditional_resource_provider.go", "workload_scale_assessment.go", "pod_execution_provider.go"):
-        provider = path.with_name(provider_name)
-        if provider.exists():
-            names.update(re.findall(r'(?:^\s*|\{)Name:\s+"([^"]+)"', provider.read_text(), re.MULTILINE))
+    provider_files = sorted(
+        p for p in path.parent.glob("*_provider.go") if not p.name.endswith("_test.go")
+    )
+    scale_file = path.with_name("workload_scale_assessment.go")
+    if scale_file.exists():
+        provider_files.append(scale_file)
+    for provider in provider_files:
+        provider_text = provider.read_text()
+        names.update(
+            re.findall(
+                r'(?:^\s*|\{)Name:\s+"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"',
+                provider_text,
+                re.MULTILINE,
+            )
+        )
+        prof_match = re.search(
+            r'for _,\s*kind\s*:=\s*range\s*\[\]string\{([^}]+)\}.*?name\s*:=\s*"([^"]+)"\s*\+\s*kind\s*\+\s*"([^"]+)"',
+            provider_text,
+            re.DOTALL,
+        )
+        if prof_match:
+            prefix, suffix = prof_match.group(2), prof_match.group(3)
+            for kind in re.findall(r'"([^"]+)"', prof_match.group(1)):
+                names.add(f"{prefix}{kind}{suffix}")
     return names
 
 
@@ -721,7 +755,21 @@ def extract_gateway_prompt_names_from_source(path: Path) -> set[str]:
     return extract_gateway_capability_names_from_source(path, "defaultPrompts", "PromptCapability")
 
 
-def extract_platform_capability_keys_from_source(path: Path) -> set[str]:
+def _load_contracts_resource_constants(platform_source_path: Path) -> dict[str, str]:
+    constants: dict[str, str] = {}
+    soha_root = platform_source_path.resolve().parents[3]
+    resource_dir = soha_root / "contracts" / "resource"
+    if not resource_dir.is_dir():
+        return constants
+    for go_file in sorted(resource_dir.glob("*.go")):
+        if go_file.name.endswith("_test.go"):
+            continue
+        for name, value in re.findall(r'(?m)^\s*([A-Z][A-Za-z0-9_]*)\s*=\s*"([^"]+)"', go_file.read_text()):
+            constants[name] = value
+    return constants
+
+
+def extract_platform_capabilities_from_source(path: Path) -> dict[str, tuple[str, str]]:
     if not path.exists():
         raise ValidationError(f"{path}: platform capability source was requested but does not exist")
     text = path.read_text()
@@ -732,7 +780,25 @@ def extract_platform_capability_keys_from_source(path: Path) -> set[str]:
     )
     if not match:
         raise ValidationError(f"{path}: could not locate DefaultCapabilityMatrix")
-    return set(re.findall(r'\bcapability\("([^"]+)"', match.group("body")))
+    constants = _load_contracts_resource_constants(path)
+    entries: dict[str, tuple[str, str]] = {}
+    for line in match.group("body").splitlines():
+        cap_match = re.search(r'\bcapability\((?:"([^"]+)"|[A-Za-z_][A-Za-z0-9_]*\.([A-Z][A-Za-z0-9_]*))', line)
+        if not cap_match:
+            continue
+        key = cap_match.group(1) or constants.get(cap_match.group(2), "")
+        if not key:
+            raise ValidationError(f"{path}: unresolved capability constant {cap_match.group(2)!r}")
+        statuses = re.findall(r'\b(available|partial|unsupported)\(', line)
+        if len(statuses) >= 2:
+            entries[key] = (statuses[-2], statuses[-1])
+        else:
+            entries[key] = ("", "")
+    return entries
+
+
+def extract_platform_capability_keys_from_source(path: Path) -> set[str]:
+    return set(extract_platform_capabilities_from_source(path).keys())
 
 
 def validate_gateway_catalog_source_drift(catalog: dict[str, Any], gateway_catalog_source: Path | None) -> None:
@@ -768,12 +834,28 @@ def validate_gateway_catalog_source_drift(catalog: dict[str, Any], gateway_catal
 def validate_platform_catalog_source_drift(catalog: dict[str, Any], platform_capability_source: Path | None) -> None:
     if platform_capability_source is None:
         return
-    source_keys = extract_platform_capability_keys_from_source(platform_capability_source)
-    catalog_keys = {capability["key"] for capability in catalog["capabilities"]}
+    source_entries = extract_platform_capabilities_from_source(platform_capability_source)
+    source_keys = set(source_entries.keys())
+    catalog_by_key = {capability["key"]: capability for capability in catalog["capabilities"]}
+    catalog_keys = set(catalog_by_key.keys())
     if source_keys != catalog_keys:
         raise ValidationError(
             f"{rel(PLATFORM_CATALOG_PATH)}: platform capability snapshot differs from {platform_capability_source}: "
             f"missing={sorted(source_keys - catalog_keys)} extra={sorted(catalog_keys - source_keys)}"
+        )
+    status_mismatches: list[str] = []
+    for key, (src_direct, src_agent) in sorted(source_entries.items()):
+        entry = catalog_by_key[key]
+        cat_direct = entry.get("direct", {}).get("status", "")
+        cat_agent = entry.get("agent", {}).get("status", "")
+        if src_direct and cat_direct != src_direct:
+            status_mismatches.append(f"{key}.direct={cat_direct!r} (want {src_direct!r})")
+        if src_agent and cat_agent != src_agent:
+            status_mismatches.append(f"{key}.agent={cat_agent!r} (want {src_agent!r})")
+    if status_mismatches:
+        raise ValidationError(
+            f"{rel(PLATFORM_CATALOG_PATH)}: platform capability status differs from {platform_capability_source}: "
+            f"{', '.join(status_mismatches)}"
         )
 
 
@@ -782,6 +864,7 @@ def validate_skills(
     contract_schema_path: Path | None,
     ai_platform_capabilities: dict[str, dict[str, Any]],
     known_permission_keys: set[str] | None,
+    permission_catalog: dict[str, Any] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     schema = load_schema("skill-frontmatter.schema.json")
     contract_schema = load_contract_schema(contract_schema_path, "skill") if contract_schema_path is not None else None
@@ -803,7 +886,7 @@ def validate_skills(
             raise ValidationError(f"{rel(path)}: duplicate skill id {skill_id!r}")
         if path.parent.name != skill_id:
             raise ValidationError(f"{rel(path)}: parent directory must match skill id {skill_id!r}")
-        validate_skill_capabilities(path, meta, catalog_tools, ai_platform_capabilities, known_permission_keys)
+        validate_skill_capabilities(path, meta, catalog_tools, ai_platform_capabilities, known_permission_keys, permission_catalog)
         validate_skill_body(path, meta, body)
         skills_by_id[skill_id] = meta
         index_entries.append(
@@ -1312,7 +1395,13 @@ def highest_risk(levels: list[str]) -> str:
 
 
 def gateway_approval_required(refs: list[str], gateway_tools: dict[str, dict[str, Any]]) -> bool:
-    return RISK_LEVEL_ORDER[highest_gateway_risk(refs, gateway_tools)] >= RISK_LEVEL_ORDER["execute"]
+    if RISK_LEVEL_ORDER[highest_gateway_risk(refs, gateway_tools)] >= RISK_LEVEL_ORDER["execute"]:
+        return True
+    for ref in refs:
+        tool = gateway_tools.get(ref)
+        if tool is not None and tool.get("requiresApproval"):
+            return True
+    return False
 
 
 def platform_approval_required(refs: list[str], platform_capabilities: dict[str, dict[str, Any]]) -> bool:
@@ -1676,6 +1765,7 @@ def run_validation(args: argparse.Namespace) -> tuple[int, dict[str, Any], dict[
 
         current_check = "permission-catalog-conformance"
         known_permission_keys: set[str] | None = None
+        permission_catalog: dict[str, Any] | None = None
         if args.contracts_permission_catalog is None:
             checks.append(check(current_check, "skipped", reason="soha-contracts permission catalog was not provided"))
         else:
@@ -1750,6 +1840,7 @@ def run_validation(args: argparse.Namespace) -> tuple[int, dict[str, Any], dict[
             args.contracts_skill_schema,
             ai_platform_capabilities,
             known_permission_keys,
+            permission_catalog,
         )
         context["skills_by_id"] = skills_by_id
         summary["skills"] = len(skills_by_id)

@@ -23,6 +23,8 @@ export const MENU_SECTION_ORDER = [
   'delivery',
   'delivery-records',
   'delivery-platform',
+  'virtualization',
+  'runtime',
   'catalog',
   'admin',
 ] as const
@@ -54,6 +56,8 @@ const MENU_SECTION_LABELS: Record<MenuSectionKey, { zh: string; en: string }> = 
   delivery: { zh: '持续交付', en: 'Delivery' },
   'delivery-records': { zh: '交付记录', en: 'Delivery Records' },
   'delivery-platform': { zh: '平台配置', en: 'Platform Configuration' },
+  virtualization: { zh: '虚拟化', en: 'Virtualization' },
+  runtime: { zh: '容器运行时', en: 'Container Runtime' },
   catalog: { zh: 'Catalog', en: 'Catalog' },
   admin: { zh: '管理', en: 'Admin' },
 }
@@ -115,6 +119,10 @@ const MENU_SECTION_ALIASES: Record<string, MenuSectionKey> = {
   records: 'delivery-records',
   'delivery-platform': 'delivery-platform',
   'platform-config': 'delivery-platform',
+  virtualization: 'virtualization',
+  vm: 'virtualization',
+  runtime: 'runtime',
+  docker: 'runtime',
   catalog: 'catalog',
   admin: 'admin',
 }

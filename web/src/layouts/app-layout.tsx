@@ -687,6 +687,12 @@ export function AppLayout() {
         path: '/portal/profile',
       },
       {
+        id: '/account/endpoint-devices',
+        label: t('route.account-endpoint-devices.title', localeCode === 'en_US' ? 'My Devices' : '我的设备'),
+        icon: resolveMenuIcon('desktop'),
+        path: '/account/endpoint-devices',
+      },
+      {
         id: '/about',
         label: t('layout.about', '关于'),
         icon: resolveMenuIcon('info'),
@@ -944,7 +950,12 @@ export function AppLayout() {
     if (
       currentMeta.id === 'provider-portal-security' ||
       currentMeta.id === 'provider-portal-profile' ||
-      currentMeta.id === 'provider-portal-application-detail'
+      currentMeta.id === 'provider-portal-application-detail' ||
+      currentMeta.id === 'provider-portal-inbox' ||
+      currentMeta.id === 'provider-portal-colleague-works' ||
+      currentMeta.id === 'provider-portal-my-apps' ||
+      currentMeta.id === 'provider-portal-colleague-author' ||
+      currentMeta.id === 'provider-portal-space-map'
     ) {
       routes.push({
         name: currentWorkbenchOption?.label ?? t('route.provider-portal.title', '门户首页'),
@@ -1149,6 +1160,31 @@ export function AppLayout() {
       })
     }
     visitNav(primaryNav)
+
+    const seenPaths = new Set(entries.map((entry) => entry.meta))
+    const quickShortcuts: Array<{ id: string; path: string; zh: string; en: string; icon: string; perm?: string }> = [
+      { id: 'portal-inbox', path: '/portal/inbox', zh: '门户 / 待办收件箱', en: 'Portal / Inbox', icon: 'mail', perm: 'identity.portal.view' },
+      { id: 'portal-colleague-works', path: '/portal/colleague-works', zh: '门户 / 同事作品', en: 'Portal / Colleague Works', icon: 'blocks', perm: 'identity.portal.view' },
+      { id: 'portal-my-apps', path: '/portal/my-apps', zh: '门户 / 我的作品', en: 'Portal / My Apps', icon: 'globe', perm: 'apphosting.apps.view' },
+      { id: 'space-office', path: '/space/office', zh: '空间工作台 / 办公区', en: 'Space / Office', icon: 'map', perm: 'identity.portal.view' },
+      { id: 'space-machine-room', path: '/space/machine-room', zh: '空间工作台 / 机房', en: 'Space / Machine Room', icon: 'server', perm: 'space_map.machine_room.view' },
+      { id: 'space-assistants', path: '/space/assistants', zh: '空间工作台 / 个人助手', en: 'Space / Assistants', icon: 'bot', perm: 'identity.portal.view' },
+      { id: 'space-network', path: '/space/network', zh: '空间工作台 / 公司网络', en: 'Space / Corporate Network', icon: 'network', perm: 'identity.portal.view' },
+      { id: 'heya-home', path: '/heya', zh: 'Heya 个人助手', en: 'Heya Assistant', icon: 'sparkles', perm: 'observe.ai.chat' },
+      { id: 'account-devices', path: '/account/endpoint-devices', zh: '个人中心 / 我的设备', en: 'Account / My Devices', icon: 'desktop' },
+    ]
+    quickShortcuts.forEach((shortcut) => {
+      if (seenPaths.has(shortcut.path)) return
+      if (shortcut.perm && !snapshot?.permissionKeys?.includes(shortcut.perm)) return
+      entries.push({
+        group: navGroup,
+        icon: resolveMenuIcon(shortcut.icon) ?? <SearchOutlined />,
+        id: `shortcut-${shortcut.id}`,
+        label: localeCode === 'en_US' ? shortcut.en : shortcut.zh,
+        meta: shortcut.path,
+        onRun: () => navigate(shortcut.path),
+      })
+    })
 
     const wbGroup = localeCode === 'zh_CN' ? '切换工作台' : 'Switch Workbench'
     workbenchOptions.forEach((wb) => {

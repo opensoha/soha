@@ -42,7 +42,13 @@ func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig,
 	if heya != nil {
 		opts = append(opts, appinbox.WithHeyaSource(heya), appinbox.WithHeyaDecisionItems(heya.listDecisionItems))
 	}
-	deps.PortalInbox = portalinboxhandler.New(appinbox.New(core.permissionResolver, opts...))
+	inboxService := appinbox.New(core.permissionResolver, opts...)
+	if gateway != nil && gateway.aiGatewayService != nil {
+		if provider, err := appaigateway.NewPortalInboxCapabilityProvider(inboxService); err == nil {
+			_ = gateway.aiGatewayService.AddCapabilityProviders(provider)
+		}
+	}
+	deps.PortalInbox = portalinboxhandler.New(inboxService)
 }
 
 func portalInboxModules(modules cfgpkg.ModulesConfig) appinbox.ModuleEnabledChecker {

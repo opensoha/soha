@@ -10,6 +10,9 @@ capabilityRefs:
   - k8s.configmaps.list
   - k8s.secrets.metadata
   - k8s.helm.releases.list
+  - k8s.tls_certificates.list
+  - k8s.secrets.certificate.read
+  - k8s.workloads.finops.read
   - k8s.pods.list
   - k8s.pods.logs
   - k8s.pods.describe

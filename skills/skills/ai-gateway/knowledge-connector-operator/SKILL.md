@@ -9,7 +9,8 @@ capabilityRefs:
   - knowledge.search
 permissionKeys:
   - ai.knowledge.connectors.view
-  - ai.knowledge.connectors.manage
+  - ai.knowledge.connectors.create
+  - ai.knowledge.connectors.validate
   - ai.knowledge.ingestion.operate
 requiredScopes:
   - aiClient

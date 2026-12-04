@@ -11,7 +11,6 @@ import (
 	"sync"
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
-	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainplugin "github.com/opensoha/soha/internal/domain/plugin"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -212,7 +211,7 @@ func (s *Service) executableConfirmationKey(ctx context.Context, actor domainide
 	}
 	switch claims.PublisherTrust {
 	case trustAcknowledged:
-		return nil, s.authorizeRepository(ctx, actor, appaccess.PermPluginManage)
+		return nil, s.authorizeRepositoryManage(ctx, actor)
 	case trustInstalled:
 		current, err := s.repo.GetInstalled(ctx, claims.ID)
 		if err == nil && samePluginSource(current.SourceInfo, claims.sourceInfo(claims.Checksum)) &&

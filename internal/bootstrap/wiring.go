@@ -1579,6 +1579,18 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 	if err != nil {
 		return apiRoutes.Dependencies{}, err
 	}
+	if gateway != nil && gateway.aiGatewayService != nil {
+		deliveryOpsProvider, err := appaigateway.NewDeliveryOpsCapabilityProvider(deliveryOpsGatewayAdapter{
+			delivery:        delivery.deliveryService,
+			templateUpdates: deliveryRoutes.templateUpdates,
+		})
+		if err != nil {
+			return apiRoutes.Dependencies{}, fmt.Errorf("build delivery ops capabilities: %w", err)
+		}
+		if err := gateway.aiGatewayService.AddCapabilityProviders(deliveryOpsProvider); err != nil {
+			return apiRoutes.Dependencies{}, fmt.Errorf("register delivery ops capabilities: %w", err)
+		}
+	}
 	if err := deliveryRoutes.startWorkers(cfg.Modules.Delivery.Enabled, infra.lifecycleCtx); err != nil {
 		return apiRoutes.Dependencies{}, err
 	}

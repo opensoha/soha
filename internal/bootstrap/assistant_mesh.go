@@ -5,6 +5,7 @@ import (
 
 	apihandlers "github.com/opensoha/soha/internal/api/handlers"
 	apiroutes "github.com/opensoha/soha/internal/api/routes"
+	appaigateway "github.com/opensoha/soha/internal/application/aigateway"
 	appmesh "github.com/opensoha/soha/internal/application/assistantmesh"
 	appcopilot "github.com/opensoha/soha/internal/application/copilot"
 	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
@@ -38,6 +39,19 @@ func wireAssistantMeshRoutes(cfg cfgpkg.Config, deps *apiroutes.Dependencies, in
 	reception := appmesh.NewReception(service, store, core.identityService, delivery.copilotService, model)
 	startPlatformReceiptCleanup(infra.lifecycleCtx, assistantMeshCleanup{service, store}, infra.logger, "assistant_mesh_inquiry_retention")
 	delegations := appmesh.NewDelegations(reception, store)
+	if gateway != nil && gateway.aiGatewayService != nil {
+		meshProvider, err := appaigateway.NewAssistantMeshCapabilityProvider(assistantMeshGatewayAdapter{
+			assets:      service,
+			reception:   reception,
+			delegations: delegations,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if err := gateway.aiGatewayService.AddCapabilityProviders(meshProvider); err != nil {
+			return nil, err
+		}
+	}
 	deps.AssistantMesh = apihandlers.NewAssistantMeshHandler(service, delivery.copilotService, sharedMCP, reception,
 		delegations, appmesh.NewInquiryAudit(service, store), appmesh.NewInheritance(service, store, repos.announcementRepository))
 	if err := wireFeishuMesh(cfg.AIGateway, infra, repos, core, reception, store); err != nil {

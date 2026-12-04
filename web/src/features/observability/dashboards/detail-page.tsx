@@ -73,7 +73,10 @@ export function ObservabilityDashboardDetailPage() {
   const dataSourcesQuery = useQuery(observabilityDashboardQueries.metricDataSources())
   const permissionQuery = usePermissionSnapshot()
   const dashboardData = readableQueryData(dashboardQuery)
-  const canManageRules = hasPermission(permissionQuery.data?.data, 'observe.alert-rules.manage')
+  const canManageRules =
+    hasPermission(permissionQuery.data?.data, 'observe.alert-rules.create') ||
+    hasPermission(permissionQuery.data?.data, 'observe.alert-rules.update') ||
+    hasPermission(permissionQuery.data?.data, 'observe.alert-rules.manage')
   const playback = useMemo(() => readDashboardPlayback(searchParams), [searchParams])
   const variables = useMemo(
     () => dashboardVariableValues(dashboardData?.variables ?? [], searchParams),

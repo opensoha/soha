@@ -53,7 +53,25 @@
       "description": "Publish static web applications or dynamic Node/Python services to workspace App Hosting with audience approval awareness, collaborator controls, workspace publishing, preflight checks, and rollback.",
       "path": "skills/ai-gateway/app-hosting-publisher/SKILL.md",
       "capabilityRefs": [
-        "gateway.manifest.read"
+        "gateway.manifest.read",
+        "apphosting.audience.search",
+        "apphosting.apps.list",
+        "apphosting.apps.create",
+        "apphosting.apps.get",
+        "apphosting.apps.visibility.set",
+        "apphosting.apps.maintainers",
+        "apphosting.apps.offline",
+        "apphosting.apps.online",
+        "apphosting.apps.preflight",
+        "apphosting.apps.revisions.list",
+        "apphosting.apps.rollback",
+        "apphosting.workspace.publish",
+        "apphosting.approvals.list",
+        "apphosting.approvals.decide",
+        "apphosting.apps.suspend",
+        "apphosting.apps.unsuspend",
+        "apphosting.revisions.logs.read",
+        "apphosting.runtime_usage.read"
       ],
       "requiredScopes": [
         "aiClient",
@@ -124,6 +142,8 @@
         "delivery.drafts.create",
         "delivery.drafts.confirm",
         "delivery.application_environments.list",
+        "delivery.application_environments.runtime_summary",
+        "delivery.application_environments.pods.list",
         "delivery.application_services.list",
         "delivery.build_sources.list",
         "delivery.release_targets.list",
@@ -142,6 +162,7 @@
         "delivery.batches.get",
         "delivery.batches.cancel",
         "delivery.batches.assess",
+        "delivery.template_updates.targets.list",
         "observability.metrics.assess"
       ],
       "requiredScopes": [
@@ -338,6 +359,9 @@
         "k8s.configmaps.list",
         "k8s.secrets.metadata",
         "k8s.helm.releases.list",
+        "k8s.tls_certificates.list",
+        "k8s.secrets.certificate.read",
+        "k8s.workloads.finops.read",
         "k8s.pods.list",
         "k8s.pods.logs",
         "k8s.pods.describe",
@@ -420,6 +444,27 @@
       ]
     },
     {
+      "id": "network-access-operator",
+      "name": "Network Access Operator",
+      "version": "0.1.0",
+      "category": "security",
+      "description": "Inspect VPN dashboards, VPN profiles and selection policies, endpoint onboarding and response events, and proxy instance connections through Soha Gateway and `soha network-access`.",
+      "path": "skills/ai-gateway/network-access-operator/SKILL.md",
+      "capabilityRefs": [
+        "network_access.vpn.dashboard.read",
+        "network_access.vpn.profiles.list",
+        "network_access.vpn.selection_policies.list",
+        "network_access.endpoint_onboarding.requests.list",
+        "network_access.endpoint_response.events.list",
+        "network_access.proxy_instances.list",
+        "network_access.proxy_connections.list"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ]
+    },
+    {
       "id": "observability",
       "name": "Observability",
       "version": "0.1.0",
@@ -467,23 +512,42 @@
       ]
     },
     {
-      "id": "plugin-administration",
-      "name": "Plugin Administration",
+      "id": "platform-backup-operator",
+      "name": "Platform Backup Operator",
       "version": "0.1.0",
-      "category": "security",
-      "description": "Plugin installation and upgrade governance planning through existing Soha Gateway evidence.",
-      "path": "skills/ai-gateway/plugin-administration/SKILL.md",
+      "category": "platform",
+      "description": "Inspect encrypted control-plane backup configuration and snapshot history, and trigger approval-bound backups through Soha Gateway and `soha backup`.",
+      "path": "skills/ai-gateway/platform-backup-operator/SKILL.md",
       "capabilityRefs": [
-        "delivery.workflow_templates.list",
-        "delivery.execution_tasks.list",
-        "delivery.actions.trigger",
-        "delivery.rollback.context"
+        "backup.config.read",
+        "backup.records.list",
+        "backup.create"
       ],
       "requiredScopes": [
-        "application",
-        "environment",
-        "executionTask",
-        "releaseBundle"
+        "aiClient",
+        "skill"
+      ]
+    },
+    {
+      "id": "plugin-administration",
+      "name": "Plugin Administration",
+      "version": "0.2.0",
+      "category": "security",
+      "description": "Signed plugin marketplace discovery, installation, capability slot governance, enable/disable lifecycle, upgrade, and rollback through Soha Gateway tools and `soha plugin`.",
+      "path": "skills/ai-gateway/plugin-administration/SKILL.md",
+      "capabilityRefs": [
+        "plugins.installed.list",
+        "plugins.installed.get",
+        "plugins.marketplace.search",
+        "plugins.updates.list",
+        "plugins.install",
+        "plugins.lifecycle",
+        "plugins.upgrade",
+        "plugins.rollback"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
       ]
     },
     {

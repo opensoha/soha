@@ -8,7 +8,7 @@ capabilityRefs:
   - gateway.manifest.read
 permissionKeys:
   - ai.memory.view
-  - ai.memory.manage
+  - ai.memory.update
 requiredScopes:
   - aiClient
   - skill
@@ -48,7 +48,7 @@ Inspect memory records for `user-1` and delete `memory-1` under an approved priv
 
 ## Permission Boundaries
 
-- Inspection requires `ai.memory.view`; deletion requires `ai.memory.manage` and explicit approval.
+- Inspection requires `ai.memory.view`; deletion requires `ai.memory.update` and explicit approval.
 - Do not broaden the declared subject, tenant, workspace, or AI client scope.
 - Redact every access token, password, private key, credential, environment variable, and unnecessary memory content.
 

@@ -78,13 +78,6 @@ func observeRequest(resource, action string, ids []string, opt catalogOptions) (
 		req.body = &sohaapi.AlertOwnershipInput{}
 	case "alerts/acknowledge", "events/acknowledge", "events/resolve", "healing-runs/retry":
 		req.path += "/" + action
-	case "events/heal":
-		_, err := catalogID(opt.policy)
-		if err != nil {
-			return req, usageError{message: "heal requires --policy-id"}
-		}
-		req.path += "/heal?" + url.Values{"policyId": {opt.policy}}.Encode()
-		req.allowed = []string{"policy-id"}
 	case "healing-runs/approve", "healing-runs/reject":
 		req.path += "/" + action
 		req.body = &sohaapi.OperationCommentInput{}

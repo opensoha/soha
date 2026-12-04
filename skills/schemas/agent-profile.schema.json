@@ -143,6 +143,10 @@
         "minLength": 1
       },
       "uniqueItems": true
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
     }
   },
   "additionalProperties": false

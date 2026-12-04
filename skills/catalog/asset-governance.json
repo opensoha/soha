@@ -230,7 +230,10 @@
           "delivery.batches.get",
           "delivery.batches.cancel",
           "delivery.batches.assess",
-          "observability.metrics.assess"
+          "observability.metrics.assess",
+          "delivery.application_environments.runtime_summary",
+          "delivery.application_environments.pods.list",
+          "delivery.template_updates.targets.list"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -372,7 +375,10 @@
           "k8s.routes.context",
           "k8s.storage.context",
           "k8s.nodes.detail",
-          "k8s.events.list"
+          "k8s.events.list",
+          "k8s.tls_certificates.list",
+          "k8s.secrets.certificate.read",
+          "k8s.workloads.finops.read"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -610,7 +616,10 @@
           "k8s.routes.context",
           "k8s.storage.context",
           "k8s.nodes.detail",
-          "k8s.events.list"
+          "k8s.events.list",
+          "k8s.tls_certificates.list",
+          "k8s.secrets.certificate.read",
+          "k8s.workloads.finops.read"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
@@ -801,21 +810,23 @@
       {
         "type": "skill",
         "id": "plugin-administration",
-        "version": "0.1.0",
-        "riskLevel": "execute",
+        "version": "0.2.0",
+        "riskLevel": "mutate",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "delivery.workflow_templates.list",
-          "delivery.execution_tasks.list",
-          "delivery.actions.trigger",
-          "delivery.rollback.context"
+          "plugins.installed.list",
+          "plugins.installed.get",
+          "plugins.marketplace.search",
+          "plugins.updates.list",
+          "plugins.install",
+          "plugins.lifecycle",
+          "plugins.upgrade",
+          "plugins.rollback"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
-          "application",
-          "environment",
-          "executionTask",
-          "releaseBundle"
+          "aiClient",
+          "skill"
         ],
         "guardrails": [
           "approval_required",
@@ -883,7 +894,10 @@
           "k8s.storage.context",
           "k8s.nodes.detail",
           "k8s.events.list",
-          "observability.metrics.assess"
+          "observability.metrics.assess",
+          "k8s.tls_certificates.list",
+          "k8s.secrets.certificate.read",
+          "k8s.workloads.finops.read"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
@@ -928,7 +942,15 @@
           "diagnosis.release_failure.analyze",
           "k8s.pods.list",
           "k8s.services.list",
-          "k8s.events.list"
+          "k8s.events.list",
+          "plugins.installed.list",
+          "plugins.installed.get",
+          "plugins.marketplace.search",
+          "plugins.updates.list",
+          "plugins.install",
+          "plugins.lifecycle",
+          "plugins.upgrade",
+          "plugins.rollback"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
@@ -1115,10 +1137,28 @@
         "type": "skill",
         "id": "app-hosting-publisher",
         "version": "0.1.0",
-        "riskLevel": "read",
-        "approvalRequired": false,
+        "riskLevel": "mutate",
+        "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "gateway.manifest.read"
+          "gateway.manifest.read",
+          "apphosting.audience.search",
+          "apphosting.apps.list",
+          "apphosting.apps.create",
+          "apphosting.apps.get",
+          "apphosting.apps.visibility.set",
+          "apphosting.apps.maintainers",
+          "apphosting.apps.offline",
+          "apphosting.apps.online",
+          "apphosting.apps.preflight",
+          "apphosting.apps.revisions.list",
+          "apphosting.apps.rollback",
+          "apphosting.workspace.publish",
+          "apphosting.approvals.list",
+          "apphosting.approvals.decide",
+          "apphosting.apps.suspend",
+          "apphosting.apps.unsuspend",
+          "apphosting.revisions.logs.read",
+          "apphosting.runtime_usage.read"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -1133,6 +1173,56 @@
           "stable_idempotency_keys",
           "reject_local_secrets_and_symlinks",
           "no_secret_output"
+        ],
+        "reviewStatus": "approved"
+      },
+      {
+        "type": "skill",
+        "id": "network-access-operator",
+        "version": "0.1.0",
+        "riskLevel": "read",
+        "approvalRequired": false,
+        "gatewayCapabilityRefs": [
+          "network_access.vpn.dashboard.read",
+          "network_access.vpn.profiles.list",
+          "network_access.vpn.selection_policies.list",
+          "network_access.endpoint_onboarding.requests.list",
+          "network_access.endpoint_response.events.list",
+          "network_access.proxy_instances.list",
+          "network_access.proxy_connections.list"
+        ],
+        "platformCapabilityRefs": [],
+        "requiredScopes": [
+          "aiClient",
+          "skill"
+        ],
+        "guardrails": [
+          "read_only_mcp",
+          "no_secret_output",
+          "preserve_scope_filters"
+        ],
+        "reviewStatus": "approved"
+      },
+      {
+        "type": "skill",
+        "id": "platform-backup-operator",
+        "version": "0.1.0",
+        "riskLevel": "mutate",
+        "approvalRequired": true,
+        "gatewayCapabilityRefs": [
+          "backup.config.read",
+          "backup.records.list",
+          "backup.create"
+        ],
+        "platformCapabilityRefs": [],
+        "requiredScopes": [
+          "aiClient",
+          "skill"
+        ],
+        "guardrails": [
+          "approval_required",
+          "no_passphrase_or_secret_output",
+          "verify_config_before_snapshot"
         ],
         "reviewStatus": "approved"
       }

@@ -728,8 +728,19 @@ func validConnectionBinding(binding domainnetworkaccess.NASBinding) bool {
 		(binding.AccessMedium != domainnetworkaccess.AccessMediumWiFi || binding.SSID != "")
 }
 
+func (s *Service) authorizeNASBindingView(ctx context.Context, principal domainidentity.Principal) (string, error) {
+	if err := s.authorize(ctx, principal, appaccess.PermNetworkAccessSitesView); err == nil {
+		return appaccess.PermNetworkAccessSitesView, nil
+	}
+	if err := s.authorize(ctx, principal, appaccess.PermNetworkAccessNASBindingsView); err == nil {
+		return appaccess.PermNetworkAccessNASBindingsView, nil
+	}
+	return "", apperrors.ErrAccessDenied
+}
+
 func (s *Service) ListNASBindings(ctx context.Context, principal domainidentity.Principal, filter domainnetworkaccess.NASBindingFilter) ([]domainnetworkaccess.NASBinding, error) {
-	if err := s.authorize(ctx, principal, appaccess.PermNetworkAccessSitesView); err != nil {
+	permKey, err := s.authorizeNASBindingView(ctx, principal)
+	if err != nil {
 		return nil, err
 	}
 	filter.SiteID, filter.RuntimeID, filter.Status = strings.TrimSpace(filter.SiteID), strings.TrimSpace(filter.RuntimeID), strings.TrimSpace(filter.Status)
@@ -740,19 +751,20 @@ func (s *Service) ListNASBindings(ctx context.Context, principal domainidentity.
 		filter.Limit, filter.Offset = limit, offset
 		return s.store.ListNASBindings(ctx, filter)
 	}, func(item domainnetworkaccess.NASBinding) error {
-		return s.authorizeScope(ctx, principal, appaccess.PermNetworkAccessSitesView, resourceScope{kind: "NetworkNASBinding", id: item.ID, siteID: item.SiteID})
+		return s.authorizeScope(ctx, principal, permKey, resourceScope{kind: "NetworkNASBinding", id: item.ID, siteID: item.SiteID})
 	})
 }
 
 func (s *Service) GetNASBinding(ctx context.Context, principal domainidentity.Principal, id string) (domainnetworkaccess.NASBinding, error) {
-	if err := s.authorize(ctx, principal, appaccess.PermNetworkAccessSitesView); err != nil {
+	permKey, err := s.authorizeNASBindingView(ctx, principal)
+	if err != nil {
 		return domainnetworkaccess.NASBinding{}, err
 	}
 	item, err := s.store.GetNASBinding(ctx, strings.TrimSpace(id))
 	if err != nil {
 		return domainnetworkaccess.NASBinding{}, err
 	}
-	return item, s.authorizeScope(ctx, principal, appaccess.PermNetworkAccessSitesView, resourceScope{kind: "NetworkNASBinding", id: item.ID, siteID: item.SiteID})
+	return item, s.authorizeScope(ctx, principal, permKey, resourceScope{kind: "NetworkNASBinding", id: item.ID, siteID: item.SiteID})
 }
 
 func (s *Service) CreateNASBinding(ctx context.Context, principal domainidentity.Principal, input domainnetworkaccess.NASBindingInput) (domainnetworkaccess.NASBinding, error) {

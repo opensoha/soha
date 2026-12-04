@@ -10,7 +10,7 @@ capabilityRefs:
   - delivery.execution_logs.list
 permissionKeys:
   - ai.agent-fleet.view
-  - ai.agent-fleet.manage
+  - ai.agent-fleet.update
 requiredScopes:
   - aiClient
   - skill

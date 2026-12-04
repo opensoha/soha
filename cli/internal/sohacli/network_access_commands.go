@@ -11,8 +11,14 @@ import (
 )
 
 func runNetworkAccess(ctx context.Context, args []string, rt Runtime) error {
+	if len(args) > 0 {
+		switch args[0] {
+		case "vpn", "onboarding", "response", "proxy-instances":
+			return runNetworkAccessPack03(ctx, args[0], args[1:], rt)
+		}
+	}
 	if len(args) < 2 {
-		return usageError{message: "network-access requires sessions, telemetry, enrollments, access-grants, policy or conflicts and an action"}
+		return usageError{message: "network-access requires sessions, telemetry, enrollments, access-grants, policy, conflicts, vpn, onboarding, response, or proxy-instances and an action"}
 	}
 	resource, action := args[0], args[1]
 	if resource == "sessions" && action == "execute" {
@@ -118,11 +124,7 @@ func networkGrantRequest(resource, action, id string, opt catalogOptions) (aiWor
 }
 
 func networkSessionRequest(action, id string, opt catalogOptions) (aiWorkbenchRequest, error) {
-	req := aiWorkbenchRequest{method: http.MethodGet, path: "/api/v1/network-access/"}
-	if action == "command" || action == "request" {
-		return networkSessionCommandRequest(action, id, opt)
-	}
-	req.path += "sessions"
+	req := aiWorkbenchRequest{method: http.MethodGet, path: "/api/v1/network-access/sessions"}
 	switch action {
 	case "list":
 		req.out = &sohaapi.NetworkSessionListEnvelope{}
@@ -135,11 +137,6 @@ func networkSessionRequest(action, id string, opt catalogOptions) (aiWorkbenchRe
 		req.body = &sohaapi.NetworkSessionActionInput{}
 		req.out = &sohaapi.NetworkSessionActionPlanEnvelope{}
 		req.readOnly = true
-	case "execute":
-		req.path += "/" + id + "/actions/execute"
-		req.method = http.MethodPost
-		req.body = &sohaapi.NetworkSessionActionExecuteInput{}
-		req.out = &sohaapi.NetworkSessionCommandEnvelope{}
 	default:
 		return req, usageError{message: "unsupported network session action"}
 	}

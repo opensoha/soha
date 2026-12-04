@@ -105,7 +105,10 @@ export function NetworkNASBindingsPane({
   const listedTarget = requestedBindingId
     ? visibleQueryData?.find((item) => item.id === requestedBindingId)
     : undefined
-  const loadTarget = !listedTarget && hasPermission(permission, 'network_access.nas_bindings.view')
+  const loadTarget =
+    !listedTarget &&
+    (hasPermission(permission, 'network_access.sites.view') ||
+      hasPermission(permission, 'network_access.nas_bindings.view'))
   const targetQuery = useQuery(networkAccessQueries.nasBinding(requestedBindingId ?? '', loadTarget))
   const bindingDetail = requestedBindingId && loadTarget ? readableQueryData(targetQuery) : undefined
   const detailTarget = bindingDetail && (!siteId || bindingDetail.siteId === siteId)

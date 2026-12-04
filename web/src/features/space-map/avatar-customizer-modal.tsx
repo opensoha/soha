@@ -63,11 +63,13 @@ export function AvatarCustomizerModal({
   open,
   userId,
   displayName,
+  canUseAI = false,
   onClose,
 }: {
   open: boolean
   userId: string
   displayName?: string
+  canUseAI?: boolean
   onClose: () => void
 }) {
   const { localeCode } = useI18n()
@@ -407,100 +409,104 @@ export function AvatarCustomizerModal({
                   </div>
                 ),
               },
-              {
-                key: 'ai',
-                label: (
-                  <span>
-                    <RobotOutlined /> {text('AI 生成形象', 'AI Generate')}
-                  </span>
-                ),
-                children: (
-                  <div className="soha-avatar-form">
-                    <ContextFeedback
-                      type="info"
-                      showIcon
-                      title={text('由 AI 工作台配置的模型驱动', 'Powered by AI Workbench Model')}
-                      description={text(
-                        '用自然语言描述你想要的像素或动漫人物形象（发型、配色、配饰、性格气质），AI 将自动生成 3D 角色并在左侧实时预览。',
-                        'Describe your desired pixel or anime character and the configured AI Workbench model will synthesize a live 3D avatar.',
-                      )}
-                    />
+              ...(canUseAI
+                ? [
+                    {
+                      key: 'ai',
+                      label: (
+                        <span>
+                          <RobotOutlined /> {text('AI 生成形象', 'AI Generate')}
+                        </span>
+                      ),
+                      children: (
+                        <div className="soha-avatar-form">
+                          <ContextFeedback
+                            type="info"
+                            showIcon
+                            title={text('由 AI 工作台配置的模型驱动', 'Powered by AI Workbench Model')}
+                            description={text(
+                              '用自然语言描述你想要的像素或动漫人物形象（发型、配色、配饰、性格气质），AI 将自动生成 3D 角色并在左侧实时预览。',
+                              'Describe your desired pixel or anime character and the configured AI Workbench model will synthesize a live 3D avatar.',
+                            )}
+                          />
 
-                    <div className="soha-avatar-field">
-                      <span>{text('偏好风格', 'Preferred style')}</span>
-                      <Segmented<'auto' | AvatarStyle>
-                        block
-                        value={aiPreferredStyle}
-                        options={[
-                          { value: 'auto', label: text('AI 自动决定', 'Auto') },
-                          { value: 'anime', label: text('动漫 Q 版', 'Anime') },
-                          { value: 'pixel', label: text('像素方块', 'Pixel') },
-                        ]}
-                        onChange={setAiPreferredStyle}
-                      />
-                    </div>
+                          <div className="soha-avatar-field">
+                            <span>{text('偏好风格', 'Preferred style')}</span>
+                            <Segmented<'auto' | AvatarStyle>
+                              block
+                              value={aiPreferredStyle}
+                              options={[
+                                { value: 'auto', label: text('AI 自动决定', 'Auto') },
+                                { value: 'anime', label: text('动漫 Q 版', 'Anime') },
+                                { value: 'pixel', label: text('像素方块', 'Pixel') },
+                              ]}
+                              onChange={setAiPreferredStyle}
+                            />
+                          </div>
 
-                    <div className="soha-avatar-field">
-                      <span>{text('描述你的专属形态', 'Describe your character')}</span>
-                      <Input.TextArea
-                        rows={3}
-                        maxLength={400}
-                        value={aiPrompt}
-                        placeholder={text(
-                          '例如：银色双马尾动漫风，戴粉色猫耳和头戴耳机，穿紫色卫衣，表情俏皮眨眼，状态“灵感爆发”',
-                          'e.g. Silver twintails anime style, cat ears and headphones, purple hoodie, winking expression',
-                        )}
-                        onChange={(e) => setAiPrompt(e.target.value)}
-                      />
-                    </div>
+                          <div className="soha-avatar-field">
+                            <span>{text('描述你的专属形态', 'Describe your character')}</span>
+                            <Input.TextArea
+                              rows={3}
+                              maxLength={400}
+                              value={aiPrompt}
+                              placeholder={text(
+                                '例如：银色双马尾动漫风，戴粉色猫耳和头戴耳机，穿紫色卫衣，表情俏皮眨眼，状态“灵感爆发”',
+                                'e.g. Silver twintails anime style, cat ears and headphones, purple hoodie, winking expression',
+                              )}
+                              onChange={(e) => setAiPrompt(e.target.value)}
+                            />
+                          </div>
 
-                    <div className="soha-avatar-field">
-                      <span>{text('一键灵感提示词', 'Quick prompts')}</span>
-                      <div className="soha-avatar-prompts">
-                        {inspirationPrompts.map((p) => (
-                          <button
-                            key={p}
-                            type="button"
-                            className="soha-avatar-prompt-pill"
-                            onClick={() => setAiPrompt(p)}
+                          <div className="soha-avatar-field">
+                            <span>{text('一键灵感提示词', 'Quick prompts')}</span>
+                            <div className="soha-avatar-prompts">
+                              {inspirationPrompts.map((p) => (
+                                <button
+                                  key={p}
+                                  type="button"
+                                  className="soha-avatar-prompt-pill"
+                                  onClick={() => setAiPrompt(p)}
+                                >
+                                  {p}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <Button
+                            type="primary"
+                            icon={<RobotOutlined />}
+                            disabled={!aiPrompt.trim()}
+                            loading={generateMutation.isPending}
+                            onClick={() => generateMutation.mutate()}
                           >
-                            {p}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                            {text('AI 生成我的 3D 形象', 'Generate My 3D Avatar')}
+                          </Button>
 
-                    <Button
-                      type="primary"
-                      icon={<RobotOutlined />}
-                      disabled={!aiPrompt.trim()}
-                      loading={generateMutation.isPending}
-                      onClick={() => generateMutation.mutate()}
-                    >
-                      {text('AI 生成我的 3D 形象', 'Generate My 3D Avatar')}
-                    </Button>
+                          {aiModelUsed && (
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                              {text(`已由模型 ${aiModelUsed} 生成，左侧可直接旋转预览或切回手工微调。`, `Generated by ${aiModelUsed}. Rotate preview on the left or fine-tune manually.`)}
+                            </Text>
+                          )}
 
-                    {aiModelUsed && (
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        {text(`已由模型 ${aiModelUsed} 生成，左侧可直接旋转预览或切回手工微调。`, `Generated by ${aiModelUsed}. Rotate preview on the left or fine-tune manually.`)}
-                      </Text>
-                    )}
-
-                    {generateMutation.isError && (
-                      <ContextFeedback
-                        type={isAIUnavailable ? 'warning' : 'error'}
-                        showIcon
-                        title={
-                          isAIUnavailable
-                            ? text('AI 工作台模型暂未配置', 'AI Workbench model unavailable')
-                            : text('AI 形象生成失败', 'AI generation failed')
-                        }
-                        description={generateMutation.error.message}
-                      />
-                    )}
-                  </div>
-                ),
-              },
+                          {generateMutation.isError && (
+                            <ContextFeedback
+                              type={isAIUnavailable ? 'warning' : 'error'}
+                              showIcon
+                              title={
+                                isAIUnavailable
+                                  ? text('AI 工作台模型暂未配置', 'AI Workbench model unavailable')
+                                  : text('AI 形象生成失败', 'AI generation failed')
+                              }
+                              description={generateMutation.error.message}
+                            />
+                          )}
+                        </div>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
         </div>

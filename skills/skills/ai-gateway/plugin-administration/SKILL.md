@@ -1,69 +1,79 @@
 ---
 id: plugin-administration
 name: Plugin Administration
-version: 0.1.0
+version: 0.2.0
 category: security
-description: Plugin installation and upgrade governance planning through existing Soha Gateway evidence.
+description: Signed plugin marketplace discovery, installation, capability slot governance, enable/disable lifecycle, upgrade, and rollback through Soha Gateway tools and `soha plugin`.
 capabilityRefs:
-  - delivery.workflow_templates.list
-  - delivery.execution_tasks.list
-  - delivery.actions.trigger
-  - delivery.rollback.context
+  - plugins.installed.list
+  - plugins.installed.get
+  - plugins.marketplace.search
+  - plugins.updates.list
+  - plugins.install
+  - plugins.lifecycle
+  - plugins.upgrade
+  - plugins.rollback
+permissionKeys:
+  - ai.gateway.invoke
+  - plugin.view
+  - plugin.install
+  - plugin.lifecycle
+  - plugin.upgrade
 requiredScopes:
-  - application
-  - environment
-  - executionTask
-  - releaseBundle
+  - aiClient
+  - skill
 ---
 
 # Plugin Administration
 
-Use this skill when an AI assistant is helping an operator plan, review, or hand off plugin installation, enablement, upgrade, disablement, or rollback through Soha-controlled governance.
+Use this skill when an AI assistant helps an operator inspect, install, enable, disable, upgrade, or roll back signed Soha plugins across capability slots (`ai_gateway_provider`, `storage_driver`, `auth_provider`, `notification_channel`, `workbench_extension`) through Soha Gateway `plugins.*` tools or `soha plugin`.
 
 ## Operating Contract
 
-- Treat plugin administration as a governed change, not as direct file or database editing.
-- Use Gateway evidence for workflow approval nodes, workflow template, execution task, and rollback context.
-- Keep plugin id, version, source, checksum, application, environment, execution task, workflow approval gate, and rollback owner explicit.
-- Do not bypass the plugin marketplace, RBAC, workflow approval gate, or audit path.
+- Treat plugin administration as a signed, permission-checked control-plane lifecycle operation, never direct host filesystem or database editing.
+- Inspect installed state (`plugins.installed.list`, `plugins.installed.get`) and marketplace or update metadata (`plugins.marketplace.search`, `plugins.updates.list`) before recommending any mutation.
+- Keep plugin ID, target version or repository ref, publisher trust/signature verification status, capability slot, and rollback target explicit.
+- Mutations (`plugins.install`, `plugins.lifecycle`, `plugins.upgrade`, `plugins.rollback`) require explicit user confirmation and server-side approval gates; acknowledging an untrusted third-party publisher requires full repository management permissions.
 
 ## Workflow
 
-1. Confirm plugin id, target environment, source, expected version, checksum, and owner.
-2. List workflow templates and approval nodes that govern the plugin change.
-3. Inspect recent execution tasks for similar plugin operations or failed rollouts.
-4. Review rollback context before recommending enablement or upgrade.
-5. If execution is requested, require explicit approval and use only the approved delivery action path.
-6. Produce an administration plan with prechecks, approval gates, audit fields, rollout steps, rollback steps, and unresolved risks.
+1. Confirm plugin ID, target source (marketplace, GitHub/Gitea/GitLab repository, or signed HTTPS descriptor), expected version/ref, capability slot, and rollback owner.
+2. Call `plugins.installed.list` or `plugins.installed.get` to inspect current version, enabled state, signature verification, and slot binding.
+3. Call `plugins.marketplace.search` or `plugins.updates.list` to verify available signed releases and checksums.
+4. Present the exact pre-change diff (plugin ID, current vs target version/ref, signature verification status, capability slot impact, and rollback target) and obtain explicit human confirmation.
+5. Invoke the matching approval-bound tool (`plugins.install`, `plugins.lifecycle`, `plugins.upgrade`, or `plugins.rollback`) and wait for the authoritative server response.
+6. Verify post-change state with `plugins.installed.get` and report audit IDs and rollback criteria.
 
 ## Examples
 
 ### Input Example
 
-Prepare an upgrade plan for plugin `opensoha.k8s-sre-pack` in staging and include rollback criteria.
+Check whether `opensoha.k8s-sre-pack` has a signed update available, upgrade it after confirmation, and prepare a rollback command if verification fails.
 
 ### Expected Tool Calls
 
-- `delivery.workflow_templates.list`
-- `delivery.execution_tasks.list`
-- `delivery.rollback.context`
-- `delivery.actions.trigger`
+- `plugins.installed.get`
+- `plugins.updates.list`
+- `plugins.upgrade` (after explicit confirmation and approval)
+- `plugins.installed.get` (post-upgrade verification)
+- `plugins.rollback` (if rollback is explicitly requested)
 
 ## Permission Boundaries
 
-- Read governance and execution evidence for the declared application and environment.
-- `delivery.actions.trigger` is allowed only after explicit user confirmation and visible workflow approval context.
-- Plugin source, checksum, and manifest review must be recorded before execution.
+- Read operations require `ai.gateway.invoke` and `plugin.view`.
+- Installation requires `plugin.install`; enable/disable requires `plugin.lifecycle`; upgrade and rollback require `plugin.upgrade`; configuring secret refs requires `plugin.configure` via `soha plugin config`; removal requires `plugin.remove`.
+- Publisher acknowledgement for untrusted third-party repositories requires full plugin management permissions (`plugin.configure`, `plugin.lifecycle`, `plugin.remove`, `plugin.upgrade`).
 
 ## Forbidden Actions
 
-- Do not edit plugin files, database rows, marketplace records, or runtime configuration directly.
-- Do not print secret refs, tokens, passwords, private keys, or registry credentials.
-- Do not enable or upgrade a plugin without human confirmation and audit reason.
+- Do not edit plugin binaries, manifest files, database rows, or runtime configuration on disk directly.
+- Do not bypass Ed25519 signature verification, publisher acknowledgement checks, RBAC, or approval gates.
+- Do not print secret refs, tokens, passwords, private keys, signing keys, or registry credentials in output.
+- Do not install, enable, disable, upgrade, or roll back a plugin without explicit user confirmation and audit reason.
 
 ## Guardrails
 
-- Include plugin source and checksum in the final plan when available.
-- Separate planning, approval, execution, verification, and rollback sections.
-- Treat missing workflow approval context as a blocker for governed changes.
-- Preserve audit context for every recommended action.
+- Always verify signature and publisher trust status before recommending installation or upgrade.
+- Separate discovery, approval, execution, verification, and rollback steps clearly.
+- Preserve plugin ID, version/ref, digest/signature verification outcome, and audit context in every handoff.
+- Redact any token, secret, credential, or environment variable encountered in error responses.

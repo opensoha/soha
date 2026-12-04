@@ -18,6 +18,8 @@ capabilityRefs:
   - delivery.drafts.create
   - delivery.drafts.confirm
   - delivery.application_environments.list
+  - delivery.application_environments.runtime_summary
+  - delivery.application_environments.pods.list
   - delivery.application_services.list
   - delivery.build_sources.list
   - delivery.release_targets.list
@@ -36,6 +38,7 @@ capabilityRefs:
   - delivery.batches.get
   - delivery.batches.cancel
   - delivery.batches.assess
+  - delivery.template_updates.targets.list
   - observability.metrics.assess
 requiredScopes:
   - businessLine

@@ -457,7 +457,7 @@ func networkAccessGrantListSchema() map[string]any {
 
 func networkEnrollmentCreateInputSchema() map[string]any {
 	schema := gatewayObjectSchema([]string{"runtimeId", "runtimeKind", "deviceId", "subjectId"}, map[string]any{
-		"runtimeId": gatewayStringSchema("Runtime id."), "runtimeKind": map[string]any{"type": "string", "enum": []any{"endpoint", "gateway", "nas"}},
+		"runtimeId": gatewayStringSchema("Runtime id."), "runtimeKind": map[string]any{"type": "string", "enum": []any{"endpoint", "gateway", "nas", "proxy"}},
 		"deviceId": gatewayStringSchema("Device id bound to the runtime."), "subjectId": gatewayStringSchema("User or service subject id."),
 		"ttlSeconds": map[string]any{"type": "integer", "minimum": 60, "maximum": 600, "default": 600},
 	})
@@ -474,7 +474,7 @@ func networkEnrollmentListInputSchema() map[string]any {
 func networkEnrollmentSchema() map[string]any {
 	schema := gatewayObjectSchema([]string{"id", "challengeId", "runtimeId", "runtimeKind", "deviceId", "subjectId", "status", "expiresAt", "createdBy", "createdAt"}, map[string]any{
 		"id": gatewayStringSchema("Enrollment id."), "challengeId": gatewayStringSchema("Public challenge id."),
-		"runtimeId": gatewayStringSchema("Runtime id."), "runtimeKind": map[string]any{"type": "string", "enum": []any{"endpoint", "gateway", "nas"}},
+		"runtimeId": gatewayStringSchema("Runtime id."), "runtimeKind": map[string]any{"type": "string", "enum": []any{"endpoint", "gateway", "nas", "proxy"}},
 		"deviceId": gatewayStringSchema("Bound device id."), "subjectId": gatewayStringSchema("Bound subject id."),
 		"status":    map[string]any{"type": "string", "enum": []any{"pending", "consumed", "revoked"}},
 		"expiresAt": gatewayDateTimeSchema(), "createdBy": gatewayStringSchema("Creating principal id."), "createdAt": gatewayDateTimeSchema(),

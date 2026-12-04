@@ -12,89 +12,127 @@
       "key": "cluster.inventory",
       "label": "Cluster inventory",
       "category": "platform",
-      "requiredScopes": ["cluster"],
+      "requiredScopes": [
+        "cluster"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/architecture/multi-cluster-model",
-      "direct": { "status": "available" },
-      "agent": { "status": "available" }
+      "direct": {
+        "status": "available"
+      },
+      "agent": {
+        "status": "available"
+      }
     },
     {
       "key": "namespace.lifecycle",
       "label": "Namespace lifecycle",
       "category": "platform",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "mutate",
       "requiresApproval": true,
       "docsUrl": "/architecture/access-model",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
-        "status": "partial",
-        "reason": "list namespaces through the agent; namespace create, update, and delete still require direct mode"
+        "status": "available",
+        "reason": "namespace list, create, metadata update, and delete are available through an upgraded Agent"
       }
     },
     {
       "key": "workload.read",
       "label": "Workload read model",
       "category": "workloads",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/architecture/multi-cluster-model",
-      "direct": { "status": "available" },
-      "agent": { "status": "available" }
+      "direct": {
+        "status": "available"
+      },
+      "agent": {
+        "status": "available"
+      }
     },
     {
       "key": "workload.mutations",
       "label": "Workload mutations",
       "category": "workloads",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "mutate",
       "requiresApproval": true,
       "docsUrl": "/architecture/authorization",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
-        "status": "partial",
-        "reason": "deployment restart, rollback, scale, statefulset restart/scale, and daemonset restart are available through the agent; pod deletion and YAML apply remain direct-only"
+        "status": "available",
+        "reason": "workload shortcuts, Pod delete, and CronJob suspend/resume are available through an upgraded Agent"
       }
     },
     {
       "key": "resource.yaml.view",
       "label": "YAML view",
       "category": "configuration",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/operations/agent-runtime",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
-        "reason": "built-in generic and custom-resource YAML can be read through the agent; direct-specific YAML endpoints still need parity cleanup"
+        "reason": "built-in and custom-resource YAML, including Node YAML, are available subject to resource permissions"
       }
     },
     {
       "key": "resource.yaml.apply",
       "label": "YAML apply and delete",
       "category": "configuration",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "mutate",
       "requiresApproval": true,
       "docsUrl": "/operations/agent-runtime",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
-        "reason": "built-in and custom-resource YAML apply/delete are available through the agent; direct-specific endpoints still need parity cleanup"
+        "reason": "ownership-protected built-in YAML apply/delete are available with Agent action allowlists and Kubernetes RBAC"
       }
     },
     {
       "key": "resource.creation",
       "label": "Resource creation",
       "category": "configuration",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "mutate",
       "requiresApproval": true,
       "docsUrl": "/operations/agent-runtime",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
         "reason": "preflight and create are available when the connected agent publishes resource.creation"
@@ -104,50 +142,93 @@
       "key": "configuration.inventory",
       "label": "Configuration inventory",
       "category": "configuration",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/architecture/multi-cluster-model",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
-        "status": "partial",
-        "reason": "ConfigMap and Secret lists are available through the agent; detail views still need parity cleanup"
+        "status": "available",
+        "reason": "ConfigMap and Secret metadata, detail, data editing, and references are available through an upgraded Agent; Secret values require secret-data.view"
       }
     },
     {
       "key": "rbac.inventory",
       "label": "RBAC inventory",
       "category": "access",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/architecture/access-model",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
-        "status": "partial",
-        "reason": "RBAC lists and several detail views are available through the agent; creation uses the separately gated resource.creation capability"
+        "status": "available",
+        "reason": "RBAC list/detail and SubjectAccessReview are available; creation is gated by resource.creation"
       }
     },
     {
       "key": "network.inventory",
       "label": "Network inventory",
       "category": "network",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/architecture/multi-cluster-model",
-      "direct": { "status": "available" },
-      "agent": { "status": "available" }
+      "direct": {
+        "status": "available"
+      },
+      "agent": {
+        "status": "available"
+      }
+    },
+    {
+      "key": "network.tls-lifecycle.v1",
+      "label": "TLS certificate lifecycle",
+      "category": "network",
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
+      "riskLevel": "mutate",
+      "requiresApproval": false,
+      "docsUrl": "/operations/agent-runtime",
+      "direct": {
+        "status": "partial",
+        "reason": "Certificate lifecycle requires cert-manager and certificates/status RBAC for retry"
+      },
+      "agent": {
+        "status": "partial",
+        "reason": "Certificate lifecycle requires an upgraded Agent; retry also requires the dedicated Agent action allowlist and certificates/status RBAC"
+      }
     },
     {
       "key": "port.forward",
       "label": "Port forwarding",
       "category": "network",
-      "requiredScopes": ["cluster", "namespace", "pod"],
+      "requiredScopes": [
+        "cluster",
+        "namespace",
+        "pod"
+      ],
       "riskLevel": "execute",
       "requiresApproval": true,
       "docsUrl": "/operations/agent-runtime",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
         "reason": "live port-forward tunnels are available through the agent"
@@ -157,25 +238,35 @@
       "key": "storage.inventory",
       "label": "Storage inventory",
       "category": "storage",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/architecture/multi-cluster-model",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
-        "status": "partial",
-        "reason": "storage lists are available through the agent; PVC, PV, and StorageClass detail views remain direct-only while creation uses resource.creation"
+        "status": "available",
+        "reason": "PVC, PV, and StorageClass list/detail are available; creation is gated by resource.creation"
       }
     },
     {
       "key": "custom.resources",
       "label": "Custom resources",
       "category": "extensions",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "mutate",
       "requiresApproval": true,
       "docsUrl": "/development/add-resource-module",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "partial",
         "reason": "CRD discovery is available; custom-resource read and mutation require explicit Kubernetes RBAC for each target API group and resource"
@@ -185,11 +276,16 @@
       "key": "helm.releases",
       "label": "Helm releases",
       "category": "helm",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "mutate",
       "requiresApproval": true,
       "docsUrl": "/operations/agent-runtime",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
         "reason": "release list, detail, history, values read, install, values update, and delete are available through the agent"
@@ -199,25 +295,38 @@
       "key": "delivery.actions",
       "label": "Delivery actions",
       "category": "delivery",
-      "requiredScopes": ["application", "environment", "cluster", "namespace"],
+      "requiredScopes": [
+        "application",
+        "environment",
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "execute",
       "requiresApproval": true,
       "docsUrl": "/architecture/application-delivery",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "partial",
-        "reason": "build actions remain available; deploy, build-deploy, verification, and rollback against agent-connected targets require delivery runner parity"
+        "reason": "Manifest SSA and Helm SDK targets use the cluster-bound Agent runner; generic Kubernetes Job executors still require a direct runtime"
       }
     },
     {
       "key": "pod.logs",
       "label": "Pod logs",
       "category": "observability",
-      "requiredScopes": ["cluster", "namespace", "pod"],
+      "requiredScopes": [
+        "cluster",
+        "namespace",
+        "pod"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/operations/agent-runtime",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
         "reason": "snapshot and streaming pod logs are available through the agent"
@@ -227,11 +336,18 @@
       "key": "logs.runtime.snapshot",
       "label": "Runtime log snapshots",
       "category": "observability",
-      "requiredScopes": ["cluster", "namespace", "workload", "pod"],
+      "requiredScopes": [
+        "cluster",
+        "namespace",
+        "workload",
+        "pod"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/operations/log-observability",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
         "reason": "bounded runtime log snapshots are available through the agent"
@@ -241,11 +357,18 @@
       "key": "logs.runtime.stream",
       "label": "Runtime log streams",
       "category": "observability",
-      "requiredScopes": ["cluster", "namespace", "workload", "pod"],
+      "requiredScopes": [
+        "cluster",
+        "namespace",
+        "workload",
+        "pod"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/operations/log-observability",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
         "reason": "bounded runtime log streams are available through the agent"
@@ -255,11 +378,18 @@
       "key": "logs.runtime.aggregate",
       "label": "Runtime log aggregation",
       "category": "observability",
-      "requiredScopes": ["cluster", "namespace", "workload", "pod"],
+      "requiredScopes": [
+        "cluster",
+        "namespace",
+        "workload",
+        "pod"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/operations/log-observability",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
         "reason": "bounded multi-source runtime aggregation is available through the agent"
@@ -269,11 +399,17 @@
       "key": "pod.exec",
       "label": "Pod exec and terminal",
       "category": "workloads",
-      "requiredScopes": ["cluster", "namespace", "pod"],
+      "requiredScopes": [
+        "cluster",
+        "namespace",
+        "pod"
+      ],
       "riskLevel": "execute",
       "requiresApproval": true,
       "docsUrl": "/operations/agent-runtime",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
         "status": "available",
         "reason": "non-interactive exec and interactive terminal sessions are available through the agent"
@@ -283,14 +419,19 @@
       "key": "metrics",
       "label": "Metrics",
       "category": "observability",
-      "requiredScopes": ["cluster", "namespace"],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
       "riskLevel": "read",
       "requiresApproval": false,
       "docsUrl": "/architecture/monitoring-and-alerting",
-      "direct": { "status": "available" },
+      "direct": {
+        "status": "available"
+      },
       "agent": {
-        "status": "partial",
-        "reason": "Prometheus metrics are available when the Soha control plane can reach the configured endpoint; private in-cluster Prometheus proxying is not available"
+        "status": "available",
+        "reason": "Prometheus transport can be selected independently: Core direct or the Agent configured endpoint"
       }
     }
   ]

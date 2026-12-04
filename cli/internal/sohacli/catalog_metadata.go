@@ -23,12 +23,35 @@ func directoryCommandSpec() commandSpec {
 	}}
 }
 func networkAccessCommandSpec() commandSpec {
-	return commandSpec{Name: "network-access", Usage: "soha network-access <sessions|telemetry|enrollments|access-grants|policy|conflicts> [options]", Summary: "Inspect access and submit server-validated session plans, grants and enrollment operations", Handler: runNetworkAccess, Subcommands: []commandSpec{
+	return commandSpec{Name: "network-access", Usage: "soha network-access <sessions|telemetry|enrollments|access-grants|policy|conflicts|vpn|onboarding|response|proxy-instances> [options]", Summary: "Inspect access and submit server-validated session plans, VPN, endpoint onboarding/response, proxy, grants and enrollment operations", Handler: runNetworkAccess, Subcommands: []commandSpec{
 		catalogSpec("sessions", "soha network-access sessions <list|get|plan|execute|command|request> [ID|PLAN_HASH] [--session-id ID] [options]", "Review session actions; observe an original command by ID or the reviewed planHash without replay", "list", "get", "plan", "execute", "command", "request"),
 		catalogSpec("telemetry", "soha network-access telemetry get [options]", "Read network access telemetry", "get"),
 		catalogSpec("enrollments", "soha network-access enrollments <list|get|create|revoke> [ID] [options]", "Issue or revoke bounded runtime enrollment; --show-access-details explicitly exports one-time credentials", "list", "get", "create", "revoke"),
 		catalogSpec("access-grants", "soha network-access access-grants <list|get|create|revoke> [ID] [options]", "Issue or revoke scoped access; recent server MFA still applies to creation", "list", "get", "create", "revoke"),
 		catalogSpec("policy", "soha network-access policy <snapshot|preview> [options]", "Read compiled policy or preview one authorized decision", "snapshot", "preview"),
 		catalogSpec("conflicts", "soha network-access conflicts analyze --input FILE|- [options]", "Analyze explicit runtime network ranges", "analyze"),
+		{Name: "vpn", Usage: "soha network-access vpn <dashboard|profiles|selection-policies|selection-preview|current-connection|connection-options|revoke-session|release-revocation> [options]", Summary: "Inspect VPN dashboard and manage VPN profiles, selection policies, and session revocations", Subcommands: []commandSpec{
+			catalogSpec("dashboard", "soha network-access vpn dashboard [options]", "Read VPN dashboard telemetry"),
+			catalogSpec("profiles", "soha network-access vpn profiles <list|get|create|update|delete|publish|rollback|revisions> [ID] [options]", "Manage VPN profiles and revisions", "list", "get", "create", "update", "delete", "publish", "rollback", "revisions"),
+			catalogSpec("selection-policies", "soha network-access vpn selection-policies <list|get|create|update|delete|publish|rollback|revisions> [ID] [options]", "Manage VPN selection policies and revisions", "list", "get", "create", "update", "delete", "publish", "rollback", "revisions"),
+			catalogSpec("selection-preview", "soha network-access vpn selection-preview --input FILE|-|--input-json JSON [options]", "Preview VPN selection policy evaluation"),
+			catalogSpec("current-connection", "soha network-access vpn current-connection [options]", "Inspect current user VPN connection status"),
+			catalogSpec("connection-options", "soha network-access vpn connection-options [options]", "List authorized VPN connection options"),
+			catalogSpec("revoke-session", "soha network-access vpn revoke-session <SESSION_ID> [--yes] [options]", "Revoke an active VPN session"),
+			catalogSpec("release-revocation", "soha network-access vpn release-revocation <SESSION_ID> [--yes] [options]", "Release a VPN session revocation"),
+		}},
+		{Name: "onboarding", Usage: "soha network-access onboarding <policy|devices|requests|admin-requests> <action> [options]", Summary: "Operate endpoint onboarding policies, user devices, and admin approval requests", Subcommands: []commandSpec{
+			catalogSpec("policy", "soha network-access onboarding policy <get|set> [options]", "Read or update endpoint onboarding policy", "get", "set"),
+			catalogSpec("devices", "soha network-access onboarding devices <list|remove> [REQUEST_ID] [options]", "List or remove your onboarded endpoint devices", "list", "remove"),
+			catalogSpec("requests", "soha network-access onboarding requests <create|get> [REQUEST_ID] [options]", "Create or inspect an endpoint onboarding request", "create", "get"),
+			catalogSpec("admin-requests", "soha network-access onboarding admin-requests <list|approve|reject|revoke|unblock> [REQUEST_ID] [options]", "Review and decide endpoint onboarding requests as an administrator", "list", "approve", "reject", "revoke", "unblock"),
+		}},
+		{Name: "response", Usage: "soha network-access response <policies|events|presence|maintenance-windows> [options]", Summary: "Operate endpoint response policies, incident events, device presence, and maintenance windows", Subcommands: []commandSpec{
+			catalogSpec("policies", "soha network-access response policies <list|get|create|update|delete|publish|rollback|revisions|preview> [ID] [options]", "Manage endpoint response policies", "list", "get", "create", "update", "delete", "publish", "rollback", "revisions", "preview"),
+			catalogSpec("events", "soha network-access response events <list|get|restore> [EVENT_ID] [options]", "Inspect or restore endpoint response events", "list", "get", "restore"),
+			catalogSpec("presence", "soha network-access response presence <DEVICE_ID> [options]", "Inspect endpoint device presence"),
+			catalogSpec("maintenance-windows", "soha network-access response maintenance-windows <list|create|delete> [WINDOW_ID] [options]", "Manage endpoint response maintenance windows", "list", "create", "delete"),
+		}},
+		{Name: "proxy-instances", Usage: "soha network-access proxy-instances <list|get|connections|close-connection|commands> [options]", Summary: "Inspect proxy instances, live connections, and runtime proxy commands", CompletionWords: []string{"list", "get", "connections", "close-connection", "commands"}},
 	}}
 }

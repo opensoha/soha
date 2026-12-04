@@ -815,6 +815,7 @@ func disabledModuleMenuIDs(items []menuSeed, modules cfgpkg.ModulesConfig) []str
 
 func isDeliveryMenuSeed(item menuSeed) bool {
 	return strings.HasPrefix(item.Path, "/applications") ||
+		strings.HasPrefix(item.Path, "/delivery/overview") ||
 		strings.HasPrefix(item.Path, "/delivery/workflows") ||
 		strings.HasPrefix(item.Path, "/delivery/batches") ||
 		strings.HasPrefix(item.Path, "/application-environments") ||
@@ -836,7 +837,9 @@ func isDeliveryMenuSeed(item menuSeed) bool {
 
 func isSecurityMenuSeed(item menuSeed) bool {
 	return item.ID == "identity" || item.ParentID == "identity" ||
-		strings.HasPrefix(item.Path, "/identity")
+		strings.HasPrefix(item.Path, "/identity") ||
+		strings.HasPrefix(item.Path, "/internal-workbench") ||
+		strings.HasPrefix(item.Path, "/network-access")
 }
 
 func isMonitoringMenuSeed(item menuSeed) bool {

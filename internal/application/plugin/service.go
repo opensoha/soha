@@ -757,7 +757,7 @@ func validateIdempotencyKey(value string) error {
 }
 
 func (s *Service) ListExtensions(ctx context.Context, principal domainidentity.Principal, scope string) ([]domainplugin.ExtensionRecord, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermPlatformExtensionsView); err != nil {
+	if err := appaccess.AuthorizeAnyRuntimePermission(ctx, s.permissions, principal, appaccess.PermPlatformExtensionsView, appaccess.PermPluginView); err != nil {
 		return nil, err
 	}
 	return s.extensions.List(scope), nil

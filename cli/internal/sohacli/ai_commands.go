@@ -11,13 +11,15 @@ import (
 
 func runAI(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) == 0 {
-		return fmt.Errorf("ai requires a subcommand: chat, assistant, runs, task, inspection, evaluation, or memory")
+		return fmt.Errorf("ai requires a subcommand: chat, assistant, mesh, runs, task, inspection, evaluation, or memory")
 	}
 	switch args[0] {
 	case "chat":
 		return runAIChat(ctx, args[1:], rt)
 	case "assistant":
 		return runAIAssistant(ctx, args[1:], rt)
+	case "mesh":
+		return runAIMesh(ctx, args[1:], rt)
 	case "runs":
 		return runAIAgentRuns(ctx, args[1:], rt)
 	case "inspection":
@@ -38,7 +40,7 @@ func runAIEvaluation(ctx context.Context, args []string, rt Runtime) error {
 		return runEvaluationCatalog(ctx, args, rt)
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("ai evaluation requires a subcommand: run, replay, or gate")
+		return fmt.Errorf("ai evaluation requires a subcommand: datasets, runs, run, replay, or gate")
 	}
 	switch args[0] {
 	case "run":

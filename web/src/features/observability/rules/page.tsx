@@ -53,7 +53,12 @@ export function AlertRulesPage() {
   const queryClient = useQueryClient()
   const permissionSnapshotQuery = usePermissionSnapshot()
   const permissionSnapshot = permissionSnapshotQuery.data?.data
-  const canManageRule = hasPermission(permissionSnapshot, 'observe.alert-rules.manage')
+  const canCreateRule =
+    hasPermission(permissionSnapshot, 'observe.alert-rules.create') ||
+    hasPermission(permissionSnapshot, 'observe.alert-rules.manage')
+  const canUpdateRule =
+    hasPermission(permissionSnapshot, 'observe.alert-rules.update') ||
+    hasPermission(permissionSnapshot, 'observe.alert-rules.manage')
   const canTestRule = hasPermission(permissionSnapshot, 'observe.alert-rules.view')
   const [searchParams] = useSearchParams()
   const dashboardDraftOpened = useRef(false)
@@ -117,7 +122,7 @@ export function AlertRulesPage() {
   }, [denied, createMutation.error, updateMutation.error, form])
 
   useEffect(() => {
-    if (dashboardDraftOpened.current || !canManageRule || denied) return
+    if (dashboardDraftOpened.current || !canCreateRule || denied) return
     const draft = alertRuleDashboardDraft(searchParams)
     if (!draft) return
     dashboardDraftOpened.current = true
@@ -125,7 +130,7 @@ export function AlertRulesPage() {
     setStep(0)
     form.setFieldsValue(draft)
     setOpen(true)
-  }, [canManageRule, denied, form, searchParams])
+  }, [canCreateRule, denied, form, searchParams])
 
   function openEditor(record: AlertRule | null) {
     if (writeBlocked || denied || testMutation.isPending) return
@@ -147,7 +152,7 @@ export function AlertRulesPage() {
   }
 
   function submit(values: AlertRuleFormValues) {
-    if (blocked || !canManageRule) return
+    if (blocked || (editing ? !canUpdateRule : !canCreateRule)) return
     try {
       const payload = buildAlertRulePayload(values)
       if (editing) {
@@ -196,7 +201,7 @@ export function AlertRulesPage() {
           type="link"
           style={{ padding: 0, height: 'auto', fontWeight: 600 }}
           onClick={() => {
-            if (canManageRule && !writeBlocked && !denied && !testMutation.isPending) {
+            if (canUpdateRule && !writeBlocked && !denied && !testMutation.isPending) {
               openEditor(record)
               return
             }
@@ -267,7 +272,7 @@ export function AlertRulesPage() {
                 setRunsOpen(true)
               },
             },
-            ...(canManageRule
+            ...(canUpdateRule
               ? [
                   {
                     key: 'edit',
@@ -302,7 +307,7 @@ export function AlertRulesPage() {
         columnSettingPlacement="header"
         columnSettingIconOnly
         headerExtra={
-          canManageRule ? (
+          canCreateRule ? (
             <Button
               disabled={writeBlocked || denied || testMutation.isPending}
               icon={<PlusOutlined />}

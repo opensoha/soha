@@ -1102,6 +1102,11 @@ func effectiveRolePermissionMatrix() map[string][]string {
 	return matrix
 }
 
+func DefaultPermissionKeysForRole(roleID string) []string {
+	matrix := defaultRolePermissions()
+	return normalizePermissionKeys(matrix[strings.TrimSpace(roleID)])
+}
+
 func PermissionKeysForRoles(roles []string) []string {
 	matrix := effectiveRolePermissionMatrix()
 	keys := make([]string, 0)
