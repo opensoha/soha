@@ -20,30 +20,30 @@ import (
 func TestMigration0154AppHostingSchema(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile("../../../migrations/postgres/0154_app_hosting.sql")
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
-		t.Fatalf("read 0154_app_hosting.sql: %v", err)
+		t.Fatalf("read 0001_init.sql: %v", err)
 	}
 	ddl := string(raw)
 	for _, token := range []string{
-		"CREATE TABLE IF NOT EXISTS public.app_hosting_settings",
-		"gateway_token_sha256 text NOT NULL",
-		"CREATE TABLE IF NOT EXISTS public.hosted_apps",
-		"dns_label text NOT NULL UNIQUE",
-		"route_generation bigint NOT NULL DEFAULT 1",
+		"CREATE TABLE public.app_hosting_settings",
+		"gateway_token_sha256 text DEFAULT ''::text NOT NULL",
+		"CREATE TABLE public.hosted_apps",
+		"hosted_apps_dns_label_key UNIQUE (dns_label)",
+		"route_generation bigint DEFAULT 1 NOT NULL",
 		"idx_hosted_apps_owner_idempotency",
-		"CREATE TABLE IF NOT EXISTS public.hosted_app_revisions",
+		"CREATE TABLE public.hosted_app_revisions",
 		"REFERENCES public.hosted_apps(id) ON DELETE CASCADE",
-		"manifest_json jsonb NOT NULL",
-		"UNIQUE (app_id, revision_number)",
-		"CREATE TABLE IF NOT EXISTS public.hosted_app_auth_tickets",
-		"ticket_sha256 text PRIMARY KEY",
-		"source_session_id text NOT NULL",
-		"gateway_state_sha256 text NOT NULL",
-		"CREATE TABLE IF NOT EXISTS public.hosted_app_rollback_idempotency",
+		"manifest_json jsonb DEFAULT '[]'::jsonb NOT NULL",
+		"hosted_app_revisions_app_id_revision_number_key UNIQUE (app_id, revision_number)",
+		"CREATE TABLE public.hosted_app_auth_tickets",
+		"hosted_app_auth_tickets_pkey PRIMARY KEY (ticket_sha256)",
+		"source_session_id text DEFAULT ''::text NOT NULL",
+		"gateway_state_sha256 text DEFAULT ''::text NOT NULL",
+		"CREATE TABLE public.hosted_app_rollback_idempotency",
 	} {
 		if !strings.Contains(ddl, token) {
-			t.Fatalf("migration 0154 missing %q", token)
+			t.Fatalf("baseline schema missing %q", token)
 		}
 	}
 }
@@ -51,24 +51,23 @@ func TestMigration0154AppHostingSchema(t *testing.T) {
 func TestMigration0155AppHostingB2Schema(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile("../../../migrations/postgres/0155_app_hosting_b2.sql")
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
-		t.Fatalf("read 0155_app_hosting_b2.sql: %v", err)
+		t.Fatalf("read 0001_init.sql: %v", err)
 	}
 	ddl := string(raw)
 	for _, token := range []string{
 		"organization_visibility_policy",
 		"policy_version",
-		"CREATE TABLE IF NOT EXISTS public.hosted_app_visibility_approvals",
+		"CREATE TABLE public.hosted_app_visibility_approvals",
 		"REFERENCES public.hosted_apps(id) ON DELETE CASCADE",
 		"idx_hosted_app_visibility_approvals_one_pending",
-		"WHERE status = 'pending'",
+		"WHERE (status = 'pending'::text)",
 		"idx_hosted_app_visibility_approvals_status_created",
 		"idx_hosted_app_visibility_approvals_requester_created",
-		"identity-app-hosting",
 	} {
 		if !strings.Contains(ddl, token) {
-			t.Fatalf("migration 0155 missing %q", token)
+			t.Fatalf("baseline schema missing %q", token)
 		}
 	}
 }

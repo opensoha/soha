@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -17,14 +14,26 @@ import (
 	"gorm.io/gorm"
 )
 
+const appliedTemplateSuccessOnlyBackfillSQL = `
+UPDATE manifest_deployment_status status
+SET applied_template = jsonb_build_object(
+ 'templateId', deployment.delivery_snapshot->'templateInputs'->'templateId',
+ 'templateVersion', deployment.delivery_snapshot->'templateInputs'->'templateVersion',
+ 'templateDigest', deployment.delivery_snapshot->'templateInputs'->'templateDigest')
+FROM manifest_deployments deployment
+WHERE deployment.id=status.deployment_id
+ AND status.applied_digest = deployment.delivery_snapshot->>'renderedDigest'
+ AND length(trim(deployment.delivery_snapshot->'templateInputs'->>'templateId')) > 0
+ AND jsonb_typeof(deployment.delivery_snapshot->'templateInputs'->'templateVersion') = 'number'
+ AND (deployment.delivery_snapshot->'templateInputs'->>'templateVersion') ~ '^[1-9][0-9]*$'
+ AND length(trim(deployment.delivery_snapshot->'templateInputs'->>'templateDigest')) > 0
+ AND length(status.applied_digest) > 0
+ AND EXISTS (SELECT 1 FROM manifest_deployment_conditions condition
+  WHERE condition.deployment_id=deployment.id AND condition.condition_type='Synced' AND condition.reason='TaskCompleted'
+   AND condition.status='true' AND condition.observed_generation=deployment.generation)`
+
 func verifyMigrationBaseline(t *testing.T, ctx context.Context, tx *gorm.DB, repo *manifestrepo.Repository, deployment domainmanifest.Deployment) {
 	t.Helper()
-	migration, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "postgres", "0121_template_migration_policy.sql"))
-	requireManifestRepositoryNoError(t, err)
-	_, backfill, ok := strings.Cut(string(migration), "UPDATE manifest_deployment_status")
-	if !ok {
-		t.Fatal("migration backfill missing")
-	}
 	for _, scenario := range []string{"verified", "desired-only", "stale-generation", "failed", "digest-mismatch", "malformed-identity"} {
 		t.Run(scenario, func(t *testing.T) {
 			requireManifestRepositoryNoError(t, tx.SavePoint("migration_baseline").Error)
@@ -49,7 +58,7 @@ func verifyMigrationBaseline(t *testing.T, ctx context.Context, tx *gorm.DB, rep
 				status.AppliedDigest = "old-render"
 			}
 			requireManifestRepositoryNoError(t, repo.UpdateDeploymentStatus(ctx, deployment.ID, deployment.Generation, status))
-			requireManifestRepositoryNoError(t, tx.Exec("UPDATE manifest_deployment_status"+backfill).Error)
+			requireManifestRepositoryNoError(t, tx.Exec(appliedTemplateSuccessOnlyBackfillSQL).Error)
 			loaded, err := repo.GetDeployment(ctx, deployment.ID)
 			requireManifestRepositoryNoError(t, err)
 			if (loaded.Status.AppliedTemplate != nil) != (scenario == "verified") {

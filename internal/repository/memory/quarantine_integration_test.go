@@ -13,12 +13,7 @@ import (
 
 func quarantineRecord(t *testing.T, r *Repository, id string) {
 	t.Helper()
-	if err := r.db.Exec(`INSERT INTO ai_runtime_upgrade_checkpoints(digest,backup_sha256,plan,state) VALUES('test-checkpoint','test-backup','{}','applied') ON CONFLICT DO NOTHING`).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := r.db.Exec(`INSERT INTO ai_runtime_upgrade_quarantine(entity,id,checkpoint,reason) VALUES('memory',?,'test-checkpoint','missing_provenance')`, id).Error; err != nil {
-		t.Fatal(err)
-	}
+	mutateMemoryRecordForTest(t, r.db, `UPDATE ai_memory_records SET payload=jsonb_set(payload,'{id}','"quarantined-mismatch"'::jsonb) WHERE id=?`, id)
 }
 
 func quarantineFixtureRecord(t *testing.T, r *Repository, id, owner string) app.Record {
@@ -43,9 +38,7 @@ func TestMemoryAuthoritativeIdentityPostgres(t *testing.T) {
 	forged.OwnerType = "session"
 	forged.ScopeHash = "forged-scope"
 	payload, _ := json.Marshal(forged)
-	if err := db.Exec(`UPDATE ai_memory_records SET payload=? WHERE id='r'`, payload).Error; err != nil {
-		t.Fatal(err)
-	}
+	mutateMemoryRecordForTest(t, db, `UPDATE ai_memory_records SET payload=? WHERE id='r'`, payload)
 	t.Run("preapply_get_and_list_keep_relational_identity", func(t *testing.T) {
 		v, err := r.GetRecord(ctx, "r")
 		if err != nil || v.ID != "r" || v.OwnerType != "user" || v.OwnerID != "alice" || v.ScopeHash != app.Scope("alice", "chat") || !v.Quarantined || v.QuarantineReason != "legacy_state_mismatch" {
@@ -56,15 +49,11 @@ func TestMemoryAuthoritativeIdentityPostgres(t *testing.T) {
 			t.Fatalf("unsafe list %+v %v", items, err)
 		}
 		var originalID string
-		var gate bool
 		if err := db.Raw(`SELECT payload->>'id' FROM ai_memory_records WHERE id='r'`).Row().Scan(&originalID); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.Raw(`SELECT enabled FROM ai_runtime_upgrade_gate WHERE id`).Row().Scan(&gate); err != nil {
-			t.Fatal(err)
-		}
-		if originalID != "target" || gate {
-			t.Fatal("projection changed source or enabled cutover")
+		if originalID != "target" {
+			t.Fatal("projection changed source payload")
 		}
 	})
 	t.Run("delete_quarantined_row_preserves_other_target", func(t *testing.T) {
@@ -185,7 +174,7 @@ func TestMalformedLegacyMemoryRemainsListableAndDeletablePostgres(t *testing.T) 
 	r := New(db)
 	ctx := t.Context()
 	quarantineFixtureRecord(t, r, "malformed", "alice")
-	executeMemoryFixture(t, db, `UPDATE ai_memory_records SET payload='["unreadable",{"sourceRefs":7}]'::jsonb WHERE id='malformed'`)
+	mutateMemoryRecordForTest(t, db, `UPDATE ai_memory_records SET payload='["unreadable",{"sourceRefs":7}]'::jsonb WHERE id='malformed'`)
 	items, err := r.ListRecords(ctx, "user", "alice", time.Now())
 	if err != nil || len(items) != 1 || items[0].ID != "malformed" || items[0].OwnerID != "alice" ||
 		items[0].Status != "active" || !items[0].Quarantined || items[0].Fact != "" {

@@ -34,10 +34,6 @@ const (
 	OutpostModeAgent      = "agent"
 	OutpostModeKubernetes = "kubernetes"
 	OutpostModeExternal   = "external"
-
-	OutpostStatusOnline   = "online"
-	OutpostStatusOffline  = "offline"
-	OutpostStatusDegraded = "degraded"
 )
 
 type Provider struct {
@@ -134,9 +130,6 @@ type Outpost struct {
 	ForwardAuthURL              string             `json:"forwardAuthUrl,omitempty"`
 	Token                       string             `json:"token,omitempty"`
 	TokenHash                   string             `json:"-"`
-	Status                      string             `json:"-"`
-	Version                     string             `json:"-"`
-	LastSeenAt                  *time.Time         `json:"-"`
 	ConfigurationVersion        int64              `json:"configurationVersion"`
 	AppliedConfigurationVersion int64              `json:"appliedConfigurationVersion"`
 	ConfigurationExpiresAt      *time.Time         `json:"configurationExpiresAt,omitempty"`

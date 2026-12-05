@@ -68,8 +68,7 @@ func (s *Service) ClaimIdentityOutpostRuntime(ctx context.Context, token string,
 	outpost.ClaimedAgentID = outpost.ID
 	outpost.ProtocolVersion = strings.TrimSpace(request.SupportedProtocolVersion)
 	outpost.RuntimeVersion = strings.TrimSpace(request.RuntimeVersion)
-	outpost.Version = outpost.RuntimeVersion
-	outpost.LastSeenAt, outpost.UpdatedAt, outpost.Metadata = &now, now, nil
+	outpost.UpdatedAt, outpost.Metadata = now, nil
 	if _, err := s.repo.RecordOutpostClaim(ctx, outpost); err != nil {
 		return nil, err
 	}
@@ -127,26 +126,22 @@ func (s *Service) HeartbeatIdentityOutpostRuntime(ctx context.Context, outpostID
 			return sohaapi.IdentityOutpostHeartbeat{}, err
 		}
 	}
-	outpost.Status = domainprovider.OutpostStatusDegraded
 	outpost.RuntimeStatus = "degraded"
 	switch request.Status {
 	case sohaapi.IdentityOutpostHeartbeatRequestStatusHealthy:
-		outpost.Status = domainprovider.OutpostStatusOnline
 		outpost.RuntimeStatus = "available"
 	case sohaapi.IdentityOutpostHeartbeatRequestStatusUnavailable:
-		outpost.Status = domainprovider.OutpostStatusOffline
 		outpost.RuntimeStatus = "unavailable"
 	case sohaapi.IdentityOutpostHeartbeatRequestStatusDegraded:
 	default:
 		return sohaapi.IdentityOutpostHeartbeat{}, fmt.Errorf("%w: invalid outpost heartbeat status", apperrors.ErrInvalidArgument)
 	}
 	now := time.Now().UTC()
-	outpost.LastSeenAt, outpost.LastHeartbeatAt, outpost.UpdatedAt = &now, &now, now
+	outpost.LastHeartbeatAt, outpost.UpdatedAt = &now, now
 	outpost.AppliedConfigurationVersion = request.ConfigurationVersion
 	outpost.ConfigurationExpiresAt = request.ConfigurationExpiresAt
 	outpost.RuntimeReason = strings.TrimSpace(request.ErrorCode)
 	outpost.RuntimeVersion = strings.TrimSpace(request.RuntimeVersion)
-	outpost.Version = outpost.RuntimeVersion
 	outpost.Metadata = nil
 	if err := s.recordOutpostControlObservation(ctx, outpost, request); err != nil {
 		return sohaapi.IdentityOutpostHeartbeat{}, err

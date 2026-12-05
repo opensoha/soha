@@ -1862,14 +1862,10 @@ func (r *memoryRepo) RecordOutpostClaim(ctx context.Context, item domainprovider
 	if current.TokenHash != item.TokenHash {
 		return domainprovider.Outpost{}, apperrors.ErrAccessDenied
 	}
-	current.Status = domainprovider.OutpostStatusOnline
-	current.LastSeenAt, current.UpdatedAt = item.LastSeenAt, item.UpdatedAt
+	current.UpdatedAt = item.UpdatedAt
 	current.ClaimedAgentID = item.ClaimedAgentID
 	if item.ProtocolVersion != "" {
 		current.ProtocolVersion = item.ProtocolVersion
-	}
-	if item.Version != "" {
-		current.Version = item.Version
 	}
 	if item.RuntimeVersion != "" {
 		current.RuntimeVersion = item.RuntimeVersion
@@ -1889,12 +1885,9 @@ func (r *memoryRepo) RecordOutpostHeartbeat(ctx context.Context, item domainprov
 	if current.TokenHash != item.TokenHash {
 		return domainprovider.Outpost{}, apperrors.ErrAccessDenied
 	}
-	current.Status, current.RuntimeStatus, current.RuntimeReason = item.Status, item.RuntimeStatus, item.RuntimeReason
-	current.LastSeenAt, current.LastHeartbeatAt, current.UpdatedAt = item.LastSeenAt, item.LastHeartbeatAt, item.UpdatedAt
+	current.RuntimeStatus, current.RuntimeReason = item.RuntimeStatus, item.RuntimeReason
+	current.LastHeartbeatAt, current.UpdatedAt = item.LastHeartbeatAt, item.UpdatedAt
 	current.AppliedConfigurationVersion, current.ConfigurationExpiresAt = item.AppliedConfigurationVersion, item.ConfigurationExpiresAt
-	if item.Version != "" {
-		current.Version = item.Version
-	}
 	if item.RuntimeVersion != "" {
 		current.RuntimeVersion = item.RuntimeVersion
 	}
@@ -1911,7 +1904,7 @@ func (r *memoryRepo) RotateOutpostToken(ctx context.Context, item domainprovider
 		return domainprovider.Outpost{}, err
 	}
 	current.TokenHash, current.UpdatedBy, current.UpdatedAt = item.TokenHash, item.UpdatedBy, item.UpdatedAt
-	current.Status, current.RuntimeStatus, current.RuntimeReason = domainprovider.OutpostStatusOffline, "unavailable", ""
+	current.RuntimeStatus, current.RuntimeReason = "unavailable", ""
 	current.ClaimedAgentID, current.RuntimeVersion = "", ""
 	current.LastHeartbeatAt, current.ConfigurationExpiresAt = nil, nil
 	current.AppliedConfigurationVersion = 0

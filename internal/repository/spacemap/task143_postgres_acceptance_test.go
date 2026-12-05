@@ -76,7 +76,7 @@ func openTask143AcceptancePostgres(t *testing.T) *gorm.DB {
 		t.Fatalf("expected this run's PostgreSQL socket: %v", err)
 	}
 
-	migration, err := os.ReadFile("../../../migrations/postgres/0180_space_map.sql")
+	migration, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

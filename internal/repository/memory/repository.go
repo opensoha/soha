@@ -14,7 +14,7 @@ import (
 
 type Repository struct{ db *gorm.DB }
 
-// Quarantine is an operator-owned ledger, never accepted from client payloads.
+// Quarantine is derived from relational/payload state consistency, never client payloads.
 const stateMismatch = `(m.payload->>'status' IS DISTINCT FROM m.status
  OR m.payload->>'id' IS DISTINCT FROM m.id
  OR m.payload->>'ownerType' IS DISTINCT FROM m.owner_type
@@ -24,8 +24,7 @@ const stateMismatch = `(m.payload->>'status' IS DISTINCT FROM m.status
  OR NOT ai_memory_timestamp_matches(m.expires_at,m.payload->>'expiresAt')
  OR NOT ai_memory_timestamp_matches(m.deleted_at,m.payload->>'deletedAt'))`
 const recordProjection = `m.payload,
- jsonb_build_object('id',m.id,'ownerType',m.owner_type,'ownerId',m.owner_id,'scopeHash',m.scope_hash,'status',m.status,'expiresAt',m.expires_at,'deletedAt',m.deleted_at,'createdAt',m.created_at),
- COALESCE((SELECT q.reason FROM ai_runtime_upgrade_quarantine q WHERE q.entity='memory' AND q.id=m.id),''),` + stateMismatch
+ jsonb_build_object('id',m.id,'ownerType',m.owner_type,'ownerId',m.owner_id,'scopeHash',m.scope_hash,'status',m.status,'expiresAt',m.expires_at,'deletedAt',m.deleted_at,'createdAt',m.created_at),` + stateMismatch
 
 func New(db *gorm.DB) *Repository { return &Repository{db: db} }
 
@@ -82,18 +81,17 @@ func (r *Repository) GetRecord(ctx context.Context, id string) (appmemory.Record
 
 func scanRecord(row interface{ Scan(...any) error }) (appmemory.Record, error) {
 	var payload, identity []byte
-	var reason, syncStatus string
+	var syncStatus string
 	var mismatch bool
 	var revision int64
-	if err := row.Scan(&payload, &identity, &reason, &mismatch, &revision, &syncStatus); err != nil {
+	if err := row.Scan(&payload, &identity, &mismatch, &revision, &syncStatus); err != nil {
 		return appmemory.Record{}, err
 	}
 	var item appmemory.Record
+	var reason string
 	if err := json.Unmarshal(payload, &item); err != nil {
 		item = appmemory.Record{}
-		if reason == "" {
-			reason = "invalid_payload"
-		}
+		reason = "invalid_payload"
 	}
 	if err := json.Unmarshal(identity, &item); err != nil {
 		return appmemory.Record{}, fmt.Errorf("decode authoritative memory identity: %w", err)

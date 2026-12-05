@@ -4,9 +4,9 @@ This adapter targets the fixed Hindsight 1.2.0 API qualified in
 `../../../scripts/hindsight-qualification/versions.json`. Core enables it through
 the optional Hindsight bootstrap configuration.
 
-Apply migrations through `0145_memory_lifecycle.sql` before starting the updated
-memory repository. CRUD commits revisions and outbox entries atomically, and the
-lifecycle migration fences old writers and reconciles existing deletion receipts.
+Apply the current Core PostgreSQL migrations (`migrations/postgres/0001_init.sql`)
+before starting the memory repository. CRUD commits revisions and outbox entries
+atomically, and database triggers fence invalid writes and enforce purge receipts.
 
 Composition root:
 

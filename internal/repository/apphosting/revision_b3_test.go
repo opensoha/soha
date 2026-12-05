@@ -95,8 +95,7 @@ func TestPostgresDynamicRevisionLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	applyMigration("0154_app_hosting.sql")
-	applyMigration("0155_app_hosting_b2.sql")
+	applyMigration("0001_init.sql")
 	if err := db.Exec(`
 		INSERT INTO public.hosted_apps (id, name, dns_label, owner_user_id) VALUES ('legacy', 'Legacy', 'legacy', 'author');
 		INSERT INTO public.hosted_app_revisions (id, app_id, revision_number, status, created_by)
@@ -104,12 +103,6 @@ func TestPostgresDynamicRevisionLifecycle(t *testing.T) {
 	`).Error; err != nil {
 		t.Fatal(err)
 	}
-	applyMigration("0156_app_hosting_b3.sql")
-	applyMigration("0157_app_hosting_runtime_controls.sql")
-	applyMigration("0159_app_hosting_publication_visibility.sql")
-	applyMigration("0160_app_hosting_static_artifact_cleanup.sql")
-	applyMigration("0161_app_hosting_managed_images.sql")
-	applyMigration("0162_app_hosting_governance.sql")
 	repo, err := NewPostgresRepository(db)
 	if err != nil {
 		t.Fatal(err)

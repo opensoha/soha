@@ -23,7 +23,13 @@ import (
 type directoryConnectionRoles struct{}
 
 func (directoryConnectionRoles) ListRolePermissions(context.Context) (map[string][]string, error) {
-	return map[string][]string{"manager": {appaccess.PermAccessDirectoryManage}}, nil
+	return map[string][]string{"manager": {
+		appaccess.PermAccessDirectoryView,
+		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "validate"),
+	}}, nil
 }
 
 type directoryConnectionAudit []domainaudit.Entry

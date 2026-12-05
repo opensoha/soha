@@ -3,7 +3,6 @@ package delivery_test
 import (
 	"encoding/json"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -16,6 +15,9 @@ import (
 
 func TestServiceReferenceImpactMigrationPreservesV1Postgres(t *testing.T) {
 	store := openDraftReceiptTestStore(t)
+	if err := store.MigrateFromFile(t.Context(), "../../../migrations/postgres/0001_init.sql"); err != nil {
+		t.Fatal(err)
+	}
 	tx := store.DB().WithContext(t.Context()).Begin()
 	must := func(err error) {
 		t.Helper()
@@ -25,16 +27,13 @@ func TestServiceReferenceImpactMigrationPreservesV1Postgres(t *testing.T) {
 	}
 	must(tx.Error)
 	defer func() { must(tx.Rollback().Error) }()
-	schema := "impact_upgrade_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	must(tx.Exec("CREATE SCHEMA " + schema).Error)
-	must(tx.Exec("SET LOCAL search_path TO " + schema).Error)
-	must(tx.Exec(`CREATE TABLE delivery_plans(id text PRIMARY KEY)`).Error)
-	must(tx.Exec(`INSERT INTO delivery_plans(id) VALUES ('legacy'),('new')`).Error)
 
-	// 0125 created this evidence table. Its v1 constraint was unchanged through 0140.
-	legacyDDL, err := os.ReadFile("../../../migrations/postgres/0125_service_reference_plan_impacts.sql")
-	must(err)
-	must(tx.Exec(string(legacyDDL)).Error)
+	legacyID := "legacy-" + uuid.NewString()
+	newID := "new-" + uuid.NewString()
+	for _, planID := range []string{legacyID, newID} {
+		must(tx.Exec(`INSERT INTO delivery_plans(id, application_id, application_environment_id, action)
+			VALUES (?, 'app-impact', 'env-impact', 'deploy')`, planID).Error)
+	}
 	snapshot := func(id string, version int) string {
 		t.Helper()
 		raw, err := json.Marshal(dd.ServiceReferencePlanImpact{
@@ -50,29 +49,19 @@ func TestServiceReferenceImpactMigrationPreservesV1Postgres(t *testing.T) {
 	}
 	rejected := func(raw string) {
 		t.Helper()
-		err := tx.Transaction(func(db *gorm.DB) error { return insert(db, "new", raw) })
+		err := tx.Transaction(func(db *gorm.DB) error { return insert(db, newID, raw) })
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
 			t.Fatalf("expected snapshot check rejection, got %v", err)
 		}
 	}
-	must(insert(tx, "legacy", snapshot("legacy", 1)))
-	rejected(snapshot("new", 2))
-	var before, after string
-	must(tx.Raw(`SELECT snapshot::text FROM delivery_plan_service_reference_impacts WHERE plan_id='legacy'`).Row().Scan(&before))
-	upgradeDDL, err := os.ReadFile("../../../migrations/postgres/0141_service_reference_impact_projection.sql")
-	must(err)
-	must(tx.Exec(string(upgradeDDL)).Error)
-	must(tx.Raw(`SELECT snapshot::text FROM delivery_plan_service_reference_impacts WHERE plan_id='legacy'`).Row().Scan(&after))
-	if before != after {
-		t.Fatal("0141 rewrote frozen v1 evidence")
-	}
-	rejected(snapshot("new", 3))
+	must(insert(tx, legacyID, snapshot(legacyID, 1)))
+	rejected(snapshot(newID, 3))
 	rejected(snapshot("wrong-id", 2))
-	must(insert(tx, "new", snapshot("new", 2)))
-	legacy, err := repo.New(tx).GetDeliveryPlanServiceReferenceSnapshot(t.Context(), "legacy")
+	must(insert(tx, newID, snapshot(newID, 2)))
+	legacy, err := repo.New(tx).GetDeliveryPlanServiceReferenceSnapshot(t.Context(), legacyID)
 	must(err)
 	if legacy.Version != 1 || legacy.Revision != strings.Repeat("a", 64) || legacy.DatabaseRevision != strings.Repeat("b", 64) {
-		t.Fatal("v1 digest did not survive 0141")
+		t.Fatal("v1 digest did not survive readback")
 	}
 }

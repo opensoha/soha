@@ -48,9 +48,7 @@ func TestDockerResourceIdentityWithPostgres(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	migrations := filepath.Join("..", "..", "..", "migrations", "postgres")
-	legacy := t.TempDir()
-	copyLegacyDockerMigrations(t, migrations, legacy)
-	if err := store.MigrateFromFile(ctx, legacy); err != nil {
+	if err := store.MigrateFromFile(ctx, migrations); err != nil {
 		t.Fatal(err)
 	}
 	db := store.DB().WithContext(ctx)
@@ -61,22 +59,6 @@ func TestDockerResourceIdentityWithPostgres(t *testing.T) {
 	for _, id := range []string{"legacy-project-1", "legacy-project-2"} {
 		must(t, db.Exec(`INSERT INTO docker_projects(id,host_id,name,slug,compose_content) VALUES (?,?,?,?,?)`, id, "legacy-host-1", id, id, "services: {}\n").Error)
 	}
-	// Keep the migration root stable: the existing ledger records full paths.
-	// Add the upgrade to that same copied installation, then exercise its normal
-	// single-file configuration entry, which must discover the new sibling.
-	// #nosec G304 -- fixed repository migrations directory; filenames are fixed literals or basenames from its os.ReadDir result.
-	upgrade, err := os.ReadFile(filepath.Join(migrations, "0130_docker_resource_identity.sql"))
-	must(t, err)
-	// #nosec G703 -- private t.TempDir destination and fixed migration filename/basename, without external path input.
-	must(t, os.WriteFile(filepath.Join(legacy, "0130_docker_resource_identity.sql"), upgrade, 0o600))
-	// The current repository also reads runtime identity; retain the original
-	// 0130 assertions while applying its additive successor through the ledger.
-	// #nosec G304 -- fixed repository migrations directory; filenames are fixed literals or basenames from its os.ReadDir result.
-	runtimeUpgrade, err := os.ReadFile(filepath.Join(migrations, "0133_docker_runtime_identity.sql"))
-	must(t, err)
-	// #nosec G703 -- private t.TempDir destination and fixed migration filename/basename, without external path input.
-	must(t, os.WriteFile(filepath.Join(legacy, "0133_docker_runtime_identity.sql"), runtimeUpgrade, 0o600))
-	must(t, store.MigrateFromFile(ctx, filepath.Join(legacy, "0001_init.sql")))
 	repo := dockerrepo.New(store.DB())
 	host := func(tb *testing.T, id string) domaindocker.Host {
 		return dockerResourceIdentityWithPostgresPhase3(tb, id, &ctx, &must, &repo)
@@ -127,7 +109,9 @@ func TestDockerResourceIdentityWithPostgres(t *testing.T) {
 	t.Run("concurrent_migration_replay", func(t *testing.T) {
 		dockerResourceIdentityWithPostgresPhase15(t, &store, &ctx, &migrations, &must, &host)
 	})
-	t.Run("migration_rerun_stable", func(t *testing.T) { dockerResourceIdentityWithPostgresPhase16(t, &store, &ctx, &legacy, &must, &host) })
+	t.Run("migration_rerun_stable", func(t *testing.T) {
+		dockerResourceIdentityWithPostgresPhase16(t, &store, &ctx, &migrations, &must, &host)
+	})
 }
 
 func dockerResourceIdentityWithPostgresPhase1(sharedT **testing.T, sharedCfg *config.DatabaseConfig, sharedAdmin **dbstore.Store, sharedStore **dbstore.Store) {
@@ -339,27 +323,19 @@ func dockerResourceIdentityWithPostgresPhase13(t *testing.T, sharedMust *func(tb
 }
 
 func dockerResourceIdentityWithPostgresPhase14(t *testing.T, sharedStore **dbstore.Store, sharedCtx *context.Context, sharedMigrations *string, sharedMust *func(tb *testing.T, err error), sharedHost *func(tb *testing.T, id string) domaindocker.Host) {
-
 	before := (*sharedHost)(t, "legacy-host-1")
-	// #nosec G304 -- fixed repository migrations directory; filenames are fixed literals or basenames from its os.ReadDir result.
-	raw, err := os.ReadFile(filepath.Join((*sharedMigrations), "0130_docker_resource_identity.sql"))
-	(*sharedMust)(t, err)
-	(*sharedMust)(t, (*sharedStore).Exec((*sharedCtx), string(raw)))
+	(*sharedMust)(t, (*sharedStore).MigrateFromFile((*sharedCtx), *sharedMigrations))
 	if after := (*sharedHost)(t, before.ID); after.ResourceUID != before.ResourceUID || after.ConfigurationRevision != before.ConfigurationRevision {
 		t.Fatal("migration SQL replay rewrote existing identity")
 	}
 }
 
 func dockerResourceIdentityWithPostgresPhase15(t *testing.T, sharedStore **dbstore.Store, sharedCtx *context.Context, sharedMigrations *string, sharedMust *func(tb *testing.T, err error), sharedHost *func(tb *testing.T, id string) domaindocker.Host) {
-
 	before := (*sharedHost)(t, "legacy-host-1")
-	// #nosec G304 -- fixed repository migrations directory; filenames are fixed literals or basenames from its os.ReadDir result.
-	raw, err := os.ReadFile(filepath.Join((*sharedMigrations), "0130_docker_resource_identity.sql"))
-	(*sharedMust)(t, err)
 	start := make(chan struct{})
 	results := make(chan error, 2)
 	for range 2 {
-		go func() { <-start; results <- (*sharedStore).Exec((*sharedCtx), string(raw)) }()
+		go func() { <-start; results <- (*sharedStore).MigrateFromFile((*sharedCtx), *sharedMigrations) }()
 	}
 	close(start)
 	(*sharedMust)(t, <-results)
@@ -369,33 +345,11 @@ func dockerResourceIdentityWithPostgresPhase15(t *testing.T, sharedStore **dbsto
 	}
 }
 
-func dockerResourceIdentityWithPostgresPhase16(t *testing.T, sharedStore **dbstore.Store, sharedCtx *context.Context, sharedLegacy *string, sharedMust *func(tb *testing.T, err error), sharedHost *func(tb *testing.T, id string) domaindocker.Host) {
-
+func dockerResourceIdentityWithPostgresPhase16(t *testing.T, sharedStore **dbstore.Store, sharedCtx *context.Context, sharedMigrations *string, sharedMust *func(tb *testing.T, err error), sharedHost *func(tb *testing.T, id string) domaindocker.Host) {
 	before := (*sharedHost)(t, "legacy-host-1")
-	(*sharedMust)(t, (*sharedStore).MigrateFromFile((*sharedCtx), filepath.Join((*sharedLegacy), "0001_init.sql")))
+	(*sharedMust)(t, (*sharedStore).MigrateFromFile((*sharedCtx), filepath.Join(*sharedMigrations, "0001_init.sql")))
 	if after := (*sharedHost)(t, before.ID); after.ResourceUID != before.ResourceUID || after.ConfigurationRevision != before.ConfigurationRevision {
 		t.Fatal("migration replay rewrote identity")
-	}
-}
-
-func copyLegacyDockerMigrations(t *testing.T, migrations, legacy string) {
-	t.Helper()
-	files, err := os.ReadDir(migrations)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, file := range files {
-		if !file.IsDir() && strings.HasSuffix(file.Name(), ".sql") && file.Name() < "0130" {
-			// #nosec G304 -- fixed repository migrations directory; filenames are fixed literals or basenames from its os.ReadDir result.
-			data, err := os.ReadFile(filepath.Join(migrations, file.Name()))
-			if err != nil {
-				t.Fatal(err)
-			}
-			// #nosec G703 -- private t.TempDir destination and fixed migration filename/basename, without external path input.
-			if err := os.WriteFile(filepath.Join(legacy, file.Name()), data, 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
 	}
 }
 

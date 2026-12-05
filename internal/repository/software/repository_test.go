@@ -21,42 +21,49 @@ import (
 )
 
 func TestSoftwarePackageMigrationUsesPostgreSQLMetadataAndNoBlobColumn(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0053_software_object_storage.sql")
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
+	start := strings.Index(text, "CREATE TABLE public.software_packages (")
+	if start < 0 {
+		t.Fatal("baseline schema missing public.software_packages")
+	}
+	end := strings.Index(text[start:], "\n);")
+	if end < 0 {
+		t.Fatal("malformed public.software_packages table block")
+	}
+	tableDDL := text[start : start+end]
 	for _, required := range []string{
-		"CREATE TABLE IF NOT EXISTS public.software_packages",
-		"tenant_id text NOT NULL DEFAULT 'default'",
-		"workspace_id text NOT NULL DEFAULT 'default'",
-		"visibility text NOT NULL DEFAULT 'workspace'",
-		"status text NOT NULL DEFAULT 'ready'",
+		"tenant_id text DEFAULT 'default'::text NOT NULL",
+		"workspace_id text DEFAULT 'default'::text NOT NULL",
+		"visibility text DEFAULT 'workspace'::text NOT NULL",
+		"status text DEFAULT 'ready'::text NOT NULL",
 		"object_key text NOT NULL",
-		"UNIQUE (tenant_id, workspace_id, software_id, version, platform, arch)",
+		"download_count bigint DEFAULT 0 NOT NULL",
 	} {
-		if !strings.Contains(text, required) {
-			t.Fatalf("migration missing %q", required)
+		if !strings.Contains(tableDDL, required) {
+			t.Fatalf("software_packages table missing %q", required)
 		}
+	}
+	if !strings.Contains(text, "UNIQUE (tenant_id, workspace_id, software_id, version, platform, arch)") {
+		t.Fatal("baseline schema missing software_packages unique constraint")
 	}
 	for _, forbidden := range []string{" bytea", " blob"} {
-		if strings.Contains(strings.ToLower(text), forbidden) {
-			t.Fatalf("migration stores package body in PostgreSQL: %q", forbidden)
+		if strings.Contains(strings.ToLower(tableDDL), forbidden) {
+			t.Fatalf("software_packages stores package body in PostgreSQL: %q", forbidden)
 		}
-	}
-}
-
-func TestSoftwarePackageDownloadCountMigration(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0055_software_package_download_count.sql")
-	if err != nil || !strings.Contains(string(raw), "download_count bigint NOT NULL DEFAULT 0") {
-		t.Fatalf("download count migration: %v", err)
 	}
 }
 
 func TestMultipleObjectStorageMigrationRemovesSingletonIndex(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0056_multiple_software_object_storages.sql")
-	if err != nil || !strings.Contains(string(raw), "DROP INDEX IF EXISTS public.idx_system_integrations_one_active_storage") {
-		t.Fatalf("multiple object storage migration: %v", err)
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "idx_system_integrations_one_active_storage") {
+		t.Fatal("baseline schema must not define removed singleton storage index")
 	}
 }
 

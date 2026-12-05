@@ -42,22 +42,7 @@ func TestRepositoryWithPostgres(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	migrationSource := filepath.Join("..", "..", "..", "migrations", "postgres")
-	migrationDir := filepath.Join(os.TempDir(), fmt.Sprintf("opensoha-network-access-migrations-%d", port))
-	if err := os.MkdirAll(migrationDir, 0o700); err != nil {
-		t.Fatalf("create migration staging directory: %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(migrationDir) })
-	for _, name := range []string{"0001_init.sql", "0060_network_access.sql", "0061_network_access_policy.sql", "0062_network_runtime.sql", "0063_network_nac.sql", "0064_network_certificate_binding.sql", "0065_network_wireguard.sql", "0066_network_gateway_management.sql", "0067_network_vpn.sql", "0068_network_access_grants.sql", "0069_network_device_posture_version.sql", "0070_network_mihomo_profiles.sql", "0071_network_nac_session_compat.sql", "0072_network_gateway_sites.sql", "0073_endpoint_device_inventory.sql", "0075_network_access_devices.sql", "0076_network_mihomo_sources.sql", "0077_network_vpn_selection.sql", "0120_endpoint_response.sql", "0121_nas_admission_revalidation.sql", "0122_network_eap_credentials.sql", "0123_network_admission_versions.sql", "0102_network_proxy_instances.sql", "0124_network_vpn_revocations.sql", "0125_network_proxy_protection.sql", "0126_network_device_governance.sql", "0127_network_site_dns.sql", "0128_network_ipv6.sql", "0129_network_workload_bindings.sql", "0130_network_management_proofs.sql", "0131_network_workload_revocation.sql", "0132_network_proxy_history.sql", "0133_network_dns_reconfiguration.sql", "0134_docker_volume_dlp.sql", "0135_dlp_response_workflows.sql", "0136_endpoint_channel_controls.sql", "0137_managed_content_transfers.sql", "0138_managed_content_network_holds.sql", "0139_endpoint_channel_identity_types.sql", "0140_network_dns_reconfiguration_scope.sql", "0146_proxy_publication.sql", "0150_network_password_verifier.sql", "0163_network_access_networks.sql", "0164_network_access_radius.sql", "0165_network_access_nas_readback.sql", "0166_endpoint_strict_ui_leases.sql", "0186_endpoint_onboarding.sql", "0187_endpoint_onboarding_credentials.sql", "0188_endpoint_onboarding_handoff.sql", "0189_network_wildcard_domain.sql"} {
-		contents, err := os.ReadFile(filepath.Join(migrationSource, name)) // #nosec G304 -- fixed migration names from the repository fixture list.
-		if err != nil {
-			t.Fatalf("read %s: %v", name, err)
-		}
-		// #nosec G703 -- Migration basename comes from the fixed repository fixture list and destination is a test-owned temporary directory.
-		if err := os.WriteFile(filepath.Join(migrationDir, name), contents, 0o600); err != nil {
-			t.Fatalf("stage %s: %v", name, err)
-		}
-	}
-	if err := store.MigrateFromFile(ctx, migrationDir); err != nil {
+	if err := store.MigrateFromFile(ctx, migrationSource); err != nil {
 		t.Fatalf("migrate PostgreSQL: %v", err)
 	}
 

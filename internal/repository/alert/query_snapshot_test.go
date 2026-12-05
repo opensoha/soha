@@ -48,14 +48,19 @@ func TestAlertQuerySnapshotRoundTrip(t *testing.T) {
 }
 
 func TestAlertQuerySnapshotMigration(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0043_observability_alert_query_snapshots.sql")
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatalf("read migration: %v", err)
 	}
 	migration := string(raw)
-	for _, expected := range []string{"ALTER TABLE public.alert_events", "ALTER TABLE public.alert_rule_runs", "query_snapshot jsonb"} {
-		if !strings.Contains(migration, expected) {
-			t.Fatalf("migration missing %q", expected)
+	for _, table := range []string{"CREATE TABLE public.alert_events (", "CREATE TABLE public.alert_rule_runs ("} {
+		idx := strings.Index(migration, table)
+		if idx < 0 {
+			t.Fatalf("migration missing %q", table)
+		}
+		end := strings.Index(migration[idx:], "\n);")
+		if end < 0 || !strings.Contains(migration[idx:idx+end], "query_snapshot jsonb") {
+			t.Fatalf("table %q missing query_snapshot jsonb", table)
 		}
 	}
 }

@@ -209,7 +209,7 @@ var snapshotTableSpecs = []tableSpec{
 		status = EXCLUDED.status, created_by = EXCLUDED.created_by, updated_by = EXCLUDED.updated_by,
 		created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at`),
 	upsertTableSpec("roles", "roles", "id", `
-		name = EXCLUDED.name, scope = EXCLUDED.scope, capabilities = EXCLUDED.capabilities,
+		name = EXCLUDED.name, scope = EXCLUDED.scope,
 		permission_keys = EXCLUDED.permission_keys, created_at = EXCLUDED.created_at,
 		updated_at = EXCLUDED.updated_at`),
 	{

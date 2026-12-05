@@ -156,38 +156,3 @@ func assertInheritedPublication(t *testing.T, payload json.RawMessage, author, s
 		t.Fatalf("inheritance changed publication or retained private work: %s", payload)
 	}
 }
-
-func TestUpgradeHeyaAssetDispositionPermissionWithPostgres(t *testing.T) {
-	store := receptionPostgres(t)
-	ctx := t.Context()
-	if err := store.Exec(ctx, `INSERT INTO roles(id,name,permission_keys)
-		VALUES ('admin','admin','["system.audit.view"]'), ('editor','editor','["access.users.manage"]')`); err != nil {
-		t.Fatal(err)
-	}
-	sql := readMigrationFixture(t, "0176_assistant_mesh_disposition_permission.sql")
-	for range 2 {
-		if err := store.Exec(ctx, string(sql)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for role, want := range map[string]string{
-		"admin":  `["system.audit.view","access.users.inherit-heya-assets"]`,
-		"editor": `["access.users.manage"]`,
-	} {
-		var got string
-		if err := store.DB().Raw(`SELECT permission_keys::text FROM roles WHERE id=?`, role).Row().Scan(&got); err != nil ||
-			stringWithoutJSONWhitespace(t, got) != want {
-			t.Fatalf("role %s after upgrade: %q, %v", role, got, err)
-		}
-	}
-}
-
-func stringWithoutJSONWhitespace(t *testing.T, data string) string {
-	t.Helper()
-	var items []string
-	if err := json.Unmarshal([]byte(data), &items); err != nil {
-		t.Fatal(err)
-	}
-	result, _ := json.Marshal(items)
-	return string(result)
-}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -79,27 +78,21 @@ func TestSaveUpsertsSerializedState(t *testing.T) {
 }
 
 func TestOnboardingMigrationIsPresentAndUnique(t *testing.T) {
-	files, err := filepath.Glob("../../../migrations/postgres/0179_*.sql")
-	if err != nil {
-		t.Fatalf("glob migrations: %v", err)
-	}
-	if len(files) != 1 {
-		t.Fatalf("0179 migration count = %d, want 1: %v", len(files), files)
-	}
-	raw, err := os.ReadFile(files[0])
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatalf("read migration: %v", err)
 	}
 	migration := string(raw)
 	for _, expected := range []string{
-		"CREATE TABLE IF NOT EXISTS portal_onboarding_progress",
-		"user_id VARCHAR(128) PRIMARY KEY",
-		"dismissed BOOLEAN NOT NULL DEFAULT FALSE",
-		"completed_steps_json JSONB NOT NULL DEFAULT '{}'::jsonb",
-		"updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
+		"CREATE TABLE public.portal_onboarding_progress (",
+		"user_id character varying(128) NOT NULL",
+		"dismissed boolean DEFAULT false NOT NULL",
+		"completed_steps_json jsonb DEFAULT '{}'::jsonb NOT NULL",
+		"updated_at timestamp with time zone DEFAULT now() NOT NULL",
+		"portal_onboarding_progress_pkey PRIMARY KEY (user_id)",
 	} {
 		if !strings.Contains(migration, expected) {
-			t.Fatalf("migration missing %q", expected)
+			t.Fatalf("baseline schema missing %q", expected)
 		}
 	}
 }

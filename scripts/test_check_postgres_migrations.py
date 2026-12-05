@@ -6,52 +6,44 @@ import check_postgres_migrations as migrations
 
 
 class PostgresMigrationGuardTests(unittest.TestCase):
-    def check(self, names, legacy=frozenset()):
+    def check(self, names):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name in names:
                 (root / name).write_text("SELECT 1;\n")
-            return migrations.validate_migrations(root, legacy)
+            return migrations.validate_migrations(root)
 
-    def assert_rejected(self, names, message, legacy=frozenset()):
-        errors = self.check(names, legacy)
+    def assert_rejected(self, names, message):
+        errors = self.check(names)
         self.assertTrue(any(message in error for error in errors), errors)
 
-    def test_valid_unique_post_0154_sequence(self):
+    def test_valid_unique_sequence_from_baseline(self):
         self.assertEqual(self.check([
-            "0154_app_hosting.sql",
-            "0155_app_hosting_b2.sql",
-            "0158_plugin_distribution_source.sql",
-            "0159_app_hosting_publication_visibility.sql",
-            "0177_assistant_mesh_profile_defaults.sql",
+            "0001_init.sql",
+            "0002_next_feature.sql",
+            "0003_another_change.sql",
         ]), [])
 
-    def test_duplicate_post_0154_sequences_rejected(self):
-        for number in ("0157", "0158", "0159"):
+    def test_duplicate_sequences_rejected(self):
+        for number in ("0001", "0002", "0158"):
             with self.subTest(number=number):
+                names = [f"{number}_first.sql", f"{number}_second.sql"]
+                if number != "0001":
+                    names.insert(0, "0001_init.sql")
                 self.assert_rejected(
-                    [f"{number}_first.sql", f"{number}_second.sql"],
+                    names,
                     f"duplicate migration sequence {number}",
                 )
 
     def test_invalid_filenames_rejected(self):
-        for name in ("0154_App_hosting.sql", "0155_bad-name.sql", "156_missing_digit.sql"):
+        for name in ("0002_App_hosting.sql", "0002_bad-name.sql", "002_missing_digit.sql"):
             with self.subTest(name=name):
-                self.assert_rejected([name], "invalid migration filename")
+                self.assert_rejected(["0001_init.sql", name], "invalid migration filename")
 
-    def test_unauthorized_legacy_sequence_reuse_rejected(self):
+    def test_missing_baseline_rejected(self):
         self.assert_rejected(
-            ["0153_proxy_close_caller_input.sql", "0153_unapproved_clone.sql"],
-            "unauthorized legacy migration 0153_unapproved_clone.sql",
-            frozenset({"0153_proxy_close_caller_input.sql"}),
-        )
-
-    def test_removing_frozen_legacy_pair_rejected(self):
-        legacy = frozenset({"0143_memory_backend_sync.sql", "0143_outpost_runtime_leases.sql"})
-        self.assert_rejected(
-            ["0143_memory_backend_sync.sql"],
-            "missing frozen legacy migration 0143_outpost_runtime_leases.sql",
-            legacy,
+            ["0002_only_incremental.sql"],
+            "missing baseline migration 0001_init.sql",
         )
 
     def test_repository_migrations_pass(self):

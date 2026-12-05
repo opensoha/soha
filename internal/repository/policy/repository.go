@@ -117,8 +117,8 @@ func (r *Repository) CreateRole(ctx context.Context, input domainaccess.RoleInpu
 		return domainaccess.RoleRecord{}, fmt.Errorf("marshal role permission keys: %w", err)
 	}
 	if err := r.db.WithContext(ctx).Exec(`
-		INSERT INTO roles (id, name, scope, capabilities, permission_keys, created_at, updated_at)
-		VALUES (?, ?, ?, '[]', ?, ?, ?)
+		INSERT INTO roles (id, name, scope, permission_keys, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)
 	`, strings.TrimSpace(input.ID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Scope), string(permissionKeys), now, now).Error; err != nil {
 		return domainaccess.RoleRecord{}, err
 	}
@@ -138,7 +138,7 @@ func (r *Repository) UpdateRole(ctx context.Context, roleID string, input domain
 	}
 	result := r.db.WithContext(ctx).Exec(`
 		UPDATE roles
-		SET name = ?, scope = ?, capabilities = '[]', permission_keys = ?, updated_at = ?
+		SET name = ?, scope = ?, permission_keys = ?, updated_at = ?
 		WHERE id = ?
 	`, strings.TrimSpace(input.Name), strings.TrimSpace(input.Scope), string(permissionKeys), time.Now().UTC(), strings.TrimSpace(roleID))
 	if result.Error != nil {

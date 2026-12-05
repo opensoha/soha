@@ -945,8 +945,8 @@ func (s *Service) CreateOutpost(ctx context.Context, principal domainidentity.Pr
 	}
 	created.Token = token
 	s.recordAudit(ctx, principal, "identity.outpost.create", "success", domainprovider.Provider{ID: created.ID, Type: "outpost"}, domainprovider.OIDCClient{}, map[string]any{
-		"mode":   created.Mode,
-		"status": created.Status,
+		"mode":          created.Mode,
+		"runtimeStatus": created.RuntimeStatus,
 	})
 	return s.outpostManagementView(created, now), nil
 }
@@ -965,7 +965,6 @@ func (s *Service) UpdateOutpost(ctx context.Context, principal domainidentity.Pr
 		return domainprovider.Outpost{}, err
 	}
 	item.TokenHash = current.TokenHash
-	item.LastSeenAt = current.LastSeenAt
 	item.CreatedBy = current.CreatedBy
 	item.CreatedAt = current.CreatedAt
 	updated, err := s.repo.UpdateOutpost(ctx, item)
@@ -973,8 +972,8 @@ func (s *Service) UpdateOutpost(ctx context.Context, principal domainidentity.Pr
 		return domainprovider.Outpost{}, err
 	}
 	s.recordAudit(ctx, principal, "identity.outpost.update", "success", domainprovider.Provider{ID: updated.ID, Type: "outpost"}, domainprovider.OIDCClient{}, map[string]any{
-		"mode":   updated.Mode,
-		"status": updated.Status,
+		"mode":          updated.Mode,
+		"runtimeStatus": updated.RuntimeStatus,
 	})
 	return s.outpostManagementView(updated, now), nil
 }
@@ -2042,7 +2041,6 @@ func outpostFromInput(outpostID string, input domainprovider.OutpostInput, princ
 		Mode:           mode,
 		Endpoint:       strings.TrimSpace(input.Endpoint),
 		ForwardAuthURL: forwardAuthURL,
-		Status:         domainprovider.OutpostStatusOffline,
 		RuntimeStatus:  "unavailable",
 		Metadata:       metadata,
 		CreatedBy:      actorID(principal),

@@ -109,7 +109,13 @@ FROM execution_tasks WHERE id = ?`, uuid.NewString(), state.LatestTaskID).Error
 type managedProtocolPermissions struct{}
 
 func (managedProtocolPermissions) ListRolePermissions(context.Context) (map[string][]string, error) {
-	return map[string][]string{"protocol-admin": {appaccess.PermIdentityOutpostsView, appaccess.PermIdentityOutpostsManage}}, nil
+	return map[string][]string{"protocol-admin": {
+		appaccess.PermIdentityOutpostsView,
+		appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "rotate"),
+	}}, nil
 }
 
 type protocolNoExecution struct{}
