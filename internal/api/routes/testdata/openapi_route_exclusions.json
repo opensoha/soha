@@ -117,9 +117,12 @@
       "category": "protocol_and_oauth_oidc_proxy",
       "reason": "Protocol endpoints governed by OIDC/OAuth2 specs, browser login redirects, HTTP reverse proxy catch-all verbs, and Outpost internal control-plane protocol",
       "routes": [
+        "GET /api/v1/identity/providers/:param/saml/certificates",
         "GET /api/v1/provider/proxy/auth",
         "GET /api/v1/provider/proxy/callback",
         "GET /api/v1/provider/proxy/start",
+        "POST /api/v1/identity/providers/:param/saml/certificate/promote",
+        "POST /api/v1/identity/providers/:param/saml/certificate/stage",
         "POST /api/v1/provider/proxy/auth",
         "POST /api/v1/provider/proxy/logout"
       ]

@@ -139,7 +139,15 @@ func (i *xmlInspector) validateReference(element xml.StartElement) error {
 		return nil
 	}
 	uri := attribute(element.Attr, "URI")
-	if len(i.parentIDs) < 3 || i.parentIDs[len(i.parentIDs)-3] == "" || uri != "#"+i.parentIDs[len(i.parentIDs)-3] {
+	if len(i.parentIDs) < 3 {
+		return fmt.Errorf("%w: signature reference does not target its parent", ErrInvalidXML)
+	}
+	// Allow empty URI ("") only for enveloped root-element signatures per XMLDSIG §4.3.3.2 / SAML Core §5.4.2.
+	if uri == "" && len(i.parentIDs) == 3 && len(i.parents) >= 3 && i.parents[0].Space == protocolNamespace &&
+		(i.parents[0].Local == "AuthnRequest" || i.parents[0].Local == "Response") {
+		return nil
+	}
+	if i.parentIDs[len(i.parentIDs)-3] == "" || uri != "#"+i.parentIDs[len(i.parentIDs)-3] {
 		return fmt.Errorf("%w: signature reference does not target its parent", ErrInvalidXML)
 	}
 	return nil

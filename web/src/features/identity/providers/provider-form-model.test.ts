@@ -153,7 +153,7 @@ describe('provider form model', () => {
       config: {
         entityId: 'https://grafana.example/saml/metadata',
         acsUrls: ['https://grafana.example/saml/acs'],
-        nameIdFormat: 'persistent',
+        nameIdFormat: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
         wantAuthnRequestsSigned: false,
         attributeMappings: [{ source: 'email', target: 'email', required: true }],
       },

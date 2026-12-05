@@ -52,8 +52,9 @@ export function normalizeLoginProvider(
   }
 }
 
-export function defaultRedirectPath(providerId: string) {
-  return `${window.location.origin}/api/v1/auth/login/${providerId || 'provider'}/callback`
+export function defaultRedirectPath(providerId: string, providerType?: string) {
+  const suffix = providerType === 'saml' ? 'acs' : 'callback'
+  return `${window.location.origin}/api/v1/auth/login/${providerId || 'provider'}/${suffix}`
 }
 
 export function defaultFrontendRedirectPath() {

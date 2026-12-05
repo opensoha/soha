@@ -1276,7 +1276,7 @@ func TestSAMLSSORejectsReplayedAuthnRequest(t *testing.T) {
 	if _, err := service.SAMLSSO(ctx, "https://soha.example", repo.provider.ID, "session-1", principal, input); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("replayed SAML SSO error = %v, want unauthorized", err)
 	}
-	if len(audit.entries) != 1 || audit.entries[0].Metadata["applicationId"] != repo.app.ID || audit.entries[0].Metadata["sessionId"] != "session-1" || audit.entries[0].Metadata["platformSessionId"] != "session-1" {
+	if len(audit.entries) != 1 || audit.entries[0].Metadata["applicationId"] != repo.app.ID || !strings.HasPrefix(fmt.Sprint(audit.entries[0].Metadata["sessionId"]), "soha-") || audit.entries[0].Metadata["platformSessionId"] != "session-1" {
 		t.Fatalf("SAML audit lost session association or recorded replay as success: %#v", audit.entries)
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/url"
@@ -148,24 +147,25 @@ type ServiceProvider struct {
 }
 
 func NewServiceProvider(config ServiceProviderConfig) (*ServiceProvider, error) {
-	if strings.TrimSpace(config.EntityID) == "" || config.IDPMetadata == nil || config.IDPMetadata.entity == nil {
-		return nil, errors.New("SAML SP entity ID and IdP metadata are required")
+	if err := validateEntityID(config.EntityID); err != nil {
+		return nil, err
 	}
-	metadataURL, err := absoluteURL(config.MetadataURL)
-	if err != nil {
-		return nil, fmt.Errorf("metadata URL: %w", err)
+	if config.IDPMetadata == nil || config.IDPMetadata.entity == nil {
+		return nil, errors.New("SAML IdP metadata is required")
 	}
 	acsURL, err := absoluteURL(config.ACSURL)
 	if err != nil {
 		return nil, fmt.Errorf("ACS URL: %w", err)
 	}
+	metadataURL := resolveSPMetadataURL(config.MetadataURL, acsURL)
 	if err := validateKeyPair(config.SigningKey, config.SigningCertificate); err != nil {
 		return nil, err
 	}
-	now := config.Now
-	if now == nil {
-		now = time.Now
+	rawNow := config.Now
+	if rawNow == nil {
+		rawNow = time.Now
 	}
+	now := func() time.Time { return rawNow().UTC() }
 	if config.SigningCertificate != nil {
 		if err := validCertificates([]*x509.Certificate{config.SigningCertificate}, now()); err != nil {
 			return nil, err
@@ -179,7 +179,7 @@ func NewServiceProvider(config ServiceProviderConfig) (*ServiceProvider, error) 
 		return nil, errors.New("SAML clock skew cannot exceed 5 minutes")
 	}
 	provider := &crewjam.ServiceProvider{
-		EntityID:          config.EntityID,
+		EntityID:          strings.TrimSpace(config.EntityID),
 		MetadataURL:       *metadataURL,
 		AcsURL:            *acsURL,
 		IDPMetadata:       config.IDPMetadata.entity,
@@ -194,10 +194,12 @@ func NewServiceProvider(config ServiceProviderConfig) (*ServiceProvider, error) 
 }
 
 type AuthnRequest struct {
-	ID          string
-	Binding     string
-	RedirectURL string
-	POSTForm    []byte
+	ID             string
+	Binding        string
+	RedirectURL    string
+	POSTActionURL  string
+	EncodedRequest string
+	POSTForm       []byte
 }
 
 func (sp *ServiceProvider) BuildAuthnRequest(binding, relayState string) (AuthnRequest, error) {
@@ -218,6 +220,12 @@ func (sp *ServiceProvider) BuildAuthnRequest(binding, relayState string) (AuthnR
 		}
 		result.RedirectURL = redirect.String()
 	case BindingPOST:
+		rawReq, err := elementBytes(request.Element())
+		if err != nil {
+			return AuthnRequest{}, fmt.Errorf("serialize POST AuthnRequest: %w", err)
+		}
+		result.POSTActionURL = location
+		result.EncodedRequest = base64.StdEncoding.EncodeToString(rawReq)
 		result.POSTForm = request.Post(relayState)
 	default:
 		return AuthnRequest{}, fmt.Errorf("unsupported SAML binding %q", binding)
@@ -226,26 +234,69 @@ func (sp *ServiceProvider) BuildAuthnRequest(binding, relayState string) (AuthnR
 }
 
 func (sp *ServiceProvider) MetadataXML() ([]byte, error) {
-	return xml.MarshalIndent(sp.provider.Metadata(), "", "  ")
+	return marshalCleanSPMetadata(sp.provider.Metadata())
 }
 
 func BuildServiceProviderMetadata(entityID, metadataURL, acsURL string) ([]byte, error) {
-	if strings.TrimSpace(entityID) == "" {
-		return nil, errors.New("SAML SP entity ID is required")
-	}
-	parsedMetadataURL, err := absoluteURL(metadataURL)
-	if err != nil {
-		return nil, fmt.Errorf("metadata URL: %w", err)
+	if err := validateEntityID(entityID); err != nil {
+		return nil, err
 	}
 	parsedACSURL, err := absoluteURL(acsURL)
 	if err != nil {
 		return nil, fmt.Errorf("ACS URL: %w", err)
 	}
+	parsedMetadataURL := resolveSPMetadataURL(metadataURL, parsedACSURL)
 	provider := &crewjam.ServiceProvider{
-		EntityID: entityID, MetadataURL: *parsedMetadataURL, AcsURL: *parsedACSURL,
+		EntityID: strings.TrimSpace(entityID), MetadataURL: *parsedMetadataURL, AcsURL: *parsedACSURL,
 		AuthnNameIDFormat: crewjam.UnspecifiedNameIDFormat,
 	}
-	return xml.MarshalIndent(provider.Metadata(), "", "  ")
+	return marshalCleanSPMetadata(provider.Metadata())
+}
+
+func marshalCleanSPMetadata(metadata *crewjam.EntityDescriptor) ([]byte, error) {
+	metadata.ValidUntil = time.Time{}
+	for i := range metadata.SPSSODescriptors {
+		spDesc := &metadata.SPSSODescriptors[i]
+		// Remove unimplemented HTTP-Artifact bindings; advertise HTTP-POST ACS only.
+		spDesc.ArtifactResolutionServices = nil
+		postOnly := make([]crewjam.IndexedEndpoint, 0, len(spDesc.AssertionConsumerServices))
+		for _, acs := range spDesc.AssertionConsumerServices {
+			if acs.Binding == BindingPOST {
+				acs.Index = len(postOnly)
+				postOnly = append(postOnly, acs)
+			}
+		}
+		spDesc.AssertionConsumerServices = postOnly
+	}
+	return stripMetadataValidUntil(metadata)
+}
+
+func validateEntityID(entityID string) error {
+	trimmed := strings.TrimSpace(entityID)
+	if trimmed == "" {
+		return errors.New("SAML SP entity ID is required")
+	}
+	for _, r := range trimmed {
+		if r <= 0x20 || r == 0x7f {
+			return errors.New("SAML SP entity ID must not contain whitespace or control characters")
+		}
+	}
+	return nil
+}
+
+func resolveSPMetadataURL(raw string, acsURL *url.URL) *url.URL {
+	if parsed, err := absoluteURL(strings.TrimSpace(raw)); err == nil {
+		return parsed
+	}
+	derived := *acsURL
+	if strings.HasSuffix(derived.Path, "/acs") {
+		derived.Path = strings.TrimSuffix(derived.Path, "/acs") + "/metadata"
+	} else {
+		derived.Path = strings.TrimRight(derived.Path, "/") + "/metadata"
+	}
+	derived.RawQuery = ""
+	derived.Fragment = ""
+	return &derived
 }
 
 type Assertion struct {
@@ -255,6 +306,7 @@ type Assertion struct {
 	Issuer       string
 	Subject      string
 	SessionIndex string
+	NotOnOrAfter time.Time
 	Attributes   map[string][]string
 }
 
@@ -314,6 +366,9 @@ func mapAssertion(assertion *crewjam.Assertion, shape xmlShape) *Assertion {
 		ID: assertion.ID, ResponseID: shape.rootID, InResponseTo: shape.inResponse,
 		Issuer: assertion.Issuer.Value, Subject: assertion.Subject.NameID.Value,
 		Attributes: make(map[string][]string),
+	}
+	if assertion.Conditions != nil && !assertion.Conditions.NotOnOrAfter.IsZero() {
+		result.NotOnOrAfter = assertion.Conditions.NotOnOrAfter.UTC()
 	}
 	if len(assertion.AuthnStatements) > 0 {
 		result.SessionIndex = assertion.AuthnStatements[0].SessionIndex

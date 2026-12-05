@@ -49,7 +49,7 @@ func TestSAMLProtocolHTTPWithPostgres(t *testing.T) {
 		var assertion infrasaml.Assertion
 		ssoNoError(t, json.Unmarshal(assertionBody, &assertion))
 		ssoCheck(t, assertion.Subject == f.principal.Email, "unexpected subject %q", assertion.Subject)
-		ssoCheck(t, assertion.SessionIndex == f.sessionID("saml"), "unexpected session %q", assertion.SessionIndex)
+		ssoCheck(t, strings.HasPrefix(assertion.SessionIndex, "soha-") && assertion.SessionIndex != f.sessionID("saml"), "expected opaque session index, got %q", assertion.SessionIndex)
 		ssoCheck(t, slices.Equal(assertion.Attributes["email"], []string{f.principal.Email}), "unexpected email attributes %v", assertion.Attributes["email"])
 		ssoHTTP(t, f.client, samlHTTPAuthRequest(t, f, auth, true), http.StatusUnauthorized)
 		oldResponse, oldRequestID = values.Get("SAMLResponse"), auth.ID
@@ -101,7 +101,26 @@ func TestSAMLProtocolHTTPWithPostgres(t *testing.T) {
 	login, err := rotatedSP.BuildAuthnRequest(infrasaml.BindingRedirect, "opaque-relay")
 	ssoNoError(t, err)
 	_, headers := ssoHTTP(t, f.client, samlHTTPAuthRequest(t, f, login, false), http.StatusFound)
-	ssoCheck(t, strings.HasPrefix(headers.Get("Location"), "/login?"), "anonymous request did not require platform login")
+	location := headers.Get("Location")
+	ssoCheck(t, strings.HasPrefix(location, "/login?"), "anonymous request did not require platform login")
+	// Complete the browser-bound resume flow after platform login using the real protocol cookie + tx cookie.
+	loginURL, err := url.Parse(location)
+	ssoNoError(t, err)
+	returnTo := loginURL.Query().Get("return_to")
+	ssoCheck(t, strings.HasPrefix(returnTo, "/saml2/idp/"+result.Provider.ID+"/sso?resume="), "unexpected resume return_to %q", returnTo)
+	resumeReq, _ := http.NewRequest("GET", f.server.URL+returnTo, nil)
+	resumeReq.AddCookie(f.protocolCookie(t, "saml"))
+	for _, rawSetCookie := range headers.Values("Set-Cookie") {
+		if name, rest, ok := strings.Cut(rawSetCookie, "="); ok {
+			val, _, _ := strings.Cut(rest, ";")
+			resumeReq.AddCookie(&http.Cookie{Name: name, Value: val})
+		}
+	}
+	resumeBody, resumeHeaders := ssoHTTP(t, f.client, resumeReq, http.StatusOK)
+	ssoCheck(t, strings.Contains(resumeHeaders.Get("Content-Security-Policy"), "nonce-"), "missing CSP nonce header")
+	ssoCheck(t, resumeHeaders.Get("X-Frame-Options") == "DENY", "missing X-Frame-Options DENY")
+	resumeAction, resumeValues := ssoHTMLForm(t, resumeBody)
+	ssoCheck(t, resumeAction == application.URL+"/acs" && resumeValues.Get("SAMLResponse") != "", "resumed SAML did not post assertion to ACS")
 }
 
 func ssoHTMLForm(t *testing.T, body []byte) (string, url.Values) {
@@ -165,7 +184,7 @@ func samlHTTPAuthRequest(t *testing.T, f *ssoProtocolFixture, auth infrasaml.Aut
 		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	if authenticated {
-		request.AddCookie(&http.Cookie{Name: "test-platform-session", Value: f.login(t, "saml")}) // #nosec G124 -- Request cookie only; browser response flags are tested separately.
+		request.AddCookie(f.protocolCookie(t, "saml")) // #nosec G124 -- Request cookie only; browser response flags are tested separately.
 	}
 	return request
 }

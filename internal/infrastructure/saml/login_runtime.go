@@ -83,11 +83,21 @@ func (r *LoginRuntime) Begin(ctx context.Context, provider domainsettings.LoginP
 	if err != nil {
 		return appidentity.SAMLAuthnRequest{}, err
 	}
-	request, err := serviceProvider.BuildAuthnRequest(BindingRedirect, relayState)
+	binding := BindingRedirect
+	if serviceProvider.metadata.RedirectSSOURL == "" && serviceProvider.metadata.POSTSSOURL != "" {
+		binding = BindingPOST
+	}
+	request, err := serviceProvider.BuildAuthnRequest(binding, relayState)
 	if err != nil {
 		return appidentity.SAMLAuthnRequest{}, err
 	}
-	return appidentity.SAMLAuthnRequest{ID: request.ID, RedirectURL: request.RedirectURL}, nil
+	return appidentity.SAMLAuthnRequest{
+		ID:             request.ID,
+		RedirectURL:    request.RedirectURL,
+		POSTActionURL:  request.POSTActionURL,
+		EncodedRequest: request.EncodedRequest,
+		RelayState:     relayState,
+	}, nil
 }
 
 func (r *LoginRuntime) Validate(ctx context.Context, provider domainsettings.LoginProviderSettings, encodedResponse, requestID string) (appidentity.SAMLAssertion, error) {
@@ -99,7 +109,12 @@ func (r *LoginRuntime) Validate(ctx context.Context, provider domainsettings.Log
 	if err != nil {
 		return appidentity.SAMLAssertion{}, err
 	}
-	return appidentity.SAMLAssertion{ID: assertion.ID, Subject: assertion.Subject, Attributes: assertion.Attributes}, nil
+	return appidentity.SAMLAssertion{
+		ID:           assertion.ID,
+		Subject:      assertion.Subject,
+		NotOnOrAfter: assertion.NotOnOrAfter,
+		Attributes:   assertion.Attributes,
+	}, nil
 }
 
 func (r *LoginRuntime) Metadata(ctx context.Context, provider domainsettings.LoginProviderSettings) ([]byte, error) {

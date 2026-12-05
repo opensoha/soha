@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyProviderPreset } from './model'
+import { applyProviderPreset, defaultRedirectPath } from './model'
 
 describe('login provider presets', () => {
   it.each([
@@ -24,5 +24,23 @@ describe('login provider presets', () => {
       userInfoUrl: 'https://open.feishu.cn/open-apis/authen/v1/user_info',
       userIdField: 'open_id',
     })
+  })
+
+  it('uses /acs default redirect path for SAML sources and /callback for OAuth/OIDC', () => {
+    const prevWindow = globalThis.window
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { location: { origin: 'https://soha.example.com' } },
+    })
+    try {
+      expect(defaultRedirectPath('corp-saml', 'saml')).toBe(
+        'https://soha.example.com/api/v1/auth/login/corp-saml/acs',
+      )
+      expect(defaultRedirectPath('corp-oidc', 'oidc')).toBe(
+        'https://soha.example.com/api/v1/auth/login/corp-oidc/callback',
+      )
+    } finally {
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: prevWindow })
+    }
   })
 })

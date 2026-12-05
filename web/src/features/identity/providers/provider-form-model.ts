@@ -13,6 +13,49 @@ import type {
 
 export type ProxyMode = 'forward_auth' | 'reverse_proxy'
 
+export type SAMLNameIDFormatURN =
+  | 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress'
+  | 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'
+  | 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient'
+  | 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified'
+
+export const SAML_NAME_ID_FORMAT_OPTIONS: Array<{ label: string; value: SAMLNameIDFormatURN }> = [
+  {
+    label: 'Email Address (urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress)',
+    value: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+  },
+  {
+    label: 'Persistent (urn:oasis:names:tc:SAML:2.0:nameid-format:persistent)',
+    value: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+  },
+  {
+    label: 'Transient (urn:oasis:names:tc:SAML:2.0:nameid-format:transient)',
+    value: 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+  },
+  {
+    label: 'Unspecified (urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified)',
+    value: 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified',
+  },
+]
+
+export function normalizeSAMLNameIdFormat(raw?: string): SAMLNameIDFormatURN {
+  switch ((raw || '').trim()) {
+    case 'emailAddress':
+    case 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress':
+      return 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress'
+    case 'transient':
+    case 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient':
+      return 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient'
+    case 'unspecified':
+    case 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified':
+      return 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified'
+    case 'persistent':
+    case 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent':
+    default:
+      return 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'
+  }
+}
+
 export interface ProviderFormValues {
   applicationId: string
   configJson: string
@@ -36,7 +79,7 @@ export interface ProviderFormValues {
   samlAcsUrls: string[]
   samlAttributeMappingsJson: string
   samlEntityId: string
-  samlNameIdFormat: 'persistent' | 'transient' | 'emailAddress' | 'unspecified'
+  samlNameIdFormat: SAMLNameIDFormatURN
   samlSpCertificatePem: string
   samlWantAuthnRequestsSigned: boolean
   secretRefsJson: string
@@ -303,7 +346,7 @@ export function defaultProviderValues(): ProviderFormValues {
     samlAcsUrls: [],
     samlAttributeMappingsJson: '[]',
     samlEntityId: '',
-    samlNameIdFormat: 'persistent',
+    samlNameIdFormat: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
     samlSpCertificatePem: '',
     samlWantAuthnRequestsSigned: false,
     secretRefsJson: '{}',
@@ -357,12 +400,7 @@ export function providerValuesFor(item: IdentityProvider): ProviderFormValues {
     samlAcsUrls: configStringArray(config, 'acsUrls', 'acs_urls'),
     samlAttributeMappingsJson: JSON.stringify(config.attributeMappings ?? [], null, 2),
     samlEntityId: configString(config, 'entityId', 'entity_id'),
-    samlNameIdFormat:
-      (configString(
-        config,
-        'nameIdFormat',
-        'name_id_format',
-      ) as ProviderFormValues['samlNameIdFormat']) || 'persistent',
+    samlNameIdFormat: normalizeSAMLNameIdFormat(configString(config, 'nameIdFormat', 'name_id_format')),
     samlSpCertificatePem: configString(config, 'spCertificatePem', 'sp_certificate_pem'),
     samlWantAuthnRequestsSigned: configBoolean(
       config,
@@ -396,7 +434,7 @@ export function providerInputFromValues(values: ProviderFormValues): IdentityPro
       ...advancedConfig,
       entityId: values.samlEntityId.trim(),
       acsUrls: compactStrings(values.samlAcsUrls),
-      nameIdFormat: values.samlNameIdFormat,
+      nameIdFormat: normalizeSAMLNameIdFormat(values.samlNameIdFormat),
       spCertificatePem: values.samlSpCertificatePem.trim() || undefined,
       wantAuthnRequestsSigned: Boolean(values.samlWantAuthnRequestsSigned),
       attributeMappings: mappings,
