@@ -630,7 +630,7 @@ var defaultToolCatalog = []domainaigateway.ToolCapability{
 		RequiredScopes:   []string{"application", "environment"},
 		MCPAdapterID:     "delivery.v1",
 		MCPToolName:      "delivery.plans.confirm",
-		RequiresApproval: true,
+		RequiresApproval: false,
 		InputSchema: gatewayObjectSchema([]string{"planId"}, map[string]any{
 			"planId": gatewayStringSchema("Delivery plan id to confirm."),
 		}),

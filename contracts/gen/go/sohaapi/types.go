@@ -2808,6 +2808,24 @@ func (e ControlPlaneBackupTriggerType) Valid() bool {
 	}
 }
 
+// Defines values for CredentialAccessMode.
+const (
+	CredentialAccessModeGatewayOnly CredentialAccessMode = "gateway_only"
+	CredentialAccessModeStandard    CredentialAccessMode = "standard"
+)
+
+// Valid indicates whether the value is a known member of the CredentialAccessMode enum.
+func (e CredentialAccessMode) Valid() bool {
+	switch e {
+	case CredentialAccessModeGatewayOnly:
+		return true
+	case CredentialAccessModeStandard:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DLPDataLevel.
 const (
 	DLPDataLevelConfidential DLPDataLevel = "confidential"
@@ -22554,11 +22572,13 @@ type BuildpacksExecutionSpecRuntime string
 
 // CLIAuthContext defines model for CLIAuthContext.
 type CLIAuthContext struct {
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode     CredentialAccessMode         `json:"accessMode,omitempty"`
 	CredentialKind CLIAuthContextCredentialKind `json:"credentialKind"`
 	DisplayName    string                       `json:"displayName"`
 	ExpiresAt      *time.Time                   `json:"expiresAt,omitempty"`
 
-	// GovernedAI Optional server-persisted PAT or service-account token binding stored at metadata.governedAI. It restricts the credential to governed Gateway endpoints and pins an active registered AI client and a known skill. The skill's declared capabilities form an additional ceiling. Bound PATs use soha_gpat_ and bound service-account tokens use soha_gsat_ so older servers reject them. Clients require CLIAuthOptions.supportsGovernedAI and use the distinct governed-credentials creation and rotation routes without fallback, including during mixed-version deployments. Ordinary credentials without this binding retain their existing behavior and prefixes. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
 	GovernedAI               *GovernedAITokenBinding   `json:"governedAI,omitempty"`
 	PermissionKeys           []string                  `json:"permissionKeys"`
 	RefreshExpiresAt         *time.Time                `json:"refreshExpiresAt,omitempty"`
@@ -22591,7 +22611,7 @@ type CLIAuthOptions struct {
 	SessionIdleExpiresIn     int32                            `json:"sessionIdleExpiresIn"`
 	SupportedMethods         []CLIAuthOptionsSupportedMethods `json:"supportedMethods"`
 
-	// SupportsGovernedAI Software support for gateway_only PAT and service-account token bindings with fail-closed opaque token prefixes. An absent or false value means unsupported. Clients must require true before creating or rotating a bound credential.
+	// SupportsGovernedAI Software support for typed accessMode=gateway_only PAT/SAT credentials and governed AI CLI device sessions. An absent or false value means unsupported. Clients must require true before creating, rotating, or starting a gateway_only credential or session.
 	SupportsGovernedAI bool   `json:"supportsGovernedAI,omitempty"`
 	VerificationOrigin string `json:"verificationOrigin,omitempty"`
 }
@@ -22620,12 +22640,17 @@ type CLIDeviceAuthorization struct {
 
 // CLIDeviceAuthorizationCreateRequest defines model for CLIDeviceAuthorizationCreateRequest.
 type CLIDeviceAuthorizationCreateRequest struct {
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode          CredentialAccessMode                                   `json:"accessMode,omitempty"`
 	ClientID            CLIDeviceAuthorizationCreateRequestClientID            `json:"clientId"`
 	ClientVersion       string                                                 `json:"clientVersion,omitempty"`
 	CodeChallenge       string                                                 `json:"codeChallenge"`
 	CodeChallengeMethod CLIDeviceAuthorizationCreateRequestCodeChallengeMethod `json:"codeChallengeMethod"`
 	DeviceName          string                                                 `json:"deviceName,omitempty"`
-	PermissionKeys      []string                                               `json:"permissionKeys,omitempty"`
+
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI     *GovernedAITokenBinding `json:"governedAI,omitempty"`
+	PermissionKeys []string                `json:"permissionKeys,omitempty"`
 }
 
 // CLIDeviceAuthorizationCreateRequestClientID defines model for CLIDeviceAuthorizationCreateRequest.ClientID.
@@ -22663,15 +22688,20 @@ type CLIDeviceCancelRequest struct {
 
 // CLIDeviceConfirmation defines model for CLIDeviceConfirmation.
 type CLIDeviceConfirmation struct {
-	ClientVersion            string             `json:"clientVersion"`
-	ConfirmationExpiresAt    time.Time          `json:"confirmationExpiresAt"`
-	ConfirmationID           string             `json:"confirmationId"`
-	DeviceName               string             `json:"deviceName"`
-	ExpiresAt                time.Time          `json:"expiresAt"`
-	GrantID                  openapi_types.UUID `json:"grantId"`
-	PermissionKeys           []string           `json:"permissionKeys"`
-	SessionAbsoluteExpiresIn int32              `json:"sessionAbsoluteExpiresIn"`
-	User                     Principal          `json:"user"`
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode            CredentialAccessMode `json:"accessMode,omitempty"`
+	ClientVersion         string               `json:"clientVersion"`
+	ConfirmationExpiresAt time.Time            `json:"confirmationExpiresAt"`
+	ConfirmationID        string               `json:"confirmationId"`
+	DeviceName            string               `json:"deviceName"`
+	ExpiresAt             time.Time            `json:"expiresAt"`
+
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI               *GovernedAITokenBinding `json:"governedAI,omitempty"`
+	GrantID                  openapi_types.UUID      `json:"grantId"`
+	PermissionKeys           []string                `json:"permissionKeys"`
+	SessionAbsoluteExpiresIn int32                   `json:"sessionAbsoluteExpiresIn"`
+	User                     Principal               `json:"user"`
 }
 
 // CLIDeviceConfirmationEnvelope defines model for CLIDeviceConfirmationEnvelope.
@@ -22716,15 +22746,21 @@ type CLIRefreshRequest struct {
 
 // CLISession defines model for CLISession.
 type CLISession struct {
-	AbsoluteExpiresAt time.Time          `json:"absoluteExpiresAt"`
-	ClientVersion     string             `json:"clientVersion"`
-	CreatedAt         time.Time          `json:"createdAt"`
-	Current           bool               `json:"current"`
-	DeviceName        string             `json:"deviceName"`
-	ExpiresAt         time.Time          `json:"expiresAt"`
-	ID                openapi_types.UUID `json:"id"`
-	LastSeenAt        time.Time          `json:"lastSeenAt"`
-	Status            CLISessionStatus   `json:"status"`
+	AbsoluteExpiresAt time.Time `json:"absoluteExpiresAt"`
+
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode    CredentialAccessMode `json:"accessMode,omitempty"`
+	ClientVersion string               `json:"clientVersion"`
+	CreatedAt     time.Time            `json:"createdAt"`
+	Current       bool                 `json:"current"`
+	DeviceName    string               `json:"deviceName"`
+	ExpiresAt     time.Time            `json:"expiresAt"`
+
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI *GovernedAITokenBinding `json:"governedAI,omitempty"`
+	ID         openapi_types.UUID      `json:"id"`
+	LastSeenAt time.Time               `json:"lastSeenAt"`
+	Status     CLISessionStatus        `json:"status"`
 }
 
 // CLISessionStatus defines model for CLISession.Status.
@@ -23907,6 +23943,9 @@ type CreatedServiceAccountToken struct {
 type CreatedServiceAccountTokenEnvelope struct {
 	Data CreatedServiceAccountToken `json:"data"`
 }
+
+// CredentialAccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+type CredentialAccessMode string
 
 // DLPDataLevel defines model for DLPDataLevel.
 type DLPDataLevel string
@@ -28299,7 +28338,7 @@ type GovernanceTokenSummary struct {
 	Stale                 []GovernanceTokenFinding `json:"stale,omitempty"`
 }
 
-// GovernedAITokenBinding Optional server-persisted PAT or service-account token binding stored at metadata.governedAI. It restricts the credential to governed Gateway endpoints and pins an active registered AI client and a known skill. The skill's declared capabilities form an additional ceiling. Bound PATs use soha_gpat_ and bound service-account tokens use soha_gsat_ so older servers reject them. Clients require CLIAuthOptions.supportsGovernedAI and use the distinct governed-credentials creation and rotation routes without fallback, including during mixed-version deployments. Ordinary credentials without this binding retain their existing behavior and prefixes. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+// GovernedAITokenBinding Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
 type GovernedAITokenBinding struct {
 	AIClientID string                     `json:"aiClientId"`
 	Mode       GovernedAITokenBindingMode `json:"mode"`
@@ -40092,13 +40131,18 @@ type PermissionStatus string
 
 // PersonalAccessToken defines model for PersonalAccessToken.
 type PersonalAccessToken struct {
-	CreatedAt  time.Time  `json:"createdAt"`
-	CreatedBy  string     `json:"createdBy"`
-	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
-	ID         string     `json:"id"`
-	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode CredentialAccessMode `json:"accessMode,omitempty"`
+	CreatedAt  time.Time            `json:"createdAt"`
+	CreatedBy  string               `json:"createdBy"`
+	ExpiresAt  *time.Time           `json:"expiresAt,omitempty"`
 
-	// Metadata Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible.
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI *GovernedAITokenBinding `json:"governedAI,omitempty"`
+	ID         string                  `json:"id"`
+	LastUsedAt *time.Time              `json:"lastUsedAt,omitempty"`
+
+	// Metadata Optional non-governance metadata such as LLM relay constraints. Governed AI bindings use the typed accessMode and governedAI fields instead of metadata.
 	Metadata       map[string]any `json:"metadata,omitempty"`
 	Name           string         `json:"name"`
 	PermissionKeys []string       `json:"permissionKeys"`
@@ -40111,9 +40155,14 @@ type PersonalAccessToken struct {
 
 // PersonalAccessTokenInput defines model for PersonalAccessTokenInput.
 type PersonalAccessTokenInput struct {
-	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode CredentialAccessMode `json:"accessMode,omitempty"`
+	ExpiresAt  *time.Time           `json:"expiresAt,omitempty"`
 
-	// Metadata Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible.
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI *GovernedAITokenBinding `json:"governedAI,omitempty"`
+
+	// Metadata Optional non-governance metadata such as LLM relay constraints. Governed AI bindings must use the typed accessMode and governedAI fields.
 	Metadata       map[string]any `json:"metadata,omitempty"`
 	Name           string         `json:"name"`
 	PermissionKeys []string       `json:"permissionKeys"`
@@ -42900,13 +42949,18 @@ type ServiceAccountListEnvelope struct {
 
 // ServiceAccountToken defines model for ServiceAccountToken.
 type ServiceAccountToken struct {
-	CreatedAt  time.Time  `json:"createdAt"`
-	CreatedBy  string     `json:"createdBy"`
-	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
-	ID         string     `json:"id"`
-	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode CredentialAccessMode `json:"accessMode,omitempty"`
+	CreatedAt  time.Time            `json:"createdAt"`
+	CreatedBy  string               `json:"createdBy"`
+	ExpiresAt  *time.Time           `json:"expiresAt,omitempty"`
 
-	// Metadata Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible.
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI *GovernedAITokenBinding `json:"governedAI,omitempty"`
+	ID         string                  `json:"id"`
+	LastUsedAt *time.Time              `json:"lastUsedAt,omitempty"`
+
+	// Metadata Optional non-governance metadata such as LLM relay constraints. Governed AI bindings use the typed accessMode and governedAI fields instead of metadata.
 	Metadata         map[string]any `json:"metadata,omitempty"`
 	Name             string         `json:"name"`
 	PermissionKeys   []string       `json:"permissionKeys"`
@@ -42919,9 +42973,14 @@ type ServiceAccountToken struct {
 
 // ServiceAccountTokenInput defines model for ServiceAccountTokenInput.
 type ServiceAccountTokenInput struct {
-	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode CredentialAccessMode `json:"accessMode,omitempty"`
+	ExpiresAt  *time.Time           `json:"expiresAt,omitempty"`
 
-	// Metadata Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible.
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI *GovernedAITokenBinding `json:"governedAI,omitempty"`
+
+	// Metadata Optional non-governance metadata such as LLM relay constraints. Governed AI bindings must use the typed accessMode and governedAI fields.
 	Metadata       map[string]any `json:"metadata,omitempty"`
 	Name           string         `json:"name"`
 	PermissionKeys []string       `json:"permissionKeys"`
@@ -50562,18 +50621,6 @@ type UpdateAIGatewayClientJSONRequestBody = AIGatewayClientInput
 
 // DecideAIGatewayApprovalRequestJSONRequestBody defines body for DecideAIGatewayApprovalRequest for application/json ContentType.
 type DecideAIGatewayApprovalRequestJSONRequestBody = ApprovalDecisionInput
-
-// CreateGovernedPersonalAccessTokenJSONRequestBody defines body for CreateGovernedPersonalAccessToken for application/json ContentType.
-type CreateGovernedPersonalAccessTokenJSONRequestBody = PersonalAccessTokenInput
-
-// RotateGovernedPersonalAccessTokenJSONRequestBody defines body for RotateGovernedPersonalAccessToken for application/json ContentType.
-type RotateGovernedPersonalAccessTokenJSONRequestBody = TokenRotationInput
-
-// RotateGovernedServiceAccountTokenJSONRequestBody defines body for RotateGovernedServiceAccountToken for application/json ContentType.
-type RotateGovernedServiceAccountTokenJSONRequestBody = TokenRotationInput
-
-// CreateGovernedServiceAccountTokenJSONRequestBody defines body for CreateGovernedServiceAccountToken for application/json ContentType.
-type CreateGovernedServiceAccountTokenJSONRequestBody = ServiceAccountTokenInput
 
 // CreateAIGatewayAnthropicMessageJSONRequestBody defines body for CreateAIGatewayAnthropicMessage for application/json ContentType.
 type CreateAIGatewayAnthropicMessageJSONRequestBody = AnthropicMessagesRequest

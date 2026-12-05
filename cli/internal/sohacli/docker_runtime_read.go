@@ -63,7 +63,7 @@ func runDockerRuntimeRead(ctx context.Context, resource, action string, args []s
 	if err != nil {
 		return err
 	}
-	if strings.HasPrefix(client.Token, "soha_gpat_") || strings.HasPrefix(client.Token, "soha_gsat_") {
+	if client.isGovernedOnly() {
 		return fmt.Errorf("governed_ai_unsupported: this Docker runtime read has no governed Gateway capability; no Docker REST request was sent")
 	}
 	client.Timeout = opt.timeout

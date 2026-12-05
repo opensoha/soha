@@ -69,6 +69,7 @@ func (s *Service) runCapabilityTick(parent context.Context, run domainworkflow.R
 		_, _ = repo.SaveManagedRun(ctx, run, true)
 		return
 	}
+	wasWaitingApproval := hasWaitingApprovalCapabilityNode(run)
 	run, err = s.advanceCapabilityRun(ctx, repo, principal, intent, run)
 	if err != nil {
 		if !errors.Is(err, apperrors.ErrConflict) && ctx.Err() == nil {
@@ -76,16 +77,44 @@ func (s *Service) runCapabilityTick(parent context.Context, run domainworkflow.R
 		}
 		return
 	}
+	if intent.NativeParent == nil && wasWaitingApproval && !hasWaitingApprovalCapabilityNode(run) && run.StopReason == "" {
+		timeout := intent.Input.Plan.TimeoutSeconds
+		if timeout <= 0 {
+			timeout = 3600
+		}
+		refreshed := time.Now().UTC().Add(time.Duration(timeout) * time.Second)
+		if refreshed.After(intent.Deadline) {
+			intent.Deadline = refreshed
+			if run.Metadata == nil {
+				run.Metadata = map[string]any{}
+			}
+			run.Metadata["capabilityIntent"] = intent
+		}
+	}
 	run.Status = capabilityRunStatus(run, intent.Input.Plan)
 	run.Metadata["capabilityNextPollAt"] = time.Now().UTC().Add(2 * time.Second).Format(time.RFC3339Nano)
 	_, _ = repo.SaveManagedRun(ctx, run, true)
+}
+
+func hasWaitingApprovalCapabilityNode(run domainworkflow.Run) bool {
+	for _, node := range run.NodeRuns {
+		if node.Status == "waiting_approval" {
+			return true
+		}
+	}
+	return false
 }
 
 func capabilityRunDeadline(intent domainworkflow.CapabilityIntent, run domainworkflow.Run) time.Time {
 	deadline := intent.Deadline
 	for _, node := range run.NodeRuns {
 		if node.DispatchAttempted && !capabilityNodeTerminal(node.Status) {
-			if candidate := domainworkflow.CapabilityNodeDeadline(intent, node); candidate.Before(deadline) {
+			candidate := domainworkflow.CapabilityNodeDeadline(intent, node)
+			if node.Status == "waiting_approval" {
+				if candidate.After(deadline) {
+					deadline = candidate
+				}
+			} else if candidate.Before(deadline) {
 				deadline = candidate
 			}
 		}

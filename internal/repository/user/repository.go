@@ -517,15 +517,19 @@ func (r *Repository) CreateSession(ctx context.Context, session Session) error {
 	if authzVersion < 1 {
 		authzVersion = 1
 	}
+	accessMode, governedClientID, governedSkillID, err := domainidentity.CredentialAccessColumns(session.AccessMode, session.GovernedAI)
+	if err != nil {
+		return err
+	}
 	return dbtx.DB(ctx, r.db).Exec(`
-		INSERT INTO sessions (id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, metadata, authz_version, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, session.ID, session.UserID, session.RefreshTokenID, session.ProviderType, session.Status, session.ExpiresAt, session.LastSeenAt, string(metadata), authzVersion, now, now).Error
+		INSERT INTO sessions (id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, session.ID, session.UserID, session.RefreshTokenID, session.ProviderType, session.Status, session.ExpiresAt, session.LastSeenAt, accessMode, governedClientID, governedSkillID, string(metadata), authzVersion, now, now).Error
 }
 
 func (r *Repository) GetSessionByRefreshID(ctx context.Context, refreshID string) (Session, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, metadata, authz_version
+		SELECT id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version
 		FROM sessions
 		WHERE refresh_token_id = ?
 		LIMIT 1
@@ -535,7 +539,7 @@ func (r *Repository) GetSessionByRefreshID(ctx context.Context, refreshID string
 
 func (r *Repository) GetAuthSessionByID(ctx context.Context, sessionID string) (Session, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, metadata, authz_version
+		SELECT id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version
 		FROM sessions
 		WHERE id = ?
 		LIMIT 1
@@ -575,6 +579,9 @@ func (r *Repository) GetSessionByID(ctx context.Context, sessionID string) (doma
 			s.last_seen_at,
 			s.created_at,
 			s.refresh_token_id,
+			s.access_mode,
+			s.governed_ai_client_id,
+			s.governed_skill_id,
 			s.metadata
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
@@ -597,6 +604,9 @@ func (r *Repository) ListSessionRecords(ctx context.Context, limit int) ([]domai
 			s.last_seen_at,
 			s.created_at,
 			s.refresh_token_id,
+			s.access_mode,
+			s.governed_ai_client_id,
+			s.governed_skill_id,
 			s.metadata
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
@@ -632,6 +642,9 @@ func (r *Repository) ListSessionRecordsByUserID(ctx context.Context, userID stri
 			s.last_seen_at,
 			s.created_at,
 			s.refresh_token_id,
+			s.access_mode,
+			s.governed_ai_client_id,
+			s.governed_skill_id,
 			s.metadata
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
@@ -1311,13 +1324,20 @@ func scanIdentityRows(rows *sql.Rows) (OIDCIdentity, error) {
 func scanSession(row *sql.Row) (Session, error) {
 	var session Session
 	var metadata []byte
+	var accessMode, governedClientID, governedSkillID string
 	var lastSeenAt sql.NullTime
-	if err := row.Scan(&session.ID, &session.UserID, &session.RefreshTokenID, &session.ProviderType, &session.Status, &session.ExpiresAt, &lastSeenAt, &metadata, &session.AuthzVersion); err != nil {
+	if err := row.Scan(&session.ID, &session.UserID, &session.RefreshTokenID, &session.ProviderType, &session.Status, &session.ExpiresAt, &lastSeenAt, &accessMode, &governedClientID, &governedSkillID, &metadata, &session.AuthzVersion); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Session{}, ErrNotFound
 		}
 		return Session{}, err
 	}
+	mode, binding, err := domainidentity.StoredCredentialAccessBinding(accessMode, governedClientID, governedSkillID)
+	if err != nil {
+		return Session{}, err
+	}
+	session.AccessMode = mode
+	session.GovernedAI = binding
 	if lastSeenAt.Valid {
 		session.LastSeenAt = lastSeenAt.Time
 	}
@@ -1333,13 +1353,20 @@ func scanSession(row *sql.Row) (Session, error) {
 func scanSessionRecord(row *sql.Row) (domainidentity.SessionRecord, error) {
 	var item domainidentity.SessionRecord
 	var metadata []byte
+	var accessMode, governedClientID, governedSkillID string
 	var lastSeenAt sql.NullTime
-	if err := row.Scan(&item.ID, &item.UserID, &item.UserName, &item.Email, &item.ProviderType, &item.Status, &item.ExpiresAt, &lastSeenAt, &item.CreatedAt, &item.RefreshTokenID, &metadata); err != nil {
+	if err := row.Scan(&item.ID, &item.UserID, &item.UserName, &item.Email, &item.ProviderType, &item.Status, &item.ExpiresAt, &lastSeenAt, &item.CreatedAt, &item.RefreshTokenID, &accessMode, &governedClientID, &governedSkillID, &metadata); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return domainidentity.SessionRecord{}, ErrNotFound
 		}
 		return domainidentity.SessionRecord{}, err
 	}
+	mode, binding, err := domainidentity.StoredCredentialAccessBinding(accessMode, governedClientID, governedSkillID)
+	if err != nil {
+		return domainidentity.SessionRecord{}, err
+	}
+	item.AccessMode = mode
+	item.GovernedAI = binding
 	if lastSeenAt.Valid {
 		item.LastSeenAt = lastSeenAt.Time
 	}
@@ -1352,10 +1379,17 @@ func scanSessionRecord(row *sql.Row) (domainidentity.SessionRecord, error) {
 func scanSessionRecordRows(rows *sql.Rows) (domainidentity.SessionRecord, error) {
 	var item domainidentity.SessionRecord
 	var metadata []byte
+	var accessMode, governedClientID, governedSkillID string
 	var lastSeenAt sql.NullTime
-	if err := rows.Scan(&item.ID, &item.UserID, &item.UserName, &item.Email, &item.ProviderType, &item.Status, &item.ExpiresAt, &lastSeenAt, &item.CreatedAt, &item.RefreshTokenID, &metadata); err != nil {
+	if err := rows.Scan(&item.ID, &item.UserID, &item.UserName, &item.Email, &item.ProviderType, &item.Status, &item.ExpiresAt, &lastSeenAt, &item.CreatedAt, &item.RefreshTokenID, &accessMode, &governedClientID, &governedSkillID, &metadata); err != nil {
 		return domainidentity.SessionRecord{}, err
 	}
+	mode, binding, err := domainidentity.StoredCredentialAccessBinding(accessMode, governedClientID, governedSkillID)
+	if err != nil {
+		return domainidentity.SessionRecord{}, err
+	}
+	item.AccessMode = mode
+	item.GovernedAI = binding
 	if lastSeenAt.Valid {
 		item.LastSeenAt = lastSeenAt.Time
 	}

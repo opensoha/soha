@@ -153,12 +153,12 @@ func TestDockerVersionedReadNeverFallsBackOrFollowsRedirects(t *testing.T) {
 }
 
 func TestDockerVersionedReadGovernedCredentialsCannotFallBackToREST(t *testing.T) {
-	for _, prefix := range []string{"soha_gpat_", "soha_gsat_"} {
+	for _, prefix := range []string{"soha_pat_", "soha_sat_"} {
 		t.Run(prefix, func(t *testing.T) {
 			calls := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++ }))
 			defer server.Close()
-			config := writeTestConfigWithProfile(t, ProfileConfig{ServerURL: server.URL, AccessToken: prefix + strings.Repeat("a", 40)})
+			config := writeTestConfigWithProfile(t, ProfileConfig{ServerURL: server.URL, AccessMode: "gateway_only", AccessToken: prefix + strings.Repeat("a", 40)})
 			var out, errs bytes.Buffer
 			code := Run(t.Context(), []string{"docker", "volumes", "list", "--project-id", "project-1", "--service", "api", "--profile", "dev"}, Runtime{In: strings.NewReader(""), Out: &out, Err: &errs, ConfigPath: config})
 			if code == 0 || calls != 0 || !strings.Contains(errs.String(), "governed_ai_unsupported") {

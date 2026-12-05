@@ -391,6 +391,14 @@ export function CLIDevicePage() {
                     <span className="soha-cli-device-instance">{instance}</span>
                   </div>
                 </div>
+                {confirmation.accessMode === 'gateway_only' && confirmation.governedAI ? (
+                  <ContextFeedback
+                    showIcon
+                    type="info"
+                    title="受控 AI 会话（仅限 AI 网关）"
+                    description={`AI Client: ${confirmation.governedAI.aiClientId} · Skill: ${confirmation.governedAI.skillId}。此会话仅允许调用 AI 网关能力，无法访问普通平台 REST 接口。`}
+                  />
+                ) : null}
                 <p className="soha-cli-device-lifetime">
                   会话最长有效期{' '}
                   <strong>{sessionLifetime(confirmation.sessionAbsoluteExpiresIn)}</strong>
@@ -409,6 +417,12 @@ export function CLIDevicePage() {
                   <details className="soha-cli-device-details">
                     <summary>请求详情</summary>
                     <dl>
+                      <dt>访问模式</dt>
+                      <dd>
+                        {confirmation.accessMode === 'gateway_only' && confirmation.governedAI
+                          ? `仅限 AI 网关 (${confirmation.governedAI.aiClientId} / ${confirmation.governedAI.skillId})`
+                          : '标准终端会话'}
+                      </dd>
                       <dt>CLI 版本</dt>
                       <dd>{confirmation.clientVersion}</dd>
                       <dt>请求有效至</dt>

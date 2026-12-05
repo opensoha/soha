@@ -70,6 +70,11 @@ type DeliveryActionExecutor interface {
 	TriggerApplicationDeliveryAction(context.Context, domainidentity.Principal, string, domaindelivery.ApplicationDeliveryActionInput) (domaindelivery.ApplicationDeliveryActionResult, error)
 }
 
+type DeliveryEnvironmentApprovalGate interface {
+	DeliveryActionRequiresApproval(context.Context, domainidentity.Principal, string, string) (bool, error)
+	AuthorizeDeliveryEnvironmentApproval(context.Context, domainidentity.Principal, string, string) error
+}
+
 type DeliveryWorkflowService interface {
 	CreateDeliveryPlan(context.Context, domainidentity.Principal, domaindelivery.DeliveryPlanInput) (domaindelivery.DeliveryPlan, error)
 	ConfirmDeliveryPlan(context.Context, domainidentity.Principal, string) (domaindelivery.DeliveryPlanConfirmResult, error)

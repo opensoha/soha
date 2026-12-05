@@ -57,17 +57,28 @@ func TestGovernedAIBindingRequiresCurrentRegisteredReferences(t *testing.T) {
 		client, skill string
 		valid         bool
 	}{{"codex", "custom-skill", true}, {"missing", "custom-skill", false}, {"codex", "missing", false}} {
-		metadata := map[string]any{"governedAI": map[string]any{"mode": "gateway_only", "aiClientId": entry.client, "skillId": entry.skill}}
-		created, err := service.CreatePersonalAccessToken(t.Context(), principal, domainaigateway.PersonalAccessTokenInput{Name: "governed-test", Metadata: metadata})
+		binding := &domainidentity.GovernedAIBinding{Mode: domainidentity.CredentialAccessModeGatewayOnly, AIClientID: entry.client, SkillID: entry.skill}
+		created, err := service.CreatePersonalAccessToken(t.Context(), principal, domainaigateway.PersonalAccessTokenInput{
+			Name:       "governed-test",
+			AccessMode: domainidentity.CredentialAccessModeGatewayOnly,
+			GovernedAI: binding,
+		})
 		if entry.valid && (err != nil || created.Value == "") {
 			t.Fatalf("registered binding rejected: %v", err)
 		}
-		if entry.valid && (!strings.HasPrefix(created.Value, domainaigateway.GovernedPersonalAccessTokenPrefix) || !strings.HasPrefix(created.Token.TokenPrefix, domainaigateway.GovernedPersonalAccessTokenPrefix)) {
-			t.Fatal("governed credential used an ordinary token prefix")
+		if entry.valid && (!strings.HasPrefix(created.Value, domainaigateway.PersonalAccessTokenPrefix) || !strings.HasPrefix(created.Token.TokenPrefix, domainaigateway.PersonalAccessTokenPrefix) || created.Token.AccessMode != domainidentity.CredentialAccessModeGatewayOnly || created.Token.GovernedAI == nil || created.Token.GovernedAI.AIClientID != entry.client || created.Token.GovernedAI.SkillID != entry.skill) {
+			t.Fatalf("governed credential did not keep unified PAT prefix and typed binding: %+v", created.Token)
 		}
 		if !entry.valid && (!errors.Is(err, apperrors.ErrInvalidArgument) || created.Value != "") {
 			t.Fatalf("unknown binding minted a credential: %v", err)
 		}
+	}
+	// Legacy metadata.governedAI is explicitly rejected.
+	if created, err := service.CreatePersonalAccessToken(t.Context(), principal, domainaigateway.PersonalAccessTokenInput{
+		Name:     "legacy-metadata",
+		Metadata: map[string]any{"governedAI": map[string]any{"mode": "gateway_only", "aiClientId": "codex", "skillId": "custom-skill"}},
+	}); !errors.Is(err, apperrors.ErrInvalidArgument) || created.Value != "" {
+		t.Fatalf("legacy metadata.governedAI was accepted: %v", err)
 	}
 	principal.GovernedAI = &domainidentity.GovernedAIBinding{Mode: "gateway_only", AIClientID: "codex", SkillID: "custom-skill"}
 	if err := service.authorizeGovernedAICaller(t.Context(), principal, "codex", "custom-skill"); err != nil {
@@ -122,52 +133,51 @@ func TestGovernedAISkillCeilingCannotBeWidenedByMissingBindings(t *testing.T) {
 	}
 }
 
-func TestGovernedCredentialCreateAndRotationPreserveDistinctPrefixes(t *testing.T) {
+func TestUnifiedCredentialCreateAndRotationPreserveTypedBindingAndPrefixes(t *testing.T) {
 	for _, governed := range []bool{false, true} {
-		t.Run(map[bool]string{false: "ordinary", true: "governed"}[governed], func(t *testing.T) {
+		t.Run(map[bool]string{false: "standard", true: "gateway_only"}[governed], func(t *testing.T) {
 			repo := &memoryGatewayRepository{
 				aiClients:       map[string]domainaigateway.AIClient{"codex": {ID: "codex", Status: "active"}},
 				serviceAccounts: map[string]domainaigateway.ServiceAccount{"ci": {ID: "ci", Name: "CI", Status: "active", RoleIDs: []string{"developer"}}},
 			}
 			service := contractTestService(repo, nil)
 			service.SetCapabilityProviders(customTestCapabilityProvider())
-			var metadata map[string]any
-			patPrefix, satPrefix := domainaigateway.PersonalAccessTokenPrefix, domainaigateway.ServiceAccountTokenPrefix
+			accessMode := domainidentity.CredentialAccessModeStandard
+			var binding *domainidentity.GovernedAIBinding
 			if governed {
-				metadata = map[string]any{"governedAI": map[string]any{"mode": "gateway_only", "aiClientId": "codex", "skillId": "custom-skill"}}
-				patPrefix, satPrefix = domainaigateway.GovernedPersonalAccessTokenPrefix, domainaigateway.GovernedServiceAccountTokenPrefix
+				accessMode = domainidentity.CredentialAccessModeGatewayOnly
+				binding = &domainidentity.GovernedAIBinding{Mode: domainidentity.CredentialAccessModeGatewayOnly, AIClientID: "codex", SkillID: "custom-skill"}
 			}
-			personal, err := service.CreatePersonalAccessToken(t.Context(), testPrincipal("developer"), domainaigateway.PersonalAccessTokenInput{Name: "PAT", Metadata: metadata, GovernedOnly: governed})
-			if err != nil || !strings.HasPrefix(personal.Value, patPrefix) {
-				t.Fatal("invalid PAT issuance", err)
+			personal, err := service.CreatePersonalAccessToken(t.Context(), testPrincipal("developer"), domainaigateway.PersonalAccessTokenInput{Name: "PAT", AccessMode: accessMode, GovernedAI: binding})
+			if err != nil || !strings.HasPrefix(personal.Value, domainaigateway.PersonalAccessTokenPrefix) || personal.Token.AccessMode != accessMode {
+				t.Fatalf("invalid PAT issuance: %+v %v", personal.Token, err)
 			}
-			account, err := service.CreateServiceAccountToken(t.Context(), testPrincipal("admin"), "ci", domainaigateway.ServiceAccountTokenInput{Name: "SAT", Metadata: metadata, GovernedOnly: governed})
-			if err != nil || !strings.HasPrefix(account.Value, satPrefix) {
-				t.Fatal("invalid SAT issuance", err)
+			account, err := service.CreateServiceAccountToken(t.Context(), testPrincipal("admin"), "ci", domainaigateway.ServiceAccountTokenInput{Name: "SAT", AccessMode: accessMode, GovernedAI: binding})
+			if err != nil || !strings.HasPrefix(account.Value, domainaigateway.ServiceAccountTokenPrefix) || account.Token.AccessMode != accessMode {
+				t.Fatalf("invalid SAT issuance: %+v %v", account.Token, err)
 			}
-			if !governed {
-				_, err = service.RotatePersonalAccessToken(t.Context(), testPrincipal("developer"), personal.Token.ID, domainaigateway.TokenRotationInput{GovernedOnly: true})
-				if !errors.Is(err, apperrors.ErrInvalidArgument) || repo.personalTokens[0].RevokedAt != nil {
-					t.Fatal("governed route rotated an unbound PAT", err)
-				}
-				_, err = service.RotateServiceAccountToken(t.Context(), testPrincipal("admin"), account.Token.ID, domainaigateway.TokenRotationInput{GovernedOnly: true})
-				if !errors.Is(err, apperrors.ErrInvalidArgument) || repo.serviceAccountTokens[0].RevokedAt != nil {
-					t.Fatal("governed route rotated an unbound SAT", err)
-				}
+			rotatedPersonal, err := service.RotatePersonalAccessToken(t.Context(), testPrincipal("developer"), personal.Token.ID, domainaigateway.TokenRotationInput{})
+			if err != nil || !strings.HasPrefix(rotatedPersonal.Value, domainaigateway.PersonalAccessTokenPrefix) || rotatedPersonal.Token.AccessMode != accessMode || repo.personalTokens[0].RevokedAt == nil {
+				t.Fatalf("PAT rotation lost prefix, mode, or revocation: %+v %v", rotatedPersonal.Token, err)
 			}
-			rotatedPersonal, err := service.RotatePersonalAccessToken(t.Context(), testPrincipal("developer"), personal.Token.ID, domainaigateway.TokenRotationInput{GovernedOnly: governed})
-			if err != nil || !strings.HasPrefix(rotatedPersonal.Value, patPrefix) || repo.personalTokens[0].RevokedAt == nil {
-				t.Fatal("PAT rotation lost prefix or revocation", err)
+			if governed && (rotatedPersonal.Token.GovernedAI == nil || rotatedPersonal.Token.GovernedAI.AIClientID != "codex" || rotatedPersonal.Token.GovernedAI.SkillID != "custom-skill") {
+				t.Fatalf("PAT rotation lost governedAI binding: %+v", rotatedPersonal.Token)
 			}
-			rotatedAccount, err := service.RotateServiceAccountToken(t.Context(), testPrincipal("admin"), account.Token.ID, domainaigateway.TokenRotationInput{GovernedOnly: governed})
-			if err != nil || !strings.HasPrefix(rotatedAccount.Value, satPrefix) || repo.serviceAccountTokens[0].RevokedAt == nil {
-				t.Fatal("SAT rotation lost prefix or revocation", err)
+			rotatedAccount, err := service.RotateServiceAccountToken(t.Context(), testPrincipal("admin"), account.Token.ID, domainaigateway.TokenRotationInput{})
+			if err != nil || !strings.HasPrefix(rotatedAccount.Value, domainaigateway.ServiceAccountTokenPrefix) || rotatedAccount.Token.AccessMode != accessMode || repo.serviceAccountTokens[0].RevokedAt == nil {
+				t.Fatalf("SAT rotation lost prefix, mode, or revocation: %+v %v", rotatedAccount.Token, err)
+			}
+			if governed && (rotatedAccount.Token.GovernedAI == nil || rotatedAccount.Token.GovernedAI.AIClientID != "codex" || rotatedAccount.Token.GovernedAI.SkillID != "custom-skill") {
+				t.Fatalf("SAT rotation lost governedAI binding: %+v", rotatedAccount.Token)
 			}
 		})
 	}
 	service := contractTestService(&memoryGatewayRepository{}, nil)
-	if created, err := service.CreatePersonalAccessToken(t.Context(), testPrincipal("developer"), domainaigateway.PersonalAccessTokenInput{Name: "invalid", GovernedOnly: true}); !errors.Is(err, apperrors.ErrInvalidArgument) || created.Value != "" {
-		t.Fatal("governed route minted an ordinary credential", err)
+	if created, err := service.CreatePersonalAccessToken(t.Context(), testPrincipal("developer"), domainaigateway.PersonalAccessTokenInput{Name: "invalid", AccessMode: domainidentity.CredentialAccessModeGatewayOnly}); !errors.Is(err, apperrors.ErrInvalidArgument) || created.Value != "" {
+		t.Fatal("gateway_only PAT without governedAI binding was minted")
+	}
+	if created, err := service.CreateServiceAccountToken(t.Context(), testPrincipal("admin"), "ci", domainaigateway.ServiceAccountTokenInput{Name: "invalid", AccessMode: domainidentity.CredentialAccessModeStandard, GovernedAI: &domainidentity.GovernedAIBinding{Mode: domainidentity.CredentialAccessModeGatewayOnly, AIClientID: "codex", SkillID: "custom-skill"}}); !errors.Is(err, apperrors.ErrInvalidArgument) || created.Value != "" {
+		t.Fatal("standard SAT with governedAI binding was minted")
 	}
 }
 

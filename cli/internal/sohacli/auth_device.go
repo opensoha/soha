@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -174,11 +175,32 @@ func loginWithDevice(ctx context.Context, rt Runtime, client APIClient, store *c
 		return empty, nil, err
 	}
 	if pending == nil {
+		if o.governedAI && !options.SupportsGovernedAI {
+			return empty, nil, fmt.Errorf("governed_ai_unsupported: this server does not support governed AI device sessions")
+		}
 		verifier, challenge, e := newDeviceVerifier()
 		if e != nil {
 			return empty, nil, e
 		}
-		grant, e := client.CreateDeviceAuthorization(ctx, sohaapi.CLIDeviceAuthorizationCreateRequest{ClientID: "soha-cli", ClientVersion: version, DeviceName: o.deviceName, CodeChallenge: challenge, CodeChallengeMethod: "S256"})
+		createReq := sohaapi.CLIDeviceAuthorizationCreateRequest{
+			ClientID:            "soha-cli",
+			ClientVersion:       version,
+			DeviceName:          o.deviceName,
+			CodeChallenge:       challenge,
+			CodeChallengeMethod: "S256",
+		}
+		if keys := parseCSVFlags(o.permissionKeys); len(keys) > 0 {
+			createReq.PermissionKeys = keys
+		}
+		if o.governedAI {
+			createReq.AccessMode = sohaapi.CredentialAccessModeGatewayOnly
+			createReq.GovernedAI = &sohaapi.GovernedAITokenBinding{
+				Mode:       "gateway_only",
+				AIClientID: strings.TrimSpace(o.aiClientID),
+				SkillID:    strings.TrimSpace(o.skillID),
+			}
+		}
+		grant, e := client.CreateDeviceAuthorization(ctx, createReq)
 		if e != nil {
 			return empty, nil, e
 		}
@@ -191,7 +213,20 @@ func loginWithDevice(ctx context.Context, rt Runtime, client APIClient, store *c
 			}
 			return empty, nil, fmt.Errorf("invalid_device_authorization: invalid server grant bounds")
 		}
-		pending = &pendingDeviceLogin{DeviceCode: grant.DeviceCode, CodeVerifier: verifier, ClaimRequestID: uuid.NewString(), VerificationURI: grant.VerificationURI, UserCode: grant.UserCode, ExpiresAt: grant.ExpiresAt, Interval: int(grant.Interval)}
+		pending = &pendingDeviceLogin{
+			DeviceCode:      grant.DeviceCode,
+			CodeVerifier:    verifier,
+			ClaimRequestID:  uuid.NewString(),
+			VerificationURI: grant.VerificationURI,
+			UserCode:        grant.UserCode,
+			ExpiresAt:       grant.ExpiresAt,
+			Interval:        int(grant.Interval),
+		}
+		if o.governedAI {
+			pending.AccessMode = string(sohaapi.CredentialAccessModeGatewayOnly)
+			pending.AIClientID = strings.TrimSpace(o.aiClientID)
+			pending.SkillID = strings.TrimSpace(o.skillID)
+		}
 		if e = validateVerificationURL(pending.VerificationURI, options.VerificationOrigin, o.allowHTTP); e != nil {
 			_ = cancelDeviceLogin(rt, client, *pending)
 			return empty, nil, e
@@ -212,9 +247,14 @@ func loginWithDevice(ctx context.Context, rt Runtime, client APIClient, store *c
 	if _, err = fmt.Fprintf(human, "Instance: %s\nOpen: %s\nVerification code: %s %s\nExpires: %s\n", o.server, pending.VerificationURI, pending.UserCode[:3], pending.UserCode[3:], pending.ExpiresAt.Local().Format(time.RFC3339)); err != nil {
 		return empty, nil, err
 	}
+	if pending.AccessMode == string(sohaapi.CredentialAccessModeGatewayOnly) && pending.AIClientID != "" && pending.SkillID != "" {
+		if _, err = fmt.Fprintf(human, "Mode: gateway_only (AI client=%s, skill=%s)\n", terminalLabel(pending.AIClientID), terminalLabel(pending.SkillID)); err != nil {
+			return empty, nil, err
+		}
+	}
 	if !o.noBrowser {
 		if e := openDeviceBrowser(ctx, rt, pending.VerificationURI); e != nil {
-			_, _ = fmt.Fprintln(rt.Err, "The browser could not be opened. Copy the displayed link to continue.")
+			_, _ = fmt.Fprintln(rt.Err, "The browser could not be opened. Open the URL above on any device with a browser (or re-run with --device-code --no-browser --credential-store file on headless Linux).")
 		}
 	}
 	_, _ = fmt.Fprintln(rt.Err, "Waiting for browser confirmation; Ctrl+C cancels this request.")
@@ -281,4 +321,18 @@ func cancelDeviceLogin(rt Runtime, client APIClient, pending pendingDeviceLogin)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return client.CancelDeviceAuthorization(ctx, sohaapi.CLIDeviceCancelRequest{DeviceCode: pending.DeviceCode, CodeVerifier: pending.CodeVerifier})
+}
+
+func parseCSVFlags(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }

@@ -309,4 +309,16 @@ describe('CLI browser authorization', () => {
     expect(location.hash).toBe('')
     expect(JSON.stringify(useAuthStore.getState())).not.toContain('h'.repeat(43))
   })
+  it('shows the governed AI client and skill binding banner when accessMode is gateway_only', async () => {
+    vi.mocked(cliAuthApi.inspect).mockResolvedValueOnce({
+      ...confirmation(),
+      accessMode: 'gateway_only',
+      governedAI: { mode: 'gateway_only', aiClientId: 'codex', skillId: 'soha' },
+    })
+    await mount()
+    await enterCode()
+    expect(container.textContent).toContain('受控 AI 会话（仅限 AI 网关）')
+    expect(container.textContent).toContain('codex')
+    expect(container.textContent).toContain('soha')
+  })
 })

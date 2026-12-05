@@ -10,18 +10,22 @@ import (
 	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
 )
 
-const ScopeCapabilityTask = "capability_task"
+const (
+	ScopeCapabilityTask                  = "capability_task"
+	DefaultCapabilityApprovalWaitTimeout = 24 * time.Hour
+)
 
 type CapabilityIntent struct {
-	Input             domainaigateway.CapabilityTaskInput `json:"input"`
-	ActorID           string                              `json:"actorId"`
-	ActorTokenID      string                              `json:"actorTokenId,omitempty"`
-	ActorSessionID    string                              `json:"actorSessionId,omitempty"`
-	PermissionCeiling []string                            `json:"permissionCeiling,omitempty"`
-	NativeParent      *domaincopilot.NativeTaskParent     `json:"nativeParent,omitempty"`
-	Digest            string                              `json:"digest"`
-	PlanVersion       int                                 `json:"planVersion"`
-	Deadline          time.Time                           `json:"deadline"`
+	Input                domainaigateway.CapabilityTaskInput `json:"input"`
+	ActorID              string                              `json:"actorId"`
+	ActorTokenID         string                              `json:"actorTokenId,omitempty"`
+	ActorSessionID       string                              `json:"actorSessionId,omitempty"`
+	PermissionCeiling    []string                            `json:"permissionCeiling,omitempty"`
+	NativeParent         *domaincopilot.NativeTaskParent     `json:"nativeParent,omitempty"`
+	Digest               string                              `json:"digest"`
+	PlanVersion          int                                 `json:"planVersion"`
+	Deadline             time.Time                           `json:"deadline"`
+	ApprovalWaitDeadline time.Time                           `json:"approvalWaitDeadline,omitempty"`
 }
 
 // Revisions retain the frozen plan and every previous child reference. They do
@@ -96,8 +100,46 @@ func AssessCapabilityRun(run Run, plan domainaigateway.CapabilityPlan) domainaig
 	return assessment
 }
 
+func CapabilityNodeApprovalExpiresAt(node NodeRun) (time.Time, bool) {
+	if node.Invocation == nil {
+		return time.Time{}, false
+	}
+	output, ok := node.Invocation.Output.(map[string]any)
+	if !ok {
+		return time.Time{}, false
+	}
+	switch value := output["expiresAt"].(type) {
+	case time.Time:
+		if !value.IsZero() {
+			return value, true
+		}
+	case *time.Time:
+		if value != nil && !value.IsZero() {
+			return *value, true
+		}
+	case string:
+		if parsed, err := time.Parse(time.RFC3339Nano, value); err == nil {
+			return parsed, true
+		}
+		if parsed, err := time.Parse(time.RFC3339, value); err == nil {
+			return parsed, true
+		}
+	}
+	return time.Time{}, false
+}
+
 func CapabilityNodeDeadline(intent CapabilityIntent, node NodeRun) time.Time {
 	deadline := intent.Deadline
+	if node.Status == "waiting_approval" && intent.NativeParent == nil && !intent.ApprovalWaitDeadline.IsZero() {
+		waitDeadline := intent.ApprovalWaitDeadline
+		if approvalExpires, ok := CapabilityNodeApprovalExpiresAt(node); ok && approvalExpires.Before(waitDeadline) {
+			waitDeadline = approvalExpires
+		}
+		if waitDeadline.After(deadline) {
+			return waitDeadline
+		}
+		return deadline
+	}
 	started, err := time.Parse(time.RFC3339, node.StartedAt)
 	if err != nil {
 		return deadline

@@ -68,7 +68,7 @@ export function GatewayTokensSection({
       items={[
         {
           key: 'tokens',
-          label: 'Tokens',
+          label: '个人密钥 (PAT)',
           children: (
             <AdminTable
               shellClassName="soha-management-table-shell"
@@ -79,8 +79,8 @@ export function GatewayTokensSection({
               columns={tokenColumns}
               dataSource={personalTokens}
               loading={personalTokensLoading}
-              scroll={{ x: 1420 }}
-              title={canViewAll ? 'User Login Keys' : 'My Login Keys'}
+              scroll={{ x: 1520 }}
+              title={canViewAll ? '全部个人密钥 (PAT)' : '我的个人密钥 (PAT)'}
               headerExtra={
                 <ManagementTableToolbar>
                   <Button
@@ -90,10 +90,10 @@ export function GatewayTokensSection({
                     disabled={!canInvoke}
                     onClick={onCreatePersonalToken}
                   >
-                    生成我的 key
+                    生成个人密钥
                   </Button>
                   <ManagementToolbarSearch
-                    placeholder="过滤 key / owner"
+                    placeholder="过滤 PAT / owner"
                     value={tokenFilter}
                     onChange={onTokenFilterChange}
                   />
@@ -104,7 +104,7 @@ export function GatewayTokensSection({
         },
         {
           key: 'service-accounts',
-          label: 'Service Accounts',
+          label: '服务账号与 SAT',
           children: (
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
               <AdminTable
@@ -141,8 +141,8 @@ export function GatewayTokensSection({
                 columns={serviceTokenColumns}
                 dataSource={serviceTokens}
                 loading={serviceTokensLoading}
-                scroll={{ x: 1520 }}
-                title="Service Tokens"
+                scroll={{ x: 1620 }}
+                title="服务账号密钥 (SAT)"
                 headerExtra={
                   <ManagementTableToolbar>
                     <Button
@@ -152,10 +152,10 @@ export function GatewayTokensSection({
                       disabled={!canRevoke}
                       onClick={onRevokeServiceToken}
                     >
-                      吊销服务 token
+                      吊销服务密钥
                     </Button>
                     <ManagementToolbarSearch
-                      placeholder="过滤 service token"
+                      placeholder="过滤 SAT"
                       value={serviceTokenFilter}
                       onChange={onServiceTokenFilterChange}
                     />

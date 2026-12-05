@@ -142,14 +142,24 @@ export async function upsertGatewayResource(drawer: DrawerState, values: Gateway
         ? gatewayApi.relay.updateModelRoute(id, payload)
         : gatewayApi.relay.createModelRoute(payload)
     }
-    case 'personal-token':
+    case 'personal-token': {
+      const governed = values.accessMode === 'gateway_only'
       return gatewayApi.personalTokens.create({
         name: values.name,
+        accessMode: governed ? 'gateway_only' : 'standard',
+        governedAI: governed
+          ? {
+              mode: 'gateway_only',
+              aiClientId: String(values.governedAIClientId ?? '').trim(),
+              skillId: String(values.governedSkillId ?? '').trim(),
+            }
+          : undefined,
         scopes: gatewayTokenScopesFromValues(values),
         permissionKeys: values.permissionKeys ?? [],
         metadata: gatewayTokenMetadataFromValues(values),
         expiresAt: values.expiresAt || undefined,
       })
+    }
     case 'service-account':
       return gatewayApi.serviceAccounts.create({
         id: values.id,
@@ -161,14 +171,24 @@ export async function upsertGatewayResource(drawer: DrawerState, values: Gateway
         teamIds: values.teamIds ?? [],
         scopeGrantIds: values.scopeGrantIds ?? [],
       })
-    case 'service-token':
+    case 'service-token': {
+      const governed = values.accessMode === 'gateway_only'
       return gatewayApi.serviceAccounts.createToken(id ?? '', {
         name: values.name,
+        accessMode: governed ? 'gateway_only' : 'standard',
+        governedAI: governed
+          ? {
+              mode: 'gateway_only',
+              aiClientId: String(values.governedAIClientId ?? '').trim(),
+              skillId: String(values.governedSkillId ?? '').trim(),
+            }
+          : undefined,
         scopes: gatewayTokenScopesFromValues(values),
         permissionKeys: values.permissionKeys ?? [],
         metadata: gatewayTokenMetadataFromValues(values),
         expiresAt: values.expiresAt || undefined,
       })
+    }
     case 'service-token-revoke':
       return gatewayApi.serviceTokens.revoke(values.tokenId ?? '')
     case 'tool-grant':

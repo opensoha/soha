@@ -252,12 +252,40 @@ func (s portalGatewaySource) ListAIGatewayItems(ctx context.Context, principal i
 		}
 		items = append(items, inbox.Item{
 			SubKind: inbox.SubKindAIGatewayApproval, SourceID: row.ID, Title: row.ToolName, Summary: row.Summary,
-			ResourceName: row.ToolName, RequesterUserID: requester, RequesterName: row.ActorName,
+			ResourceName: row.ToolName, EnvironmentOrScope: gatewayInboxScope(row), RequesterUserID: requester, RequesterName: row.ActorName,
 			CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt, RiskLevel: gatewayInboxRisk(row.RiskLevel),
 			CanApprove: approve && requester != principal.UserID, CanReject: reject && requester != principal.UserID, TargetPath: "/ai-gateway/governance",
 		})
 	}
 	return items, nil
+}
+
+func gatewayInboxScope(row domainaigateway.ApprovalRequest) string {
+	parts := make([]string, 0, 3)
+	scopeStr := func(keys ...string) string {
+		for _, key := range keys {
+			if raw, ok := row.ResourceScope[key]; ok {
+				if value := strings.TrimSpace(fmt.Sprint(raw)); value != "" && value != "<nil>" {
+					return value
+				}
+			}
+		}
+		return ""
+	}
+	if env := scopeStr("applicationEnvironmentId", "environmentId", "environment"); env != "" {
+		parts = append(parts, env)
+	}
+	if app := scopeStr("applicationId", "projectId", "clusterId"); app != "" {
+		parts = append(parts, app)
+	}
+	if client := strings.TrimSpace(row.AIClientID); client != "" {
+		if skill := strings.TrimSpace(row.SkillID); skill != "" {
+			parts = append(parts, client+"/"+skill)
+		} else {
+			parts = append(parts, client)
+		}
+	}
+	return strings.Join(parts, " · ")
 }
 
 func (s portalGatewaySource) DecideAIGateway(ctx context.Context, principal identity.Principal, _ string, id string, input inbox.DecisionInput) (inbox.DecisionResult, error) {

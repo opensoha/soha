@@ -1658,10 +1658,52 @@ func (s *Service) authorizeDeliveryPlanApprover(ctx context.Context, principal d
 	if err != nil {
 		return err
 	}
-	if len(binding.ReleasePolicy.ApproverRoles) == 0 {
+	return authorizeDeliveryApproverRoles(principal, binding.ReleasePolicy.ApproverRoles)
+}
+
+func (s *Service) DeliveryActionRequiresApproval(ctx context.Context, principal domainidentity.Principal, applicationID, applicationEnvironmentID string) (bool, error) {
+	app, err := s.applications.Get(ctx, principal, strings.TrimSpace(applicationID))
+	if err != nil {
+		return false, err
+	}
+	bindingID := strings.TrimSpace(applicationEnvironmentID)
+	if bindingID == "" {
+		return false, fmt.Errorf("%w: applicationEnvironmentId is required", apperrors.ErrInvalidArgument)
+	}
+	binding, err := s.catalog.GetApplicationEnvironment(ctx, principal, bindingID)
+	if err != nil {
+		return false, err
+	}
+	if binding.ApplicationID != app.ID {
+		return false, fmt.Errorf("%w: application environment does not belong to application", apperrors.ErrInvalidArgument)
+	}
+	environment := s.environmentForBinding(ctx, principal, binding)
+	return requiresApproval(binding, environment), nil
+}
+
+func (s *Service) AuthorizeDeliveryEnvironmentApproval(ctx context.Context, approver domainidentity.Principal, applicationID, applicationEnvironmentID string) error {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, approver, appaccess.PermDeliveryApplicationEnvApprove); err != nil {
+		return err
+	}
+	bindingID := strings.TrimSpace(applicationEnvironmentID)
+	if bindingID == "" {
+		return fmt.Errorf("%w: applicationEnvironmentId is required", apperrors.ErrInvalidArgument)
+	}
+	binding, err := s.catalog.AuthorizeApplicationEnvironmentPermission(ctx, approver, bindingID, appaccess.PermDeliveryApplicationEnvApprove)
+	if err != nil {
+		return err
+	}
+	if appID := strings.TrimSpace(applicationID); appID != "" && binding.ApplicationID != appID {
+		return fmt.Errorf("%w: application environment does not belong to application", apperrors.ErrInvalidArgument)
+	}
+	return authorizeDeliveryApproverRoles(approver, binding.ReleasePolicy.ApproverRoles)
+}
+
+func authorizeDeliveryApproverRoles(principal domainidentity.Principal, requiredRoles []string) error {
+	if len(requiredRoles) == 0 {
 		return nil
 	}
-	for _, required := range binding.ReleasePolicy.ApproverRoles {
+	for _, required := range requiredRoles {
 		for _, role := range principal.Roles {
 			if strings.EqualFold(strings.TrimSpace(required), strings.TrimSpace(role)) {
 				return nil

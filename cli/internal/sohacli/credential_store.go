@@ -57,6 +57,9 @@ type pendingDeviceLogin struct {
 	UserCode        string    `json:"userCode"`
 	ExpiresAt       time.Time `json:"expiresAt"`
 	Interval        int       `json:"interval"`
+	AccessMode      string    `json:"accessMode,omitempty"`
+	AIClientID      string    `json:"aiClientId,omitempty"`
+	SkillID         string    `json:"skillId,omitempty"`
 }
 
 // credentialSaveUncertain means the config reference may already be active.
@@ -126,7 +129,7 @@ func credentialStoreError(err error) error {
 	if err == nil {
 		return nil
 	}
-	return &authenticationError{Code: "credential_store_unavailable", Message: "Credential storage is unavailable; unlock the system keyring or explicitly choose --credential-store file", cause: err}
+	return &authenticationError{Code: "credential_store_unavailable", Message: "Credential storage is unavailable; unlock the system keyring or on headless Linux explicitly choose --credential-store file (or export SOHA_TOKEN)", cause: err}
 }
 func (s credentialStorage) ensureDirectory() error {
 	// Creating credentials/ can also create its configuration parent. On Windows,

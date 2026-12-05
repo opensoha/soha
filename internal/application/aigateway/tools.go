@@ -746,6 +746,7 @@ func (s *Service) invokeDeliveryRuntimeTool(ctx context.Context, principal domai
 		if strings.TrimSpace(req.ApplicationID) == "" {
 			return nil, nil, fmt.Errorf("%w: applicationId is required", apperrors.ErrInvalidArgument)
 		}
+		req.ApprovalGranted = gatewayDeliveryApprovalGranted(ctx)
 		item, err := s.delivery.TriggerApplicationDeliveryAction(ctx, principal, req.ApplicationID, req.ApplicationDeliveryActionInput)
 		return item, map[string]any{
 			"applicationId":            item.ApplicationID,

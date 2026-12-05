@@ -161,8 +161,35 @@ describe('personal credential entry points', () => {
   })
   it('keeps credential creation disabled without the existing issue permission', async () => {
     await mount(['ai.gateway.view'])
+    expect(button('生成受控 AI PAT').disabled).toBe(true)
     expect(button('生成 LLM Key').disabled).toBe(true)
     expect(button('生成 CLI PAT').disabled).toBe(true)
     expect(authProfileApi.createGatewayToken).not.toHaveBeenCalled()
+  })
+  it('creates a gateway_only governed AI PAT with typed accessMode and governedAI', async () => {
+    await mount()
+    await click('生成受控 AI PAT')
+    const clientInput = document.querySelector<HTMLInputElement>('input[placeholder*="claude-code"]')!
+    const skillInput = document.querySelector<HTMLInputElement>('input[placeholder*="k8s-sre"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        clientInput,
+        'codex',
+      )
+      clientInput.dispatchEvent(new Event('input', { bubbles: true }))
+      clientInput.dispatchEvent(new Event('change', { bubbles: true }))
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        skillInput,
+        'soha',
+      )
+      skillInput.dispatchEvent(new Event('input', { bubbles: true }))
+      skillInput.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await click('生成 key')
+    expect(authProfileApi.createGatewayToken).toHaveBeenCalledTimes(1)
+    const input = vi.mocked(authProfileApi.createGatewayToken).mock.calls[0][0]
+    expect(input.accessMode).toBe('gateway_only')
+    expect(input.governedAI).toEqual({ mode: 'gateway_only', aiClientId: 'codex', skillId: 'soha' })
+    expect(input.permissionKeys).toEqual(['ai.gateway.invoke'])
   })
 })

@@ -3,6 +3,8 @@ import type { CreatedPersonalAccessToken, PersonalAccessToken } from '@/features
 import { api } from '@/services/api-client'
 import type { ApiResponse, AuthProvider, UserProfile } from '@/types'
 import type {
+  CredentialAccessMode,
+  GovernedAITokenBinding,
   TokenRotationInput,
   TokenRotationRecordEnvelope,
 } from '@opensoha/contracts/gen/ts/sohaapi'
@@ -24,6 +26,8 @@ export interface CreateProfileGatewayTokenInput {
   name: string
   permissionKeys: string[]
   scopes: string[]
+  accessMode?: CredentialAccessMode
+  governedAI?: GovernedAITokenBinding
   expiresAt?: string
   metadata?: Record<string, unknown>
 }

@@ -33,6 +33,7 @@ type ProfileConfig struct {
 	ExpiresAt           time.Time           `json:"expiresAt,omitempty"`
 	UserID              string              `json:"userId,omitempty"`
 	UserName            string              `json:"userName,omitempty"`
+	AccessMode          string              `json:"accessMode,omitempty"`
 	AIClientID          string              `json:"aiClientId,omitempty"`
 	AIClientName        string              `json:"aiClientName,omitempty"`
 	SkillID             string              `json:"skillId,omitempty"`

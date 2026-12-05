@@ -8,14 +8,16 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 )
 
 func TestGovernedCredentialMintingFailsClosedAcrossServerVersions(t *testing.T) {
 	for _, serviceAccount := range []bool{false, true} {
 		for _, rotate := range []bool{false, true} {
-			for _, scenario := range []string{"supported", "missing-capability", "capability-error", "old-instance", "downgraded-prefix", "changed-binding", "ordinary"} {
+			for _, scenario := range []string{"supported", "missing-capability", "capability-error", "downgraded-mode", "wrong-prefix", "changed-binding", "ordinary"} {
 				name := scenario
 				if serviceAccount {
 					name += "/service"
@@ -28,11 +30,13 @@ func TestGovernedCredentialMintingFailsClosedAcrossServerVersions(t *testing.T) 
 					name += "/create"
 				}
 				t.Run(name, func(t *testing.T) {
-					metadata := map[string]any{"governedAI": map[string]any{"mode": "gateway_only", "aiClientId": "codex", "skillId": "k8s-sre"}}
+					binding := map[string]any{"mode": "gateway_only", "aiClientId": "codex", "skillId": "k8s-sre"}
+					var accessMode any = "gateway_only"
 					if scenario == "ordinary" {
-						metadata = nil
+						accessMode = "standard"
+						binding = nil
 					}
-					var ordinaryWrites, governedWrites, optionsCalls, revocations atomic.Int32
+					var unifiedWrites, legacyGovernedWrites, optionsCalls, revocations atomic.Int32
 					server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 						w.Header().Set("Content-Type", "application/json")
 						if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/auth/cli/options") {
@@ -45,7 +49,11 @@ func TestGovernedCredentialMintingFailsClosedAcrossServerVersions(t *testing.T) 
 							return
 						}
 						if r.Method == http.MethodGet {
-							_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{map[string]any{"id": "previous", "metadata": metadata}}})
+							item := map[string]any{"id": "previous", "accessMode": accessMode}
+							if binding != nil {
+								item["governedAI"] = binding
+							}
+							_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{item}})
 							return
 						}
 						if strings.HasSuffix(r.URL.Path, "/revoke") {
@@ -54,30 +62,39 @@ func TestGovernedCredentialMintingFailsClosedAcrossServerVersions(t *testing.T) 
 							return
 						}
 						if strings.Contains(r.URL.Path, "/governed-credentials/") {
-							governedWrites.Add(1)
+							legacyGovernedWrites.Add(1)
 						} else {
-							ordinaryWrites.Add(1)
+							unifiedWrites.Add(1)
 						}
-						if scenario == "old-instance" {
-							w.WriteHeader(404)
-							return
-						}
-						prefix := "soha_gpat_test"
+						prefix := "soha_pat_test"
 						if serviceAccount {
-							prefix = "soha_gsat_test"
+							prefix = "soha_sat_test"
 						}
-						if scenario == "downgraded-prefix" || scenario == "ordinary" {
-							prefix = "soha_pat_test"
+						if scenario == "wrong-prefix" {
+							prefix = "soha_gpat_legacy"
 						}
-						resultMetadata := metadata
+						respMode := accessMode
+						respBinding := binding
+						if scenario == "downgraded-mode" {
+							respMode = "standard"
+							respBinding = nil
+						}
 						if scenario == "changed-binding" {
-							resultMetadata = map[string]any{"governedAI": map[string]any{"mode": "gateway_only", "aiClientId": "spoofed", "skillId": "k8s-sre"}}
+							respBinding = map[string]any{"mode": "gateway_only", "aiClientId": "spoofed", "skillId": "k8s-sre"}
 						}
-						_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"token": map[string]any{"id": "new", "tokenPrefix": prefix, "metadata": resultMetadata}, "value": prefix + "secret-never-print"}})
+						tokenResp := map[string]any{"id": "new", "tokenPrefix": prefix, "accessMode": respMode}
+						if respBinding != nil {
+							tokenResp["governedAI"] = respBinding
+						}
+						_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"token": tokenResp, "value": prefix + "secret-never-print"}})
 					}))
 					defer server.Close()
 					client := APIClient{ServerURL: server.URL, Client: server.Client(), Token: "management-test-key"}
-					payload := map[string]any{"name": "test", "metadata": metadata}
+					payload := map[string]any{"name": "test"}
+					if scenario != "ordinary" {
+						payload["accessMode"] = "gateway_only"
+						payload["governedAI"] = binding
+					}
 					var err error
 					if rotate {
 						kind := "personal_access_token"
@@ -97,22 +114,25 @@ func TestGovernedCredentialMintingFailsClosedAcrossServerVersions(t *testing.T) 
 					if err != nil && strings.Contains(err.Error(), "secret-never-print") {
 						t.Fatal("one-time secret leaked in an error")
 					}
+					if legacyGovernedWrites.Load() != 0 {
+						t.Fatal("deprecated /governed-credentials/ route was called")
+					}
 					if scenario == "ordinary" {
-						if ordinaryWrites.Load() != 1 || optionsCalls.Load() != 0 || governedWrites.Load() != 0 {
+						if unifiedWrites.Load() != 1 || optionsCalls.Load() != 0 {
 							t.Fatal("ordinary credential behavior changed")
 						}
 					} else {
-						if ordinaryWrites.Load() != 0 || optionsCalls.Load() != 1 {
-							t.Fatal("bound operation fell back to an ordinary route")
+						if optionsCalls.Load() != 1 {
+							t.Fatal("missing capability check for governed credential")
 						}
 						blocked := scenario == "missing-capability" || scenario == "capability-error"
-						if (governedWrites.Load() == 0) != blocked {
+						if (unifiedWrites.Load() == 0) != blocked {
 							t.Fatal("capability failure did not stop minting")
 						}
 					}
-					wantRevoke := scenario == "downgraded-prefix" || scenario == "changed-binding"
+					wantRevoke := scenario == "downgraded-mode" || scenario == "wrong-prefix" || scenario == "changed-binding"
 					if (revocations.Load() == 1) != wantRevoke {
-						t.Fatal("unexpected credential was not revoked")
+						t.Fatalf("unexpected revocation count %d for %s (wantRevoke=%v)", revocations.Load(), name, wantRevoke)
 					}
 				})
 			}
@@ -125,7 +145,7 @@ func TestGovernedKeyImportUsesServerBoundIdentity(t *testing.T) {
 		t.Run(map[bool]string{false: "bound", true: "spoofed"}[spoof], func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{"data":{"credentialKind":"personal_access_token","subjectType":"user","subjectId":"u","displayName":"test","governedAI":{"mode":"gateway_only","aiClientId":"codex","skillId":"k8s-sre"}}}`))
+				_, _ = w.Write([]byte(`{"data":{"credentialKind":"personal_access_token","accessMode":"gateway_only","subjectType":"user","subjectId":"u","displayName":"test","governedAI":{"mode":"gateway_only","aiClientId":"codex","skillId":"k8s-sre"}}}`))
 			}))
 			defer server.Close()
 			path := authV2ConfigPath(t)
@@ -134,7 +154,7 @@ func TestGovernedKeyImportUsesServerBoundIdentity(t *testing.T) {
 			if spoof {
 				args = append(args, "--ai-client-id", "other")
 			}
-			code := Run(t.Context(), args, Runtime{ConfigPath: path, In: strings.NewReader("soha_gpat_synthetic-test\n"), Out: &out, Err: &stderr})
+			code := Run(t.Context(), args, Runtime{ConfigPath: path, In: strings.NewReader("soha_pat_synthetic-test\n"), Out: &out, Err: &stderr})
 			if spoof {
 				if code == 0 || !strings.Contains(stderr.String(), "governed_ai_identity_mismatch") {
 					t.Fatal("spoofed client binding was accepted")
@@ -145,12 +165,112 @@ func TestGovernedKeyImportUsesServerBoundIdentity(t *testing.T) {
 				t.Fatalf("import failed: %s", stderr.String())
 			}
 			cfg, err := loadConfig(path)
-			if err != nil || cfg.Profiles["local"].AIClientID != "codex" || cfg.Profiles["local"].SkillID != "k8s-sre" {
-				t.Fatal("server binding was not used in the saved profile", err)
+			if err != nil || cfg.Profiles["local"].AccessMode != "gateway_only" || cfg.Profiles["local"].AIClientID != "codex" || cfg.Profiles["local"].SkillID != "k8s-sre" {
+				t.Fatalf("server binding was not used in the saved profile: %+v %v", cfg.Profiles["local"], err)
 			}
 			if strings.Contains(out.String(), "synthetic-test") || strings.Contains(stderr.String(), "synthetic-test") {
 				t.Fatal("Key was printed")
 			}
 		})
+	}
+}
+
+func TestGovernedDeviceLoginAndMCPRequireGoverned(t *testing.T) {
+	var capturedCreate sohaapi.CLIDeviceAuthorizationCreateRequest
+	var serverURL string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/auth/cli/options"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"enabled":                  true,
+					"supportsGovernedAI":       true,
+					"protocolVersion":          2,
+					"supportedMethods":         []string{"device_code", "key"},
+					"verificationOrigin":       serverURL,
+					"deviceCodeExpiresIn":      300,
+					"interval":                 1,
+					"sessionIdleExpiresIn":     3600,
+					"sessionAbsoluteExpiresIn": 86400,
+				},
+			})
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/auth/cli/device-authorizations"):
+			_ = json.NewDecoder(r.Body).Decode(&capturedCreate)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"grantId":         uuid.NewString(),
+					"deviceCode":      strings.Repeat("d", 43),
+					"userCode":        "123456",
+					"verificationUri": serverURL + "/auth/device#handle=" + strings.Repeat("h", 43),
+					"expiresIn":       300,
+					"expiresAt":       time.Now().UTC().Add(5 * time.Minute),
+					"interval":        1,
+				},
+			})
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/auth/cli/device-token"):
+			now := time.Now().UTC()
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"user": map[string]any{"userId": "u-1", "userName": "Ada"},
+					"tokens": map[string]any{
+						"accessToken":              "jwt-access-token",
+						"refreshToken":             "soha_cr_refresh-token",
+						"tokenType":                "Bearer",
+						"expiresAt":                now.Add(15 * time.Minute),
+						"expiresIn":                900,
+						"credentialKind":           "session",
+						"protocolVersion":          2,
+						"sessionId":                uuid.NewString(),
+						"refreshExpiresAt":         now.Add(time.Hour),
+						"sessionAbsoluteExpiresAt": now.Add(24 * time.Hour),
+					},
+				},
+			})
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/auth/context"):
+			if r.Header.Get("Authorization") == "Bearer standard-token" {
+				_, _ = w.Write([]byte(`{"data":{"credentialKind":"personal_access_token","accessMode":"standard","subjectType":"user","subjectId":"u-1","displayName":"Ada"}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":{"credentialKind":"session","accessMode":"gateway_only","subjectType":"user","subjectId":"u-1","displayName":"Ada","governedAI":{"mode":"gateway_only","aiClientId":"codex","skillId":"soha"}}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	serverURL = server.URL
+
+	path := authV2ConfigPath(t)
+	var out, stderr bytes.Buffer
+	code := Run(t.Context(), []string{
+		"login", "--server", server.URL, "--profile", "codex",
+		"--governed-ai", "--ai-client-id", "codex", "--skill-id", "soha",
+		"--device-code", "--no-browser", "--credential-store", "file",
+	}, Runtime{ConfigPath: path, In: strings.NewReader(""), Out: &out, Err: &stderr})
+	if code != 0 {
+		t.Fatalf("governed device login failed (code %d): %s", code, stderr.String())
+	}
+	if capturedCreate.AccessMode != sohaapi.CredentialAccessModeGatewayOnly || capturedCreate.GovernedAI == nil || capturedCreate.GovernedAI.AIClientID != "codex" || capturedCreate.GovernedAI.SkillID != "soha" {
+		t.Fatalf("device create request missing governedAI binding: %+v", capturedCreate)
+	}
+	if !strings.Contains(out.String(), "Mode: gateway_only (AI client=codex, skill=soha)") {
+		t.Fatalf("device login output missing governed mode summary: %s", out.String())
+	}
+	cfg, err := loadConfig(path)
+	if err != nil || cfg.Profiles["codex"].AccessMode != "gateway_only" || cfg.Profiles["codex"].AIClientID != "codex" || cfg.Profiles["codex"].SkillID != "soha" {
+		t.Fatalf("governed profile metadata not persisted: %+v %v", cfg.Profiles["codex"], err)
+	}
+
+	// Standard credential is rejected by soha mcp --require-governed.
+	standardCfg := writeTestConfigWithProfile(t, ProfileConfig{ServerURL: server.URL, AccessToken: "standard-token"})
+	var mcpOut, mcpErr bytes.Buffer
+	mcpCode := Run(t.Context(), []string{"mcp", "--profile", "dev", "--base-url", server.URL, "--require-governed"}, Runtime{
+		ConfigPath: standardCfg,
+		In:         strings.NewReader(""),
+		Out:        &mcpOut,
+		Err:        &mcpErr,
+	})
+	if mcpCode == 0 || !strings.Contains(mcpErr.String(), "governed_ai_required") {
+		t.Fatalf("standard credential should be rejected by --require-governed: code=%d err=%s", mcpCode, mcpErr.String())
 	}
 }

@@ -13,7 +13,7 @@ Use Soha as the control plane for governed platform operations. Prefer the confi
 2. Configure the client with `soha setup --client <client> --mode both` (default user scope; add `--scope project` only for repo-owned config, and `--base-url <url>` only for self-hosted deployments).
 3. If `soha` is missing, bootstrap with `npx -y @opensoha/cli@latest setup --client <client> --mode both` (fall back to the native release binary if npm returns `E404`).
 4. Verify with `soha setup --client <client> --check`. Manage skills with `soha skill status|update|rollback` (never invent `--skills-version`).
-5. Never ask for tokens in chat—ask the user to run `soha login` or set `SOHA_TOKEN` outside the conversation.
+5. Never ask for tokens in chat—ask the user to run `soha login` (or `soha login --governed-ai --ai-client-id <client> --skill-id <skill>`, adding `--device-code --no-browser --credential-store file` on headless Linux) or set `SOHA_TOKEN` (PAT `soha_pat_` / SAT `soha_sat_`) outside the conversation.
 
 ## Discover
 
@@ -39,7 +39,7 @@ Always run `soha <group> --help` to confirm flags on the installed binary. Pass 
 
 - **Non-CLI / Non-MCP boundary**: interactive 3D visualization (**3D Space Map**, `/space`) is Web-only and intentionally not exposed via CLI or MCP.
 - **Interactive UI**: `soha tui` is for humans; AI agents use structured CLI commands or MCP. `--yes` confirms local prompts only—it never grants server permissions or approvals.
-- **Governed credentials**: prefer MCP or `soha tool call` with the bound AI identity/client/skill; never switch to a broad personal profile to bypass a governed rejection.
+- **Governed credentials**: prefer `soha mcp --require-governed` or `soha tool call` with a `gateway_only` CLI session or `gateway_only` PAT/SAT bound to the AI client and skill; never switch to a broad personal profile to bypass a governed rejection.
 
 ## Capabilities, Shared Goal Tasks, And Inspections
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +21,9 @@ func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domain
 	}
 	input, err := validateCLIDeviceInput(input)
 	if err != nil {
+		return domainidentity.CLIDeviceAuthorization{}, err
+	}
+	if err := s.validateCLIGovernedAI(ctx, input.GovernedAI); err != nil {
 		return domainidentity.CLIDeviceAuthorization{}, err
 	}
 	device, err := cliRandomSecret()
@@ -47,7 +51,7 @@ func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domain
 		return domainidentity.CLIDeviceAuthorization{}, err
 	}
 	now := s.cliNow().UTC()
-	grant := domainidentity.CLIGrant{ID: uuid.NewString(), DeviceHash: cliHash(device), HandleHash: cliHash(handle), CodeHash: codeHash, CodeKeyID: keys.Active().ID(), CodeChallenge: input.CodeChallenge, SourceHash: sourceHash, DeviceName: input.DeviceName, ClientVersion: input.ClientVersion, RequestedPermissions: input.PermissionKeys, State: "pending", PollInterval: int(s.cfg.CLI.PollInterval / time.Second), ExpiresAt: now.Add(s.cfg.CLI.DeviceTTL)}
+	grant := domainidentity.CLIGrant{ID: uuid.NewString(), DeviceHash: cliHash(device), HandleHash: cliHash(handle), CodeHash: codeHash, CodeKeyID: keys.Active().ID(), CodeChallenge: input.CodeChallenge, SourceHash: sourceHash, DeviceName: input.DeviceName, ClientVersion: input.ClientVersion, RequestedPermissions: input.PermissionKeys, AccessMode: input.AccessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(input.GovernedAI), State: "pending", PollInterval: int(s.cfg.CLI.PollInterval / time.Second), ExpiresAt: now.Add(s.cfg.CLI.DeviceTTL)}
 	var businessErr error
 	err = s.cliState.WithinCLITransaction(ctx, func(ctx context.Context) error {
 		// Check the source first so an already limited source cannot consume
@@ -155,6 +159,18 @@ func (s *Service) InspectCLIDeviceAuthorization(ctx context.Context, principal d
 		if e != nil {
 			return e
 		}
+		accessMode, governedAI, e := domainidentity.NormalizeCredentialAccessBinding(grant.AccessMode, grant.GovernedAI)
+		if e != nil {
+			return cliError(apperrors.ErrInvalidArgument, "invalid_governed_ai_binding", e.Error())
+		}
+		if governedAI != nil {
+			if e := s.validateCLIGovernedAI(ctx, governedAI); e != nil {
+				return e
+			}
+			if !slices.Contains(permissions, appaccess.PermAIGatewayInvoke) {
+				return cliError(apperrors.ErrAccessDenied, "cli_scope_denied", "Governed AI CLI login requires ai.gateway.invoke permission")
+			}
+		}
 		confirmation, e := cliRandomSecret()
 		if e != nil {
 			return e
@@ -167,7 +183,7 @@ func (s *Service) InspectCLIDeviceAuthorization(ctx context.Context, principal d
 		if e := s.cliState.SaveCLIGrant(ctx, grant); e != nil {
 			return e
 		}
-		result = domainidentity.CLIDeviceConfirmation{GrantID: grant.ID, ConfirmationID: confirmation, DeviceName: grant.DeviceName, ClientVersion: grant.ClientVersion, User: current, PermissionKeys: permissions, ExpiresAt: grant.ExpiresAt, ConfirmationExpiresAt: grant.ConfirmationExpiresAt, SessionAbsoluteExpiresIn: int(s.cfg.CLI.AbsoluteTTL / time.Second)}
+		result = domainidentity.CLIDeviceConfirmation{GrantID: grant.ID, ConfirmationID: confirmation, DeviceName: grant.DeviceName, ClientVersion: grant.ClientVersion, User: current, PermissionKeys: permissions, ExpiresAt: grant.ExpiresAt, ConfirmationExpiresAt: grant.ConfirmationExpiresAt, SessionAbsoluteExpiresIn: int(s.cfg.CLI.AbsoluteTTL / time.Second), AccessMode: accessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(governedAI)}
 		return nil
 	})
 	if err != nil {
@@ -224,6 +240,18 @@ func (s *Service) DecideCLIDeviceAuthorization(ctx context.Context, principal do
 			limited, e := appaccess.RuntimePrincipalWithin(ctx, s.permissions, current, grant.GrantedPermissions)
 			if e != nil {
 				return e
+			}
+			_, governedAI, e := domainidentity.NormalizeCredentialAccessBinding(grant.AccessMode, grant.GovernedAI)
+			if e != nil {
+				return cliError(apperrors.ErrInvalidArgument, "invalid_governed_ai_binding", e.Error())
+			}
+			if governedAI != nil {
+				if e := s.validateCLIGovernedAI(ctx, governedAI); e != nil {
+					return e
+				}
+				if !slices.Contains(limited.PermissionKeys, appaccess.PermAIGatewayInvoke) {
+					return cliError(apperrors.ErrAccessDenied, "cli_scope_denied", "Governed AI CLI login requires ai.gateway.invoke permission")
+				}
 			}
 			grant.GrantedPermissions = limited.PermissionKeys
 			grant.UserID = principal.UserID
@@ -283,7 +311,7 @@ func (s *Service) ExchangeCLIDeviceToken(ctx context.Context, input domainidenti
 			businessErr = e
 			return s.cliState.SaveCLIGrant(ctx, grant)
 		}
-		result, e = s.issueCLISession(ctx, grant.UserID, grant.GrantedPermissions, grant.DeviceName, grant.ClientVersion)
+		result, e = s.issueCLISession(ctx, grant.UserID, grant.GrantedPermissions, grant.DeviceName, grant.ClientVersion, grant.AccessMode, grant.GovernedAI)
 		if e != nil {
 			return e
 		}
@@ -427,7 +455,23 @@ func validateCLIDeviceInput(input domainidentity.CLIDeviceCreate) (domainidentit
 	}
 	input.DeviceName = deviceName
 	input.ClientVersion = version
+	accessMode, governedAI, err := domainidentity.NormalizeCredentialAccessBinding(input.AccessMode, input.GovernedAI)
+	if err != nil {
+		return domainidentity.CLIDeviceCreate{}, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+	}
+	input.AccessMode = accessMode
+	input.GovernedAI = governedAI
 	return input, nil
+}
+
+func (s *Service) validateCLIGovernedAI(ctx context.Context, binding *domainidentity.GovernedAIBinding) error {
+	if binding == nil {
+		return nil
+	}
+	if s.governedAIValidator == nil {
+		return cliError(apperrors.ErrServiceUnavailable, "governed_ai_unavailable", "Governed AI client and skill validation is unavailable")
+	}
+	return s.governedAIValidator(ctx, binding)
 }
 
 func validCLIDecisionInput(input domainidentity.CLIDeviceDecision) bool {

@@ -43,6 +43,12 @@ func (s *Service) holdToolInvocation(ctx context.Context, principal domainidenti
 	relatedIDs := gatewayHoldRelatedIDs(trackingID, decision)
 	// Keep the discovered contract fixed even for callers that did not send a version.
 	relatedIDs["capabilityVersion"] = tool.Version
+	if decision.DeliveryEnvironmentApprovalRequired {
+		relatedIDs["deliveryEnvironmentApprovalRequired"] = true
+		if bindingID := strings.TrimSpace(firstMapString(input.Input, "applicationEnvironmentId")); bindingID != "" {
+			relatedIDs["deliveryApplicationEnvironmentId"] = bindingID
+		}
+	}
 	if node, ok := capabilityExecutionFrom(ctx); ok && node.Scope == domainworkflow.ScopeCapabilityTask {
 		relatedIDs["capabilityTaskId"], relatedIDs["capabilityNodeId"] = node.RunID, node.NodeID
 		if cancellation, _ := ctx.Value(capabilityCancellationKey{}).(bool); cancellation {
@@ -350,7 +356,8 @@ func (s *Service) ApprovalDecisionAvailability(ctx context.Context, principal do
 	allows := func(action string) bool {
 		key := appaccess.ManagedActionPermission(appaccess.PermAIGatewayApprovalsManage, action)
 		return appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, key) == nil &&
-			authorizeGatewayApprovalDecision(principal, request, action, now) == nil
+			authorizeGatewayApprovalDecision(principal, request, action, now) == nil &&
+			s.authorizeDeliveryEnvironmentApproval(ctx, principal, request, action) == nil
 	}
 	return allows("approve"), allows("reject")
 }
@@ -393,6 +400,9 @@ func (s *Service) resolveApprovalRequest(ctx context.Context, principal domainid
 		return domainaigateway.ApprovalDecisionResult{}, fmt.Errorf("%w: approval request has timed out", apperrors.ErrInvalidArgument)
 	}
 	if err := authorizeGatewayApprovalDecision(principal, request, action, time.Now().UTC()); err != nil {
+		return domainaigateway.ApprovalDecisionResult{}, err
+	}
+	if err := s.authorizeDeliveryEnvironmentApproval(ctx, principal, request, action); err != nil {
 		return domainaigateway.ApprovalDecisionResult{}, err
 	}
 	switch action {
@@ -488,11 +498,20 @@ func (s *Service) executeApprovedCapability(ctx context.Context, principal domai
 	if decision.Strategy == gatewayRiskDeny || decision.Strategy == gatewayRiskDryRunOnly {
 		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, fmt.Errorf("%w: current AI Gateway policy blocks approved request", apperrors.ErrAccessDenied))
 	}
+	if decision.DeliveryEnvironmentApprovalRequired {
+		request.RelatedIDs = mergeAnyMaps(request.RelatedIDs, map[string]any{"deliveryEnvironmentApprovalRequired": true})
+		if err := s.authorizeDeliveryEnvironmentApproval(ctx, principal, request, "approve"); err != nil {
+			return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		}
+	}
 	if err := s.authorizeSkillBinding(ctx, replayPrincipal, request.AIClientID, request.SkillID, tool); err != nil {
 		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
 	}
 	request.ToolInput = gatewayApprovalReplayInput(request)
 	ctx = withGatewayExecutionAuthorization(ctx, replayPrincipal, tool, domainaigateway.ToolInvocationRequest{ToolName: request.ToolName, Input: request.ToolInput, SecretRefs: request.SecretRefs, AIClientID: request.AIClientID, SkillID: request.SkillID, RequestID: request.RequestID, SessionID: request.ActorSessionID}, request.ID, decision)
+	if tool.Name == protectedDeliveryTriggerTool {
+		ctx = withGatewayDeliveryApprovalGranted(ctx)
+	}
 	output, relatedIDs, err := s.invokeGatewayTool(ctx, replayPrincipal, tool, request.ToolInput, request.SecretRefs, request.ActorSessionID)
 	if err != nil {
 		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
@@ -687,11 +706,12 @@ func (s gatewayRiskStrategy) requiresApprovalRequest() bool {
 }
 
 type gatewayRiskDecision struct {
-	Strategy          gatewayRiskStrategy
-	PolicyID          string
-	ApprovalPolicyRef string
-	Reason            string
-	ApprovalPolicy    map[string]any
+	Strategy                            gatewayRiskStrategy
+	PolicyID                            string
+	ApprovalPolicyRef                   string
+	Reason                              string
+	ApprovalPolicy                      map[string]any
+	DeliveryEnvironmentApprovalRequired bool
 }
 
 func gatewayRiskDecisionForTool(tool domainaigateway.ToolCapability) gatewayRiskDecision {
@@ -704,12 +724,16 @@ func gatewayRiskDecisionForTool(tool domainaigateway.ToolCapability) gatewayRisk
 	return gatewayRiskDecision{Strategy: gatewayRiskAllow}
 }
 func mergeGatewayRiskDecision(current, next gatewayRiskDecision) gatewayRiskDecision {
+	deliveryApproval := current.DeliveryEnvironmentApprovalRequired || next.DeliveryEnvironmentApprovalRequired
 	if next.Strategy == "" {
+		current.DeliveryEnvironmentApprovalRequired = deliveryApproval
 		return current
 	}
 	if current.Strategy == "" || gatewayRiskStrictness(next.Strategy) >= gatewayRiskStrictness(current.Strategy) {
+		next.DeliveryEnvironmentApprovalRequired = deliveryApproval
 		return next
 	}
+	current.DeliveryEnvironmentApprovalRequired = deliveryApproval
 	return current
 }
 func gatewayRiskStrictness(strategy gatewayRiskStrategy) int {

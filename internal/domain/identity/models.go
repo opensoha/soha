@@ -44,6 +44,8 @@ type Session struct {
 	Status         string
 	ExpiresAt      time.Time
 	LastSeenAt     time.Time
+	AccessMode     string
+	GovernedAI     *GovernedAIBinding
 	Metadata       map[string]any
 	AuthzVersion   int64
 }
@@ -181,6 +183,8 @@ type SessionRecord struct {
 	ExpiresAt      time.Time      `json:"expiresAt"`
 	LastSeenAt     time.Time      `json:"lastSeenAt"`
 	CreatedAt      time.Time      `json:"createdAt"`
-	RefreshTokenID string         `json:"refreshTokenId"`
-	Metadata       map[string]any `json:"metadata,omitempty"`
+	RefreshTokenID string             `json:"refreshTokenId"`
+	AccessMode     string             `json:"accessMode,omitempty"`
+	GovernedAI     *GovernedAIBinding `json:"governedAI,omitempty"`
+	Metadata       map[string]any     `json:"metadata,omitempty"`
 }

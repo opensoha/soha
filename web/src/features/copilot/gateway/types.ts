@@ -329,6 +329,9 @@ export interface GatewayDrawerFormValues extends AccessPolicyFormValues {
   skillId?: string
   capabilityRefs?: string[]
   purpose?: string
+  accessMode?: 'standard' | 'gateway_only' | string
+  governedAIClientId?: string
+  governedSkillId?: string
   allowedModels?: string[]
   allowedProviderKinds?: string[]
   allowedUpstreamIds?: string[]
@@ -2131,11 +2134,7 @@ export function serviceTokenRecommendationRef(
     }
   }
   if (fallback) return fallback
-  return preferredRef.startsWith('sat-') ||
-    preferredRef.startsWith('soha_sat_') ||
-    preferredRef.startsWith('soha_gsat_')
-    ? preferredRef
-    : ''
+  return preferredRef.startsWith('sat-') || preferredRef.startsWith('soha_sat_') ? preferredRef : ''
 }
 
 export function approvalDrilldownFilters(id: string): ApprovalFilterState {

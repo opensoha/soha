@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/gorilla/websocket"
 	protocol "github.com/opensoha/soha/contracts/docker/runtime"
@@ -37,7 +36,7 @@ func runDockerNativeTerminal(ctx context.Context, args []string, rt Runtime) err
 	if err != nil {
 		return err
 	}
-	if strings.HasPrefix(client.Token, "soha_gpat_") || strings.HasPrefix(client.Token, "soha_gsat_") {
+	if client.isGovernedOnly() {
 		return fmt.Errorf("governed_ai_unsupported: native terminal requires an ordinary user or explicitly permitted Key; no Docker REST request was sent")
 	}
 	if opt.Action != "terminal" {

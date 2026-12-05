@@ -60,11 +60,16 @@ func (s *Service) ResumeCapabilityTask(ctx context.Context, principal domainiden
 		return domainaigateway.CapabilityTask{}, fmt.Errorf("%w: revised plan is invalid", apperrors.ErrInvalidArgument)
 	}
 	intent.Digest, intent.ActorTokenID = validation.Digest, principal.AccessTokenID
+	now := time.Now().UTC()
 	timeout := input.Plan.TimeoutSeconds
 	if timeout == 0 {
 		timeout = 3600
 	}
-	intent.Deadline = time.Now().UTC().Add(time.Duration(timeout) * time.Second)
+	intent.Deadline = now.Add(time.Duration(timeout) * time.Second)
+	intent.ApprovalWaitDeadline = now.Add(domainworkflow.DefaultCapabilityApprovalWaitTimeout)
+	if intent.Deadline.After(intent.ApprovalWaitDeadline) {
+		intent.ApprovalWaitDeadline = intent.Deadline
+	}
 	run, err = repo.ReviseCapabilityRun(ctx, id, input.ExpectedVersion, func(current domainworkflow.Run) (domainworkflow.Run, error) {
 		return reviseCapabilityRun(current, intent)
 	})

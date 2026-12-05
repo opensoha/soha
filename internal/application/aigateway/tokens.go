@@ -84,14 +84,14 @@ func (s *Service) CreatePersonalAccessToken(ctx context.Context, principal domai
 	if err != nil {
 		return domainaigateway.CreatedPersonalAccessToken{}, err
 	}
-	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now().UTC()) {
-		return domainaigateway.CreatedPersonalAccessToken{}, fmt.Errorf("%w: expiresAt must be in the future", apperrors.ErrInvalidArgument)
-	}
-	credentialPrefix, err := gatewayCredentialPrefix(metadata, false, input.GovernedOnly)
+	accessMode, governedAI, err := s.normalizeCredentialAccessForToken(ctx, input.AccessMode, input.GovernedAI)
 	if err != nil {
 		return domainaigateway.CreatedPersonalAccessToken{}, err
 	}
-	value, prefix, err := generateOpaqueToken(credentialPrefix)
+	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now().UTC()) {
+		return domainaigateway.CreatedPersonalAccessToken{}, fmt.Errorf("%w: expiresAt must be in the future", apperrors.ErrInvalidArgument)
+	}
+	value, prefix, err := generateOpaqueToken(domainaigateway.PersonalAccessTokenPrefix)
 	if err != nil {
 		return domainaigateway.CreatedPersonalAccessToken{}, err
 	}
@@ -104,6 +104,8 @@ func (s *Service) CreatePersonalAccessToken(ctx context.Context, principal domai
 		TokenPrefix:    prefix,
 		Scopes:         normalizeStringSlice(input.Scopes),
 		PermissionKeys: permissionKeys,
+		AccessMode:     accessMode,
+		GovernedAI:     governedAI,
 		Metadata:       metadata,
 		ExpiresAt:      input.ExpiresAt,
 		CreatedBy:      principal.UserID,
@@ -199,6 +201,10 @@ func (s *Service) RotatePersonalAccessToken(ctx context.Context, principal domai
 	if _, err := s.normalizeGatewayTokenMetadataForPrincipal(ctx, principal, previous.Metadata); err != nil {
 		return domainaigateway.CreatedPersonalAccessToken{}, err
 	}
+	accessMode, governedAI, err := s.normalizeCredentialAccessForToken(ctx, previous.AccessMode, previous.GovernedAI)
+	if err != nil {
+		return domainaigateway.CreatedPersonalAccessToken{}, err
+	}
 	if err := s.ensureRelayDebugTokenMetadataAllowed(ctx, principal, previous.Metadata); err != nil {
 		return domainaigateway.CreatedPersonalAccessToken{}, err
 	}
@@ -213,11 +219,7 @@ func (s *Service) RotatePersonalAccessToken(ctx context.Context, principal domai
 	if err != nil {
 		return domainaigateway.CreatedPersonalAccessToken{}, err
 	}
-	credentialPrefix, err := gatewayCredentialPrefix(previous.Metadata, false, input.GovernedOnly)
-	if err != nil {
-		return domainaigateway.CreatedPersonalAccessToken{}, err
-	}
-	value, prefix, err := generateOpaqueToken(credentialPrefix)
+	value, prefix, err := generateOpaqueToken(domainaigateway.PersonalAccessTokenPrefix)
 	if err != nil {
 		return domainaigateway.CreatedPersonalAccessToken{}, err
 	}
@@ -230,6 +232,8 @@ func (s *Service) RotatePersonalAccessToken(ctx context.Context, principal domai
 		TokenPrefix:    prefix,
 		Scopes:         normalizeStringSlice(previous.Scopes),
 		PermissionKeys: permissionKeys,
+		AccessMode:     accessMode,
+		GovernedAI:     governedAI,
 		Metadata:       copyMap(previous.Metadata),
 		ExpiresAt:      expiresAt,
 		CreatedBy:      principal.UserID,
@@ -340,14 +344,14 @@ func (s *Service) CreateServiceAccountToken(ctx context.Context, principal domai
 	if err != nil {
 		return domainaigateway.CreatedServiceAccountToken{}, err
 	}
-	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now().UTC()) {
-		return domainaigateway.CreatedServiceAccountToken{}, fmt.Errorf("%w: expiresAt must be in the future", apperrors.ErrInvalidArgument)
-	}
-	credentialPrefix, err := gatewayCredentialPrefix(metadata, true, input.GovernedOnly)
+	accessMode, governedAI, err := s.normalizeCredentialAccessForToken(ctx, input.AccessMode, input.GovernedAI)
 	if err != nil {
 		return domainaigateway.CreatedServiceAccountToken{}, err
 	}
-	value, prefix, err := generateOpaqueToken(credentialPrefix)
+	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now().UTC()) {
+		return domainaigateway.CreatedServiceAccountToken{}, fmt.Errorf("%w: expiresAt must be in the future", apperrors.ErrInvalidArgument)
+	}
+	value, prefix, err := generateOpaqueToken(domainaigateway.ServiceAccountTokenPrefix)
 	if err != nil {
 		return domainaigateway.CreatedServiceAccountToken{}, err
 	}
@@ -360,6 +364,8 @@ func (s *Service) CreateServiceAccountToken(ctx context.Context, principal domai
 		TokenPrefix:      prefix,
 		Scopes:           normalizeStringSlice(input.Scopes),
 		PermissionKeys:   permissionKeys,
+		AccessMode:       accessMode,
+		GovernedAI:       governedAI,
 		Metadata:         metadata,
 		ExpiresAt:        input.ExpiresAt,
 		CreatedBy:        principal.UserID,
@@ -435,6 +441,10 @@ func (s *Service) RotateServiceAccountToken(ctx context.Context, principal domai
 	if _, err := s.normalizeGatewayTokenMetadataForPrincipal(ctx, principal, previous.Metadata); err != nil {
 		return domainaigateway.CreatedServiceAccountToken{}, err
 	}
+	accessMode, governedAI, err := s.normalizeCredentialAccessForToken(ctx, previous.AccessMode, previous.GovernedAI)
+	if err != nil {
+		return domainaigateway.CreatedServiceAccountToken{}, err
+	}
 	if err := s.ensureRelayDebugTokenMetadataAllowed(ctx, principal, previous.Metadata); err != nil {
 		return domainaigateway.CreatedServiceAccountToken{}, err
 	}
@@ -450,11 +460,7 @@ func (s *Service) RotateServiceAccountToken(ctx context.Context, principal domai
 	if err != nil {
 		return domainaigateway.CreatedServiceAccountToken{}, err
 	}
-	credentialPrefix, err := gatewayCredentialPrefix(previous.Metadata, true, input.GovernedOnly)
-	if err != nil {
-		return domainaigateway.CreatedServiceAccountToken{}, err
-	}
-	value, prefix, err := generateOpaqueToken(credentialPrefix)
+	value, prefix, err := generateOpaqueToken(domainaigateway.ServiceAccountTokenPrefix)
 	if err != nil {
 		return domainaigateway.CreatedServiceAccountToken{}, err
 	}
@@ -467,6 +473,8 @@ func (s *Service) RotateServiceAccountToken(ctx context.Context, principal domai
 		TokenPrefix:      prefix,
 		Scopes:           normalizeStringSlice(previous.Scopes),
 		PermissionKeys:   permissionKeys,
+		AccessMode:       accessMode,
+		GovernedAI:       governedAI,
 		Metadata:         copyMap(previous.Metadata),
 		ExpiresAt:        expiresAt,
 		CreatedBy:        principal.UserID,
@@ -568,13 +576,6 @@ func (s *Service) normalizeGatewayTokenMetadataForPrincipal(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
-	binding, err := domainidentity.ParseGovernedAIBinding(out)
-	if err != nil {
-		return nil, err
-	}
-	if err = s.validateGovernedAIReferences(ctx, binding); err != nil {
-		return nil, fmt.Errorf("%w: governed AI binding must reference an active registered client and known skill", apperrors.ErrInvalidArgument)
-	}
 	return out, s.ensureRelayDebugTokenMetadataAllowed(ctx, principal, out)
 }
 
@@ -595,8 +596,8 @@ func (s *Service) ensureRelayDebugTokenMetadataAllowed(ctx context.Context, prin
 
 func NormalizeGatewayTokenMetadata(metadata map[string]any) (map[string]any, error) {
 	out := copyMap(metadata)
-	if _, err := domainidentity.ParseGovernedAIBinding(out); err != nil {
-		return nil, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+	if _, forbidden := out["governedAI"]; forbidden {
+		return nil, fmt.Errorf("%w: metadata.governedAI is not supported; use typed accessMode and governedAI fields", apperrors.ErrInvalidArgument)
 	}
 	parsed, err := ParseLLMTokenMetadata(out)
 	if err != nil {

@@ -712,9 +712,6 @@ func accessMutationSecuritySurface(method, path string) (nonPlatformMutationSecu
 }
 
 func aiGatewayMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
-	// Governed minting uses the same permission, audit and operation boundaries
-	// as ordinary minting, with an additional mandatory binding in the service.
-	path = strings.Replace(path, "/api/v1/ai-gateway/governed-credentials/", "/api/v1/ai-gateway/", 1)
 	switch {
 	case strings.HasPrefix(path, "/api/v1/ai-gateway/llm/"):
 		return nonPlatformMutationEntry("AIGatewayLLMRelayInvocation", "invoke", appaccess.PermAIGatewayRelayInvoke, true), true

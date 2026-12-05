@@ -4,6 +4,7 @@ import type {
   CLIAuthOptionsEnvelope,
   CreatedPersonalAccessToken,
   CreatedServiceAccountToken,
+  CredentialAccessMode,
   GovernedAITokenBinding,
   TokenRotationInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
@@ -22,24 +23,60 @@ export class CredentialRequestNotSentError extends Error {
   }
 }
 
-function bindingFromMetadata(metadata: unknown): GovernedAITokenBinding | undefined {
-  if (!metadata || typeof metadata !== 'object' || !('governedAI' in metadata)) return undefined
-  const value = metadata.governedAI
+function normalizeGovernedBinding(value: unknown): GovernedAITokenBinding | undefined {
+  if (value === undefined || value === null) return undefined
   if (
-    !value ||
     typeof value !== 'object' ||
-    !('mode' in value) ||
-    value.mode !== 'gateway_only' ||
     !('aiClientId' in value) ||
     typeof value.aiClientId !== 'string' ||
-    !value.aiClientId ||
+    !value.aiClientId.trim() ||
     !('skillId' in value) ||
     typeof value.skillId !== 'string' ||
-    !value.skillId ||
+    !value.skillId.trim() ||
+    ('mode' in value && value.mode !== undefined && value.mode !== '' && value.mode !== 'gateway_only') ||
     Object.keys(value).some((key) => !['mode', 'aiClientId', 'skillId'].includes(key))
-  )
+  ) {
     throw new Error('Invalid governed AI credential binding')
-  return { mode: 'gateway_only', aiClientId: value.aiClientId, skillId: value.skillId }
+  }
+  return {
+    mode: 'gateway_only',
+    aiClientId: value.aiClientId.trim(),
+    skillId: value.skillId.trim(),
+  }
+}
+
+function bindingFromCredentialInput(payload: object): GovernedAITokenBinding | undefined {
+  if ('metadata' in payload && payload.metadata && typeof payload.metadata === 'object' && 'governedAI' in payload.metadata) {
+    throw new Error('metadata.governedAI is no longer supported; use top-level accessMode and governedAI')
+  }
+  const accessMode =
+    'accessMode' in payload && typeof payload.accessMode === 'string'
+      ? (payload.accessMode.trim() as CredentialAccessMode | '')
+      : ''
+  const binding = normalizeGovernedBinding('governedAI' in payload ? payload.governedAI : undefined)
+  if (accessMode === 'standard' && binding) {
+    throw new Error('Standard credentials must not specify governedAI binding')
+  }
+  if (accessMode === 'gateway_only' && !binding) {
+    throw new Error('gateway_only credentials require governedAI binding')
+  }
+  if (accessMode && accessMode !== 'standard' && accessMode !== 'gateway_only') {
+    throw new Error(`Invalid credential accessMode: ${accessMode}`)
+  }
+  return binding
+}
+
+function bindingFromRecord(record: Pick<CredentialRecord, 'accessMode' | 'governedAI'>): GovernedAITokenBinding | undefined {
+  const mode = record.accessMode ?? 'standard'
+  const binding = normalizeGovernedBinding(record.governedAI)
+  if (mode === 'gateway_only') {
+    if (!binding) throw new Error('Invalid governed AI credential binding')
+    return binding
+  }
+  if (mode === 'standard' && binding) {
+    throw new Error('Invalid governed AI credential binding')
+  }
+  return undefined
 }
 
 async function postCredential<T extends CreatedCredential>(
@@ -56,8 +93,6 @@ async function postCredential<T extends CreatedCredential>(
           'governed_ai_unsupported: upgrade the server before creating or rotating this Key',
         )
       }
-      // A mixed-version deployment must never fall back to an older minting route.
-      path = path.replace('/ai-gateway/', '/ai-gateway/governed-credentials/')
     }
   } catch (cause) {
     throw new CredentialRequestNotSentError(cause)
@@ -65,11 +100,12 @@ async function postCredential<T extends CreatedCredential>(
   const response = await api.post<ApiResponse<T>>(path, payload)
   if (!binding) return response
   const result = response.data
-  const prefix = serviceAccount ? 'soha_gsat_' : 'soha_gpat_'
+  const prefix = serviceAccount ? 'soha_sat_' : 'soha_pat_'
   let valid = false
   try {
-    const actual = bindingFromMetadata(result.token.metadata)
+    const actual = bindingFromRecord(result.token)
     valid =
+      result.token.accessMode === 'gateway_only' &&
       actual?.aiClientId === binding.aiClientId &&
       actual?.skillId === binding.skillId &&
       typeof result.value === 'string' &&
@@ -79,7 +115,7 @@ async function postCredential<T extends CreatedCredential>(
       result.value.startsWith(result.token.tokenPrefix) &&
       !!result.token.id
   } catch {
-    /* Invalid metadata is handled by the same revocation path. */
+    /* Invalid binding is handled by the same revocation path. */
   }
   if (valid) return response
   let cleanup = 'revocation_unconfirmed'
@@ -103,7 +139,12 @@ export function createGatewayCredential<T extends CreatedCredential>(
   payload: object,
   serviceAccount = false,
 ) {
-  const binding = bindingFromMetadata('metadata' in payload ? payload.metadata : undefined)
+  let binding: GovernedAITokenBinding | undefined
+  try {
+    binding = bindingFromCredentialInput(payload)
+  } catch (cause) {
+    return Promise.reject(new CredentialRequestNotSentError(cause))
+  }
   return postCredential<T>(path, payload, binding, serviceAccount)
 }
 
@@ -118,7 +159,7 @@ export async function rotateGatewayCredential<T extends CreatedCredential>(
     const records = await api.get<ApiResponse<CredentialRecord[]>>(`/ai-gateway/${resource}`)
     const previous = records.data.find((item) => item.id === id)
     if (!previous) throw new Error('Key was not found; no rotation was attempted')
-    binding = bindingFromMetadata(previous.metadata)
+    binding = bindingFromRecord(previous)
   } catch (cause) {
     throw new CredentialRequestNotSentError(cause)
   }

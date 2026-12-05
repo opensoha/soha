@@ -161,9 +161,10 @@ type Service struct {
 	operations      OperationRecorder
 	settings        SettingsReader
 	saml            SAMLLoginRuntime
-	permissions     *appaccess.PermissionResolver
-	gateway         GatewayTokenRepository
-	httpClient      *http.Client
+	permissions         *appaccess.PermissionResolver
+	gateway             GatewayTokenRepository
+	governedAIValidator func(context.Context, *domainidentity.GovernedAIBinding) error
+	httpClient          *http.Client
 }
 
 type Dependencies struct {
@@ -185,9 +186,10 @@ type Dependencies struct {
 	Operations      OperationRecorder
 	Settings        SettingsReader
 	SAML            SAMLLoginRuntime
-	Permissions     *appaccess.PermissionResolver
-	Gateway         GatewayTokenRepository
-	HTTPClient      *http.Client
+	Permissions         *appaccess.PermissionResolver
+	Gateway             GatewayTokenRepository
+	GovernedAIValidator func(context.Context, *domainidentity.GovernedAIBinding) error
+	HTTPClient          *http.Client
 }
 
 type tokenClaims struct {
@@ -290,7 +292,8 @@ func New(deps Dependencies) (*Service, error) {
 		identities: deps.Identities, sessions: deps.Sessions, sessionAdmin: deps.SessionAdmin,
 		ephemeralTokens: deps.EphemeralTokens, audit: deps.Audit, operations: deps.Operations,
 		settings: deps.Settings, saml: deps.SAML, permissions: deps.Permissions, gateway: deps.Gateway,
-		httpClient: httpClient,
+		governedAIValidator: deps.GovernedAIValidator,
+		httpClient:          httpClient,
 	}, nil
 }
 
@@ -486,11 +489,18 @@ func (s *Service) Logout(ctx context.Context, accessToken, refreshToken string) 
 	return nil
 }
 
+func (s *Service) SetGovernedAIBindingValidator(validator func(context.Context, *domainidentity.GovernedAIBinding) error) {
+	if s == nil {
+		return
+	}
+	s.governedAIValidator = validator
+}
+
 func (s *Service) ParseAccessToken(ctx context.Context, accessToken string) (domainidentity.Principal, domainidentity.AccessContext, error) {
-	if strings.HasPrefix(accessToken, domainaigateway.PersonalAccessTokenPrefix) || strings.HasPrefix(accessToken, domainaigateway.GovernedPersonalAccessTokenPrefix) {
+	if strings.HasPrefix(accessToken, domainaigateway.PersonalAccessTokenPrefix) {
 		return s.parsePersonalAccessToken(ctx, accessToken)
 	}
-	if strings.HasPrefix(accessToken, domainaigateway.ServiceAccountTokenPrefix) || strings.HasPrefix(accessToken, domainaigateway.GovernedServiceAccountTokenPrefix) {
+	if strings.HasPrefix(accessToken, domainaigateway.ServiceAccountTokenPrefix) {
 		return s.parseServiceAccountToken(ctx, accessToken)
 	}
 	claims, err := s.parseToken(accessToken, "access")
@@ -639,18 +649,16 @@ func (s *Service) parsePersonalAccessToken(ctx context.Context, token string) (d
 	return s.personalAccessTokenPrincipal(ctx, item)
 }
 
-// A governed prefix cannot survive removal of its stored binding, and adding a
-// binding to an ordinary prefix cannot make an older server safe.
-func credentialBindingMatchesPrefix(binding *domainidentity.GovernedAIBinding, prefix, expected string) bool {
-	if binding != nil {
-		return strings.HasPrefix(prefix, expected)
-	}
-	return !strings.HasPrefix(prefix, domainaigateway.GovernedPersonalAccessTokenPrefix) && !strings.HasPrefix(prefix, domainaigateway.GovernedServiceAccountTokenPrefix)
+func isRetiredGovernedPrefix(prefix string) bool {
+	return strings.HasPrefix(prefix, "soha_gpat_") || strings.HasPrefix(prefix, "soha_gsat_")
 }
 
 func (s *Service) personalAccessTokenPrincipal(ctx context.Context, item domainaigateway.PersonalAccessToken) (domainidentity.Principal, domainidentity.AccessContext, error) {
-	binding, bindingErr := domainidentity.ParseGovernedAIBinding(item.Metadata)
-	if bindingErr != nil || !credentialBindingMatchesPrefix(binding, item.TokenPrefix, domainaigateway.GovernedPersonalAccessTokenPrefix) {
+	if isRetiredGovernedPrefix(item.TokenPrefix) {
+		return domainidentity.Principal{}, domainidentity.AccessContext{}, fmt.Errorf("%w: retired token prefix", apperrors.ErrUnauthorized)
+	}
+	_, binding, bindingErr := domainidentity.NormalizeCredentialAccessBinding(item.AccessMode, item.GovernedAI)
+	if bindingErr != nil {
 		return domainidentity.Principal{}, domainidentity.AccessContext{}, fmt.Errorf("%w: invalid credential binding", apperrors.ErrUnauthorized)
 	}
 	if item.RevokedAt != nil {
@@ -691,8 +699,11 @@ func (s *Service) parseServiceAccountToken(ctx context.Context, token string) (d
 }
 
 func (s *Service) serviceAccountTokenPrincipal(ctx context.Context, item domainaigateway.ServiceAccountToken) (domainidentity.Principal, domainidentity.AccessContext, error) {
-	binding, bindingErr := domainidentity.ParseGovernedAIBinding(item.Metadata)
-	if bindingErr != nil || !credentialBindingMatchesPrefix(binding, item.TokenPrefix, domainaigateway.GovernedServiceAccountTokenPrefix) {
+	if isRetiredGovernedPrefix(item.TokenPrefix) {
+		return domainidentity.Principal{}, domainidentity.AccessContext{}, fmt.Errorf("%w: retired token prefix", apperrors.ErrUnauthorized)
+	}
+	_, binding, bindingErr := domainidentity.NormalizeCredentialAccessBinding(item.AccessMode, item.GovernedAI)
+	if bindingErr != nil {
 		return domainidentity.Principal{}, domainidentity.AccessContext{}, fmt.Errorf("%w: invalid credential binding", apperrors.ErrUnauthorized)
 	}
 	if item.RevokedAt != nil {
