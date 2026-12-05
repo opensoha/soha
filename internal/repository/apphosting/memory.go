@@ -749,7 +749,6 @@ func cloneRevision(r domainapphosting.Revision) domainapphosting.Revision {
 
 func cloneTicket(t domainapphosting.AuthTicket) domainapphosting.AuthTicket {
 	out := t
-	out.Teams = slices.Clone(t.Teams)
 	if t.ConsumedAt != nil {
 		c := t.ConsumedAt.UTC()
 		out.ConsumedAt = &c

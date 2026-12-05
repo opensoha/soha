@@ -28,13 +28,13 @@ describe('provider connection information', () => {
       'oidc',
       'discoveryUrl',
       'https://soha.example/.well-known/openid-configuration',
-      '/api/v1/provider/oidc/.well-known/openid-configuration',
+      '/.well-known/openid-configuration',
     ],
     [
       'saml',
       'samlMetadataUrl',
-      'https://soha.example/saml/provider/metadata',
-      '/api/v1/saml2/idp/provider/metadata',
+      'https://soha.example/saml2/idp/provider/metadata',
+      '/saml2/idp/provider/metadata',
     ],
   ])('renders %s endpoints without opening another browser tab', (type, key, url) => {
     state.endpoints = { [key]: url }

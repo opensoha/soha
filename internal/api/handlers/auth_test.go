@@ -389,7 +389,7 @@ func TestProviderLoginPassesReturnToAndRedirects(t *testing.T) {
 
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers/oidc-main/login?return_to="+url.QueryEscape(returnTo), nil)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/oidc-main/start?return_to="+url.QueryEscape(returnTo), nil)
 	ctx.Params = gin.Params{{Key: "providerID", Value: "oidc-main"}}
 
 	handler.ProviderLogin(ctx)
@@ -519,19 +519,33 @@ func TestLoginMarksAuthCookiesSecureBehindHTTPSProxy(t *testing.T) {
 		}},
 	}}
 	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour}})
+	router := gin.New()
+	router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
+	router.POST("/api/v1/auth/login", handler.Login)
+
 	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"login":"admin","password":"secret"}`))
-	ctx.Request.Header.Set("Content-Type", "application/json")
-	ctx.Request.Header.Set("X-Forwarded-Proto", "https")
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"login":"admin","password":"secret"}`))
+	req.RemoteAddr = "127.0.0.1:43210"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-Proto", "https")
+	router.ServeHTTP(recorder, req)
 
-	handler.Login(ctx)
-
-	for _, name := range []string{refreshCookieName, apiMiddleware.ProtocolAccessCookieName} {
+	for _, name := range []string{apiMiddleware.HostRefreshCookieName, apiMiddleware.HostProtocolAccessCookieName} {
 		cookie := responseCookie(recorder, name)
-		if cookie == nil || !cookie.Secure {
-			t.Fatalf("%s cookie should be Secure behind an HTTPS proxy", name)
+		if cookie == nil || !cookie.Secure || !cookie.HttpOnly || cookie.Path != "/" || cookie.Domain != "" {
+			t.Fatalf("%s cookie should be Secure host-only Path=/ behind a trusted HTTPS proxy, got %#v", name, cookie)
 		}
+	}
+
+	// Untrusted X-Forwarded-Proto must not be trusted.
+	untrustedRecorder := httptest.NewRecorder()
+	untrustedReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"login":"admin","password":"secret"}`))
+	untrustedReq.RemoteAddr = "198.51.100.10:43210"
+	untrustedReq.Header.Set("Content-Type", "application/json")
+	untrustedReq.Header.Set("X-Forwarded-Proto", "https")
+	router.ServeHTTP(untrustedRecorder, untrustedReq)
+	if responseCookie(untrustedRecorder, apiMiddleware.HostRefreshCookieName) != nil {
+		t.Fatal("untrusted X-Forwarded-Proto must not issue __Host- HTTPS cookies")
 	}
 }
 
@@ -622,6 +636,27 @@ func TestLogoutUsesRefreshCookieAndClearsCookie(t *testing.T) {
 	}
 	if protocolCookie.MaxAge >= 0 {
 		t.Fatalf("protocol clear cookie maxAge = %d, want negative", protocolCookie.MaxAge)
+	}
+}
+
+func TestRefreshRejectsDuplicateRefreshCookie(t *testing.T) {
+	t.Parallel()
+
+	identity := &recordingIdentityService{}
+	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
+	ctx.Request.AddCookie(&http.Cookie{Name: refreshCookieName, Value: "attacker-refresh"})
+	ctx.Request.AddCookie(&http.Cookie{Name: refreshCookieName, Value: "victim-refresh"})
+
+	handler.Refresh(ctx)
+
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
+	}
+	if identity.refreshToken != "" {
+		t.Fatalf("duplicate cookie should not call RefreshSession, got %q", identity.refreshToken)
 	}
 }
 

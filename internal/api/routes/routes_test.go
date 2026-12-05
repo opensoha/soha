@@ -630,12 +630,27 @@ func TestRegisterProviderPortalRoutesExposeIdentityProviderWorkbenchAndOIDCProto
 		"GET /oauth2/jwks",
 		"POST /oauth2/introspect",
 		"POST /oauth2/revoke",
-		"POST /api/v1/provider/oidc/userinfo",
-		"POST /api/v1/provider/oidc/introspect",
-		"POST /api/v1/provider/oidc/revoke",
+		"GET /saml2/idp/:providerID/metadata",
+		"GET /saml2/idp/:providerID/sso",
+		"POST /saml2/idp/:providerID/sso",
 	} {
 		if _, ok := registered[route]; !ok {
 			t.Fatalf("missing route %s", route)
+		}
+	}
+	for _, removed := range []string{
+		"GET /api/v1/provider/oidc/.well-known/openid-configuration",
+		"GET /api/v1/provider/oidc/authorize",
+		"POST /api/v1/provider/oidc/token",
+		"POST /api/v1/provider/oidc/userinfo",
+		"POST /api/v1/provider/oidc/introspect",
+		"POST /api/v1/provider/oidc/revoke",
+		"GET /api/v1/saml2/idp/:providerID/metadata",
+		"GET /api/v1/saml2/idp/:providerID/sso",
+		"POST /api/v1/saml2/idp/:providerID/sso",
+	} {
+		if _, ok := registered[removed]; ok {
+			t.Fatalf("duplicate protocol route should be removed: %s", removed)
 		}
 	}
 }
@@ -1007,8 +1022,11 @@ func TestRegisterPublicRoutesIncludesConnectorEventSinkWhenAIGatewayEnabled(t *t
 	for _, route := range router.Routes() {
 		registered[route.Method+" "+route.Path] = struct{}{}
 	}
-	if _, ok := registered["GET /api/v1/auth/providers/:providerID/login"]; !ok {
-		t.Fatal("missing GET /api/v1/auth/providers/:providerID/login")
+	if _, ok := registered["GET /api/v1/auth/login/:providerID/start"]; !ok {
+		t.Fatal("missing GET /api/v1/auth/login/:providerID/start")
+	}
+	if _, ok := registered["GET /api/v1/auth/providers/:providerID/login"]; ok {
+		t.Fatal("duplicate GET /api/v1/auth/providers/:providerID/login should be removed")
 	}
 	if _, ok := registered["POST /api/v1/connectors/events"]; !ok {
 		t.Fatal("missing POST /api/v1/connectors/events")

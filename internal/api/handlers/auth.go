@@ -95,7 +95,7 @@ type authBootstrapResponse struct {
 }
 
 const (
-	refreshCookieName          = "soha_refresh_token"
+	refreshCookieName          = apiMiddleware.RefreshCookieName
 	maxDesktopAuthRequestBytes = 8 << 10
 	maxSAMLACSRequestBytes     = 2 << 20
 )
@@ -161,28 +161,15 @@ func browserHandoffService(auth IdentityAuthService) IdentityBrowserHandoffServi
 }
 
 func (h *AuthHandler) setRefreshCookie(c *gin.Context, result domainidentity.AuthResult) {
-	refreshToken := strings.TrimSpace(result.Tokens.RefreshToken)
-	if refreshToken == "" {
-		return
-	}
-	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(refreshCookieName, refreshToken, h.refreshCookieMaxAge, "/api/v1/auth", "", authRequestIsHTTPS(c), true)
+	apiMiddleware.SetRefreshCookie(c, result.Tokens.RefreshToken, h.refreshCookieMaxAge)
 }
 
 func (h *AuthHandler) setProtocolAccessCookie(c *gin.Context, result domainidentity.AuthResult) {
-	accessToken := strings.TrimSpace(result.Tokens.AccessToken)
-	if accessToken == "" {
-		return
-	}
 	maxAge := int(result.Tokens.ExpiresIn)
 	if maxAge <= 0 && !result.Tokens.ExpiresAt.IsZero() {
 		maxAge = int(time.Until(result.Tokens.ExpiresAt) / time.Second)
 	}
-	if maxAge <= 0 {
-		return
-	}
-	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(apiMiddleware.ProtocolAccessCookieName, accessToken, maxAge, "/", "", authRequestIsHTTPS(c), true)
+	apiMiddleware.SetProtocolAccessCookie(c, result.Tokens.AccessToken, maxAge)
 }
 
 func (h *AuthHandler) setAuthCookies(c *gin.Context, result domainidentity.AuthResult) {
@@ -190,34 +177,23 @@ func (h *AuthHandler) setAuthCookies(c *gin.Context, result domainidentity.AuthR
 	h.setProtocolAccessCookie(c, result)
 }
 
-func (h *AuthHandler) clearRefreshCookie(c *gin.Context) {
-	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(refreshCookieName, "", -1, "/api/v1/auth", "", authRequestIsHTTPS(c), true)
-}
-
-func (h *AuthHandler) clearProtocolAccessCookie(c *gin.Context) {
-	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(apiMiddleware.ProtocolAccessCookieName, "", -1, "/", "", authRequestIsHTTPS(c), true)
-}
-
 func (h *AuthHandler) clearAuthCookies(c *gin.Context) {
-	h.clearRefreshCookie(c)
-	h.clearProtocolAccessCookie(c)
+	apiMiddleware.ClearCoreAuthCookies(c)
 }
 
-func authRequestIsHTTPS(c *gin.Context) bool {
-	return c.Request.TLS != nil || strings.EqualFold(strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")), "https")
-}
-
-func refreshTokenFromRequest(c *gin.Context, bodyValue string) string {
+func refreshTokenFromRequest(c *gin.Context, bodyValue string) (string, error) {
 	refreshToken := strings.TrimSpace(bodyValue)
 	if refreshToken != "" {
-		return refreshToken
+		return refreshToken, nil
 	}
-	if cookieValue, err := c.Cookie(refreshCookieName); err == nil {
-		return strings.TrimSpace(cookieValue)
+	cookieValue, found, err := apiMiddleware.SingleRefreshCookie(c)
+	if err != nil {
+		return "", fmt.Errorf("%w: duplicate refresh cookie", apperrors.ErrUnauthorized)
 	}
-	return ""
+	if found {
+		return cookieValue, nil
+	}
+	return "", nil
 }
 
 func (h *AuthHandler) ListProviders(c *gin.Context) {
@@ -258,7 +234,12 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid refresh payload")
 		return
 	}
-	result, ok := h.refreshSession(c, refreshTokenFromRequest(c, req.RefreshToken))
+	refreshToken, err := refreshTokenFromRequest(c, req.RefreshToken)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	result, ok := h.refreshSession(c, refreshToken)
 	if ok {
 		apiresponse.Item(c, http.StatusOK, result)
 	}
@@ -281,7 +262,12 @@ func (h *AuthHandler) refreshSession(c *gin.Context, refreshToken string) (domai
 func (h *AuthHandler) Logout(c *gin.Context) {
 	var req dto.LogoutRequest
 	_ = c.ShouldBindJSON(&req)
-	if err := h.auth.Logout(c.Request.Context(), apiMiddleware.BearerTokenFromContext(c), refreshTokenFromRequest(c, req.RefreshToken)); err != nil {
+	refreshToken, err := refreshTokenFromRequest(c, req.RefreshToken)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	if err := h.auth.Logout(c.Request.Context(), apiMiddleware.BearerTokenFromContext(c), refreshToken); err != nil {
 		writeError(c, err)
 		return
 	}
@@ -337,9 +323,11 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		return
 	}
 	principal := apiMiddleware.PrincipalFromContext(c)
+	accessCtx := apiMiddleware.AccessContextFromContext(c)
 	if err := h.profile.ChangeCurrentPassword(c.Request.Context(), principal, domainidentity.PasswordChange{
-		CurrentPassword: req.CurrentPassword,
-		NewPassword:     req.NewPassword,
+		CurrentPassword:  req.CurrentPassword,
+		NewPassword:      req.NewPassword,
+		CurrentSessionID: accessCtx.SessionID,
 	}); err != nil {
 		writeError(c, err)
 		return
@@ -496,10 +484,18 @@ func (h *AuthHandler) CompleteBrowserHandoff(c *gin.Context) {
 		writeError(c, fmt.Errorf("%w: browser handoff is not enabled", apperrors.ErrUnsupportedOperation))
 		return
 	}
-	accessToken, _ := c.Cookie(apiMiddleware.ProtocolAccessCookieName)
-	refreshToken, _ := c.Cookie(refreshCookieName)
+	accessToken, _, err := apiMiddleware.SingleProtocolAccessCookie(c)
+	if err != nil {
+		writeError(c, fmt.Errorf("%w: duplicate authentication cookie", apperrors.ErrUnauthorized))
+		return
+	}
+	refreshToken, _, err := apiMiddleware.SingleRefreshCookie(c)
+	if err != nil {
+		writeError(c, fmt.Errorf("%w: duplicate authentication cookie", apperrors.ErrUnauthorized))
+		return
+	}
 	completion, result, err := h.browserHandoffs.CompleteBrowserHandoff(
-		c.Request.Context(), c.Param("browserHandoffID"), browserHandoffRequestOrigin(c), strings.TrimSpace(accessToken), strings.TrimSpace(refreshToken),
+		c.Request.Context(), c.Param("browserHandoffID"), browserHandoffRequestOrigin(c), accessToken, refreshToken,
 	)
 	if err != nil {
 		writeError(c, err)
@@ -549,7 +545,8 @@ func bindDesktopAuthJSON(c *gin.Context, destination any) bool {
 }
 
 func authRequestOrigin(c *gin.Context) (string, error) {
-	return apiMiddleware.RequestOrigin(c)
+	origin, _, err := apiMiddleware.TrustedRequestOrigin(c)
+	return origin, err
 }
 
 func (h *AuthHandler) ProviderLogin(c *gin.Context) {

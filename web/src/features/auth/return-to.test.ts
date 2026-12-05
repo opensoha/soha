@@ -30,12 +30,15 @@ describe('normalizeLocalReturnTo', () => {
 describe('shouldUseDocumentNavigation', () => {
   it('uses document navigation for server protocol callback paths', () => {
     expect(shouldUseDocumentNavigation('/oauth2/authorize?client_id=portal')).toBe(true)
+    expect(shouldUseDocumentNavigation('/saml2/idp/saml-provider-1/sso?resume=tok-1')).toBe(true)
+    expect(shouldUseDocumentNavigation('/api/v1/provider/proxy/start?provider_id=proxy-1')).toBe(true)
     expect(shouldUseDocumentNavigation('/api/v1/provider/proxy/callback?state=resume')).toBe(true)
     expect(
       shouldUseDocumentNavigation(
         '/api/v1/app-hosting/auth/start?host=ops-a1b2.apps.example.com&returnPath=%2Freports',
       ),
     ).toBe(true)
+    expect(shouldUseDocumentNavigation('/saml2/idp/nested/bad/sso')).toBe(false)
     expect(shouldUseDocumentNavigation('/portal/applications/app-1')).toBe(false)
   })
 })
@@ -63,6 +66,12 @@ describe('path deployment return targets', () => {
     expect(shouldUseDocumentNavigation('/team/oauth2/authorize?client_id=portal', '/team/')).toBe(
       true,
     )
+    expect(
+      shouldUseDocumentNavigation('/team/saml2/idp/saml-provider-1/sso?resume=tok-1', '/team/'),
+    ).toBe(true)
+    expect(
+      shouldUseDocumentNavigation('/team/api/v1/provider/proxy/start?provider_id=proxy-1', '/team/'),
+    ).toBe(true)
     expect(shouldUseDocumentNavigation('/team/auth/device', '/team/')).toBe(false)
   })
 })

@@ -36,6 +36,7 @@ type App struct {
 	cancel                context.CancelFunc
 	appHostingDone        <-chan struct{}
 	backupDone            <-chan struct{}
+	authCleanupDone       <-chan struct{}
 }
 
 func (a *App) Run() error {
@@ -98,7 +99,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	if a.cancel != nil {
 		a.cancel()
 	}
-	shutdownErr = errors.Join(shutdownErr, waitForWorker(ctx, a.appHostingDone), waitForWorker(ctx, a.backupDone))
+	shutdownErr = errors.Join(shutdownErr, waitForWorker(ctx, a.appHostingDone), waitForWorker(ctx, a.backupDone), waitForWorker(ctx, a.authCleanupDone))
 	if a.CopilotService != nil {
 		shutdownErr = errors.Join(shutdownErr, a.CopilotService.Stop(ctx))
 	}

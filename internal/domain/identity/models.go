@@ -37,17 +37,18 @@ type AuthzState struct {
 }
 
 type Session struct {
-	ID             string
-	UserID         string
-	RefreshTokenID string
-	ProviderType   string
-	Status         string
-	ExpiresAt      time.Time
-	LastSeenAt     time.Time
-	AccessMode     string
-	GovernedAI     *GovernedAIBinding
-	Metadata       map[string]any
-	AuthzVersion   int64
+	ID              string
+	UserID          string
+	RefreshTokenID  string
+	ProviderType    string
+	Status          string
+	ExpiresAt       time.Time
+	AuthenticatedAt time.Time
+	LastSeenAt      time.Time
+	AccessMode      string
+	GovernedAI      *GovernedAIBinding
+	Metadata        map[string]any
+	AuthzVersion    int64
 }
 
 type EphemeralToken struct {
@@ -105,8 +106,9 @@ type ProfileUpdate struct {
 }
 
 type PasswordChange struct {
-	CurrentPassword string `json:"currentPassword"`
-	NewPassword     string `json:"newPassword"`
+	CurrentPassword  string `json:"currentPassword"`
+	NewPassword      string `json:"newPassword"`
+	CurrentSessionID string `json:"-"`
 }
 
 type AccessContext struct {

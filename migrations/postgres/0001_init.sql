@@ -2938,6 +2938,9 @@ CREATE TABLE public.app_hosting_settings (
     retained_revisions_per_app integer DEFAULT 10 NOT NULL,
     gateway_token_sha256 text DEFAULT ''::text NOT NULL,
     gateway_token_rotated_at timestamp with time zone,
+    previous_gateway_token_sha256 text DEFAULT ''::text NOT NULL,
+    previous_gateway_token_expires_at timestamp with time zone,
+    visitor_id_secret_encrypted text DEFAULT ''::text NOT NULL,
     updated_by text DEFAULT ''::text NOT NULL,
     updated_at timestamp with time zone,
     organization_visibility_policy text DEFAULT 'allow_direct'::text NOT NULL,
@@ -4977,15 +4980,10 @@ CREATE TABLE public.hosted_app_auth_tickets (
     source_session_id text DEFAULT ''::text NOT NULL,
     gateway_state_sha256 text DEFAULT ''::text NOT NULL,
     user_id text NOT NULL,
-    username text NOT NULL,
-    display_name text NOT NULL,
-    email text DEFAULT ''::text NOT NULL,
-    teams_json jsonb DEFAULT '[]'::jsonb NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     consumed_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT hosted_app_auth_tickets_route_generation_check CHECK ((route_generation >= 1)),
-    CONSTRAINT hosted_app_auth_tickets_teams_json_check CHECK ((jsonb_typeof(teams_json) = 'array'::text)),
     CONSTRAINT hosted_app_auth_tickets_ticket_sha256_check CHECK ((ticket_sha256 ~ '^[a-f0-9]{64}$'::text))
 );
 
@@ -5421,6 +5419,9 @@ CREATE TABLE public.identity_oidc_sessions (
     client_id text NOT NULL,
     user_id uuid NOT NULL,
     platform_session_id text,
+    authorization_code_id text DEFAULT ''::text NOT NULL,
+    platform_session_bound boolean DEFAULT false NOT NULL,
+    offline_access boolean DEFAULT false NOT NULL,
     scopes jsonb DEFAULT '[]'::jsonb NOT NULL,
     auth_time timestamp without time zone NOT NULL,
     expires_at timestamp without time zone NOT NULL,
@@ -5563,9 +5564,42 @@ CREATE TABLE public.identity_provider_signing_keys (
     encrypted_private_key text NOT NULL,
     public_jwk jsonb DEFAULT '{}'::jsonb NOT NULL,
     active boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    rotated_at timestamp without time zone,
-    CONSTRAINT identity_provider_signing_keys_algorithm_check CHECK ((algorithm = 'ES256'::text))
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    rotated_at timestamp with time zone,
+    CONSTRAINT identity_provider_signing_keys_algorithm_check CHECK ((algorithm = ANY (ARRAY['ES256'::text, 'RS256'::text])))
+);
+
+
+--
+-- Name: identity_proxy_revoked_jtis; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.identity_proxy_revoked_jtis (
+    jti text NOT NULL,
+    provider_id text DEFAULT ''::text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    revoked_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: identity_proxy_tickets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.identity_proxy_tickets (
+    ticket_hash text NOT NULL,
+    provider_id text NOT NULL,
+    application_id text NOT NULL,
+    host text NOT NULL,
+    return_path text DEFAULT '/'::text NOT NULL,
+    state_hash text NOT NULL,
+    user_id uuid NOT NULL,
+    source_session_id text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    consumed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT identity_proxy_tickets_state_hash_check CHECK ((state_hash ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT identity_proxy_tickets_ticket_hash_check CHECK ((ticket_hash ~ '^[a-f0-9]{64}$'::text))
 );
 
 
@@ -5615,6 +5649,14 @@ CREATE TABLE public.identity_saml_pending_requests (
     encoded_request text NOT NULL,
     relay_state text DEFAULT ''::text NOT NULL,
     raw_query text DEFAULT ''::text NOT NULL,
+    browser_binding_hash text DEFAULT ''::text NOT NULL,
+    request_id text DEFAULT ''::text NOT NULL,
+    sp_entity_id text DEFAULT ''::text NOT NULL,
+    acs_url text DEFAULT ''::text NOT NULL,
+    force_authn boolean DEFAULT false NOT NULL,
+    is_passive boolean DEFAULT false NOT NULL,
+    name_id_policy text DEFAULT ''::text NOT NULL,
+    validated_at timestamp with time zone,
     expires_at timestamp with time zone NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -5663,10 +5705,12 @@ CREATE TABLE public.identity_saml_signing_keys (
     certificate_pem text NOT NULL,
     fingerprint_sha256 text NOT NULL,
     active boolean DEFAULT true NOT NULL,
+    stage text DEFAULT 'active'::text NOT NULL,
     not_before timestamp with time zone NOT NULL,
     not_after timestamp with time zone NOT NULL,
     retire_after timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT identity_saml_signing_keys_stage_check CHECK ((stage = ANY (ARRAY['staged'::text, 'active'::text, 'retiring'::text])))
 );
 
 
@@ -8452,6 +8496,7 @@ CREATE TABLE public.sessions (
     provider_type text NOT NULL,
     status text DEFAULT 'active'::text NOT NULL,
     expires_at timestamp without time zone NOT NULL,
+    authenticated_at timestamp with time zone DEFAULT now() NOT NULL,
     last_seen_at timestamp without time zone,
     metadata json DEFAULT '{}'::json NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
@@ -11179,7 +11224,23 @@ ALTER TABLE ONLY public.identity_saml_pending_requests
 --
 
 ALTER TABLE ONLY public.identity_saml_replay_keys
-    ADD CONSTRAINT identity_saml_replay_keys_pkey PRIMARY KEY (replay_key);
+    ADD CONSTRAINT identity_saml_replay_keys_pkey PRIMARY KEY (provider_id, kind, replay_key);
+
+
+--
+-- Name: identity_proxy_revoked_jtis identity_proxy_revoked_jtis_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.identity_proxy_revoked_jtis
+    ADD CONSTRAINT identity_proxy_revoked_jtis_pkey PRIMARY KEY (jti);
+
+
+--
+-- Name: identity_proxy_tickets identity_proxy_tickets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.identity_proxy_tickets
+    ADD CONSTRAINT identity_proxy_tickets_pkey PRIMARY KEY (ticket_hash);
 
 
 --
@@ -14255,6 +14316,13 @@ CREATE INDEX idx_auth_ephemeral_tokens_kind_expires_at ON public.auth_ephemeral_
 
 
 --
+-- Name: idx_auth_ephemeral_tokens_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_auth_ephemeral_tokens_expires_at ON public.auth_ephemeral_tokens USING btree (expires_at);
+
+
+--
 -- Name: idx_build_records_project_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -14966,6 +15034,27 @@ CREATE INDEX idx_identity_oidc_sessions_client_user ON public.identity_oidc_sess
 --
 
 CREATE INDEX idx_identity_oidc_sessions_platform_session ON public.identity_oidc_sessions USING btree (platform_session_id) WHERE (revoked_at IS NULL);
+
+
+--
+-- Name: idx_identity_oidc_sessions_authorization_code; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_identity_oidc_sessions_authorization_code ON public.identity_oidc_sessions USING btree (authorization_code_id) WHERE (authorization_code_id <> ''::text);
+
+
+--
+-- Name: idx_identity_proxy_revoked_jtis_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_identity_proxy_revoked_jtis_expires_at ON public.identity_proxy_revoked_jtis USING btree (expires_at);
+
+
+--
+-- Name: idx_identity_proxy_tickets_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_identity_proxy_tickets_expires_at ON public.identity_proxy_tickets USING btree (expires_at);
 
 
 --
@@ -17929,6 +18018,22 @@ ALTER TABLE ONLY public.identity_saml_service_providers
 
 ALTER TABLE ONLY public.identity_saml_signing_keys
     ADD CONSTRAINT identity_saml_signing_keys_provider_id_fkey FOREIGN KEY (provider_id) REFERENCES public.identity_providers(id) ON DELETE CASCADE;
+
+
+--
+-- Name: identity_proxy_tickets identity_proxy_tickets_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.identity_proxy_tickets
+    ADD CONSTRAINT identity_proxy_tickets_provider_id_fkey FOREIGN KEY (provider_id) REFERENCES public.identity_providers(id) ON DELETE CASCADE;
+
+
+--
+-- Name: identity_proxy_tickets identity_proxy_tickets_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.identity_proxy_tickets
+    ADD CONSTRAINT identity_proxy_tickets_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --

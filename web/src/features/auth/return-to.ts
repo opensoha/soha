@@ -1,10 +1,13 @@
 import { appBasePath, appRouterPath } from '@/utils/app-base'
 
 const SERVER_RETURN_PATHS = new Set([
+  '/api/v1/provider/proxy/start',
   '/api/v1/provider/proxy/callback',
   '/api/v1/app-hosting/auth/start',
   '/oauth2/authorize',
 ])
+
+const SAML_IDP_SSO_PATH_PATTERN = /^\/saml2\/idp\/[^/]+\/sso$/
 
 function hasControlCharacter(value: string) {
   for (let index = 0; index < value.length; index += 1) {
@@ -91,9 +94,10 @@ export function normalizeLocalReturnTo(value: string | null | undefined, base = 
 export function shouldUseDocumentNavigation(path: string, base = appBasePath) {
   try {
     const parsed = new URL(path, window.location.origin)
+    const routerPath = appRouterPath(parsed.pathname, base)
     return (
       parsed.origin === window.location.origin &&
-      SERVER_RETURN_PATHS.has(appRouterPath(parsed.pathname, base))
+      (SERVER_RETURN_PATHS.has(routerPath) || SAML_IDP_SSO_PATH_PATTERN.test(routerPath))
     )
   } catch {
     return false

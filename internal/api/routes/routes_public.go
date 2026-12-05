@@ -43,7 +43,6 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 	v1.POST("/auth/refresh/application-workbench", limits.Middleware("application-workbench-refresh", 120, time.Minute, nil, func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 	}), deps.Auth.RefreshApplicationWorkbench)
-	v1.GET("/auth/providers/:providerID/login", deps.Auth.ProviderLogin)
 	v1.GET("/auth/login/:providerID/start", deps.Auth.ProviderLogin)
 	v1.GET("/auth/login/:providerID/callback", deps.Auth.ProviderCallback)
 	v1.POST("/auth/login/:providerID/acs", limits.Middleware("saml-acs", 60, time.Minute, provider), deps.Auth.SAMLACS)

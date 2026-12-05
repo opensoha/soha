@@ -1199,8 +1199,12 @@ func portalAccessContext(c *gin.Context) context.Context {
 }
 
 func proxySessionTokenFromRequest(c *gin.Context) string {
-	if value, err := c.Cookie(proxySessionCookieName); err == nil {
-		return strings.TrimSpace(value)
+	value, found, err := apiMiddleware.SingleCookieValue(c.Request, proxySessionCookieName)
+	if err != nil {
+		return ""
+	}
+	if found {
+		return value
 	}
 	return strings.TrimSpace(c.GetHeader("X-Soha-Proxy-Session"))
 }
@@ -1260,10 +1264,7 @@ func clearProxySessionCookie(c *gin.Context, cookieDomain string) {
 }
 
 func requestIsHTTPS(c *gin.Context) bool {
-	if c.Request.TLS != nil {
-		return true
-	}
-	return strings.EqualFold(strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")), "https")
+	return apiMiddleware.IsTrustedHTTPS(c)
 }
 
 func writeProxyAuthResult(c *gin.Context, result domainprovider.ProxyAuthResult) {
@@ -1353,8 +1354,11 @@ func issuerFromRequest(c *gin.Context, configured interface{ AccessURL() string 
 			return strings.TrimRight(value, "/")
 		}
 	}
+	if origin, _, err := apiMiddleware.TrustedRequestOrigin(c); err == nil && origin != "" {
+		return strings.TrimRight(origin, "/")
+	}
 	proto := "http"
-	if c.Request.TLS != nil {
+	if apiMiddleware.IsTrustedHTTPS(c) {
 		proto = "https"
 	}
 	return strings.TrimRight(proto+"://"+c.Request.Host, "/")

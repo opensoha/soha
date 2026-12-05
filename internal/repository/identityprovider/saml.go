@@ -209,7 +209,7 @@ func scanSAMLSigningKey(row interface{ Scan(...any) error }) (domainprovider.SAM
 func (r *Repository) ConsumeSAMLReplayKey(ctx context.Context, providerID, kind, replayKey string, expiresAt time.Time) error {
 	result := r.db.WithContext(ctx).Exec(`
 		INSERT INTO identity_saml_replay_keys (replay_key, provider_id, kind, expires_at)
-		VALUES (?, ?, ?, ?) ON CONFLICT (replay_key) DO NOTHING
+		VALUES (?, ?, ?, ?) ON CONFLICT (provider_id, kind, replay_key) DO NOTHING
 	`, strings.TrimSpace(replayKey), strings.TrimSpace(providerID), strings.TrimSpace(kind), expiresAt)
 	if result.Error != nil {
 		return result.Error

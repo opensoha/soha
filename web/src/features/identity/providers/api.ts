@@ -40,10 +40,10 @@ export async function getIdentityProviderProtocolMetadata(
   provider: Pick<IdentityProvider, 'id' | 'type'>,
 ): Promise<string> {
   if (provider.type === 'oidc') {
-    const metadata = await api.get<unknown>('/provider/oidc/.well-known/openid-configuration')
+    const metadata = await api.getRoot<unknown>('/.well-known/openid-configuration')
     return JSON.stringify(metadata, null, 2)
   }
-  return api.getText('/saml2/idp/' + encodeURIComponent(provider.id) + '/metadata')
+  return api.getRootText('/saml2/idp/' + encodeURIComponent(provider.id) + '/metadata')
 }
 
 export async function getIdentityProviderUserMetadata(

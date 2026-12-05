@@ -101,7 +101,7 @@ function routeLocationPath(
 
 function providerLoginPath(provider: { id?: string; loginUrl?: string }) {
   if (provider.id) {
-    return `${API_BASE_URL}/auth/providers/${encodeURIComponent(provider.id)}/login`
+    return `${API_BASE_URL}/auth/login/${encodeURIComponent(provider.id)}/start`
   }
   if (provider.loginUrl) {
     return `${API_BASE_URL}${provider.loginUrl}`

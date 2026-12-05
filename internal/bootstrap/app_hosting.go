@@ -21,6 +21,7 @@ import (
 
 type identitySessionReader interface {
 	GetAuthSessionByID(ctx context.Context, sessionID string) (domainidentity.Session, error)
+	GetAuthzState(ctx context.Context, userID string) (domainidentity.AuthzState, error)
 }
 
 type appHostingSessionValidator struct {
@@ -40,10 +41,21 @@ func (v appHostingSessionValidator) ValidateBrowserSession(ctx context.Context, 
 	if err != nil {
 		return appapphosting.BrowserSessionState{}, err
 	}
+	authzState, err := v.sessions.GetAuthzState(ctx, trimmedUser)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return appapphosting.BrowserSessionState{Active: false}, nil
+	}
+	if err != nil {
+		return appapphosting.BrowserSessionState{}, err
+	}
 	now := time.Now().UTC()
 	active := sess.Status == "active" &&
 		sess.UserID == trimmedUser &&
 		sess.ProviderType != "cli_v2" &&
+		sess.GovernedAI == nil &&
+		sess.AccessMode != domainidentity.CredentialAccessModeGatewayOnly &&
+		authzState.Status == "active" &&
+		sess.AuthzVersion >= authzState.AuthzVersion &&
 		now.Before(sess.ExpiresAt)
 	return appapphosting.BrowserSessionState{
 		Active:    active,

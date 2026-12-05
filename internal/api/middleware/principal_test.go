@@ -69,7 +69,8 @@ func TestAllowsExternalBearerToken(t *testing.T) {
 		{path: "/api/v1/ai/agent-providers/registry-acks", want: true},
 		{path: "/api/v1/connectors/events", want: true},
 		{path: "/oauth2/userinfo", want: true},
-		{path: "/api/v1/provider/oidc/userinfo", want: true},
+		{path: "/api/v1/provider/proxy/auth", want: true},
+		{path: "/api/v1/provider/oidc/userinfo", want: false},
 		{path: "/api/v1/runner/secret-leases/lease-1", want: false},
 		{path: "/api/v1/runner/secret-leases/lease-1/redeem/extra", want: false},
 		{path: "/api/v1/auth/me", want: false},
@@ -77,7 +78,7 @@ func TestAllowsExternalBearerToken(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {
 			t.Parallel()
-			if got := allowsExternalBearerToken(test.path); got != test.want {
+			if got := allowsExternalBearerToken(test.path, "/api/v1"); got != test.want {
 				t.Fatalf("allowsExternalBearerToken(%q) = %t, want %t", test.path, got, test.want)
 			}
 		})
@@ -364,6 +365,57 @@ func TestBuildPrincipalMiddlewareAcceptsProtocolCookieOnlyOnProtocolReturnPaths(
 		router.ServeHTTP(postRec, postReq)
 		if postRec.Code != http.StatusUnauthorized || parser.calls != 1 {
 			t.Fatalf("POST auth/start status=%d calls=%d, want 401 and cookie ignored", postRec.Code, parser.calls)
+		}
+	})
+
+	t.Run("saml idp sso and proxy start accept protocol cookie and reject duplicates", func(t *testing.T) {
+		parser := &stubAccessTokenParser{}
+		router := gin.New()
+		router.Use(TrustedRequestTLS([]string{"127.0.0.1/32"}), BuildPrincipalMiddleware(cfgpkg.AuthConfig{}, parser), RequireAuth())
+		router.GET("/saml2/idp/:providerID/sso", func(c *gin.Context) { c.String(http.StatusOK, PrincipalFromContext(c).UserID) })
+		router.POST("/saml2/idp/:providerID/sso", func(c *gin.Context) { c.String(http.StatusOK, PrincipalFromContext(c).UserID) })
+		router.GET("/api/v1/provider/proxy/start", func(c *gin.Context) { c.String(http.StatusOK, PrincipalFromContext(c).UserID) })
+
+		for _, tc := range []struct {
+			method string
+			path   string
+		}{
+			{method: http.MethodGet, path: "/saml2/idp/saml-1/sso"},
+			{method: http.MethodPost, path: "/saml2/idp/saml-1/sso"},
+			{method: http.MethodGet, path: "/api/v1/provider/proxy/start"},
+		} {
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			req.RemoteAddr = "127.0.0.1:12345"
+			req.Header.Set("X-Forwarded-Proto", "https")
+			req.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "valid-key"})
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK || rec.Body.String() != "user-1" {
+				t.Fatalf("%s %s HTTPS __Host- cookie status=%d body=%q", tc.method, tc.path, rec.Code, rec.Body.String())
+			}
+
+			// Plain unprefixed cookie must be ignored over HTTPS.
+			plainReq := httptest.NewRequest(tc.method, tc.path, nil)
+			plainReq.RemoteAddr = "127.0.0.1:12345"
+			plainReq.Header.Set("X-Forwarded-Proto", "https")
+			plainReq.AddCookie(&http.Cookie{Name: ProtocolAccessCookieName, Value: "valid-key"})
+			plainRec := httptest.NewRecorder()
+			router.ServeHTTP(plainRec, plainReq)
+			if plainRec.Code != http.StatusUnauthorized {
+				t.Fatalf("%s %s plain cookie over HTTPS status=%d, want 401", tc.method, tc.path, plainRec.Code)
+			}
+
+			// Duplicate cookies must be rejected.
+			dupReq := httptest.NewRequest(tc.method, tc.path, nil)
+			dupReq.RemoteAddr = "127.0.0.1:12345"
+			dupReq.Header.Set("X-Forwarded-Proto", "https")
+			dupReq.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "attacker-key"})
+			dupReq.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "valid-key"})
+			dupRec := httptest.NewRecorder()
+			router.ServeHTTP(dupRec, dupReq)
+			if dupRec.Code != http.StatusUnauthorized {
+				t.Fatalf("%s %s duplicate cookie status=%d, want 401", tc.method, tc.path, dupRec.Code)
+			}
 		}
 	})
 }
