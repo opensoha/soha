@@ -68,7 +68,6 @@ export interface OfficeFloorBlueprint {
   subtitle: string
   width: number
   depth: number
-  /** Optional sculpted polygonal curtain-wall floorplate perimeter [x, z][] */
   perimeter?: Array<[number, number]>
   zones: OfficeZoneBlueprint[]
   walls: OfficeWallSegment[]
@@ -109,7 +108,6 @@ const SHARED_PILLARS: Array<{ x: number; z: number }> = [
   { x: 27.7, z: 16.6 },
 ]
 
-/** Build an enclosed room perimeter with a clean door gap along one wall */
 function roomWalls(
   x: number,
   z: number,
@@ -201,7 +199,6 @@ function sharedCoreWallsAndFurniture(prefix: string): {
   ]
 
   const walls: OfficeWallSegment[] = [
-    // Male & Female WC walls (doors on south wall facing corridor)
     ...roomWalls(14.8, 0.6, 3.1, 4.4, 'south', 0.5, 1.1, { height: 2.35 }),
     ...roomWalls(18.1, 0.6, 3.1, 4.4, 'south', 0.5, 1.1, { height: 2.35 }),
   ]
@@ -390,32 +387,25 @@ function buildFloor1Blueprint(): OfficeFloorBlueprint {
       ...roomWalls(8.4, 0.6, 5.8, 5.2, 'south', 0.5, 1.35, { allGlass: true }),
       ...roomWalls(21.8, 0.6, 5.8, 5.2, 'south', 0.5, 1.35, { allGlass: true }),
       ...roomWalls(28.0, 0.6, 7.4, 5.8, 'south', 0.2, 1.6),
-      // Enclosed department room (Finance & Legal)
       ...roomWalls(0.6, 8.2, 7.2, 7.8, 'east', 0.5, 1.6, { glassFront: true }),
-      // 2 Leader offices
       ...roomWalls(0.6, 17.6, 4.5, 5.8, 'north', 0.5, 1.25, { glassFront: true }),
       ...roomWalls(5.4, 17.6, 4.5, 5.8, 'north', 0.5, 1.25, { glassFront: true }),
     ],
     furniture: [
       ...core.furniture,
-      // Server room racks (2 rows × 3 racks)
       { id: '1f-rack-1', kind: 'server_rack', x: 2.0, z: 2.1, w: 0.9, d: 1.1, collidable: true },
       { id: '1f-rack-2', kind: 'server_rack', x: 3.4, z: 2.1, w: 0.9, d: 1.1, collidable: true },
       { id: '1f-rack-3', kind: 'server_rack', x: 4.8, z: 2.1, w: 0.9, d: 1.1, collidable: true },
       { id: '1f-rack-4', kind: 'server_rack', x: 2.0, z: 4.4, w: 0.9, d: 1.1, collidable: true },
       { id: '1f-rack-5', kind: 'server_rack', x: 3.4, z: 4.4, w: 0.9, d: 1.1, collidable: true },
       { id: '1f-rack-6', kind: 'server_rack', x: 4.8, z: 4.4, w: 0.9, d: 1.1, collidable: true },
-      // Conference rooms
       { id: '1f-conf-a', kind: 'conference_table', x: 11.3, z: 3.1, w: 3.2, d: 1.4, collidable: true },
       { id: '1f-conf-b', kind: 'conference_table', x: 24.7, z: 3.1, w: 3.2, d: 1.4, collidable: true },
-      // Warehouse shelves
       { id: '1f-sh-1', kind: 'warehouse_shelf', x: 30.2, z: 2.0, w: 2.6, d: 0.85, collidable: true },
       { id: '1f-sh-2', kind: 'warehouse_shelf', x: 33.4, z: 2.0, w: 2.6, d: 0.85, collidable: true },
       { id: '1f-sh-3', kind: 'warehouse_shelf', x: 31.8, z: 4.4, w: 4.4, d: 0.85, collidable: true },
-      // Reception desk & visitor sofa
       { id: '1f-rec-desk', kind: 'reception_desk', x: 17.1, z: 20.6, w: 4.2, d: 1.1, collidable: true },
       { id: '1f-rec-sofa', kind: 'sofa_set', x: 13.0, z: 20.5, w: 2.2, d: 1.8, collidable: true },
-      // Lounge café
       { id: '1f-cafe-bar', kind: 'cafe_bar', x: 32.8, z: 20.8, w: 3.6, d: 1.0, collidable: true },
       { id: '1f-bistro-1', kind: 'bistro_table', x: 25.8, z: 20.4, w: 1.2, d: 1.2, collidable: true },
       { id: '1f-bistro-2', kind: 'bistro_table', x: 28.6, z: 20.4, w: 1.2, d: 1.2, collidable: true },
@@ -746,19 +736,15 @@ function buildFloor3Blueprint(): OfficeFloorBlueprint {
       ...roomWalls(9.8, 0.6, 4.4, 5.2, 'south', 0.5, 1.25, { glassFront: true }),
       ...roomWalls(21.8, 0.6, 7.4, 5.6, 'south', 0.5, 1.5, { glassFront: true }),
       ...roomWalls(12.6, 17.6, 10.6, 5.8, 'north', 0.5, 1.8, { allGlass: true }),
-      // Boss executive suite with wide double glass entry on north wall
       ...roomWalls(23.8, 16.8, 11.6, 6.6, 'north', 0.35, 1.9, { glassFront: true }),
     ],
     furniture: [
       ...core.furniture,
       { id: '3f-board-tbl', kind: 'conference_table', x: 17.9, z: 20.5, w: 6.0, d: 1.6, collidable: true },
-      // CEO Executive Credenza/Bookcase + VIP Reception Sofa (CEO sits cleanly at CEO-001 executive desk)
       { id: '3f-boss-desk', kind: 'boss_desk', x: 34.4, z: 20.2, w: 0.75, d: 3.4, collidable: true },
       { id: '3f-boss-sofa', kind: 'sofa_set', x: 26.6, z: 20.5, w: 3.0, d: 2.0, collidable: true },
-      // West Executive Lounge
       { id: '3f-lounge-sofa-1', kind: 'sofa_set', x: 3.4, z: 20.6, w: 2.8, d: 1.8, collidable: true },
       { id: '3f-lounge-bar', kind: 'cafe_bar', x: 9.0, z: 21.4, w: 3.6, d: 0.9, collidable: true },
-      // Sky Garden
       { id: '3f-sky-tbl', kind: 'bistro_table', x: 32.5, z: 3.5, w: 1.5, d: 1.5, collidable: true },
       { id: '3f-plant-1', kind: 'plant', x: 30.4, z: 1.5, w: 0.6, d: 0.6, collidable: false },
       { id: '3f-plant-2', kind: 'plant', x: 34.4, z: 5.2, w: 0.6, d: 0.6, collidable: false },
@@ -768,7 +754,6 @@ function buildFloor3Blueprint(): OfficeFloorBlueprint {
 }
 
 function buildFloor12Blueprint(): OfficeFloorBlueprint {
-  // Sculpted polygonal curtain-wall silhouette traced directly from the 12F CAD architectural blueprint (56m x 42m)
   const perimeter: Array<[number, number]> = [
     [6.4, 7.2],
     [19.4, 7.2],
@@ -794,7 +779,6 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
     [5.6, 8.6],
   ]
 
-  // 13 circular concrete structural columns matching the solid black ● column grid in the CAD drawing
   const pillars: Array<{ x: number; z: number; circular?: boolean }> = [
     { x: 6.8, z: 9.2, circular: true },
     { x: 19.4, z: 9.0, circular: true },
@@ -821,7 +805,6 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
     perimeter,
     pillars,
     zones: [
-      // Central Twin-Bank High-Rise Elevator Core (12 Elevators + Fire Stairs + AHU)
       {
         id: '12f-core-hall',
         label: '中央电梯核心筒 (12梯)',
@@ -871,7 +854,6 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
         darkColor: '#362712',
       },
 
-      // North Wing: NW Open + Medium Meeting + North Collab + Reception + Huddle Rooms + HR/Admin
       {
         id: '12f-nw-open',
         label: '西北综合办公区',
@@ -969,7 +951,6 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
         darkColor: '#2a1a42',
       },
 
-      // East Wing: Ops Center + Male/Female WC + Finance/Legal + Exec Assistant
       {
         id: '12f-east-ops',
         label: '运营与业务中心',
@@ -1029,7 +1010,6 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
         darkColor: '#1c2444',
       },
 
-      // West Wing: Engineering 1 + Pantry/Meeting + Engineering 2
       {
         id: '12f-west-eng1',
         label: '核心工程一区',
@@ -1067,7 +1047,6 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
         darkColor: '#0f2940',
       },
 
-      // South Wing: SW Large Boardroom + South Product/R&D Main Hall + 4 SE Executive Suites
       {
         id: '12f-boardroom',
         label: '大型多功能会议室',
@@ -1139,57 +1118,43 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
       },
     ],
     walls: [
-      // Central core outer enclosure (with North/South main elevator lobby portals)
       { x1: 18.0, z1: 13.8, x2: 29.4, z2: 13.8, height: 2.65, thickness: 0.24 },
       { x1: 33.2, z1: 13.8, x2: 38.0, z2: 13.8, height: 2.65, thickness: 0.24 },
       { x1: 18.0, z1: 29.6, x2: 29.4, z2: 29.6, height: 2.65, thickness: 0.24 },
       { x1: 33.2, z1: 29.6, x2: 38.0, z2: 29.6, height: 2.65, thickness: 0.24 },
       { x1: 18.0, z1: 13.8, x2: 18.0, z2: 29.6, height: 2.65, thickness: 0.24 },
       { x1: 38.0, z1: 13.8, x2: 38.0, z2: 29.6, height: 2.65, thickness: 0.24 },
-      // Inner elevator lobby flanking walls (creating the signature walk-through central hall)
       { x1: 29.4, z1: 14.0, x2: 29.4, z2: 29.4, height: 2.65, thickness: 0.22 },
       { x1: 33.2, z1: 14.0, x2: 33.2, z2: 29.4, height: 2.65, thickness: 0.22 },
-      // AHU / East core divider
       { x1: 33.4, z1: 18.6, x2: 37.8, z2: 18.6, height: 2.65, thickness: 0.2 },
 
-      // NW Medium Conference Room (all glass)
       ...roomWalls(14.0, 10.8, 5.2, 2.6, 'north', 0.5, 1.3, { allGlass: true }),
-      // North Reception Flanking Glass Huddle Rooms
       ...roomWalls(27.0, 11.2, 2.4, 2.2, 'north', 0.5, 1.0, { allGlass: true }),
       ...roomWalls(34.0, 11.2, 2.2, 2.2, 'north', 0.5, 1.0, { allGlass: true }),
       ...roomWalls(36.2, 11.2, 2.2, 2.2, 'north', 0.5, 1.0, { allGlass: true }),
-      // NE HR & Admin + HR Director Suite
       ...roomWalls(38.6, 3.6, 5.8, 5.0, 'south', 0.28, 1.4, { glassFront: true }),
       ...roomWalls(44.6, 3.6, 2.8, 5.0, 'south', 0.5, 1.1, { glassFront: true }),
 
-      // East Male & Female WC (solid privacy walls facing west corridor)
       ...roomWalls(39.2, 18.4, 6.0, 3.0, 'west', 0.5, 1.1, { height: 2.6 }),
       ...roomWalls(39.2, 21.6, 6.4, 3.0, 'west', 0.5, 1.1, { height: 2.6 }),
-      // East Finance & Legal enclosed glass room
       ...roomWalls(38.8, 25.0, 7.6, 4.4, 'north', 0.25, 1.4, { glassFront: true }),
 
-      // West Pantry & Small Meeting Room
       ...roomWalls(13.8, 23.0, 3.8, 3.8, 'west', 0.5, 1.2, { allGlass: true }),
 
-      // SW Large Multi-Function Boardroom (glass front facing east)
       ...roomWalls(10.4, 32.4, 5.6, 6.6, 'east', 0.35, 1.8, { allGlass: true }),
 
-      // SE Executive Suite Row (4 adjacent glass-front leadership offices facing north corridor)
       ...roomWalls(36.8, 33.2, 2.5, 3.0, 'north', 0.5, 1.0, { glassFront: true }),
       ...roomWalls(39.4, 33.2, 2.5, 3.0, 'north', 0.5, 1.0, { glassFront: true }),
       ...roomWalls(42.0, 33.2, 2.7, 3.2, 'north', 0.5, 1.1, { glassFront: true }),
       ...roomWalls(44.8, 33.2, 3.2, 3.8, 'north', 0.35, 1.2, { glassFront: true }),
     ],
     furniture: [
-      // West 8-Elevator Bank (2 massive shaft modules) + East 4-Elevator Bank
       { id: '12f-elev-w1', kind: 'elevator_core', x: 24.8, z: 18.2, w: 6.2, d: 5.4, collidable: true },
       { id: '12f-elev-w2', kind: 'elevator_core', x: 24.8, z: 25.0, w: 6.2, d: 5.4, collidable: true },
       { id: '12f-elev-e1', kind: 'elevator_core', x: 35.6, z: 23.8, w: 3.6, d: 7.4, collidable: true },
-      // AHU Mechanical / Network Units inside East Core AHU room
       { id: '12f-ahu-1', kind: 'server_rack', x: 34.8, z: 16.2, w: 1.0, d: 1.4, collidable: true },
       { id: '12f-ahu-2', kind: 'server_rack', x: 36.4, z: 16.2, w: 1.0, d: 1.4, collidable: true },
 
-      // North Reception Desk & Visitor Lounge
       { id: '12f-reception-desk', kind: 'reception_desk', x: 31.8, z: 8.8, w: 3.6, d: 0.9, collidable: true },
       { id: '12f-reception-sofa', kind: 'sofa_set', x: 32.0, z: 6.2, w: 2.8, d: 1.6, collidable: true },
       { id: '12f-n-meeting-tbl', kind: 'conference_table', x: 28.4, z: 6.8, w: 2.0, d: 1.0, collidable: true },
@@ -1197,18 +1162,14 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
       { id: '12f-huddle-b', kind: 'bistro_table', x: 35.1, z: 12.3, w: 1.2, d: 1.2, collidable: true },
       { id: '12f-huddle-c', kind: 'bistro_table', x: 37.3, z: 12.3, w: 1.2, d: 1.2, collidable: true },
 
-      // NW Medium Conference Table
       { id: '12f-nw-conf', kind: 'conference_table', x: 16.6, z: 12.1, w: 3.4, d: 1.15, collidable: true },
 
-      // East Male & Female WC Fixtures
       { id: '12f-wc-m', kind: 'wc_block_male', x: 42.4, z: 19.9, w: 3.2, d: 2.2, collidable: true },
       { id: '12f-wc-f', kind: 'wc_block_female', x: 42.6, z: 23.1, w: 3.2, d: 2.2, collidable: true },
 
-      // West Pantry Cafe Bar & Small Conference Room
       { id: '12f-west-cafe', kind: 'cafe_bar', x: 15.7, z: 21.0, w: 2.4, d: 0.85, collidable: true },
       { id: '12f-west-conf', kind: 'conference_table', x: 15.7, z: 24.9, w: 2.2, d: 1.0, collidable: true },
 
-      // SW Large 20-Seat Multi-Function Boardroom Table (oriented North-South matching CAD!)
       {
         id: '12f-boardroom-tbl',
         kind: 'conference_table',
@@ -1220,11 +1181,9 @@ function buildFloor12Blueprint(): OfficeFloorBlueprint {
         collidable: true,
       },
 
-      // Chairman / CEO Executive Credenza + Guest Sofa
       { id: '12f-ceo-sofa', kind: 'sofa_set', x: 46.4, z: 34.2, w: 2.0, d: 1.1, collidable: true },
       { id: '12f-ceo-credenza', kind: 'boss_desk', x: 47.5, z: 35.8, w: 0.55, d: 1.8, collidable: true },
 
-      // Architectural Greenery Accent Plants
       { id: '12f-plant-1', kind: 'plant', x: 29.8, z: 10.2, w: 0.6, d: 0.6, collidable: false },
       { id: '12f-plant-2', kind: 'plant', x: 33.8, z: 10.2, w: 0.6, d: 0.6, collidable: false },
       { id: '12f-plant-3', kind: 'plant', x: 36.2, z: 31.4, w: 0.6, d: 0.6, collidable: false },
@@ -1240,7 +1199,6 @@ const BLUEPRINTS: Record<'1f' | '2f' | '3f' | '12f', OfficeFloorBlueprint> = {
   '12f': buildFloor12Blueprint(),
 }
 
-/** Resolve matching HQ architectural blueprint when viewing an enterprise HQ floor or 12F CAD floor */
 export function resolveOfficeFloorBlueprint(
   floorId: string | undefined,
   width: number,
@@ -1265,7 +1223,6 @@ export function getFloor12CADBlueprint(): OfficeFloorBlueprint {
   return BLUEPRINTS['12f']
 }
 
-/** Convert all blueprint walls, pillars, elevator core & collidable furniture into AABB obstacles */
 export function extractBlueprintObstacles(blueprint: OfficeFloorBlueprint | null): ObstacleAABB[] {
   if (!blueprint) return []
   const out: ObstacleAABB[] = []
@@ -1308,10 +1265,6 @@ export function extractBlueprintObstacles(blueprint: OfficeFloorBlueprint | null
 
   return out
 }
-
-/* -------------------------------------------------------------------------- */
-/* Deterministic 200-Employee 3-Floor HQ Generator (62 + 72 + 66 = 200)       */
-/* -------------------------------------------------------------------------- */
 
 const SURNAMES = [
   '林', '周', '陈', '苏', '吴', '何', '许', '叶', '张', '李',
@@ -1422,11 +1375,9 @@ function buildFloorDataset(
 let cachedHQFloors: HQFloorDataset[] | null = null
 let cachedFloor12: HQFloorDataset | null = null
 
-/** Generates the 3-floor, 200-employee Enterprise HQ dataset (1F: 62 + 2F: 72 + 3F: 66 = 200) */
 export function getEnterpriseHQFloors(): HQFloorDataset[] {
   if (cachedHQFloors) return cachedHQFloors
 
-  // 1F: 2 Leaders + 12 Finance Room + 16 Admin/Ops Open + 32 CS Open = 62
   const f1 = buildFloorDataset(
     'hq-1f',
     '1F · 大堂前台与基础运营层',
@@ -1444,7 +1395,6 @@ export function getEnterpriseHQFloors(): HQFloorDataset[] {
     0,
   )
 
-  // 2F: 3 Leaders + 12 SecLab Room + 9 HWLab Room + 16 Infra Open + 24 Platform Open + 8 AI Open = 72
   const f2 = buildFloorDataset(
     'hq-2f',
     '2F · 核心研发与工程中心层',
@@ -1465,7 +1415,6 @@ export function getEnterpriseHQFloors(): HQFloorDataset[] {
     f1.nextPersonIdx,
   )
 
-  // 3F: 1 CEO + 3 Exec Leaders + 12 Strategy Room + 24 Design Open + 26 Growth Open = 66
   const f3 = buildFloorDataset(
     'hq-3f',
     '3F · 老板办公区与创新中心层',
@@ -1489,7 +1438,6 @@ export function getEnterpriseHQFloors(): HQFloorDataset[] {
   return cachedHQFloors
 }
 
-/** Generates the 12F CAD architectural floor dataset (169 seats across all CAD wings & executive suites) */
 export function getFloor12CADDataset(): HQFloorDataset {
   if (cachedFloor12) return cachedFloor12
 
@@ -1499,26 +1447,18 @@ export function getFloor12CADDataset(): HQFloorDataset {
     '12f',
     12,
     [
-      // North-West Open Pods (8 seats)
       { prefix: 'NW', startX: 8.4, startZ: 9.0, cols: 8, rows: 1, stepX: 1.35, stepZ: 1.6 },
-      // North-Center Collab Dept (16 seats)
       { prefix: 'NC', startX: 21.0, startZ: 7.8, cols: 4, rows: 4, stepX: 1.45, stepZ: 1.45 },
-      // North-East HR & Admin Room (12 seats)
       { prefix: 'HR', startX: 39.6, startZ: 4.8, cols: 4, rows: 3, stepX: 1.3, stepZ: 1.45 },
-      // East Operations Center (4 long rows, clear of East pillar at 44.2, 15.0 -> 20 seats)
       { prefix: 'OPSA', startX: 39.4, startZ: 10.6, cols: 6, rows: 2, stepX: 1.15, stepZ: 1.65 },
+      // OPSB narrows to 4 cols to clear the East structural pillar at (44.2, 15.0).
       { prefix: 'OPSB', startX: 39.4, startZ: 14.4, cols: 4, rows: 2, stepX: 1.15, stepZ: 2.2 },
-      // East Finance & Legal Room (12 seats)
       { prefix: 'FIN', startX: 39.8, startZ: 26.4, cols: 6, rows: 2, stepX: 1.18, stepZ: 1.85 },
-      // South-East Executive Assistants (6 seats)
       { prefix: 'EA', startX: 39.4, startZ: 31.3, cols: 6, rows: 1, stepX: 1.3, stepZ: 1.5 },
-      // West Core Engineering 1 (18 seats)
       { prefix: 'W1A', startX: 8.2, startZ: 12.2, cols: 4, rows: 3, stepX: 1.32, stepZ: 1.85 },
       { prefix: 'W1B', startX: 14.2, startZ: 14.8, cols: 3, rows: 2, stepX: 1.3, stepZ: 1.85 },
-      // West Core Engineering 2 (18 seats)
       { prefix: 'W2A', startX: 9.6, startZ: 20.6, cols: 3, rows: 4, stepX: 1.35, stepZ: 1.75 },
       { prefix: 'W2B', startX: 13.6, startZ: 28.6, cols: 3, rows: 2, stepX: 1.3, stepZ: 1.7 },
-      // South Main Product & R&D Hall (54 seats across 3 connected bench banks)
       { prefix: 'PRDN', startX: 18.2, startZ: 31.2, cols: 12, rows: 1, stepX: 1.42, stepZ: 1.5 },
       { prefix: 'PRDW', startX: 17.6, startZ: 33.4, cols: 8, rows: 3, stepX: 1.25, stepZ: 1.65 },
       { prefix: 'PRDE', startX: 29.4, startZ: 33.4, cols: 6, rows: 3, stepX: 1.15, stepZ: 1.55 },
@@ -1538,7 +1478,6 @@ export function getFloor12CADDataset(): HQFloorDataset {
   return cachedFloor12
 }
 
-/** Returns the 3 stacked HQ floors plus the 12F CAD flagship floor for the floor switcher bar */
 export function getAllOfficeHQFloors(): HQFloorDataset[] {
   return [...getEnterpriseHQFloors(), getFloor12CADDataset()]
 }

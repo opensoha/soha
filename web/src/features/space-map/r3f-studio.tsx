@@ -24,10 +24,7 @@ export function useSpaceMotionEnabled() {
   return !hidden && !reduced
 }
 
-/**
- * Offline-safe PBR studio lighting rig using procedural Lightformers (zero CDN fetches).
- * Adapts intensities and accent rim lights dynamically to Soha's active theme palette.
- */
+// Procedural Lightformers avoid external HDR preset CDN fetches in offline deployments.
 export function SpaceStudioRig({
   theme,
   center,

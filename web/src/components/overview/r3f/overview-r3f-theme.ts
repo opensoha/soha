@@ -31,13 +31,9 @@ export interface OverviewR3FPalette {
   healthy: string
   warning: string
   critical: string
-  /** Crisp architectural structural wireframe / edge stroke */
   edge: string
-  /** Subtle secondary drafting line / grid stroke */
   hairline: string
-  /** Translucent frosted glass core fill */
   glass: string
-  /** Brushed precision titanium/aluminum metal */
   metal: string
   ambientIntensity: number
   keyIntensity: number
@@ -100,11 +96,6 @@ export function statusColorHex(status: SpatialNodeStatus, palette: OverviewR3FPa
   return palette.primary
 }
 
-/**
- * Reactively computes the minimalist architectural PBR + wireframe line palette
- * for all 7 Workbench Overview 3D stages, synced with Soha's light/dark theme,
- * Spotlight/Prism hero style, accent color, and 3-stop gradient presets.
- */
 export function useOverviewR3FTheme(variant: OverviewArtworkVariant): OverviewR3FPalette {
   const themeMode = usePreferencesStore((s) => s.themeMode)
   const accentColor = usePreferencesStore((s) => s.accentColor)

@@ -45,19 +45,7 @@ func defaultApplicationLegacy() map[string]map[string]string {
 }
 
 func defaultAPILegacy() map[string]map[string]string {
-	return map[string]map[string]string{
-		"internal/api/handlers/directorysync/connectors.go": {
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/dingtalk": "Directory sync connector registry factory",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu":   "Directory sync connector registry factory",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/ldap":     "Directory sync connector registry factory",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/wecom":    "Directory sync connector registry factory",
-		},
-		"internal/api/handlers/directorysync/handler.go": {
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/dingtalk": "Directory sync webhook verification",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu":   "Directory sync webhook verification",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/wecom":    "Directory sync webhook verification",
-		},
-	}
+	return map[string]map[string]string{}
 }
 
 func defaultUnboundedHTTPLegacy() map[string]map[string]string {
@@ -75,15 +63,7 @@ func defaultExecSupervisorAllowlist() map[string]string {
 }
 
 func defaultRepositoryDynamicSQLBudget() map[string]int {
-	return map[string]int{
-		"internal/repository/aigateway/llm_relay.go":       1,
-		"internal/repository/alert/advanced.go":            1,
-		"internal/repository/catalog/repository.go":        1,
-		"internal/repository/delivery/repository.go":       1,
-		"internal/repository/docker/repository.go":         3,
-		"internal/repository/user/repository.go":           1,
-		"internal/repository/virtualization/repository.go": 2,
-	}
+	return map[string]int{}
 }
 
 func cloneNestedMap(src map[string]map[string]string) map[string]map[string]string {

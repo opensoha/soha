@@ -858,12 +858,3 @@ func nullableString(value string) any {
 	}
 	return strings.TrimSpace(value)
 }
-
-func fetchCreatedAt(ctx context.Context, db *gorm.DB, tableName, id string) time.Time {
-	var createdAt time.Time
-	query := fmt.Sprintf(`SELECT created_at FROM %s WHERE id = ?`, tableName)
-	if err := dbtx.DB(ctx, db).Raw(query, id).Row().Scan(&createdAt); err != nil {
-		return time.Time{}
-	}
-	return createdAt
-}

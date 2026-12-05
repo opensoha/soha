@@ -452,66 +452,88 @@ func (s *Service) approveApprovalRequest(ctx context.Context, principal domainid
 	return s.executeApprovedCapability(ctx, principal, approved)
 }
 
-func (s *Service) executeApprovedCapability(ctx context.Context, principal domainidentity.Principal, approved domainaigateway.ApprovalRequest) (domainaigateway.ApprovalDecisionResult, error) {
-	request := approved
-	tool, ok := s.toolByName(request.ToolName)
-	if !ok {
-		failed, failErr := s.finalizeApprovedApprovalRequest(ctx, principal, approved, "failed", "AI Gateway approved tool is no longer available", request.RelatedIDs, map[string]any{"error": "unknown tool"})
-		if failErr != nil {
-			return domainaigateway.ApprovalDecisionResult{}, failErr
-		}
-		return domainaigateway.ApprovalDecisionResult{Request: failed}, fmt.Errorf("%w: unknown AI Gateway tool %s", apperrors.ErrInvalidArgument, request.ToolName)
-	}
+type preparedApprovedCapability struct {
+	ctx              context.Context
+	request          domainaigateway.ApprovalRequest
+	replayPrincipal  domainidentity.Principal
+	invocationScope  map[string]string
+	redactionSummary gatewayRedactionAuditSummary
+}
+
+func (s *Service) prepareApprovedCapabilityExecution(ctx context.Context, principal domainidentity.Principal, request domainaigateway.ApprovalRequest, tool domainaigateway.ToolCapability) (preparedApprovedCapability, error) {
 	replayPrincipal, err := s.currentApprovalPrincipal(ctx, request)
 	if err != nil {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		return preparedApprovedCapability{}, err
 	}
 	if err := s.authorizeApprovalReplayCaller(ctx, replayPrincipal, request, tool); err != nil {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		return preparedApprovedCapability{}, err
 	}
 	executionInput, err := s.approvalExecutionInput(request)
 	if err != nil {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		return preparedApprovedCapability{}, err
 	}
 	request.ToolInput = executionInput
 	if err := validateApprovedCapability(tool, request); err != nil {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		return preparedApprovedCapability{}, err
 	}
 	ctx, err = s.resolveCapabilityScopeContext(ctx, replayPrincipal, tool, request.ToolInput)
 	if err != nil {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		return preparedApprovedCapability{}, err
 	}
 	if !matchesApprovedCapabilityScopes(ctx, tool.Name, request.ResourceScope) {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, fmt.Errorf("%w: resolved resource scopes changed or were not recorded; submit a new approval request", apperrors.ErrConflict))
+		return preparedApprovedCapability{}, fmt.Errorf("%w: resolved resource scopes changed or were not recorded; submit a new approval request", apperrors.ErrConflict)
 	}
 	invocationScope := capabilityGatewayScope(tool, request.ToolInput)
 	if _, err := s.authorizeToolGrant(ctx, replayPrincipal, request.AIClientID, tool, invocationScope); err != nil {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		return preparedApprovedCapability{}, err
 	}
 	decision, policyInput, redactionSummary, err := s.authorizeAccessPolicy(ctx, replayPrincipal, request.AIClientID, request.SkillID, &tool, invocationScope, request.ToolInput)
 	if err != nil {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		return preparedApprovedCapability{}, err
 	}
 	if !reflect.DeepEqual(request.ToolInput, policyInput) {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, fmt.Errorf("%w: current policy changed approved arguments; submit a new approval request", apperrors.ErrAccessDenied))
+		return preparedApprovedCapability{}, fmt.Errorf("%w: current policy changed approved arguments; submit a new approval request", apperrors.ErrAccessDenied)
 	}
 	if decision.Strategy == gatewayRiskDeny || decision.Strategy == gatewayRiskDryRunOnly {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, fmt.Errorf("%w: current AI Gateway policy blocks approved request", apperrors.ErrAccessDenied))
+		return preparedApprovedCapability{}, fmt.Errorf("%w: current AI Gateway policy blocks approved request", apperrors.ErrAccessDenied)
 	}
 	if decision.DeliveryEnvironmentApprovalRequired {
 		request.RelatedIDs = mergeAnyMaps(request.RelatedIDs, map[string]any{"deliveryEnvironmentApprovalRequired": true})
 		if err := s.authorizeDeliveryEnvironmentApproval(ctx, principal, request, "approve"); err != nil {
-			return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+			return preparedApprovedCapability{}, err
 		}
 	}
 	if err := s.authorizeSkillBinding(ctx, replayPrincipal, request.AIClientID, request.SkillID, tool); err != nil {
-		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+		return preparedApprovedCapability{}, err
 	}
 	request.ToolInput = gatewayApprovalReplayInput(request)
 	ctx = withGatewayExecutionAuthorization(ctx, replayPrincipal, tool, domainaigateway.ToolInvocationRequest{ToolName: request.ToolName, Input: request.ToolInput, SecretRefs: request.SecretRefs, AIClientID: request.AIClientID, SkillID: request.SkillID, RequestID: request.RequestID, SessionID: request.ActorSessionID}, request.ID, decision)
 	if tool.Name == protectedDeliveryTriggerTool {
 		ctx = withGatewayDeliveryApprovalGranted(ctx)
 	}
+	return preparedApprovedCapability{
+		ctx:              ctx,
+		request:          request,
+		replayPrincipal:  replayPrincipal,
+		invocationScope:  invocationScope,
+		redactionSummary: redactionSummary,
+	}, nil
+}
+
+func (s *Service) executeApprovedCapability(ctx context.Context, principal domainidentity.Principal, approved domainaigateway.ApprovalRequest) (domainaigateway.ApprovalDecisionResult, error) {
+	tool, ok := s.toolByName(approved.ToolName)
+	if !ok {
+		failed, failErr := s.finalizeApprovedApprovalRequest(ctx, principal, approved, "failed", "AI Gateway approved tool is no longer available", approved.RelatedIDs, map[string]any{"error": "unknown tool"})
+		if failErr != nil {
+			return domainaigateway.ApprovalDecisionResult{}, failErr
+		}
+		return domainaigateway.ApprovalDecisionResult{Request: failed}, fmt.Errorf("%w: unknown AI Gateway tool %s", apperrors.ErrInvalidArgument, approved.ToolName)
+	}
+	prepared, err := s.prepareApprovedCapabilityExecution(ctx, principal, approved, tool)
+	if err != nil {
+		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)
+	}
+	ctx, request, replayPrincipal, invocationScope, redactionSummary := prepared.ctx, prepared.request, prepared.replayPrincipal, prepared.invocationScope, prepared.redactionSummary
 	output, relatedIDs, err := s.invokeGatewayTool(ctx, replayPrincipal, tool, request.ToolInput, request.SecretRefs, request.ActorSessionID)
 	if err != nil {
 		return s.failApprovedApprovalRequest(ctx, principal, approved, tool, err)

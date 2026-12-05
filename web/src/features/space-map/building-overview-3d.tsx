@@ -26,7 +26,7 @@ const OVERVIEW_OUTFIT_PALETTE = [
 const OVERVIEW_SKIN_PALETTE = ['#fde2c8', '#f7cfa8', '#ffead4', '#ecc49c']
 const OVERVIEW_HAIR_PALETTE = ['#1e293b', '#3b2416', '#4a2c2a', '#2d3748', '#5c3d2e', '#312e81']
 
-// Open obstacle-free corridor loops circling the central elevator core on every 36×24 HQ floor
+// Corridor loops tuned to avoid obstacles on the 36x24 HQ floorplan.
 const CORRIDOR_LOOPS: ReadonlyArray<ReadonlyArray<[number, number]>> = [
   [
     [14.8, 7.2],
@@ -125,7 +125,6 @@ function FloorSlice({
   )
   const occupiedSeats = useMemo(() => seats.filter((s) => Boolean(s.userId)), [seats])
 
-  // Select ~14 active colleagues per floor to walk live along real corridors in Building Overview
   const walkers = useMemo<OverviewWalkerSpec[]>(() => {
     const result: OverviewWalkerSpec[] = []
     occupiedSeats.forEach((seat, idx) => {
@@ -150,7 +149,6 @@ function FloorSlice({
     const dummy = dummyRef.current
     if (desksRef.current) {
       seats.forEach((seat, idx) => {
-        // Auto-join side-by-side desks into continuous bench rows
         let leftDist = Infinity
         let rightDist = Infinity
         for (let j = 0; j < seats.length; j += 1) {
@@ -197,7 +195,6 @@ function FloorSlice({
         const ax = seat.x
         const az = seat.y + 0.34
 
-        // Seated chibi outfit torso
         dummy.position.set(ax, 0.56, az)
         dummy.rotation.set(-0.08, 0, 0)
         dummy.scale.set(1, 1, 1)
@@ -206,7 +203,6 @@ function FloorSlice({
         tmpColor.set(OVERVIEW_OUTFIT_PALETTE[seed % OVERVIEW_OUTFIT_PALETTE.length])
         torsosRef.current!.setColorAt(idx, tmpColor)
 
-        // Warm skin-tone head
         dummy.position.set(ax, 0.94, az - 0.02)
         dummy.rotation.set(0, 0, 0)
         dummy.scale.set(1, 1, 1)
@@ -215,7 +211,6 @@ function FloorSlice({
         tmpColor.set(OVERVIEW_SKIN_PALETTE[seed % OVERVIEW_SKIN_PALETTE.length])
         headsRef.current!.setColorAt(idx, tmpColor)
 
-        // Stylized hair crown
         dummy.position.set(ax, 0.98, az + 0.01)
         dummy.rotation.set(0.18, 0, 0)
         dummy.scale.set(1, 1, 1)
@@ -224,7 +219,6 @@ function FloorSlice({
         tmpColor.set(OVERVIEW_HAIR_PALETTE[seed % OVERVIEW_HAIR_PALETTE.length])
         hairsRef.current!.setColorAt(idx, tmpColor)
 
-        // Activity status ring at seat base
         dummy.position.set(ax, 0.04, az)
         dummy.rotation.set(-Math.PI / 2, 0, 0)
         dummy.scale.set(1, 1, 1)
@@ -293,27 +287,23 @@ function FloorSlice({
       const strideBob = Math.abs(Math.sin(t * 8.5 + w.phase * 12)) * 0.085
       const tilt = Math.sin(t * 8.5 + w.phase * 12) * 0.09
 
-      // Standing & walking chibi torso
       dummy.position.set(pos.x, 0.64 + strideBob, pos.z)
       dummy.rotation.set(0.06, pos.heading, tilt)
       dummy.scale.set(1, 1.08, 1)
       dummy.updateMatrix()
       torsos.setMatrixAt(w.idx, dummy.matrix)
 
-      // Head with joyful stride bob
       dummy.position.set(pos.x, 1.05 + strideBob, pos.z)
       dummy.rotation.set(0, pos.heading, 0)
       dummy.scale.set(1, 1, 1)
       dummy.updateMatrix()
       heads.setMatrixAt(w.idx, dummy.matrix)
 
-      // Hair crown tracking head
       dummy.position.set(pos.x, 1.09 + strideBob, pos.z)
       dummy.rotation.set(0.16, pos.heading, 0)
       dummy.updateMatrix()
       hairs.setMatrixAt(w.idx, dummy.matrix)
 
-      // Live walking halo trailing on the corridor floor
       const pulse = 1.05 + 0.16 * Math.sin(t * 4.5 + w.phase * 10)
       dummy.position.set(pos.x, 0.04, pos.z)
       dummy.rotation.set(-Math.PI / 2, 0, 0)
@@ -347,7 +337,6 @@ function FloorSlice({
         onHover(null)
       }}
     >
-      {/* Architectural structural floor slab */}
       <mesh position={[HQ_WIDTH / 2, -0.14, HQ_DEPTH / 2]} receiveShadow>
         <boxGeometry args={[HQ_WIDTH + 0.5, 0.28, HQ_DEPTH + 0.5]} />
         <meshStandardMaterial
@@ -362,7 +351,6 @@ function FloorSlice({
         />
       </mesh>
 
-      {/* Subtle glass perimeter facade trim */}
       <mesh position={[HQ_WIDTH / 2, 0.75, HQ_DEPTH + 0.2]}>
         <boxGeometry args={[HQ_WIDTH + 0.4, 1.5, 0.06]} />
         <meshStandardMaterial
@@ -374,7 +362,6 @@ function FloorSlice({
         />
       </mesh>
 
-      {/* Zone carpets */}
       {blueprint.zones.map((zone) => (
         <mesh
           key={zone.id}
@@ -391,7 +378,6 @@ function FloorSlice({
         </mesh>
       ))}
 
-      {/* Low-profile interior partition walls for clean cross-section clarity */}
       {blueprint.walls.map((w, idx) => {
         const dx = w.x2 - w.x1
         const dz = w.z2 - w.z1
@@ -414,7 +400,6 @@ function FloorSlice({
         )
       })}
 
-      {/* Instanced desks & glowing monitors (2 draw calls for all seats on this floor!) */}
       {seats.length > 0 && (
         <>
           <instancedMesh ref={desksRef} args={[undefined, undefined, seats.length]}>
@@ -436,7 +421,6 @@ function FloorSlice({
         </>
       )}
 
-      {/* Stylized 4-part GPU-instanced miniature chibi employees (torso + head + hair + activity halo) */}
       {occupiedSeats.length > 0 && (
         <>
           <instancedMesh ref={torsosRef} args={[undefined, undefined, occupiedSeats.length]}>
@@ -458,7 +442,6 @@ function FloorSlice({
         </>
       )}
 
-      {/* Interactive front-left floor callout badge positioned cleanly inside the slab framing */}
       <Html
         position={[4.2, 1.3, HQ_DEPTH - 2.2]}
         center
@@ -484,13 +467,6 @@ function FloorSlice({
   )
 }
 
-/**
- * Interactive 3-Floor HQ Building Overview:
- * - Renders 1F / 2F / 3F vertically with stack & exploded modes
- * - Continuous central translucent glass elevator shaft with animated elevator cabs
- * - Instanced rendering for all 200 employees across all 3 floors at 60fps
- * - Hover any floor to highlight; click to enter that independent floor
- */
 export function OfficeBuildingOverview3D({
   floors,
   exploded,
@@ -530,7 +506,6 @@ export function OfficeBuildingOverview3D({
 
   return (
     <group>
-      {/* Continuous Central Elevator Glass Shaft piercing 1F -> 2F -> 3F */}
       <group position={[18.0, 0, 12.0]}>
         <mesh position={[0, totalHeight / 2 - 0.15, 0]}>
           <boxGeometry args={[4.5, totalHeight, 4.3]} />
@@ -544,7 +519,6 @@ export function OfficeBuildingOverview3D({
           <Edges threshold={15} color={theme.primary} />
         </mesh>
 
-        {/* Animated elevator cabs riding up and down between floors */}
         <group ref={cab1Ref} position={[-1.05, 1.0, 0.9]}>
           <mesh>
             <boxGeometry args={[1.3, 1.5, 1.3]} />
@@ -570,7 +544,6 @@ export function OfficeBuildingOverview3D({
           </mesh>
         </group>
 
-        {/* Rooftop Core Beacon Label (GPU sprite) */}
         <ZoneBadgeSprite
           label="中央电梯核心筒 · 3层贯通"
           kind="elevator"
@@ -580,7 +553,6 @@ export function OfficeBuildingOverview3D({
         />
       </group>
 
-      {/* Vertical corner architectural curtain-wall guide mullions */}
       {[
         [0, 0],
         [HQ_WIDTH, 0],
@@ -599,7 +571,6 @@ export function OfficeBuildingOverview3D({
         </mesh>
       ))}
 
-      {/* 3 Stacked / Exploded Floor Slices */}
       {stackedFloors.map((floor, idx) => {
         const bp = blueprints[idx] ?? blueprints[0]
         return (

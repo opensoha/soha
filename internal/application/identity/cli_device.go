@@ -232,30 +232,8 @@ func (s *Service) DecideCLIDeviceAuthorization(ctx context.Context, principal do
 		}
 		if input.Decision == "deny" {
 			grant.State = "denied"
-		} else {
-			current, e := s.CurrentPrincipal(ctx, principal.UserID)
-			if e != nil {
-				return e
-			}
-			limited, e := appaccess.RuntimePrincipalWithin(ctx, s.permissions, current, grant.GrantedPermissions)
-			if e != nil {
-				return e
-			}
-			_, governedAI, e := domainidentity.NormalizeCredentialAccessBinding(grant.AccessMode, grant.GovernedAI)
-			if e != nil {
-				return cliError(apperrors.ErrInvalidArgument, "invalid_governed_ai_binding", e.Error())
-			}
-			if governedAI != nil {
-				if e := s.validateCLIGovernedAI(ctx, governedAI); e != nil {
-					return e
-				}
-				if !slices.Contains(limited.PermissionKeys, appaccess.PermAIGatewayInvoke) {
-					return cliError(apperrors.ErrAccessDenied, "cli_scope_denied", "Governed AI CLI login requires ai.gateway.invoke permission")
-				}
-			}
-			grant.GrantedPermissions = limited.PermissionKeys
-			grant.UserID = principal.UserID
-			grant.State = "approved"
+		} else if e := s.approveCLIDeviceGrant(ctx, principal, &grant); e != nil {
+			return e
 		}
 		if e := s.cliState.SaveCLIGrant(ctx, grant); e != nil {
 			return e
@@ -272,6 +250,33 @@ func (s *Service) DecideCLIDeviceAuthorization(ctx context.Context, principal do
 	}
 	_ = s.recordAudit(ctx, principal, "cli.device."+input.Decision, "success", "CLI device decision recorded", map[string]any{"grantId": result.GrantID})
 	return result, nil
+}
+
+func (s *Service) approveCLIDeviceGrant(ctx context.Context, principal domainidentity.Principal, grant *domainidentity.CLIGrant) error {
+	current, err := s.CurrentPrincipal(ctx, principal.UserID)
+	if err != nil {
+		return err
+	}
+	limited, err := appaccess.RuntimePrincipalWithin(ctx, s.permissions, current, grant.GrantedPermissions)
+	if err != nil {
+		return err
+	}
+	_, governedAI, err := domainidentity.NormalizeCredentialAccessBinding(grant.AccessMode, grant.GovernedAI)
+	if err != nil {
+		return cliError(apperrors.ErrInvalidArgument, "invalid_governed_ai_binding", err.Error())
+	}
+	if governedAI != nil {
+		if err := s.validateCLIGovernedAI(ctx, governedAI); err != nil {
+			return err
+		}
+		if !slices.Contains(limited.PermissionKeys, appaccess.PermAIGatewayInvoke) {
+			return cliError(apperrors.ErrAccessDenied, "cli_scope_denied", "Governed AI CLI login requires ai.gateway.invoke permission")
+		}
+	}
+	grant.GrantedPermissions = limited.PermissionKeys
+	grant.UserID = principal.UserID
+	grant.State = "approved"
+	return nil
 }
 
 func (s *Service) ExchangeCLIDeviceToken(ctx context.Context, input domainidentity.CLIDeviceTokenRequest) (domainidentity.AuthResult, error) {

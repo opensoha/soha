@@ -459,8 +459,11 @@ func (r *Repository) LLMRelayCacheLogStats(ctx context.Context, filter domainaig
 }
 
 func (r *Repository) llmRelayCacheStatsBreakdown(ctx context.Context, filter domainaigateway.LLMCallLogFilter, column, label string) ([]map[string]any, error) {
-	query := fmt.Sprintf(`
-		SELECT %s,
+	var baseQuery, groupSuffix string
+	switch column {
+	case "public_model":
+		baseQuery = `
+		SELECT public_model,
 			COALESCE(SUM(CASE WHEN cache_status = 'hit' THEN 1 ELSE 0 END), 0) AS hits,
 			COALESCE(SUM(CASE WHEN cache_status = 'miss' THEN 1 ELSE 0 END), 0) AS misses,
 			COALESCE(SUM(CASE WHEN cache_status = 'write' THEN 1 ELSE 0 END), 0) AS writes,
@@ -468,11 +471,27 @@ func (r *Repository) llmRelayCacheStatsBreakdown(ctx context.Context, filter dom
 			COALESCE(SUM(cached_read_tokens), 0) AS provider_cached_read_tokens,
 			COALESCE(SUM(cached_write_tokens), 0) AS provider_cached_write_tokens
 		FROM ai_gateway_llm_call_logs
-		WHERE %s IS NOT NULL AND %s <> ''
-	`, column, column, column)
+		WHERE public_model IS NOT NULL AND public_model <> ''
+	`
+		groupSuffix = " GROUP BY public_model ORDER BY hits DESC, writes DESC, public_model ASC LIMIT 20"
+	case "upstream_id":
+		baseQuery = `
+		SELECT upstream_id,
+			COALESCE(SUM(CASE WHEN cache_status = 'hit' THEN 1 ELSE 0 END), 0) AS hits,
+			COALESCE(SUM(CASE WHEN cache_status = 'miss' THEN 1 ELSE 0 END), 0) AS misses,
+			COALESCE(SUM(CASE WHEN cache_status = 'write' THEN 1 ELSE 0 END), 0) AS writes,
+			COALESCE(SUM(CASE WHEN cache_status = 'bypass' THEN 1 ELSE 0 END), 0) AS bypasses,
+			COALESCE(SUM(cached_read_tokens), 0) AS provider_cached_read_tokens,
+			COALESCE(SUM(cached_write_tokens), 0) AS provider_cached_write_tokens
+		FROM ai_gateway_llm_call_logs
+		WHERE upstream_id IS NOT NULL AND upstream_id <> ''
+	`
+		groupSuffix = " GROUP BY upstream_id ORDER BY hits DESC, writes DESC, upstream_id ASC LIMIT 20"
+	default:
+		return nil, fmt.Errorf("unsupported cache stats breakdown column %q", column)
+	}
 	args := make([]any, 0)
-	query = appendLLMCallLogFilter(query, &args, filter)
-	query += fmt.Sprintf(" GROUP BY %s ORDER BY hits DESC, writes DESC, %s ASC LIMIT 20", column, column)
+	query := appendLLMCallLogFilter(baseQuery, &args, filter) + groupSuffix
 	rows, err := r.db.WithContext(ctx).Raw(query, args...).Rows()
 	if err != nil {
 		return nil, err

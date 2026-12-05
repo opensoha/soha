@@ -199,7 +199,6 @@ export function AvatarCustomizerModal({
       }
     >
       <div className="soha-avatar-modal__body">
-        {/* Live 3D Turntable Stage */}
         <div className="soha-avatar-modal__stage">
           <WebGLCanvasBoundary
             fallback={
@@ -253,7 +252,6 @@ export function AvatarCustomizerModal({
           </div>
         </div>
 
-        {/* Customization & AI Generation Panel */}
         <div className="soha-avatar-modal__controls">
           <Tabs
             size="small"

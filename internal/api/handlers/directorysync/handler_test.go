@@ -19,6 +19,7 @@ import (
 	domain "github.com/opensoha/soha/internal/domain/directorysync"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainoperation "github.com/opensoha/soha/internal/domain/operation"
+	directoryproviders "github.com/opensoha/soha/internal/infrastructure/directoryconnector/providers"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
@@ -314,6 +315,7 @@ func TestFeishuEventIsVerifiedAndQueued(t *testing.T) {
 	policy.Mode = domain.PolicyScheduledAndRealtime
 	repo := &repositoryStub{connection: domain.Connection{ID: "c-1", ProviderType: domain.ProviderFeishu, Enabled: true}, policy: policy, webhookCredential: domain.WebhookCredential{VerificationToken: "verify-token"}}
 	handler := New(repo, &serviceStub{}, factoryStub{}, nil)
+	handler.SetWebhookVerifier(directoryproviders.NewWebhookVerifier())
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Params = gin.Params{{Key: "connectionID", Value: "c-1"}}
@@ -464,6 +466,7 @@ func TestFeishuChallengeAndDingTalkSignedEventFixtures(t *testing.T) {
 		policy.Mode = domain.PolicyScheduledAndRealtime
 		repo := &repositoryStub{connection: domain.Connection{ID: "c-1", ProviderType: domain.ProviderFeishu, Enabled: true}, policy: policy, webhookCredential: domain.WebhookCredential{VerificationToken: "verify-token"}}
 		handler := New(repo, &serviceStub{}, factoryStub{}, nil)
+		handler.SetWebhookVerifier(directoryproviders.NewWebhookVerifier())
 		recorder := httptest.NewRecorder()
 		ctx, _ := gin.CreateTestContext(recorder)
 		ctx.Params = gin.Params{{Key: "connectionID", Value: "c-1"}}
@@ -484,6 +487,7 @@ func TestFeishuChallengeAndDingTalkSignedEventFixtures(t *testing.T) {
 		policy.Mode = domain.PolicyScheduledAndRealtime
 		repo := &repositoryStub{connection: domain.Connection{ID: "c-1", ProviderType: domain.ProviderDingTalk, Enabled: true}, policy: policy, webhookCredential: domain.WebhookCredential{VerificationToken: secret}}
 		handler := New(repo, &serviceStub{}, factoryStub{}, nil)
+		handler.SetWebhookVerifier(directoryproviders.NewWebhookVerifier())
 		handler.now = func() time.Time { return now }
 		recorder := httptest.NewRecorder()
 		ctx, _ := gin.CreateTestContext(recorder)

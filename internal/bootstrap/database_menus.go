@@ -272,29 +272,33 @@ func nullableMenu(value string) any {
 	return value
 }
 
+func isSeedMenuDisabled(item menuSeed, modules cfgpkg.ModulesConfig) bool {
+	rules := []struct {
+		disabled bool
+		match    func(menuSeed) bool
+	}{
+		{!modules.Security.Enabled, isSecurityMenuSeed},
+		{!modules.Delivery.Enabled, isDeliveryMenuSeed},
+		{!modules.Monitoring.Enabled, isMonitoringMenuSeed},
+		{!modules.AI.Enabled && !modules.AIGateway.Enabled, isAIWorkbenchSharedMenuSeed},
+		{!modules.AI.Enabled, isAIFeatureMenuSeed},
+		{!modules.AIGateway.Enabled, isAIGatewayMenuSeed},
+		{!modules.Virtualization.Enabled && !modules.Docker.Enabled, isComputeMenuSeed},
+		{!modules.Virtualization.Enabled, isVirtualizationMenuSeed},
+		{!modules.Docker.Enabled, isDockerMenuSeed},
+	}
+	for _, rule := range rules {
+		if rule.disabled && rule.match(item) {
+			return true
+		}
+	}
+	return false
+}
+
 func filterSeedMenusByModules(items []menuSeed, modules cfgpkg.ModulesConfig) []menuSeed {
 	filtered := make([]menuSeed, 0, len(items))
 	for _, item := range items {
-		switch {
-		case !modules.Security.Enabled && isSecurityMenuSeed(item):
-			continue
-		case !modules.Delivery.Enabled && isDeliveryMenuSeed(item):
-			continue
-		case !modules.Monitoring.Enabled && isMonitoringMenuSeed(item):
-			continue
-		case !modules.AI.Enabled && !modules.AIGateway.Enabled && isAIWorkbenchSharedMenuSeed(item):
-			continue
-		case !modules.AI.Enabled && isAIFeatureMenuSeed(item):
-			continue
-		case !modules.AIGateway.Enabled && isAIGatewayMenuSeed(item):
-			continue
-		case !modules.Virtualization.Enabled && !modules.Docker.Enabled && isComputeMenuSeed(item):
-			continue
-		case !modules.Virtualization.Enabled && isVirtualizationMenuSeed(item):
-			continue
-		case !modules.Docker.Enabled && isDockerMenuSeed(item):
-			continue
-		default:
+		if !isSeedMenuDisabled(item, modules) {
 			filtered = append(filtered, item)
 		}
 	}
@@ -315,24 +319,7 @@ func deleteDisabledModuleMenus(ctx context.Context, db *gorm.DB, items []menuSee
 func disabledModuleMenuIDs(items []menuSeed, modules cfgpkg.ModulesConfig) []string {
 	menuIDs := make([]string, 0)
 	for _, item := range items {
-		switch {
-		case !modules.Security.Enabled && isSecurityMenuSeed(item):
-			menuIDs = append(menuIDs, item.ID)
-		case !modules.Delivery.Enabled && isDeliveryMenuSeed(item):
-			menuIDs = append(menuIDs, item.ID)
-		case !modules.Monitoring.Enabled && isMonitoringMenuSeed(item):
-			menuIDs = append(menuIDs, item.ID)
-		case !modules.AI.Enabled && !modules.AIGateway.Enabled && isAIWorkbenchSharedMenuSeed(item):
-			menuIDs = append(menuIDs, item.ID)
-		case !modules.AI.Enabled && isAIFeatureMenuSeed(item):
-			menuIDs = append(menuIDs, item.ID)
-		case !modules.AIGateway.Enabled && isAIGatewayMenuSeed(item):
-			menuIDs = append(menuIDs, item.ID)
-		case !modules.Virtualization.Enabled && !modules.Docker.Enabled && isComputeMenuSeed(item):
-			menuIDs = append(menuIDs, item.ID)
-		case !modules.Virtualization.Enabled && isVirtualizationMenuSeed(item):
-			menuIDs = append(menuIDs, item.ID)
-		case !modules.Docker.Enabled && isDockerMenuSeed(item):
+		if isSeedMenuDisabled(item, modules) {
 			menuIDs = append(menuIDs, item.ID)
 		}
 	}

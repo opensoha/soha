@@ -508,10 +508,9 @@ func (s *Service) DeleteRepository(ctx context.Context, principal domainidentity
 }
 
 func validateSourceRepositoryInput(input domainapp.SourceRepositoryInput) error {
-	if (input.SourceConnectionID == "") != (input.ProviderRepositoryID == "") || len(input.SourceConnectionID) > 200 || len(input.ProviderRepositoryID) > 512 || strings.TrimSpace(input.SourceConnectionID) != input.SourceConnectionID || strings.TrimSpace(input.ProviderRepositoryID) != input.ProviderRepositoryID {
-		return fmt.Errorf("%w: source connection and provider repository identifiers must be supplied together", apperrors.ErrInvalidArgument)
+	if err := validateSourceRepositoryIdentifiers(input); err != nil {
+		return err
 	}
-
 	if strings.TrimSpace(input.Name) == "" {
 		return fmt.Errorf("%w: repository name is required", apperrors.ErrInvalidArgument)
 	}
@@ -523,20 +522,43 @@ func validateSourceRepositoryInput(input domainapp.SourceRepositoryInput) error 
 	if protocol != "https" && protocol != "ssh" {
 		return fmt.Errorf("%w: repository protocol must be https or ssh", apperrors.ErrInvalidArgument)
 	}
-	raw := strings.TrimSpace(input.URL)
-	parsed, err := url.Parse(raw)
-	validHTTPS := err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil
-	validSSH := protocol == "ssh" && ((err == nil && parsed.Scheme == "ssh" && parsed.Host != "") || (strings.Contains(raw, "@") && strings.Contains(raw, ":") && !strings.ContainsAny(raw, " \t\r\n")))
-	if err == nil && parsed.User != nil {
-		if _, hasPassword := parsed.User.Password(); hasPassword {
-			validSSH = false
-		}
-	}
-	if (protocol == "https" && !validHTTPS) || (protocol == "ssh" && !validSSH) {
-		return fmt.Errorf("%w: repository URL does not match protocol", apperrors.ErrInvalidArgument)
+	if err := validateSourceRepositoryURL(protocol, strings.TrimSpace(input.URL)); err != nil {
+		return err
 	}
 	if provider == "gitlab" && strings.TrimSpace(input.GitLabProjectID) == "" {
 		return fmt.Errorf("%w: gitlabProjectId is required for gitlab repositories", apperrors.ErrInvalidArgument)
+	}
+	return nil
+}
+
+func validateSourceRepositoryIdentifiers(input domainapp.SourceRepositoryInput) error {
+	paired := (input.SourceConnectionID == "") == (input.ProviderRepositoryID == "")
+	withinBounds := len(input.SourceConnectionID) <= 200 && len(input.ProviderRepositoryID) <= 512
+	trimmed := strings.TrimSpace(input.SourceConnectionID) == input.SourceConnectionID &&
+		strings.TrimSpace(input.ProviderRepositoryID) == input.ProviderRepositoryID
+	if !paired || !withinBounds || !trimmed {
+		return fmt.Errorf("%w: source connection and provider repository identifiers must be supplied together", apperrors.ErrInvalidArgument)
+	}
+	return nil
+}
+
+func validateSourceRepositoryURL(protocol, raw string) error {
+	parsed, err := url.Parse(raw)
+	if protocol == "https" {
+		if err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil {
+			return nil
+		}
+		return fmt.Errorf("%w: repository URL does not match protocol", apperrors.ErrInvalidArgument)
+	}
+	if err == nil && parsed.User != nil {
+		if _, hasPassword := parsed.User.Password(); hasPassword {
+			return fmt.Errorf("%w: repository URL does not match protocol", apperrors.ErrInvalidArgument)
+		}
+	}
+	validURLSSH := err == nil && parsed.Scheme == "ssh" && parsed.Host != ""
+	validSCPLike := strings.Contains(raw, "@") && strings.Contains(raw, ":") && !strings.ContainsAny(raw, " \t\r\n")
+	if !validURLSSH && !validSCPLike {
+		return fmt.Errorf("%w: repository URL does not match protocol", apperrors.ErrInvalidArgument)
 	}
 	return nil
 }

@@ -624,32 +624,10 @@ func (s *Service) releaseBoardTasks(ctx context.Context, applicationIDs []string
 	return items
 }
 
-//nolint:dupl // Build and release adapters stay parallel over distinct service interfaces.
 func (s *Service) releaseBoardBuilds(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string) []domainbuild.Record {
-	return releaseBoardLatest(applicationIDs,
-		func(ids []string) ([]domainbuild.Record, bool) {
-			reader, ok := s.builds.(interface {
-				ListLatestForApplicationsWithScope(context.Context, domainidentity.Principal, map[string]domainapp.App, []string) ([]domainbuild.Record, error)
-			})
-			if !ok {
-				return nil, false
-			}
-			items, _ := reader.ListLatestForApplicationsWithScope(ctx, principal, apps, ids)
-			return items, true
-		},
-		func(ids []string) ([]domainbuild.Record, bool) {
-			reader, ok := s.builds.(interface {
-				ListLatestForApplications(context.Context, domainidentity.Principal, []string) ([]domainbuild.Record, error)
-			})
-			if !ok {
-				return nil, false
-			}
-			items, _ := reader.ListLatestForApplications(ctx, principal, ids)
-			return items, true
-		},
-		func(applicationID string) ([]domainbuild.Record, error) {
-			return s.builds.List(ctx, principal, domainbuild.Filter{ApplicationID: applicationID, Limit: 20})
-		})
+	return releaseBoardScopedLatest(ctx, s.builds, principal, apps, applicationIDs, func(applicationID string) ([]domainbuild.Record, error) {
+		return s.builds.List(ctx, principal, domainbuild.Filter{ApplicationID: applicationID, Limit: 20})
+	})
 }
 
 func (s *Service) releaseBoardWorkflows(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, bindings map[string]domaincatalog.ApplicationEnvironment, applicationIDs []string) []domainworkflow.Run {
@@ -679,12 +657,17 @@ func (s *Service) releaseBoardWorkflows(ctx context.Context, principal domainide
 		})
 }
 
-//nolint:dupl // Build and release adapters stay parallel over distinct service interfaces.
 func (s *Service) releaseBoardReleases(ctx context.Context, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string) []domainrelease.Record {
+	return releaseBoardScopedLatest(ctx, s.releases, principal, apps, applicationIDs, func(applicationID string) ([]domainrelease.Record, error) {
+		return s.releases.List(ctx, principal, domainrelease.Filter{ApplicationID: applicationID, Limit: 20})
+	})
+}
+
+func releaseBoardScopedLatest[T any](ctx context.Context, service any, principal domainidentity.Principal, apps map[string]domainapp.App, applicationIDs []string, perApplication func(string) ([]T, error)) []T {
 	return releaseBoardLatest(applicationIDs,
-		func(ids []string) ([]domainrelease.Record, bool) {
-			reader, ok := s.releases.(interface {
-				ListLatestForApplicationsWithScope(context.Context, domainidentity.Principal, map[string]domainapp.App, []string) ([]domainrelease.Record, error)
+		func(ids []string) ([]T, bool) {
+			reader, ok := service.(interface {
+				ListLatestForApplicationsWithScope(context.Context, domainidentity.Principal, map[string]domainapp.App, []string) ([]T, error)
 			})
 			if !ok {
 				return nil, false
@@ -692,9 +675,9 @@ func (s *Service) releaseBoardReleases(ctx context.Context, principal domainiden
 			items, _ := reader.ListLatestForApplicationsWithScope(ctx, principal, apps, ids)
 			return items, true
 		},
-		func(ids []string) ([]domainrelease.Record, bool) {
-			reader, ok := s.releases.(interface {
-				ListLatestForApplications(context.Context, domainidentity.Principal, []string) ([]domainrelease.Record, error)
+		func(ids []string) ([]T, bool) {
+			reader, ok := service.(interface {
+				ListLatestForApplications(context.Context, domainidentity.Principal, []string) ([]T, error)
 			})
 			if !ok {
 				return nil, false
@@ -702,9 +685,8 @@ func (s *Service) releaseBoardReleases(ctx context.Context, principal domainiden
 			items, _ := reader.ListLatestForApplications(ctx, principal, ids)
 			return items, true
 		},
-		func(applicationID string) ([]domainrelease.Record, error) {
-			return s.releases.List(ctx, principal, domainrelease.Filter{ApplicationID: applicationID, Limit: 20})
-		})
+		perApplication,
+	)
 }
 
 func releaseBoardLatest[T any](applicationIDs []string, scoped, batch func([]string) ([]T, bool), perApplication func(string) ([]T, error)) []T {

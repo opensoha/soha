@@ -6,14 +6,12 @@ export type TelemetryHealth = 'healthy' | 'warning' | 'critical'
 export interface DeviceTelemetryMetrics {
   placementId: string
   health: TelemetryHealth
-  /** Prometheus host/exporter telemetry */
   cpuPct: number
   memPct: number
   tempC: number
   powerW: number
   load1m: number
   prometheusTarget: string
-  /** SNMP interface & hardware sensor telemetry */
   snmpStatus: 'up' | 'degraded' | 'down'
   portsUp: number
   portsTotal: number
@@ -30,14 +28,12 @@ export interface RackTelemetrySummary {
   usedUnits: number
   totalUnits: number
   mountedCount: number
-  /** Aggregated Prometheus metrics */
   avgCpuPct: number
   avgMemPct: number
   powerKw: number
   powerCapKw: number
   inletTempC: number
   outletTempC: number
-  /** Aggregated SNMP metrics */
   portsUp: number
   portsTotal: number
   rxGbps: number

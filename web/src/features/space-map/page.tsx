@@ -207,7 +207,6 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
     onSaved: handleSavedFloor,
   })
 
-  // Effective floor data: interactive 3D draw draft overrides read-only floor while drawing
   const activeFloor = useMemo<SpaceMapFloor | undefined>(() => {
     if (draw.draft) {
       return {
@@ -1429,7 +1428,6 @@ function SelectedPlacementDetails({
         ) : null}
       </dl>
 
-      {/* Rack-level Prometheus + SNMP Telemetry & Interactive 42U Elevation */}
       {rackSummary ? (
         <>
           <div className="soha-rack-telemetry-card">
@@ -1531,7 +1529,6 @@ function SelectedPlacementDetails({
         </>
       ) : null}
 
-      {/* Per-device Prometheus + SNMP Telemetry */}
       {deviceTelemetry ? (
         <div className="soha-rack-telemetry-card">
           <div className="soha-rack-telemetry-card__head">
