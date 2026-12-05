@@ -27,11 +27,13 @@ const (
 	TokenTypeAccess = "access"
 	TokenTypeID     = "id"
 
-	ProxyDecisionAllow    = "allow"
-	ProxyDecisionDeny     = "deny"
-	ProxyDecisionLogin    = "login"
-	ProxyModeForwardAuth  = "forward_auth"
-	ProxyModeReverseProxy = "reverse_proxy"
+	ProxyDecisionAllow            = "allow"
+	ProxyDecisionDeny             = "deny"
+	ProxyDecisionLogin            = "login"
+	ProxyModeForwardAuth          = "forward_auth"
+	ProxyModeForwardAuthSingleApp = "forward_auth_single_app"
+	ProxyModeForwardAuthDomain    = "forward_auth_domain"
+	ProxyModeReverseProxy         = "reverse_proxy"
 
 	OutpostModeEmbedded   = "embedded"
 	OutpostModeAgent      = "agent"
@@ -559,18 +561,26 @@ type UserInfoResponse struct {
 }
 
 type ProxyAuthInput struct {
-	ProviderID       string
-	OriginalURL      string
-	ForwardedHost    string
-	ForwardedProto   string
-	ForwardedURI     string
-	RequestHost      string
-	RequestPath      string
-	Method           string
-	Redirect         bool
-	SessionToken     string
-	SourceIP         string
-	MFAAuthenticated bool
+	ProviderID                 string
+	OriginalURL                string
+	ForwardedHost              string
+	ForwardedProto             string
+	ForwardedURI               string
+	RequestHost                string
+	RequestPath                string
+	Method                     string
+	OriginalMethod             string
+	Accept                     string
+	SecFetchMode               string
+	RequestedWith              string
+	Origin                     string
+	AccessControlRequestMethod string
+	ProxyModeHeader            string
+	Redirect                   bool
+	SessionToken               string
+	HostSessionToken           string
+	SourceIP                   string
+	MFAAuthenticated           bool
 }
 
 type ProxySession struct {
@@ -578,16 +588,84 @@ type ProxySession struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
+type ProxyTicket struct {
+	TicketHash      string
+	ProviderID      string
+	ApplicationID   string
+	Host            string
+	ReturnPath      string
+	StateHash       string
+	UserID          string
+	SourceSessionID string
+	ExpiresAt       time.Time
+	ConsumedAt      *time.Time
+	CreatedAt       time.Time
+}
+
+type ProxyTicketIssueInput struct {
+	ProviderID string
+	Host       string
+	ReturnPath string
+	State      string
+	SourceIP   string
+}
+
+type ProxyTicketIssueResult struct {
+	Ticket     string
+	Host       string
+	ReturnPath string
+	ExpiresAt  time.Time
+	ProviderID string
+}
+
+type ProxyTicketExchangeInput struct {
+	ProviderID string
+	Host       string
+	Ticket     string
+	State      string
+	SourceIP   string
+	IsHTTPS    bool
+}
+
+type ProxyTicketExchangeResult struct {
+	CookieName  string
+	CookieValue string
+	ExpiresAt   time.Time
+	ReturnPath  string
+	ProviderID  string
+}
+
+type ProxyLogoutInput struct {
+	ProviderID            string
+	RequestHost           string
+	SessionToken          string
+	HostSessionToken      string
+	ReturnTo              string
+	RevokePlatformSession bool
+	IsHTTPS               bool
+}
+
+type ProxyLogoutResult struct {
+	CookieDomain   string
+	HostCookieName string
+	RedirectURL    string
+	Revoked        bool
+}
+
 type ProxyAuthResult struct {
-	Decision     string                   `json:"decision"`
-	Reason       string                   `json:"reason,omitempty"`
-	LoginURL     string                   `json:"loginUrl,omitempty"`
-	OriginalURL  string                   `json:"originalUrl,omitempty"`
-	CookieDomain string                   `json:"cookieDomain,omitempty"`
-	Provider     Provider                 `json:"provider,omitempty"`
-	Application  domainportal.Application `json:"application,omitempty"`
-	Headers      map[string]string        `json:"headers,omitempty"`
-	Skipped      bool                     `json:"skipped,omitempty"`
+	Decision             string                   `json:"decision"`
+	Reason               string                   `json:"reason,omitempty"`
+	LoginURL             string                   `json:"loginUrl,omitempty"`
+	OriginalURL          string                   `json:"originalUrl,omitempty"`
+	CookieDomain         string                   `json:"cookieDomain,omitempty"`
+	ProxyMode            string                   `json:"proxyMode,omitempty"`
+	HostCookieName       string                   `json:"hostCookieName,omitempty"`
+	BrowserNavigation    bool                     `json:"browserNavigation,omitempty"`
+	CORSPreflightAllowed bool                     `json:"corsPreflightAllowed,omitempty"`
+	Provider             Provider                 `json:"provider,omitempty"`
+	Application          domainportal.Application `json:"application,omitempty"`
+	Headers              map[string]string        `json:"headers,omitempty"`
+	Skipped              bool                     `json:"skipped,omitempty"`
 }
 
 type Repository interface {

@@ -77,8 +77,12 @@ func verifySSOProxyTemplates(t *testing.T, f *ssoProtocolFixture, renderer, prov
 			id := strings.TrimSpace(ssoDocker(t, append(run, args...)...))
 			defer ssoDocker(t, "stop", "-t", "1", id)
 			address := strings.TrimSpace(ssoDocker(t, "port", id, "80/tcp"))
-			makeRequest := func(cookie string) *http.Request {
-				request, _ := http.NewRequest("POST", "http://"+address+"/private?from=proxy", strings.NewReader("business-body-bypasses-core"))
+			makeRequestWithMethod := func(method, cookie string) *http.Request {
+				var bodyReader io.Reader
+				if method == http.MethodPost {
+					bodyReader = strings.NewReader("business-body-bypasses-core")
+				}
+				request, _ := http.NewRequest(method, "http://"+address+"/private?from=proxy", bodyReader)
 				request.Host = "app.example.test"
 				request.Header.Set("X-Soha-User-ID", "forged-user")
 				request.Header.Set("X-Soha-Email", "forged@example.test")
@@ -94,16 +98,17 @@ func verifySSOProxyTemplates(t *testing.T, f *ssoProtocolFixture, renderer, prov
 				return request
 			}
 			waitSSOCondition(t, "proxy configuration load", func() bool {
-				response, err := f.client.Do(makeRequest(""))
+				response, err := f.client.Do(makeRequestWithMethod(http.MethodGet, ""))
 				if err != nil {
 					return false
 				}
 				_ = response.Body.Close()
 				return response.StatusCode == http.StatusFound
 			})
-			_, headers := ssoHTTP(t, f.client, makeRequest(""), http.StatusFound)
+			_, headers := ssoHTTP(t, f.client, makeRequestWithMethod(http.MethodGet, ""), http.StatusFound)
 			ssoCheck(t, strings.HasPrefix(headers.Get("Location"), f.publicURL+"/api/v1/provider/proxy/start?"), "proxy changed canonical login location")
-			body, _ := ssoHTTP(t, f.client, makeRequest(sessionToken), http.StatusOK)
+			ssoHTTP(t, f.client, makeRequestWithMethod(http.MethodPost, ""), http.StatusUnauthorized)
+			body, _ := ssoHTTP(t, f.client, makeRequestWithMethod(http.MethodPost, sessionToken), http.StatusOK)
 			var received businessResponse
 			ssoNoError(t, json.Unmarshal(body, &received))
 			ssoCheck(t, received.Method == "POST" && received.Body == "business-body-bypasses-core" && received.Headers.Get("X-Soha-User-ID") == f.principal.UserID && received.Headers.Get("X-Auth-Request-Email") == f.principal.Email, "proxy lost business body or leaked forged identity/internal credentials")
@@ -114,7 +119,7 @@ func verifySSOProxyTemplates(t *testing.T, f *ssoProtocolFixture, renderer, prov
 			if _, err := f.applications.UpdateApplication(context.Background(), f.principal, applicationID, applicationInput); err != nil {
 				t.Fatal(err)
 			}
-			ssoHTTP(t, f.client, makeRequest(sessionToken), http.StatusForbidden)
+			ssoHTTP(t, f.client, makeRequestWithMethod(http.MethodPost, sessionToken), http.StatusForbidden)
 			applicationInput.Assignments[0].Effect = "allow"
 			if _, err := f.applications.UpdateApplication(context.Background(), f.principal, applicationID, applicationInput); err != nil {
 				t.Fatal(err)

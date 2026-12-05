@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	contractauth "github.com/opensoha/soha/contracts/auth"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainprovider "github.com/opensoha/soha/internal/domain/identityprovider"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -185,9 +186,17 @@ func (s *Service) CheckIdentityOutpostAccess(ctx context.Context, outpostID, tok
 	item := sohaapi.IdentityOutpostAccessCheck{Decision: sohaapi.IdentityOutpostAccessCheckDecisionDeny, Reason: result.Reason, Headers: result.Headers}
 	switch result.Decision {
 	case domainprovider.ProxyDecisionAllow:
-		item.StatusCode, item.Decision = http.StatusOK, sohaapi.IdentityOutpostAccessCheckDecisionAllow
+		if result.CORSPreflightAllowed {
+			item.StatusCode, item.Decision = http.StatusNoContent, sohaapi.IdentityOutpostAccessCheckDecisionAllow
+		} else {
+			item.StatusCode, item.Decision = http.StatusOK, sohaapi.IdentityOutpostAccessCheckDecisionAllow
+		}
 	case domainprovider.ProxyDecisionLogin:
-		item.StatusCode, item.Decision, item.RedirectURL = http.StatusFound, sohaapi.IdentityOutpostAccessCheckDecisionRedirect, result.LoginURL
+		if result.BrowserNavigation {
+			item.StatusCode, item.Decision, item.RedirectURL = http.StatusFound, sohaapi.IdentityOutpostAccessCheckDecisionRedirect, result.LoginURL
+		} else {
+			item.StatusCode, item.Decision = http.StatusUnauthorized, sohaapi.IdentityOutpostAccessCheckDecisionDeny
+		}
 	default:
 		item.StatusCode = http.StatusForbidden
 	}
@@ -251,8 +260,19 @@ func (s *Service) requireOutpostRuntimeSigner() error {
 func outpostRoutes(providers []domainprovider.Provider) []sohaapi.IdentityOutpostRoute {
 	routes := make([]sohaapi.IdentityOutpostRoute, 0)
 	for _, provider := range providers {
-		for _, host := range compactStrings(configStringSlice(provider.Config, "externalHosts", "external_hosts", "hosts")) {
-			routes = append(routes, sohaapi.IdentityOutpostRoute{ApplicationID: provider.ApplicationID, Host: host, PathPrefix: proxyPathPrefix(provider), ProviderID: provider.ID, SkipPaths: configStringSlice(provider.Config, "skipAuthPaths", "skip_auth_paths")})
+		rawSkips := configStringSlice(provider.Config, "skipAuthPaths", "skip_auth_paths")
+		validSkips := make([]string, 0, len(rawSkips))
+		for _, skip := range rawSkips {
+			if cleanSkip, err := contractauth.ValidateProxySkipPath(skip); err == nil {
+				validSkips = append(validSkips, cleanSkip)
+			}
+		}
+		for _, rawHost := range compactStrings(configStringSlice(provider.Config, "externalHosts", "external_hosts", "hosts")) {
+			host, err := contractauth.NormalizeProxyHost(rawHost)
+			if err != nil {
+				continue
+			}
+			routes = append(routes, sohaapi.IdentityOutpostRoute{ApplicationID: provider.ApplicationID, Host: host, PathPrefix: proxyPathPrefix(provider), ProviderID: provider.ID, SkipPaths: validSkips})
 		}
 	}
 	sort.Slice(routes, func(i, j int) bool {

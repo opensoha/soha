@@ -214,7 +214,8 @@ type samlHandler struct {
 }
 
 type proxyHandler struct {
-	service ProxyService
+	service   ProxyService
+	accessURL interface{ AccessURL() string }
 }
 
 type outpostContractRuntimeHandler struct{ service OutpostContractRuntimeService }
@@ -248,7 +249,7 @@ func New(services Services) *Handler {
 		oidcClientHandler:             oidcClientHandler{service: services.OIDCClients},
 		oidcHandler:                   oidcHandler{service: services.OIDC, logout: services.OIDCLogout, accessURL: services.AccessURL},
 		samlHandler:                   samlHandler{service: services.SAML, accessURL: services.AccessURL},
-		proxyHandler:                  proxyHandler{service: services.Proxy},
+		proxyHandler:                  proxyHandler{service: services.Proxy, accessURL: services.AccessURL},
 		outpostContractRuntimeHandler: outpostContractRuntimeHandler{service: services.OutpostContractRuntime},
 	}
 }
@@ -1414,7 +1415,12 @@ func (h *proxyHandler) ProxyAuth(c *gin.Context) {
 		writeProxyError(c, http.StatusServiceUnavailable, "proxy provider service is not configured")
 		return
 	}
-	result, err := h.service.ProxyAuth(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), proxyAuthInputFromRequest(c))
+	input, err := parseStrictProxyAuthInput(c)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	result, err := h.service.ProxyAuth(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), input)
 	if err != nil {
 		writeError(c, err)
 		return
@@ -1427,8 +1433,15 @@ func (h *proxyHandler) ProxyStart(c *gin.Context) {
 		writeProxyError(c, http.StatusServiceUnavailable, "proxy provider service is not configured")
 		return
 	}
+	setProxyNoStoreHeaders(c)
 	target := proxyReturnTo(c)
-	result, err := h.service.ProxyAuth(c.Request.Context(), domainidentity.Principal{}, proxyAuthInputForReturnTo(c, target))
+	explicitHost := strings.TrimSpace(c.Query("host"))
+	state := strings.TrimSpace(c.Query("state"))
+	input := proxyAuthInputForReturnTo(c, target)
+	if explicitHost != "" {
+		input.ForwardedHost = explicitHost
+	}
+	result, err := h.service.ProxyAuth(c.Request.Context(), domainidentity.Principal{}, input)
 	if err != nil {
 		writeError(c, err)
 		return
@@ -1441,9 +1454,24 @@ func (h *proxyHandler) ProxyStart(c *gin.Context) {
 		writeProxyAuthResult(c, result)
 		return
 	}
+	providerID := firstNonEmpty(result.Provider.ID, c.Query("provider_id"), c.Query("providerID"))
+	if result.ProxyMode == domainprovider.ProxyModeForwardAuthSingleApp && state == "" {
+		appHost, appScheme, appReturnPath := extractHostSchemeAndPath(firstNonEmpty(result.OriginalURL, target), explicitHost)
+		if appHost != "" {
+			appStartURL := appScheme + "://" + appHost + "/_soha/auth/start?provider_id=" + url.QueryEscape(providerID) + "&return_to=" + url.QueryEscape(appReturnPath)
+			c.Redirect(http.StatusFound, appStartURL)
+			return
+		}
+	}
 	callback := "/api/v1/provider/proxy/callback?return_to=" + url.QueryEscape(target)
-	if providerID := firstNonEmpty(c.Query("provider_id"), c.Query("providerID")); providerID != "" {
+	if providerID != "" {
 		callback += "&provider_id=" + url.QueryEscape(providerID)
+	}
+	if explicitHost != "" {
+		callback += "&host=" + url.QueryEscape(explicitHost)
+	}
+	if state != "" {
+		callback += "&state=" + url.QueryEscape(state)
 	}
 	c.Redirect(http.StatusFound, "/login?return_to="+url.QueryEscape(callback))
 }
@@ -1453,13 +1481,20 @@ func (h *proxyHandler) ProxyCallback(c *gin.Context) {
 		writeProxyError(c, http.StatusServiceUnavailable, "proxy provider service is not configured")
 		return
 	}
+	setProxyNoStoreHeaders(c)
 	principal := apiMiddleware.PrincipalFromContext(c)
 	if strings.TrimSpace(principal.UserID) == "" {
 		c.Redirect(http.StatusFound, "/login?return_to="+url.QueryEscape(c.Request.URL.RequestURI()))
 		return
 	}
 	target := proxyReturnTo(c)
-	result, err := h.service.ProxyAuth(c.Request.Context(), principal, proxyAuthInputForReturnTo(c, target))
+	explicitHost := strings.TrimSpace(c.Query("host"))
+	state := strings.TrimSpace(c.Query("state"))
+	input := proxyAuthInputForReturnTo(c, target)
+	if explicitHost != "" {
+		input.ForwardedHost = explicitHost
+	}
+	result, err := h.service.ProxyAuth(c.Request.Context(), principal, input)
 	if err != nil {
 		writeError(c, err)
 		return
@@ -1468,7 +1503,31 @@ func (h *proxyHandler) ProxyCallback(c *gin.Context) {
 		writeProxyAuthResult(c, result)
 		return
 	}
-	session, err := h.service.IssueProxySession(c.Request.Context(), principal, apiMiddleware.AccessContextFromContext(c))
+	providerID := firstNonEmpty(result.Provider.ID, c.Query("provider_id"), c.Query("providerID"))
+	if result.ProxyMode == domainprovider.ProxyModeForwardAuthSingleApp && state != "" {
+		if ticketSvc := h.ticketService(); ticketSvc != nil {
+			appHost, appScheme, appReturnPath := extractHostSchemeAndPath(firstNonEmpty(result.OriginalURL, target), explicitHost)
+			issued, ticketErr := ticketSvc.IssueProxyTicket(c.Request.Context(), principal, apiMiddleware.AccessContextFromContext(c), domainprovider.ProxyTicketIssueInput{
+				ProviderID: providerID,
+				Host:       appHost,
+				ReturnPath: appReturnPath,
+				State:      state,
+				SourceIP:   c.ClientIP(),
+			})
+			if ticketErr != nil {
+				writeError(c, ticketErr)
+				return
+			}
+			c.Redirect(http.StatusFound, buildAppCallbackTarget(issued.Host, appScheme, issued.ProviderID, issued.Ticket, state))
+			return
+		}
+	}
+	var session domainprovider.ProxySession
+	if ticketSvc := h.ticketService(); ticketSvc != nil && providerID != "" {
+		session, err = ticketSvc.IssueProxySessionForProvider(c.Request.Context(), principal, apiMiddleware.AccessContextFromContext(c), providerID)
+	} else {
+		session, err = h.service.IssueProxySession(c.Request.Context(), principal, apiMiddleware.AccessContextFromContext(c))
+	}
 	if err != nil {
 		writeError(c, err)
 		return
@@ -1478,32 +1537,30 @@ func (h *proxyHandler) ProxyCallback(c *gin.Context) {
 }
 
 func (h *proxyHandler) ProxyLogout(c *gin.Context) {
-	cookieDomain := ""
-	if h.service != nil {
-		if domain, err := h.service.ProxyCookieDomain(c.Request.Context(), proxyAuthInputFromRequest(c)); err == nil {
-			cookieDomain = domain
-		}
-	}
-	clearProxySessionCookie(c, cookieDomain)
-	c.String(http.StatusOK, "OK")
+	h.handleProxyLogout(c, false)
 }
 
 func proxyAuthInputFromRequest(c *gin.Context) domainprovider.ProxyAuthInput {
-	accessCtx := apiMiddleware.AccessContextFromContext(c)
-	return domainprovider.ProxyAuthInput{
-		ProviderID:       firstNonEmpty(c.Query("provider_id"), c.Query("providerID")),
-		OriginalURL:      firstNonEmpty(c.GetHeader("X-Original-URL"), c.GetHeader("X-Original-Uri"), c.Query("return_to")),
-		ForwardedHost:    c.GetHeader("X-Forwarded-Host"),
-		ForwardedProto:   c.GetHeader("X-Forwarded-Proto"),
-		ForwardedURI:     c.GetHeader("X-Forwarded-Uri"),
-		RequestHost:      c.Request.Host,
-		RequestPath:      c.Request.URL.RequestURI(),
-		Method:           c.Request.Method,
-		Redirect:         proxyRedirectRequested(c),
-		SessionToken:     proxySessionTokenFromRequest(c),
-		SourceIP:         c.ClientIP(),
-		MFAAuthenticated: accessContextMFA(accessCtx),
+	input, err := parseStrictProxyAuthInput(c)
+	if err != nil {
+		return domainprovider.ProxyAuthInput{
+			ProviderID:       firstNonEmpty(c.Query("provider_id"), c.Query("providerID")),
+			OriginalURL:      firstNonEmpty(c.GetHeader("X-Original-URL"), c.GetHeader("X-Original-Uri")),
+			ForwardedHost:    c.GetHeader("X-Forwarded-Host"),
+			ForwardedProto:   c.GetHeader("X-Forwarded-Proto"),
+			ForwardedURI:     c.GetHeader("X-Forwarded-Uri"),
+			RequestHost:      c.Request.Host,
+			RequestPath:      c.Request.URL.RequestURI(),
+			Method:           c.Request.Method,
+			OriginalMethod:   firstNonEmpty(c.GetHeader("X-Original-Method"), c.GetHeader("X-Forwarded-Method"), c.Request.Method),
+			Redirect:         proxyRedirectRequested(c),
+			SessionToken:     proxySessionTokenFromRequest(c),
+			HostSessionToken: proxyHostSessionTokenFromRequest(c, firstNonEmpty(c.Query("provider_id"), c.Query("providerID"))),
+			SourceIP:         c.ClientIP(),
+			MFAAuthenticated: accessContextMFA(apiMiddleware.AccessContextFromContext(c)),
+		}
 	}
+	return input
 }
 
 func proxyAuthInputForReturnTo(c *gin.Context, target string) domainprovider.ProxyAuthInput {
@@ -1631,8 +1688,15 @@ func requestIsHTTPS(c *gin.Context) bool {
 }
 
 func writeProxyAuthResult(c *gin.Context, result domainprovider.ProxyAuthResult) {
+	setProxyNoStoreHeaders(c)
 	switch result.Decision {
 	case domainprovider.ProxyDecisionAllow:
+		if result.CORSPreflightAllowed {
+			c.Header("X-Soha-Proxy-Decision", domainprovider.ProxyDecisionAllow)
+			c.Header("X-Soha-Proxy-Skipped", "true")
+			c.Status(http.StatusNoContent)
+			return
+		}
 		for key, value := range result.Headers {
 			if strings.TrimSpace(key) != "" && strings.TrimSpace(value) != "" {
 				c.Header(key, value)
@@ -1644,10 +1708,14 @@ func writeProxyAuthResult(c *gin.Context, result domainprovider.ProxyAuthResult)
 		}
 		c.String(http.StatusOK, "OK")
 	case domainprovider.ProxyDecisionLogin:
+		c.Header("X-Soha-Proxy-Decision", domainprovider.ProxyDecisionLogin)
+		if !result.BrowserNavigation {
+			c.String(http.StatusUnauthorized, firstNonEmpty(result.Reason, "authentication required"))
+			return
+		}
 		loginURL := firstNonEmpty(result.LoginURL, "/login")
 		c.Header("Location", loginURL)
 		c.Header("X-Soha-Login-URL", loginURL)
-		c.Header("X-Soha-Proxy-Decision", domainprovider.ProxyDecisionLogin)
 		if proxyRedirectRequested(c) {
 			c.Redirect(http.StatusFound, loginURL)
 			return

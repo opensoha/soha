@@ -56,8 +56,12 @@ func New(cfg cfgpkg.Config, logger *zap.Logger, client *k8sagent.Client, runtime
 	}
 
 	router := gin.New()
-	if err := router.SetTrustedProxies(nil); err != nil {
-		panic(fmt.Sprintf("disable trusted proxies: %v", err))
+	var trustedProxies []string
+	if len(cfg.HTTP.TrustedProxies) > 0 {
+		trustedProxies = cfg.HTTP.TrustedProxies
+	}
+	if err := router.SetTrustedProxies(trustedProxies); err != nil {
+		panic(fmt.Sprintf("configure trusted proxies: %v", err))
 	}
 	router.Use(apiMiddleware.RequestID())
 	httpLogger := logger.Named("http")

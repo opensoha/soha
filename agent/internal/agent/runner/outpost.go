@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"strings"
 	"sync"
 	"time"
@@ -27,8 +26,9 @@ const maxOutpostEventAttempts = 3
 const outpostConfigClockSkew = time.Minute
 
 var (
-	errOutpostUnavailable = errors.New("outpost configuration unavailable")
-	errOutpostDenied      = errors.New("outpost access denied")
+	errOutpostUnavailable  = errors.New("outpost configuration unavailable")
+	errOutpostDenied       = errors.New("outpost access denied")
+	ErrInvalidProxyRequest = errors.New("invalid forward-auth request")
 )
 
 type ForwardAuthRequest struct {
@@ -37,6 +37,7 @@ type ForwardAuthRequest struct {
 	RequestHost  string
 	RequestPath  string
 	SessionToken string
+	Cookies      map[string]string
 	SourceIP     string
 }
 
@@ -93,6 +94,7 @@ type outpostRuntime struct {
 	contactOutpostID   string
 	configurationError string
 	persistenceFailed  bool
+	decisions          *outpostDecisionCache
 }
 
 func newOutpostRuntime(encodedPublicKey string) (*outpostRuntime, error) {
@@ -137,7 +139,7 @@ func newConfiguredOutpostRuntime(cfg cfgpkg.OutpostConfig, baseURL string) (*out
 			return nil, err
 		}
 	}
-	return &outpostRuntime{trustedKeys: keys, state: store, floor: floor, instanceID: instanceID, processEpoch: epoch.String(), controlEnabled: cfg.RuntimeControlEnabled}, nil
+	return &outpostRuntime{trustedKeys: keys, state: store, floor: floor, instanceID: instanceID, processEpoch: epoch.String(), controlEnabled: cfg.RuntimeControlEnabled, decisions: newOutpostDecisionCache(cfg.DecisionCacheTTL)}, nil
 }
 
 func (r *Runner) startOutpost(ctx context.Context) {
@@ -261,33 +263,54 @@ func (r *Runner) CheckOutpostAccess(ctx context.Context, request ForwardAuthRequ
 		return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusServiceUnavailable}, err
 	}
 	defer r.outpost.finishCheck()
-	config, route, skip, err := r.outpost.route(request.RequestHost, request.RequestPath, time.Now())
+	config, route, canonicalPath, skip, err := r.outpost.route(request.RequestHost, request.RequestPath, time.Now())
 	if err != nil {
+		if errors.Is(err, ErrInvalidProxyRequest) {
+			return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusBadRequest}, err
+		}
 		return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusServiceUnavailable}, err
 	}
 	if skip {
 		return ForwardAuthResult{Decision: "allow", StatusCode: http.StatusNoContent}, nil
 	}
-	checked, err := r.apiClient().CheckIdentityOutpostAccess(ctx, config.OutpostID, sohaapi.IdentityOutpostAccessCheckRequest{
-		ConfigurationVersion: config.ConfigurationVersion, Method: request.Method, OriginalURL: request.OriginalURL,
-		ProviderID: route.ProviderID, RequestHost: request.RequestHost, RequestPath: request.RequestPath,
-		SessionToken: request.SessionToken, SourceIP: request.SourceIP,
+	sessionToken := resolveOutpostSessionToken(request, route.ProviderID)
+	now := time.Now()
+	cacheKey := outpostDecisionCacheKey(config.ConfigurationVersion, route.ProviderID, request.RequestHost, canonicalPath, request.Method, sessionToken, request.SourceIP)
+	if sessionToken != "" {
+		if cached, ok := r.outpost.decisions.get(cacheKey, now); ok {
+			return cached, nil
+		}
+	}
+	return r.outpost.decisions.do(cacheKey, func() (ForwardAuthResult, error) {
+		if sessionToken != "" {
+			if cached, ok := r.outpost.decisions.get(cacheKey, time.Now()); ok {
+				return cached, nil
+			}
+		}
+		checked, err := r.apiClient().CheckIdentityOutpostAccess(ctx, config.OutpostID, sohaapi.IdentityOutpostAccessCheckRequest{
+			ConfigurationVersion: config.ConfigurationVersion, Method: request.Method, OriginalURL: request.OriginalURL,
+			ProviderID: route.ProviderID, RequestHost: request.RequestHost, RequestPath: canonicalPath,
+			SessionToken: sessionToken, SourceIP: request.SourceIP,
+		})
+		if err != nil || !validOutpostAccessCheck(checked) {
+			r.outpost.markCheckFailure()
+			r.reportOutpostEvent(ctx, sohaapi.CheckFailed, "check_failed", "core_check_failed")
+			return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusServiceUnavailable}, errOutpostUnavailable
+		}
+		result := ForwardAuthResult{
+			Decision: string(checked.Decision), Headers: cleanOutpostHeaders(checked.Headers),
+			RedirectURL: checked.RedirectURL, StatusCode: checked.StatusCode,
+		}
+		if checked.Decision == sohaapi.IdentityOutpostAccessCheckDecisionAllow {
+			if sessionToken != "" {
+				r.outpost.decisions.set(cacheKey, result, time.Now())
+			}
+			return result, nil
+		}
+		r.outpost.markDenied()
+		r.reportOutpostEvent(ctx, sohaapi.CheckDenied, "check_denied", checked.Reason)
+		return result, errOutpostDenied
 	})
-	if err != nil || !validOutpostAccessCheck(checked) {
-		r.outpost.markCheckFailure()
-		r.reportOutpostEvent(ctx, sohaapi.CheckFailed, "check_failed", "core_check_failed")
-		return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusServiceUnavailable}, errOutpostUnavailable
-	}
-	result := ForwardAuthResult{
-		Decision: string(checked.Decision), Headers: cleanOutpostHeaders(checked.Headers),
-		RedirectURL: checked.RedirectURL, StatusCode: checked.StatusCode,
-	}
-	if checked.Decision == sohaapi.IdentityOutpostAccessCheckDecisionAllow {
-		return result, nil
-	}
-	r.outpost.markDenied()
-	r.reportOutpostEvent(ctx, sohaapi.CheckDenied, "check_denied", checked.Reason)
-	return result, errOutpostDenied
 }
 
 func validOutpostAccessCheck(checked sohaapi.IdentityOutpostAccessCheck) bool {
@@ -404,17 +427,20 @@ func (o *outpostRuntime) applyConfigurationLocked(config sohaapi.IdentityOutpost
 	o.configurationError = ""
 	o.desiredVersion = config.ConfigurationVersion
 	o.lastClaimAt = now.UTC()
+	o.decisions.clear()
 	return nil
 }
 
 func validateOutpostRoutes(routes []sohaapi.IdentityOutpostRoute) error {
 	for _, route := range routes {
-		if strings.TrimSpace(route.Host) == "" || strings.TrimSpace(route.ProviderID) == "" ||
-			(strings.TrimSpace(route.PathPrefix) != "" && !strings.HasPrefix(route.PathPrefix, "/")) {
+		if _, err := contractauth.NormalizeProxyHost(route.Host); err != nil || strings.TrimSpace(route.ProviderID) == "" {
+			return errors.New("outpost configuration contains an invalid route")
+		}
+		if _, err := contractauth.ValidateProxyPathPrefix(route.PathPrefix); err != nil {
 			return errors.New("outpost configuration contains an invalid route")
 		}
 		for _, skipPath := range route.SkipPaths {
-			if !strings.HasPrefix(strings.TrimSpace(skipPath), "/") {
+			if _, err := contractauth.ValidateProxySkipPath(skipPath); err != nil {
 				return errors.New("outpost configuration contains an invalid skip path")
 			}
 		}
@@ -437,33 +463,46 @@ func outpostConfigPayload(config sohaapi.IdentityOutpostRuntimeConfig) []byte {
 	return encoded
 }
 
-func (o *outpostRuntime) route(host, requestPath string, now time.Time) (sohaapi.IdentityOutpostRuntimeConfig, sohaapi.IdentityOutpostRoute, bool, error) {
+func (o *outpostRuntime) route(host, requestPath string, now time.Time) (sohaapi.IdentityOutpostRuntimeConfig, sohaapi.IdentityOutpostRoute, string, bool, error) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if o.config == nil || o.configurationError != "" || (!now.Before(o.config.ExpiresAt) || !now.Before(o.leaseDeadline)) {
-		return sohaapi.IdentityOutpostRuntimeConfig{}, sohaapi.IdentityOutpostRoute{}, false, errOutpostUnavailable
+		return sohaapi.IdentityOutpostRuntimeConfig{}, sohaapi.IdentityOutpostRoute{}, "", false, errOutpostUnavailable
 	}
-	host = strings.ToLower(strings.TrimSpace(strings.Split(host, ":")[0]))
-	cleanPath := path.Clean("/" + strings.TrimPrefix(requestPath, "/"))
+	cleanPath, err := contractauth.CanonicalizeProxyPath(requestPath)
+	if err != nil {
+		return sohaapi.IdentityOutpostRuntimeConfig{}, sohaapi.IdentityOutpostRoute{}, "", false, ErrInvalidProxyRequest
+	}
+	reqHost, _ := contractauth.SplitProxyHostPort(host)
+	if reqHost == "" {
+		return sohaapi.IdentityOutpostRuntimeConfig{}, sohaapi.IdentityOutpostRoute{}, "", false, ErrInvalidProxyRequest
+	}
 	var selected *sohaapi.IdentityOutpostRoute
+	selectedPrefixLen := -1
 	for _, route := range o.config.Routes {
-		prefix := path.Clean(firstNonEmpty(strings.TrimSpace(route.PathPrefix), "/"))
-		if strings.EqualFold(host, strings.TrimSpace(route.Host)) && hasPathPrefix(cleanPath, prefix) {
-			if selected == nil || len(prefix) > len(path.Clean(firstNonEmpty(selected.PathPrefix, "/"))) {
+		prefix, prefErr := contractauth.ValidateProxyPathPrefix(route.PathPrefix)
+		if prefErr != nil {
+			continue
+		}
+		routeHost, _ := contractauth.SplitProxyHostPort(route.Host)
+		if strings.EqualFold(reqHost, routeHost) && contractauth.ProxyPathHasPrefix(cleanPath, prefix) {
+			if selected == nil || len(prefix) > selectedPrefixLen {
 				copy := route
 				selected = &copy
+				selectedPrefixLen = len(prefix)
 			}
 		}
 	}
 	if selected != nil {
 		for _, skipPath := range selected.SkipPaths {
-			if hasPathPrefix(cleanPath, path.Clean(skipPath)) {
-				return *o.config, *selected, true, nil
+			validSkip, skipErr := contractauth.ValidateProxySkipPath(skipPath)
+			if skipErr == nil && contractauth.ProxyPathHasPrefix(cleanPath, validSkip) {
+				return *o.config, *selected, cleanPath, true, nil
 			}
 		}
-		return *o.config, *selected, false, nil
+		return *o.config, *selected, cleanPath, false, nil
 	}
-	return sohaapi.IdentityOutpostRuntimeConfig{}, sohaapi.IdentityOutpostRoute{}, false, errOutpostUnavailable
+	return sohaapi.IdentityOutpostRuntimeConfig{}, sohaapi.IdentityOutpostRoute{}, "", false, errOutpostUnavailable
 }
 
 func (o *outpostRuntime) status(now time.Time) OutpostStatus {
@@ -525,10 +564,6 @@ func cleanOutpostHeaders(headers map[string]string) map[string]string {
 		}
 	}
 	return clean
-}
-
-func hasPathPrefix(requestPath, prefix string) bool {
-	return prefix == "/" || requestPath == prefix || strings.HasPrefix(requestPath, strings.TrimSuffix(prefix, "/")+"/")
 }
 
 func decodeBase64(value string) ([]byte, error) {

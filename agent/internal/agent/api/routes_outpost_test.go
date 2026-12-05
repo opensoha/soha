@@ -118,3 +118,66 @@ func TestOutpostReadinessFailsWithoutSignedConfiguration(t *testing.T) {
 		t.Fatalf("readiness status = %d, want %d", recorder.Code, http.StatusServiceUnavailable)
 	}
 }
+
+func TestW5OutpostForwardAuthTrustedProxiesVerbsConflictsAndXHR(t *testing.T) {
+	runtime := &fakeOutpostRuntime{ready: true}
+	server := New(cfgpkg.Config{
+		HTTP: cfgpkg.HTTPConfig{
+			Addr:           "127.0.0.1:0",
+			BasePath:       "/api/v1",
+			TrustedProxies: []string{"127.0.0.1/32"},
+		},
+		ControlPlane: cfgpkg.ControlPlaneConfig{Outpost: cfgpkg.OutpostConfig{Enabled: true}},
+	}, zap.NewNop(), nil, runtime)
+
+	// 1) Trusted proxy resolves real ClientIP from X-Forwarded-For and supports POST/HEAD.
+	for _, method := range []string{http.MethodPost, http.MethodHead} {
+		req := httptest.NewRequest(method, "/api/v1/outpost/forward-auth", nil)
+		req.RemoteAddr = "127.0.0.1:44444"
+		req.Header.Set("X-Forwarded-For", "198.51.100.42")
+		req.Header.Set("X-Forwarded-Host", "app.example.com")
+		req.Header.Set("X-Forwarded-Uri", "/private")
+		rec := httptest.NewRecorder()
+		server.httpServer.Handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("%s forward-auth status = %d, want 204", method, rec.Code)
+		}
+		if runtime.request.SourceIP != "198.51.100.42" {
+			t.Fatalf("SourceIP = %q, want 198.51.100.42 from trusted proxy", runtime.request.SourceIP)
+		}
+	}
+
+	// 2) Conflicting X-Original-URL vs X-Forwarded-Host -> 400 Bad Request.
+	conflictReq := httptest.NewRequest(http.MethodGet, "/api/v1/outpost/forward-auth", nil)
+	conflictReq.Header.Set("X-Original-URL", "https://good.example/private")
+	conflictReq.Header.Set("X-Forwarded-Host", "evil.example")
+	conflictRec := httptest.NewRecorder()
+	server.httpServer.Handler.ServeHTTP(conflictRec, conflictReq)
+	if conflictRec.Code != http.StatusBadRequest {
+		t.Fatalf("conflicting header status = %d, want 400", conflictRec.Code)
+	}
+
+	// 3) Path traversal -> 400 Bad Request.
+	travReq := httptest.NewRequest(http.MethodGet, "/api/v1/outpost/forward-auth", nil)
+	travReq.Header.Set("X-Forwarded-Host", "app.example.com")
+	travReq.Header.Set("X-Forwarded-Uri", "/public/%2e%2e/admin")
+	travRec := httptest.NewRecorder()
+	server.httpServer.Handler.ServeHTTP(travRec, travReq)
+	if travRec.Code != http.StatusBadRequest {
+		t.Fatalf("traversal status = %d, want 400", travRec.Code)
+	}
+
+	// 4) Unauthenticated XHR gets 401 instead of 302 HTML redirect.
+	runtime.result = runnerpkg.ForwardAuthResult{
+		Decision: "redirect", StatusCode: http.StatusFound, RedirectURL: "https://soha.example/api/v1/provider/proxy/start",
+	}
+	xhrReq := httptest.NewRequest(http.MethodGet, "/api/v1/outpost/forward-auth", nil)
+	xhrReq.Header.Set("X-Forwarded-Host", "app.example.com")
+	xhrReq.Header.Set("X-Forwarded-Uri", "/api/items")
+	xhrReq.Header.Set("X-Requested-With", "XMLHttpRequest")
+	xhrRec := httptest.NewRecorder()
+	server.httpServer.Handler.ServeHTTP(xhrRec, xhrReq)
+	if xhrRec.Code != http.StatusUnauthorized || xhrRec.Header().Get("Location") != "" {
+		t.Fatalf("XHR redirect response = %d Location=%q, want 401 without Location", xhrRec.Code, xhrRec.Header().Get("Location"))
+	}
+}

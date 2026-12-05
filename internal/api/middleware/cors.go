@@ -40,6 +40,11 @@ func CORS(allowedOrigins []string) gin.HandlerFunc {
 			c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		}
 		if c.Request.Method == http.MethodOptions {
+			// Let ForwardAuth decide OPTIONS preflight per-provider instead of bypassing auth with 204.
+			if strings.HasSuffix(c.Request.URL.Path, "/provider/proxy/auth") {
+				c.Next()
+				return
+			}
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}

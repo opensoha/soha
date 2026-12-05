@@ -69,10 +69,26 @@ func (s *Service) oidcProviderSetup(ctx context.Context, provider domainprovider
 	return nil
 }
 
-func (s *Service) proxyProviderSetup(ctx context.Context, provider domainprovider.Provider, base string, setup *sohaapi.IdentityProviderSetup) error {
-	if len(configStringSlice(provider.Config, "externalHosts", "external_hosts", "hosts")) == 0 {
+func appendProxyConfigSetupIssues(provider domainprovider.Provider, base string, setup *sohaapi.IdentityProviderSetup) {
+	externalHosts := configStringSlice(provider.Config, "externalHosts", "external_hosts", "hosts")
+	if len(externalHosts) == 0 {
 		setup.Issues = append(setup.Issues, "proxy_external_host_missing")
 	}
+	for _, header := range configStringMap(provider.Config, "headerMappings", "header_mappings") {
+		if trimmed := strings.TrimSpace(header); trimmed != "" && contractauth.IsDangerousProxyHeader(trimmed) {
+			setup.Issues = append(setup.Issues, "proxy_header_mapping_invalid")
+			break
+		}
+	}
+	if cookieDomain := strings.TrimSpace(configString(provider.Config, "cookieDomain", "cookie_domain")); cookieDomain != "" {
+		if validatePSLCookieDomain(cookieDomain, base, externalHosts) != nil {
+			setup.Issues = append(setup.Issues, "proxy_cookie_domain_mismatch")
+		}
+	}
+}
+
+func (s *Service) proxyProviderSetup(ctx context.Context, provider domainprovider.Provider, base string, setup *sohaapi.IdentityProviderSetup) error {
+	appendProxyConfigSetupIssues(provider, base, setup)
 	if base != "" {
 		setup.Endpoints.LoginURL = base + "/api/v1/provider/proxy/start?provider_id=" + url.QueryEscape(provider.ID)
 	}

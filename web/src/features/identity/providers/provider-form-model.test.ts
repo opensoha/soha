@@ -59,14 +59,16 @@ describe('provider form model', () => {
   it('keeps provider defaults aligned with current runtime behavior', () => {
     expect(defaultProviderValues()).toMatchObject({
       enabled: true,
-      proxyMode: 'forward_auth',
-      proxyAllowPrivateUpstream: false,
+      proxyMode: 'forward_auth_single_app',
       proxyPathPrefix: '/',
       proxyWebsocketEnabled: true,
       status: 'enabled',
       type: 'oidc',
     })
-    expect(proxyModeOptions).toContainEqual({ label: 'Reverse proxy', value: 'reverse_proxy' })
+    expect(proxyModeOptions.map((o) => o.value)).toEqual([
+      'forward_auth_single_app',
+      'forward_auth_domain',
+    ])
   })
 
   it('reads legacy proxy keys and writes one canonical config without losing advanced values', () => {
@@ -75,7 +77,7 @@ describe('provider form model', () => {
       proxyExternalHosts: ['grafana.example.com'],
       proxyHeaderEmail: 'X-Email',
       proxyHeaderUser: 'X-User',
-      proxyAllowPrivateUpstream: true,
+      proxyMode: 'forward_auth_single_app',
       proxyOutpostId: 'edge-1',
       proxyPathPrefix: '/grafana',
       proxySkipAuthPaths: ['/healthz', '/public'],
@@ -95,12 +97,12 @@ describe('provider form model', () => {
         customSetting: 'preserved',
         externalHosts: ['grafana.example.com'],
         headerMappings: expect.objectContaining({ user: 'X-User', email: 'X-Email' }),
+        mode: 'forward_auth_single_app',
         outpostId: 'edge-1',
         pathPrefix: '/grafana',
         skipAuthPaths: ['/healthz', '/public'],
         upstreamUrl: 'http://grafana:3000',
         websocketEnabled: true,
-        allowPrivateUpstream: true,
       }),
     })
   })

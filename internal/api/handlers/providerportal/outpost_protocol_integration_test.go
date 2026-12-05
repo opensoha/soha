@@ -58,7 +58,7 @@ func TestOutpostProtocolHTTPWithPostgres(t *testing.T) {
 	ssoNoError(t, os.Chmod(directory, 0700))
 	startAgent := func(trust []byte, controlToken string) func() {
 		t.Helper()
-		config := fmt.Sprintf("app:\n  env: development\nhttp:\n  addr: :%d\n  base_path: /api/v1\nauth:\n  bearer_token_file: %s\nlogger:\n  level: error\nkubernetes:\n  enabled: false\ncontrol_plane:\n  enabled: true\n  base_url: %s\n  bearer_token_file: %s\n  outpost:\n    enabled: true\n    agent_id: %s\n    protocol_version: v1\n    trust_key_id: protocol-test-key\n    trust_public_key: %s\n    poll_interval: 200ms\n    heartbeat_interval: 200ms\n", port, filepath.Join(directory, "agent-token"), f.server.URL, filepath.Join(directory, "control-token"), outpost.ID, base64.StdEncoding.EncodeToString(trust))
+		config := fmt.Sprintf("app:\n  env: development\nhttp:\n  addr: :%d\n  base_path: /api/v1\nauth:\n  bearer_token_file: %s\nlogger:\n  level: error\nkubernetes:\n  enabled: false\ncontrol_plane:\n  enabled: true\n  base_url: %s\n  bearer_token_file: %s\n  outpost:\n    enabled: true\n    agent_id: %s\n    protocol_version: v1\n    trust_key_id: protocol-test-key\n    trust_public_key: %s\n    poll_interval: 200ms\n    heartbeat_interval: 200ms\n    decision_cache_ttl: 0s\n", port, filepath.Join(directory, "agent-token"), f.server.URL, filepath.Join(directory, "control-token"), outpost.ID, base64.StdEncoding.EncodeToString(trust))
 		return startSSOTestAgent(t, binary, directory, config, agentToken, controlToken)
 	}
 	check := func(token, cookie, mode, host string, status int) http.Header {

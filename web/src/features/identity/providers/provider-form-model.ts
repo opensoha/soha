@@ -11,7 +11,7 @@ import type {
   IdentityRuntimeProviderType,
 } from './types'
 
-export type ProxyMode = 'forward_auth' | 'reverse_proxy'
+export type ProxyMode = 'forward_auth_single_app' | 'forward_auth_domain'
 
 export type SAMLNameIDFormatURN =
   | 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress'
@@ -65,12 +65,14 @@ export interface ProviderFormValues {
   proxyExternalHosts: string[]
   proxyHeaderEmail: string
   proxyHeaderGroups: string
+  proxyHeaderName: string
+  proxyHeaderProjects: string
   proxyHeaderRoles: string
+  proxyHeaderTags: string
   proxyHeaderTeams: string
   proxyHeaderUser: string
   proxyHeaderUserId: string
   proxyMode: ProxyMode
-  proxyAllowPrivateUpstream: boolean
   proxyOutpostId: string
   proxyPathPrefix: string
   proxySkipAuthPaths: string[]
@@ -128,8 +130,8 @@ export const providerStatusOptions: Array<{
 ]
 
 export const proxyModeOptions: Array<{ label: string; value: ProxyMode }> = [
-  { label: 'Forward auth', value: 'forward_auth' },
-  { label: 'Reverse proxy', value: 'reverse_proxy' },
+  { label: 'Forward auth (Single app / Cross-domain)', value: 'forward_auth_single_app' },
+  { label: 'Forward auth (Shared parent domain)', value: 'forward_auth_domain' },
 ]
 
 export const oidcClientStatusOptions: Array<{
@@ -157,6 +159,7 @@ export const oidcGrantTypeOptions = [
 export const defaultProxyHeaders = {
   email: 'X-Soha-Email',
   groups: 'X-Soha-Groups',
+  name: 'X-Soha-Name',
   roles: 'X-Soha-Roles',
   teams: 'X-Soha-Teams',
   user: 'X-Soha-User',
@@ -296,20 +299,24 @@ function proxyConfigFromValues(
   const externalHosts = compactStrings(values.proxyExternalHosts)
   if (externalHosts.length) config.externalHosts = externalHosts
   setStringConfig(config, 'upstreamUrl', values.proxyUpstreamUrl)
-  setStringConfig(config, 'mode', values.proxyMode || 'forward_auth')
-  setStringConfig(config, 'cookieDomain', values.proxyCookieDomain)
+  setStringConfig(config, 'mode', values.proxyMode || 'forward_auth_single_app')
+  if (values.proxyMode === 'forward_auth_domain') {
+    setStringConfig(config, 'cookieDomain', values.proxyCookieDomain)
+  }
   setStringConfig(config, 'pathPrefix', values.proxyPathPrefix)
   setStringConfig(config, 'outpostId', values.proxyOutpostId)
   const skipAuthPaths = compactStrings(values.proxySkipAuthPaths)
   if (skipAuthPaths.length) config.skipAuthPaths = skipAuthPaths
   config.websocketEnabled = Boolean(values.proxyWebsocketEnabled)
-  config.allowPrivateUpstream = Boolean(values.proxyAllowPrivateUpstream)
 
   const headerMappings: Record<string, string> = {}
   const headerValues = {
     email: values.proxyHeaderEmail,
     groups: values.proxyHeaderGroups,
+    name: values.proxyHeaderName,
+    projects: values.proxyHeaderProjects,
     roles: values.proxyHeaderRoles,
+    tags: values.proxyHeaderTags,
     teams: values.proxyHeaderTeams,
     user: values.proxyHeaderUser,
     userId: values.proxyHeaderUserId,
@@ -332,12 +339,14 @@ export function defaultProviderValues(): ProviderFormValues {
     proxyExternalHosts: [],
     proxyHeaderEmail: defaultProxyHeaders.email,
     proxyHeaderGroups: defaultProxyHeaders.groups,
+    proxyHeaderName: defaultProxyHeaders.name,
+    proxyHeaderProjects: defaultProxyHeaders.projects,
     proxyHeaderRoles: defaultProxyHeaders.roles,
+    proxyHeaderTags: defaultProxyHeaders.tags,
     proxyHeaderTeams: defaultProxyHeaders.teams,
     proxyHeaderUser: defaultProxyHeaders.user,
     proxyHeaderUserId: defaultProxyHeaders.userId,
-    proxyMode: 'forward_auth',
-    proxyAllowPrivateUpstream: false,
+    proxyMode: 'forward_auth_single_app',
     proxyOutpostId: '',
     proxyPathPrefix: '/',
     proxySkipAuthPaths: [],
@@ -375,16 +384,19 @@ export function providerValuesFor(item: IdentityProvider): ProviderFormValues {
     ),
     proxyHeaderEmail: headerMappings.email || defaultProxyHeaders.email,
     proxyHeaderGroups: headerMappings.groups || defaultProxyHeaders.groups,
+    proxyHeaderName: headerMappings.name || defaultProxyHeaders.name,
+    proxyHeaderProjects: headerMappings.projects || defaultProxyHeaders.projects,
     proxyHeaderRoles: headerMappings.roles || defaultProxyHeaders.roles,
+    proxyHeaderTags: headerMappings.tags || defaultProxyHeaders.tags,
     proxyHeaderTeams: headerMappings.teams || defaultProxyHeaders.teams,
     proxyHeaderUser: headerMappings.user || defaultProxyHeaders.user,
     proxyHeaderUserId: headerMappings.userId || defaultProxyHeaders.userId,
-    proxyMode: configString(config, 'mode') === 'reverse_proxy' ? 'reverse_proxy' : 'forward_auth',
-    proxyAllowPrivateUpstream: configBoolean(
-      config,
-      'allowPrivateUpstream',
-      'allow_private_upstream',
-    ),
+    proxyMode:
+      configString(config, 'mode') === 'forward_auth_domain' ||
+      (configString(config, 'mode') !== 'forward_auth_single_app' &&
+        Boolean(configString(config, 'cookieDomain', 'cookie_domain')))
+        ? 'forward_auth_domain'
+        : 'forward_auth_single_app',
     proxyOutpostId: configString(config, 'outpostId', 'outpost_id'),
     proxyPathPrefix:
       configString(
