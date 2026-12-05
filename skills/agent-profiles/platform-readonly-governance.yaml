@@ -8,6 +8,7 @@ providerKind: soha-agent-runtime
 skillRefs:
   - compute-sre
   - gateway-governance
+  - workspace-collaboration
 mcpPresetRefs:
   - platform-readonly-governance
 capabilityRefs:
@@ -30,6 +31,21 @@ enabledToolRefs:
   - gateway.manifest.read
   - gateway.governance.status
   - gateway.audit_logs.list
+  - gateway.clients.list
+  - gateway.service_accounts.list
+  - gateway.tokens.list
+  - gateway.tool_grants.list
+  - gateway.access_policies.list
+  - gateway.skill_bindings.list
+  - gateway.approvals.list
+  - gateway.relay.upstreams.list
+  - gateway.relay.model_routes.list
+  - gateway.relay.model_calls.list
+  - assistant_mesh.assets.list
+  - assistant_mesh.delegations.list
+  - assistant_mesh.inquiries.list
+  - assistant_mesh.inquiries.get
+  - portal.inbox.list
 disabledToolRefs:
   - k8s.exec
   - k8s.apply

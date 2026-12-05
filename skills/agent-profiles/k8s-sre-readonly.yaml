@@ -39,6 +39,13 @@ enabledToolRefs:
   - k8s.storage.context
   - k8s.nodes.detail
   - k8s.events.list
+  - k8s.tls_certificates.list
+  - k8s.secrets.certificate.read
+  - k8s.workloads.finops.read
+  - k8s.crds.list
+  - k8s.custom_resources.list
+  - k8s.deployments.metrics
+  - k8s.pods.metrics
 disabledToolRefs:
   - k8s.exec
   - k8s.apply

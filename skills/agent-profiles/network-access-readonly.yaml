@@ -2,7 +2,7 @@ schemaVersion: opensoha.dev/agent-profile/v1
 id: network-access-readonly
 name: Network Access Readonly
 version: 0.1.0
-description: Read-only profile for inspecting VPN profiles, selection policies, endpoint onboarding, linkage events, and proxy connections.
+description: "Read-only profile for inspecting VPN profiles, selection policies, endpoint onboarding, linkage events, and proxy connections."
 mode: inspection
 providerKind: soha-agent-runtime
 skillRefs:
@@ -25,6 +25,14 @@ enabledToolRefs:
   - network_access.endpoint_response.events.list
   - network_access.proxy_instances.list
   - network_access.proxy_connections.list
+  - network_access.access_grants.list
+  - network_access.enrollments.list
+  - network_access.mihomo_profiles.list
+  - network_access.sessions.list
+  - network_access.telemetry.summary
+  - network_access.conflicts.analyze
+  - network_access.policy.preview
+  - network_access.session.coa.plan
 disabledToolRefs:
   - k8s.exec
   - k8s.apply

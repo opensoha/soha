@@ -2,12 +2,13 @@ schemaVersion: opensoha.dev/mcp-preset/v1
 id: platform-ops
 name: Platform Operations Change and Backup
 version: 0.1.0
-description: Approval-bound AI Gateway tools for conditional Kubernetes mutations, Pod exec receipts/assessment, and encrypted platform backups.
+description: "Approval-bound AI Gateway tools for conditional Kubernetes mutations, Pod exec receipts/assessment, and encrypted platform backups."
 riskLevel: high
 skillRefs:
   - k8s-operator
   - k8s-pod-executor
   - platform-backup-operator
+  - network-access-admin
 platformCapabilityRefs:
   - cluster.inventory
   - workload.mutations
@@ -119,6 +120,55 @@ tools:
     requiredScopes:
       - aiClient
       - skill
+  - name: k8s.tls_certificates.retry
+    description: Retry TLS Certificate Issuance
+    riskLevel: mutate
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: network_access.access_grants.create
+    description: Create Network Resource Access Grant
+    riskLevel: high
+    requiredScopes:
+      - subject
+      - device
+      - site
+      - resource
+  - name: network_access.access_grants.revoke
+    description: Revoke Network Resource Access Grant
+    riskLevel: high
+    requiredScopes:
+      - grant
+  - name: network_access.enrollments.create
+    description: Create Network Runtime Enrollment
+    riskLevel: high
+    requiredScopes:
+      - subject
+      - device
+      - runtime
+  - name: network_access.enrollments.revoke
+    description: Revoke Network Runtime Enrollment
+    riskLevel: high
+    requiredScopes:
+      - enrollment
+  - name: network_access.gateways.create
+    description: Create Network Gateway
+    riskLevel: high
+    requiredScopes:
+      - site
+      - runtime
+  - name: network_access.gateways.update
+    description: Update Network Gateway
+    riskLevel: high
+    requiredScopes:
+      - gateway
+      - site
+      - runtime
+  - name: network_access.session.coa.execute
+    description: Execute Network Session Enforcement
+    riskLevel: high
+    requiredScopes:
+      - session
 resources:
   - name: "soha://k8s/runtime"
     description: Scoped Kubernetes runtime context for conditional mutations and Pod execution.

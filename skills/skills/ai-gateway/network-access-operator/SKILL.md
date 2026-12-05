@@ -3,7 +3,7 @@ id: network-access-operator
 name: Network Access Operator
 version: 0.1.0
 category: security
-description: Inspect VPN dashboards, VPN profiles and selection policies, endpoint onboarding and response events, and proxy instance connections through Soha Gateway and `soha network-access`.
+description: Read-only inspection and planning for VPN, proxy instances, access grants, enrollments, sessions, telemetry, policy previews, and CoA plans via Soha Gateway and `soha network-access`.
 capabilityRefs:
   - network_access.vpn.dashboard.read
   - network_access.vpn.profiles.list
@@ -12,6 +12,14 @@ capabilityRefs:
   - network_access.endpoint_response.events.list
   - network_access.proxy_instances.list
   - network_access.proxy_connections.list
+  - network_access.access_grants.list
+  - network_access.enrollments.list
+  - network_access.mihomo_profiles.list
+  - network_access.sessions.list
+  - network_access.telemetry.summary
+  - network_access.conflicts.analyze
+  - network_access.policy.preview
+  - network_access.session.coa.plan
 permissionKeys:
   - ai.gateway.invoke
   - network_access.vpn_dashboard.view
@@ -21,53 +29,65 @@ permissionKeys:
   - network_access.endpoint_response_events.view
   - network_access.proxy_instances.view
   - network_access.proxy_connections.view
+  - network_access.access_grants.view
+  - network_access.mihomo_profiles.view
+  - network_access.sites.view
+  - network_access.sites.update
+  - network_access.telemetry.view
+  - network_access.policy.view
 requiredScopes:
   - aiClient
   - skill
+  - grant
+  - enrollment
+  - device
+  - session
+  - producer
+  - policy
+  - subject
 ---
 
 # Network Access Operator
 
-Use this skill when an AI assistant helps an operator inspect VPN gateway status, VPN profiles and selection policies, endpoint device onboarding queues, endpoint quarantine/response events, and active proxy instances or connections (`mihomo` or `external` engines).
+Use this skill for read-only inspection and non-mutating previews across VPN gateways, proxy instances (`mihomo` or `external` engines only), endpoint onboarding/response, access grants, sessions, telemetry, policy conflicts, and RADIUS CoA plans. Hand off mutations to `network-access-admin`.
 
 ## Operating Contract
 
-- Stay read-only through Gateway MCP inspection tools by default; mutations (session revocation, onboarding approvals, response restoration, proxy connection termination) require explicit CLI/Web confirmation and dedicated write permissions.
-- Respect site, gateway, device, and instance scope filters returned by the Soha server.
-- Never claim `sing-box` or `v2ray` built-in engines are available; only `mihomo` and `external` proxy engines are supported.
+- Stay strictly read/analyze; never mutate grants, enrollments, gateways, or sessions from this skill.
+- Only `mihomo` and `external` proxy engines are supported; never claim `sing-box` or `v2ray` built-in engines exist.
+- For CLI-only infrastructure reads, use `soha network-access <sites|gateways|radius-pools|vpn|onboarding|response|proxy-instances> ...`.
 
 ## Workflow
 
-1. Confirm target site, gateway, device, or proxy instance scope with the operator.
-2. Inspect VPN health with `network_access.vpn.dashboard.read`, then list `network_access.vpn.profiles.list` and `network_access.vpn.selection_policies.list` when diagnosing routing or selection issues.
-3. Inspect pending endpoint enrollment requests with `network_access.endpoint_onboarding.requests.list` and recent containment events with `network_access.endpoint_response.events.list`.
-4. Inspect registered proxy instances with `network_access.proxy_instances.list` and live sessions with `network_access.proxy_connections.list` (passing explicit `instanceId`).
-5. Summarize verified observations, policy IDs, device/instance IDs, and recommended next commands (`soha network-access vpn|onboarding|response|proxy-instances ...`) without executing unapproved changes.
+1. Confirm target site, gateway, subject, device, session, or proxy instance scope.
+2. Inspect VPN/proxy health (`vpn.dashboard.read`, `vpn.profiles.list`, `vpn.selection_policies.list`, `proxy_instances.list`, `proxy_connections.list`, `mihomo_profiles.list`).
+3. Inspect identity/session posture (`access_grants.list`, `enrollments.list`, `endpoint_onboarding.requests.list`, `endpoint_response.events.list`, `sessions.list`, `telemetry.summary`).
+4. Run non-mutating analysis (`policy.preview`, `conflicts.analyze`, `session.coa.plan`) before handing off writes to `network-access-admin`.
 
 ## Examples
 
 ### Input Example
 
-Check VPN gateway status, list pending endpoint onboarding requests, and inspect live connections on proxy instance `proxy-east-1`.
+Check VPN status, active sessions, policy conflicts, and live connections on proxy instance `proxy-east-1`.
 
 ### Expected Tool Calls
 
 - `network_access.vpn.dashboard.read`
-- `network_access.endpoint_onboarding.requests.list`
-- `network_access.proxy_connections.list`
+- `network_access.sessions.list` and `network_access.conflicts.analyze`
+- `network_access.proxy_connections.list` with `instanceId=proxy-east-1`
 
 ## Permission Boundaries
 
-- Each inspection tool enforces its dedicated active `network_access.*.view` permission plus `ai.gateway.invoke`; proxy connection inspection requires both `network_access.proxy_instances.view` and `network_access.proxy_connections.view`.
-- Never access gateway hosts, RADIUS servers, NAS devices, or proxy daemon sockets directly outside Soha APIs.
+- Enforces each tool's active `network_access.*` permission plus `ai.gateway.invoke`.
+- Never connects directly to gateway hosts, RADIUS/NAS servers, or proxy daemon sockets.
 
 ## Forbidden Actions
 
-- Do not export or echo one-time enrollment tokens, access-grant credentials, private keys, client certificates, passwords, or shared secrets in output.
-- Do not revoke VPN sessions, approve/reject endpoint requests, restore quarantined devices, or close proxy connections without explicit operator confirmation through the authorized mutation flow.
+- Do not export or echo enrollment tokens, access-grant credentials, private keys, client certificates, passwords, or RADIUS shared secrets.
+- Do not execute CoA disconnects, revoke grants/enrollments, modify gateways, or close proxy connections from this skill.
 
 ## Guardrails
 
-- Redact any access token, password, private key, credential, secret, or environment variable encountered in error or event payloads.
-- Report permission denials and missing scope visibility as explicit evidence gaps rather than guessing state.
-- Preserve site, gateway, policy, device, event, and proxy instance IDs in every handoff.
+- Redact any access token, password, private key, credential, or secret found in payloads or errors.
+- Report permission denials and missing scopes as explicit evidence gaps.
+- Preserve site, gateway, policy, device, session, and proxy instance IDs in every handoff.

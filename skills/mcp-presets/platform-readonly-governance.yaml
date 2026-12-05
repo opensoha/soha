@@ -7,6 +7,7 @@ riskLevel: read
 skillRefs:
   - compute-sre
   - gateway-governance
+  - workspace-collaboration
 platformCapabilityRefs:
   - cluster.inventory
   - configuration.inventory
@@ -68,6 +69,91 @@ tools:
     riskLevel: read
     requiredScopes:
       - audit
+  - name: gateway.clients.list
+    description: List AI Gateway Clients
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+  - name: gateway.service_accounts.list
+    description: List AI Gateway Service Accounts
+    riskLevel: read
+    requiredScopes:
+      - serviceAccount
+  - name: gateway.tokens.list
+    description: List AI Gateway Tokens
+    riskLevel: read
+    requiredScopes:
+      - token
+  - name: gateway.tool_grants.list
+    description: List Tool Grants
+    riskLevel: read
+    requiredScopes:
+      - subject
+      - aiClient
+      - tool
+  - name: gateway.access_policies.list
+    description: List Gateway Access Policies
+    riskLevel: read
+    requiredScopes:
+      - subject
+      - aiClient
+      - policy
+  - name: gateway.skill_bindings.list
+    description: List Skill Bindings
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: gateway.approvals.list
+    description: List Gateway Approvals
+    riskLevel: read
+    requiredScopes:
+      - approval
+  - name: gateway.relay.upstreams.list
+    description: List Relay Upstreams
+    riskLevel: read
+    requiredScopes:
+      - relayUpstream
+  - name: gateway.relay.model_routes.list
+    description: List Relay Model Routes
+    riskLevel: read
+    requiredScopes:
+      - relayRoute
+  - name: gateway.relay.model_calls.list
+    description: List Relay Model Calls
+    riskLevel: read
+    requiredScopes:
+      - relayCall
+  - name: assistant_mesh.assets.list
+    description: List Assistant Mesh Assets
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: assistant_mesh.delegations.list
+    description: List Assistant Mesh Delegations
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: assistant_mesh.inquiries.list
+    description: List Assistant Mesh Inquiries
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: assistant_mesh.inquiries.get
+    description: Get Assistant Mesh Inquiry
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: portal.inbox.list
+    description: List Portal Inbox Items
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
 guardrails:
   - read_only
   - no_direct_provider_access

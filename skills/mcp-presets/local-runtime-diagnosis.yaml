@@ -187,8 +187,59 @@ tools:
       - cluster
       - namespace
       - timeRange
+  - name: k8s.crds.list
+    description: List Custom Resource Definitions
+    riskLevel: read
+    requiredScopes:
+      - cluster
+  - name: k8s.custom_resources.list
+    description: List Custom Resources
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.deployments.metrics
+    description: Read Deployment Metrics
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+      - deployment
+      - timeRange
+  - name: k8s.pods.metrics
+    description: Read Pod Metrics
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+      - pod
+      - timeRange
+  - name: copilot.root_cause.analyze
+    description: Analyze Root Cause
+    riskLevel: analyze
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: copilot.trace.analyze
+    description: Analyze Trace
+    riskLevel: analyze
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: copilot.performance.analyze
+    description: Analyze Performance
+    riskLevel: analyze
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: copilot.inspection_review.analyze
+    description: Analyze Inspection Review
+    riskLevel: analyze
+    requiredScopes:
+      - aiClient
+      - skill
 resources:
-  - name: soha://k8s/runtime
+  - name: "soha://k8s/runtime"
     description: Scoped Kubernetes runtime context for local diagnosis.
     requiredScopes:
       - cluster

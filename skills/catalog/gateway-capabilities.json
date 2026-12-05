@@ -29,7 +29,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -64,7 +64,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -99,7 +99,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -137,7 +137,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-admin"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -174,7 +174,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -209,7 +209,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-admin"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -245,7 +245,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-admin"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -282,7 +282,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-admin"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -319,7 +319,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-admin"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -356,7 +356,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -391,7 +391,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-admin"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -427,7 +427,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -462,7 +462,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -497,7 +497,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -532,7 +532,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "network-access-admin"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -568,6 +568,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
+        "cloud-local-presets",
         "delivery-developer",
         "onboarding"
       ],
@@ -649,8 +650,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "delivery-developer",
-        "onboarding"
+        "delivery-developer"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -848,7 +848,6 @@
       "status": "stable-runtime",
       "skillRefs": [
         "delivery-developer",
-        "delivery-tester",
         "security-change"
       ],
       "resourceRefs": [],
@@ -886,8 +885,7 @@
       "status": "stable-runtime",
       "skillRefs": [
         "delivery-developer",
-        "delivery-tester",
-        "incident-handoff"
+        "delivery-tester"
       ],
       "resourceRefs": [
         "soha://delivery/execution-tasks"
@@ -927,13 +925,15 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
+        "agent-runtime",
+        "ai-evaluation-engineer",
+        "cloud-local-presets",
         "delivery-developer",
         "delivery-tester",
-        "agent-runtime",
+        "evaluation-release-gate-reviewer",
         "incident-handoff",
-        "plugin-administration",
-        "security-change",
-        "ai-evaluation-engineer"
+        "provider-rollout-operator",
+        "security-change"
       ],
       "resourceRefs": [
         "soha://delivery/execution-tasks"
@@ -974,12 +974,14 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
+        "agent-runtime",
+        "ai-evaluation-engineer",
         "delivery-developer",
         "delivery-tester",
-        "agent-runtime",
+        "evaluation-release-gate-reviewer",
         "incident-handoff",
         "observability",
-        "ai-evaluation-engineer"
+        "provider-rollout-operator"
       ],
       "resourceRefs": [
         "soha://delivery/execution-tasks"
@@ -1019,8 +1021,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "delivery-developer",
-        "plugin-administration",
+        "cloud-local-presets",
         "security-change"
       ],
       "resourceRefs": [
@@ -1061,8 +1062,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "delivery-developer",
-        "onboarding"
+        "delivery-developer"
       ],
       "resourceRefs": [
         "soha://delivery/applications"
@@ -1215,8 +1215,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "delivery-developer",
-        "k8s-sre"
+        "delivery-developer"
       ],
       "resourceRefs": [
         "soha://delivery/applications"
@@ -1255,8 +1254,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "delivery-developer",
-        "onboarding"
+        "delivery-developer"
       ],
       "resourceRefs": [
         "soha://delivery/applications"
@@ -1295,8 +1293,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "delivery-developer",
-        "onboarding"
+        "delivery-developer"
       ],
       "resourceRefs": [
         "soha://delivery/applications"
@@ -1500,8 +1497,7 @@
       "skillRefs": [
         "delivery-developer",
         "delivery-tester",
-        "incident-handoff",
-        "security-change"
+        "incident-handoff"
       ],
       "resourceRefs": [
         "soha://delivery/execution-tasks"
@@ -1547,7 +1543,6 @@
       "skillRefs": [
         "delivery-developer",
         "incident-handoff",
-        "plugin-administration",
         "security-change"
       ],
       "resourceRefs": [
@@ -1587,7 +1582,9 @@
       "mcpToolName": "k8s.crds.list",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "k8s-sre"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -1622,7 +1619,9 @@
       "mcpToolName": "k8s.custom_resources.list",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "k8s-sre"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -1659,7 +1658,9 @@
       "mcpToolName": "k8s.pods.metrics",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "k8s-sre"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -1696,7 +1697,9 @@
       "mcpToolName": "k8s.deployments.metrics",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "k8s-sre"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -1732,6 +1735,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
+        "cloud-local-presets",
         "k8s-sre",
         "onboarding"
       ],
@@ -1775,8 +1779,8 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
         "agent-runtime",
+        "k8s-sre",
         "observability"
       ],
       "resourceRefs": [
@@ -1904,8 +1908,8 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
-        "delivery-tester"
+        "k8s-operator",
+        "k8s-sre"
       ],
       "resourceRefs": [
         "soha://k8s/runtime"
@@ -1948,8 +1952,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
-        "incident-handoff"
+        "k8s-sre"
       ],
       "resourceRefs": [
         "soha://k8s/runtime"
@@ -2035,8 +2038,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
-        "observability"
+        "k8s-sre"
       ],
       "resourceRefs": [
         "soha://k8s/runtime"
@@ -2084,8 +2086,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
-        "observability"
+        "k8s-sre"
       ],
       "resourceRefs": [
         "soha://k8s/runtime"
@@ -2213,11 +2214,11 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
         "agent-runtime",
+        "cloud-local-presets",
         "incident-handoff",
+        "k8s-sre",
         "observability",
-        "onboarding",
         "security-change"
       ],
       "resourceRefs": [
@@ -2384,10 +2385,10 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
+        "agent-runtime",
         "delivery-tester",
         "incident-handoff",
-        "observability",
-        "agent-runtime"
+        "observability"
       ],
       "resourceRefs": [
         "soha://delivery/execution-tasks"
@@ -2505,8 +2506,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
-        "observability"
+        "k8s-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -2580,8 +2580,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
-        "security-change"
+        "k8s-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -2619,8 +2618,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "k8s-sre",
-        "delivery-developer"
+        "k8s-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -2761,8 +2759,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "docker-runtime-operator",
-        "virtualization-operator"
+        "docker-runtime-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -2798,8 +2795,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "docker-runtime-operator",
-        "virtualization-operator"
+        "docker-runtime-operator"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -2942,8 +2938,10 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
+        "knowledge-connector-operator",
         "knowledge-curator",
-        "knowledge-researcher"
+        "knowledge-researcher",
+        "rag-quality-engineer"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -2983,10 +2981,16 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
+        "ai-evaluation-engineer",
+        "app-hosting-publisher",
+        "evaluation-release-gate-reviewer",
         "gateway-governance",
-        "knowledge-researcher",
+        "knowledge-connector-operator",
         "knowledge-curator",
-        "ai-evaluation-engineer"
+        "knowledge-researcher",
+        "memory-privacy-curator",
+        "provider-rollout-operator",
+        "rag-quality-engineer"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3231,8 +3235,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance",
-        "security-change"
+        "gateway-governance"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3265,7 +3268,6 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance",
         "security-change"
       ],
       "resourceRefs": [],
@@ -3300,8 +3302,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance",
-        "security-change"
+        "gateway-governance"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3444,8 +3445,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance",
-        "observability"
+        "gateway-governance"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3479,7 +3479,7 @@
       "requiresApproval": true,
       "status": "stable-runtime",
       "skillRefs": [
-        "gateway-governance"
+        "security-change"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3584,8 +3584,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "virtualization-operator",
-        "docker-runtime-operator"
+        "compute-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3622,8 +3621,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "virtualization-operator",
-        "docker-runtime-operator"
+        "compute-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3663,8 +3661,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "virtualization-operator",
-        "docker-runtime-operator"
+        "compute-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3704,8 +3701,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "virtualization-operator",
-        "docker-runtime-operator"
+        "compute-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3743,8 +3739,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "virtualization-operator",
-        "docker-runtime-operator"
+        "compute-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -3783,8 +3778,7 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "virtualization-operator",
-        "docker-runtime-operator"
+        "compute-sre"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -4435,8 +4429,8 @@
       "requiresApproval": false,
       "status": "stable-runtime",
       "skillRefs": [
-        "observability",
-        "delivery-developer"
+        "delivery-developer",
+        "observability"
       ],
       "resourceRefs": [],
       "promptRefs": [],
@@ -6376,7 +6370,9 @@
       "mcpToolName": "k8s.tls_certificates.retry",
       "requiresApproval": true,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "k8s-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -6953,7 +6949,9 @@
       "mcpToolName": "portal.inbox.list",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "workspace-collaboration"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -6989,7 +6987,9 @@
       "mcpToolName": "assistant_mesh.assets.list",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "workspace-collaboration"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7025,7 +7025,9 @@
       "mcpToolName": "assistant_mesh.inquiries.list",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "workspace-collaboration"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7061,7 +7063,9 @@
       "mcpToolName": "assistant_mesh.inquiries.get",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "workspace-collaboration"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7097,7 +7101,9 @@
       "mcpToolName": "assistant_mesh.delegations.list",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "workspace-collaboration"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7134,7 +7140,9 @@
       "mcpToolName": "copilot.root_cause.analyze",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "observability"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7170,7 +7178,9 @@
       "mcpToolName": "copilot.performance.analyze",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "observability"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7206,7 +7216,9 @@
       "mcpToolName": "copilot.trace.analyze",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "observability"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7242,7 +7254,9 @@
       "mcpToolName": "copilot.inspection_review.analyze",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "observability"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7277,7 +7291,9 @@
       "mcpToolName": "personal.environment.inspect",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "personal-environment-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7312,7 +7328,9 @@
       "mcpToolName": "personal.environment.files.read",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "personal-environment-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7347,7 +7365,9 @@
       "mcpToolName": "personal.commands.preflight",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "personal-environment-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7382,7 +7402,9 @@
       "mcpToolName": "personal.commands.execute",
       "requiresApproval": true,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "personal-environment-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7417,7 +7439,9 @@
       "mcpToolName": "personal.commands.get",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "personal-environment-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7452,7 +7476,9 @@
       "mcpToolName": "personal.commands.cancel",
       "requiresApproval": true,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "personal-environment-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7487,7 +7513,9 @@
       "mcpToolName": "personal.commands.assess",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "personal-environment-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7523,7 +7551,9 @@
       "mcpToolName": "virtualization.vm_ssh.preflight",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "virtualization-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7559,7 +7589,9 @@
       "mcpToolName": "virtualization.vm_ssh.execute",
       "requiresApproval": true,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "virtualization-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7595,7 +7627,9 @@
       "mcpToolName": "virtualization.vm_ssh.get",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "virtualization-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7631,7 +7665,9 @@
       "mcpToolName": "virtualization.vm_ssh.cancel",
       "requiresApproval": true,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "virtualization-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {
@@ -7667,7 +7703,9 @@
       "mcpToolName": "virtualization.vm_ssh.assess",
       "requiresApproval": false,
       "status": "stable-runtime",
-      "skillRefs": [],
+      "skillRefs": [
+        "virtualization-operator"
+      ],
       "resourceRefs": [],
       "promptRefs": [],
       "audit": {

@@ -2,7 +2,7 @@ schemaVersion: opensoha.dev/agent-profile/v1
 id: delivery-engineer
 name: Delivery Engineer
 version: 0.1.0
-description: Delivery engineering profile for application onboarding, release execution/rollback, failure diagnosis, and App Hosting publishing.
+description: "Delivery engineering profile for application onboarding, release execution/rollback, failure diagnosis, and App Hosting publishing."
 mode: delivery_failure
 providerKind: soha-agent-runtime
 skillRefs:
@@ -81,6 +81,10 @@ enabledToolRefs:
   - apphosting.apps.unsuspend
   - apphosting.revisions.logs.read
   - apphosting.runtime_usage.read
+  - delivery.repositories.analyze
+  - delivery.deployment_templates.list
+  - delivery.deployment_templates.version
+  - delivery.deployment_templates.preview
 disabledToolRefs:
   - k8s.exec
   - k8s.apply

@@ -3,7 +3,7 @@ id: observability
 name: Observability
 version: 0.1.0
 category: platform
-description: Cross-domain observability triage through Soha AI Gateway evidence.
+description: Cross-domain observability triage across logs, metrics, Kubernetes events, and Copilot root-cause/trace/performance/inspection analysis through Soha AI Gateway and `soha observe`.
 capabilityRefs:
   - observability.metrics.assess
   - k8s.pods.logs
@@ -11,64 +11,60 @@ capabilityRefs:
   - k8s.nodes.detail
   - delivery.execution_logs.list
   - diagnosis.release_failure.analyze
+  - copilot.root_cause.analyze
+  - copilot.trace.analyze
+  - copilot.performance.analyze
+  - copilot.inspection_review.analyze
 requiredScopes:
   - cluster
   - namespace
   - application
   - environment
+  - aiClient
+  - skill
 ---
 
 # Observability
 
-Use this skill when an AI assistant is helping correlate Soha delivery logs, Kubernetes events, pod logs, node context, and AI analysis artifacts.
+Use this skill to correlate delivery logs, Kubernetes events/logs/nodes, Prometheus metric assessments, and Copilot analytical tools (`root_cause`, `trace`, `performance`, `inspection_review`). For alerts, rules, notifications, healing, or on-call schedules via CLI, use `soha observe` (including `soha observe oncall`) and `soha logs`.
 
 ## Operating Contract
 
-- Use Soha Gateway as the evidence boundary for the delivery logs, Kubernetes events, pod logs, node detail, and release analysis declared in `capabilityRefs`.
-- Discover `observability.metrics.assess` in the live manifest before evaluating registered metric conditions. Other telemetry remains unavailable unless an installed skill and preset expose the corresponding runtime capability and scope.
-- Keep cluster, namespace, application, environment, pod, node, execution task, and time range explicit.
-- Prefer aggregated summaries and evidence IDs over raw logs that may contain passwords, tokens, or credentials.
-- Distinguish symptoms, correlated signals, likely cause, and missing telemetry.
-- Fix the data source, metric scope, unit, threshold and observation window. For a release, bind `notBefore` to `delivery.batches.assess` output `/deployedAt` and allow the metric's lookback window to finish after that time. Every query step needs a finite value and fresh underlying sample timestamps. Missing coverage, no traffic, stale samples or partial responses remain inconclusive. The built-in HTTP error ratio uses `http_requests_total` with a three-digit `status` label and counts 5xx responses; do not assume another instrumentation convention matches it.
+- Discover live capabilities first; never claim unavailable telemetry is healthy.
+- Keep cluster, namespace, application, environment, pod, node, execution task, data source, and time window explicit.
+- For `observability.metrics.assess`, fix data source, metric scope, unit, threshold, and window (binding `notBefore` to `/deployedAt` for post-release checks). Missing traffic, stale timestamps, or partial responses remain inconclusive.
 
 ## Workflow
 
-1. Confirm scope, incident time window, and the affected workload or release.
-2. Read recent delivery execution logs when an application or execution task is in scope.
-3. Read Kubernetes events, pod logs, and node detail through Gateway tools.
-4. Use release-failure analysis only after collecting the minimum evidence needed for a useful analysis request.
-5. Summarize correlated signals by timestamp and ownership boundary.
-6. Return an action-oriented triage note with confidence, gaps, and next checks.
+1. Confirm scope, incident time window, and target workload or release.
+2. Gather scoped signals (`delivery.execution_logs.list`, `k8s.events.list`, bounded `k8s.pods.logs`, `k8s.nodes.detail`, `observability.metrics.assess`).
+3. Run targeted analysis (`diagnosis.release_failure.analyze`, `copilot.root_cause.analyze`, `copilot.trace.analyze`, `copilot.performance.analyze`, or `copilot.inspection_review.analyze`) with explicit bounded inputs.
+4. Return a concise triage summary separating confirmed signals, likely cause, gaps, and next safe checks.
 
 ## Examples
 
 ### Input Example
 
-Correlate pod restarts in namespace `payments` with the failed deployment task for `billing-api`.
+Correlate pod restarts in namespace `payments` with the failed deployment task for `billing-api` and run root-cause analysis.
 
 ### Expected Tool Calls
 
-- `delivery.execution_logs.list`
-- `k8s.events.list`
-- `k8s.pods.logs`
-- `k8s.nodes.detail`
-- `diagnosis.release_failure.analyze`
+- `delivery.execution_logs.list`, `k8s.events.list`, `k8s.pods.logs`, `k8s.nodes.detail`
+- `diagnosis.release_failure.analyze` and `copilot.root_cause.analyze`
 
 ## Permission Boundaries
 
-- Read-only observability tools are allowed within the declared application, environment, cluster, and namespace.
-- Analysis tools may be used only with redacted summaries and scoped evidence identifiers.
-- Any remediation remains a handoff unless a separate approved change skill is active.
+- Read-only and analytical tools only within declared cluster, namespace, application, and environment scopes.
+- Remediation requires handing off to a separate approved change skill or explicit `soha observe` command.
 
 ## Forbidden Actions
 
-- Do not tail logs outside Gateway or bypass scope with direct Kubernetes access.
-- Do not disclose secrets, Authorization headers, registry credentials, or private keys found in logs.
-- Do not turn an observability finding into an unapproved mutation.
+- Do not tail logs outside Gateway or bypass scope with direct Kubernetes or provider access.
+- Do not reveal secrets, Authorization headers, tokens, passwords, private keys, or credentials found in logs.
+- Do not turn a triage finding into an unapproved mutation.
 
 ## Guardrails
 
-- Quote only short non-sensitive log excerpts when necessary.
-- Use event IDs, pod names, node names, and execution task IDs for traceability.
-- Call out missing metrics or logs as gaps.
-- Keep provider payloads and raw secret-looking output out of the final answer.
+- Quote only short redacted excerpts and preserve event, pod, node, and task IDs.
+- Report missing metrics, stale samples, or denied tools as explicit evidence gaps.
+- Keep raw provider payloads and secret-like strings out of final answers.

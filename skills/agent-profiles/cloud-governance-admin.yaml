@@ -2,7 +2,7 @@ schemaVersion: opensoha.dev/agent-profile/v1
 id: cloud-governance-admin
 name: Cloud Governance Admin
 version: 0.1.0
-description: Cloud-compatible governance profile for onboarding, incident handoff, plugin administration, and approved delivery actions.
+description: "Cloud-compatible governance profile for onboarding, incident handoff, plugin administration, and approved delivery actions."
 mode: delivery_failure
 providerKind: soha-cloud-compatible
 skillRefs:
@@ -45,6 +45,16 @@ enabledToolRefs:
   - k8s.pods.list
   - k8s.services.list
   - k8s.events.list
+  - plugins.installed.list
+  - plugins.installed.get
+  - plugins.marketplace.search
+  - plugins.updates.list
+  - plugins.install
+  - plugins.lifecycle
+  - plugins.upgrade
+  - plugins.rollback
+  - gateway.approvals.decide
+  - gateway.relay.cache.purge
 disabledToolRefs:
   - k8s.exec
   - k8s.apply

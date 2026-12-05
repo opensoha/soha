@@ -2,8 +2,8 @@ schemaVersion: opensoha.dev/mcp-preset/v1
 id: network-access-readonly
 name: Network Access Readonly
 version: 0.1.0
-description: Read-only AI Gateway tools for VPN dashboard, profiles, selection policies, endpoint onboarding, linkage events, and proxy instances.
-riskLevel: read
+description: "Read-only AI Gateway tools for VPN dashboard, profiles, selection policies, endpoint onboarding, linkage events, and proxy instances."
+riskLevel: analyze
 skillRefs:
   - network-access-operator
 platformCapabilityRefs:
@@ -55,6 +55,47 @@ tools:
     requiredScopes:
       - aiClient
       - skill
+  - name: network_access.access_grants.list
+    description: List Network Resource Access Grants
+    riskLevel: read
+    requiredScopes:
+      - grant
+  - name: network_access.enrollments.list
+    description: List Network Runtime Enrollments
+    riskLevel: read
+    requiredScopes:
+      - enrollment
+  - name: network_access.mihomo_profiles.list
+    description: List Mihomo Profiles
+    riskLevel: read
+    requiredScopes:
+      - device
+  - name: network_access.sessions.list
+    description: List Network Sessions
+    riskLevel: read
+    requiredScopes:
+      - session
+  - name: network_access.telemetry.summary
+    description: Summarize Network Telemetry
+    riskLevel: read
+    requiredScopes:
+      - producer
+  - name: network_access.conflicts.analyze
+    description: Analyze Network Address Conflicts
+    riskLevel: analyze
+    requiredScopes:
+      - policy
+  - name: network_access.policy.preview
+    description: Preview Network Access Policy
+    riskLevel: analyze
+    requiredScopes:
+      - subject
+      - policy
+  - name: network_access.session.coa.plan
+    description: Plan Network Session Enforcement
+    riskLevel: analyze
+    requiredScopes:
+      - session
 guardrails:
   - read_only
   - no_secret_output
