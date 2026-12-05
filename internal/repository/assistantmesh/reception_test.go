@@ -520,20 +520,7 @@ func receptionPostgres(t *testing.T) *dbstore.Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	migrateFixtures(t, store,
-		"0001_init.sql",
-		"0113_heya_access.sql",
-		"0169_assistant_mesh_assets.sql",
-		"0170_assistant_mesh_reception.sql",
-		"0172_assistant_mesh_delegations.sql",
-		"0173_assistant_mesh_feishu.sql",
-		"0174_assistant_mesh_inquiry_retention.sql",
-		"0175_assistant_mesh_inheritance_delete_guard.sql",
-		"0177_assistant_mesh_profile_defaults.sql",
-		"0181_assistant_mesh_visit_window_indexes.sql",
-		"0184_assistant_mesh_reuse_feedback.sql",
-		"0185_assistant_mesh_share_receipt.sql",
-	)
+	migrateFixtures(t, store, "0001_init.sql")
 	return store
 }
 
@@ -568,16 +555,6 @@ func openFixtureRoot(t *testing.T, dir string) *os.Root {
 		}
 	})
 	return root
-}
-
-func readMigrationFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	root := openFixtureRoot(t, filepath.Join("..", "..", "..", "migrations", "postgres"))
-	contents, err := root.ReadFile(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return contents
 }
 
 func mustUser(t *testing.T, ctx context.Context, store *dbstore.Store, id, status string) {

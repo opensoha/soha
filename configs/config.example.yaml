@@ -320,7 +320,7 @@ dsh_runtime:
   timeout: 30s
   allow_insecure_http: false
 
-# Apply Core migrations through 0145 before enabling Hindsight.
+# Apply current Core PostgreSQL migrations before enabling Hindsight.
 hindsight:
   enabled: false
   base_url: ""

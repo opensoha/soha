@@ -34,7 +34,6 @@ type policySeed struct {
 type roleSeed struct {
 	ID             string
 	Name           string
-	Capabilities   string
 	PermissionKeys string
 }
 
@@ -74,7 +73,6 @@ type clusterCredentialSeed struct {
 // While the stored version matches this constant, the static seed block is
 // skipped entirely. Config-driven sync (admin user, clusters) runs separately
 // during startup so runtime config updates do not depend on replaying defaults.
-// Menu-only upgrades use their own marker to keep older Core worktrees compatible.
 const bootstrapSeedVersion = "2026-12-05-clean-seeds"
 
 const bootstrapSeedVersionKey = "bootstrap.seed_version"
@@ -234,22 +232,21 @@ func upsertRoles(ctx context.Context, db *gorm.DB, items []roleSeed, now time.Ti
 		return nil
 	}
 	var builder strings.Builder
-	args := make([]any, 0, len(items)*6)
+	args := make([]any, 0, len(items)*5)
 	builder.WriteString(`
-		INSERT INTO roles (id, name, scope, capabilities, permission_keys, created_at, updated_at)
+		INSERT INTO roles (id, name, scope, permission_keys, created_at, updated_at)
 		VALUES
 	`)
 	for index, item := range items {
 		if index > 0 {
 			builder.WriteString(",")
 		}
-		builder.WriteString(" (?, ?, 'system', ?, ?, ?, ?)")
-		args = append(args, item.ID, item.Name, item.Capabilities, item.PermissionKeys, now, now)
+		builder.WriteString(" (?, ?, 'system', ?, ?, ?)")
+		args = append(args, item.ID, item.Name, item.PermissionKeys, now, now)
 	}
 	builder.WriteString(`
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
-			capabilities = EXCLUDED.capabilities,
 			permission_keys = EXCLUDED.permission_keys,
 			updated_at = EXCLUDED.updated_at
 	`)
@@ -450,7 +447,7 @@ func seedRoles(ctx context.Context, db *gorm.DB) error {
 		if err != nil {
 			return fmt.Errorf("marshal permission keys for role %s: %w", name, err)
 		}
-		items = append(items, roleSeed{ID: name, Name: name, Capabilities: "[]", PermissionKeys: string(permissionKeys)})
+		items = append(items, roleSeed{ID: name, Name: name, PermissionKeys: string(permissionKeys)})
 	}
 	return upsertRoles(ctx, db, items, now)
 }

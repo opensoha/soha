@@ -151,7 +151,7 @@ func (r *Repository) ClaimSync(ctx context.Context) (app.SyncJob, error) {
        AND NOT EXISTS(SELECT 1 FROM ai_memory_sync_outbox x WHERE x.record_id=o.record_id AND x.revision=o.revision AND x.kind='delete')))
    AND (o.kind='delete' OR o.attempted
       OR EXISTS(SELECT 1 FROM ai_memory_sync_outbox x WHERE x.record_id=o.record_id AND x.revision=o.revision AND x.kind='delete')
-      OR NOT EXISTS(SELECT 1 FROM ai_runtime_upgrade_quarantine q WHERE q.entity='memory' AND q.id=o.record_id))
+      OR NOT ` + stateMismatch + `)
    AND (d.id IS NULL OR d.state IN ('done','failed'))
    ORDER BY o.next_attempt_at,o.created_at,o.id FOR UPDATE OF o SKIP LOCKED LIMIT 1`).Row()
 		if err := row.Scan(&j.ID, &j.Revision, &j.DocumentID, &j.Kind, &payload, &j.Attempted, &j.RetainOperationID, &j.Revalidate); err != nil {
@@ -190,7 +190,7 @@ func (r *Repository) ResolveDocument(ctx context.Context, document string) (app.
 	var revision int64
 	// Vendor recall can expose partial facts before a retain finishes. Only a
 	// submitted retain with a durably confirmed successful receipt is resolvable.
-	err := r.db.WithContext(ctx).Raw(`SELECT record_id,revision FROM ai_memory_sync_outbox o WHERE document_id=? AND kind='retain' AND attempted=true AND state='done' AND NOT EXISTS(SELECT 1 FROM ai_memory_sync_outbox x WHERE x.record_id=o.record_id AND x.revision=o.revision AND x.kind='delete') AND NOT EXISTS(SELECT 1 FROM ai_runtime_upgrade_quarantine q WHERE q.entity='memory' AND q.id=o.record_id)`, document).Row().Scan(&id, &revision)
+	err := r.db.WithContext(ctx).Raw(`SELECT record_id,revision FROM ai_memory_sync_outbox o WHERE document_id=? AND kind='retain' AND attempted=true AND state='done' AND NOT EXISTS(SELECT 1 FROM ai_memory_sync_outbox x WHERE x.record_id=o.record_id AND x.revision=o.revision AND x.kind='delete')`, document).Row().Scan(&id, &revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.Record{}, app.ErrNotFound
 	}
@@ -201,7 +201,7 @@ func (r *Repository) ResolveDocument(ctx context.Context, document string) (app.
 	if err != nil {
 		return app.Record{}, err
 	}
-	if record.Revision != revision {
+	if record.Revision != revision || record.Quarantined {
 		return app.Record{}, app.ErrNotFound
 	}
 	return record, nil
@@ -209,7 +209,6 @@ func (r *Repository) ResolveDocument(ctx context.Context, document string) (app.
 
 func (r *Repository) MarkSubmitting(ctx context.Context, j app.SyncJob) error {
 	result := r.db.WithContext(ctx).Exec(`UPDATE ai_memory_sync_outbox o SET attempted=true WHERE id=? AND lease_token=? AND lease_until>now() AND NOT attempted
- AND NOT EXISTS(SELECT 1 FROM ai_runtime_upgrade_quarantine q WHERE q.entity='memory' AND q.id=o.record_id)
  AND NOT EXISTS(SELECT 1 FROM ai_memory_sync_outbox d WHERE d.record_id=o.record_id AND d.revision=o.revision AND d.kind='delete')
  AND EXISTS(SELECT 1 FROM ai_memory_records m
    JOIN ai_memory_policies p ON p.id=m.payload->>'policyId' AND p.version=m.payload->>'policyVersion'
@@ -217,6 +216,7 @@ func (r *Repository) MarkSubmitting(ctx context.Context, j app.SyncJob) error {
     AND COALESCE(p.payload->>'mode','') IN ('','chat')
     AND c.id=ai_memory_chat_policy_id(m.owner_id) AND c.version='v1'
    WHERE m.id=o.record_id AND m.revision=o.revision AND m.status='active' AND m.deleted_at IS NULL AND m.expires_at>now()
+   AND NOT `+stateMismatch+`
    AND p.payload->'enabled'='true'::jsonb AND p.payload->'writeEnabled' IS DISTINCT FROM 'false'::jsonb
    AND (c.id IS NULL OR (c.payload->>'ownerId'=m.owner_id AND c.payload->>'mode'='chat'
         AND c.payload->'enabled'='true'::jsonb AND c.payload->'writeEnabled' IS DISTINCT FROM 'false'::jsonb)))`, j.ID, j.LeaseToken)
@@ -251,8 +251,7 @@ func (r *Repository) queueExpired(ctx context.Context) error {
 		}
 		for _, id := range ids {
 			if err := tx.Exec(`UPDATE ai_memory_records m SET status='expired',revision=revision+1,
-			 payload=CASE WHEN jsonb_typeof(payload)='object' AND
-			  NOT EXISTS(SELECT 1 FROM ai_runtime_upgrade_quarantine q WHERE q.entity='memory' AND q.id=m.id)
+			 payload=CASE WHEN jsonb_typeof(payload)='object' AND NOT `+stateMismatch+`
 			 THEN payload || '{"status":"expired"}'::jsonb ELSE payload END WHERE id=?`, id).Error; err != nil {
 				return err
 			}

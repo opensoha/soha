@@ -78,7 +78,7 @@ func TestSessionAuthorizationWithPostgres(t *testing.T) {
 		read(first.Tokens.AccessToken, ownPath, http.StatusOK)
 		read(unrelated.Tokens.AccessToken, otherPath, http.StatusOK)
 		read(unrelated.Tokens.AccessToken, ownPath, http.StatusNotFound)
-		read(legacy, ownPath, http.StatusOK)
+		read(legacy, ownPath, http.StatusUnauthorized)
 	})
 	if err := users.ReplaceRoleBindings(ctx, owner, nil); err != nil {
 		t.Fatal(err)
@@ -97,10 +97,9 @@ func TestSessionAuthorizationWithPostgres(t *testing.T) {
 		read(second.Tokens.AccessToken, ownPath, http.StatusUnauthorized)
 	})
 	t.Run("current_and_legacy_deny_resource_reads", func(t *testing.T) {
-		for _, token := range []string{refreshed.Tokens.AccessToken, legacy} {
-			read(token, ownPath, http.StatusForbidden)
-			read(token, ownPath+"/messages", http.StatusForbidden)
-			read(token, "/api/v1/copilot/assistant/tasks", http.StatusForbidden)
+		for _, path := range []string{ownPath, ownPath + "/messages", "/api/v1/copilot/assistant/tasks"} {
+			read(refreshed.Tokens.AccessToken, path, http.StatusForbidden)
+			read(legacy, path, http.StatusUnauthorized)
 		}
 	})
 	t.Run("unrelated_user_and_history_preserved", func(t *testing.T) {

@@ -200,9 +200,7 @@ func checkFeishuExpiredJobCleanup(t *testing.T, ctx context.Context, store *dbst
 
 func feishuPostgres(t *testing.T) *dbstore.Store {
 	t.Helper()
-	store := receptionPostgres(t)
-	migrateFixtures(t, store, "0173_assistant_mesh_feishu.sql")
-	return store
+	return receptionPostgres(t)
 }
 
 func readFeishuJob(t *testing.T, store *dbstore.Store, scope, id string) domain.FeishuJob {

@@ -68,6 +68,9 @@ func TestResolveDocumentDurabilityPostgres(t *testing.T) {
 				if err := db.Exec(`UPDATE ai_memory_records SET revision=revision+1 WHERE id=?`, record.ID).Error; err != nil {
 					t.Fatal(err)
 				}
+				if err := db.Exec(`UPDATE ai_memory_sync_outbox SET next_attempt_at=now()+interval '1 hour' WHERE record_id=?`, record.ID).Error; err != nil {
+					t.Fatal(err)
+				}
 			}
 			if tc.quarantined {
 				quarantineRecord(t, r, record.ID)

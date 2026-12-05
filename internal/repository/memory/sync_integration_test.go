@@ -16,10 +16,6 @@ import (
 )
 
 func newMemoryPostgresFixture(t *testing.T) *gorm.DB {
-	return newMemoryPostgresFixtureAt(t, true)
-}
-
-func newMemoryPostgresFixtureAt(t *testing.T, lifecycle bool) *gorm.DB {
 	t.Helper()
 	dsn := os.Getenv("TASK123_MEMORY_TEST_DSN")
 	if dsn == "" {
@@ -34,69 +30,49 @@ func newMemoryPostgresFixtureAt(t *testing.T, lifecycle bool) *gorm.DB {
 	}
 	sqlDB, _ := db.DB()
 	t.Cleanup(func() { _ = sqlDB.Close() })
-	schema := "task123_memory_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	if err := db.Exec("CREATE SCHEMA " + schema).Error; err != nil {
+	dbName := "task123_memory_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if err := db.Exec("CREATE DATABASE " + dbName).Error; err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := db.Exec("DROP SCHEMA " + schema + " CASCADE").Error; err != nil {
+		if err := db.Exec("DROP DATABASE " + dbName + " WITH (FORCE)").Error; err != nil {
 			t.Error(err)
 		}
 	})
-	scoped, err := gorm.Open(postgres.Open(dsn+" search_path="+schema), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	scopedDSN := strings.Replace(dsn, "dbname=task123_memory_test", "dbname="+dbName, 1)
+	setup, err := gorm.Open(postgres.Open(scopedDSN), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseline, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setup.Exec(string(baseline)).Error; err != nil {
+		t.Fatal(err)
+	}
+	setupSQL, _ := setup.DB()
+	_ = setupSQL.Close()
+	scoped, err := gorm.Open(postgres.Open(scopedDSN), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	scopedSQL, _ := scoped.DB()
 	t.Cleanup(func() { _ = scopedSQL.Close() })
-	baseline, err := os.ReadFile("../../../migrations/postgres/0021_ai_advanced_intelligence.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(baseline)
-	text = text[strings.Index(text, "CREATE TABLE IF NOT EXISTS ai_memory_policies"):strings.Index(text, "CREATE TABLE IF NOT EXISTS ai_knowledge_graph_revisions")]
-	if err := scoped.Exec(text).Error; err != nil {
-		t.Fatal(err)
-	}
-	migration, err := os.ReadFile("../../../migrations/postgres/0143_memory_backend_sync.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := scoped.Exec(string(migration)).Error; err != nil {
-		t.Fatal(err)
-	}
-	// This fixture owns only memory tables; the full upgrade rehearsal separately
-	// exercises the run triggers against the complete production migration chain.
-	upgrade, err := os.ReadFile("../../../migrations/postgres/0144_runtime_upgrade.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := scoped.Exec(string(upgrade[:strings.Index(string(upgrade), "CREATE FUNCTION")])).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := scoped.Exec(`
-	 CREATE TABLE ai_sessions(id text PRIMARY KEY, deleted_at timestamp, metadata json);
-	 CREATE TABLE ai_messages(id text PRIMARY KEY, session_id text, role text, content text);
-	 CREATE TABLE ai_agent_runs(id text PRIMARY KEY)
-	`).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := scoped.Exec(string(upgrade[strings.Index(string(upgrade), "CREATE FUNCTION"):])).Error; err != nil {
-		t.Fatal(err)
-	}
-	if lifecycle {
-		applyMemoryLifecycleMigration(t, scoped)
-	}
 	return scoped
 }
 
-func applyMemoryLifecycleMigration(t *testing.T, db *gorm.DB) {
+func mutateMemoryRecordForTest(t *testing.T, db *gorm.DB, query string, args ...any) {
 	t.Helper()
-	lifecycle, err := os.ReadFile("../../../migrations/postgres/0145_memory_lifecycle.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Exec(string(lifecycle)).Error; err != nil {
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`ALTER TABLE ai_memory_records DISABLE TRIGGER ai_memory_revision_fence`).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(query, args...).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`ALTER TABLE ai_memory_records ENABLE TRIGGER ai_memory_revision_fence`).Error
+	}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -221,7 +197,7 @@ func TestSyncPostgresDurability(t *testing.T) {
 		if err := r.FinishSync(ctx, first, "done"); err != nil {
 			t.Fatal(err)
 		}
-		scoped.Exec("UPDATE ai_memory_records SET expires_at=NOW()-INTERVAL '1 second' WHERE id=?", other.ID)
+		mutateMemoryRecordForTest(t, scoped, "UPDATE ai_memory_records SET expires_at=NOW()-INTERVAL '1 second' WHERE id=?", other.ID)
 		if err := r.queueExpired(ctx); err != nil {
 			t.Fatal(err)
 		}

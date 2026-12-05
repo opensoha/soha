@@ -12,20 +12,14 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestAccessControlMigrationAllowsDenyAndHidesLegacyMenu(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0054_identity_application_access_control.sql")
+func TestAccessControlMigrationAllowsDenyEffect(t *testing.T) {
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	migration := string(raw)
-	for _, expected := range []string{
-		"CHECK (effect IN ('allow', 'deny'))",
-		"WHERE id = 'identity-policies'",
-		"SET enabled = false",
-	} {
-		if !strings.Contains(migration, expected) {
-			t.Fatalf("access control migration missing %q", expected)
-		}
+	if !strings.Contains(migration, "CONSTRAINT identity_application_assignments_effect_check CHECK ((effect = ANY (ARRAY['allow'::text, 'deny'::text])))") {
+		t.Fatalf("baseline schema missing identity_application_assignments allow/deny check constraint")
 	}
 }
 

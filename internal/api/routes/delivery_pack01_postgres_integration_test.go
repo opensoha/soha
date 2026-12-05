@@ -145,7 +145,6 @@ func pack01RunMigrations(t *testing.T, store *dbstore.Store) {
 	require.NoError(t, err)
 	require.NotEmpty(t, files)
 	require.FileExists(t, filepath.Join(pack01MigrationPath, "0001_init.sql"))
-	require.FileExists(t, filepath.Join(pack01MigrationPath, "0177_assistant_mesh_profile_defaults.sql"))
 	require.NoError(t, store.MigrateFromFile(t.Context(), pack01MigrationPath))
 	t.Logf("PACK01_MIGRATIONS path=%s files=%d", pack01MigrationPath, len(files))
 	pack01AssertAppliedMigrations(t, store, len(files))
@@ -153,13 +152,8 @@ func pack01RunMigrations(t *testing.T, store *dbstore.Store) {
 
 func pack01AssertAppliedMigrations(t *testing.T, store *dbstore.Store, fileCount int) {
 	t.Helper()
-	for _, basename := range []string{
-		"0001_init.sql", "0079_application_config_version.sql",
-		"0114_vm_admission_credentials.sql", "0177_assistant_mesh_profile_defaults.sql",
-	} {
-		got := pack01Scalar(t, store, `SELECT COUNT(*) FROM public.schema_migrations WHERE filename LIKE $1`, "%/"+basename)
-		require.GreaterOrEqual(t, got, int64(1), "migration %s was not recorded", basename)
-	}
+	got := pack01Scalar(t, store, `SELECT COUNT(*) FROM public.schema_migrations WHERE filename LIKE $1`, "%/0001_init.sql")
+	require.GreaterOrEqual(t, got, int64(1), "migration 0001_init.sql was not recorded")
 	total := pack01Scalar(t, store, `SELECT COUNT(*) FROM public.schema_migrations`)
 	require.GreaterOrEqual(t, total, int64(fileCount))
 	var version int

@@ -1,7 +1,6 @@
 package memory
 
 import (
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -21,8 +20,7 @@ func TestSelectiveSourceAndPolicyRevocationPostgres(t *testing.T) {
 	db := newMemoryPostgresFixture(t)
 	r := New(db)
 	ctx := t.Context()
-	executeMemoryFixture(t, db, `UPDATE ai_runtime_upgrade_gate SET enabled=true WHERE id`)
-	executeMemoryFixture(t, db, `INSERT INTO ai_sessions(id,metadata) VALUES('s1','{}'),('s2','{}')`)
+	executeMemoryFixture(t, db, `INSERT INTO ai_sessions(id,title,created_by,created_at,updated_at,metadata) VALUES('s1','s1','alice',now(),now(),'{}'),('s2','s2','alice',now(),now(),'{}')`)
 	p := app.Policy{ID: "legacy", Version: "v1", Enabled: true, OwnerTypes: []string{"user"}}
 	consent := app.Policy{ID: app.PrivatePolicyID("alice", "chat"), Version: "v1", OwnerID: "alice", Mode: "chat", Enabled: true, OwnerTypes: []string{"user"}}
 	for _, policy := range []app.Policy{p, consent} {
@@ -84,54 +82,40 @@ func TestSelectiveSourceAndPolicyRevocationPostgres(t *testing.T) {
 	requireState("other-owner", "active", "synced", 1)
 }
 
-func TestLifecycleMigrationRepairsOldTombstoneAndFencesOldWriter(t *testing.T) {
-	db := newMemoryPostgresFixtureAt(t, false)
+func TestAlwaysOnMemoryFencesRejectInvalidWritesPostgres(t *testing.T) {
+	db := newMemoryPostgresFixture(t)
 	ctx := t.Context()
+	r := New(db)
 	now := time.Now().UTC().Truncate(time.Microsecond).Add(999 * time.Nanosecond)
 	expiry := now.Add(time.Hour)
-	for _, id := range []string{"old-tombstone", "old-successful-delete", "old-precision"} {
-		r := app.Record{ID: id, OwnerType: "user", OwnerID: "alice", ScopeHash: app.Scope("alice", "chat"),
-			Status: "active", SourceType: "explicit_user", ExpiresAt: &expiry, CreatedAt: now}
-		payload, err := json.Marshal(r)
-		if err != nil {
-			t.Fatal(err)
-		}
-		executeMemoryFixture(t, db, `INSERT INTO ai_memory_records(id,owner_type,owner_id,scope_hash,status,expires_at,payload,created_at) VALUES(?,?,?,?,?,?,?,?)`, id, r.OwnerType, r.OwnerID, r.ScopeHash, r.Status, expiry.Truncate(time.Microsecond), payload, now)
-		executeMemoryFixture(t, db, `INSERT INTO ai_memory_sync_outbox(id,record_id,revision,document_id,kind,payload,attempted,state) VALUES(?,?,1,?,'retain',?,true,'failed')`, "retain-"+id, id, "doc-"+id, payload)
+	rec := app.Record{
+		ID: "fenced-record", OwnerType: "user", OwnerID: "alice", ScopeHash: app.Scope("alice", "chat"),
+		Status: "active", Fact: "initial", SourceType: "explicit_user", ExpiresAt: &expiry, CreatedAt: now, ValidFrom: now,
 	}
-	executeMemoryFixture(t, db, `UPDATE ai_memory_sync_outbox SET next_attempt_at=now()+interval '1 hour' WHERE record_id='old-precision'`)
-	executeMemoryFixture(t, db, `UPDATE ai_memory_records SET status='deleted',deleted_at=now() WHERE id LIKE 'old-%' AND id<>'old-precision'`)
-	executeMemoryFixture(t, db, `INSERT INTO ai_memory_sync_outbox(id,record_id,revision,document_id,kind,payload,dependency_id,state)
-	 SELECT 'old-delete-job',record_id,revision,document_id,'delete',payload,id,'done'
-	 FROM ai_memory_sync_outbox WHERE id='retain-old-successful-delete'`)
-	applyMemoryLifecycleMigration(t, db)
-	r := New(db)
-	v, err := r.GetRecord(ctx, "old-precision")
+	if err := r.PutRecord(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	v, err := r.GetRecord(ctx, rec.ID)
 	if err != nil || v.Quarantined {
 		t.Fatalf("benign precision mismatch quarantined: %+v %v", v, err)
 	}
-	for range 2 {
-		job, err := r.ClaimSync(ctx)
-		if err != nil || job.Kind != "delete" || job.RetainOperationID != "retain-"+job.Record.ID {
-			t.Fatalf("legacy cleanup not recovered: %+v %v", job, err)
-		}
-		if err := r.FinishSync(ctx, job, "done"); err != nil {
-			t.Fatal(err)
-		}
-		v, err := r.GetRecord(ctx, job.Record.ID)
-		if err != nil || v.SyncStatus != "deleted" {
-			t.Fatalf("historical retain failure masked deletion: %+v %v", v, err)
-		}
-	}
-	executeMemoryFixture(t, db, `UPDATE ai_runtime_upgrade_gate SET enabled=true WHERE id`)
-	if err := db.Exec(`UPDATE ai_memory_records SET payload=payload || '{"fact":"old write"}' WHERE id='old-precision'`).Error; err == nil {
-		t.Fatal("mixed-version update bypassed revision fence")
+	if err := db.Exec(`UPDATE ai_memory_records SET payload=payload || '{"fact":"old write"}' WHERE id=?`, rec.ID).Error; err == nil {
+		t.Fatal("in-place payload update bypassed revision fence")
 	}
 	if err := db.Exec(`INSERT INTO ai_memory_records(id,owner_type,owner_id,scope_hash,status,expires_at,payload,created_at)
-	 SELECT 'old-insert',owner_type,owner_id,scope_hash,status,expires_at,payload,created_at FROM ai_memory_records WHERE id='old-precision'`).Error; err == nil {
-		t.Fatal("mixed-version insert bypassed outbox fence")
+	 SELECT 'bypass-insert',owner_type,owner_id,scope_hash,status,expires_at,payload,created_at FROM ai_memory_records WHERE id=?`, rec.ID).Error; err == nil {
+		t.Fatal("direct insert bypassed outbox fence")
 	}
-	if _, err := r.GetRecord(ctx, "old-insert"); !errors.Is(err, app.ErrNotFound) {
-		t.Fatalf("legacy insert persisted: %v", err)
+	if _, err := r.GetRecord(ctx, "bypass-insert"); !errors.Is(err, app.ErrNotFound) {
+		t.Fatalf("direct insert persisted: %v", err)
+	}
+	if err := db.Exec(`UPDATE ai_memory_records SET owner_id='bob',revision=revision+1 WHERE id=?`, rec.ID).Error; err == nil {
+		t.Fatal("owner mutation bypassed record fence")
+	}
+	if err := r.DeleteRecord(ctx, rec.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec(`UPDATE ai_memory_records SET status='active',revision=revision+1 WHERE id=?`, rec.ID).Error; err == nil {
+		t.Fatal("revival of deleted record bypassed record fence")
 	}
 }

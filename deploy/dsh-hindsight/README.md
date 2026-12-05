@@ -4,8 +4,8 @@ Both services and Core enablement default to off. Core can run without these
 services. New Chat and Heya require dsh on this Core build, and Hindsight is
 optional. Before upgrading an installation with Chat or Heya, drain existing Native
 work using the prior runtime, back up PostgreSQL and complete the offline cutover
-below. Apply Core migrations through **0145** before Hindsight cutover, and through
-**0147** before using Task124 runtime profiles and managed assets.
+below. Apply the current Core PostgreSQL baseline migrations before Hindsight cutover
+or using runtime profiles and managed assets.
 
 ## Inputs and rendering
 

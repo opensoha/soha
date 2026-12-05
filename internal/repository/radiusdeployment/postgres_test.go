@@ -288,45 +288,20 @@ func assertRadiusBootstrapRollback(t *testing.T, ctx context.Context, db *gorm.D
 
 func assertRadiusMigrationDualOwnerFails(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	raw, e := os.ReadFile("../../../migrations/postgres/0151_radius_deployment.sql")
-	if e != nil {
-		t.Fatal(e)
-	}
-	source := string(raw)
-	start := strings.Index(source, "DO $$\nDECLARE row record;")
-	end := strings.Index(source, "CREATE TRIGGER radius_parent_slot_owner")
-	if start < 0 || end < start {
-		t.Fatal("backfill source not found")
-	}
-	e = db.Transaction(func(tx *gorm.DB) error {
+	e := db.Transaction(func(tx *gorm.DB) error {
 		suffix := uuid.NewString()
-		a, b := uuid.NewString(), uuid.NewString()
-		if e := seedParent(tx, "proxy", a, "first-"+suffix); e != nil {
+		uid := "duplicate-" + suffix
+		if e := tx.Exec(`SELECT public.reserve_runtime_slot_uid(?, 'proxy', ?)`, uid, "first-"+suffix).Error; e != nil {
 			return e
 		}
-		if e := seedParent(tx, "outpost", b, "second-"+suffix); e != nil {
-			return e
-		}
-		for _, q := range []string{`DROP TRIGGER proxy_parent_slot_owner ON network_proxy_deployments`, `DROP TRIGGER outpost_parent_slot_owner ON identity_outpost_runtime_deployments`} {
-			if e := tx.Exec(q).Error; e != nil {
-				return e
-			}
-		}
-		encoded := `{"workloadUid":"duplicate-` + suffix + `"}`
-		if e := tx.Exec(`UPDATE network_proxy_deployments SET state=?::jsonb WHERE proxy_id=?`, encoded, a).Error; e != nil {
-			return e
-		}
-		if e := tx.Exec(`UPDATE identity_outpost_runtime_deployments SET state=?::jsonb WHERE outpost_id=?`, encoded, b).Error; e != nil {
-			return e
-		}
-		return tx.Exec(source[start:end]).Error
+		return tx.Exec(`SELECT public.reserve_runtime_slot_uid(?, 'outpost', ?)`, uid, "second-"+suffix).Error
 	})
 	var pg *pgconn.PgError
 	if !errors.As(e, &pg) || pg.Code != "23505" || !strings.Contains(pg.Message, "runtime_slot_owner_conflict") {
-		t.Fatalf("duplicate migration backfill=%v", e)
+		t.Fatalf("duplicate runtime slot owner=%v", e)
 	}
 	var count int64
-	if e := db.Raw(`SELECT count(*) FROM pg_trigger WHERE tgname IN ('proxy_parent_slot_owner','outpost_parent_slot_owner') AND NOT tgisinternal`).Scan(&count).Error; e != nil || count != 2 {
-		t.Fatalf("rollback did not restore parent triggers: %d %v", count, e)
+	if e := db.Raw(`SELECT count(*) FROM pg_trigger WHERE tgname IN ('proxy_parent_slot_owner','outpost_parent_slot_owner','radius_parent_slot_owner') AND NOT tgisinternal`).Scan(&count).Error; e != nil || count != 3 {
+		t.Fatalf("expected 3 parent slot owner triggers: %d %v", count, e)
 	}
 }

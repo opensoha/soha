@@ -146,9 +146,9 @@ func newPublicationPG(t *testing.T) *publicationPG {
 	db := store.DB().Session(&gorm.Session{Logger: logger.Default.LogMode(logger.Silent)}).Begin()
 	pgRequire(t, db.Error)
 	var migrations int64
-	pgRequire(t, db.Raw("SELECT count(*) FROM schema_migrations WHERE filename LIKE '%0146_proxy_publication.sql' OR filename LIKE '%0147_proxy_deployment.sql' OR filename LIKE '%0148_proxy_runtime_commands.sql' OR filename LIKE '%0149_proxy_source_invalidation.sql'").Scan(&migrations).Error)
-	if migrations != 4 {
-		t.Fatal("publication migration receipts missing")
+	pgRequire(t, db.Raw("SELECT count(*) FROM schema_migrations WHERE filename LIKE '%0001_init.sql'").Scan(&migrations).Error)
+	if migrations != 1 {
+		t.Fatal("baseline migration receipt missing")
 	}
 	var rollbackOnce sync.Once
 	rollback := func() { rollbackOnce.Do(func() { pgRequire(t, db.Rollback().Error) }) }

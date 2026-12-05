@@ -202,7 +202,7 @@ func (r *Repository) ListOutposts(ctx context.Context, filter domainprovider.Out
 	var builder strings.Builder
 	args := make([]any, 0)
 	builder.WriteString(`
-		SELECT o.id, o.name, o.mode, o.endpoint, o.token_hash, o.status, o.version, o.last_seen_at, o.metadata,
+		SELECT o.id, o.name, o.mode, o.endpoint, o.token_hash, o.metadata,
 		       o.created_by, o.updated_by, o.created_at, o.updated_at,
 		       o.forward_auth_url, o.claimed_agent_id, o.protocol_version, o.runtime_version,
 		       COALESCE(v.configuration_version, 0), o.applied_configuration_version,
@@ -242,7 +242,7 @@ func (r *Repository) ListOutposts(ctx context.Context, filter domainprovider.Out
 
 func (r *Repository) GetOutpost(ctx context.Context, outpostID string) (domainprovider.Outpost, error) {
 	row := r.db.WithContext(ctx).Raw(`
-		SELECT o.id, o.name, o.mode, o.endpoint, o.token_hash, o.status, o.version, o.last_seen_at, o.metadata,
+		SELECT o.id, o.name, o.mode, o.endpoint, o.token_hash, o.metadata,
 		       o.created_by, o.updated_by, o.created_at, o.updated_at,
 		       o.forward_auth_url, o.claimed_agent_id, o.protocol_version, o.runtime_version,
 		       COALESCE(v.configuration_version, 0), o.applied_configuration_version,
@@ -269,12 +269,12 @@ func (r *Repository) CreateOutpost(ctx context.Context, item domainprovider.Outp
 	}
 	if err := r.db.WithContext(ctx).Exec(`
 		INSERT INTO identity_outposts (
-			id, name, mode, endpoint, token_hash, status, version, last_seen_at, metadata,
+			id, name, mode, endpoint, token_hash, metadata,
 			created_by, updated_by, created_at, updated_at, forward_auth_url
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)
 	`, item.ID, item.Name, item.Mode, nullableString(item.Endpoint), nullableString(item.TokenHash),
-		item.Status, nullableString(item.Version), item.LastSeenAt, metadata,
+		metadata,
 		item.CreatedBy, item.UpdatedBy, item.CreatedAt, item.UpdatedAt, nullableString(item.ForwardAuthURL)).Error; err != nil {
 		return domainprovider.Outpost{}, err
 	}
@@ -829,8 +829,7 @@ func scanProvider(row scanner) (domainprovider.Provider, error) {
 
 func scanOutpost(row scanner) (domainprovider.Outpost, error) {
 	var item domainprovider.Outpost
-	var endpoint, tokenHash, version sql.NullString
-	var lastSeenAt sql.NullTime
+	var endpoint, tokenHash sql.NullString
 	var forwardAuthURL, claimedAgentID, protocolVersion, runtimeVersion sql.NullString
 	var configurationExpiresAt, lastHeartbeatAt sql.NullTime
 	var metadataRaw []byte
@@ -840,9 +839,6 @@ func scanOutpost(row scanner) (domainprovider.Outpost, error) {
 		&item.Mode,
 		&endpoint,
 		&tokenHash,
-		&item.Status,
-		&version,
-		&lastSeenAt,
 		&metadataRaw,
 		&item.CreatedBy,
 		&item.UpdatedBy,
@@ -866,12 +862,6 @@ func scanOutpost(row scanner) (domainprovider.Outpost, error) {
 	}
 	if tokenHash.Valid {
 		item.TokenHash = tokenHash.String
-	}
-	if version.Valid {
-		item.Version = version.String
-	}
-	if lastSeenAt.Valid {
-		item.LastSeenAt = &lastSeenAt.Time
 	}
 	item.ForwardAuthURL = forwardAuthURL.String
 	item.ClaimedAgentID = claimedAgentID.String

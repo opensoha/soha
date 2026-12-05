@@ -240,25 +240,26 @@ func TestCreatePackageMaintainsRelationalBindings(t *testing.T) {
 }
 
 func TestManifestPackageServiceScopeMigration(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0057_manifest_package_service_scope.sql")
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
 	for _, required := range []string{
-		"ADD COLUMN IF NOT EXISTS service_id",
+		"CREATE TABLE public.manifest_packages",
+		"service_id text",
 		"manifest_packages_service_id_fkey",
 		"REFERENCES public.application_services(id) ON DELETE SET NULL",
 		"idx_manifest_packages_service",
 	} {
 		if !strings.Contains(text, required) {
-			t.Fatalf("migration missing %q", required)
+			t.Fatalf("baseline schema missing %q", required)
 		}
 	}
 }
 
 func TestDeclarativeManifestMigrationPreservesCompatibilityAndIntegrity(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0036_declarative_manifest_sources.sql")
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,41 +267,42 @@ func TestDeclarativeManifestMigrationPreservesCompatibilityAndIntegrity(t *testi
 	for _, required := range []string{
 		"CREATE TRIGGER manifest_packages_ensure_source",
 		"VALUES ('manifest-source-' || NEW.id",
-		"CASE WHEN jsonb_typeof(package.bindings) = 'array'",
-		"jsonb_array_elements(",
-		"manifest_binding_migration_issues",
-		"duplicate binding id or package target",
 		"FOREIGN KEY (binding_id, package_id)",
-		"manifest_deployment_conditions",
-		"manifest_resource_inventory",
+		"CREATE TABLE public.manifest_deployment_conditions",
+		"CREATE TABLE public.manifest_resource_inventory",
 		"manifest_revisions_overlay_snapshot_shape_check",
 		"manifest_revisions_validation_summary_shape_check",
 	} {
 		if !strings.Contains(text, required) {
-			t.Fatalf("migration missing %q", required)
+			t.Fatalf("baseline schema missing %q", required)
+		}
+	}
+	for _, removed := range []string{"manifest_binding_migration_issues", "manifest_validation_records"} {
+		if strings.Contains(text, removed) {
+			t.Fatalf("baseline schema still contains removed table %q", removed)
 		}
 	}
 }
 
 func TestManifestReconciliationMigrationIncludesDurableState(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0037_manifest_reconciliation_and_proposals.sql")
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
 	for _, required := range []string{
-		"ADD COLUMN IF NOT EXISTS auto_deploy",
-		"ADD COLUMN IF NOT EXISTS last_canonical_digest",
-		"ADD COLUMN IF NOT EXISTS last_execution_task_id",
-		"ADD COLUMN IF NOT EXISTS drift",
-		"CREATE TABLE manifest_operation_runs",
-		"CREATE TABLE manifest_sync_runs",
-		"CREATE TABLE manifest_delivery_intents",
-		"idempotency_key TEXT NOT NULL UNIQUE",
-		"UNIQUE (idempotency_key)",
+		"auto_deploy boolean",
+		"last_canonical_digest text",
+		"last_execution_task_id text",
+		"drift jsonb",
+		"CREATE TABLE public.manifest_operation_runs",
+		"CREATE TABLE public.manifest_sync_runs",
+		"CREATE TABLE public.manifest_delivery_intents",
+		"manifest_operation_runs_idempotency_key_key UNIQUE (idempotency_key)",
+		"manifest_sync_runs_idempotency_key_key UNIQUE (idempotency_key)",
 	} {
 		if !strings.Contains(text, required) {
-			t.Fatalf("migration missing %q", required)
+			t.Fatalf("baseline schema missing %q", required)
 		}
 	}
 }

@@ -5,8 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -61,40 +59,42 @@ func testPersonalBindingUnsupportedBackend(t *testing.T, f *personalEnvironmentF
 }
 
 func testPersonalBindingLegacyMigration(t *testing.T, f *personalEnvironmentFixture) {
-	view := f.wake(t, "legacy-binding")
-	before, err := f.repo.GetPersonalEnvironment(f.ctx, "legacy-binding", view.AssistantID)
+	source := f.wake(t, "legacy-binding-source")
+	before, err := f.repo.GetPersonalEnvironment(f.ctx, "legacy-binding-source", source.AssistantID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Only this disposable database is changed. Exercise a real pre-0111 row.
-	if err := f.db.Exec(`DROP TRIGGER personal_environment_legacy_binding ON ai_personal_environments;
- DROP FUNCTION sync_legacy_personal_environment_binding()`).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`ALTER TABLE ai_personal_environments
- DROP COLUMN backend, DROP COLUMN provider, DROP COLUMN policy_revision,
- DROP COLUMN compute_ref, DROP COLUMN compute_generation, DROP COLUMN data_ref`).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`UPDATE ai_personal_environments SET state='unknown',operation_id=?,operation_until=now()+interval '70 seconds' WHERE assistant_id=?`, uuid.NewString(), view.AssistantID).Error; err != nil {
-		t.Fatal(err)
-	}
-	var operation string
-	if err := f.db.Raw(`SELECT operation_id FROM ai_personal_environments WHERE assistant_id=?`, view.AssistantID).Scan(&operation).Error; err != nil {
-		t.Fatal(err)
-	}
-	migration, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "postgres", "0111_personal_environment_binding.sql"))
+	owner := "legacy-binding"
+	assistant, err := f.service.EnsurePersonalAssistant(f.ctx, f.actor(owner), "en-US")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Exec(string(migration)).Error; err != nil {
-		t.Fatal(err)
-	}
-	after, err := f.repo.GetPersonalEnvironment(f.ctx, "legacy-binding", view.AssistantID)
+	lease := before.Lease
+	lease.ID, lease.RunID, lease.OwnerID = uuid.NewString(), uuid.NewString(), assistant.ID
+	scope := sha256.Sum256([]byte("personal-environment:" + assistant.ID + ":" + owner))
+	lease.ScopeHash = "sha256:" + hex.EncodeToString(scope[:])
+	payload, err := json.Marshal(lease)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertPersonalBindingMigration(t, before, after, operation)
+	operation := uuid.NewString()
+	// Insert with the legacy column subset and verify the consolidated schema trigger fills binding identity without altering lease or unknown state.
+	if err := f.db.Exec(`INSERT INTO ai_personal_environments
+ (assistant_id,created_by,template_id,agent_cluster_id,lease_seconds,lease,state,data_creation_attempted,operation_id,operation_until,updated_at)
+ SELECT id,created_by,?,?,?,?,'unknown',true,?,now()+interval '70 seconds',? FROM ai_personal_assistants WHERE id=? AND created_by=?`,
+		before.TemplateID, before.AgentClusterID, before.LeaseSeconds, string(payload), operation, time.Now().UTC(), assistant.ID, owner).Error; err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.repo.GetPersonalEnvironment(f.ctx, owner, assistant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := before
+	expected.Lease = lease
+	expected.DataRef = "personal-data:" + assistant.ID
+	expected.DataInitialized = false
+	expected.Version = after.Version
+	assertPersonalBindingMigration(t, expected, after, operation)
 }
 
 func testPersonalBindingLegacyWriter(t *testing.T, f *personalEnvironmentFixture) {

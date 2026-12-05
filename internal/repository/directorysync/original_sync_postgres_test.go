@@ -279,7 +279,7 @@ func originalDirectorySyncWithPostgresPhase12(t *testing.T, sharedStore **dbstor
 	in.IdempotencyKey, in.RequestCredentialID = "", ""
 	_, err := (*sharedRepo).CreateRun((*sharedCtx), in)
 	(*sharedMust)(t, err)
-	(*sharedMust)(t, (*sharedStore).MigrateFromFile((*sharedCtx), "../../../migrations/postgres/0135_directory_sync_request_credential.sql"))
+	(*sharedMust)(t, (*sharedStore).MigrateFromFile((*sharedCtx), "../../../migrations/postgres/0001_init.sql"))
 	got, err := (*sharedRepo).GetRun((*sharedCtx), in.ID)
 	(*sharedMust)(t, err)
 	if got.RequestCredentialID != "" || got.CancelRequested || got.Status != domain.RunQueued {

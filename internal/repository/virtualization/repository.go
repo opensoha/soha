@@ -1353,7 +1353,6 @@ func imageExtraClauses(filter domainvirtualization.ImageFilter) ([]string, []any
 	default:
 		return nil, nil
 	}
-	// ponytail: JSONB scan avoids a migration; add an expression index when inventory size makes this measurable.
 	clause := fmt.Sprintf("LOWER(COALESCE(NULLIF(config->>'sourceKind', ''), NULLIF(config->>'assetKind', ''), NULLIF(config->>'source', ''), '')) IN (%s)", placeholders(len(sourceKinds)))
 	args := make([]any, len(sourceKinds))
 	for index, kind := range sourceKinds {

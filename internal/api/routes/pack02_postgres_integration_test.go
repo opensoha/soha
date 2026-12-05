@@ -100,14 +100,9 @@ func pack02AssertPack02MigrationsIdempotent(t *testing.T, store *dbstore.Store) 
 		`, table).Scan(&exists), "table %s must exist after migrations", table)
 		require.True(t, exists, "table %s must exist after migrations", table)
 	}
-	for _, file := range []string{
-		"0178_control_plane_backups.sql",
-		"0179_portal_onboarding_progress.sql",
-	} {
-		require.Equal(t, int64(1), pack01Scalar(t, store,
-			`SELECT COUNT(*) FROM public.schema_migrations WHERE filename LIKE $1`, "%/"+file),
-			"migration %s must be recorded exactly once", file)
-	}
+	require.Equal(t, int64(1), pack01Scalar(t, store,
+		`SELECT COUNT(*) FROM public.schema_migrations WHERE filename LIKE $1`, "%/0001_init.sql"),
+		"migration 0001_init.sql must be recorded exactly once")
 }
 
 func pack02Permissions() *appaccess.PermissionResolver {
@@ -289,8 +284,8 @@ func pack02SeedBackupData(t *testing.T, store *dbstore.Store) {
 	require.NoError(t, err)
 
 	_, err = store.SQLDB().ExecContext(ctx, `
-		INSERT INTO public.roles (id, name, scope, capabilities, permission_keys)
-		VALUES ($1, $2, 'system', '[]'::json, '[]'::json)
+		INSERT INTO public.roles (id, name, scope, permission_keys)
+		VALUES ($1, $2, 'system', '[]'::json)
 	`, pack02SeedRoleID, pack02SeedRoleName)
 	require.NoError(t, err)
 	_, err = store.SQLDB().ExecContext(ctx, `

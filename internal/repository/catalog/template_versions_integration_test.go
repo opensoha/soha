@@ -51,7 +51,6 @@ func TestTemplateVersionsWithPostgres(t *testing.T) {
 	t.Run("workflow-catalog-legacy-build-sources", func(t *testing.T) { verifyWorkflowCatalogLegacySources(t, ctx, repo) })
 	t.Run("document-import-atomicity-and-replay", func(t *testing.T) { verifyDocumentImports(t, ctx, repo) })
 	t.Run("git-source-transactions-and-provenance", func(t *testing.T) { verifyTemplateSources(t, ctx, repo) })
-	t.Run("migrates-existing-templates-and-bindings", func(t *testing.T) { verifyLegacyTemplateMigration(t, ctx, store, port) })
 }
 
 func verifyMigrationDeclarations(t *testing.T, ctx context.Context, repo *Repository) {
@@ -129,59 +128,6 @@ func verifyServiceMigrationAdmission(t *testing.T, ctx context.Context, repo *Re
 	requireTemplateNoError(t, err)
 	if required {
 		t.Fatal("legacy service without declarations was blocked")
-	}
-}
-
-func verifyLegacyTemplateMigration(t *testing.T, ctx context.Context, admin *dbstore.Store, port int) {
-	t.Helper()
-	name := "template_migration_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	requireTemplateNoError(t, admin.Exec(ctx, `CREATE DATABASE `+name))
-	t.Cleanup(func() { _ = admin.Exec(context.Background(), `DROP DATABASE `+name+` WITH (FORCE)`) })
-	store, err := dbstore.New(testpostgres.Configure(t, config.DatabaseConfig{Driver: "postgres", Host: "127.0.0.1", Port: port, Name: name, User: "pgsql", Password: "test-only", SSLMode: "disable", MaxOpenConns: 2, MaxIdleConns: 1}), zap.NewNop())
-	requireTemplateNoError(t, err)
-	t.Cleanup(func() { _ = store.Close() })
-	migrationDir := filepath.Join("..", "..", "..", "migrations", "postgres")
-	stagedMigrations := t.TempDir()
-	files, err := os.ReadDir(migrationDir)
-	requireTemplateNoError(t, err)
-	for _, file := range files {
-		if strings.HasSuffix(file.Name(), ".sql") && file.Name() < "0080" {
-			// #nosec G304 -- ReadDir supplies filenames from the fixed repository migration directory.
-			content, readErr := os.ReadFile(filepath.Join(migrationDir, file.Name()))
-			requireTemplateNoError(t, readErr)
-			// #nosec G703 -- Migration basename comes from os.ReadDir of repository migrations and destination is a test-owned temporary directory.
-			requireTemplateNoError(t, os.WriteFile(filepath.Join(stagedMigrations, file.Name()), content, 0o600))
-		}
-	}
-	requireTemplateNoError(t, store.MigrateFromFile(ctx, stagedMigrations))
-	requireTemplateNoError(t, store.Exec(ctx, `
-INSERT INTO applications (id, app_key, name, app_group, language) VALUES ('legacy-app', 'legacy-app', 'Legacy', '', '');
-INSERT INTO build_templates (id, template_key, name, build_commands) VALUES ('legacy-build', 'legacy-build', 'Legacy build', '["echo legacy"]');
-INSERT INTO workflow_templates (id, template_key, name, definition) VALUES ('legacy-workflow', 'legacy-workflow', 'Legacy workflow', '{"mode":"release_dag"}');
-INSERT INTO application_environments (id, application_id, environment_id, workflow_template_id) VALUES ('legacy-binding', 'legacy-app', 'dev', 'legacy-workflow');
-INSERT INTO application_build_sources (id, application_id, source_name, source_type, config) VALUES ('legacy-source', 'legacy-app', 'Legacy build', 'platform_build_template', '{"buildTemplateId":"legacy-build"}');`))
-	// Upgrade legacy data through the current schema before using current readers.
-	for _, file := range files {
-		if strings.HasSuffix(file.Name(), ".sql") && file.Name() >= "0080" {
-			// #nosec G304 -- ReadDir supplies filenames from the fixed repository migration directory.
-			content, readErr := os.ReadFile(filepath.Join(migrationDir, file.Name()))
-			requireTemplateNoError(t, readErr)
-			// #nosec G703 -- Migration basename comes from os.ReadDir of repository migrations and destination is a test-owned temporary directory.
-			requireTemplateNoError(t, os.WriteFile(filepath.Join(stagedMigrations, file.Name()), content, 0o600))
-		}
-	}
-	requireTemplateNoError(t, store.MigrateFromFile(ctx, stagedMigrations))
-	repo := New(store.DB())
-	build, err := repo.GetBuildTemplateVersion(ctx, "legacy-build", 1)
-	requireTemplateNoError(t, err)
-	workflow, err := repo.GetWorkflowTemplateVersion(ctx, "legacy-workflow", 1)
-	requireTemplateNoError(t, err)
-	binding, err := repo.GetApplicationEnvironment(ctx, "legacy-binding")
-	requireTemplateNoError(t, err)
-	var version int
-	requireTemplateNoError(t, store.DB().Raw(`SELECT (config->>'buildTemplateVersion')::INT FROM application_build_sources WHERE id = 'legacy-source'`).Scan(&version).Error)
-	if version != 1 || binding.WorkflowTemplateVersion != 1 || binding.WorkflowTemplate.Name != workflow.Name || build.BuildCommands[0] != "echo legacy" || workflow.CreatedAt.IsZero() {
-		t.Fatalf("legacy migration lost content or pins: build=%+v workflow=%+v binding=%+v version=%d", build, workflow, binding, version)
 	}
 }
 

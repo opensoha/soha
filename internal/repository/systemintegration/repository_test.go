@@ -31,13 +31,18 @@ func TestConfigurationPersistenceUsesJSONObjectAndStableFields(t *testing.T) {
 }
 
 func TestSystemIntegrationMigrationUsesJSONObjectDefault(t *testing.T) {
-	raw, err := os.ReadFile("../../../migrations/postgres/0027_system_integrations.sql")
+	raw, err := os.ReadFile("../../../migrations/postgres/0001_init.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
-	if !strings.Contains(text, "configuration jsonb NOT NULL DEFAULT '{}'::jsonb") {
-		t.Fatalf("migration does not use object configuration default: %s", text)
+	start := strings.Index(text, "CREATE TABLE public.system_integrations (")
+	if start < 0 {
+		t.Fatal("baseline schema missing public.system_integrations")
+	}
+	end := strings.Index(text[start:], "\n);")
+	if end < 0 || !strings.Contains(text[start:start+end], "configuration jsonb DEFAULT '{}'::jsonb NOT NULL") {
+		t.Fatalf("system_integrations does not use object configuration default")
 	}
 }
 

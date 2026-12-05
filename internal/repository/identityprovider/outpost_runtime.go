@@ -16,12 +16,11 @@ func (r *Repository) RecordOutpostClaim(ctx context.Context, item domainprovider
 	}
 	result := r.db.WithContext(ctx).Exec(`
 		UPDATE identity_outposts
-		SET status = 'online', version = COALESCE(NULLIF(?, ''), version),
-		    last_seen_at = ?, updated_at = ?, metadata = COALESCE(?::jsonb, metadata),
+		SET updated_at = ?, metadata = COALESCE(?::jsonb, metadata),
 		    claimed_agent_id = ?, protocol_version = COALESCE(NULLIF(?, ''), protocol_version),
 		    runtime_version = COALESCE(NULLIF(?, ''), runtime_version)
 		WHERE id = ? AND token_hash = ?
-	`, item.Version, item.LastSeenAt, item.UpdatedAt, metadata,
+	`, item.UpdatedAt, metadata,
 		item.ClaimedAgentID, item.ProtocolVersion, item.RuntimeVersion, item.ID, item.TokenHash)
 	if result.Error != nil {
 		return domainprovider.Outpost{}, result.Error
@@ -39,8 +38,7 @@ func (r *Repository) RecordOutpostHeartbeat(ctx context.Context, item domainprov
 	}
 	result := r.db.WithContext(ctx).Exec(`
 		UPDATE identity_outposts
-		SET status = ?, version = COALESCE(NULLIF(?, ''), version),
-		    last_seen_at = ?, last_heartbeat_at = ?, updated_at = ?,
+		SET last_heartbeat_at = ?, updated_at = ?,
 		    runtime_version = COALESCE(NULLIF(?, ''), runtime_version),
 		    applied_configuration_version = ?, configuration_expires_at = ?,
 		    runtime_status = ?, runtime_reason = ?, metadata = COALESCE(?::jsonb, metadata)
@@ -54,7 +52,7 @@ func (r *Repository) RecordOutpostHeartbeat(ctx context.Context, item domainprov
                 AND l.expires_at > CURRENT_TIMESTAMP
                 AND ?::timestamptz > CURRENT_TIMESTAMP AND ?::timestamptz <= l.expires_at
             ))
-	`, item.Status, item.Version, item.LastSeenAt, item.LastHeartbeatAt, item.UpdatedAt,
+	`, item.LastHeartbeatAt, item.UpdatedAt,
 		item.RuntimeVersion, item.AppliedConfigurationVersion, item.ConfigurationExpiresAt,
 		item.RuntimeStatus, item.RuntimeReason, metadata, item.ID, item.TokenHash,
 		item.AppliedConfigurationVersion, item.ConfigurationExpiresAt, item.RuntimeStatus,
@@ -82,7 +80,7 @@ func outpostContactMetadata(metadata map[string]any) (any, error) {
 func (r *Repository) RotateOutpostToken(ctx context.Context, item domainprovider.Outpost) (domainprovider.Outpost, error) {
 	result := r.db.WithContext(ctx).Exec(`
 		UPDATE identity_outposts SET token_hash = ?, updated_by = ?, updated_at = ?,
-		    status = 'offline', claimed_agent_id = NULL,
+		    claimed_agent_id = NULL,
 		    runtime_version = NULL, last_heartbeat_at = NULL, configuration_expires_at = NULL,
 		    applied_configuration_version = 0, runtime_status = 'unavailable', runtime_reason = ''
 		WHERE id = ?
