@@ -331,7 +331,11 @@ func TestLoginProviderProfileFieldsRoundTrip(t *testing.T) {
 		PhoneField:  "contact.mobile",
 		AvatarField: "avatar.url",
 	}, 0)
-	stored := loginProvidersToMaps([]domainsettings.LoginProviderSettings{provider})[0]
+	storedList, err := (&Service{}).loginProvidersToMaps([]domainsettings.LoginProviderSettings{provider})
+	if err != nil {
+		t.Fatalf("loginProvidersToMaps() error = %v", err)
+	}
+	stored := storedList[0]
 	if stored["phoneField"] != "contact.mobile" || stored["avatarField"] != "avatar.url" {
 		t.Fatalf("profile field mappings not persisted: %#v", stored)
 	}

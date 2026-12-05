@@ -7,6 +7,9 @@ const (
 	AISettingsKey                    = "ai.workbench"
 	BrandingSettingKey               = "branding.console"
 	LogCollectionSettingKeyPrefix    = "observability.log_collection."
+
+	UserMatchingModeIdentifierOnly    = "identifier_only"
+	UserMatchingModeEmailVerifiedLink = "email_verified_link"
 )
 
 type LoginProviderSettings struct {
@@ -17,6 +20,8 @@ type LoginProviderSettings struct {
 	Enabled             bool     `json:"enabled"`
 	ClientID            string   `json:"clientId,omitempty"`
 	ClientSecret        string   `json:"-"`
+	HasClientSecret     bool     `json:"hasClientSecret"`
+	AgentID             string   `json:"agentId,omitempty"`
 	Issuer              string   `json:"issuer,omitempty"`
 	AuthorizeURL        string   `json:"authorizeUrl,omitempty"`
 	TokenURL            string   `json:"tokenUrl,omitempty"`
@@ -26,6 +31,8 @@ type LoginProviderSettings struct {
 	FrontendRedirectURL string   `json:"frontendRedirectUrl,omitempty"`
 	Scopes              []string `json:"scopes,omitempty"`
 	DefaultRoles        []string `json:"defaultRoles,omitempty"`
+	AllowedSyncRoles    []string `json:"allowedSyncRoles,omitempty"`
+	UserMatchingMode    string   `json:"userMatchingMode,omitempty"`
 	UserIDField         string   `json:"userIdField,omitempty"`
 	UserNameField       string   `json:"userNameField,omitempty"`
 	EmailField          string   `json:"emailField,omitempty"`
@@ -39,6 +46,7 @@ type LoginProviderSettings struct {
 	OrgSyncMode         string   `json:"orgSyncMode,omitempty"`
 	MetadataURL         string   `json:"metadataUrl,omitempty"`
 	MetadataXML         string   `json:"-"`
+	HasMetadataXML      bool     `json:"hasMetadataXml"`
 	EntityID            string   `json:"entityId,omitempty"`
 	Certificate         string   `json:"-"`
 }

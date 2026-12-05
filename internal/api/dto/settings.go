@@ -14,6 +14,7 @@ type LoginProviderSettings struct {
 	Enabled             bool     `json:"enabled"`
 	ClientID            string   `json:"clientId"`
 	ClientSecret        string   `json:"clientSecret"`
+	AgentID             string   `json:"agentId"`
 	Issuer              string   `json:"issuer"`
 	AuthorizeURL        string   `json:"authorizeUrl"`
 	TokenURL            string   `json:"tokenUrl"`
@@ -23,6 +24,8 @@ type LoginProviderSettings struct {
 	FrontendRedirectURL string   `json:"frontendRedirectUrl"`
 	Scopes              []string `json:"scopes"`
 	DefaultRoles        []string `json:"defaultRoles"`
+	AllowedSyncRoles    []string `json:"allowedSyncRoles"`
+	UserMatchingMode    string   `json:"userMatchingMode"`
 	UserIDField         string   `json:"userIdField"`
 	UserNameField       string   `json:"userNameField"`
 	EmailField          string   `json:"emailField"`

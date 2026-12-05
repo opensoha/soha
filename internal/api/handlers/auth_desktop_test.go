@@ -197,7 +197,7 @@ func TestDesktopAuthRejectsUnknownAndOversizedJSON(t *testing.T) {
 	}
 }
 
-func TestExchangeDesktopAuthAttemptSetsStandardAuthCookies(t *testing.T) {
+func TestExchangeDesktopAuthAttemptDoesNotSetBrowserAuthCookies(t *testing.T) {
 	expiresAt := time.Now().UTC().Add(5 * time.Minute)
 	service := &desktopStubIdentityService{exchangeResult: domainidentity.AuthResult{
 		User: domainidentity.Principal{UserID: "user-1", UserName: "Ada", Email: "ada@example.com"},
@@ -220,10 +220,10 @@ func TestExchangeDesktopAuthAttemptSetsStandardAuthCookies(t *testing.T) {
 	if recorder.Code != http.StatusOK || service.exchangeAttemptID != "attempt-1" || service.exchangeCode != "callback-code" {
 		t.Fatalf("desktop exchange status=%d attempt=%q code=%q", recorder.Code, service.exchangeAttemptID, service.exchangeCode)
 	}
-	for _, name := range []string{apiMiddleware.HostRefreshCookieName, apiMiddleware.HostProtocolAccessCookieName} {
-		cookie := responseCookie(recorder, name)
-		if cookie == nil || !cookie.HttpOnly || !cookie.Secure || cookie.Path != "/" {
-			t.Fatalf("desktop exchange cookie %q = %#v", name, cookie)
-		}
+	if cookies := recorder.Result().Cookies(); len(cookies) != 0 {
+		t.Fatalf("desktop exchange should not set browser auth cookies, got %#v", cookies)
+	}
+	if got := recorder.Header().Get("Cache-Control"); !strings.Contains(got, "no-store") {
+		t.Fatalf("Cache-Control = %q, want no-store", got)
 	}
 }

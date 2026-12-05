@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -13,9 +14,11 @@ import (
 	domainoperation "github.com/opensoha/soha/internal/domain/operation"
 	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/platform/keyring"
 	"github.com/opensoha/soha/internal/platform/operationentry"
 	"github.com/opensoha/soha/internal/platform/redaction"
 	"github.com/opensoha/soha/internal/platform/requestctx"
+	"github.com/opensoha/soha/internal/platform/secretcrypto"
 	"go.uber.org/zap"
 )
 
@@ -33,6 +36,8 @@ type Service struct {
 	audit               AuditRecorder
 	operations          OperationRecorder
 	saml                SAMLMetadataPinner
+	credentialKeys      keyring.Ring
+	accessURL           func() string
 	logger              *zap.Logger
 	assistantMeshWriter AssistantMeshSettingsWriter
 	assistantMeshUsers  AssistantMeshUsers
@@ -48,6 +53,10 @@ func New(store domainsettings.Store, permissions *appaccess.PermissionResolver, 
 }
 
 func (s *Service) SetSAMLMetadataPinner(pinner SAMLMetadataPinner) { s.saml = pinner }
+
+func (s *Service) SetCredentialEncryptionKeys(keys keyring.Ring) { s.credentialKeys = keys }
+
+func (s *Service) SetAccessURL(fn func() string) { s.accessURL = fn }
 
 func (s *Service) SetInstrumentation(logger *zap.Logger) { s.logger = logger }
 
@@ -91,7 +100,7 @@ func (s *Service) UpdateLoginProvidersSettings(ctx context.Context, principal do
 				return domainsettings.IdentitySettings{}, fmt.Errorf("%w: invalid SAML metadata", apperrors.ErrInvalidArgument)
 			}
 		}
-		if err := validateLoginProvider(current); err != nil {
+		if err := s.validateLoginProvider(current); err != nil {
 			return domainsettings.IdentitySettings{}, err
 		}
 		normalized = append(normalized, current)
@@ -306,13 +315,11 @@ func (s *Service) identitySettings(ctx context.Context) (domainsettings.Identity
 		if value, ok := rawProviders["defaultProviderId"].(string); ok {
 			item.DefaultProviderID = strings.TrimSpace(value)
 		}
-		if values, ok := rawProviders["providers"].([]any); ok {
-			item.Providers = make([]domainsettings.LoginProviderSettings, 0, len(values))
-			for index, current := range values {
-				record, ok := current.(map[string]any)
-				if !ok {
-					continue
-				}
+		if records := extractProviderRecordMaps(rawProviders["providers"]); len(records) > 0 {
+			item.Providers = make([]domainsettings.LoginProviderSettings, 0, len(records))
+			for index, record := range records {
+				decryptedSecret := s.decryptProviderSecret(settingStringValue(record["clientSecret"]))
+				metadataXML := settingStringValue(record["metadataXml"])
 				item.Providers = append(item.Providers, normalizeLoginProvider(domainsettings.LoginProviderSettings{
 					ID:                  settingStringValue(record["id"]),
 					Name:                settingStringValue(record["name"]),
@@ -320,7 +327,9 @@ func (s *Service) identitySettings(ctx context.Context) (domainsettings.Identity
 					IconURL:             settingStringValue(record["iconUrl"]),
 					Enabled:             boolValue(record["enabled"]),
 					ClientID:            settingStringValue(record["clientId"]),
-					ClientSecret:        settingStringValue(record["clientSecret"]),
+					ClientSecret:        decryptedSecret,
+					HasClientSecret:     decryptedSecret != "",
+					AgentID:             settingStringValue(record["agentId"]),
 					Issuer:              settingStringValue(record["issuer"]),
 					AuthorizeURL:        settingStringValue(record["authorizeUrl"]),
 					TokenURL:            settingStringValue(record["tokenUrl"]),
@@ -330,6 +339,8 @@ func (s *Service) identitySettings(ctx context.Context) (domainsettings.Identity
 					FrontendRedirectURL: settingStringValue(record["frontendRedirectUrl"]),
 					Scopes:              sliceOfStringsAny(record["scopes"]),
 					DefaultRoles:        sliceOfStringsAny(record["defaultRoles"]),
+					AllowedSyncRoles:    sliceOfStringsAny(record["allowedSyncRoles"]),
+					UserMatchingMode:    settingStringValue(record["userMatchingMode"]),
 					UserIDField:         settingStringValue(record["userIdField"]),
 					UserNameField:       settingStringValue(record["userNameField"]),
 					EmailField:          settingStringValue(record["emailField"]),
@@ -342,7 +353,8 @@ func (s *Service) identitySettings(ctx context.Context) (domainsettings.Identity
 					RoleSyncMode:        settingStringValue(record["roleSyncMode"]),
 					OrgSyncMode:         settingStringValue(record["orgSyncMode"]),
 					MetadataURL:         settingStringValue(record["metadataUrl"]),
-					MetadataXML:         settingStringValue(record["metadataXml"]),
+					MetadataXML:         metadataXML,
+					HasMetadataXML:      metadataXML != "",
 					EntityID:            settingStringValue(record["entityId"]),
 					Certificate:         settingStringValue(record["certificate"]),
 				}, index))
@@ -501,9 +513,30 @@ func sliceOfStringsAny(raw any) []string {
 	}
 }
 
-func loginProvidersToMaps(items []domainsettings.LoginProviderSettings) []map[string]any {
+func extractProviderRecordMaps(raw any) []map[string]any {
+	switch values := raw.(type) {
+	case []map[string]any:
+		return values
+	case []any:
+		out := make([]map[string]any, 0, len(values))
+		for _, current := range values {
+			if record, ok := current.(map[string]any); ok {
+				out = append(out, record)
+			}
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
+func (s *Service) loginProvidersToMaps(items []domainsettings.LoginProviderSettings) ([]map[string]any, error) {
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
+		storedSecret, err := s.encryptProviderSecret(item.ClientSecret)
+		if err != nil {
+			return nil, fmt.Errorf("encrypt login provider secret: %w", err)
+		}
 		out = append(out, map[string]any{
 			"id":                  item.ID,
 			"name":                item.Name,
@@ -511,7 +544,8 @@ func loginProvidersToMaps(items []domainsettings.LoginProviderSettings) []map[st
 			"iconUrl":             item.IconURL,
 			"enabled":             item.Enabled,
 			"clientId":            item.ClientID,
-			"clientSecret":        item.ClientSecret,
+			"clientSecret":        storedSecret,
+			"agentId":             item.AgentID,
 			"issuer":              item.Issuer,
 			"authorizeUrl":        item.AuthorizeURL,
 			"tokenUrl":            item.TokenURL,
@@ -521,6 +555,8 @@ func loginProvidersToMaps(items []domainsettings.LoginProviderSettings) []map[st
 			"frontendRedirectUrl": item.FrontendRedirectURL,
 			"scopes":              item.Scopes,
 			"defaultRoles":        item.DefaultRoles,
+			"allowedSyncRoles":    item.AllowedSyncRoles,
+			"userMatchingMode":    item.UserMatchingMode,
 			"userIdField":         item.UserIDField,
 			"userNameField":       item.UserNameField,
 			"emailField":          item.EmailField,
@@ -538,13 +574,40 @@ func loginProvidersToMaps(items []domainsettings.LoginProviderSettings) []map[st
 			"certificate":         item.Certificate,
 		})
 	}
-	return out
+	return out, nil
+}
+
+func (s *Service) encryptProviderSecret(secret string) (string, error) {
+	secret = strings.TrimSpace(secret)
+	if secret == "" || s.credentialKeys.Active().ID() == "" {
+		return secret, nil
+	}
+	if secretcrypto.Encrypted(secret) {
+		return secret, nil
+	}
+	return secretcrypto.EncryptStringWithKeyring(s.credentialKeys, secret)
+}
+
+func (s *Service) decryptProviderSecret(stored string) string {
+	stored = strings.TrimSpace(stored)
+	if stored == "" || !secretcrypto.Encrypted(stored) || s.credentialKeys.Active().ID() == "" {
+		return stored
+	}
+	decrypted, err := secretcrypto.DecryptStringWithKeyring(s.credentialKeys, stored)
+	if err != nil {
+		return ""
+	}
+	return decrypted
 }
 
 func (s *Service) persistLoginProvidersSettings(ctx context.Context, updatedBy string, providers []domainsettings.LoginProviderSettings, defaultProviderID string, localPasswordEnabled bool) error {
+	mapped, err := s.loginProvidersToMaps(providers)
+	if err != nil {
+		return err
+	}
 	value := map[string]any{
 		"defaultProviderId":         strings.TrimSpace(defaultProviderID),
-		"providers":                 loginProvidersToMaps(providers),
+		"providers":                 mapped,
 		"localPasswordLoginEnabled": localPasswordEnabled,
 	}
 	return s.store.Upsert(ctx, domainsettings.IdentityLoginProvidersSettingKey, "identity", value, updatedBy)
@@ -574,6 +637,8 @@ func normalizeLoginProvider(input domainsettings.LoginProviderSettings, index in
 	input.IconURL = strings.TrimSpace(input.IconURL)
 	input.ClientID = strings.TrimSpace(input.ClientID)
 	input.ClientSecret = strings.TrimSpace(input.ClientSecret)
+	input.HasClientSecret = input.HasClientSecret || input.ClientSecret != ""
+	input.AgentID = strings.TrimSpace(input.AgentID)
 	input.Issuer = strings.TrimSpace(input.Issuer)
 	input.AuthorizeURL = strings.TrimSpace(input.AuthorizeURL)
 	input.TokenURL = strings.TrimSpace(input.TokenURL)
@@ -582,6 +647,7 @@ func normalizeLoginProvider(input domainsettings.LoginProviderSettings, index in
 	input.RedirectURL = strings.TrimSpace(input.RedirectURL)
 	input.FrontendRedirectURL = strings.TrimSpace(input.FrontendRedirectURL)
 	input.MetadataURL = strings.TrimSpace(input.MetadataURL)
+	input.HasMetadataXML = input.HasMetadataXML || strings.TrimSpace(input.MetadataXML) != ""
 	input.EntityID = strings.TrimSpace(input.EntityID)
 	input.Certificate = strings.TrimSpace(input.Certificate)
 	input.UserIDField = strings.TrimSpace(input.UserIDField)
@@ -593,8 +659,10 @@ func normalizeLoginProvider(input domainsettings.LoginProviderSettings, index in
 	input.OrganizationField = strings.TrimSpace(input.OrganizationField)
 	input.RoleSyncMode = normalizeLoginSyncMode(input.RoleSyncMode)
 	input.OrgSyncMode = normalizeLoginSyncMode(input.OrgSyncMode)
+	input.UserMatchingMode = normalizeUserMatchingMode(input.UserMatchingMode)
 	input.Scopes = uniqueNonEmptyStrings(input.Scopes)
 	input.DefaultRoles = uniqueNonEmptyStrings(input.DefaultRoles)
+	input.AllowedSyncRoles = uniqueNonEmptyStrings(input.AllowedSyncRoles)
 	if input.ID == "" {
 		input.ID = fmt.Sprintf("%s-%d", input.Type, index+1)
 	}
@@ -641,6 +709,67 @@ func normalizeLoginProviderType(value string) string {
 	default:
 		return strings.ToLower(strings.TrimSpace(value))
 	}
+}
+
+func normalizeUserMatchingMode(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case domainsettings.UserMatchingModeEmailVerifiedLink:
+		return domainsettings.UserMatchingModeEmailVerifiedLink
+	case "", domainsettings.UserMatchingModeIdentifierOnly:
+		return domainsettings.UserMatchingModeIdentifierOnly
+	default:
+		return strings.ToLower(strings.TrimSpace(value))
+	}
+}
+
+func (s *Service) validateLoginProvider(input domainsettings.LoginProviderSettings) error {
+	if err := validateLoginProvider(input); err != nil {
+		return err
+	}
+	if input.UserMatchingMode != "" &&
+		input.UserMatchingMode != domainsettings.UserMatchingModeIdentifierOnly &&
+		input.UserMatchingMode != domainsettings.UserMatchingModeEmailVerifiedLink {
+		return fmt.Errorf("%w: userMatchingMode must be identifier_only or email_verified_link", apperrors.ErrInvalidArgument)
+	}
+	if input.FrontendRedirectURL != "" {
+		accessURL := ""
+		if s.accessURL != nil {
+			accessURL = strings.TrimSpace(s.accessURL())
+		}
+		if !validFrontendRedirectURL(input.FrontendRedirectURL, accessURL) {
+			return fmt.Errorf("%w: frontendRedirectUrl must be a local path or match the configured AccessURL origin", apperrors.ErrInvalidArgument)
+		}
+	}
+	return nil
+}
+
+func validFrontendRedirectURL(raw, accessURL string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return false
+	}
+	for _, r := range trimmed {
+		if r < 0x20 || r == 0x7f || r == '\\' {
+			return false
+		}
+	}
+	if strings.HasPrefix(trimmed, "/") {
+		return !strings.HasPrefix(trimmed, "//")
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return false
+	}
+	if accessURL == "" {
+		// Allow loopback dev origins when AccessURL is not explicitly configured.
+		host := strings.ToLower(parsed.Hostname())
+		return host == "localhost" || host == "127.0.0.1" || host == "::1"
+	}
+	base, err := url.Parse(accessURL)
+	if err != nil || base.Host == "" {
+		return false
+	}
+	return strings.EqualFold(parsed.Scheme, base.Scheme) && strings.EqualFold(parsed.Host, base.Host)
 }
 
 func validateLoginProvider(input domainsettings.LoginProviderSettings) error {

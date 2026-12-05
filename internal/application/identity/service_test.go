@@ -285,8 +285,8 @@ func TestReconcileExternalUserRefreshesExistingIdentityProfile(t *testing.T) {
 	}
 
 	user := repo.usersByID["user-1"]
-	if user.Username != "ou_1" || user.DisplayName != "山吹" || user.Email != "user@example.com" {
-		t.Fatalf("expected refreshed external identity profile, got %#v", user)
+	if user.Username != "user-ea5ff349" || user.DisplayName != "山吹" || user.Email != "user@example.com" {
+		t.Fatalf("expected refreshed external identity profile with immutable username, got %#v", user)
 	}
 	if user.Preferences[avatarURLPreferenceKey] != "https://example.com/avatar.png" {
 		t.Fatalf("expected refreshed avatar preference, got %#v", user.Preferences)
@@ -311,7 +311,7 @@ func TestFetchOAuth2ProfileUsesConfiguredProfileFields(t *testing.T) {
 	}))
 	defer server.Close()
 
-	profile, err := (&Service{}).fetchOAuth2Profile(context.Background(), domainsettings.LoginProviderSettings{
+	profile, err := (&Service{httpClient: server.Client()}).fetchOAuth2Profile(context.Background(), domainsettings.LoginProviderSettings{
 		ID:            "feishu-main",
 		Type:          "feishu",
 		UserInfoURL:   server.URL,
@@ -339,7 +339,7 @@ func TestFetchOAuth2ProfileFallsBackToFeishuOpenID(t *testing.T) {
 	}))
 	defer server.Close()
 
-	profile, err := (&Service{}).fetchOAuth2Profile(context.Background(), domainsettings.LoginProviderSettings{
+	profile, err := (&Service{httpClient: server.Client()}).fetchOAuth2Profile(context.Background(), domainsettings.LoginProviderSettings{
 		ID: "feishu-main", Type: "feishu", UserInfoURL: server.URL, UserIDField: "sub",
 	}, &oauth2.Token{AccessToken: "access-token"})
 	if err != nil {
@@ -382,7 +382,7 @@ func TestFetchOAuth2ProfileEnrichesFeishuDepartmentsWhenOrganizationSyncEnabled(
 	}))
 	defer server.Close()
 
-	profile, err := (&Service{}).fetchOAuth2Profile(context.Background(), domainsettings.LoginProviderSettings{
+	profile, err := (&Service{httpClient: server.Client()}).fetchOAuth2Profile(context.Background(), domainsettings.LoginProviderSettings{
 		ID:                "feishu-main",
 		Type:              "feishu",
 		ClientID:          "app-id",

@@ -252,12 +252,13 @@ func (r *Repository) ResolveRoleIDs(ctx context.Context, refs []string) ([]strin
 	if len(refs) == 0 {
 		return []string{}, nil
 	}
+	// Match by immutable role.id only (never mutable display names).
 	rows, err := dbtx.DB(ctx, r.db).Raw(`
 		SELECT id
 		FROM roles
-		WHERE id IN ? OR name IN ?
+		WHERE id IN ?
 		ORDER BY id ASC
-	`, refs, refs).Rows()
+	`, refs).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -274,6 +275,23 @@ func (r *Repository) ResolveRoleIDs(ctx context.Context, refs []string) ([]strin
 		return nil, err
 	}
 	return compactBindingRefs(roleIDs), nil
+}
+
+func (r *Repository) HasActiveLinkSuppression(ctx context.Context, userID, providerType, providerID, providerUserID string) (bool, error) {
+	var id string
+	err := dbtx.DB(ctx, r.db).Raw(`
+		SELECT id
+		FROM identity_link_suppressions
+		WHERE user_id = ? AND provider_type = ? AND provider_id = ? AND provider_user_id = ? AND cleared_at IS NULL
+		LIMIT 1
+	`, strings.TrimSpace(userID), strings.TrimSpace(providerType), strings.TrimSpace(providerID), strings.TrimSpace(providerUserID)).Row().Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return id != "", nil
 }
 
 func (r *Repository) ResolveTeamIDsForExternalRefs(ctx context.Context, providerType, providerID string, refs []string) ([]string, error) {
@@ -349,6 +367,11 @@ func (r *Repository) syncExternalBindings(ctx context.Context, userID, source, p
 	if tx.Error != nil {
 		return tx.Error
 	}
+	before, err := listUserBindingIDsTx(tx, userID, kind)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
 	if replace {
 		var result *gorm.DB
 		switch kind {
@@ -367,24 +390,68 @@ func (r *Repository) syncExternalBindings(ctx context.Context, userID, source, p
 	}
 	if len(bindingIDs) > 0 {
 		now := time.Now().UTC()
-		var err error
+		var insertErr error
 		if kind == "role" {
-			err = insertExternalUserRoleBindings(tx, userID, source, providerID, bindingIDs, now)
+			insertErr = insertExternalUserRoleBindings(tx, userID, source, providerID, bindingIDs, now)
 		} else {
-			err = insertExternalUserTeamBindings(tx, userID, source, providerID, bindingIDs, now)
+			insertErr = insertExternalUserTeamBindings(tx, userID, source, providerID, bindingIDs, now)
 		}
-		if err != nil {
+		if insertErr != nil {
 			tx.Rollback()
-			return err
+			return insertErr
 		}
 	}
-	if replace || len(bindingIDs) > 0 {
+	after, err := listUserBindingIDsTx(tx, userID, kind)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	// Only bump authz_version when effective bindings actually changed so repeat logins do not revoke other sessions.
+	if !equalStringSlices(before, after) {
 		if err := bumpUserAuthzVersionTx(tx, userID, time.Now().UTC()); err != nil {
 			tx.Rollback()
 			return err
 		}
 	}
 	return tx.Commit().Error
+}
+
+func listUserBindingIDsTx(tx *gorm.DB, userID, kind string) ([]string, error) {
+	var query string
+	switch kind {
+	case "role":
+		query = `SELECT role_id FROM user_role_bindings WHERE user_id = ? ORDER BY role_id ASC`
+	case "team":
+		query = `SELECT team_id FROM user_team_bindings WHERE user_id = ? ORDER BY team_id ASC`
+	default:
+		return nil, fmt.Errorf("unsupported external binding kind %q", kind)
+	}
+	rows, err := tx.Raw(query, userID).Rows()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+func equalStringSlices(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *Repository) ListTeams(ctx context.Context, userID string) ([]string, error) {

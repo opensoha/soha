@@ -52,6 +52,7 @@ func (s *Service) beginSAMLLogin(ctx context.Context, provider domainsettings.Lo
 		Token: state,
 		Kind:  samlStateKind,
 		Payload: loginStatePayload(map[string]any{
+			"txHash":     strings.TrimSpace(domainidentity.FederationTxHashFromContext(ctx)),
 			"providerId": provider.ID,
 			"type":       provider.Type,
 			"linkUserId": linkUserID,
@@ -114,8 +115,15 @@ func (s *Service) HandleSAMLResponse(ctx context.Context, providerID, encodedRes
 	if err != nil {
 		return "", fmt.Errorf("%w: saml request is unknown or expired", apperrors.ErrUnauthorized)
 	}
+	if err := verifyFederationTxBinding(ctx, state.Payload); err != nil {
+		return "", err
+	}
 	if stateProviderID, _ := state.Payload["providerId"].(string); stateProviderID != providerID {
 		return "", fmt.Errorf("%w: saml provider mismatch", apperrors.ErrUnauthorized)
+	}
+	linkUserID, _ := state.Payload["linkUserId"].(string)
+	if err := verifyAccountLinkActor(ctx, state.Payload, linkUserID); err != nil {
+		return "", err
 	}
 	provider, err := s.resolveLoginProvider(ctx, providerID)
 	if err != nil || !provider.Enabled || provider.Type != "saml" {

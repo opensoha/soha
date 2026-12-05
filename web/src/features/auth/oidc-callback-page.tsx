@@ -3,6 +3,7 @@ import {
   fetchPermissionSnapshot,
   logoutAuthSession,
 } from '@/features/auth/auth-api'
+import { publishAuthSessionAvailable } from '@/features/auth/auth-session-channel'
 import { normalizeLocalReturnTo, shouldUseDocumentNavigation } from '@/features/auth/return-to'
 import { findLandingPath } from '@/routes/meta'
 import { usePreferencesStore } from '@/stores/preferences-store'
@@ -37,10 +38,18 @@ export function OIDCCallbackPage() {
       return
     }
 
+    const returnTo = normalizeLocalReturnTo(searchParams.get('return_to'))
+    // Immediately strip the single-use exchange code from the address bar before any async work.
+    const cleanedURL = new URL(window.location.href)
+    if (appRouterPath(cleanedURL.pathname) === '/login/callback' && cleanedURL.search) {
+      cleanedURL.search = ''
+      window.history.replaceState({}, document.title, cleanedURL.toString())
+    }
+
     async function exchangeCode(authCode: string) {
       try {
-        const returnTo = normalizeLocalReturnTo(searchParams.get('return_to'))
         const authResult = await exchangeOIDCCode(authCode)
+        publishAuthSessionAvailable()
         const snapshot = returnTo ? null : await fetchPermissionSnapshot().catch(() => null)
         const nextPath =
           returnTo ??

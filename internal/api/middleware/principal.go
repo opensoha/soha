@@ -248,8 +248,34 @@ func allowsProtocolAccessCookie(method, path, basePath string) bool {
 		if isSAMLIDPSSOPath(path) {
 			return method == http.MethodGet || method == http.MethodPost
 		}
+		if isLoginProviderCallbackPath(path, basePath) {
+			return method == http.MethodGet
+		}
+		if isLoginProviderACSPath(path, basePath) {
+			return method == http.MethodPost
+		}
 		return false
 	}
+}
+
+func isLoginProviderCallbackPath(path, basePath string) bool {
+	prefix := basePath + "/auth/login/"
+	const suffix = "/callback"
+	if !strings.HasPrefix(path, prefix) || !strings.HasSuffix(path, suffix) {
+		return false
+	}
+	providerID := strings.TrimSuffix(strings.TrimPrefix(path, prefix), suffix)
+	return providerID != "" && !strings.Contains(providerID, "/")
+}
+
+func isLoginProviderACSPath(path, basePath string) bool {
+	prefix := basePath + "/auth/login/"
+	const suffix = "/acs"
+	if !strings.HasPrefix(path, prefix) || !strings.HasSuffix(path, suffix) {
+		return false
+	}
+	providerID := strings.TrimSuffix(strings.TrimPrefix(path, prefix), suffix)
+	return providerID != "" && !strings.Contains(providerID, "/")
 }
 
 func isSAMLIDPSSOPath(path string) bool {

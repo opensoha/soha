@@ -185,6 +185,8 @@ func preserveSAMLNonContractFields(dst *domainsettings.LoginProviderSettings, ex
 		dst.FrontendRedirectURL = existing.FrontendRedirectURL
 	}
 	dst.DefaultRoles = existing.DefaultRoles
+	dst.AllowedSyncRoles = existing.AllowedSyncRoles
+	dst.UserMatchingMode = existing.UserMatchingMode
 	dst.PhoneField = existing.PhoneField
 	dst.AvatarField = existing.AvatarField
 	dst.SyncRolesOnLogin = existing.SyncRolesOnLogin

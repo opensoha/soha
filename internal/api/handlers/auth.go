@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -103,6 +105,8 @@ type authBootstrapResponse struct {
 
 const (
 	refreshCookieName          = apiMiddleware.RefreshCookieName
+	federationTxCookieName     = "soha_login_tx"
+	hostFederationTxCookieName = "__Host-soha_login_tx"
 	maxDesktopAuthRequestBytes = 8 << 10
 	maxSAMLACSRequestBytes     = 2 << 20
 )
@@ -400,6 +404,7 @@ func (h *AuthHandler) IssueStreamTicket(c *gin.Context) {
 }
 
 func (h *AuthHandler) OIDCExchange(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
 	var req dto.OIDCExchangeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid oidc exchange payload")
@@ -441,11 +446,17 @@ func (h *AuthHandler) CreateDesktopAuthAttempt(c *gin.Context) {
 }
 
 func (h *AuthHandler) StartDesktopAuthAttempt(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
 	if h.desktop == nil {
 		writeError(c, fmt.Errorf("%w: desktop authentication is not enabled", apperrors.ErrUnsupportedOperation))
 		return
 	}
-	loginURL, err := h.desktop.BeginDesktopAuthAttempt(c.Request.Context(), c.Param("attemptID"))
+	txCtx, err := h.issueFederationTxContext(c, false)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	loginURL, err := h.desktop.BeginDesktopAuthAttempt(txCtx, c.Param("attemptID"))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -454,6 +465,7 @@ func (h *AuthHandler) StartDesktopAuthAttempt(c *gin.Context) {
 }
 
 func (h *AuthHandler) ExchangeDesktopAuthAttempt(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
 	if h.desktop == nil {
 		writeError(c, fmt.Errorf("%w: desktop authentication is not enabled", apperrors.ErrUnsupportedOperation))
 		return
@@ -467,7 +479,7 @@ func (h *AuthHandler) ExchangeDesktopAuthAttempt(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	h.setAuthCookies(c, result)
+	// Native desktop clients consume tokens directly from JSON; do not plant stray browser cookies.
 	apiresponse.Item(c, http.StatusOK, result)
 }
 
@@ -557,11 +569,18 @@ func authRequestOrigin(c *gin.Context) (string, error) {
 }
 
 func (h *AuthHandler) ProviderLogin(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
 	if postToken := strings.TrimSpace(c.Query("post_token")); postToken != "" {
 		h.renderSAMLPostBindingForm(c, c.Param("providerID"), postToken)
 		return
 	}
-	loginURL, err := h.federation.BeginProviderLogin(c.Request.Context(), c.Param("providerID"), c.Query("return_to"))
+	providerID := c.Param("providerID")
+	txCtx, err := h.issueFederationTxContext(c, h.isSAMLProvider(c.Request.Context(), providerID))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	loginURL, err := h.federation.BeginProviderLogin(txCtx, providerID, c.Query("return_to"))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -614,7 +633,14 @@ func (h *AuthHandler) renderSAMLPostBindingForm(c *gin.Context, providerID, post
 }
 
 func (h *AuthHandler) ProviderLink(c *gin.Context) {
-	loginURL, err := h.federation.BeginProviderLink(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("providerID"), c.Query("return_to"))
+	setBrowserHandoffResponseHeaders(c)
+	providerID := c.Param("providerID")
+	txCtx, err := h.issueFederationTxContext(c, h.isSAMLProvider(c.Request.Context(), providerID))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	loginURL, err := h.federation.BeginProviderLink(txCtx, apiMiddleware.PrincipalFromContext(c), providerID, c.Query("return_to"))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -623,7 +649,10 @@ func (h *AuthHandler) ProviderLink(c *gin.Context) {
 }
 
 func (h *AuthHandler) ProviderCallback(c *gin.Context) {
-	redirectURL, err := h.federation.HandleProviderCallback(c.Request.Context(), c.Param("providerID"), c.Query("state"), c.Query("code"))
+	setBrowserHandoffResponseHeaders(c)
+	ctx := consumeFederationTxContext(c)
+	code := firstNonEmpty(c.Query("code"), c.Query("authCode"))
+	redirectURL, err := h.federation.HandleProviderCallback(ctx, c.Param("providerID"), c.Query("state"), code)
 	if err != nil {
 		writeError(c, err)
 		return
@@ -632,6 +661,7 @@ func (h *AuthHandler) ProviderCallback(c *gin.Context) {
 }
 
 func (h *AuthHandler) SAMLACS(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
 	if h.saml == nil {
 		writeError(c, fmt.Errorf("%w: saml login runtime is not enabled", apperrors.ErrUnsupportedOperation))
 		return
@@ -646,12 +676,82 @@ func (h *AuthHandler) SAMLACS(c *gin.Context) {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid SAML response form")
 		return
 	}
-	redirectURL, err := h.saml.HandleSAMLResponse(c.Request.Context(), c.Param("providerID"), c.PostForm("SAMLResponse"), c.PostForm("RelayState"))
+	ctx := consumeFederationTxContext(c)
+	redirectURL, err := h.saml.HandleSAMLResponse(ctx, c.Param("providerID"), c.PostForm("SAMLResponse"), c.PostForm("RelayState"))
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	c.Redirect(http.StatusSeeOther, redirectURL)
+}
+
+func (h *AuthHandler) isSAMLProvider(ctx context.Context, providerID string) bool {
+	if h.auth == nil || strings.TrimSpace(providerID) == "" {
+		return false
+	}
+	for _, item := range h.auth.ListProviders(ctx) {
+		if item.ID == providerID && strings.EqualFold(item.Type, "saml") {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *AuthHandler) issueFederationTxContext(c *gin.Context, crossSitePost bool) (context.Context, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return nil, fmt.Errorf("generate login transaction token: %w", err)
+	}
+	raw := base64.RawURLEncoding.EncodeToString(buf)
+	isHTTPS := apiMiddleware.IsTrustedHTTPS(c)
+	name, path := federationTxCookieName, "/api/v1/auth/login"
+	if isHTTPS {
+		name, path = hostFederationTxCookieName, "/"
+	}
+	sameSite := http.SameSiteLaxMode
+	if crossSitePost && isHTTPS {
+		sameSite = http.SameSiteNoneMode
+	}
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     name,
+		Value:    raw,
+		Path:     path,
+		MaxAge:   600,
+		Secure:   isHTTPS,
+		HttpOnly: true,
+		SameSite: sameSite,
+	})
+	sum := sha256.Sum256([]byte(raw))
+	return domainidentity.WithFederationTxHash(c.Request.Context(), hex.EncodeToString(sum[:])), nil
+}
+
+func consumeFederationTxContext(c *gin.Context) context.Context {
+	isHTTPS := apiMiddleware.IsTrustedHTTPS(c)
+	name, path := federationTxCookieName, "/api/v1/auth/login"
+	if isHTTPS {
+		name, path = hostFederationTxCookieName, "/"
+	}
+	raw, found, err := apiMiddleware.SingleCookieValue(c.Request, name)
+	if found {
+		http.SetCookie(c.Writer, &http.Cookie{
+			Name:     name,
+			Value:    "",
+			Path:     path,
+			MaxAge:   -1,
+			Secure:   isHTTPS,
+			HttpOnly: true,
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
+	ctx := c.Request.Context()
+	if err == nil && found && raw != "" {
+		sum := sha256.Sum256([]byte(raw))
+		ctx = domainidentity.WithFederationTxHash(ctx, hex.EncodeToString(sum[:]))
+	}
+	if principal := apiMiddleware.PrincipalFromContext(c); strings.TrimSpace(principal.UserID) != "" {
+		ctx = domainidentity.WithFederationActorUserID(ctx, principal.UserID)
+	}
+	return ctx
 }
 
 func (h *AuthHandler) SAMLMetadata(c *gin.Context) {
