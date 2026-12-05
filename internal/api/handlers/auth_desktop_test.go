@@ -53,20 +53,23 @@ func TestCreateDesktopAuthAttemptUsesRequestHostNotForwardedHost(t *testing.T) {
 		AttemptID: "attempt-1", ExpiresAt: time.Now().UTC().Add(10 * time.Minute),
 	}}
 	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{})
+	router := gin.New()
+	router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
+	router.POST("/api/v1/auth/desktop/attempts", handler.CreateDesktopAuthAttempt)
 	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/v1/auth/desktop/attempts", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/desktop/attempts", strings.NewReader(`{
 		"providerId":"oidc-main",
 		"redirectUri":"http://127.0.0.1:49152/callback/abcdefghijklmnop",
 		"codeChallenge":"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12",
 		"codeChallengeMethod":"S256"
 	}`))
-	ctx.Request.Header.Set("Content-Type", "application/json")
-	ctx.Request.Header.Set("X-Forwarded-Host", "attacker.example")
-	ctx.Request.Header.Set("X-Forwarded-Proto", "https")
-	ctx.Request.Host = "soha.example"
+	req.RemoteAddr = "127.0.0.1:50000"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-Host", "attacker.example")
+	req.Header.Set("X-Forwarded-Proto", "https")
+	req.Host = "soha.example"
 
-	handler.CreateDesktopAuthAttempt(ctx)
+	router.ServeHTTP(recorder, req)
 
 	if recorder.Code != http.StatusCreated {
 		t.Fatalf("CreateDesktopAuthAttempt status=%d body=%s", recorder.Code, recorder.Body.String())
@@ -203,21 +206,23 @@ func TestExchangeDesktopAuthAttemptSetsStandardAuthCookies(t *testing.T) {
 		},
 	}}
 	handler := NewAuthHandler(service, nil, nil, cfgpkg.AuthConfig{JWT: cfgpkg.JWTConfig{RefreshTTL: time.Hour}})
+	router := gin.New()
+	router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
+	router.POST("/api/v1/auth/desktop/attempts/:attemptID/exchange", handler.ExchangeDesktopAuthAttempt)
 	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/v1/auth/desktop/attempts/attempt-1/exchange", strings.NewReader(`{"code":"callback-code","codeVerifier":"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"}`))
-	ctx.Request.Header.Set("Content-Type", "application/json")
-	ctx.Request.Header.Set("X-Forwarded-Proto", "https")
-	ctx.Params = gin.Params{{Key: "attemptID", Value: "attempt-1"}}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/desktop/attempts/attempt-1/exchange", strings.NewReader(`{"code":"callback-code","codeVerifier":"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"}`))
+	req.RemoteAddr = "127.0.0.1:50000"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-Proto", "https")
 
-	handler.ExchangeDesktopAuthAttempt(ctx)
+	router.ServeHTTP(recorder, req)
 
 	if recorder.Code != http.StatusOK || service.exchangeAttemptID != "attempt-1" || service.exchangeCode != "callback-code" {
 		t.Fatalf("desktop exchange status=%d attempt=%q code=%q", recorder.Code, service.exchangeAttemptID, service.exchangeCode)
 	}
-	for _, name := range []string{refreshCookieName, apiMiddleware.ProtocolAccessCookieName} {
+	for _, name := range []string{apiMiddleware.HostRefreshCookieName, apiMiddleware.HostProtocolAccessCookieName} {
 		cookie := responseCookie(recorder, name)
-		if cookie == nil || !cookie.HttpOnly || !cookie.Secure {
+		if cookie == nil || !cookie.HttpOnly || !cookie.Secure || cookie.Path != "/" {
 			t.Fatalf("desktop exchange cookie %q = %#v", name, cookie)
 		}
 	}

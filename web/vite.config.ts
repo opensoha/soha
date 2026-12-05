@@ -241,6 +241,21 @@ export default defineConfig(() => ({
                 ? { '/api/v1/auth': prefix + '/api/v1/auth', '/': prefix + '/' }
                 : undefined,
             },
+            [prefix + '/.well-known/openid-configuration']: {
+              target: apiProxyTarget,
+              changeOrigin: true,
+              rewrite: (path: string) => path.slice(prefix.length),
+            },
+            [prefix + '/oauth2']: {
+              target: apiProxyTarget,
+              changeOrigin: true,
+              rewrite: (path: string) => path.slice(prefix.length),
+            },
+            [prefix + '/saml2']: {
+              target: apiProxyTarget,
+              changeOrigin: true,
+              rewrite: (path: string) => path.slice(prefix.length),
+            },
           }),
     },
   },

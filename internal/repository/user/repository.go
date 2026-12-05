@@ -487,6 +487,10 @@ func (r *Repository) CreateSession(ctx context.Context, session Session) error {
 		return fmt.Errorf("marshal session metadata: %w", err)
 	}
 	now := time.Now().UTC()
+	authenticatedAt := session.AuthenticatedAt.UTC()
+	if authenticatedAt.IsZero() {
+		authenticatedAt = now
+	}
 	authzVersion := session.AuthzVersion
 	if authzVersion < 1 {
 		authzVersion = 1
@@ -496,14 +500,14 @@ func (r *Repository) CreateSession(ctx context.Context, session Session) error {
 		return err
 	}
 	return dbtx.DB(ctx, r.db).Exec(`
-		INSERT INTO sessions (id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, session.ID, session.UserID, session.RefreshTokenID, session.ProviderType, session.Status, session.ExpiresAt, session.LastSeenAt, accessMode, governedClientID, governedSkillID, string(metadata), authzVersion, now, now).Error
+		INSERT INTO sessions (id, user_id, refresh_token_id, provider_type, status, expires_at, authenticated_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, session.ID, session.UserID, session.RefreshTokenID, session.ProviderType, session.Status, session.ExpiresAt, authenticatedAt, session.LastSeenAt, accessMode, governedClientID, governedSkillID, string(metadata), authzVersion, now, now).Error
 }
 
 func (r *Repository) GetSessionByRefreshID(ctx context.Context, refreshID string) (Session, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version
+		SELECT id, user_id, refresh_token_id, provider_type, status, expires_at, authenticated_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version
 		FROM sessions
 		WHERE refresh_token_id = ?
 		LIMIT 1
@@ -513,7 +517,7 @@ func (r *Repository) GetSessionByRefreshID(ctx context.Context, refreshID string
 
 func (r *Repository) GetAuthSessionByID(ctx context.Context, sessionID string) (Session, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, user_id, refresh_token_id, provider_type, status, expires_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version
+		SELECT id, user_id, refresh_token_id, provider_type, status, expires_at, authenticated_at, last_seen_at, access_mode, governed_ai_client_id, governed_skill_id, metadata, authz_version
 		FROM sessions
 		WHERE id = ?
 		LIMIT 1
@@ -663,6 +667,18 @@ func (r *Repository) RevokeSessionsByUserID(ctx context.Context, userID string) 
 		SET status = 'revoked', updated_at = ?
 		WHERE user_id = ? AND status = 'active'
 	`, time.Now().UTC(), userID).Error
+}
+
+func (r *Repository) RevokeOtherSessionsByUserID(ctx context.Context, userID, keepSessionID string) error {
+	keepSessionID = strings.TrimSpace(keepSessionID)
+	if keepSessionID == "" {
+		return r.RevokeSessionsByUserID(ctx, userID)
+	}
+	return dbtx.DB(ctx, r.db).Exec(`
+		UPDATE sessions
+		SET status = 'revoked', updated_at = ?
+		WHERE user_id = ? AND status = 'active' AND id <> ?
+	`, time.Now().UTC(), userID, keepSessionID).Error
 }
 
 func (r *Repository) CreateEphemeralToken(ctx context.Context, token EphemeralToken) error {
@@ -1314,8 +1330,8 @@ func scanSession(row *sql.Row) (Session, error) {
 	var session Session
 	var metadata []byte
 	var accessMode, governedClientID, governedSkillID string
-	var lastSeenAt sql.NullTime
-	if err := row.Scan(&session.ID, &session.UserID, &session.RefreshTokenID, &session.ProviderType, &session.Status, &session.ExpiresAt, &lastSeenAt, &accessMode, &governedClientID, &governedSkillID, &metadata, &session.AuthzVersion); err != nil {
+	var authenticatedAt, lastSeenAt sql.NullTime
+	if err := row.Scan(&session.ID, &session.UserID, &session.RefreshTokenID, &session.ProviderType, &session.Status, &session.ExpiresAt, &authenticatedAt, &lastSeenAt, &accessMode, &governedClientID, &governedSkillID, &metadata, &session.AuthzVersion); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Session{}, ErrNotFound
 		}
@@ -1327,6 +1343,9 @@ func scanSession(row *sql.Row) (Session, error) {
 	}
 	session.AccessMode = mode
 	session.GovernedAI = binding
+	if authenticatedAt.Valid {
+		session.AuthenticatedAt = authenticatedAt.Time.UTC()
+	}
 	if lastSeenAt.Valid {
 		session.LastSeenAt = lastSeenAt.Time
 	}

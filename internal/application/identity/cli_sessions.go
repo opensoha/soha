@@ -64,7 +64,7 @@ func (s *Service) issueCLISession(ctx context.Context, userID string, ceiling []
 	if err != nil {
 		return domainidentity.AuthResult{}, err
 	}
-	session := domainidentity.Session{ID: id, UserID: userID, RefreshTokenID: uuid.NewString(), ProviderType: "cli_v2", Status: "active", ExpiresAt: idle, LastSeenAt: now, AccessMode: normalizedMode, GovernedAI: domainidentity.CloneGovernedAIBinding(normalizedBinding), AuthzVersion: state.AuthzVersion, Metadata: map[string]any{"cliProtocolVersion": 2, "cliAbsoluteExpiresAt": absolute.Format(time.RFC3339Nano), "cliPermissionKeys": slices.Clone(principal.PermissionKeys), "deviceName": deviceName, "clientVersion": clientVersion}}
+	session := domainidentity.Session{ID: id, UserID: userID, RefreshTokenID: uuid.NewString(), ProviderType: "cli_v2", Status: "active", ExpiresAt: idle, AuthenticatedAt: now, LastSeenAt: now, AccessMode: normalizedMode, GovernedAI: domainidentity.CloneGovernedAIBinding(normalizedBinding), AuthzVersion: state.AuthzVersion, Metadata: map[string]any{"cliProtocolVersion": 2, "cliAbsoluteExpiresAt": absolute.Format(time.RFC3339Nano), "cliPermissionKeys": slices.Clone(principal.PermissionKeys), "deviceName": deviceName, "clientVersion": clientVersion}}
 	if err := s.sessions.CreateSession(ctx, session); err != nil {
 		return domainidentity.AuthResult{}, err
 	}

@@ -82,11 +82,20 @@ function buildRequestHeaders(options: RequestInit, accessToken: string | null) {
   return headers
 }
 
+function resolveRequestUrl(path: string, baseMode: 'api' | 'root' = 'api') {
+  if (baseMode === 'root') {
+    const basePrefix = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+    return `${basePrefix}${path}`
+  }
+  return `${API_BASE_URL}${path}`
+}
+
 async function fetchApi(
   path: string,
   options: RequestInit,
   accessToken: string | null,
   owner: AuthSessionOwner | null = captureAuthSession(),
+  baseMode: 'api' | 'root' = 'api',
 ) {
   const headers = buildRequestHeaders(options, accessToken)
   const method = getRequestMethod(options)
@@ -97,7 +106,7 @@ async function fetchApi(
       method,
       async (cookieSignal) => {
         if (owner) assertAuthSession(owner)
-        const response = await fetch(`${API_BASE_URL}${path}`, {
+        const response = await fetch(resolveRequestUrl(path, baseMode), {
           ...options,
           credentials: options.credentials ?? 'include',
           headers,
@@ -182,11 +191,12 @@ async function requestResponse(
   path: string,
   options: RequestInit,
   owner = captureAuthSession(),
+  baseMode: 'api' | 'root' = 'api',
 ): Promise<Response> {
   const accessToken = getStoredAccessToken()
   const method = getRequestMethod(options)
 
-  let res = await fetchApi(path, options, accessToken, owner)
+  let res = await fetchApi(path, options, accessToken, owner, baseMode)
 
   let rejected: { body: ErrorEnvelope | undefined } | undefined
   if (res.status === 401) rejected = { body: await parseJsonSafely<ErrorEnvelope>(res) }
@@ -211,7 +221,7 @@ async function requestResponse(
     assertAuthSession(owner)
     if (refreshStatus === 'authenticated') {
       const { accessToken: newToken } = useAuthStore.getState()
-      res = await fetchApi(path, options, newToken, owner)
+      res = await fetchApi(path, options, newToken, owner, baseMode)
       rejected = undefined
     } else if (refreshStatus === 'unavailable') {
       await throwRefreshUnavailableError(res, path, method, rejected)
@@ -229,9 +239,10 @@ async function request<T>(
   options: RequestInit = {},
   normalizeBody = true,
   responseFormat: 'json' | 'text' = 'json',
+  baseMode: 'api' | 'root' = 'api',
 ): Promise<T> {
   const owner = captureAuthSession()
-  const res = await requestResponse(path, options, owner)
+  const res = await requestResponse(path, options, owner, baseMode)
   if (res.status === 204) return undefined as T
   if (responseFormat === 'text') {
     const body = await res.text().catch((cause: unknown) => {
@@ -323,6 +334,9 @@ export const api = {
   postResponse: (path: string, body: unknown, signal: AbortSignal) =>
     requestResponse(path, { method: 'POST', body: JSON.stringify(body), signal }),
   getText: (path: string) => request<string>(path, {}, false, 'text'),
+  getRoot: <T>(path: string, options?: Pick<RequestInit, 'signal'>) =>
+    request<T>(path, options, true, 'json', 'root'),
+  getRootText: (path: string) => request<string>(path, {}, false, 'text', 'root'),
   get: <T>(path: string, options?: Pick<RequestInit, 'signal'>) => request<T>(path, options),
   getEnvelope: <T>(path: string, options?: Pick<RequestInit, 'signal'>) =>
     request<T>(path, options ?? {}, false),

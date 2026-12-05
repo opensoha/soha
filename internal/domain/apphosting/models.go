@@ -353,10 +353,6 @@ type AuthTicket struct {
 	SourceSessionID    string
 	GatewayStateSHA256 string
 	UserID             string
-	Username           string
-	DisplayName        string
-	Email              string
-	Teams              []string
 	ExpiresAt          time.Time
 	ConsumedAt         *time.Time
 	CreatedAt          time.Time

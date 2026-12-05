@@ -119,6 +119,7 @@ func New(ctx context.Context) (*App, error) {
 	optionalRuntimes.Start(infra.lifecycleCtx, infra.logger)
 	backupDone := startBackupScheduler(infra.lifecycleCtx, backupService, infra.logger)
 	hostingDone := startHostedDynamicWorker(infra.lifecycleCtx, core.appHostingService, core.monitoringService, infra.logger)
+	authCleanupDone := startAuthStateCleanup(infra.lifecycleCtx, infra.databaseStore.DB(), infra.logger)
 	initialized = true
 	app := &App{
 		OptionalRuntimes:      optionalRuntimes,
@@ -137,6 +138,7 @@ func New(ctx context.Context) (*App, error) {
 		cancel:                infra.cancel,
 		appHostingDone:        hostingDone,
 		backupDone:            backupDone,
+		authCleanupDone:       authCleanupDone,
 	}
 	if storageDrivers != nil {
 		app.StorageDrivers = storageDrivers

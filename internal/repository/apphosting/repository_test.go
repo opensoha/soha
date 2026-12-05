@@ -150,11 +150,11 @@ func TestPostgresRepositorySettingsQuotaTicketAndDNSConflict(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{
 			"ticket_sha256", "app_id", "dns_label", "host", "route_generation", "return_path",
 			"source_session_id", "gateway_state_sha256",
-			"user_id", "username", "display_name", "email", "teams_json", "expires_at", "consumed_at", "created_at",
+			"user_id", "expires_at", "consumed_at", "created_at",
 		}).AddRow(
 			ticketHash, "app_1", "demo-a1b2", "demo-a1b2.apps.local:18090", int64(2), "/dashboard",
 			"sess_1", "statehash_1",
-			"usr_1", "alice", "Alice", "alice@example.com", []byte(`["team_eng"]`),
+			"usr_1",
 			now.Add(25*time.Second), nil, now,
 		))
 	mock.ExpectExec(`UPDATE public\.hosted_app_auth_tickets SET consumed_at`).
@@ -163,7 +163,7 @@ func TestPostgresRepositorySettingsQuotaTicketAndDNSConflict(t *testing.T) {
 	mock.ExpectCommit()
 
 	consumed, err := repo.ConsumeAuthTicket(ctx, ticketHash, "demo-a1b2.apps.local:18090", now)
-	if err != nil || consumed.ReturnPath != "/dashboard" || consumed.SourceSessionID != "sess_1" || len(consumed.Teams) != 1 {
+	if err != nil || consumed.ReturnPath != "/dashboard" || consumed.SourceSessionID != "sess_1" || consumed.UserID != "usr_1" {
 		t.Fatalf("ConsumeAuthTicket = %#v, %v", consumed, err)
 	}
 

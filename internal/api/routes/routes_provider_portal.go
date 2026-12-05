@@ -83,30 +83,11 @@ func registerProviderProtocolRoutes(public gin.IRoutes, deps Dependencies) {
 	}
 
 	limits := apiMiddleware.NewBoundedRateLimiter(10_000)
-	oidcClient := func(c *gin.Context) string {
-		if clientID, _, ok := c.Request.BasicAuth(); ok {
-			return clientID
-		}
-		return c.PostForm("client_id")
-	}
 	outpost := func(c *gin.Context) string { return c.Param("outpostID") }
 	provider := func(c *gin.Context) string {
 		return firstRouteValue(c.Param("providerID"), c.Query("provider_id"), c.Query("providerID"))
 	}
 
-	public.GET("/provider/oidc/.well-known/openid-configuration", deps.ProviderPortal.OIDCDiscovery)
-	public.GET("/provider/oidc/authorize", deps.ProviderPortal.OIDCAuthorize)
-	public.POST("/provider/oidc/token", limits.Middleware("oidc-token", 60, time.Minute, oidcClient), deps.ProviderPortal.OIDCToken)
-	public.GET("/provider/oidc/userinfo", deps.ProviderPortal.OIDCUserInfo)
-	public.POST("/provider/oidc/userinfo", deps.ProviderPortal.OIDCUserInfo)
-	public.GET("/provider/oidc/jwks", deps.ProviderPortal.OIDCJWKS)
-	public.POST("/provider/oidc/introspect", limits.Middleware("oidc-introspect", 120, time.Minute, oidcClient), deps.ProviderPortal.OIDCIntrospect)
-	public.POST("/provider/oidc/revoke", limits.Middleware("oidc-revoke", 120, time.Minute, oidcClient), deps.ProviderPortal.OIDCRevoke)
-	public.GET("/saml2/idp/:providerID/metadata", deps.ProviderPortal.SAMLMetadata)
-	public.GET("/saml2/idp/:providerID/sso", limits.Middleware("saml-sso", 60, time.Minute, provider), deps.ProviderPortal.SAMLSSO)
-	public.POST("/saml2/idp/:providerID/sso", limits.Middleware("saml-sso", 60, time.Minute, provider), deps.ProviderPortal.SAMLSSO)
-	public.GET("/provider/oidc/logout", deps.ProviderPortal.OIDCEndSession)
-	public.POST("/provider/oidc/logout", deps.ProviderPortal.OIDCEndSession)
 	public.GET("/provider/proxy/auth", limits.Middleware("proxy-auth", 120, time.Minute, provider), deps.ProviderPortal.ProxyAuth)
 	public.POST("/provider/proxy/auth", limits.Middleware("proxy-auth", 120, time.Minute, provider), deps.ProviderPortal.ProxyAuth)
 	public.GET("/provider/proxy/start", limits.Middleware("proxy-start", 60, time.Minute, provider), deps.ProviderPortal.ProxyStart)
@@ -130,6 +111,9 @@ func registerStandardProviderProtocolRoutes(router *gin.Engine, deps Dependencie
 		}
 		return c.PostForm("client_id")
 	}
+	provider := func(c *gin.Context) string {
+		return firstRouteValue(c.Param("providerID"), c.Query("provider_id"), c.Query("providerID"))
+	}
 	router.GET("/.well-known/openid-configuration", deps.ProviderPortal.OIDCDiscovery)
 	router.GET("/oauth2/authorize", deps.ProviderPortal.OIDCAuthorize)
 	router.POST("/oauth2/token", limits.Middleware("oidc-token", 60, time.Minute, oidcClient), deps.ProviderPortal.OIDCToken)
@@ -141,8 +125,8 @@ func registerStandardProviderProtocolRoutes(router *gin.Engine, deps Dependencie
 	router.GET("/oauth2/logout", deps.ProviderPortal.OIDCEndSession)
 	router.POST("/oauth2/logout", deps.ProviderPortal.OIDCEndSession)
 	router.GET("/saml2/idp/:providerID/metadata", deps.ProviderPortal.SAMLMetadata)
-	router.GET("/saml2/idp/:providerID/sso", limits.Middleware("saml-sso", 60, time.Minute, nil), deps.ProviderPortal.SAMLSSO)
-	router.POST("/saml2/idp/:providerID/sso", limits.Middleware("saml-sso", 60, time.Minute, nil), deps.ProviderPortal.SAMLSSO)
+	router.GET("/saml2/idp/:providerID/sso", limits.Middleware("saml-sso", 60, time.Minute, provider), deps.ProviderPortal.SAMLSSO)
+	router.POST("/saml2/idp/:providerID/sso", limits.Middleware("saml-sso", 60, time.Minute, provider), deps.ProviderPortal.SAMLSSO)
 }
 
 func firstRouteValue(values ...string) string {

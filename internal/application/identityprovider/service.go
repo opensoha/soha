@@ -671,16 +671,19 @@ func (s *Service) IssueProxySession(ctx context.Context, principal domainidentit
 	if sessionID == "" {
 		return domainprovider.ProxySession{}, fmt.Errorf("%w: platform session is required", apperrors.ErrUnauthorized)
 	}
-	session, err := s.users.GetAuthSessionByID(ctx, sessionID)
-	if err != nil || session.Status != "active" || session.UserID != principal.UserID || !session.ExpiresAt.After(time.Now().UTC()) {
-		return domainprovider.ProxySession{}, fmt.Errorf("%w: platform session is invalid", apperrors.ErrUnauthorized)
+	session, err := s.validateActiveBrowserSession(ctx, sessionID, principal.UserID)
+	if err != nil {
+		return domainprovider.ProxySession{}, err
 	}
 	now := time.Now().UTC()
 	expiresAt := now.Add(proxySessionTTL)
+	if session.ExpiresAt.Before(expiresAt) {
+		expiresAt = session.ExpiresAt.UTC()
+	}
 	claims := proxySessionClaims{
 		TokenType: proxySessionTokenType,
 		SessionID: sessionID,
-		MFA:       metadataMFA(accessCtx.Metadata),
+		MFA:       metadataMFA(session.Metadata),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    proxySessionIssuer,
 			Subject:   principal.UserID,
@@ -1758,12 +1761,30 @@ func (s *Service) parseProxySessionAccess(ctx context.Context, tokenString strin
 	if claims.TokenType != proxySessionTokenType || strings.TrimSpace(claims.Subject) == "" || strings.TrimSpace(claims.SessionID) == "" {
 		return domainidentity.Principal{}, false, fmt.Errorf("%w: invalid proxy session", apperrors.ErrUnauthorized)
 	}
-	session, err := s.users.GetAuthSessionByID(ctx, claims.SessionID)
-	if err != nil || session.Status != "active" || session.UserID != claims.Subject || !session.ExpiresAt.After(time.Now().UTC()) {
-		return domainidentity.Principal{}, false, fmt.Errorf("%w: platform session is invalid", apperrors.ErrUnauthorized)
+	session, err := s.validateActiveBrowserSession(ctx, claims.SessionID, claims.Subject)
+	if err != nil {
+		return domainidentity.Principal{}, false, err
 	}
 	principal, err := s.loadPrincipal(ctx, claims.Subject)
-	return principal, claims.MFA, err
+	return principal, metadataMFA(session.Metadata), err
+}
+
+func (s *Service) validateActiveBrowserSession(ctx context.Context, sessionID, userID string) (domainidentity.Session, error) {
+	session, err := s.users.GetAuthSessionByID(ctx, sessionID)
+	if err != nil ||
+		session.Status != "active" ||
+		session.UserID != userID ||
+		session.ProviderType == "cli_v2" ||
+		session.GovernedAI != nil ||
+		session.AccessMode == domainidentity.CredentialAccessModeGatewayOnly ||
+		!session.ExpiresAt.After(time.Now().UTC()) {
+		return domainidentity.Session{}, fmt.Errorf("%w: platform session is invalid", apperrors.ErrUnauthorized)
+	}
+	authzState, err := s.users.GetAuthzState(ctx, userID)
+	if err != nil || authzState.Status != "active" || session.AuthzVersion < authzState.AuthzVersion {
+		return domainidentity.Session{}, fmt.Errorf("%w: platform session is invalid", apperrors.ErrUnauthorized)
+	}
+	return session, nil
 }
 
 func metadataMFA(metadata map[string]any) bool {

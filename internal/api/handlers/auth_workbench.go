@@ -68,7 +68,12 @@ func (h *AuthHandler) RefreshApplicationWorkbench(c *gin.Context) {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid application workbench refresh payload")
 		return
 	}
-	session, ok := h.refreshSession(c, refreshTokenFromRequest(c, ""))
+	refreshToken, err := refreshTokenFromRequest(c, "")
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	session, ok := h.refreshSession(c, refreshToken)
 	if !ok {
 		return
 	}
@@ -92,7 +97,7 @@ func applicationWorkbenchOriginAllowed(c *gin.Context) bool {
 		parsed.Hostname() == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return false
 	}
-	expected, err := apiMiddleware.RequestOrigin(c)
+	expected, _, err := apiMiddleware.TrustedRequestOrigin(c)
 	return err == nil && (origin == expected || origin == c.Writer.Header().Get("Access-Control-Allow-Origin"))
 }
 

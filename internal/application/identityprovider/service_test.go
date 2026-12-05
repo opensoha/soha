@@ -2104,7 +2104,15 @@ func (m *memoryUsers) GetAuthSessionByID(_ context.Context, sessionID string) (d
 	if lastSeen.IsZero() {
 		lastSeen = time.Now().UTC()
 	}
-	return domainidentity.Session{ID: sessionID, UserID: "user-1", Status: status, ExpiresAt: time.Now().UTC().Add(time.Hour), LastSeenAt: lastSeen}, nil
+	return domainidentity.Session{
+		ID:              sessionID,
+		UserID:          "user-1",
+		Status:          status,
+		ExpiresAt:       time.Now().UTC().Add(time.Hour),
+		AuthenticatedAt: lastSeen,
+		LastSeenAt:      lastSeen,
+		AuthzVersion:    1,
+	}, nil
 }
 
 func (m *memoryUsers) RevokeSessionByID(_ context.Context, sessionID string) error {

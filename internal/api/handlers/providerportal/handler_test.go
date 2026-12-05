@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainprovider "github.com/opensoha/soha/internal/domain/identityprovider"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -20,15 +21,20 @@ import (
 
 func TestProxySessionCookieUsesSecureHTTPOnlySettings(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
+	router.GET("/api/v1/provider/proxy/callback", func(c *gin.Context) {
+		setProxySessionCookie(c, domainprovider.ProxySession{
+			Token:     "proxy-token-1",
+			ExpiresAt: time.Now().Add(time.Hour),
+		}, "example.com")
+		c.Status(http.StatusOK)
+	})
 	recorder := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(recorder)
-	c.Request = httptest.NewRequest(http.MethodGet, "http://soha.example/api/v1/provider/proxy/callback", nil)
-	c.Request.Header.Set("X-Forwarded-Proto", "https")
-
-	setProxySessionCookie(c, domainprovider.ProxySession{
-		Token:     "proxy-token-1",
-		ExpiresAt: time.Now().Add(time.Hour),
-	}, "example.com")
+	req := httptest.NewRequest(http.MethodGet, "http://soha.example/api/v1/provider/proxy/callback", nil)
+	req.RemoteAddr = "127.0.0.1:43210"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	router.ServeHTTP(recorder, req)
 
 	cookies := recorder.Header().Values("Set-Cookie")
 	if len(cookies) != 1 {

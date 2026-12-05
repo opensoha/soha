@@ -977,6 +977,20 @@ func (s *Service) ChangeCurrentPassword(ctx context.Context, principal domainide
 	if err := s.passwords.SetPasswordHash(ctx, userID, string(nextHash)); err != nil {
 		return fmt.Errorf("update password: %w", err)
 	}
+	if bumper, ok := s.authorization.(interface {
+		BumpUserAuthzVersion(context.Context, string) error
+	}); ok {
+		if err := bumper.BumpUserAuthzVersion(ctx, userID); err != nil && !errors.Is(err, apperrors.ErrNotFound) {
+			return fmt.Errorf("bump authz version after password change: %w", err)
+		}
+	}
+	if revoker, ok := s.sessionAdmin.(interface {
+		RevokeOtherSessionsByUserID(context.Context, string, string) error
+	}); ok {
+		if err := revoker.RevokeOtherSessionsByUserID(ctx, userID, input.CurrentSessionID); err != nil {
+			return fmt.Errorf("revoke other sessions after password change: %w", err)
+		}
+	}
 	_ = s.recordAudit(ctx, principal, "password_change", "success", "current user changed password", map[string]any{"userId": userID})
 	return nil
 }
@@ -1307,15 +1321,17 @@ func (s *Service) issueAuthResult(ctx context.Context, principal domainidentity.
 	if err != nil {
 		return domainidentity.AuthResult{}, err
 	}
+	now := time.Now().UTC()
 	session := domainidentity.Session{
-		ID:             sessionID,
-		UserID:         principal.UserID,
-		RefreshTokenID: refreshID,
-		ProviderType:   providerType,
-		Status:         "active",
-		ExpiresAt:      refreshClaims.ExpiresAt.Time,
-		LastSeenAt:     time.Now().UTC(),
-		AuthzVersion:   authzState.AuthzVersion,
+		ID:              sessionID,
+		UserID:          principal.UserID,
+		RefreshTokenID:  refreshID,
+		ProviderType:    providerType,
+		Status:          "active",
+		ExpiresAt:       refreshClaims.ExpiresAt.Time,
+		AuthenticatedAt: now,
+		LastSeenAt:      now,
+		AuthzVersion:    authzState.AuthzVersion,
 		Metadata: map[string]any{
 			"roles":     principal.Roles,
 			"source":    meta.Source,

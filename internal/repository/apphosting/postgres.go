@@ -896,34 +896,28 @@ func applyRollbackUpdatesTx(tx *gorm.DB, app *domainapphosting.App, rev *domaina
 }
 
 func (r *PostgresRepository) CreateAuthTicket(ctx context.Context, ticket domainapphosting.AuthTicket) error {
-	teamsJSON, err := json.Marshal(nonNilStrings(ticket.Teams))
-	if err != nil {
-		return err
-	}
 	return r.db.WithContext(ctx).Exec(`
 		INSERT INTO public.hosted_app_auth_tickets (
 			ticket_sha256, app_id, dns_label, host, route_generation, return_path,
 			source_session_id, gateway_state_sha256,
-			user_id, username, display_name, email, teams_json, expires_at, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+			user_id, expires_at, created_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		ticket.TicketSHA256, ticket.AppID, ticket.DNSLabel, ticket.Host,
 		ticket.RouteGeneration, ticket.ReturnPath,
 		ticket.SourceSessionID, ticket.GatewayStateSHA256,
-		ticket.UserID, ticket.Username, ticket.DisplayName, ticket.Email,
-		string(teamsJSON), ticket.ExpiresAt.UTC(), ticket.CreatedAt.UTC(),
+		ticket.UserID, ticket.ExpiresAt.UTC(), ticket.CreatedAt.UTC(),
 	).Error
 }
 
 func (r *PostgresRepository) ConsumeAuthTicket(ctx context.Context, ticketSHA256, host string, now time.Time) (domainapphosting.AuthTicket, error) {
 	var ticket domainapphosting.AuthTicket
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var teamsRaw []byte
 		var consumedAt sql.NullTime
 		scanErr := tx.Raw(`
 			SELECT ticket_sha256, app_id, dns_label, host, route_generation, return_path,
 			       source_session_id, gateway_state_sha256,
-			       user_id, username, display_name, email, teams_json, expires_at, consumed_at, created_at
+			       user_id, expires_at, consumed_at, created_at
 			FROM public.hosted_app_auth_tickets
 			WHERE ticket_sha256 = ?
 			FOR UPDATE
@@ -931,17 +925,13 @@ func (r *PostgresRepository) ConsumeAuthTicket(ctx context.Context, ticketSHA256
 			&ticket.TicketSHA256, &ticket.AppID, &ticket.DNSLabel, &ticket.Host,
 			&ticket.RouteGeneration, &ticket.ReturnPath,
 			&ticket.SourceSessionID, &ticket.GatewayStateSHA256,
-			&ticket.UserID, &ticket.Username, &ticket.DisplayName, &ticket.Email,
-			&teamsRaw, &ticket.ExpiresAt, &consumedAt, &ticket.CreatedAt,
+			&ticket.UserID, &ticket.ExpiresAt, &consumedAt, &ticket.CreatedAt,
 		)
 		if errors.Is(scanErr, sql.ErrNoRows) {
 			return apperrors.ErrAccessDenied
 		}
 		if scanErr != nil {
 			return scanErr
-		}
-		if err := json.Unmarshal(teamsRaw, &ticket.Teams); err != nil {
-			return err
 		}
 		nowUTC := now.UTC()
 		if consumedAt.Valid || !nowUTC.Before(ticket.ExpiresAt) || !strings.EqualFold(ticket.Host, host) {

@@ -568,11 +568,14 @@ func (h *Handler) resolveBrowserPrincipal(c *gin.Context) (domainidentity.Princi
 	if h.tokenParser == nil {
 		return domainidentity.Principal{}, "", nil
 	}
-	rawCookie, err := c.Cookie(middleware.ProtocolAccessCookieName)
-	if err != nil || strings.TrimSpace(rawCookie) == "" {
+	rawCookie, found, err := middleware.SingleProtocolAccessCookie(c)
+	if err != nil {
+		return domainidentity.Principal{}, "", apperrors.ErrUnauthorized
+	}
+	if !found || rawCookie == "" {
 		return domainidentity.Principal{}, "", nil
 	}
-	parsed, parsedCtx, err := h.tokenParser.ParseAccessToken(c.Request.Context(), strings.TrimSpace(rawCookie))
+	parsed, parsedCtx, err := h.tokenParser.ParseAccessToken(c.Request.Context(), rawCookie)
 	if err != nil || strings.TrimSpace(parsed.UserID) == "" {
 		return domainidentity.Principal{}, "", nil
 	}

@@ -75,6 +75,12 @@ func requestOrigin(c *gin.Context, scheme string) (string, error) {
 	return strings.ToLower(origin.Scheme) + "://" + strings.ToLower(origin.Host), nil
 }
 
+// IsTrustedHTTPS reports whether direct TLS or a validated trusted proxy header
+// established HTTPS for this request.
+func IsTrustedHTTPS(c *gin.Context) bool {
+	return trustedRequestHTTPS(c)
+}
+
 func trustedRequestHTTPS(c *gin.Context) bool {
 	if c == nil {
 		return false

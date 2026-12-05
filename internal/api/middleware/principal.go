@@ -13,8 +13,6 @@ import (
 )
 
 const (
-	ProtocolAccessCookieName = "soha_protocol_access_token"
-
 	principalKey     = "principal"
 	accessTokenKey   = "access_token"
 	accessContextKey = "access_context"
@@ -71,7 +69,7 @@ func BuildPrincipalMiddleware(cfg cfgpkg.AuthConfig, parser AccessTokenParser, c
 					c.Next()
 					return
 				}
-				if allowsExternalBearerToken(c.Request.URL.Path) {
+				if allowsExternalBearerToken(c.Request.URL.Path, basePath) {
 					c.Next()
 					return
 				}
@@ -158,10 +156,12 @@ func accessTokenFromRequest(c *gin.Context, basePath string) (requestAccessToken
 		return requestAccessToken{value: token, source: accessTokenSourceHeader}, true
 	}
 	if allowsProtocolAccessCookie(c.Request.Method, c.Request.URL.Path, basePath) {
-		if value, err := c.Cookie(ProtocolAccessCookieName); err == nil {
-			if token = strings.TrimSpace(value); token != "" {
-				return requestAccessToken{value: token, source: accessTokenSourceProtocolCookie}, true
-			}
+		value, found, err := SingleProtocolAccessCookie(c)
+		if err != nil {
+			return requestAccessToken{}, false
+		}
+		if found && value != "" {
+			return requestAccessToken{value: value, source: accessTokenSourceProtocolCookie}, true
 		}
 	}
 	if isAIGatewayLLMRelayPath(c.Request.URL.Path) {
@@ -239,15 +239,27 @@ func isAIGatewayLLMRelayPath(path string) bool {
 
 func allowsProtocolAccessCookie(method, path, basePath string) bool {
 	path = strings.TrimSpace(path)
-	if path == basePath+"/app-hosting/auth/start" {
-		return method == http.MethodGet
-	}
 	switch path {
-	case "/oauth2/authorize", basePath + "/provider/oidc/authorize", basePath + "/provider/proxy/callback":
-		return true
+	case "/oauth2/authorize":
+		return method == http.MethodGet || method == http.MethodPost
+	case basePath + "/provider/proxy/start", basePath + "/provider/proxy/callback", basePath + "/app-hosting/auth/start":
+		return method == http.MethodGet
 	default:
+		if isSAMLIDPSSOPath(path) {
+			return method == http.MethodGet || method == http.MethodPost
+		}
 		return false
 	}
+}
+
+func isSAMLIDPSSOPath(path string) bool {
+	const prefix = "/saml2/idp/"
+	const suffix = "/sso"
+	if !strings.HasPrefix(path, prefix) || !strings.HasSuffix(path, suffix) {
+		return false
+	}
+	providerID := strings.TrimSuffix(strings.TrimPrefix(path, prefix), suffix)
+	return providerID != "" && !strings.Contains(providerID, "/")
 }
 
 var externalBearerTokenSuffixes = [...]string{
@@ -287,7 +299,7 @@ var externalBearerTokenNestedSuffixes = [...]struct {
 	{segment: "/virtualization/ssh-sessions/", suffix: "/execution-status"},
 }
 
-func allowsExternalBearerToken(path string) bool {
+func allowsExternalBearerToken(path, basePath string) bool {
 	path = strings.TrimSpace(path)
 	for _, suffix := range externalBearerTokenSuffixes {
 		if strings.HasSuffix(path, suffix) {
@@ -301,7 +313,7 @@ func allowsExternalBearerToken(path string) bool {
 	}
 	return isIdentityOutpostRuntimePath(path) ||
 		path == "/oauth2/userinfo" ||
-		path == "/api/v1/provider/oidc/userinfo"
+		path == basePath+"/provider/proxy/auth"
 }
 
 func isIdentityOutpostRuntimePath(path string) bool {

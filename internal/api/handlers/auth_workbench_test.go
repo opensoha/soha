@@ -106,7 +106,7 @@ func workbenchRefreshRequest(cookied bool, body string) *http.Request {
 	req.Header.Set("Accept-Encoding", "gzip")
 	if cookied {
 		req.AddCookie(&http.Cookie{
-			Name: refreshCookieName, Value: "existing-refresh",
+			Name: apiMiddleware.HostRefreshCookieName, Value: "existing-refresh",
 			Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		})
 	}
@@ -185,9 +185,9 @@ func assertWorkbenchRefreshResponse(t *testing.T, recorder *httptest.ResponseRec
 	if headers.Get("Cache-Control") != "no-store" || headers.Get("Content-Encoding") != "" {
 		t.Fatalf("unexpected cache or compression headers: %s, %s", headers.Get("Cache-Control"), headers.Get("Content-Encoding"))
 	}
-	for _, name := range []string{refreshCookieName, apiMiddleware.ProtocolAccessCookieName} {
+	for _, name := range []string{apiMiddleware.HostRefreshCookieName, apiMiddleware.HostProtocolAccessCookieName} {
 		cookie := responseCookie(recorder, name)
-		if cookie == nil || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+		if cookie == nil || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" {
 			t.Fatalf("cookie %s did not retain secure refresh policy", name)
 		}
 	}

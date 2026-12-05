@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
@@ -154,6 +155,19 @@ func TestAppHostingHTTPHandlerFullRoundTrip(t *testing.T) {
 	verifyHandlerGatewayAuthFlow(t, ctx, srv.URL, adminClient, app.DNSLabel, gwSecret.Token)
 }
 
+type fakeSessionValidator struct{}
+
+func (fakeSessionValidator) ValidateBrowserSession(_ context.Context, sessionID, expectedUserID string) (appapphosting.BrowserSessionState, error) {
+	if strings.TrimSpace(sessionID) == "" || strings.TrimSpace(expectedUserID) == "" {
+		return appapphosting.BrowserSessionState{Active: false}, nil
+	}
+	return appapphosting.BrowserSessionState{
+		Active:    true,
+		UserID:    expectedUserID,
+		ExpiresAt: time.Now().UTC().Add(time.Hour),
+	}, nil
+}
+
 type fakeWorkspaceBundleSource struct {
 	bundle []byte
 }
@@ -189,7 +203,15 @@ func setupHandlerRoundTripServer(t *testing.T) (*httptest.Server, *sohaapi.Clien
 	wsSrc := &fakeWorkspaceBundleSource{
 		bundle: buildSimpleTarGz(t, map[string]string{"index.html": "<!doctype html><h1>workspace ok</h1>"}),
 	}
-	svc, err := appapphosting.New(repo, &memObjStore{data: map[string][]byte{}}, audience, perms, nil, appapphosting.WithWorkspaceBundleSource(wsSrc))
+	svc, err := appapphosting.New(
+		repo,
+		&memObjStore{data: map[string][]byte{}},
+		audience,
+		perms,
+		nil,
+		appapphosting.WithWorkspaceBundleSource(wsSrc),
+		appapphosting.WithSessionValidator(fakeSessionValidator{}),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

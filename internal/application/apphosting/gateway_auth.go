@@ -160,10 +160,6 @@ func (s *Service) issueBrowserAuthTicket(
 		SourceSessionID:    sourceSessionID,
 		GatewayStateSHA256: stateHash,
 		UserID:             visitor.ID,
-		Username:           visitor.Username,
-		DisplayName:        visitor.DisplayName,
-		Email:              visitor.Email,
-		Teams:              slices.Clone(visitor.TeamIDs),
 		ExpiresAt:          now.Add(domainapphosting.DefaultAuthTicketTTL),
 		CreatedAt:          now,
 	}
@@ -263,21 +259,19 @@ func verifyTicketGatewayState(expectedHash, providedState string) bool {
 
 func (s *Service) verifyConsumedTicketSession(ctx context.Context, consumed domainapphosting.AuthTicket, now time.Time) (string, time.Time, error) {
 	sessionID := strings.TrimSpace(consumed.SourceSessionID)
-	if sessionID == "" {
+	if sessionID == "" || s.sessions == nil {
 		return "", time.Time{}, apperrors.ErrAccessDenied
 	}
 	expiresAt := now.Add(domainapphosting.DefaultGatewaySessionTTL)
-	if s.sessions != nil {
-		state, err := s.sessions.ValidateBrowserSession(ctx, sessionID, consumed.UserID)
-		if err != nil {
-			return "", time.Time{}, err
-		}
-		if !state.Active {
-			return "", time.Time{}, apperrors.ErrAccessDenied
-		}
-		if !state.ExpiresAt.IsZero() && state.ExpiresAt.Before(expiresAt) {
-			expiresAt = state.ExpiresAt.UTC()
-		}
+	state, err := s.sessions.ValidateBrowserSession(ctx, sessionID, consumed.UserID)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	if !state.Active {
+		return "", time.Time{}, apperrors.ErrAccessDenied
+	}
+	if !state.ExpiresAt.IsZero() && state.ExpiresAt.Before(expiresAt) {
+		expiresAt = state.ExpiresAt.UTC()
 	}
 	if !expiresAt.After(now) {
 		return "", time.Time{}, apperrors.ErrAccessDenied
@@ -287,7 +281,7 @@ func (s *Service) verifyConsumedTicketSession(ctx context.Context, consumed doma
 
 func (s *Service) isBrowserSessionActive(ctx context.Context, sessionID, userID string) (bool, error) {
 	if s.sessions == nil {
-		return true, nil
+		return false, nil
 	}
 	state, err := s.sessions.ValidateBrowserSession(ctx, sessionID, userID)
 	if err != nil {
@@ -297,14 +291,11 @@ func (s *Service) isBrowserSessionActive(ctx context.Context, sessionID, userID 
 }
 
 func (s *Service) revalidateExchangedVisitor(ctx context.Context, consumed domainapphosting.AuthTicket, app domainapphosting.App, settings domainapphosting.Settings) (domainapphosting.VisitorProfile, error) {
-	principal := domainidentity.Principal{
-		UserID:   consumed.UserID,
-		UserName: consumed.Username,
-		Email:    consumed.Email,
-		Teams:    consumed.Teams,
+	liveVisitor, allowed, err := s.checkLiveVisitorPermission(ctx, consumed.UserID, app, settings)
+	if err != nil {
+		return domainapphosting.VisitorProfile{}, err
 	}
-	effectivePrincipal, liveVisitor, err := s.resolveEffectiveVisitor(ctx, principal)
-	if err != nil || !domainapphosting.CanAccess(effectivePrincipal, app, settings) {
+	if !allowed {
 		return domainapphosting.VisitorProfile{}, apperrors.ErrAccessDenied
 	}
 	return liveVisitor, nil
