@@ -172,33 +172,3 @@ func TestOutpostAccessCheckRequiresCurrentGrant(t *testing.T) {
 		})
 	}
 }
-
-func TestLegacyOutpostCheckCannotDowngradeSignedRegistration(t *testing.T) {
-	service, repo, created, _ := outpostLeaseFixture(t)
-	ctx := context.Background()
-	_, err := service.ClaimOutpost(ctx, domainprovider.OutpostClaimInput{OutpostID: created.ID, Token: created.Token})
-	ssoNoError(t, err)
-	lease := repo.leases[created.ID]
-	lease.expires = time.Now().Add(-time.Second)
-	repo.leases[created.ID] = lease
-	_, err = service.CheckOutpost(ctx, created.ID, domainprovider.OutpostCheckInput{Token: created.Token})
-	if !errors.Is(err, apperrors.ErrAccessDenied) {
-		t.Fatalf("expired signed registration used unsigned route: %v", err)
-	}
-}
-
-func TestLegacyOutpostCannotDowngradeHistoricalSignedRegistrationOnRotation(t *testing.T) {
-	service, repo, created, _ := outpostLeaseFixture(t)
-	// A pre-0143 signed claim has its persisted protocol but no durable lease.
-	delete(repo.leases, created.ID)
-	ctx := context.Background()
-	rotated, err := service.RotateOutpostToken(ctx, (&memoryUsers{}).principal(), created.ID)
-	ssoNoError(t, err)
-	if rotated.Token == "" || rotated.Token == created.Token {
-		t.Fatal("rotation did not issue a new credential")
-	}
-	_, err = service.CheckOutpost(ctx, created.ID, domainprovider.OutpostCheckInput{Token: rotated.Token})
-	if !errors.Is(err, apperrors.ErrAccessDenied) {
-		t.Fatalf("rotation allowed an unsigned check before signed reclaim: %v", err)
-	}
-}

@@ -17,7 +17,6 @@ import (
 	"github.com/google/uuid"
 	appnetworkaccess "github.com/opensoha/soha/internal/application/networkaccess"
 	domainnetworkaccess "github.com/opensoha/soha/internal/domain/networkaccess"
-	domainnetworkproxy "github.com/opensoha/soha/internal/domain/networkproxy"
 	domainnetworkruntime "github.com/opensoha/soha/internal/domain/networkruntime"
 	"github.com/opensoha/soha/internal/networkprotocol"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -202,15 +201,6 @@ func consumeEnrollmentChallenge(tx *gorm.DB, consumption domainnetworkruntime.En
 	if consumption.NotBefore.After(consumption.ConsumedAt) || !consumption.ExpiresAt.After(consumption.ConsumedAt) {
 		return enrollmentRow{}, apperrors.NewBusiness(apperrors.ErrUnauthorized, "invalid_runtime_certificate", "The runtime certificate is not currently valid.", "运行时证书当前无效。")
 	}
-	if enrollment.RuntimeKind == "proxy" {
-		var retired bool
-		if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM network_proxy_instances WHERE tenant_id = 'default' AND workspace_id = 'default' AND id = ? AND engine IN ?)`, enrollment.RuntimeID, domainnetworkproxy.RetiredEngines()).Row().Scan(&retired); err != nil {
-			return enrollmentRow{}, err
-		}
-		if retired {
-			return enrollmentRow{}, apperrors.NewBusiness(apperrors.ErrGone, domainnetworkproxy.RetiredEngineErrorCode, domainnetworkproxy.RetiredEngineMessageEN, domainnetworkproxy.RetiredEngineMessageZH)
-		}
-	}
 	return enrollment, nil
 }
 
@@ -316,10 +306,6 @@ func (r *Repository) ActiveCredential(ctx context.Context, fingerprint string, n
 	err := db.Where(`tenant_id = 'default' AND workspace_id = 'default' AND certificate_fingerprint = ? AND status = ?
 		AND not_before <= ? AND expires_at > ? AND NOT EXISTS (SELECT FROM network_endpoint_onboarding_requests request
 			WHERE request.runtime_id = network_runtime_credentials.runtime_id)`, fingerprint, domainnetworkruntime.CredentialActive, now, now).
-		Where(`(runtime_kind <> 'proxy' OR NOT EXISTS (
-			SELECT 1 FROM network_proxy_instances p WHERE p.tenant_id = network_runtime_credentials.tenant_id
-			AND p.workspace_id = network_runtime_credentials.workspace_id AND p.id = network_runtime_credentials.runtime_id AND p.engine IN ?
-		))`, domainnetworkproxy.RetiredEngines()).
 		First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		err = db.Table("network_runtime_credentials c").Select("c.*").

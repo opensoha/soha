@@ -42,7 +42,7 @@ func outpostRuntimeHealth(item domainprovider.Outpost, now time.Time, signingRea
 	if item.ClaimedAgentID == "" {
 		return "unavailable", "awaiting_registration"
 	}
-	if item.ProtocolVersion != "" && item.ProtocolVersion != outpostProtocolVersion {
+	if item.ProtocolVersion != outpostProtocolVersion {
 		return "unavailable", "protocol_incompatible"
 	}
 	if item.LastHeartbeatAt == nil {
@@ -53,9 +53,6 @@ func outpostRuntimeHealth(item domainprovider.Outpost, now time.Time, signingRea
 	}
 	if now.Sub(*item.LastHeartbeatAt) > outpostHeartbeatTimeout {
 		return "unavailable", "heartbeat_timeout"
-	}
-	if item.ProtocolVersion == "" || item.RuntimeReason == "legacy_runtime" {
-		return "degraded", "legacy_runtime"
 	}
 	if item.RuntimeStatus == "unavailable" && item.RuntimeReason != "" {
 		return "unavailable", item.RuntimeReason
@@ -96,7 +93,7 @@ func outpostReportedHealth(item domainprovider.Outpost, now time.Time) (string, 
 	return "available", ""
 }
 
-func runtimeStatusFromLegacyOutpostStatus(status string) string {
+func runtimeStatusFromOutpostStatus(status string) string {
 	switch status {
 	case domainprovider.OutpostStatusOnline:
 		return "available"

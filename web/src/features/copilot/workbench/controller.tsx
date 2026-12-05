@@ -63,8 +63,6 @@ import {
   isDurableAgentRun,
   isExternalAgentRunReplayMessage,
   isFinalAgentRunMessage,
-  isReadOnlyAgentRun,
-  isReadOnlyAgentRunMessage,
   usesRunEventJournal,
   isRunningAgentRun,
   messageAgentRunRefs,
@@ -113,7 +111,6 @@ import { contextSnapshotSummary } from './context-selection'
 import {
   assistantReactionForMessage,
   bubbleItems,
-  isLegacyPlatformContextMessage,
   mergeConversationMessages,
   modelStatusDetail,
   pendingConversationMessages,
@@ -624,26 +621,9 @@ export function AIWorkbenchController() {
           agentRunTimestamp(left) - agentRunTimestamp(right) || left.id.localeCompare(right.id),
       )
   }, [agentRunsQuery.data?.data, finalAgentRunIds, requestedSessionId])
-  const readOnlyAgentRuns = useMemo(
-    () =>
-      (agentRunsQuery.data?.data ?? []).filter(
-        (run) => run.sessionId === requestedSessionId && isReadOnlyAgentRun(run),
-      ),
-    [agentRunsQuery.data?.data, requestedSessionId],
-  )
-  const readOnlyRunIds = useMemo(
-    () => new Set(readOnlyAgentRuns.map((run) => run.id)),
-    [readOnlyAgentRuns],
-  )
   const replayAgentRuns = useMemo(
-    () =>
-      conversationDenied
-        ? []
-        : [
-            ...runningAgentRuns,
-            ...readOnlyAgentRuns.filter((run) => !run.parentRunId && !finalAgentRunIds.has(run.id)),
-          ],
-    [conversationDenied, runningAgentRuns, readOnlyAgentRuns, finalAgentRunIds],
+    () => (conversationDenied ? [] : runningAgentRuns),
+    [conversationDenied, runningAgentRuns],
   )
   const runEventPages = useQueries({
     queries: replayAgentRuns.filter(usesRunEventJournal).map((run) => ({
@@ -651,22 +631,12 @@ export function AIWorkbenchController() {
         run.id,
         externalRunReplayRef.current[run.id]?.afterSequence ?? 0,
       ),
-      ...(readOnlyRunIds.has(run.id) ? { refetchInterval: false } : {}),
     })),
     combine: combineRunEventPages,
   })
-  const legacyPlatformMessages = useMemo(
-    () => serverMessages.filter(isLegacyPlatformContextMessage),
-    [serverMessages],
-  )
   const messages = useMemo(
-    () =>
-      mergeConversationMessages(serverMessages, localMessages, requestedSessionId).map((item) =>
-        isReadOnlyAgentRunMessage(item, readOnlyRunIds)
-          ? { ...item, metadata: { ...item.metadata, executionReadOnly: true } }
-          : item,
-      ),
-    [localMessages, requestedSessionId, serverMessages, readOnlyRunIds],
+    () => mergeConversationMessages(serverMessages, localMessages, requestedSessionId),
+    [localMessages, requestedSessionId, serverMessages],
   )
   const adapters = useMemo(
     () => catalogQuery.data?.data?.adapters ?? [],
@@ -785,7 +755,6 @@ export function AIWorkbenchController() {
         run.sessionId === requestedSessionId &&
         !run.parentRunId &&
         isDurableAgentRun(run) &&
-        !isReadOnlyAgentRun(run) &&
         isTerminalWorkbenchAgentStatus(run.status) &&
         !finalAgentRunIds.has(run.id),
     )
@@ -2665,7 +2634,6 @@ export function AIWorkbenchController() {
                               <AssistantChatResult
                                 metadata={messages[index].metadata}
                                 loading={currentStreamPending}
-                                readOnly={isReadOnlyAgentRunMessage(messages[index])}
                                 onContinue={() => {
                                   updateDraft((draft) => ({
                                     value: draft.value
@@ -3335,14 +3303,6 @@ export function AIWorkbenchController() {
                 <Button onClick={() => setPanel('toolset')}>工具装配</Button>
               </Space>
             </Card>
-            {legacyPlatformMessages.length > 0 ? (
-              <ContextFeedback
-                type="warning"
-                showIcon
-                title="已隐藏旧版平台上下文回复"
-                description="这些历史兜底回复不是模型输出。"
-              />
-            ) : null}
             <Card size="small" title="专业任务">
               <Paragraph type="secondary">
                 按本次任务选择分析能力，结果保存在当前对话与成果中。

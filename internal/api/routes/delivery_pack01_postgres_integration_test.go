@@ -149,7 +149,6 @@ func pack01RunMigrations(t *testing.T, store *dbstore.Store) {
 	require.NoError(t, store.MigrateFromFile(t.Context(), pack01MigrationPath))
 	t.Logf("PACK01_MIGRATIONS path=%s files=%d", pack01MigrationPath, len(files))
 	pack01AssertAppliedMigrations(t, store, len(files))
-	pack01AssertLegacyAliasIdempotency(t, store, len(files))
 }
 
 func pack01AssertAppliedMigrations(t *testing.T, store *dbstore.Store, fileCount int) {
@@ -166,31 +165,6 @@ func pack01AssertAppliedMigrations(t *testing.T, store *dbstore.Store, fileCount
 	var version int
 	require.NoError(t, store.SQLDB().QueryRowContext(t.Context(), `SHOW server_version_num`).Scan(&version))
 	t.Logf("PACK01_MIGRATIONS recorded=%d expected_at_least=%d server_version_num=%d", total, fileCount, version)
-}
-
-func pack01AssertLegacyAliasIdempotency(t *testing.T, store *dbstore.Store, fileCount int) {
-	t.Helper()
-	const newBasename = "0172_assistant_mesh_delegations.sql"
-	const legacyName = "migrations/postgres/0157_assistant_mesh_delegations.sql"
-	ctx := t.Context()
-	before := pack01Scalar(t, store, `SELECT COUNT(*) FROM public.schema_migrations`)
-	_, err := store.SQLDB().ExecContext(ctx, `DELETE FROM public.schema_migrations WHERE filename LIKE $1`, "%/"+newBasename)
-	require.NoError(t, err)
-	_, err = store.SQLDB().ExecContext(ctx, `INSERT INTO public.schema_migrations (filename, executed_at)
-		VALUES ($1, TIMESTAMP '2000-01-01 00:00:00')
-		ON CONFLICT (filename) DO UPDATE SET executed_at = EXCLUDED.executed_at`, legacyName)
-	require.NoError(t, err)
-	require.NoError(t, store.MigrateFromFile(ctx, pack01MigrationPath))
-	after := pack01Scalar(t, store, `SELECT COUNT(*) FROM public.schema_migrations`)
-	require.Equal(t, before, after, "legacy alias must not duplicate migration records")
-	require.Equal(t, int64(0), pack01Scalar(t, store, `SELECT COUNT(*) FROM public.schema_migrations WHERE filename LIKE $1`, "%/"+newBasename))
-	require.Equal(t, int64(1), pack01Scalar(t, store, `SELECT COUNT(*) FROM public.schema_migrations WHERE filename = $1`, legacyName))
-	var executedAt time.Time
-	require.NoError(t, store.SQLDB().QueryRowContext(ctx,
-		`SELECT executed_at FROM public.schema_migrations WHERE filename = $1`, legacyName).Scan(&executedAt))
-	require.Equal(t, 2000, executedAt.Year(), "legacy alias migration was re-executed")
-	require.GreaterOrEqual(t, after, int64(fileCount))
-	t.Logf("PACK01_ALIAS_IDEMPOTENCY legacy=%s executed_at=%s total=%d", legacyName, executedAt.UTC().Format(time.RFC3339), after)
 }
 
 func pack01Scalar(t *testing.T, store *dbstore.Store, query string, args ...any) int64 {

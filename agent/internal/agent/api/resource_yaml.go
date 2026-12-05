@@ -26,7 +26,7 @@ type deleteResourceRequest struct {
 	Name      string `json:"name"`
 }
 
-func registerResourceYAMLRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
+func registerResourceYAMLReadRoutes(platform *gin.RouterGroup, client *k8sagent.Client) {
 	platform.GET("/resources/stream", func(c *gin.Context) {
 		kinds := splitAgentResourceKinds(c.Query("kinds"))
 		events, unsubscribe, err := client.SubscribeResourceEvents(c.Query("namespace"), kinds)
@@ -102,6 +102,9 @@ func registerResourceYAMLRoutes(platform *gin.RouterGroup, client *k8sagent.Clie
 		}
 		apiresponse.Item(c, http.StatusOK, item)
 	})
+}
+
+func registerResourceYAMLMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
 	platform.POST("/resources/yaml/preflight", actions.Require(actionPlatformResourcesApply), func(c *gin.Context) {
 		var req resourceYAMLRequest
 		if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Kind) == "" || strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.Content) == "" {

@@ -96,57 +96,6 @@ type authBootstrapResponse struct {
 	Branding           domainsettings.BrandingSettings `json:"branding"`
 }
 
-type proCurrentUser struct {
-	Name        string             `json:"name"`
-	Avatar      string             `json:"avatar"`
-	UserID      string             `json:"userid"`
-	Email       string             `json:"email"`
-	Signature   string             `json:"signature"`
-	Title       string             `json:"title"`
-	Group       string             `json:"group"`
-	Tags        []proCurrentTag    `json:"tags"`
-	NotifyCount int                `json:"notifyCount"`
-	UnreadCount int                `json:"unreadCount"`
-	Country     string             `json:"country"`
-	Geographic  proCurrentGeo      `json:"geographic"`
-	Address     string             `json:"address"`
-	Phone       string             `json:"phone"`
-	Access      string             `json:"access,omitempty"`
-	Notice      []proCurrentNotice `json:"notice"`
-}
-
-type proCurrentTag struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
-}
-
-type proCurrentGeo struct {
-	Province proCurrentGeoItem `json:"province"`
-	City     proCurrentGeoItem `json:"city"`
-}
-
-type proCurrentGeoItem struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
-}
-
-type proCurrentNotice struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Logo        string `json:"logo"`
-	Description string `json:"description"`
-	UpdatedAt   string `json:"updatedAt"`
-	Member      string `json:"member"`
-	Href        string `json:"href"`
-	MemberLink  string `json:"memberLink"`
-}
-
-type proLoginResponse struct {
-	Status           string `json:"status"`
-	Type             string `json:"type"`
-	CurrentAuthority string `json:"currentAuthority"`
-}
-
 const (
 	refreshCookieName          = "soha_refresh_token"
 	maxDesktopAuthRequestBytes = 8 << 10
@@ -305,36 +254,6 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	apiresponse.Item(c, http.StatusOK, result)
 }
 
-func (h *AuthHandler) ProLogin(c *gin.Context) {
-	var req dto.ProPasswordLoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid login payload")
-		return
-	}
-	login := strings.TrimSpace(req.Username)
-	if login == "" {
-		login = strings.TrimSpace(req.Login)
-	}
-	result, err := h.auth.LoginWithPassword(c.Request.Context(), login, req.Password)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	h.setAuthCookies(c, result)
-	authority := "user"
-	for _, role := range result.User.Roles {
-		if role == "admin" {
-			authority = "admin"
-			break
-		}
-	}
-	apiresponse.JSON(c, http.StatusOK, proLoginResponse{
-		Status:           "ok",
-		Type:             strings.TrimSpace(req.Type),
-		CurrentAuthority: authority,
-	})
-}
-
 func (h *AuthHandler) Refresh(c *gin.Context) {
 	var req dto.RefreshRequest
 	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
@@ -370,17 +289,6 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	}
 	h.clearAuthCookies(c)
 	apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
-}
-
-func (h *AuthHandler) ProLogout(c *gin.Context) {
-	var req dto.LogoutRequest
-	_ = c.ShouldBindJSON(&req)
-	if err := h.auth.Logout(c.Request.Context(), apiMiddleware.BearerTokenFromContext(c), refreshTokenFromRequest(c, req.RefreshToken)); err != nil {
-		writeError(c, err)
-		return
-	}
-	h.clearAuthCookies(c)
-	apiresponse.JSON(c, http.StatusOK, gin.H{"success": true})
 }
 
 func (h *AuthHandler) Me(c *gin.Context) {
@@ -439,16 +347,6 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		return
 	}
 	apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
-}
-
-func (h *AuthHandler) ProCurrentUser(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	current, err := h.auth.CurrentPrincipal(c.Request.Context(), principal.UserID)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, toProCurrentUser(current))
 }
 
 func (h *AuthHandler) Bootstrap(c *gin.Context) {
@@ -755,54 +653,6 @@ func (h *AuthHandler) RevokeSession(c *gin.Context) {
 		return
 	}
 	apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
-}
-
-func toProCurrentUser(principal domainidentity.Principal) proCurrentUser {
-	name := principal.UserName
-	if name == "" {
-		name = principal.Email
-	}
-	tags := make([]proCurrentTag, 0, len(principal.Tags))
-	for _, tag := range principal.Tags {
-		tag = strings.TrimSpace(tag)
-		if tag == "" {
-			continue
-		}
-		tags = append(tags, proCurrentTag{
-			Key:   tag,
-			Label: tag,
-		})
-	}
-	group := ""
-	if len(principal.Teams) > 0 {
-		group = principal.Teams[0]
-	}
-	access := "user"
-	for _, role := range principal.Roles {
-		if role == "admin" {
-			access = "admin"
-			break
-		}
-	}
-	return proCurrentUser{
-		Name:      name,
-		Avatar:    principal.AvatarURL,
-		UserID:    principal.UserID,
-		Email:     principal.Email,
-		Signature: "Soha operator",
-		Title:     firstNonEmpty(principal.Roles...),
-		Group:     group,
-		Tags:      tags,
-		Country:   "CN",
-		Geographic: proCurrentGeo{
-			Province: proCurrentGeoItem{Key: "shanghai", Label: "Shanghai"},
-			City:     proCurrentGeoItem{Key: "shanghai", Label: "Shanghai"},
-		},
-		Address: "Soha Console",
-		Phone:   "000-00000000",
-		Access:  access,
-		Notice:  []proCurrentNotice{},
-	}
 }
 
 func firstNonEmpty(values ...string) string {

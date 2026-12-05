@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-var secretReferencePattern = regexp.MustCompile(`^(?:secret:[^\s]{1,240}|soha://secrets/[A-Za-z0-9._-]+(?:/versions/[1-9][0-9]*)?)$`)
+var secretReferencePattern = regexp.MustCompile(`^soha://secrets/[A-Za-z0-9._-]+(?:/versions/[1-9][0-9]*)?$`)
 
 func runKnowledge(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) == 0 {
@@ -73,10 +73,9 @@ func runKnowledgeConnectorsCreate(ctx context.Context, args []string, rt Runtime
 	profileFlag := fs.String("profile", "", "profile name")
 	baseID := fs.String("base-id", "", "knowledge base id")
 	name := fs.String("name", "", "connector name")
-	legacyID := fs.String("id", "", "deprecated alias for connector name")
 	kind := fs.String("kind", "", "connector kind: http, git, or object")
 	version := fs.String("version", "", "connector version")
-	configRef := fs.String("config-ref", "", "Gateway soha://secrets/<id> reference, optionally /versions/<n>; legacy secret: configuration remains accepted")
+	configRef := fs.String("config-ref", "", "Gateway soha://secrets/<id> reference, optionally /versions/<n>")
 	configJSON := fs.String("config-json", "", "connector configuration JSON object")
 	allowedHosts := fs.String("allowed-hosts", "", "comma-separated allowed hosts")
 	pathPrefixes := fs.String("path-prefixes", "", "comma-separated allowed path prefixes")
@@ -89,23 +88,17 @@ func runKnowledgeConnectorsCreate(ctx context.Context, args []string, rt Runtime
 	if err != nil {
 		return err
 	}
-	connectorName, err := resolveDeprecatedAlias(*name, *legacyID, "--name", "--id")
-	if err != nil {
-		return err
-	}
+	connectorName := strings.TrimSpace(*name)
 	if strings.TrimSpace(*baseID) == "" || connectorName == "" {
 		return fmt.Errorf("--base-id and --name are required")
 	}
 	kindValue := strings.TrimSpace(*kind)
-	if kindValue == "object-store" {
-		kindValue = "object"
-	}
 	if kindValue != "http" && kindValue != "git" && kindValue != "object" {
 		return fmt.Errorf("--kind must be http, git, or object")
 	}
 	ref := strings.TrimSpace(*configRef)
 	if len(ref) > 512 || !secretReferencePattern.MatchString(ref) {
-		return fmt.Errorf("--config-ref must be a canonical Gateway reference or a legacy secret reference")
+		return fmt.Errorf("--config-ref must be a canonical Gateway soha://secrets/<id> reference")
 	}
 	config := map[string]any{}
 	if strings.TrimSpace(*configJSON) == "" {

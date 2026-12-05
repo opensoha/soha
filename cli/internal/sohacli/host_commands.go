@@ -108,7 +108,7 @@ func hostGovernanceSubcommandSpecs() []commandSpec {
 		},
 		{
 			Name:    "maintainers",
-			Usage:   "soha host maintainers <app-id> [--users ID[,ID...] | --clear] [--yes] [--profile NAME] [--output text|json]",
+			Usage:   "soha host maintainers <app-id> [--users ID[,ID...] | --clear] [--profile NAME] [--output text|json]",
 			Summary: "Inspect or replace collaborator maintainers (revision upload and rollback only; visitor access follows visibility)",
 			Examples: []string{
 				"soha host maintainers app_123 --profile local",
@@ -822,7 +822,6 @@ func runHostMaintainers(ctx context.Context, args []string, rt Runtime) error {
 	fs.Var(&rawUsers, "users", "comma-separated collaborator user IDs to set as maintainers")
 	fs.Var(&rawUsers, "user", "collaborator user ID to include as maintainer (repeatable)")
 	clear := fs.Bool("clear", false, "remove all collaborator maintainers")
-	_ = fs.Bool("yes", false, "compatibility flag for non-interactive maintainer updates")
 	profile := fs.String("profile", "", "profile name")
 	output := fs.String("output", "text", "output format: text or json")
 
@@ -907,7 +906,6 @@ func runHostDelete(ctx context.Context, args []string, rt Runtime) error {
 	fs := newRuntimeFlagSet("host delete", args, rt)
 	confirm := fs.String("confirm", "", "exact hosted application display name required to confirm permanent deletion")
 	reason := fs.String("reason", "", "optional deletion reason for audit log (<= 500 chars)")
-	_ = fs.Bool("yes", false, "compatibility flag; permanent deletion always requires --confirm <exact-app-name>")
 	profile := fs.String("profile", "", "profile name")
 	output := fs.String("output", "text", "output format: text or json")
 

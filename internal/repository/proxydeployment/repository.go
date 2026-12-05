@@ -10,7 +10,6 @@ import (
 
 	app "github.com/opensoha/soha/internal/application/proxydeployment"
 	"github.com/opensoha/soha/internal/domain/delivery"
-	domainnetworkproxy "github.com/opensoha/soha/internal/domain/networkproxy"
 	domain "github.com/opensoha/soha/internal/domain/proxydeployment"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	repodelivery "github.com/opensoha/soha/internal/repository/delivery"
@@ -39,15 +38,6 @@ func (r *Repository) Get(ctx context.Context, id string) (domain.State, error) {
 		err = json.Unmarshal(encoded, &state)
 	}
 	return state, err
-}
-
-func (r *Repository) ProxyEngine(ctx context.Context, id string) (string, error) {
-	var engine string
-	err := r.db.WithContext(ctx).Raw(`SELECT engine FROM network_proxy_instances WHERE id = ? AND tenant_id='default' AND workspace_id='default'`, id).Row().Scan(&engine)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", apperrors.ErrNotFound
-	}
-	return engine, err
 }
 
 func (r *Repository) Commit(ctx context.Context, mutation app.Mutation) (domain.State, error) {
@@ -246,18 +236,10 @@ func proxyResultApplies(state domain.State, taskID string, command domain.Comman
 	if receipt != nil && (receipt.Generation != state.Generation || receipt.OwnerEpoch != state.OwnerEpoch) {
 		return false, apperrors.ErrConflict
 	}
-	if receipt != nil && receipt.Reason == domainnetworkproxy.RetiredEngineReason && (state.Slot == nil || !app.SameSlotPolicy(*state.Slot, command.Slot)) {
-		return false, nil
-	}
 	return true, nil
 }
 
 func applyResult(state *domain.State, task delivery.ExecutionTask, command domain.Command, receipt *domain.Receipt) {
-	if task.Status == "failed" && receipt != nil && receipt.Reason == domainnetworkproxy.RetiredEngineReason && receipt.Observation == nil {
-		// The server rejected the task before dispatch, so its last observations still apply.
-		state.Phase, state.Reason = "degraded", receipt.Reason
-		return
-	}
 	wasUnknown := state.Phase == "unknown"
 	if wasUnknown && command.Action == "reconcile" && (task.Status == "running" || task.Status == "dispatching") {
 		defer func() { state.Phase = "unknown" }()

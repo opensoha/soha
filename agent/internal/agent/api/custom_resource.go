@@ -53,7 +53,7 @@ func registerCustomResourceGraphRoutes(platform *gin.RouterGroup, client *k8sage
 	})
 }
 
-func registerCustomResourceRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
+func registerCustomResourceReadRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
 	platform.POST("/extensions/custom-resources/access", func(c *gin.Context) {
 		var req contractresource.CustomResourceAccessRequest
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32<<10)
@@ -88,19 +88,6 @@ func registerCustomResourceRoutes(platform *gin.RouterGroup, client *k8sagent.Cl
 		}
 		apiresponse.Items(c, http.StatusOK, items)
 	})
-	platform.POST("/extensions/custom-resources", actions.Require(actionPlatformCustomResourcesCreate), func(c *gin.Context) {
-		var req customResourceYAMLRequest
-		if err := c.ShouldBindJSON(&req); err != nil || invalidCRDDefinition(req.Definition) || strings.TrimSpace(req.Content) == "" {
-			apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "definition and content are required")
-			return
-		}
-		item, err := client.CreateCustomResourceYAML(c.Request.Context(), req.Definition, req.Namespace, req.Content)
-		if err != nil {
-			writeError(c, err)
-			return
-		}
-		apiresponse.Item(c, http.StatusCreated, item)
-	})
 	platform.POST("/extensions/custom-resources/yaml", func(c *gin.Context) {
 		var req customResourceYAMLRequest
 		if err := c.ShouldBindJSON(&req); err != nil || invalidCRDDefinition(req.Definition) || strings.TrimSpace(req.Name) == "" {
@@ -113,6 +100,22 @@ func registerCustomResourceRoutes(platform *gin.RouterGroup, client *k8sagent.Cl
 			return
 		}
 		apiresponse.Item(c, http.StatusOK, item)
+	})
+}
+
+func registerCustomResourceMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
+	platform.POST("/extensions/custom-resources", actions.Require(actionPlatformCustomResourcesCreate), func(c *gin.Context) {
+		var req customResourceYAMLRequest
+		if err := c.ShouldBindJSON(&req); err != nil || invalidCRDDefinition(req.Definition) || strings.TrimSpace(req.Content) == "" {
+			apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "definition and content are required")
+			return
+		}
+		item, err := client.CreateCustomResourceYAML(c.Request.Context(), req.Definition, req.Namespace, req.Content)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+		apiresponse.Item(c, http.StatusCreated, item)
 	})
 	platform.PUT("/extensions/custom-resources/yaml", actions.Require(actionPlatformCustomResourcesApply), func(c *gin.Context) {
 		var req customResourceYAMLRequest
@@ -127,7 +130,7 @@ func registerCustomResourceRoutes(platform *gin.RouterGroup, client *k8sagent.Cl
 		}
 		apiresponse.Item(c, http.StatusOK, item)
 	})
-	deleteObserved := func(c *gin.Context) {
+	platform.POST("/extensions/custom-resources/delete-observed", actions.Require(actionPlatformCustomResourcesDelete), func(c *gin.Context) {
 		var req customResourceYAMLRequest
 		if err := c.ShouldBindJSON(&req); err != nil || invalidCRDDefinition(req.Definition) || strings.TrimSpace(req.Name) == "" {
 			apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "definition and name are required")
@@ -138,10 +141,7 @@ func registerCustomResourceRoutes(platform *gin.RouterGroup, client *k8sagent.Cl
 			return
 		}
 		apiresponse.JSON(c, http.StatusOK, gin.H{"status": "accepted"})
-	}
-	platform.DELETE("/extensions/custom-resources", actions.Require(actionPlatformCustomResourcesDelete), deleteObserved)
-	// Separate endpoint makes older Agents fail closed instead of ignoring UID fences.
-	platform.POST("/extensions/custom-resources/delete-observed", actions.Require(actionPlatformCustomResourcesDelete), deleteObserved)
+	})
 }
 
 func invalidCRDDefinition(definition domainresource.CRDResourceDefinition) bool {

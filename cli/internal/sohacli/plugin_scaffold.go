@@ -31,13 +31,6 @@ var pluginScaffoldModes = []string{
 	pluginScaffoldModeAppBundled,
 }
 
-var pluginScaffoldLegacyModes = map[string]string{
-	"manifest": pluginScaffoldModeManifestOnly,
-	"go":       pluginScaffoldModeBackendOnly,
-	"web":      pluginScaffoldModeWebOnly,
-	"go+web":   pluginScaffoldModeFullstack,
-}
-
 var pluginScaffoldSlotDefaults = map[string]string{
 	pluginScaffoldModeManifestOnly: "",
 	pluginScaffoldModeBackendOnly:  plugins.SlotStorageDriver,
@@ -65,9 +58,6 @@ var pluginScaffoldSlotTypes = map[string]string{
 
 func canonicalPluginScaffoldMode(value string) (string, error) {
 	mode := strings.ToLower(strings.TrimSpace(value))
-	if legacy, ok := pluginScaffoldLegacyModes[mode]; ok {
-		mode = legacy
-	}
 	for _, candidate := range pluginScaffoldModes {
 		if mode == candidate {
 			return mode, nil
@@ -83,7 +73,6 @@ func runPluginInit(_ context.Context, args []string, rt Runtime) error {
 	publisherFlag := fs.String("publisher", "", "publisher id")
 	versionFlag := fs.String("version", "0.1.0", "plugin SemVer version")
 	modeFlag := fs.String("mode", "", "engineering mode: manifest-only, backend-only, web-only, fullstack, app-dynamic, or app-bundled")
-	variantFlag := fs.String("variant", "", "alias for --mode")
 	slotFlag := fs.String("slot", "", "standard capability slot for backend modes")
 	dirFlag := fs.String("dir", "", "target author directory")
 	force := fs.Bool("force", false, "write into an existing non-empty directory")
@@ -94,22 +83,9 @@ func runPluginInit(_ context.Context, args []string, rt Runtime) error {
 	if fs.NArg() > 1 {
 		return usageError{message: "plugin init accepts at most one target directory"}
 	}
-	if *modeFlag != "" && *variantFlag != "" {
-		mode, err := canonicalPluginScaffoldMode(*modeFlag)
-		if err != nil {
-			return err
-		}
-		variant, err := canonicalPluginScaffoldMode(*variantFlag)
-		if err != nil {
-			return err
-		}
-		if mode != variant {
-			return usageError{message: "--mode and --variant must agree"}
-		}
-	}
-	modeValue := firstNonEmptyString(*modeFlag, *variantFlag)
+	modeValue := strings.TrimSpace(*modeFlag)
 	mode := pluginScaffoldModeManifestOnly
-	if strings.TrimSpace(modeValue) == "" {
+	if modeValue == "" {
 		if terminalInput(rt) {
 			selected, err := promptPluginScaffoldMode(rt)
 			if err != nil {

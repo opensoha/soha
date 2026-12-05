@@ -2,7 +2,6 @@ package resource
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,7 +28,7 @@ func (n *Network) GetNetworkTopology(ctx context.Context, principal domainidenti
 		return domainresource.NetworkTopologyView{}, err
 	}
 	if (connection.Summary.ConnectionMode == domaincluster.ConnectionModeAgent && n.topologyAgent == nil) || (connection.Summary.ConnectionMode != domaincluster.ConnectionModeAgent && n.topologyDirect == nil) {
-		return n.legacyTopologyWithCoverage(ctx, principal, connection, namespace)
+		return domainresource.NetworkTopologyView{}, fmt.Errorf("%w: topology snapshot reader is not configured", apperrors.ErrUnsupportedOperation)
 	}
 	// Keep a slow optional source's policy lookup from consuming the entire
 	// request before any already-authorized Kubernetes resources can be read.
@@ -40,9 +39,6 @@ func (n *Network) GetNetworkTopology(ctx context.Context, principal domainidenti
 	snapshot := contractresource.NetworkTopologySnapshot{Version: contractresource.NetworkTopologySnapshotFeature}
 	if len(request.Queries) > 0 {
 		snapshot, err = n.readTopologySnapshot(ctx, connection, request)
-		if errors.Is(err, contractresource.ErrNetworkTopologySnapshotUnsupported) {
-			return n.legacyTopologyWithCoverage(ctx, principal, connection, namespace)
-		}
 		if err != nil {
 			snapshot.Sources = nil
 			for _, query := range request.Queries {
@@ -315,43 +311,6 @@ func cleanTopologyReason(reason string) string {
 	return "source_unavailable"
 }
 
-func (n *Network) legacyTopologyWithCoverage(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, namespace string) (domainresource.NetworkTopologyView, error) {
-	clusterID := connection.Summary.ID
-	view := domainresource.NetworkTopologyView{ClusterID: clusterID, Namespace: namespace, Source: "backend-aggregate", GeneratedAt: time.Now().UTC().Format(time.RFC3339), Traces: []domainresource.NetworkTopologyTraceView{}}
-	allowed, withheld := n.legacyTopologyAuthorizedSources(ctx, principal, connection, namespace)
-	var err error
-	if len(allowed) > 0 {
-		view, err = n.getLegacyNetworkTopology(ctx, principal, clusterID, namespace, allowed)
-		sanitizeLegacyTopology(&view)
-	}
-	if withheld {
-		view.Warnings = append(view.Warnings, "Some legacy inventory sources could not be read within the current access scope.")
-	}
-	view.Coverage = []contractresource.NetworkTopologyCoverage{{Provider: "kubernetes", SourceID: "legacy.inventory", State: "unsupported", ReasonCode: "upgrade_agent_for_rule_topology"}}
-	view.Warnings = append(view.Warnings, "Legacy inventory: rule, port and provider coverage unverified; upgrade Agent for topology snapshot.")
-	return view, err
-}
-
-func (n *Network) legacyTopologyAuthorizedSources(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, namespace string) (map[string]bool, bool) {
-	allowed := map[string]bool{}
-	withheld := false
-	for _, kind := range []string{"Service", "Ingress", "HTTPRoute", "Gateway", "Pod"} {
-		if !n.canViewRelatedKind(ctx, principal, connection.Summary.ID, namespace, kind) {
-			continue
-		}
-		// Legacy collection can return references outside the selected namespace
-		// and cannot enforce name-based restrictions before aggregating them.
-		group := resourceGroupForKind(kind)
-		if n.requireTopologyWideRead(ctx, principal, connection, group, kind, domainaccess.ActionView) != nil ||
-			n.requireTopologyWideRead(ctx, principal, connection, group, kind, domainaccess.ActionList) != nil {
-			withheld = true
-			continue
-		}
-		allowed[kind] = true
-	}
-	return allowed, withheld
-}
-
 func sanitizeTopologyObject(item contractresource.NetworkTopologySourceObject, definition contractresource.NetworkTopologySourceDefinition, query contractresource.NetworkTopologySourceQuery, clusterID string) (contractresource.NetworkTopologySourceObject, bool) {
 	ref := item.Resource
 	knownVersion := false
@@ -405,33 +364,4 @@ func topologyVendorNamespaces(connection domaincluster.Connection, source contra
 	}
 	slices.Sort(result)
 	return slices.Compact(result)
-}
-
-func sanitizeLegacyTopology(view *domainresource.NetworkTopologyView) {
-	opaque := func(value string) string { return fmt.Sprintf("legacy:%x", sha256.Sum256([]byte(value))) }
-	sanitize := func(node *domainresource.NetworkTopologyNodeView) {
-		node.ID = opaque(node.ID)
-		if node.State != "live" {
-			node.Name = "Unresolved reference"
-			node.Namespace = ""
-			node.ResourceName = ""
-			node.Subtitle = "Legacy coverage unverified"
-		}
-		node.State = "pending"
-	}
-	for index := range view.Traces {
-		trace := &view.Traces[index]
-		trace.ID = opaque(trace.ID)
-		sanitize(&trace.Entry)
-		sanitize(&trace.Route)
-		if trace.Service != nil {
-			sanitize(trace.Service)
-		}
-		for i := range trace.BackendPods {
-			sanitize(&trace.BackendPods[i])
-			trace.BackendPods[i].Badge = "Selector match only"
-		}
-		trace.State = "pending"
-		trace.Note = "Legacy inventory; endpoint and rule resolution unverified"
-	}
 }

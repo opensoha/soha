@@ -141,7 +141,7 @@ func (s *Service) HeartbeatIdentityOutpostRuntime(ctx context.Context, outpostID
 	outpost.LastSeenAt, outpost.LastHeartbeatAt, outpost.UpdatedAt = &now, &now, now
 	outpost.AppliedConfigurationVersion = request.ConfigurationVersion
 	outpost.ConfigurationExpiresAt = request.ConfigurationExpiresAt
-	outpost.RuntimeStatus = runtimeStatusFromLegacyOutpostStatus(outpost.Status)
+	outpost.RuntimeStatus = runtimeStatusFromOutpostStatus(outpost.Status)
 	outpost.RuntimeReason = strings.TrimSpace(request.ErrorCode)
 	outpost.RuntimeVersion = strings.TrimSpace(request.RuntimeVersion)
 	outpost.Version = outpost.RuntimeVersion
@@ -209,7 +209,7 @@ func (s *Service) RecordIdentityOutpostRuntimeEvents(ctx context.Context, outpos
 		occurredAt := event.OccurredAt
 		events = append(events, domainprovider.OutpostEvent{EventType: string(event.Type), Result: event.Code, Reason: event.Message, Metadata: map[string]any{"configurationVersion": event.ConfigurationVersion, "eventId": event.ID}, CreatedAt: &occurredAt})
 	}
-	if _, err := s.RecordOutpostEvents(ctx, outpostID, domainprovider.OutpostEventsInput{Token: token, Events: events}); err != nil {
+	if _, err := s.recordOutpostEvents(ctx, outpostID, domainprovider.OutpostEventsInput{Token: token, Events: events}); err != nil {
 		return sohaapi.OperationStatus{}, err
 	}
 	return sohaapi.OperationStatus{Status: "accepted"}, nil

@@ -39,9 +39,6 @@ func (s *Management) RestoreConfiguration(ctx context.Context, p domainidentity.
 	if err := s.authorizeScope(ctx, p, appaccess.PermNetworkAccessProxyInstancesUpdate, current); err != nil {
 		return domain.Instance{}, err
 	}
-	if domain.RetiredEngine(current.Engine) {
-		return domain.Instance{}, engineRetired()
-	}
 	if current.DesiredRevision != expected {
 		return domain.Instance{}, apperrors.ErrConflict
 	}

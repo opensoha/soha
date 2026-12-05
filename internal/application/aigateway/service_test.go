@@ -195,7 +195,7 @@ func TestCapabilityRegistryMergesResourceRefs(t *testing.T) {
 		testCapabilityProvider{
 			resourceRefs: []ResourceCapabilityRefs{
 				{
-					Resource: "soha://resource/soha://custom/context",
+					Resource: "soha://custom/context",
 					Tools:    []string{"custom.inspect"},
 					Skills:   []string{"custom-skill"},
 				},
@@ -207,7 +207,7 @@ func TestCapabilityRegistryMergesResourceRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	refs := registry.ResourceRefs("resource/soha://custom/context")
+	refs := registry.ResourceRefs("soha://custom/context")
 	if refs.Resource != "soha://custom/context" || !slices.Equal(refs.Tools, []string{"custom.echo", "custom.inspect"}) || !slices.Equal(refs.Prompts, []string{"custom.prompt"}) || !slices.Equal(refs.Skills, []string{"custom-skill"}) {
 		t.Fatalf("expected merged normalized resource refs, got %#v", refs)
 	}
@@ -1980,7 +1980,7 @@ func TestReadResourceUsesGatewayPermissionAndAudit(t *testing.T) {
 	}), audit, repo)
 
 	result, err := service.ReadResource(context.Background(), testPrincipal("developer"), domainaigateway.ResourceReadRequest{
-		URI:        "soha://resource/soha://delivery/applications",
+		URI:        "soha://delivery/applications",
 		Context:    map[string]any{"applicationId": "app-1", "password": "secret"},
 		AIClientID: "codex",
 		SkillID:    "delivery-developer",

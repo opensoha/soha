@@ -33,30 +33,6 @@ func TestResolveMigrationPathUsesDriverDirectoryForMigrationRoot(t *testing.T) {
 	}
 }
 
-func TestResolveMigrationPathKeepsLegacySingleFileRedirect(t *testing.T) {
-	root := t.TempDir()
-	legacyPath := filepath.Join(root, "migrations", "0001_init.sql")
-	postgresDir := filepath.Join(root, "migrations", "postgres")
-	if err := os.MkdirAll(filepath.Dir(legacyPath), 0o750); err != nil {
-		t.Fatalf("mkdir legacy dir: %v", err)
-	}
-	if err := os.MkdirAll(postgresDir, 0o750); err != nil {
-		t.Fatalf("mkdir postgres dir: %v", err)
-	}
-	if err := os.WriteFile(legacyPath, []byte("-- legacy"), 0o600); err != nil {
-		t.Fatalf("write legacy migration: %v", err)
-	}
-	driverInit := filepath.Join(postgresDir, "0001_init.sql")
-	if err := os.WriteFile(driverInit, []byte("-- driver"), 0o600); err != nil {
-		t.Fatalf("write driver migration: %v", err)
-	}
-
-	cfg := DatabaseConfig{Driver: "postgres", MigrationFile: legacyPath}
-	if got := cfg.ResolveMigrationPath(); got != driverInit {
-		t.Fatalf("ResolveMigrationPath() = %q, want %q", got, driverInit)
-	}
-}
-
 func TestDefaultsConfigurePostgresGatewayRateLimitBackend(t *testing.T) {
 	v := viper.New()
 	setDefaults(v)

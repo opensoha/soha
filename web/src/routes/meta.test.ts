@@ -131,33 +131,6 @@ describe('access route authorization', () => {
     ).toEqual(['monitoring-workbench'])
   })
 
-  it('derives compatibility menu access and path from the canonical route metadata', () => {
-    const allowed = buildSnapshot({
-      permissionKeys: ['ai.evaluations.view'],
-      visibleMenuIds: ['ai-workbench'],
-      visibleMenus: [{ id: 'ai-workbench', path: '/ai-workbench' }],
-    })
-    const stalePermission = buildSnapshot({
-      permissionKeys: ['ai.evaluations.execute'],
-      visibleMenuIds: ['ai-workbench'],
-      visibleMenus: [{ id: 'ai-workbench', path: '/ai-workbench' }],
-    })
-
-    expect(filterSidebarNavByWorkbench(getAccessibleSidebarNav(allowed), 'ai')).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'ai-workbench-evaluation-lifecycle',
-          path: '/ai-workbench/evaluation-lifecycle',
-        }),
-      ]),
-    )
-    expect(
-      filterSidebarNavByWorkbench(getAccessibleSidebarNav(stalePermission), 'ai').map(
-        (item) => item.id,
-      ),
-    ).not.toContain('ai-workbench-evaluation-lifecycle')
-  })
-
   it('keeps the portal route authorized when its navigation menu is hidden', () => {
     const snapshot = buildSnapshot({
       permissionKeys: ['identity.portal.view'],
@@ -203,8 +176,7 @@ describe('access route authorization', () => {
     })
 
     expect(canAccessRoute(getRoute('settings'))).toBe(false)
-    expect(canAccessRoute(getRoute('account-settings'), snapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('account-profile'), snapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('provider-portal-profile'), snapshot)).toBe(true)
     expect(canAccessRoute(getRoute('about'), snapshot)).toBe(true)
     expect(canAccessRoute(getRoute('settings-login'), snapshot)).toBe(true)
     expect(canAccessRoute(getRoute('settings-branding'), snapshot)).toBe(true)
@@ -362,8 +334,6 @@ describe('access route authorization', () => {
     expect(getRouteWorkbenchId(getRoute('settings-login'))).toBe('settings')
     expect(getRouteWorkbenchId(getRoute('identity-providers'))).toBe('security')
     expect(getRouteWorkbenchId(getRoute('provider-portal'))).toBe('home')
-    expect(getRouteWorkbenchId(getRoute('account-settings'))).toBeNull()
-    expect(getRouteWorkbenchId(getRoute('account-profile'))).toBeNull()
     expect(getRouteWorkbenchId(getRoute('about'))).toBeNull()
     expect(getRouteWorkbenchId(getRoute('access-users'))).toBe('settings')
     expect(getRouteWorkbenchId(getRoute('system-menus'))).toBe('settings')
@@ -413,11 +383,8 @@ describe('access route authorization', () => {
   it('allows account utilities without exposing the settings workbench', () => {
     const snapshot = buildSnapshot()
 
-    expect(canAccessRoute(getRoute('account-settings'), snapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('account-profile'), snapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('provider-portal-profile'), snapshot)).toBe(true)
     expect(canAccessRoute(getRoute('about'), snapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('settings-about-legacy-redirect'), snapshot)).toBe(true)
-    expect(getRouteWorkbenchId(getRoute('settings-about-legacy-redirect'))).toBeNull()
     expect(canAccessRoute(getRoute('settings-overview'), snapshot)).toBe(false)
     expect(getAccessibleWorkbenchIds(snapshot)).not.toContain('settings')
     expect(findFirstAccessiblePathForWorkbench('settings', snapshot)).toBeNull()
@@ -593,13 +560,10 @@ describe('access route authorization', () => {
 
   it('derives route workspace ownership for application, resource, and system routes', () => {
     expect(getRouteWorkspace(getRoute('applications'))).toBe('application')
-    expect(getRouteWorkspace(getRoute('delivery-onboarding'))).toBe('application')
     expect(getRouteWorkspace(getRoute('delivery-testing'))).toBe('application')
     expect(getRouteWorkspace(getRoute('delivery-analysis'))).toBe('application')
     expect(getRouteWorkspace(getRoute('workloads-pods'))).toBe('resource')
     expect(getRouteWorkspace(getRoute('system-menus'))).toBe('system')
-    expect(getRouteWorkspace(getRoute('account-settings'))).toBeNull()
-    expect(getRouteWorkspace(getRoute('account-profile'))).toBeNull()
     expect(getRouteWorkspace(getRoute('about'))).toBeNull()
   })
 
@@ -1050,7 +1014,6 @@ describe('access route authorization', () => {
       'release-bundles',
     ])
     expect(canAccessRoute(getRoute('release-board'), testerSnapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('delivery-onboarding'), testerSnapshot)).toBe(true)
     expect(canAccessRoute(getRoute('build-templates'), testerSnapshot)).toBe(false)
 
     expect(readonlyNav.map((item) => item.id)).toEqual([

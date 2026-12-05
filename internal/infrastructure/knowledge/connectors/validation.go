@@ -25,7 +25,6 @@ const (
 )
 
 var (
-	secretRefPattern        = regexp.MustCompile(`^secret:[A-Za-z0-9][A-Za-z0-9._:/-]{0,232}$`)
 	gatewaySecretRefPattern = regexp.MustCompile(`^soha://secrets/[A-Za-z0-9._-]+(?:/versions/[1-9][0-9]*)?$`)
 	bucketPattern           = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
 	branchPattern           = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$`)
@@ -47,8 +46,8 @@ func (v *Validator) Validate(
 		return domainknowledge.ConnectorValidationResult{}, err
 	}
 	ref := strings.TrimSpace(input.SecretRef)
-	if len(ref) > 512 || (!secretRefPattern.MatchString(ref) && !gatewaySecretRefPattern.MatchString(ref)) {
-		return domainknowledge.ConnectorValidationResult{}, invalidConnector("secretRef must use a canonical Gateway reference or a legacy secret: reference")
+	if len(ref) > 512 || !gatewaySecretRefPattern.MatchString(ref) {
+		return domainknowledge.ConnectorValidationResult{}, invalidConnector("secretRef must use a canonical Gateway reference")
 	}
 	raw, err := json.Marshal(input.Config)
 	if err != nil {

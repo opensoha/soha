@@ -111,9 +111,6 @@ func (s *Service) RecordAgentRunCallback(ctx context.Context, input domaincopilo
 	if err != nil {
 		return domaincopilot.AgentRun{}, err
 	}
-	if legacyExecutionReadOnly(current) {
-		return domaincopilot.AgentRun{}, fmt.Errorf("%w: run execution is read-only", aperrors.ErrAccessDenied)
-	}
 	input = domaincopilot.SanitizeAgentRunCallbackInput(input)
 	input.Payload = normalizeAgentRunCallbackProviderUsage(input.Payload)
 	input.AnalysisArtifacts = normalizeAgentRunCallbackProviderUsageArtifacts(input.AnalysisArtifacts, input.Payload)
@@ -174,9 +171,6 @@ func (s *Service) CancelAgentRun(ctx context.Context, principal domainidentity.P
 	if err != nil {
 		return domaincopilot.AgentRun{}, err
 	}
-	if legacyExecutionReadOnly(run) {
-		return domaincopilot.AgentRun{}, fmt.Errorf("%w: legacy run requires reconciliation and is read-only", aperrors.ErrConflict)
-	}
 	if run.ProviderKind == "dsh" {
 		store := s.nativeRuns
 		if store == nil {
@@ -220,9 +214,6 @@ func (s *Service) RecordAgentToolCall(ctx context.Context, input domaincopilot.A
 	run, err := s.agentRuns.GetAgentRun(ctx, "", input.RunID)
 	if err != nil {
 		return domaincopilot.AgentToolCallResult{}, err
-	}
-	if legacyExecutionReadOnly(run) {
-		return domaincopilot.AgentToolCallResult{}, fmt.Errorf("%w: run execution is read-only", aperrors.ErrAccessDenied)
 	}
 	if strings.TrimSpace(run.CallbackToken) == "" || strings.TrimSpace(run.CallbackToken) != strings.TrimSpace(input.CallbackToken) {
 		return domaincopilot.AgentToolCallResult{}, fmt.Errorf("%w: invalid ai agent callback token", aperrors.ErrAccessDenied)
@@ -1527,7 +1518,7 @@ func (s *Service) findAgentDataSource(ctx context.Context, sourceKind, adapterID
 	}
 	sourceID := strings.TrimSpace(stringValue(input["sourceId"]))
 	for _, source := range sources {
-		if !source.Enabled || source.RetiredBackend() || source.SourceKind != sourceKind || source.MCPAdapter != adapterID {
+		if !source.Enabled || source.SourceKind != sourceKind || source.MCPAdapter != adapterID {
 			continue
 		}
 		if sourceID != "" && source.ID != sourceID {
@@ -1586,7 +1577,7 @@ func (s *Service) authorizeChatAgentTool(ctx context.Context, run domaincopilot.
 	denied := fmt.Errorf("%w: agent tool authorization is no longer valid", aperrors.ErrAccessDenied)
 	if run.ParentRunID != "" {
 		parent, err := s.agentRuns.GetAgentRun(ctx, run.CreatedBy, run.ParentRunID)
-		if err != nil || legacyExecutionReadOnly(parent) || parent.Status != domaincopilot.AgentRunStatusRunning || !time.Now().Before(parent.QueuedAt.Add(time.Duration(parent.TimeoutSeconds)*time.Second)) {
+		if err != nil || parent.Status != domaincopilot.AgentRunStatusRunning || !time.Now().Before(parent.QueuedAt.Add(time.Duration(parent.TimeoutSeconds)*time.Second)) {
 			return run, denied
 		}
 	}

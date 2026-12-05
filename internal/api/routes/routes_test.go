@@ -481,12 +481,10 @@ func TestRegisterProviderProtocolRoutesExposeProxyLogout(t *testing.T) {
 		"GET /api/v1/provider/proxy/start",
 		"GET /api/v1/provider/proxy/callback",
 		"POST /api/v1/provider/proxy/logout",
-		"GET /api/v1/provider/proxy/reverse/:providerID",
-		"GET /api/v1/provider/proxy/reverse/:providerID/*proxyPath",
-		"POST /api/v1/provider/outposts/claim",
-		"POST /api/v1/provider/outposts/:outpostID/heartbeat",
-		"POST /api/v1/provider/outposts/:outpostID/check",
-		"POST /api/v1/provider/outposts/:outpostID/events",
+		"POST /api/v1/identity/outposts/runtime/claim",
+		"POST /api/v1/identity/outposts/:outpostID/heartbeat",
+		"POST /api/v1/identity/outposts/:outpostID/check",
+		"POST /api/v1/identity/outposts/:outpostID/events",
 	} {
 		if _, ok := registered[route]; !ok {
 			t.Fatalf("missing route %s", route)

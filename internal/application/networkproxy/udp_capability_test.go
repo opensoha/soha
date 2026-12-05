@@ -17,8 +17,7 @@ func TestGuardedUDPCapabilityRequiresProtectedMihomoTransport(t *testing.T) {
 	}{
 		{"missing protection", domain.EngineMihomo, []string{"guarded_dns_tcp_v1", "guarded_udp_v1"}},
 		{"missing guarded DNS", domain.EngineMihomo, []string{"protected_destinations_v1", "guarded_udp_v1"}},
-		{"unsupported sing-box", domain.EngineSingBox, []string{"protected_destinations_v1", "guarded_dns_tcp_v1", "guarded_udp_v1"}},
-		{"unsupported v2ray", domain.EngineV2Ray, []string{"protected_destinations_v1", "guarded_dns_tcp_v1", "guarded_udp_v1"}},
+		{"unsupported engine", "sing-box", []string{"protected_destinations_v1", "guarded_dns_tcp_v1", "guarded_udp_v1"}},
 		{"duplicate", domain.EngineMihomo, []string{"protected_destinations_v1", "guarded_dns_tcp_v1", "guarded_udp_v1", "guarded_udp_v1"}},
 		{"unknown", domain.EngineMihomo, []string{"unguarded_udp"}},
 	} {
@@ -28,7 +27,7 @@ func TestGuardedUDPCapabilityRequiresProtectedMihomoTransport(t *testing.T) {
 			}
 		})
 	}
-	if err := validateCapabilities(domain.EngineSingBox, []string{"traffic", "protected_destinations_v1", "guarded_dns_tcp_v1"}); err == nil {
-		t.Fatal("retired engine capability accepted")
+	if err := validateCapabilities("sing-box", []string{"traffic", "protected_destinations_v1", "guarded_dns_tcp_v1"}); err == nil {
+		t.Fatal("unsupported engine capability accepted")
 	}
 }

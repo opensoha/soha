@@ -3,12 +3,7 @@ import { observabilityKeys, observabilityMutationKeys } from '../keys'
 import { createAlertIntegration, testAlertIntegration, updateAlertIntegration } from './api'
 
 export function invalidateAlertIntegrations(queryClient: QueryClient) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: observabilityKeys.integrations.all }),
-    queryClient.invalidateQueries({
-      queryKey: observabilityKeys.legacy.monitoringOverviewIntegrations,
-    }),
-  ])
+  return queryClient.invalidateQueries({ queryKey: observabilityKeys.integrations.all })
 }
 
 export const observabilityIntegrationMutations = {

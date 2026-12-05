@@ -73,7 +73,7 @@ export function ApplicationAuditPanel({ id, providerId }: { id: string; provider
           ))}
         </ul>
       )}
-      <Link to="/identity/audit">打开审计</Link>
+      <Link to="/system/audit">打开审计</Link>
     </>
   )
 }

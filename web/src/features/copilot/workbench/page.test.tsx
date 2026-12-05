@@ -3242,19 +3242,6 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     expect(document.body.textContent).not.toContain('通用聊天不会自动执行工具')
   })
 
-  it('hides legacy platform-context fallback replies in general chat', async () => {
-    testState.sessionMode = 'general'
-    testState.messageScenario = 'legacy-platform'
-
-    const container = await renderPage('/ai-workbench/chat?session=session-1')
-    await openWorkbenchPanel(container, '会话设置')
-
-    expect(container.textContent).toContain('模型与工具')
-    expect(container.textContent).toContain('hi')
-    expect(container.textContent).toContain('已隐藏旧版平台上下文回复')
-    expect(container.textContent).not.toContain('当前平台上下文：平台可见 1 个集群')
-  })
-
   it('shows submitted chat messages immediately and clears the sender while the reply is pending', async () => {
     testState.sessionMode = 'general'
     let releaseReply = () => {}
@@ -3768,14 +3755,6 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
         phase: 'cancelling',
         output: { cancellationConfirmed: false },
       },
-      {
-        ...externalAgentRun([], 'running'),
-        id: 'native:approval',
-        providerId: 'dsh',
-        providerKind: 'native',
-        phase: 'waiting_approval',
-        output: { approvalRequestIds: ['approval-native-1'], capabilityTaskId: 'legacy-task' },
-      },
     ]
     const container = await renderPage('/heya?session=session-1')
     await act(async () => {
@@ -3785,9 +3764,6 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       await flushAsyncWork()
     })
     await waitForWorkbenchText(container, '等待变更审批')
-    expect(
-      container.querySelector('[data-activity-id="task:native:approval"]')?.textContent,
-    ).toContain('旧版任务记录，仅供查看')
     expect(container.textContent).toContain('取消处理中，等待领域终态确认')
     expect(
       Array.from(container.querySelectorAll('.soha-ai-message-progress')).map(
@@ -3798,15 +3774,13 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     expect(container.querySelector('button[aria-label="停止回复"]')).not.toBeNull()
     await act(async () => {
       container
-        .querySelector<HTMLButtonElement>('[data-activity-id="task:native:approval"] button')
+        .querySelector<HTMLButtonElement>('[data-activity-id="task:dsh:approval"] button')
         ?.click()
       await flushAsyncWork()
     })
-    const legacyDetails = document.body.querySelector('[role="dialog"]')
-    expect(legacyDetails?.textContent).toContain('不能继续旧执行检查点')
-    expect(legacyDetails?.textContent).not.toContain('取消任务')
+    const approvalDetails = document.body.querySelector('[role="dialog"]')
     await act(async () => {
-      Array.from(legacyDetails!.querySelectorAll('button'))
+      Array.from(approvalDetails!.querySelectorAll('button'))
         .find((item) => item.textContent?.includes('查看批准'))!
         .click()
       await flushAsyncWork()
@@ -3814,19 +3788,9 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     await waitForWorkbenchText(container, '审批结果会继续推进原任务')
     const approvalCards = Array.from(container.querySelectorAll('.soha-ai-approval'))
     const dshApproval = approvalCards.find((item) => item.textContent?.includes('project-dsh'))
-    const legacyApproval = approvalCards.find((item) => item.textContent?.includes('project-1'))
     expect(dshApproval?.textContent).toContain('审批结果会继续推进原任务')
     expect(dshApproval?.querySelectorAll('button')).toHaveLength(3)
-    expect(legacyApproval?.textContent).toContain('旧版审批仅供查看，无法继续原任务')
-    expect(legacyApproval?.querySelectorAll('button')).toHaveLength(0)
     expect(container.textContent).not.toContain('助手本轮已结束')
-    expect(
-      apiGetMock.mock.calls.some(
-        ([path]) =>
-          path.startsWith('/ai-gateway/approval-requests') &&
-          new URLSearchParams(path.split('?')[1]).get('id') === 'approval-native-1',
-      ),
-    ).toBe(true)
     expect(
       apiPostMock.mock.calls.filter(
         ([path]) => !['/copilot/assistant', '/copilot/sessions/main'].includes(path),
@@ -3835,7 +3799,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
   })
 
-  it('recovers read-only Native history and active dsh events by cursor without resending', async () => {
+  it('recovers active dsh events by cursor without resending', async () => {
     testState.sessionMode = 'general'
     testState.messageScenario = 'native-request'
     testState.snapshot.permissionKeys.push(
@@ -3843,71 +3807,41 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       'ai.gateway.approvals.approve',
       'ai.evaluations.feedback.curate',
     )
-    testState.agentRuns = (['native', 'dsh'] as const).map((providerKind) => ({
-      ...externalAgentRun([], 'running'),
-      id: `${providerKind}:run`,
-      providerId: 'dsh',
-      providerKind,
-      executionOwner: providerKind === 'dsh' ? 'external' : 'native',
-      output: {
-        workbenchEvents: [
-          { id: 'stale-tail', type: 'message.delta', contentDelta: 'Duplicated tail' },
-        ],
+    testState.agentRuns = [
+      {
+        ...externalAgentRun([], 'running'),
+        id: 'dsh:run',
+        providerId: 'dsh',
+        providerKind: 'dsh',
+        executionOwner: 'external',
+        output: {
+          workbenchEvents: [
+            { id: 'stale-tail', type: 'message.delta', contentDelta: 'Duplicated tail' },
+          ],
+        },
       },
-    }))
-    testState.nativeEvents = testState.agentRuns.flatMap((run) =>
-      [1, 2].map<WorkbenchStreamEvent>((sequence) => ({
-        id: `${run.id}:${sequence}`,
-        type: 'message.delta',
-        runId: run.id,
-        sessionId: 'session-1',
-        messageId: `${run.id}:message`,
-        role: 'assistant',
-        sequence,
-        createdAt: '2026-10-08T00:00:01Z',
-        contentDelta: sequence === 1 ? `${run.providerKind} durable ` : 'answer',
-      })),
-    )
-    testState.nativeEvents.push({
-      id: 'native:approval-event',
-      type: 'tool.completed',
-      runId: 'native:run',
+    ]
+    testState.nativeEvents = [1, 2].map<WorkbenchStreamEvent>((sequence) => ({
+      id: `dsh:run:${sequence}`,
+      type: 'message.delta',
+      runId: 'dsh:run',
       sessionId: 'session-1',
-      sequence: 3,
-      createdAt: '2026-10-08T00:00:02Z',
-      toolCall: {
-        id: 'legacy-change',
-        adapterId: 'docker',
-        toolName: 'change.request',
-        status: 'success',
-        startedAt: '2026-10-08T00:00:01Z',
-        outputPreview: { relatedIds: { approvalRequestId: 'approval-native-1' } },
-      },
-    })
+      messageId: 'dsh:run:message',
+      role: 'assistant',
+      sequence,
+      createdAt: '2026-10-08T00:00:01Z',
+      contentDelta: sequence === 1 ? 'dsh durable ' : 'answer',
+    }))
     const container = await renderPage('/ai-workbench/chat?session=session-1')
-    await waitForWorkbenchText(container, 'native durable answer')
     await waitForWorkbenchText(container, 'dsh durable answer')
-    await waitForWorkbenchText(container, '旧版审批仅供查看，无法继续原任务')
-    expect(container.querySelector('.soha-ai-approval')?.querySelectorAll('button')).toHaveLength(0)
-    expect(container.querySelector('button[aria-label="有帮助"]')).toBeNull()
-    for (const [run, after] of [
-      ['native', 3],
-      ['dsh', 2],
-    ]) {
-      expect(apiGetMock).toHaveBeenCalledWith(
-        `/copilot/agent-runs/${run}%3Arun/events?afterSequence=0`,
-      )
-      expect(apiGetMock).toHaveBeenCalledWith(
-        `/copilot/agent-runs/${run}%3Arun/events?afterSequence=${after}`,
-      )
-    }
+    expect(apiGetMock).toHaveBeenCalledWith('/copilot/agent-runs/dsh%3Arun/events?afterSequence=0')
+    expect(apiGetMock).toHaveBeenCalledWith('/copilot/agent-runs/dsh%3Arun/events?afterSequence=2')
     expect(container.querySelector('button[aria-label="停止回复"]')).not.toBeNull()
-    testState.agentRuns = testState.agentRuns.filter((run) => run.providerKind === 'native')
+    testState.agentRuns = []
     await act(async () => {
       await container.queryClient.refetchQueries({ queryKey: ['copilot-agent-runs', 'session-1'] })
       await flushAsyncWork()
     })
-    expect(container.textContent?.match(/native durable answer/g)).toHaveLength(1)
     expect(container.textContent).not.toContain('Duplicated tail')
     expect(container.querySelector('button[aria-label="停止回复"]')).toBeNull()
     expect(container.querySelector('.soha-ai-message-progress')).toBeNull()

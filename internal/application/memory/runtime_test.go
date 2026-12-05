@@ -5,8 +5,6 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 func TestPrivateScopeAndIndependentConsent(t *testing.T) {
@@ -108,35 +106,8 @@ func TestPersonalPolicyBindingAndAutomaticConsent(t *testing.T) {
 	if _, err = s.SavePersonalPolicy(t.Context(), "a", p); err != nil {
 		t.Fatal(err)
 	}
-	global := Policy{ID: "legacy", Version: "v1", Enabled: true, ExplicitWriteOnly: true, OwnerTypes: []string{"user"}, DefaultTTL: time.Hour, MaximumTTL: time.Hour}
-	s.PutPolicy(t.Context(), global)
-	saved, err := s.SavePersonalPolicy(t.Context(), "a", global)
-	if err != nil || saved.OwnerID != "" || saved.ID != "legacy" {
-		t.Fatalf("%+v %v", saved, err)
-	}
 	policies, err := s.ListPersonalPolicies(t.Context(), "b")
-	if err != nil || len(policies) != 1 || policies[0].ID != "legacy" {
+	if err != nil || len(policies) != 0 {
 		t.Fatalf("foreign policy disclosed: %+v %v", policies, err)
-	}
-}
-
-func TestLegacyWriteCannotBypassExplicitPrivateConsent(t *testing.T) {
-	s, _ := NewService(NewMemoryStore())
-	legacy := Policy{ID: "legacy", Version: "v1", Enabled: true, OwnerTypes: []string{"user"}, DefaultTTL: time.Hour, MaximumTTL: time.Hour, ExplicitWriteOnly: true}
-	if err := s.PutPolicy(t.Context(), legacy); err != nil {
-		t.Fatal(err)
-	}
-	r := Record{ID: "legacy", OwnerType: "user", OwnerID: "alice", ScopeHash: Scope("alice", "chat"), Fact: "fact", SourceType: "explicit_user", PolicyVer: legacy.Version}
-	if _, err := s.PutRecord(t.Context(), r, legacy); err != nil {
-		t.Fatalf("legacy fallback unavailable before an explicit preference: %v", err)
-	}
-	no := false
-	consent := legacy
-	consent.ID, consent.Mode, consent.WriteEnabled = "", "chat", &no
-	if _, err := s.SavePersonalPolicy(t.Context(), r.OwnerID, consent); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.PutRecord(t.Context(), r, legacy); !errors.Is(err, apperrors.ErrAccessDenied) {
-		t.Fatalf("legacy global policy bypassed explicit private write opt-out: %v", err)
 	}
 }

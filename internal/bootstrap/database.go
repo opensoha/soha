@@ -75,7 +75,7 @@ type clusterCredentialSeed struct {
 // skipped entirely. Config-driven sync (admin user, clusters) runs separately
 // during startup so runtime config updates do not depend on replaying defaults.
 // Menu-only upgrades use their own marker to keep older Core worktrees compatible.
-const bootstrapSeedVersion = "2026-09-22-oncall-settings-menu"
+const bootstrapSeedVersion = "2026-12-05-clean-seeds"
 
 const bootstrapSeedVersionKey = "bootstrap.seed_version"
 
@@ -85,38 +85,17 @@ func seedDefaults(ctx context.Context, store *dbinfra.Store, cfg cfgpkg.Config) 
 		if err != nil {
 			return err
 		}
-		if storedVersion == bootstrapSeedVersion || storedVersion == networkNavigationSeedVersion {
-			return upgradeExistingSeeds(ctx, tx, storedVersion, cfg.Modules)
+		if storedVersion == bootstrapSeedVersion {
+			return nil
 		}
 		return seedInitialDefaults(ctx, tx, cfg.Modules)
 	})
-}
-
-func upgradeExistingSeeds(ctx context.Context, tx *gorm.DB, storedVersion string, modules cfgpkg.ModulesConfig) error {
-	if err := cleanupDeprecatedMenus(ctx, tx, obsoleteMenuIDsForCleanup()); err != nil {
-		return err
-	}
-	if modules.Security.Enabled {
-		if err := upgradeNetworkAccessNavigationSeeds(ctx, tx); err != nil {
-			return err
-		}
-	}
-	if storedVersion == networkNavigationSeedVersion {
-		if err := writeSeedVersion(ctx, tx, bootstrapSeedVersionKey, bootstrapSeedVersion); err != nil {
-			return err
-		}
-	}
-	if err := upgradeKubernetesWorkbenchSeeds(ctx, tx); err != nil {
-		return err
-	}
-	return upgradeAlignmentSeeds(ctx, tx, modules)
 }
 
 func seedInitialDefaults(ctx context.Context, tx *gorm.DB, modules cfgpkg.ModulesConfig) error {
 	for _, fn := range []func(context.Context, *gorm.DB) error{
 		seedRoles,
 		func(ctx context.Context, db *gorm.DB) error { return seedMenus(ctx, db, modules) },
-		syncBuiltinMenuSeedUpgrades,
 		seedPolicies,
 		seedDeliveryCatalog,
 		seedDeploymentTemplates,
@@ -126,18 +105,7 @@ func seedInitialDefaults(ctx context.Context, tx *gorm.DB, modules cfgpkg.Module
 			return err
 		}
 	}
-	if err := writeSeedVersion(ctx, tx, bootstrapSeedVersionKey, bootstrapSeedVersion); err != nil {
-		return err
-	}
-	if modules.Security.Enabled {
-		if err := upgradeNetworkAccessNavigationSeeds(ctx, tx); err != nil {
-			return err
-		}
-	}
-	if err := upgradeKubernetesWorkbenchSeeds(ctx, tx); err != nil {
-		return err
-	}
-	return upgradeAlignmentSeeds(ctx, tx, modules)
+	return writeSeedVersion(ctx, tx, bootstrapSeedVersionKey, bootstrapSeedVersion)
 }
 
 func syncDisabledModuleMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) error {
@@ -145,10 +113,7 @@ func syncDisabledModuleMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.Mo
 	if err := validateMenuSeeds(items); err != nil {
 		return err
 	}
-	if err := deleteDisabledModuleMenus(ctx, db, items, modules); err != nil {
-		return err
-	}
-	return cleanupDeprecatedMenus(ctx, db, obsoleteMenuIDsForCleanup())
+	return deleteDisabledModuleMenus(ctx, db, items, modules)
 }
 
 func syncBootstrapRuntime(ctx context.Context, store *dbinfra.Store, cfg cfgpkg.Config) error {

@@ -92,74 +92,67 @@ func TestUnauthorizedRequestCannotAdoptReplacementProfile(t *testing.T) {
 	}
 }
 
-func TestLegacyRefreshRetainsAuthenticationLineage(t *testing.T) {
-	for _, migrated := range []bool{false, true} {
-		t.Run(fmt.Sprint("migrated=", migrated), func(t *testing.T) {
-			var refreshes atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				refreshes.Add(1)
-				if r.URL.Path != "/api/v1/auth/refresh" {
-					t.Error("Unexpected legacy refresh endpoint")
-					w.WriteHeader(http.StatusInternalServerError)
-					return
-				}
-				writeJSON(t, w, map[string]any{"data": map[string]any{"user": map[string]string{"userId": "legacy-user"}, "tokens": map[string]any{"accessToken": "legacy-access-next", "refreshToken": "legacy-refresh-next", "expiresIn": 3600}}})
-			}))
-			defer server.Close()
-			path := writeTestConfigWithProfile(t, ProfileConfig{ServerURL: server.URL, AccessToken: "legacy-access-first", RefreshToken: "legacy-refresh-first", ExpiresAt: time.Now().Add(time.Hour), UserID: "legacy-user"})
-			rt := Runtime{ConfigPath: path, Err: &bytes.Buffer{}}
-			_, _, expected, err := loadRuntimeProfile(t.Context(), rt, "dev")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if migrated {
-				value := credentialEnvelope{Version: 2, Kind: "session", AccessToken: expected.AccessToken, RefreshToken: expected.RefreshToken, ExpiresAt: expected.ExpiresAt, Generation: 1}
-				if err = saveAuthenticatedProfile(t.Context(), rt, "dev", expected, value, "file", true); err != nil {
-					t.Fatal(err)
-				}
-				_, _, expected, err = loadRuntimeProfile(t.Context(), rt, "dev")
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
-			// Both callers captured the same old generation before either refresh.
-			results := make(chan error, 2)
-			for range 2 {
-				go func() {
-					updated, refreshErr := refreshStoredProfile(t.Context(), rt, "dev", expected, true)
-					if refreshErr == nil && updated.AccessToken != "legacy-access-next" {
-						refreshErr = errors.New("wrong legacy refresh generation")
-					}
-					results <- refreshErr
-				}()
-			}
-			for range 2 {
-				if err = <-results; err != nil {
-					t.Fatal(err)
-				}
-			}
-			if refreshes.Load() != 1 {
-				t.Fatal("Same legacy authentication refreshed more than once")
-			}
-			// A fresh login for the same user gets a different lineage.
-			var login loginResponse
-			login.Data.Tokens.AccessToken = "legacy-relogin-access"
-			login.Data.Tokens.RefreshToken = "legacy-relogin-refresh"
-			login.Data.Tokens.ExpiresIn = 3600
-			value := envelopeFromAuth(expected, login)
-			if err = saveAuthenticatedProfile(t.Context(), rt, "dev", expected, value, "file", true); err != nil {
-				t.Fatal(err)
-			}
-			_, err = refreshStoredProfile(t.Context(), rt, "dev", expected, true)
-			var classified *authenticationError
-			if !errors.As(err, &classified) || classified.Code != "profile_changed" || refreshes.Load() != 1 {
-				t.Fatal("Stale legacy request adopted a fresh login")
-			}
-		})
-	}
+func TestLegacyAuthV1AndPlaintextConfigAreRejected(t *testing.T) {
+	t.Run("legacy-password-method-rejected", func(t *testing.T) {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer server.Close()
+		var out, diagnostic bytes.Buffer
+		code := Run(t.Context(), []string{
+			"login", "--server", server.URL, "--method", "legacy-password",
+			"--login", "ada", "--password-stdin", "--credential-store", "file",
+		}, Runtime{In: strings.NewReader("secret\n"), Out: &out, Err: &diagnostic, ConfigPath: authV2ConfigPath(t)})
+		if code == 0 || calls.Load() != 0 || !strings.Contains(diagnostic.String(), "invalid --method") {
+			t.Fatalf("legacy-password was not rejected before HTTP: code=%d calls=%d stderr=%q", code, calls.Load(), diagnostic.String())
+		}
+	})
+
+	t.Run("plaintext-v1-config-not-hydrated", func(t *testing.T) {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer server.Close()
+		path := authV2ConfigPath(t)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := requirePrivateConfigDirectory(filepath.Dir(path), true); err != nil {
+			t.Fatal(err)
+		}
+		legacyRaw := fmt.Sprintf(`{"currentProfile":"dev","profiles":{"dev":{"serverUrl":%q,"accessToken":"legacy-access","refreshToken":"legacy-refresh","userId":"legacy-user"}}}`+"\n", server.URL)
+		if err := os.WriteFile(path, []byte(legacyRaw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := loadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Profiles["dev"].AccessToken != "" || cfg.Profiles["dev"].RefreshToken != "" || cfg.Profiles["dev"].CredentialRef != "" {
+			t.Fatalf("legacy plaintext tokens leaked into loaded ProfileConfig: %+v", cfg.Profiles["dev"])
+		}
+		if _, err := hydrateProfile(Runtime{ConfigPath: path}, "dev", cfg.Profiles["dev"]); err == nil {
+			t.Fatal("hydrateProfile accepted a profile without credentialRef")
+		}
+		var out, diagnostic bytes.Buffer
+		code := Run(t.Context(), []string{"capabilities", "--profile", "dev"}, Runtime{Out: &out, Err: &diagnostic, ConfigPath: path})
+		if code == 0 || calls.Load() != 0 {
+			t.Fatalf("plaintext v1 profile reached HTTP: code=%d calls=%d stderr=%q", code, calls.Load(), diagnostic.String())
+		}
+		out.Reset()
+		diagnostic.Reset()
+		code = Run(t.Context(), []string{"auth", "status", "--offline", "--profile", "dev", "--json"}, Runtime{Out: &out, Err: &diagnostic, ConfigPath: path})
+		if code == 0 || !strings.Contains(out.String(), `"credential_missing"`) {
+			t.Fatalf("offline auth status did not report credential_missing: code=%d out=%q stderr=%q", code, out.String(), diagnostic.String())
+		}
+	})
 }
 
-func TestOldServerDeviceLoginRequiresExplicitLegacyFallback(t *testing.T) {
+func TestOldServerDeviceLoginRejectsUnsupportedProtocol(t *testing.T) {
 	for _, status := range []int{http.StatusNotFound, http.StatusMethodNotAllowed} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			var capabilities, writes atomic.Int32
@@ -186,8 +179,8 @@ func TestOldServerDeviceLoginRequiresExplicitLegacyFallback(t *testing.T) {
 			}
 			var out, diagnostic bytes.Buffer
 			code := Run(t.Context(), []string{"login", "--server", server.URL, "--profile", "unsupported", "--device-code", "--no-browser", "--credential-store", "file", "--json"}, Runtime{In: strings.NewReader(""), Out: &out, Err: &diagnostic, ConfigPath: path})
-			if code != 1 || capabilities.Load() != 1 || writes.Load() != 0 || !strings.Contains(diagnostic.String(), "cli_auth_unsupported") || !strings.Contains(diagnostic.String(), "legacy-password") || out.Len() != 0 {
-				t.Fatal("Old-server device login did not stop with explicit, side-effect-free compatibility guidance")
+			if code != 1 || capabilities.Load() != 1 || writes.Load() != 0 || !strings.Contains(diagnostic.String(), "cli_auth_unsupported") || strings.Contains(diagnostic.String(), "legacy-password") || out.Len() != 0 {
+				t.Fatalf("Old-server device login did not stop with side-effect-free v2 guidance: code=%d stderr=%q", code, diagnostic.String())
 			}
 			current, err := os.ReadFile(path)
 			if err != nil || !bytes.Equal(original, current) {
@@ -333,7 +326,7 @@ func TestV2CredentialStorageAndKeyringFailure(t *testing.T) {
 }
 
 func TestEphemeralLoginRevokesOnlyItsTemporarySession(t *testing.T) {
-	for _, method := range []string{"password", "legacy-password", "device", "key", "cleanup-failure"} {
+	for _, method := range []string{"password", "device", "key", "cleanup-failure"} {
 		t.Run(method, func(t *testing.T) {
 			var revocations atomic.Int32
 			var server *httptest.Server
@@ -343,20 +336,17 @@ func TestEphemeralLoginRevokesOnlyItsTemporarySession(t *testing.T) {
 					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"protocolVersion": 2, "supportedMethods": []string{"password", "device_code"}, "verificationOrigin": server.URL}})
 				case "/api/v1/auth/cli/device-authorizations":
 					_ = json.NewEncoder(w).Encode(sohaapi.CLIDeviceAuthorizationEnvelope{Data: sohaapi.CLIDeviceAuthorization{GrantID: uuid.New(), DeviceCode: strings.Repeat("d", 43), UserCode: "000042", VerificationURI: server.URL + "/auth/device#handle=" + strings.Repeat("h", 43), ExpiresAt: time.Now().Add(time.Minute), ExpiresIn: 60, Interval: 1}})
-				case "/api/v1/auth/cli/password", "/api/v1/auth/login", "/api/v1/auth/cli/device-token":
+				case "/api/v1/auth/cli/password", "/api/v1/auth/cli/device-token":
 					result := authV2Result()
 					result.Data.Tokens.AccessToken = "temporary-access"
 					result.Data.Tokens.RefreshToken = "temporary-refresh"
-					if method == "legacy-password" {
-						result.Data.Tokens.ProtocolVersion = 0
-					}
 					_ = json.NewEncoder(w).Encode(result)
 				case "/api/v1/auth/context":
 					if r.Header.Get("Authorization") != "Bearer imported-key" {
 						t.Error("Key validation did not use the supplied Key")
 					}
 					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"subjectId": "test-user", "subjectType": "user", "credentialKind": "personal_access_token", "displayName": "Test user"}})
-				case "/api/v1/auth/cli/logout", "/api/v1/auth/logout":
+				case "/api/v1/auth/cli/logout":
 					revocations.Add(1)
 					var input struct {
 						RefreshToken string `json:"refreshToken"`
@@ -639,7 +629,7 @@ func TestWriteRequestOnlyRetriesPreHandlerAuthenticationRejection(t *testing.T) 
 		t.Run(fmt.Sprint(marked), func(t *testing.T) {
 			var writes, refreshes int
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/api/v1/auth/refresh" {
+				if r.URL.Path == "/api/v1/auth/cli/refresh" {
 					refreshes++
 					_ = json.NewEncoder(w).Encode(authV2Result())
 					return
@@ -657,12 +647,14 @@ func TestWriteRequestOnlyRetriesPreHandlerAuthenticationRejection(t *testing.T) 
 			}))
 			defer server.Close()
 			path := authV2ConfigPath(t)
-			profile := ProfileConfig{ServerURL: server.URL, AccessToken: "old", RefreshToken: "legacy-refresh", ExpiresAt: time.Now().Add(time.Hour), runtimeName: "local", refreshEnabled: true, refreshPersist: true}
-			if err := saveConfig(path, Config{CurrentProfile: "local", Profiles: map[string]ProfileConfig{"local": profile}}); err != nil {
+			writeTestV2Profile(t, path, server.URL, false)
+			rt := Runtime{ConfigPath: path, Err: &bytes.Buffer{}}
+			_, _, profile, err := loadRuntimeProfile(context.Background(), rt, "local")
+			if err != nil {
 				t.Fatal(err)
 			}
-			client := gatewayClient(Runtime{ConfigPath: path, Err: &bytes.Buffer{}}, profile)
-			err := client.doJSON(context.Background(), http.MethodPost, "/api/v1/test", client.Token, map[string]string{"Idempotency-Key": "test-request"}, map[string]any{"operation": "create"}, nil)
+			client := gatewayClient(rt, profile)
+			err = client.doJSON(context.Background(), http.MethodPost, "/api/v1/test", client.Token, map[string]string{"Idempotency-Key": "test-request"}, map[string]any{"operation": "create"}, nil)
 			if marked {
 				if err != nil || writes != 2 || refreshes != 1 {
 					t.Fatal("pre-handler rejection was not safely renewed", err)
@@ -705,10 +697,13 @@ func TestLoginCredentialCommitFailureDoesNotRevokeCommittedSession(t *testing.T)
 			}))
 			defer server.Close()
 			path := authV2ConfigPath(t)
-			prior := Config{CurrentProfile: "local", Profiles: map[string]ProfileConfig{"local": {ServerURL: server.URL, AccessToken: "old-test-access", RefreshToken: "old-test-refresh"}, "other": {ServerURL: "https://another.example.test", UserName: "Other profile"}}}
-			if err := saveConfig(path, prior); err != nil {
+			writeTestProfileAtPath(t, path, "local", ProfileConfig{ServerURL: server.URL, AccessToken: "old-test-access", RefreshToken: "old-test-refresh"}, true)
+			writeTestProfileAtPath(t, path, "other", ProfileConfig{ServerURL: "https://another.example.test", UserName: "Other profile"}, false)
+			priorCfg, err := loadConfig(path)
+			if err != nil {
 				t.Fatal(err)
 			}
+			oldRef := priorCfg.Profiles["local"].CredentialRef
 			var out, diagnostics bytes.Buffer
 			rt := Runtime{In: strings.NewReader("test-password\n"), Out: &out, Err: &diagnostics, ConfigPath: path, credentialConfigWrite: func(path string, cfg Config) error {
 				if committed {
@@ -738,11 +733,12 @@ func TestLoginCredentialCommitFailureDoesNotRevokeCommittedSession(t *testing.T)
 					t.Fatal("committed credential reference is not recoverable")
 				}
 			} else {
-				if logouts.Load() != 1 || cfg.Profiles["local"].AccessToken != "old-test-access" {
+				loaded, loadErr := hydrateProfile(rt, "local", cfg.Profiles["local"])
+				if logouts.Load() != 1 || cfg.Profiles["local"].CredentialRef != oldRef || loadErr != nil || loaded.AccessToken != "old-test-access" {
 					t.Fatal("uncommitted login replaced old credentials or failed to revoke new session")
 				}
 				entries, err := os.ReadDir(filepath.Join(filepath.Dir(path), "credentials"))
-				if err != nil || len(entries) != 0 {
+				if err != nil || len(entries) != 1 || entries[0].Name() != oldRef+".json" {
 					t.Fatal("uncommitted credential entry remains")
 				}
 			}
@@ -800,10 +796,8 @@ func TestKeyRotationRecoveryUsesIndependentAuthAndDurableRequest(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	cfg := Config{CurrentProfile: "local", Profiles: map[string]ProfileConfig{"local": {ServerURL: server.URL, AccessToken: "target-test-key"}, "manager": {ServerURL: server.URL, AccessToken: "independent-test-session"}}}
-	if err := saveConfig(path, cfg); err != nil {
-		t.Fatal(err)
-	}
+	writeTestProfileAtPath(t, path, "local", ProfileConfig{ServerURL: server.URL, AccessToken: "target-test-key"}, true)
+	writeTestProfileAtPath(t, path, "manager", ProfileConfig{ServerURL: server.URL, AccessToken: "independent-test-session"}, false)
 	t.Setenv("SOHA_TOKEN", "ambient-test-key")
 	t.Setenv("SOHA_SERVER", server.URL)
 	var out, diagnostics bytes.Buffer

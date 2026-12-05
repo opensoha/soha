@@ -219,7 +219,7 @@ func (s *Service) readDSHWorkerLease(ctx context.Context, claim domaincopilot.Na
 }
 
 func (s *Service) processDSHRun(ctx context.Context, claim domaincopilot.NativeLease) error {
-	if claim.Run.ProviderKind != "dsh" || legacyExecutionReadOnly(claim.Run) {
+	if claim.Run.ProviderKind != "dsh" {
 		return apperrors.ErrAccessDenied
 	}
 	lease, cp, firstSubmission, done, err := s.prepareDSHSubmission(ctx, claim)
@@ -607,7 +607,7 @@ func (s *Service) boundDSHCallback(ctx context.Context, grant string, id domainc
 	// An unknown runtime outcome freezes its grant, including already-dispatched
 	// model completions. Keep their reservation until explicit reconciliation;
 	// waiting_input is a different, resumable pause.
-	if cp.StopReason == "unknown_outcome" || lease.Phase == "cancelling" || legacyExecutionReadOnly(lease.Run) || cp.Start == nil || cp.Start.DSHIdentity != id || id.Fence != lease.Fence || lease.Run.ProviderKind != "dsh" || lease.Run.Input["_sohaExecutionOwner"] != "dsh-core" || lease.CancelRequested || lease.Run.Status != "running" || lease.LeaseUntil == nil || !lease.LeaseUntil.After(time.Now()) || !cp.Budget.Deadline.After(time.Now()) || subtle.ConstantTimeCompare([]byte(grant), []byte(cp.Start.ToolGrant)) != 1 {
+	if cp.StopReason == "unknown_outcome" || lease.Phase == "cancelling" || cp.Start == nil || cp.Start.DSHIdentity != id || id.Fence != lease.Fence || lease.Run.ProviderKind != "dsh" || lease.Run.Input["_sohaExecutionOwner"] != "dsh-core" || lease.CancelRequested || lease.Run.Status != "running" || lease.LeaseUntil == nil || !lease.LeaseUntil.After(time.Now()) || !cp.Budget.Deadline.After(time.Now()) || subtle.ConstantTimeCompare([]byte(grant), []byte(cp.Start.ToolGrant)) != 1 {
 		return lease, cp, apperrors.ErrAccessDenied
 	}
 	return lease, cp, nil

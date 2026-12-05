@@ -259,18 +259,11 @@ func (s *BackendService) authorizeSync(ctx context.Context, r Record, submitting
 	if err != nil {
 		return false, err
 	}
-	consented, err := LegacyChatConsent(ctx, s.store, p, r.OwnerID, false)
-	if err != nil {
-		return false, err
-	}
-	if !consented || !policyAllows(p, r) {
+	if !policyAllows(p, r) {
 		return false, s.syncStore.InvalidateSync(ctx, r, false)
 	}
-	if submitting {
-		writable, err := LegacyChatConsent(ctx, s.store, p, r.OwnerID, true)
-		if err != nil || !writable || !WriteAllowed(p) {
-			return false, err
-		}
+	if submitting && !WriteAllowed(p) {
+		return false, nil
 	}
 	if err := s.sources.ValidateSource(ctx, r); err != nil {
 		if errors.Is(err, apperrors.ErrAccessDenied) || errors.Is(err, apperrors.ErrNotFound) || errors.Is(err, apperrors.ErrUnauthorized) {

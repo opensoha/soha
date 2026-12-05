@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
 import {
-  acknowledgeReadOnlyRunRequest,
   pendingRunRequests,
   forgetRunRequest,
   rememberRunRequest,
@@ -15,7 +14,7 @@ import { workbenchKeys } from '../keys'
 import type { ApiResponse } from '@/types'
 import type { WorkbenchAgentRun } from '../types'
 import { workbenchApi } from '../api'
-import { isRunningAgentRun, isReadOnlyAgentRun } from '../agent-run-replay'
+import { isRunningAgentRun } from '../agent-run-replay'
 import { isTerminalWorkbenchAgentStatus } from '../stream'
 
 function cancellationConfirmed(run: WorkbenchAgentRun) {
@@ -144,19 +143,6 @@ export function useRunRequestRecovery(
         query.dataUpdatedAt,
       ])
       const key = JSON.stringify([scope, entry.sessionId, entry.requestId])
-      if (isReadOnlyAgentRun(run)) {
-        if (applied.current.get(key) === receipt) return
-        try {
-          acknowledgeReadOnlyRunRequest(scope, entry.sessionId, entry.requestId)
-          // Cache updates may render again before the journal refresh commits.
-          applied.current.set(key, receipt)
-          applyRun(run)
-          changed = true
-        } catch {
-          // Storage failure retains the unresolved journal and prevents dispatch.
-        }
-        return
-      }
       if (cancellationConfirmed(run) && forgetRunRequest(scope, entry.sessionId, entry.requestId))
         changed = true
       if (applied.current.get(key) === receipt || inFlight.current.has(key)) return

@@ -32,7 +32,6 @@ import { parse, stringify } from 'yaml'
 import { RegistriesPage } from './registries/page'
 import { DeploymentTemplatesPage } from './deployment-templates/page'
 import { DeliveryAnalysisPage } from './workbench/analysis-page'
-import { ApplicationCreateRedirect } from './applications/legacy-redirect'
 import { DeliveryTestingPage } from './workbench/testing-page'
 const workflowDefinition = {
   schemaVersion: 2,
@@ -2861,18 +2860,5 @@ describe('ApplicationsPage workspace layout', () => {
     await clickButton(findButton(container, '清除筛选'))
     expect(container.textContent).toContain('证据待核对')
     expect(container.textContent).toContain('无查看权限')
-  })
-
-  it('redirects legacy onboarding links to simple application creation', async () => {
-    const container = await renderWithProviders(
-      <Routes>
-        <Route path="/delivery/onboarding" element={<ApplicationCreateRedirect />} />
-        <Route path="/applications" element={<LocationProbe />} />
-      </Routes>,
-      '/delivery/onboarding?mode=manual&templateId=blueprint-1',
-    )
-
-    const location = container.querySelector('[data-testid="location-probe"]')?.textContent ?? ''
-    expect(location).toBe('/applications?action=create')
   })
 })

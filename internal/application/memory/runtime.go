@@ -76,31 +76,7 @@ func PrivatePolicyID(owner, mode string) string {
 	return fmt.Sprintf("personal-%x", sha256.Sum256([]byte(owner+"\x00"+mode)))
 }
 
-// LegacyChatConsent applies an explicit personal setting to records using a global Chat policy.
-func LegacyChatConsent(ctx context.Context, policies interface {
-	GetPolicy(context.Context, string, string) (Policy, error)
-}, p Policy, owner string, write bool) (bool, error) {
-	if p.OwnerID != "" || (p.Mode != "" && p.Mode != "chat") {
-		return true, nil
-	}
-	consent, err := policies.GetPolicy(ctx, PrivatePolicyID(owner, "chat"), "v1")
-	if errors.Is(err, ErrNotFound) {
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if consent.OwnerID != owner || consent.Mode != "chat" {
-		return false, nil
-	}
-	if write {
-		return WriteAllowed(consent), nil
-	}
-	return ReadAllowed(consent), nil
-}
-
-// SavePersonalPolicy preserves existing global policy management, but all new
-// policies are private and have a server-derived identity.
+// SavePersonalPolicy binds every personal policy to a private server-derived identity.
 func (s *Service) SavePersonalPolicy(ctx context.Context, owner string, p Policy) (Policy, error) {
 	if owner == "" {
 		return Policy{}, apperrors.ErrAccessDenied
@@ -116,23 +92,15 @@ func (s *Service) SavePersonalPolicy(ctx context.Context, owner string, p Policy
 	if err == nil && existing.OwnerID != "" && existing.OwnerID != owner {
 		return Policy{}, apperrors.ErrAccessDenied
 	}
-	if err == nil && existing.OwnerID == "" && existing.Mode == "" && p.Mode == "" {
-		if !p.ExplicitWriteOnly && p.Enabled {
-			return Policy{}, fmt.Errorf("%w: global automatic memory is unsupported", apperrors.ErrInvalidArgument)
-		}
-		p.OwnerID = ""
-		p.Version = version
-	} else {
-		if p.Mode == "" {
-			p.Mode = "chat"
-		}
-		p.OwnerID = owner
-		p.ID = PrivatePolicyID(owner, p.Mode)
-		p.Version = "v1"
-		p.OwnerTypes = []string{"user"}
-		if p.Mode == "chat" && !p.ExplicitWriteOnly && p.Enabled {
-			return Policy{}, fmt.Errorf("%w: Chat requires explicit memory writes", apperrors.ErrInvalidArgument)
-		}
+	if p.Mode == "" {
+		p.Mode = "chat"
+	}
+	p.OwnerID = owner
+	p.ID = PrivatePolicyID(owner, p.Mode)
+	p.Version = "v1"
+	p.OwnerTypes = []string{"user"}
+	if p.Mode == "chat" && !p.ExplicitWriteOnly && p.Enabled {
+		return Policy{}, fmt.Errorf("%w: Chat requires explicit memory writes", apperrors.ErrInvalidArgument)
 	}
 	if err := s.PutPolicy(ctx, p); err != nil {
 		return Policy{}, err

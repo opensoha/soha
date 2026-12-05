@@ -43,6 +43,11 @@ func (c Config) validateExtensions() error {
 	return nil
 }
 
+const (
+	dialectSingBox = "sing-box"
+	dialectV2Ray   = "v2ray"
+)
+
 func readAdapterPolicy(c Config) (adapterPolicy, error) {
 	var policy adapterPolicy
 	raw, err := securefile.Read(c.AdapterPolicyFile, 16<<10, true)
@@ -54,7 +59,7 @@ func readAdapterPolicy(c Config) (adapterPolicy, error) {
 	if decoder.Decode(&policy) != nil || decoder.Decode(new(any)) != io.EOF {
 		return policy, errors.New("invalid adapter policy")
 	}
-	if policy.Dialect != domain.EngineMihomo && policy.Dialect != domain.EngineSingBox && policy.Dialect != domain.EngineV2Ray {
+	if policy.Dialect != domain.EngineMihomo && policy.Dialect != dialectSingBox && policy.Dialect != dialectV2Ray {
 		return policy, errors.New("unverified adapter protection dialect")
 	}
 	if err := verifyApprovedBinary(policy.Binary, policy.SHA256); err != nil {
@@ -234,7 +239,7 @@ func (e *engine) configureExternal() error {
 	}
 	c := e.config
 	c.Engine = policy.Dialect
-	if c.Engine == domain.EngineV2Ray {
+	if c.Engine == dialectV2Ray {
 		e.controller = nil
 	}
 	e.adapter = &externalEngineAdapter{engineAdapter: newBuiltinEngineAdapter(c, "", e.controller), policy: policy}

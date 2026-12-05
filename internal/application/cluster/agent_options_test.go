@@ -52,15 +52,15 @@ func TestAgentManifestScopesCustomRulesAndEnablesDeliveryRunner(t *testing.T) {
 	}
 }
 
-func TestAgentProfileDefaultsAndOmittedUpdatesPreserveCompatibility(t *testing.T) {
+func TestAgentProfileDefaultsAndOmittedUpdatesPreserveSettings(t *testing.T) {
 	input := domaincluster.RegisterInput{}
 	if err := validateAgentOptions(&input, domaincluster.ConnectionModeAgent); err != nil {
 		t.Fatal(err)
 	}
-	if input.AgentActionProfile != "legacy" {
+	if input.AgentActionProfile != "workbench" {
 		t.Fatalf("omitted API profile = %q", input.AgentActionProfile)
 	}
-	for _, profile := range []string{"legacy", "read-only", "workbench"} {
+	for _, profile := range []string{"read-only", "workbench"} {
 		current := domaincluster.RegisterInput{AgentActionProfile: profile}
 		if err := validateAgentOptions(&current, domaincluster.ConnectionModeAgent); err != nil {
 			t.Fatal(err)
@@ -69,10 +69,10 @@ func TestAgentProfileDefaultsAndOmittedUpdatesPreserveCompatibility(t *testing.T
 			t.Fatalf("explicit %s became %s", profile, current.AgentActionProfile)
 		}
 	}
-	if agentActionProfile(nil) != "legacy" {
-		t.Fatal("old registrations without profile were elevated")
+	if agentActionProfile(nil) != "workbench" {
+		t.Fatal("default agent profile changed")
 	}
-	for _, metadata := range []map[string]any{nil, {"agent_action_profile": "read-only"}, {"agent_action_profile": "legacy"}} {
+	for _, metadata := range []map[string]any{nil, {"agent_action_profile": "read-only"}, {"agent_action_profile": "workbench"}} {
 		update := domaincluster.RegisterInput{}
 		mergeClusterObservabilityUpdate(&update, metadata)
 		if err := validateAgentOptions(&update, domaincluster.ConnectionModeAgent); err != nil {

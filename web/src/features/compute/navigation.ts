@@ -49,31 +49,20 @@ const COMPUTE_MENU_ICONS: Record<string, string> = {
   'docker-workbench-templates': 'blocks',
 }
 
-const LEGACY_COMPUTE_TASK_MENU_IDS = new Set([
-  'compute-workbench-tasks-sync',
-  'compute-workbench-tasks-build',
-])
-
-const LEGACY_ICON_KEYS = new Set(['tasks', 'results', 'workbench', 'menu-square'])
-
 export function normalizeComputeWorkbenchNav(nodes: RuntimeMenuNode[]): RuntimeMenuNode[] {
   return nodes
-    .flatMap((node) => {
-      if (LEGACY_COMPUTE_TASK_MENU_IDS.has(node.id)) return []
+    .map((node) => {
       const labels = COMPUTE_MENU_LABELS[node.id]
       const fallbackIcon = COMPUTE_MENU_ICONS[node.id]
       const rawIcon = String(node.iconKey || '').trim()
-      const iconKey =
-        !rawIcon || LEGACY_ICON_KEYS.has(rawIcon) ? (fallbackIcon ?? node.iconKey) : node.iconKey
+      const iconKey = !rawIcon ? (fallbackIcon ?? node.iconKey) : node.iconKey
       const children = node.children ? normalizeComputeWorkbenchNav(node.children) : undefined
-      return [
-        {
-          ...node,
-          ...labels,
-          iconKey,
-          children: children?.length ? children : undefined,
-        },
-      ]
+      return {
+        ...node,
+        ...labels,
+        iconKey,
+        children: children?.length ? children : undefined,
+      }
     })
     .sort((left, right) => {
       const leftOrder = COMPUTE_MENU_ORDER.get(left.id) ?? Number.MAX_SAFE_INTEGER

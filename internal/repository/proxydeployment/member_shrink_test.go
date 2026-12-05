@@ -3,7 +3,6 @@ package proxydeployment
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -16,7 +15,6 @@ import (
 	domain "github.com/opensoha/soha/internal/domain/proxydeployment"
 	worker "github.com/opensoha/soha/internal/infrastructure/proxydeployment"
 	"github.com/opensoha/soha/internal/networkidentity"
-	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 // Each callback persists the real repository transition, then waits for the
@@ -187,31 +185,6 @@ func TestShrinkOnlyRemovedMemberReceivesStopControl(t *testing.T) {
 			}
 			if i == 0 && !grant.ExpiresAt.Equal(now.Add(30*time.Second)) || i == 1 && !grant.ExpiresAt.Equal(confirm) {
 				t.Fatal("incorrect member expiry")
-			}
-			if err := mock.ExpectationsWereMet(); err != nil {
-				t.Fatal(err)
-			}
-		})
-	}
-}
-
-func TestRetiredMemberOnlyReceivesStopConfirmation(t *testing.T) {
-	for _, engine := range []string{proxy.EngineSingBox, proxy.EngineV2Ray} {
-		t.Run(engine, func(t *testing.T) {
-			now := time.Now().UTC()
-			state := memberShrinkState(now, 2, 1)
-			cred := credential{ID: "cert", Engine: engine, Generation: 2, ExpiresAt: now.Add(time.Hour)}
-			repo, mock := sqlRepository(t)
-			if grant, err := grantMemberControl(context.Background(), repo.db, &state, cred, "p1", "pool-1", "same-boot", now); !errors.Is(err, apperrors.ErrAccessDenied) || grant.RuntimeID != "" {
-				t.Fatalf("pre-stop grant=%+v error=%v", grant, err)
-			}
-			drain := now.Add(-time.Second)
-			confirm := now.Add(20 * time.Second)
-			state.DrainUntil, state.StopConfirmUntil = &drain, &confirm
-			expectShrinkTask(mock, state, now.Add(time.Minute))
-			grant, err := grantMemberControl(context.Background(), repo.db, &state, cred, "p1", "pool-1", "same-boot", now)
-			if err != nil || !grant.StopRequired || grant.AcceptingRequests || !grant.ExpiresAt.Equal(confirm) {
-				t.Fatalf("stop grant=%+v error=%v", grant, err)
 			}
 			if err := mock.ExpectationsWereMet(); err != nil {
 				t.Fatal(err)

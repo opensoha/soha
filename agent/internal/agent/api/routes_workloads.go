@@ -126,15 +126,7 @@ func registerPlatformDeploymentRoutes(platform *gin.RouterGroup, client *k8sagen
 		}
 		apiresponse.Item(c, http.StatusOK, item)
 	})
-	platform.GET("/workloads/deployments/:name/rollout-status", func(c *gin.Context) {
-		namespace := c.DefaultQuery("namespace", "default")
-		item, err := client.GetDeploymentRolloutStatus(c.Request.Context(), namespace, c.Param("name"))
-		if err != nil {
-			writeError(c, err)
-			return
-		}
-		apiresponse.Item(c, http.StatusOK, item)
-	})
+	platform.GET("/workloads/deployments/:name/rollout-status", deploymentRolloutStatusHandler(client))
 	platform.GET("/workloads/deployments/:name/rollouts", func(c *gin.Context) {
 		namespace := c.DefaultQuery("namespace", "default")
 		items, err := client.ListDeploymentRolloutHistory(c.Request.Context(), namespace, c.Param("name"))
@@ -144,6 +136,23 @@ func registerPlatformDeploymentRoutes(platform *gin.RouterGroup, client *k8sagen
 		}
 		apiresponse.Items(c, http.StatusOK, items)
 	})
+}
+
+// Core's remote Agent upgrade check probes this read-only route on /ownership-v2.
+func registerPlatformDeploymentProbeRoute(platform *gin.RouterGroup, client *k8sagent.Client) {
+	platform.GET("/workloads/deployments/:name/rollout-status", deploymentRolloutStatusHandler(client))
+}
+
+func deploymentRolloutStatusHandler(client *k8sagent.Client) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		namespace := c.DefaultQuery("namespace", "default")
+		item, err := client.GetDeploymentRolloutStatus(c.Request.Context(), namespace, c.Param("name"))
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+		apiresponse.Item(c, http.StatusOK, item)
+	}
 }
 func registerPlatformControllerRoutes(platform *gin.RouterGroup, client *k8sagent.Client) {
 	registerPlatformStatefulSetHistoryRoutes(platform, client)

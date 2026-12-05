@@ -179,33 +179,6 @@ type OutpostFilter struct {
 	Offset int
 }
 
-type OutpostClaimInput struct {
-	OutpostID string         `json:"outpostId"`
-	Token     string         `json:"token"`
-	Version   string         `json:"version"`
-	Metadata  map[string]any `json:"metadata"`
-}
-
-type OutpostClaimResult struct {
-	Outpost       Outpost    `json:"outpost"`
-	ConfigVersion string     `json:"configVersion"`
-	Providers     []Provider `json:"providers"`
-}
-
-type OutpostHeartbeatInput struct {
-	Token         string         `json:"token"`
-	Status        string         `json:"status"`
-	Version       string         `json:"version"`
-	ConfigVersion string         `json:"configVersion"`
-	Metadata      map[string]any `json:"metadata"`
-}
-
-type OutpostHeartbeatResult struct {
-	Outpost       Outpost    `json:"outpost"`
-	ConfigVersion string     `json:"configVersion"`
-	Providers     []Provider `json:"providers,omitempty"`
-}
-
 type OutpostCheckInput struct {
 	Token          string `json:"token"`
 	SourceIP       string `json:"sourceIp"`
@@ -505,21 +478,6 @@ type ProxyAuthResult struct {
 	Skipped      bool                     `json:"skipped,omitempty"`
 }
 
-type ReverseProxyInput struct {
-	ProviderID   string
-	Path         string
-	OriginalURL  string
-	Method       string
-	SessionToken string
-}
-
-type ReverseProxyResult struct {
-	Auth                 ProxyAuthResult
-	UpstreamURL          string
-	WebsocketEnabled     bool
-	AllowPrivateUpstream bool
-}
-
 type Repository interface {
 	ListProviders(context.Context, ProviderFilter) ([]Provider, error)
 	GetProvider(context.Context, string) (Provider, error)
@@ -535,7 +493,6 @@ type Repository interface {
 	RecordOutpostHeartbeat(context.Context, Outpost) (Outpost, error)
 	RotateOutpostToken(context.Context, Outpost) (Outpost, error)
 	DeleteOutpost(context.Context, string) error
-	AuthorizeLegacyOutpostAccess(context.Context, string, string) error
 	ListOIDCClients(context.Context, string) ([]OIDCClient, error)
 	GetOIDCClient(context.Context, string) (OIDCClient, error)
 	GetOIDCClientByClientID(context.Context, string) (OIDCClient, error)

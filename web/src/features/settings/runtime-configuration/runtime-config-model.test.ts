@@ -1,36 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildRuntimeConfigChanges,
-  isGlobalPrometheusConfig,
-  summarizeRuntimeConfigChanges,
-  visibleRuntimeConfigItems,
-} from './runtime-config-model'
+import { buildRuntimeConfigChanges, summarizeRuntimeConfigChanges } from './runtime-config-model'
 import type { RuntimeConfigItem } from './types'
 
-describe('runtime configuration visibility', () => {
-  it('recognizes global and legacy Prometheus keys', () => {
-    expect(isGlobalPrometheusConfig('monitoring.prometheus.base_url')).toBe(true)
-    expect(isGlobalPrometheusConfig('monitoring.prometheus.bearer_token')).toBe(true)
-    expect(isGlobalPrometheusConfig('monitoring.prometheus_url')).toBe(true)
-    expect(isGlobalPrometheusConfig('monitoring.grafana_base_url')).toBe(true)
-    expect(isGlobalPrometheusConfig('monitoring.enabled')).toBe(false)
-    expect(isGlobalPrometheusConfig('monitoring.webhook_token')).toBe(false)
-  })
-
-  it('keeps non-Prometheus runtime settings visible', () => {
-    const items = [
-      { key: 'monitoring.prometheus.base_url' },
-      { key: 'monitoring.prometheus.bearer_token' },
-      { key: 'modules.monitoring.enabled' },
-      { key: 'modules.ai.enabled' },
-    ] as RuntimeConfigItem[]
-
-    expect(visibleRuntimeConfigItems(items).map((item) => item.key)).toEqual([
-      'modules.monitoring.enabled',
-      'modules.ai.enabled',
-    ])
-  })
-
+describe('runtime configuration model', () => {
   it('emits reset changes without retaining a draft value', () => {
     const items = [
       { key: 'modules.docker.enabled', effectiveValue: true, source: 'runtime_override' },

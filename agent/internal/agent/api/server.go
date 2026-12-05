@@ -111,9 +111,9 @@ func registerPlatformRoutes(router *gin.Engine, cfg cfgpkg.Config, client *k8sag
 	platform := router.Group(fmt.Sprintf("%s/platform", cfg.HTTP.BasePath))
 	platform.Use(authMiddleware(cfg.Auth.BearerToken))
 	registerResourceGraphCapabilityRoute(platform)
-	registerResourceYAMLRoutes(platform, client, actions)
+	registerResourceYAMLReadRoutes(platform, client)
 	registerResourceCreationRoutes(platform, client, actions)
-	registerCustomResourceRoutes(platform, client, actions)
+	registerCustomResourceReadRoutes(platform, client, actions)
 	registerCustomResourceGraphRoutes(platform, client, actions, cfg.Auth.BearerToken)
 	registerPrometheusRoutes(platform, cfg.Prometheus)
 	origins := newWebSocketOriginPolicy(cfg.HTTP.AllowedOrigins, cfg.Auth.BearerToken)
@@ -133,8 +133,6 @@ func registerPlatformRoutes(router *gin.Engine, cfg cfgpkg.Config, client *k8sag
 	registerPlatformInventoryRoutes(platform, client)
 	registerPlatformWorkloadRoutes(platform, client, actions)
 	registerPlatformConfigurationRoutes(platform, client, actions)
-	registerConfigurationObjectReadRoutes(platform.Group("/ownership-v2"), client)
-	registerBasicResourceMutationRoutes(platform.Group("/ownership-v2"), client, actions)
 	registerConditionalResourceRoutes(platform, client, actions)
 	registerConditionalWorkloadActionRoute(platform, client, actions)
 	registerPodExecutionRoutes(platform, client, actions)
@@ -146,18 +144,17 @@ func registerPlatformRoutes(router *gin.Engine, cfg cfgpkg.Config, client *k8sag
 	registerTLSLifecycleRoutes(platform, client, actions)
 	registerPlatformStorageRoutes(platform, client)
 	registerPlatformHelmReadRoutes(platform, client)
-	registerPlatformWorkloadMutationRoutes(platform, client, actions)
-	// A distinct route family makes old Agents fail closed during rolling upgrades.
-	for _, version := range []string{"/ownership-v1", "/ownership-v2"} {
-		owned := platform.Group(version)
-		registerResourceYAMLRoutes(owned, client, actions)
-		registerCustomResourceRoutes(owned, client, actions)
-		registerPlatformWorkloadRoutes(owned, client, actions)
-		registerPlatformWorkloadMutationRoutes(owned, client, actions)
-	}
-	registerManifestRolloutRoutes(platform.Group("/ownership-v2"), client, cfg.Kubernetes.ID, actions)
-	registerObservedWorkloadDeleteRoute(platform.Group("/ownership-v2"), client, actions)
-	registerObservedResourceYAMLRoutes(platform.Group("/ownership-v2"), client, actions)
+
+	ownershipV2 := platform.Group("/ownership-v2")
+	registerConfigurationObjectReadRoutes(ownershipV2, client)
+	registerBasicResourceMutationRoutes(ownershipV2, client, actions)
+	registerResourceYAMLMutationRoutes(ownershipV2, client, actions)
+	registerCustomResourceMutationRoutes(ownershipV2, client, actions)
+	registerPlatformDeploymentProbeRoute(ownershipV2, client)
+	registerPlatformWorkloadMutationRoutes(ownershipV2, client, actions)
+	registerManifestRolloutRoutes(ownershipV2, client, cfg.Kubernetes.ID, actions)
+	registerObservedWorkloadDeleteRoute(ownershipV2, client, actions)
+	registerObservedResourceYAMLRoutes(ownershipV2, client, actions)
 	return nativeTerminals
 }
 

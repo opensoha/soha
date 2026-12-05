@@ -19,8 +19,6 @@ function menuNode(id: string, children?: RuntimeMenuNode[]): RuntimeMenuNode {
 describe('compute workbench navigation', () => {
   it('matches the unified information architecture', () => {
     const result = normalizeComputeWorkbenchNav([
-      menuNode('compute-workbench-tasks-sync'),
-      menuNode('compute-workbench-tasks-build'),
       menuNode('compute-workbench-tasks-operations'),
       menuNode('virtualization-workbench', [
         menuNode('virtualization-workbench-clusters'),

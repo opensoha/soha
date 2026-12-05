@@ -693,7 +693,7 @@ func loadRuntimeProfileWithToken(ctx context.Context, rt Runtime, requested, ser
 			return Config{}, "", ProfileConfig{}, err
 		}
 		if accessTokenExpired(profile, time.Now()) {
-			profile, err = refreshRuntimeProfile(ctx, rt, cfg, name, profile, true)
+			profile, err = refreshStoredProfile(ctx, rt, name, profile, false)
 			if err != nil {
 				return Config{}, "", ProfileConfig{}, err
 			}
@@ -704,23 +704,11 @@ func loadRuntimeProfileWithToken(ctx context.Context, rt Runtime, requested, ser
 	}
 	profile.runtimeName = name
 	profile.refreshEnabled = token == "" && strings.TrimSpace(profile.RefreshToken) != ""
-	profile.refreshPersist = token == ""
 	return cfg, name, profile, nil
 }
 
 func accessTokenExpired(profile ProfileConfig, now time.Time) bool {
 	return !profile.ExpiresAt.IsZero() && !profile.ExpiresAt.After(now)
-}
-
-func refreshRuntimeProfile(ctx context.Context, rt Runtime, cfg Config, name string, profile ProfileConfig, persist bool) (ProfileConfig, error) {
-	if persist {
-		return refreshStoredProfile(ctx, rt, name, profile, false)
-	}
-	result, err := (APIClient{ServerURL: profile.ServerURL, Client: rt.HTTPClient, Timeout: rt.HTTPTimeout}).Refresh(ctx, profile.RefreshToken)
-	if err != nil {
-		return ProfileConfig{}, refreshFailure(err)
-	}
-	return profileFromAuthResult(profile, result, time.Now())
 }
 
 func profileFromAuthResult(profile ProfileConfig, result loginResponse, now time.Time) (ProfileConfig, error) {

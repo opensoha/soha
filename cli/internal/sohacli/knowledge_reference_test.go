@@ -17,7 +17,7 @@ func TestKnowledgeConnectorReferenceFormats(t *testing.T) {
 	}{
 		{"canonical", "soha://secrets/source-id", true},
 		{"pinned", "soha://secrets/source-id/versions/2", true},
-		{"legacy", "secret:knowledge/http", true},
+		{"legacy", "secret:knowledge/http", false},
 		{"zero-version", "soha://secrets/source-id/versions/0", false},
 		{"traversal", "soha://secrets/source-id/../foreign", false},
 		{"plaintext", "plaintext-token", false},

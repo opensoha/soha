@@ -320,9 +320,7 @@ dsh_runtime:
   timeout: 30s
   allow_insecure_http: false
 
-# Apply Core migrations through 0145 before Hindsight cutover.
-# Before an existing installation cuts over, run runtime-upgrade dry-run;
-# legacy active runs must be drained or explicitly quarantined, never replayed.
+# Apply Core migrations through 0145 before enabling Hindsight.
 hindsight:
   enabled: false
   base_url: ""

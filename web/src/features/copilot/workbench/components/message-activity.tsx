@@ -10,7 +10,6 @@ import {
 import type { WorkbenchSource } from '@opensoha/contracts/gen/ts/sohaapi'
 import { App, Button, Popover, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
-import { isReadOnlyAgentRunMessage } from '../agent-run-replay'
 import type { ConversationMessage } from '../conversation'
 import {
   metadataAgentStatus,
@@ -53,7 +52,6 @@ export function MessageActivity({
   const [reactionOpen, setReactionOpen] = useState(false)
   const sources = metadataSources(item.metadata)
   const tools = metadataToolExecutions(item.metadata)
-  const readOnly = isReadOnlyAgentRunMessage(item)
   const pending = ['loading', 'updating'].includes(item.deliveryStatus ?? '')
   const terminal = ['succeeded', 'failed', 'cancelled'].includes(
     metadataAgentStatus(item.metadata)?.status ?? '',
@@ -62,7 +60,6 @@ export function MessageActivity({
   if (pending && tools.length === 0) return null
   return (
     <div className="soha-ai-workbench__message-activity">
-      {readOnly ? <Typography.Text type="secondary">旧版任务记录，仅供查看</Typography.Text> : null}
       {!pending ? (
         <Space size={4} wrap>
           <Button
@@ -79,7 +76,7 @@ export function MessageActivity({
               }
             }}
           />
-          {onReply && !readOnly ? (
+          {onReply ? (
             <Button
               size="small"
               type="text"
@@ -88,7 +85,7 @@ export function MessageActivity({
               onClick={onReply}
             />
           ) : null}
-          {onReaction && !readOnly ? (
+          {onReaction ? (
             <Popover
               trigger="click"
               open={reactionOpen}
@@ -122,7 +119,7 @@ export function MessageActivity({
               </Button>
             </Popover>
           ) : null}
-          {onFeedback && !readOnly ? (
+          {onFeedback ? (
             <>
               <Button
                 size="small"
@@ -142,7 +139,7 @@ export function MessageActivity({
               />
             </>
           ) : null}
-          {onSaveMemory && !readOnly ? (
+          {onSaveMemory ? (
             <Button
               size="small"
               type="text"
@@ -151,7 +148,7 @@ export function MessageActivity({
               onClick={onSaveMemory}
             />
           ) : null}
-          {onBranch && !readOnly ? (
+          {onBranch ? (
             <Button
               size="small"
               type="text"
@@ -232,15 +229,11 @@ export function MessageActivity({
                 <summary>
                   <Space size={8} wrap>
                     <span>{label}</span>
-                    <Tag
-                      color={
-                        failed ? 'error' : inProgress ? (readOnly ? 'default' : 'processing') : 'success'
-                      }
-                    >
+                    <Tag color={failed ? 'error' : inProgress ? 'processing' : 'success'}>
                       {failed
                         ? '失败'
                         : inProgress
-                          ? (readOnly ? '历史状态 · 进行中' : '进行中')
+                          ? '进行中'
                           : approvalId
                             ? '已提交'
                             : tool.toolName === 'agent.delegate'
@@ -262,15 +255,11 @@ export function MessageActivity({
                     {interrupted ? '任务已结束，未收到该步骤的结果。' : toolExecutionSummary(tool)}
                   </Typography.Paragraph>
                 ) : null}
-                {approvalId ? <MessageApproval id={approvalId} readOnly={readOnly} /> : null}
+                {approvalId ? <MessageApproval id={approvalId} /> : null}
                 {tool.toolName === 'agent.delegate' &&
                 typeof related?.childRunId === 'string' &&
                 typeof related?.sessionId === 'string' ? (
-                  <MessageSpecialist
-                    id={related.childRunId}
-                    sessionId={related.sessionId}
-                    readOnly={readOnly}
-                  />
+                  <MessageSpecialist id={related.childRunId} sessionId={related.sessionId} />
                 ) : null}
               </details>
             )

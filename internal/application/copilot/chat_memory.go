@@ -87,11 +87,7 @@ func (s *Service) authorizeChatMemoryRecord(ctx context.Context, principal domai
 	if err != nil {
 		return nil, err
 	}
-	consented, err := appmemory.LegacyChatConsent(ctx, s.chatMemory, policy, principal.UserID, false)
-	if err != nil {
-		return nil, err
-	}
-	if !consented || !appmemory.ReadAllowed(policy) {
+	if !appmemory.ReadAllowed(policy) {
 		return nil, apperrors.ErrAccessDenied
 	}
 	return s.authorizeChatMemorySources(ctx, principal, record)
@@ -382,15 +378,8 @@ func (s *Service) ValidateChatMemoryScope(ctx context.Context, principal domaini
 		if err != nil {
 			return err
 		}
-		consented, err := appmemory.LegacyChatConsent(ctx, s.chatMemory, p, principal.UserID, false)
-		if err != nil {
-			return err
-		}
-		if !consented || !appmemory.ReadAllowed(p) {
+		if !appmemory.ReadAllowed(p) {
 			return apperrors.ErrAccessDenied
-		}
-		if p.Mode == "" && mode == "chat" {
-			continue
 		}
 		if p.Mode != mode || r.ScopeHash != appmemory.Scope(principal.UserID, mode) {
 			return apperrors.ErrAccessDenied

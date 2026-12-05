@@ -70,7 +70,7 @@ describe('route registry validation', () => {
   it('derives public, profile, overview and fallback metadata from manifests', () => {
     const login = registeredRouteDefinitions.find((definition) => definition.meta.id === 'login')
     const profile = registeredRouteDefinitions.find(
-      (definition) => definition.meta.id === 'account-profile',
+      (definition) => definition.meta.id === 'provider-portal-profile',
     )
     const overview = registeredRouteDefinitions.find(
       (definition) => definition.meta.id === 'overview',
@@ -88,7 +88,7 @@ describe('route registry validation', () => {
     })
     expect(profile).toMatchObject({
       shell: 'app',
-      meta: { path: '/account/profile', navVisible: false },
+      meta: { path: '/portal/profile', navVisible: false },
     })
     expect(overview?.meta).toMatchObject({ path: '/', permissionKey: 'overview.view' })
     expect(fallback).toMatchObject({ shell: 'app', wildcard: true, redirectTo: '/' })
@@ -107,15 +107,9 @@ describe('route registry validation', () => {
       shell: 'public',
       meta: { path: '/login/callback', requiresAuth: false },
     })
-    expect(byId.get('account-profile')).toMatchObject({
+    expect(byId.get('provider-portal-profile')).toMatchObject({
       shell: 'app',
-      redirectTo: '/portal/profile',
-      meta: { path: '/account/profile', requiresAuth: true },
-    })
-    expect(byId.get('account-settings')).toMatchObject({
-      shell: 'app',
-      redirectTo: '/portal/profile',
-      meta: { path: '/account/settings', requiresAuth: true, navVisible: false },
+      meta: { path: '/portal/profile', requiresAuth: true, navVisible: false },
     })
     expect(byId.get('about')).toMatchObject({
       shell: 'app',
@@ -134,10 +128,10 @@ describe('route registry validation', () => {
       ['cluster-resources', '/cluster-resources/nodes'],
     ])
     expect(byId.get('network')?.load).toBeTypeOf('function')
-    expect(byId.get('observability-alert-event-detail-compat')).toMatchObject({
+    expect(byId.get('alert-event-detail')).toMatchObject({
       shell: 'app',
       meta: {
-        path: '/observability/alerts/:eventId',
+        path: '/monitoring-workbench/alerts/:eventId',
         permissionKey: 'observe.alerts.view',
       },
     })

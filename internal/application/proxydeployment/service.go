@@ -18,7 +18,6 @@ import (
 	"github.com/opensoha/soha/internal/domain/audit"
 	"github.com/opensoha/soha/internal/domain/delivery"
 	"github.com/opensoha/soha/internal/domain/identity"
-	domainnetworkproxy "github.com/opensoha/soha/internal/domain/networkproxy"
 	domain "github.com/opensoha/soha/internal/domain/proxydeployment"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -33,7 +32,6 @@ type Mutation struct {
 type Repository interface {
 	Get(context.Context, string) (domain.State, error)
 	GetForMember(context.Context, string, string) (domain.State, error)
-	ProxyEngine(context.Context, string) (string, error)
 	Commit(context.Context, Mutation) (domain.State, error)
 	RecordResult(context.Context, delivery.ExecutionTask, domain.Command, *domain.Receipt) error
 	TaskByToken(context.Context, string) (delivery.ExecutionTask, error)
@@ -83,40 +81,6 @@ func (s *Service) authorize(ctx context.Context, p identity.Principal, id string
 	return s.scope.AuthorizeDeployment(ctx, p, id, write)
 }
 
-var errProxyEngineRetired = apperrors.NewBusiness(apperrors.ErrUnsupportedOperation, domainnetworkproxy.RetiredEngineErrorCode, domainnetworkproxy.RetiredEngineMessageEN, domainnetworkproxy.RetiredEngineMessageZH)
-
-func (s *Service) rejectRetiredExecution(ctx context.Context, slot domain.Slot, action string, replicas int32) error {
-	if replicas <= 0 || (action != "start" && action != "scale") {
-		return nil
-	}
-	return s.rejectRetiredSlot(ctx, slot, replicas)
-}
-
-func (s *Service) rejectRetiredSlot(ctx context.Context, slot domain.Slot, replicas int32) error {
-	if err := s.rejectRetiredProxy(ctx, slot.ProxyID); err != nil {
-		return err
-	}
-	for _, member := range slot.Members {
-		if member.Ordinal < replicas && member.RuntimeID != slot.ProxyID {
-			if err := s.rejectRetiredProxy(ctx, member.RuntimeID); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func (s *Service) rejectRetiredProxy(ctx context.Context, id string) error {
-	engine, err := s.repo.ProxyEngine(ctx, id)
-	if err != nil {
-		return err
-	}
-	if domainnetworkproxy.RetiredEngine(engine) {
-		return errProxyEngineRetired
-	}
-	return nil
-}
-
 func (s *Service) Get(ctx context.Context, p identity.Principal, id string) (domain.State, error) {
 	if err := s.authorize(ctx, p, id, false); err != nil {
 		return domain.State{}, err
@@ -154,9 +118,6 @@ func (s *Service) Bind(ctx context.Context, p identity.Principal, id string, inp
 		}
 		state.Owner, state.OwnerEpoch = "soha-managed", state.OwnerEpoch+1
 	}
-	if err := s.rejectRetiredSlot(ctx, slot, slot.MaxReplicas); err != nil {
-		return domain.State{}, err
-	}
 	state.SlotID, state.UID = slot.ID, slot.UID
 	state.Slot = &slot
 	state.MemberSetHash = slot.MemberSetHash()
@@ -187,9 +148,6 @@ func (s *Service) Control(ctx context.Context, p identity.Principal, id string, 
 	}
 	replicas, drain, err := controlTarget(input, slot.MaxReplicas)
 	if err != nil {
-		return domain.State{}, err
-	}
-	if err := s.rejectRetiredExecution(ctx, slot, input.Action, replicas); err != nil {
 		return domain.State{}, err
 	}
 	if input.Action == "reconcile" {

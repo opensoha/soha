@@ -137,37 +137,6 @@ interface WorkbenchOption {
   label: string
 }
 
-const RUNTIME_MENU_LABEL_OVERRIDES: Record<
-  string,
-  { en: string; legacyEn: string[]; legacyZh: string[]; zh: string }
-> = {
-  operations: {
-    zh: '操作日志',
-    en: 'Operation Logs',
-    legacyZh: ['操作'],
-    legacyEn: ['Operations'],
-  },
-  audit: { zh: '审计日志', en: 'Audit Logs', legacyZh: ['审计'], legacyEn: ['Audit'] },
-  'delivery-blueprints': {
-    zh: '应用接入模板',
-    en: 'Onboarding Templates',
-    legacyZh: ['交付蓝图'],
-    legacyEn: ['Delivery Blueprints'],
-  },
-  'release-board': {
-    zh: '工作流中心',
-    en: 'Workflow Center',
-    legacyZh: ['发布看板', '构建发布', '工作流与构建'],
-    legacyEn: ['Release Board', 'Build & Release', 'Workflows & Builds'],
-  },
-  releases: {
-    zh: '发布记录',
-    en: 'Release Records',
-    legacyZh: ['发布', '发布管理'],
-    legacyEn: ['Releases', 'Release Management'],
-  },
-}
-
 function buildAIWorkbenchSearch(search: string) {
   const source = new URLSearchParams(search)
   const next = new URLSearchParams()
@@ -212,17 +181,6 @@ export function resolveDynamicBreadcrumbName(routePath: string, pathname: string
 }
 
 function resolveRuntimeMenuLabel(node: RuntimeMenuNode, localeCode: 'zh_CN' | 'en_US') {
-  const override = RUNTIME_MENU_LABEL_OVERRIDES[node.id]
-  if (override) {
-    if (localeCode === 'en_US') {
-      const label = String(node.labelEn || '').trim()
-      if (!label || override.legacyEn.includes(label)) return override.en
-      return node.labelEn
-    }
-    const label = String(node.labelZh || '').trim()
-    if (!label || override.legacyZh.includes(label)) return override.zh
-    return node.labelZh
-  }
   return localeCode === 'en_US' && node.labelEn ? node.labelEn : node.labelZh
 }
 
@@ -745,7 +703,7 @@ export function AppLayout() {
       : import.meta.env.VITE_UI_PILOT_MOCK === '1'
         ? JSON.stringify(['pilot-delivery-app', 'prod-shanghai'])
         : undefined
-  const isAboutRoute = currentMeta.id === 'about' || currentMeta.id === 'settings-about-legacy-redirect'
+  const isAboutRoute = currentMeta.id === 'about'
   const showAboutInSettings = isAboutRoute && accessibleWorkbenchIds.includes('settings')
   const isAccountUtilityRoute = currentMeta.group === 'account' && !showAboutInSettings
   const currentWorkbenchId = showAboutInSettings ? 'settings' : getRouteWorkbenchId(currentMeta)

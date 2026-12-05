@@ -1,7 +1,6 @@
 package copilot
 
 import (
-	"bytes"
 	"encoding/json"
 	"testing"
 	"time"
@@ -10,18 +9,6 @@ import (
 	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 )
-
-func TestLegacyMessageProjectionPreservesEmptyArrayContract(t *testing.T) {
-	for _, messages := range [][]domaincopilot.Message{nil, {}} {
-		var unavailable *Service
-		for _, result := range [][]domaincopilot.Message{markLegacyPlatformContextMessages(messages), unavailable.migrateLegacyPlatformContextMessages(t.Context(), "session", messages)} {
-			raw, err := json.Marshal(map[string]any{"items": result})
-			if err != nil || !bytes.Equal(raw, []byte(`{"items":[]}`)) {
-				t.Fatalf("required public array became null: %s, error=%v", raw, err)
-			}
-		}
-	}
-}
 
 func TestSessionMetadataArchiveTimestampMatchesPublicDTO(t *testing.T) {
 	for _, archived := range []string{"", "2026-10-25T04:00:00Z"} {

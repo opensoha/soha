@@ -181,18 +181,10 @@ func TestQ4MidFrequencyCLIGuardsAndValidation(t *testing.T) {
 func newOpsTestRuntime(t *testing.T, server *httptest.Server) Runtime {
 	t.Helper()
 	cfgPath := filepath.Join(t.TempDir(), "private", "config.json")
-	cfg := Config{
-		CurrentProfile: "ops",
-		Profiles: map[string]ProfileConfig{
-			"ops": {
-				ServerURL:   server.URL,
-				AccessToken: "ops-secret-token",
-			},
-		},
-	}
-	if err := saveConfig(cfgPath, cfg); err != nil {
-		t.Fatalf("save test config: %v", err)
-	}
+	writeTestProfileAtPath(t, cfgPath, "ops", ProfileConfig{
+		ServerURL:   server.URL,
+		AccessToken: "ops-secret-token",
+	}, true)
 	return Runtime{
 		ConfigPath: cfgPath,
 		In:         strings.NewReader(""),

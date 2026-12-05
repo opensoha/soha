@@ -32,10 +32,3 @@ Task124 发布默认配置前还要核对 dsh 的 `runtime-assembly-v1` 和一�
 用目标镜像摘要、架构、UID、只读根文件系统和挂载验证容器启动。
 Hindsight 还要检查保护 API 与独立 PostgreSQL、Gateway 的实际连通。
 分别记录离线渲染、容器启动和业务数据迁移验收。
-
-
-### 离线升级工具
-
-镜像构建配方包含显式维护入口 `/app/runtime-upgrade`，Server entrypoint不会调用它。先停止并排空执行和同步worker，将schema迁移到0144，再审核只读清单。通过受控进程环境提供 `SOHA_UPGRADE_DATABASE_URL`；apply还要求已审核digest和挂载的非空0600备份，DSN及凭据不放命令参数。`-mode rollback -digest CHECKPOINT`仅执行已说明的条件补偿，不复活旧引擎、审批或墓碑。
-
-配方变更不代表已发布镜像包含工具。Task123候选仍需真实镜像构建及兼容的已发布contracts，满足前提后才能部署。匹配源码的构建入口为 `GOWORK=off go build -o runtime-upgrade ./cmd/runtime-upgrade`，同样须先满足依赖前提。

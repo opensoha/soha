@@ -162,38 +162,6 @@ def check_web_sdk_entry():
         raise ValueError("Web resolves an SDK outside same-checkout contracts/")
 
 
-def check_npm():
-    # Historical checkouts still use the npm layout.
-    workspaces = SOURCE_PACKAGES
-    package = json.loads((ROOT / "package.json").read_text())
-    lock = json.loads((ROOT / "package-lock.json").read_text())
-    if not package.get("private") or set(package.get("workspaces", [])) != set(workspaces):
-        raise ValueError("the private root npm workspace must match the declared source packages")
-    if set(lock.get("packages", {}).get("", {}).get("workspaces", [])) != set(workspaces):
-        raise ValueError("the root npm lockfile workspace set differs from source")
-    for part, name in workspaces.items():
-        directory = ROOT / part
-        manifest = directory / "package.json"
-        if directory.resolve() != directory or manifest.is_symlink():
-            raise ValueError("workspace source directories must not redirect outside this checkout")
-        if (directory / "package-lock.json").exists() or (directory / "package-lock.json").is_symlink():
-            raise ValueError("only the root npm lockfile is an installation input for root workspaces")
-        owned = json.loads(manifest.read_text())
-        installed = ROOT / "node_modules" / name
-        linked = lock.get("packages", {}).get("node_modules/" + name, {})
-        if owned.get("name") != name or installed.resolve() != directory or not linked.get("link") or linked.get("resolved") != part:
-            raise ValueError(f"{name} must install from same-checkout {part}/")
-        if lock.get("packages", {}).get(part, {}).get("version") != owned.get("version"):
-            raise ValueError(f"root lockfile {name} identity differs from source")
-    if lock.get("packages", {}).get("agent/runtimes/dsh"):
-        raise ValueError("DSH is a separate Node24 runtime, not a root npm workspace")
-    sdk = json.loads((SDK / "package.json").read_text())
-    web = json.loads((ROOT / "web/package.json").read_text())
-    if web["dependencies"].get(sdk["name"]) != "file:../contracts":
-        raise ValueError("Web must declare the same-checkout SDK")
-    check_web_sdk_entry()
-
-
 def tidy():
     check_go()
     modules = go_modules()
@@ -277,10 +245,10 @@ def stage_web():
 
 if __name__ == "__main__":
     commands = {"check-go": check_go, "check-workspace": check_workspace,
-                "check-npm": check_npm, "tidy": tidy, "stage-web": stage_web}
+                "tidy": tidy, "stage-web": stage_web}
     try:
         if len(sys.argv) != 2 or sys.argv[1] not in commands:
-            raise ValueError("usage: source-workspace.py {check-go|check-workspace|check-npm|tidy|stage-web}")
+            raise ValueError("usage: source-workspace.py {check-go|check-workspace|tidy|stage-web}")
         commands[sys.argv[1]]()
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
         print(f"source-workspace: {error}", file=sys.stderr)

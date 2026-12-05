@@ -22,8 +22,6 @@ const (
 	defaultDevPrincipalUserID  = "67d90df8-9de4-4a7b-b3f8-86cd36f899e2"
 	defaultSystemSecret        = "soha-123456789012345678901234567890"
 	DefaultMarketplaceURL      = "https://marketplace.opensoha.com/marketplace/repositories.json"
-	LegacyMarketplaceURL       = "https://marketplace.opensoha.com/marketplace/index.json"
-	LegacyPagesMarketplaceURL  = "https://opensoha.github.io/soha-marketplace/marketplace/index.json"
 	DefaultMarketplaceSourceID = "opensoha-official"
 	jwtKeyID                   = "config-jwt-v1"
 	runnerKeyID                = "config-runner-v1"
@@ -46,7 +44,6 @@ type Config struct {
 	MCP                MCPConfig                `mapstructure:"mcp"`
 	AIGateway          AIGatewayConfig          `mapstructure:"ai_gateway"`
 	Plugins            PluginsConfig            `mapstructure:"plugins"`
-	LegacySoftware     LegacySoftwareConfig     `mapstructure:"software"`
 	Modules            ModulesConfig            `mapstructure:"modules"`
 	Assets             AssetsConfig             `mapstructure:"assets"`
 	Security           SecurityConfig           `mapstructure:"security"`
@@ -320,12 +317,6 @@ type PluginMarketplaceConfig struct {
 type PluginMarketplaceSource struct {
 	ID  string `mapstructure:"id"`
 	URL string `mapstructure:"url"`
-}
-
-// LegacySoftwareConfig is read only to prevent an object-storage cutover from
-// silently hiding packages stored at a former custom filesystem path.
-type LegacySoftwareConfig struct {
-	StorageDir string `mapstructure:"storage_dir"`
 }
 
 func (c AIGatewayConfig) ConnectorRuntimeConfigs() []AIGatewayConnectorRuntimeConfig {
@@ -899,10 +890,6 @@ func (c DatabaseConfig) ResolveMigrationPath() string {
 	candidate = os.ExpandEnv(candidate)
 	driver := normalizedDatabaseDriver(c.Driver)
 
-	if redirected := resolveLegacyMigrationFile(candidate, driver); redirected != "" {
-		return redirected
-	}
-
 	info, err := os.Stat(candidate)
 	if err == nil && info.IsDir() {
 		driverSpecific := filepath.Join(candidate, driver)
@@ -1122,19 +1109,4 @@ func normalizedDatabaseDriver(raw string) string {
 		return "postgres"
 	}
 	return driver
-}
-
-func resolveLegacyMigrationFile(candidate, driver string) string {
-	clean := filepath.Clean(candidate)
-	if filepath.Base(clean) != "0001_init.sql" {
-		return ""
-	}
-	if filepath.Base(filepath.Dir(clean)) != "migrations" {
-		return ""
-	}
-	driverSpecific := filepath.Join(filepath.Dir(clean), driver, "0001_init.sql")
-	if _, err := os.Stat(driverSpecific); err == nil {
-		return driverSpecific
-	}
-	return ""
 }

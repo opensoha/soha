@@ -3,7 +3,6 @@ package resource
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 
@@ -13,7 +12,6 @@ import (
 	di "github.com/opensoha/soha/internal/domain/identity"
 	dr "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
-	"sigs.k8s.io/yaml"
 )
 
 const tlsGatewayAPIGroup = "gateway.networking.k8s.io"
@@ -61,9 +59,6 @@ func (n *Network) readTLSSources(ctx context.Context, p di.Principal, c dc.Conne
 		return refs, true, nil
 	}
 	snapshot, err := n.readTopologySnapshot(ctx, c, request)
-	if errors.Is(err, cr.ErrNetworkTopologySnapshotUnsupported) && c.Summary.ConnectionMode == dc.ConnectionModeAgent {
-		return n.readLegacyTLSSources(ctx, p, c, request, refs, partial)
-	}
 	if err != nil {
 		return refs, true, nil
 	}
@@ -130,63 +125,6 @@ func (n *Network) collectTLSSnapshotSources(ctx context.Context, p di.Principal,
 		}
 	}
 	return partial
-}
-
-// Older Agents can still return source declarations using the existing inventory
-// and authorized named read. No Secret or Certificate YAML is requested here.
-func (n *Network) readLegacyTLSSources(ctx context.Context, p di.Principal, c dc.Connection, request cr.NetworkTopologySnapshotRequest, refs map[tlsTarget][]TLSCertificateSource, partial bool) (map[tlsTarget][]TLSCertificateSource, bool, error) {
-	agent, err := n.networkAgentClient(c)
-	if err != nil {
-		return refs, true, nil
-	}
-	reader, ok := agent.(interface {
-		GetResourceYAML(context.Context, string, string, string) (dr.ResourceYAMLView, error)
-	})
-	if !ok {
-		return refs, true, nil
-	}
-	budget := cr.NetworkTopologyMaxSourceItems
-	for _, query := range request.Queries {
-		definition, _ := cr.LookupNetworkTopologySource(query.SourceID)
-		sources, listPartial := legacyTLSSourceTargets(ctx, agent, query, definition)
-		partial = partial || listPartial
-		for _, source := range sources {
-			if query.Namespace != "" && source.Namespace != query.Namespace || !n.tlsAuthorized(ctx, p, c.Summary.ID, source.Namespace, definition.Kind, source.Name, da.ActionView) {
-				continue
-			}
-			if budget == 0 {
-				return refs, true, nil
-			}
-			budget--
-			item, readErr := reader.GetResourceYAML(ctx, source.Namespace, definition.Kind, source.Name)
-			var spec tlsSourceSpec
-			if readErr != nil || len(item.Content) > cr.NetworkTopologyMaxObjectBytes || yaml.Unmarshal([]byte(item.Content), &spec) != nil || spec.Metadata.Name != source.Name || spec.Metadata.Namespace != source.Namespace {
-				partial = true
-				continue
-			}
-			partial = collectTLSReferences(definition.Kind, source.Namespace, source.Name, spec, refs) || partial
-		}
-	}
-	return refs, partial, nil
-}
-
-func legacyTLSSourceTargets(ctx context.Context, agent NetworkAgent, query cr.NetworkTopologySourceQuery, definition cr.NetworkTopologySourceDefinition) ([]tlsTarget, bool) {
-	if query.Name != "" {
-		return []tlsTarget{{query.Namespace, query.Name}}, false
-	}
-	var sources []tlsTarget
-	if definition.Kind == "Ingress" {
-		items, err := agent.ListIngresses(ctx, query.Namespace)
-		for _, item := range items {
-			sources = append(sources, tlsTarget{item.Namespace, item.Name})
-		}
-		return sources, err != nil
-	}
-	items, err := agent.ListGateways(ctx, query.Namespace)
-	for _, item := range items {
-		sources = append(sources, tlsTarget{item.Namespace, item.Name})
-	}
-	return sources, err != nil
 }
 
 func collectTLSReferences(kind, namespace, name string, spec tlsSourceSpec, refs map[tlsTarget][]TLSCertificateSource) bool {

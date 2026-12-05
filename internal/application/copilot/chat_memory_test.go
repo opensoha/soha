@@ -399,50 +399,55 @@ func TestExplicitMemorySharingRequiresPersistedSelectionAndCarriesVerifiedReceip
 	}
 }
 
-func TestClosedChatCannotSelectLegacyGlobalMemory(t *testing.T) {
+func TestClosedChatCannotSelectPrivateMemory(t *testing.T) {
 	service, _ := newInspectionAuthzTestService(map[string][]string{"reader": {appaccess.PermAIMemoryView}})
 	memory, _ := appmemory.NewService(appmemory.NewMemoryStore())
 	service.SetChatMemoryReader(memory)
 	owner := domainidentity.Principal{UserID: "owner", Roles: []string{"reader"}}
-	legacy := appmemory.Policy{ID: "legacy", Version: "v1", OwnerTypes: []string{"user"}, Enabled: true,
-		DefaultTTL: time.Hour, MaximumTTL: time.Hour, ExplicitWriteOnly: true}
-	if err := memory.PutPolicy(t.Context(), legacy); err != nil {
-		t.Fatal(err)
-	}
-	record, err := memory.PutRecord(t.Context(), appmemory.Record{ID: "legacy-memory", OwnerType: "user", OwnerID: owner.UserID,
-		ScopeHash: appmemory.Scope(owner.UserID, "chat"), SourceType: "explicit_user", PolicyVer: legacy.Version, Fact: "legacy"}, legacy)
+	policy, err := memory.SavePersonalPolicy(t.Context(), owner.UserID, appmemory.Policy{
+		Mode:              "chat",
+		Enabled:           true,
+		DefaultTTL:        time.Hour,
+		MaximumTTL:        time.Hour,
+		ExplicitWriteOnly: true,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	readOnly := false
-	for _, name := range []string{"legacy_fallback", "read_only", "read_denied", "disabled"} {
+	record, err := memory.PutRecord(t.Context(), appmemory.Record{ID: "chat-memory", OwnerType: "user", OwnerID: owner.UserID,
+		ScopeHash: appmemory.Scope(owner.UserID, "chat"), SourceType: "explicit_user", PolicyVer: policy.Version, Fact: "chat"}, policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	no := false
+	for _, name := range []string{"read_only", "read_denied", "disabled"} {
 		t.Run(name, func(t *testing.T) {
-			consent := legacy
-			consent.ID, consent.Mode = "", "chat"
+			updated := policy
+			updated.ReadEnabled = nil
+			updated.WriteEnabled = nil
+			updated.Enabled = true
 			switch name {
 			case "read_only":
-				consent.WriteEnabled = &readOnly
+				updated.WriteEnabled = &no
 			case "read_denied":
-				consent.ReadEnabled = &readOnly
+				updated.ReadEnabled = &no
 			case "disabled":
-				consent.Enabled = false
+				updated.Enabled = false
 			}
-			if name != "legacy_fallback" {
-				if _, err := memory.SavePersonalPolicy(t.Context(), owner.UserID, consent); err != nil {
-					t.Fatal(err)
-				}
+			if _, err := memory.SavePersonalPolicy(t.Context(), owner.UserID, updated); err != nil {
+				t.Fatal(err)
 			}
 			envelope := &domaincopilot.ContextEnvelope{}
 			envelope.Budgets.MaxEvidenceTokens = 16
 			err := service.appendChatMemory(t.Context(), owner, envelope, []string{record.ID})
-			if name == "legacy_fallback" || name == "read_only" {
+			if name == "read_only" {
 				if err != nil || len(envelope.Citations) != 1 || envelope.Citations[0].URI != "memory:"+record.ID {
-					t.Fatalf("readable legacy memory unavailable: %+v %v", envelope.Citations, err)
+					t.Fatalf("readable chat memory unavailable: %+v %v", envelope.Citations, err)
 				}
 				return
 			}
 			if !errors.Is(err, apperrors.ErrAccessDenied) || len(envelope.Citations) != 0 {
-				t.Fatalf("closed Chat accepted legacy global memory: %+v %v", envelope.Citations, err)
+				t.Fatalf("closed Chat accepted private memory: %+v %v", envelope.Citations, err)
 			}
 		})
 	}

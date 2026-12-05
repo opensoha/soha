@@ -89,7 +89,6 @@ type MarketplaceSource struct {
 	ID       string
 	URL      string
 	Official bool
-	Legacy   bool
 }
 
 type CompositeMarketplaceProvider struct {
@@ -136,7 +135,7 @@ func (p *CompositeMarketplaceProvider) listWithSources(ctx context.Context, filt
 	}
 	providers := make([]MarketplaceProvider, 0, len(p.providers))
 	for _, provider := range p.providers {
-		if visibleMarketplaceProvider(provider) && marketplaceProviderMatchesSource(provider, filter.SourceID) {
+		if marketplaceProviderMatchesSource(provider, filter.SourceID) {
 			providers = append(providers, provider)
 		}
 	}
@@ -198,15 +197,10 @@ func marketplaceProviderMatchesSource(provider MarketplaceProvider, sourceID str
 	}
 }
 
-func visibleMarketplaceProvider(provider MarketplaceProvider) bool {
-	remote, ok := provider.(*RemoteMarketplaceProvider)
-	return !ok || !remote.legacy
-}
-
 func (p *CompositeMarketplaceProvider) Get(ctx context.Context, ref domainplugin.PluginVersionRef) (domainplugin.MarketplacePlugin, error) {
 	var lastErr error
 	for _, provider := range p.providers {
-		if !visibleMarketplaceProvider(provider) || !marketplaceProviderMatchesSource(provider, ref.SourceID) {
+		if !marketplaceProviderMatchesSource(provider, ref.SourceID) {
 			continue
 		}
 		item, err := provider.Get(ctx, ref)
@@ -224,7 +218,7 @@ func (p *CompositeMarketplaceProvider) Get(ctx context.Context, ref domainplugin
 func (p *CompositeMarketplaceProvider) FetchManifest(ctx context.Context, ref domainplugin.PluginVersionRef) (ResolvedManifest, error) {
 	var lastErr error
 	for _, provider := range p.providers {
-		if !visibleMarketplaceProvider(provider) || !marketplaceProviderMatchesSource(provider, ref.SourceID) {
+		if !marketplaceProviderMatchesSource(provider, ref.SourceID) {
 			continue
 		}
 		resolved, err := provider.FetchManifest(ctx, ref)
@@ -242,7 +236,6 @@ func (p *CompositeMarketplaceProvider) FetchManifest(ctx context.Context, ref do
 type RemoteMarketplaceProvider struct {
 	official   bool
 	managed    bool
-	legacy     bool
 	sourceID   string
 	catalogURL string
 	client     *http.Client
@@ -263,7 +256,6 @@ func NewRemoteMarketplaceProvider(source MarketplaceSource, client *http.Client)
 	return &RemoteMarketplaceProvider{
 		sourceID:   source.ID,
 		official:   source.Official,
-		legacy:     source.Legacy,
 		catalogURL: source.URL,
 		client:     client,
 	}, nil

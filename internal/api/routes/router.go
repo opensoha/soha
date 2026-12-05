@@ -144,15 +144,6 @@ func New(cfg cfgpkg.Config, logger *zap.Logger, deps Dependencies) *http.Server 
 	router.GET("/healthz", deps.System.Healthz)
 	router.GET("/readyz", deps.System.Readyz)
 	swaggerinfra.Register(router, cfg.Swagger.Enabled, cfg.Swagger.Path)
-	apiCompat := router.Group("/api")
-	apiCompat.Use(apiMiddleware.RequireAuth())
-	{
-		apiCompat.GET("/currentUser", deps.Auth.ProCurrentUser)
-		apiCompat.GET("/currentUserDetail", deps.Auth.ProCurrentUser)
-		apiCompat.GET("/accountSettingCurrentUser", deps.Auth.ProCurrentUser)
-		apiCompat.POST("/login/outLogin", deps.Auth.ProLogout)
-	}
-	router.POST("/api/login/account", deps.Auth.ProLogin)
 
 	v1 := router.Group(cfg.HTTP.BasePath)
 	registerPublicRoutes(v1, cfg, deps)

@@ -33,7 +33,6 @@ type DataSourceStore interface {
 	GetDataSource(context.Context, string) (domainobservability.DataSource, error)
 	CreateDataSource(context.Context, domainobservability.DataSource) (domainobservability.DataSource, error)
 	UpdateDataSource(context.Context, string, domainobservability.DataSourceInput) (domainobservability.DataSource, error)
-	DisableDataSource(context.Context, string, string, string) (domainobservability.DataSource, error)
 	UpdateDataSourceValidation(context.Context, string, string, string, time.Time) (domainobservability.DataSource, error)
 }
 
@@ -143,9 +142,6 @@ func (s *Service) UpdateDataSource(ctx context.Context, principal domainidentity
 	if current.SourceKind != dataSourceKindLogs {
 		return sohaapi.ObservabilityDataSource{}, fmt.Errorf("%w: log data source not found", apperrors.ErrNotFound)
 	}
-	if isRetiredLogProviderKey(current.BackendType) {
-		return s.disableRetiredDataSource(ctx, principal, current, input)
-	}
 	item, err := s.normalizeInput(ctx, input, current.ID)
 	if err != nil {
 		return sohaapi.ObservabilityDataSource{}, err
@@ -170,18 +166,6 @@ func (s *Service) UpdateDataSource(ctx context.Context, principal domainidentity
 		return sohaapi.ObservabilityDataSource{}, err
 	}
 	s.recordMutation(ctx, principal, updated, "observability.data-source.update", "updated log data source")
-	return s.publicDataSource(updated), nil
-}
-
-func (s *Service) disableRetiredDataSource(ctx context.Context, principal domainidentity.Principal, current domainobservability.DataSource, input sohaapi.ObservabilityDataSourceInput) (sohaapi.ObservabilityDataSource, error) {
-	if input.Enabled || dataSourceBackendType(string(input.BackendType)) != dataSourceBackendType(current.BackendType) || len(input.Credentials) > 0 || len(input.ClearCredentialKeys) > 0 {
-		return sohaapi.ObservabilityDataSource{}, fmt.Errorf("%w: retired log data sources can only be disabled", apperrors.ErrInvalidArgument)
-	}
-	updated, err := s.dataSources.DisableDataSource(ctx, current.ID, current.SourceKind, current.BackendType)
-	if err != nil {
-		return sohaapi.ObservabilityDataSource{}, err
-	}
-	s.recordMutation(ctx, principal, updated, "observability.data-source.update", "disabled retired log data source")
 	return s.publicDataSource(updated), nil
 }
 
@@ -297,8 +281,6 @@ func (s *Service) publicDataSource(item domainobservability.DataSource) sohaapi.
 	}
 	status, message := sohaapi.ObservabilityDataSourceValidationStatusUnknown, item.ValidationMessage
 	switch {
-	case isRetiredLogProviderKey(item.BackendType):
-		status, message = sohaapi.ObservabilityDataSourceValidationStatusFailed, "log backend has been retired"
 	case item.ValidationStatus == "success":
 		status = sohaapi.ObservabilityDataSourceValidationStatusHealthy
 	case item.ValidationStatus == "error":
@@ -318,16 +300,10 @@ func (s *Service) publicDataSource(item domainobservability.DataSource) sohaapi.
 }
 
 func dataSourceBackendType(key string) sohaapi.ObservabilityDataSourceBackendType {
-	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "es", "elasticsearch":
-		return sohaapi.ObservabilityDataSourceBackendTypeElasticsearch
-	case "clickhouse":
-		return sohaapi.ObservabilityDataSourceBackendTypeClickHouse
-	case "loki":
+	if strings.EqualFold(strings.TrimSpace(key), "loki") {
 		return sohaapi.ObservabilityDataSourceBackendTypeLoki
-	default:
-		return sohaapi.ObservabilityDataSourceBackendTypeProvider
 	}
+	return sohaapi.ObservabilityDataSourceBackendTypeProvider
 }
 
 func (s *Service) runtimeConfig(item domainobservability.DataSource) (map[string]any, error) {

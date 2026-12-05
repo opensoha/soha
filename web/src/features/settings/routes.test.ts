@@ -4,7 +4,6 @@ import { settingsRoutes } from './routes'
 const routePages = vi.hoisted(() => ({
   backup: () => null,
   branding: () => null,
-  legacySourceConnectionDetail: () => null,
   login: () => null,
   overview: () => null,
   runtimeConfiguration: () => null,
@@ -24,9 +23,6 @@ vi.mock('./system-integrations/source-list-page', () => ({
 }))
 vi.mock('./system-integrations/source-detail-page', () => ({
   SourceConnectionDetailPage: routePages.sourceConnectionDetail,
-}))
-vi.mock('./system-integrations/legacy-detail-redirect', () => ({
-  LegacySourceConnectionDetailRedirect: routePages.legacySourceConnectionDetail,
 }))
 describe('Settings route manifest', () => {
   it('lets governance viewers reach the overview', () => {
@@ -53,7 +49,7 @@ describe('Settings route manifest', () => {
       loaded.set(route.meta.path, (await route.load()).default)
     }
 
-    expect(pageRoutes).toHaveLength(9)
+    expect(pageRoutes).toHaveLength(8)
     expect(loaded.get('/settings/overview')).toBe(routePages.overview)
     expect(loaded.get('/settings/login')).toBe(routePages.login)
     expect(loaded.get('/settings/branding')).toBe(routePages.branding)
@@ -68,9 +64,6 @@ describe('Settings route manifest', () => {
     expect(loaded.get('/settings/source-control/:integrationId')).toBe(
       routePages.sourceConnectionDetail,
     )
-    expect(loaded.get('/settings/system-integrations/source-control/:integrationId')).toBe(
-      routePages.legacySourceConnectionDetail,
-    )
   })
 
   it('does not register obsolete settings aliases', () => {
@@ -80,21 +73,8 @@ describe('Settings route manifest', () => {
     expect(paths.has('/settings/monitoring')).toBe(false)
     expect(paths.has('/settings/ai')).toBe(false)
     expect(paths.has('/settings/about')).toBe(false)
-  })
-
-  it('redirects legacy system integration routes to code sources', () => {
-    const redirectByPath = new Map(
-      settingsRoutes
-        .filter(
-          (route): route is (typeof settingsRoutes)[number] & { redirectTo: string } =>
-            'redirectTo' in route,
-        )
-        .map((route) => [route.meta.path, route.redirectTo]),
-    )
-
-    expect(redirectByPath.get('/settings/system-integrations')).toBe('/settings/source-control')
-    expect(redirectByPath.get('/settings/system-integrations/source-control')).toBe(
-      '/settings/source-control',
-    )
+    expect(paths.has('/settings/system-integrations')).toBe(false)
+    expect(paths.has('/settings/system-integrations/source-control')).toBe(false)
+    expect(paths.has('/settings/system-integrations/source-control/:integrationId')).toBe(false)
   })
 })

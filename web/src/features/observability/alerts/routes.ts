@@ -46,26 +46,4 @@ export const observabilityAlertRoutes = defineRoutes([
       return { default: module.AlertEventDetailPage }
     },
   },
-  {
-    meta: {
-      id: 'observability-alert-event-detail-compat',
-      path: '/observability/alerts/:eventId',
-      title: '告警事件详情',
-      description: '兼容旧告警事件详情入口',
-      icon: 'IconAlertTriangle',
-      group: 'observe',
-      workbenchId: 'monitoring',
-      requiresAuth: true,
-      tabbar: false,
-      navVisible: false,
-      parentId: 'monitoring-workbench-alerts',
-      permissionKey: 'observe.alerts.view',
-      scopeMode: 'passive',
-    },
-    shell: 'app',
-    load: async () => {
-      const module = await import('./detail-page')
-      return { default: module.AlertEventDetailPage }
-    },
-  },
 ] as const)

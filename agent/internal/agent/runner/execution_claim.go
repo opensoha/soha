@@ -85,7 +85,6 @@ func executorOwnedProvider(provider string) bool {
 	for _, prefix := range []string{
 		helmAgentProviderPrefix,
 		helmrelease.InitializationProviderPrefix,
-		legacyManifestAgentProviderPrefix,
 		resourceruntime.ManifestAgentProviderPrefix,
 		resourceruntime.RootCRAgentProviderPrefix,
 		resourceruntime.ManifestInitializationProviderPrefix,

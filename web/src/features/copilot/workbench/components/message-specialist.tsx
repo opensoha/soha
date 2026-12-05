@@ -1,25 +1,15 @@
 import { Tag, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { workbenchQueries } from '../queries'
-import { isReadOnlyAgentRun, isRunningExternalAgentRun } from '../agent-run-replay'
+import { isRunningExternalAgentRun } from '../agent-run-replay'
 
-export function MessageSpecialist({
-  id,
-  sessionId,
-  readOnly = false,
-}: {
-  id: string
-  sessionId: string
-  readOnly?: boolean
-}) {
+export function MessageSpecialist({ id, sessionId }: { id: string; sessionId: string }) {
   const query = useQuery({
     ...workbenchQueries.agentRuns.session(sessionId),
     refetchInterval: (state) =>
-      !readOnly &&
       state.state.data?.data.some(
         (run) =>
           run.id === id &&
-          !isReadOnlyAgentRun(run) &&
           (isRunningExternalAgentRun(run) ||
             (run.status === 'canceled' && run.output?.cancellationPending === true)),
       )
@@ -41,32 +31,23 @@ export function MessageSpecialist({
     failed: '核验失败',
     callback_timeout: '核验超时',
   }
-  const historical = readOnly || isReadOnlyAgentRun(run)
-  const stopping =
-    !historical && run.status === 'canceled' && run.output?.cancellationPending === true
+  const stopping = run.status === 'canceled' && run.output?.cancellationPending === true
   const answer = run.output?.answer ?? run.output?.summary
   return (
     <div>
       <Tag
         color={
-          historical
-            ? 'default'
-            : run.status === 'completed'
-              ? 'success'
-              : isRunningExternalAgentRun(run) || stopping
-                ? 'processing'
-                : 'default'
+          run.status === 'completed'
+            ? 'success'
+            : isRunningExternalAgentRun(run) || stopping
+              ? 'processing'
+              : 'default'
         }
       >
-        {historical
-          ? '旧版专业任务记录'
-          : stopping
-            ? '等待停止确认'
-            : (label[run.status] ?? run.status)}
+        {stopping ? '等待停止确认' : (label[run.status] ?? run.status)}
       </Tag>
       <Typography.Paragraph type="secondary">
-        独立上下文 · 只读权限 · {historical ? '' : '随主任务取消 · '}已调用{' '}
-        {run.toolExecutions?.length ?? 0} 次工具
+        独立上下文 · 只读权限 · 随主任务取消 · 已调用 {run.toolExecutions?.length ?? 0} 次工具
       </Typography.Paragraph>
       {typeof answer === 'string' && answer ? (
         <Typography.Paragraph>{answer}</Typography.Paragraph>

@@ -18,41 +18,47 @@ func TestValidatorExternalConnectorSecurityBoundaries(t *testing.T) {
 	}{
 		{
 			name: "HTTP private IP",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "secret:http", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
 				"url": "https://127.0.0.1/runbook", "allowedHosts": []string{"127.0.0.1"}, "maxBytes": 1024,
 			}},
 		},
 		{
 			name: "Git traversal",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindGit, SecretRef: "secret:git", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindGit, SecretRef: "soha://secrets/git-cred/versions/1", Config: map[string]any{
 				"repositoryUrl": "https://git.example.com/team/runbooks.git", "allowedHosts": []string{"git.example.com"},
 				"branch": "main", "path": "../secrets", "depth": 1, "maxBytes": 1024,
 			}},
 		},
 		{
 			name: "Object bucket bounds",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindObject, SecretRef: "secret:object", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindObject, SecretRef: "soha://secrets/object-cred/versions/1", Config: map[string]any{
 				"endpoint": "https://objects.example.com", "allowedHosts": []string{"objects.example.com"},
 				"bucket": "A", "prefix": "runbooks", "maxObjects": 10, "maxBytes": 1024,
 			}},
 		},
 		{
 			name: "Inline credential",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "secret:http", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
 				"url": "https://docs.example.com", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
 				"token": "must-not-be-stored",
 			}},
 		},
 		{
 			name: "Non-standard port",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "secret:http", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
 				"url": "https://docs.example.com:8443/runbook", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
 			}},
 		},
 		{
 			name: "Encoded URL traversal",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "secret:http", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
 				"url": "https://docs.example.com/%2e%2e/private", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
+			}},
+		},
+		{
+			name: "Legacy secret reference rejected",
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "secret:http", Config: map[string]any{
+				"url": "https://docs.example.com/runbooks", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
 			}},
 		},
 	}
@@ -73,14 +79,11 @@ func TestValidatorAcceptsBoundedExternalConnectors(t *testing.T) {
 		{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/" + uuid.NewString() + "/versions/1", Config: map[string]any{
 			"url": "https://docs.example.com/runbooks", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
 		}},
-		{Kind: domainknowledge.SourceKindHTTP, SecretRef: "secret:http", Config: map[string]any{
-			"url": "https://docs.example.com/runbooks", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
-		}},
-		{Kind: domainknowledge.SourceKindGit, SecretRef: "secret:git", Config: map[string]any{
+		{Kind: domainknowledge.SourceKindGit, SecretRef: "soha://secrets/" + uuid.NewString() + "/versions/1", Config: map[string]any{
 			"repositoryUrl": "https://git.example.com/team/runbooks.git", "allowedHosts": []string{"git.example.com"},
 			"branch": "main", "path": "docs/runbooks", "depth": 1, "maxBytes": 4096,
 		}},
-		{Kind: domainknowledge.SourceKindObject, SecretRef: "secret:object", Config: map[string]any{
+		{Kind: domainknowledge.SourceKindObject, SecretRef: "soha://secrets/" + uuid.NewString() + "/versions/1", Config: map[string]any{
 			"endpoint": "https://objects.example.com", "allowedHosts": []string{"objects.example.com"},
 			"bucket": "team-runbooks", "prefix": "production", "maxObjects": 100, "maxBytes": 4096,
 		}},
@@ -106,7 +109,7 @@ func TestExternalAdapterUsesValidatedAbstractFetcher(t *testing.T) {
 	t.Parallel()
 	loader := ProductionLoader(fetcherStub{}, NewValidator())
 	documents, cursor, err := loader.Load(context.Background(), domainidentity.Principal{}, domainknowledge.Source{
-		Kind: domainknowledge.SourceKindHTTP, ConfigRef: "secret:http", Config: map[string]any{
+		Kind: domainknowledge.SourceKindHTTP, ConfigRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
 			"url": "https://docs.example.com/runbooks", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
 		},
 	})

@@ -15,7 +15,6 @@ import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainnetworkproxy "github.com/opensoha/soha/internal/domain/networkproxy"
 	domainnetworkruntime "github.com/opensoha/soha/internal/domain/networkruntime"
-	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/operationentry"
 	"github.com/opensoha/soha/internal/platform/requestctx"
 )
@@ -84,12 +83,8 @@ func (s *EnrollmentService) Create(ctx context.Context, principal domainidentity
 		return domainnetworkruntime.EnrollmentSecret{}, err
 	}
 	if input.RuntimeKind == "proxy" {
-		instance, err := s.proxy.Get(ctx, input.RuntimeID)
-		if err != nil {
+		if _, err := s.proxy.Get(ctx, input.RuntimeID); err != nil {
 			return domainnetworkruntime.EnrollmentSecret{}, err
-		}
-		if domainnetworkproxy.RetiredEngine(instance.Engine) {
-			return domainnetworkruntime.EnrollmentSecret{}, apperrors.NewBusiness(apperrors.ErrUnsupportedOperation, domainnetworkproxy.RetiredEngineErrorCode, domainnetworkproxy.RetiredEngineMessageEN, domainnetworkproxy.RetiredEngineMessageZH)
 		}
 	}
 

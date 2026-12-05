@@ -53,14 +53,15 @@ commands explicitly identify Root or component cwd. Preserve the independent
 
 ## Consumer Revision Evidence
 
-- `compat/consumer-revisions.json` owns fixed consumer source revisions. Keep
-  existing reviewed pins unless an explicit revision update is part of the task.
+- `compat/consumer-revisions.json` owns fixed external consumer source revisions
+  (`soha-app`). Keep existing reviewed pins unless an explicit revision update is part of the task.
 - `scripts/select-consumer-revision.mjs` requires a full commit for each selected
-  consumer; missing entries never fall back to `main`. Test selector changes with
+  external consumer; missing entries never fall back to `main`. Test selector changes with
   `node --test scripts/select-consumer-revision.checks.mjs`.
-- Root CI uses pinned revisions fetched from the canonical Root repository; App
-  remains an external repository. Historical consumer IDs in the matrix are stable
-  compatibility labels. A latest-branch qualification needs explicit checkout/layout
+- Root CI checks monorepo consumers (`soha`, `soha-web`, `soha-cli`, `soha-agent`,
+  `soha-skills`) through the `internal-source` job and checks external consumer
+  `soha-app` (`opensoha/soha-app`) at its pinned revision in both `declared` and
+  `candidate-source` modes. A latest-branch qualification needs explicit checkout/layout
   selection and its own evidence; do not pass unsupported options to the current
   workflow or rewrite the fixed manifest. Record actual source SHAs, not only ref names.
 - Adding a consumer requires the real checker support, workflow matrix entry and
@@ -80,13 +81,11 @@ pnpm run check:internal-consumers
 git diff --check
 ```
 
-The matrix retains declared evidence for all six pinned external consumers. Candidate
-evidence uses `internal-source` for migrated Root Core/CLI/Agent, and `candidate-source`
-for pinned external Web/App/Skills. These are distinct guarantees: new Go module identity
-is not a drop-in SDK replacement for an unchanged legacy consumer. The full five-consumer
-internal-source job is separate. Go declared mode uses `--declared --archived-declared-sdk`
-for the preserved legacy SDK; original module paths, checksums and pins stay unchanged.
-Never substitute same-source success for that matrix.
+The matrix validates external consumer `soha-app` in both `declared` and
+`candidate-source` modes using its pinned revision in `compat/consumer-revisions.json`,
+separately from the five-consumer `internal-source` job covering monorepo Core, Web,
+CLI, Agent, and Skills. Never substitute same-source success for external consumer
+compatibility evidence.
 
 Use the current `scripts/check-consumers.mjs` and CI matrix for supported consumer
 names and options; a selected-consumer run does not replace the full required matrix.

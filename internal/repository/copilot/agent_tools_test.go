@@ -126,43 +126,6 @@ func TestCancellationAcknowledgementOnlyAcceptsClaimedRunner(t *testing.T) {
 	}
 }
 
-func TestReadOnlyRunnerWritesDeniedUnderLockedCurrentState(t *testing.T) {
-	for _, reason := range []string{"native", "explicit", "reconciliation"} {
-		for _, operation := range []string{"tool", "callback", "delegate"} {
-			t.Run(reason+"/"+operation, func(t *testing.T) {
-				repo, mock := newAgentRunRepository(t)
-				run := domaincopilot.AgentRun{ID: "parent", CreatedBy: "owner", SessionID: "session", ProviderKind: "hermes", Status: "running", ClaimedByAgentID: "runner", CallbackToken: "valid", Output: map[string]any{}, CreatedAt: time.Now(), UpdatedAt: time.Now()}
-				switch reason {
-				case "native":
-					run.ProviderKind = "native"
-				case "explicit":
-					run.Output["executionReadOnly"] = true
-				case "reconciliation":
-					run.Output["stopReason"] = "legacy_reconciliation_required"
-				}
-				expectLockedAgentRun(mock, run)
-				mock.ExpectRollback()
-				input := domaincopilot.AgentRunCallbackInput{RunID: run.ID, AgentID: "runner", CallbackToken: "valid", Status: "running", Payload: map[string]any{"executionReadOnly": false}, ToolExecutions: []domaincopilot.ToolExecution{{ID: "next", ToolName: "knowledge.search", Status: "running"}}}
-				var err error
-				switch operation {
-				case "tool":
-					_, err = repo.BeginAgentToolCall(t.Context(), input)
-				case "callback":
-					_, err = repo.UpdateAgentRunCallback(t.Context(), input)
-				case "delegate":
-					_, err = repo.CreateDelegatedAgentRun(t.Context(), run.ID, domaincopilot.AgentRun{ID: "parent:specialist", ParentRunID: run.ID, CreatedBy: run.CreatedBy, SessionID: run.SessionID})
-				}
-				if !errors.Is(err, apperrors.ErrAccessDenied) {
-					t.Fatalf("readonly %s: %v", operation, err)
-				}
-				if err = mock.ExpectationsWereMet(); err != nil {
-					t.Fatal(err)
-				}
-			})
-		}
-	}
-}
-
 func TestProfessionalRunnerReservationPreservesExistingToolBudgetAndConcurrency(t *testing.T) {
 	repo, mock := newAgentRunRepository(t)
 	run := domaincopilot.AgentRun{ID: "professional", CapabilityID: "performance", ProviderKind: "hermes", Status: "running", ClaimedByAgentID: "runner", CallbackToken: "valid", ToolExecutions: make([]domaincopilot.ToolExecution, 9), AnalysisArtifacts: make([]domaincopilot.AnalysisArtifact, 4), CreatedAt: time.Now(), UpdatedAt: time.Now()}

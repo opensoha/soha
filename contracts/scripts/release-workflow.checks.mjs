@@ -170,10 +170,12 @@ test("Root publisher preserves CI, protected OIDC stage and exact source handoff
   assert.equal(JSON.stringify(workflow.jobs.artifacts).includes("npm@12"), false);
   assert.ok(workflow.jobs.artifacts.steps.some((step) => step.run?.includes("release:artifacts")));
   assert.equal(steps.some((step) => step.run?.includes("release:artifacts")), false);
+  const install = workflow.jobs.artifacts.steps.find((step) => step.name === "Install exact source workspace");
+  assert.equal(install.if, "inputs.publish_mode != 'recover'");
+  assert.equal(install.run, "pnpm install --frozen-lockfile");
   const prepare = workflow.jobs.artifacts.steps.find((step) => step.run?.includes("release:artifacts"));
   assert.equal(prepare.if, "inputs.publish_mode != 'recover'");
-  assert.match(prepare.run, /pnpm --filter @opensoha\/contracts run release:artifacts/);
-  assert.match(prepare.run, /else\s+npm run release:artifacts/);
+  assert.equal(prepare.run, "pnpm --filter @opensoha/contracts run release:artifacts --consumer-matrix dist/release/consumer-matrix.json");
   const restore = workflow.jobs.artifacts.steps.findIndex((step) => step.with?.["run-id"]);
   assert(restore > workflow.jobs.artifacts.steps.findIndex((step) => step.run === "node scripts/verify-stage-run.mjs"));
   assert.equal(workflow.jobs.artifacts.steps[restore].with.name, "contracts-staged-${{ needs.identity.outputs.sha }}");
@@ -234,7 +236,7 @@ test("recovery binds trusted control checkout to the workflow SHA without replac
   assert.deepEqual(checkout.with, {
     repository: "opensoha/soha", ref: "${{ github.workflow_sha }}", path: ".release-control", "fetch-depth": 0,
     "persist-credentials": false, "sparse-checkout-cone-mode": false,
-    "sparse-checkout": "scripts/release-control.py\nscripts/publish-release-assets.py\n.github/release-components.json\n.github/legacy-retirement.json\n",
+    "sparse-checkout": "scripts/release-control.py\nscripts/publish-release-assets.py\n.github/release-components.json\n",
   });
   assert.equal(workflow.jobs.release.env.RELEASE_CONTROL_SHA, "${{ github.workflow_sha }}");
   assert.equal(steps[0].with.ref, "${{ needs.identity.outputs.sha }}");

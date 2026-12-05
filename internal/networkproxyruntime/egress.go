@@ -226,9 +226,9 @@ func (e *engine) guardPreparedConfiguration(ctx context.Context, doc map[string]
 		if err == nil {
 			err = gate.mihomo(doc)
 		}
-	case domain.EngineSingBox:
+	case dialectSingBox:
 		err = gate.singBox(doc)
-	case domain.EngineV2Ray:
+	case dialectV2Ray:
 		err = gate.v2ray(doc)
 	default:
 		err = errUnsafeConfiguration

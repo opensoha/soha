@@ -419,7 +419,7 @@ func (s *Service) selectQueryableSource(ctx context.Context, dataSourceID string
 		if err != nil {
 			return domaincopilot.DataSource{}, err
 		}
-		if source.Enabled && !source.RetiredBackend() {
+		if source.Enabled {
 			ok, err := supports(ctx, source)
 			if err != nil || ok {
 				return source, err
@@ -433,7 +433,7 @@ func (s *Service) selectQueryableSource(ctx context.Context, dataSourceID string
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
 	for _, source := range items {
-		if !source.Enabled || source.RetiredBackend() {
+		if !source.Enabled {
 			continue
 		}
 		ok, err := supports(ctx, source)

@@ -91,7 +91,6 @@ type TeamBindingStore interface {
 
 type ExternalIdentityStore interface {
 	FindIdentity(context.Context, string, string, string) (domainidentity.OIDCIdentity, error)
-	MigrateOIDCIdentity(context.Context, domainidentity.OIDCIdentity, string) error
 	ListIdentitiesByUserID(context.Context, string) ([]domainidentity.OIDCIdentity, error)
 	UpsertOIDCIdentity(context.Context, domainidentity.OIDCIdentity) error
 }
@@ -524,7 +523,7 @@ func (s *Service) ParseAccessToken(ctx context.Context, accessToken string) (dom
 	if err != nil {
 		return domainidentity.Principal{}, domainidentity.AccessContext{}, err
 	}
-	if session.AuthzVersion < authzState.AuthzVersion || (claims.AuthzVersion != nil && *claims.AuthzVersion != authzState.AuthzVersion) {
+	if session.AuthzVersion < authzState.AuthzVersion || claims.AuthzVersion == nil || *claims.AuthzVersion != authzState.AuthzVersion {
 		return domainidentity.Principal{}, domainidentity.AccessContext{}, fmt.Errorf("%w: authorization changed, refresh required", apperrors.ErrUnauthorized)
 	}
 	// Session refresh cannot make a token's embedded memberships authoritative again.
@@ -1439,20 +1438,17 @@ func (s *Service) reconcileOIDCUser(ctx context.Context, profile oidcProfile, oi
 	}
 	profile = normalizeOIDCProfile(profile, oidcCfg)
 	providerID := firstNonEmpty(strings.TrimSpace(provider.ID), strings.TrimSpace(oidcCfg.ProviderName))
-	legacyProviderID := strings.TrimSpace(oidcCfg.ProviderName)
-	identity, migratedLegacyIdentity, identityErr := s.findOrMigrateOIDCIdentity(ctx, profile, providerID, legacyProviderID)
+	identity, identityErr := s.identities.FindIdentity(ctx, "oidc", providerID, profile.Sub)
 	if identityErr != nil && !errors.Is(identityErr, apperrors.ErrNotFound) {
-		return domainidentity.Principal{}, identityErr
+		return domainidentity.Principal{}, fmt.Errorf("find oidc identity: %w", identityErr)
 	}
 	user, err := s.resolveOIDCAccount(ctx, identity, identityErr, profile)
 	if err != nil {
 		return domainidentity.Principal{}, err
 	}
 
-	if !migratedLegacyIdentity {
-		if err := s.upsertOIDCIdentity(ctx, user.ID, providerID, profile); err != nil {
-			return domainidentity.Principal{}, fmt.Errorf("upsert oidc identity: %w", err)
-		}
+	if err := s.upsertOIDCIdentity(ctx, user.ID, providerID, profile); err != nil {
+		return domainidentity.Principal{}, fmt.Errorf("upsert oidc identity: %w", err)
 	}
 
 	roles, err := s.authorization.ListRoles(ctx, user.ID)
@@ -1478,30 +1474,6 @@ func normalizeOIDCProfile(profile oidcProfile, cfg appconfig.OIDC) oidcProfile {
 		profile.Name = firstNonEmpty(profile.PreferredUsername, profile.Email, profile.Sub)
 	}
 	return profile
-}
-
-func (s *Service) findOrMigrateOIDCIdentity(ctx context.Context, profile oidcProfile, providerID, legacyProviderID string) (domainidentity.OIDCIdentity, bool, error) {
-	identity, err := s.identities.FindIdentity(ctx, "oidc", providerID, profile.Sub)
-	if !errors.Is(err, apperrors.ErrNotFound) || legacyProviderID == "" || legacyProviderID == providerID {
-		if err != nil && !errors.Is(err, apperrors.ErrNotFound) {
-			return domainidentity.OIDCIdentity{}, false, fmt.Errorf("find oidc identity: %w", err)
-		}
-		return identity, false, err
-	}
-	legacyIdentity, err := s.identities.FindIdentity(ctx, "oidc", legacyProviderID, profile.Sub)
-	if err != nil {
-		if !errors.Is(err, apperrors.ErrNotFound) {
-			return domainidentity.OIDCIdentity{}, false, fmt.Errorf("find oidc identity: %w", err)
-		}
-		return domainidentity.OIDCIdentity{}, false, err
-	}
-	legacyIdentity.Profile = loginProfilePayload(profile.Raw, profile.Email, profile.Name)
-	legacyIdentity.LastLoginAt = time.Now().UTC()
-	if err := s.identities.MigrateOIDCIdentity(ctx, legacyIdentity, providerID); err != nil {
-		return domainidentity.OIDCIdentity{}, false, fmt.Errorf("migrate oidc identity: %w", err)
-	}
-	legacyIdentity.ProviderID = providerID
-	return legacyIdentity, true, nil
 }
 
 func (s *Service) resolveOIDCAccount(ctx context.Context, identity domainidentity.OIDCIdentity, identityErr error, profile oidcProfile) (domainidentity.User, error) {

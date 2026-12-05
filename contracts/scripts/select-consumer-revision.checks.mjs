@@ -45,21 +45,16 @@ test('prototype keys are not consumers', () => {
   assert.throws(() => selectConsumerRevision(revisions, 'toString'), /Missing reviewed/)
 })
 
-test('external historical checkouts use Root without changing reviewed commit pins', () => {
+test('external consumer manifest pins only external consumers and maps to their repositories', () => {
   const manifest = JSON.parse(readFileSync(new URL('../compat/consumer-revisions.json', import.meta.url), 'utf8'))
   assert.deepEqual(manifest, {
-    soha: 'a0885220969bc6a37ac75672214e6fe0b6d2926a',
-    'soha-web': '83bcb548005e34ecf86bfc5b56804e680b0d5898',
-    'soha-app': 'e51ef3fc0e46d89d62da79bf4cc1813ff797049b',
-    'soha-cli': '71301b9fb9f9f2b4acd500483c08094a1b9be83a',
-    'soha-agent': 'd8ce67c5b52b9b314e8fd6c1f42af9a0313e6db2',
-    'soha-skills': 'e562189e1416a9e2f8c72f9018e2236dc8d23dd1',
+    'soha-app': '34d071373eba31d1e328dca9255a61a8cbc6fc53',
   })
-  for (const consumer of Object.keys(manifest)) {
-    assert.equal(selectConsumerRepository(consumer), consumer === 'soha-app' ? 'opensoha/soha-app' : 'opensoha/soha')
-    assert.equal(selectConsumerRevision(manifest, consumer), manifest[consumer])
+  assert.equal(selectConsumerRepository('soha-app'), 'opensoha/soha-app')
+  assert.equal(selectConsumerRevision(manifest, 'soha-app'), manifest['soha-app'])
+  for (const unknown of ['soha', 'soha-web', 'other', 'toString']) {
+    assert.throws(() => selectConsumerRepository(unknown), /Unknown consumer/)
   }
-  assert.throws(() => selectConsumerRepository('other'), /Unknown consumer/)
 })
 
 test('trusted selector reads the original source pins and always emits App repository', (t) => {

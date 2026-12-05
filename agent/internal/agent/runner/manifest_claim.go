@@ -12,8 +12,6 @@ import (
 
 // These wire values are owned by Contracts' claimExecutionTask specification.
 // The SDK's HTTP transport hook lets the runner inspect the claim response.
-const legacyManifestAgentProviderPrefix = "manifest_agent."
-
 const (
 	manifestAdmissionCapability     = "manifest.delivery-admission.v1"
 	manifestAdmissionProviderPrefix = "manifest_delivery_v1."
@@ -103,7 +101,6 @@ func (r *Runner) standaloneManifestProviders() []string {
 		return nil
 	}
 	return []string{
-		legacyManifestAgentProviderPrefix + r.manifestClusterID,
 		resourceruntime.ManifestAgentProviderPrefix + r.manifestClusterID,
 		resourceruntime.RootCRAgentProviderPrefix + r.manifestClusterID,
 	}

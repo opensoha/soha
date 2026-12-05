@@ -9,7 +9,6 @@ import (
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainknowledge "github.com/opensoha/soha/internal/domain/knowledge"
-	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 type gatewayToolInvokerStub struct {
@@ -52,11 +51,8 @@ func TestGatewayFetcherDoesNotMapLegacyOrMalformedCredentials(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err = fetcher.Fetch(t.Context(), FetchRequest{Kind: domainknowledge.SourceKindGit, SecretRef: ref})
-			if err == nil || invoker.request.ToolName != "" {
-				t.Fatal("unsupported credential reached Gateway")
-			}
-			if secretRefPattern.MatchString(ref) && !errors.Is(err, apperrors.ErrUnsupportedOperation) {
-				t.Fatalf("legacy reference refusal: %v", err)
+			if !errors.Is(err, domainknowledge.ErrInvalidInput) || invoker.request.ToolName != "" {
+				t.Fatalf("unsupported credential reached Gateway or wrong error: %v", err)
 			}
 		})
 	}

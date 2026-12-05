@@ -1184,10 +1184,8 @@ func (r *Runner) executeCLIAgentRun(ctx context.Context, run AgentRun, spec agen
 		args = append(args, promptArg, prompt)
 	}
 	if skillArg := strings.TrimSpace(spec.SkillArg); skillArg != "" {
-		for _, skill := range commandSkillArgs(run, spec) {
-			if trimmed := strings.TrimSpace(skill); trimmed != "" {
-				args = append(args, skillArg, trimmed)
-			}
+		for _, skill := range compactStringSlice(run.SkillIDs) {
+			args = append(args, skillArg, skill)
 		}
 	}
 	if providerSkillArg := strings.TrimSpace(spec.ProviderSkillArg); providerSkillArg != "" {
@@ -2258,18 +2256,6 @@ func providerSkillRefs(bindings []map[string]any) []string {
 		out = append(out, value)
 	}
 	return out
-}
-
-func commandSkillArgs(run AgentRun, spec agentProviderCommandSpec) []string {
-	// Backward compatibility: older Hermes configs used skill_arg=-s and left
-	// provider_skill_arg empty. In that case, pass provider-native refs through
-	// the skill arg so Hermes still receives its own skill names.
-	if strings.TrimSpace(spec.ProviderSkillArg) == "" {
-		if refs := providerSkillRefs(run.SkillBindings); len(refs) > 0 {
-			return refs
-		}
-	}
-	return compactStringSlice(run.SkillIDs)
 }
 
 func commandProviderSkillArgs(run AgentRun, spec agentProviderCommandSpec) []string {

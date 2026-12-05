@@ -72,7 +72,7 @@ users:
 				t.Fatal(err)
 			}
 			router := gin.New()
-			registerResourceYAMLRoutes(router.Group("/platform", authMiddleware("test-token")), client, actionPolicy{})
+			registerResourceYAMLReadRoutes(router.Group("/platform", authMiddleware("test-token")), client)
 			target := "/platform/resources/graph?" + url.Values{"kind": {root.kind}, "name": {"root"}, "namespace": {root.namespace}}.Encode()
 			for _, authorized := range []bool{false, true} {
 				request := httptest.NewRequest(http.MethodGet, target, nil)

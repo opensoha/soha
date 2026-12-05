@@ -224,9 +224,6 @@ func (s *Service) queuedDSHBindings(ctx context.Context, principal domainidentit
 }
 
 func (s *Service) acceptedNativeMessageResult(ctx context.Context, principal domainidentity.Principal, session domaincopilot.Session, run domaincopilot.AgentRun, input domaincopilot.WorkbenchSendMessageInput) (domaincopilot.WorkbenchStreamResult, error) {
-	if legacyExecutionReadOnly(run) {
-		return queuedNativeMessageResult(run, input, nil), nil
-	}
 	memoryMode := "chat"
 	if isPersonalSession(session) {
 		memoryMode = "heya"
@@ -715,8 +712,8 @@ func (s *Service) ResumeAgentRun(ctx context.Context, principal domainidentity.P
 	if _, err := s.ownedSession(ctx, principal, lease.Run.SessionID); err != nil {
 		return domaincopilot.AgentRun{}, err
 	}
-	if lease.Run.ProviderKind != "dsh" || legacyExecutionReadOnly(lease.Run) {
-		return domaincopilot.AgentRun{}, fmt.Errorf("%w: legacy run requires migration, drain or reconciliation; checkpoint resume is disabled", apperrors.ErrConflict)
+	if lease.Run.ProviderKind != "dsh" {
+		return domaincopilot.AgentRun{}, fmt.Errorf("%w: checkpoint resume requires a DSH run", apperrors.ErrConflict)
 	}
 	run, err := store.ResumeNativeRun(ctx, principal.UserID, id, input)
 	run.CallbackToken = ""

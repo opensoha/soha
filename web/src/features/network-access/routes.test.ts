@@ -103,18 +103,6 @@ describe('network access routes', () => {
       ],
       ['network-access-settings', '/network-access/settings', 'network-access-settings', undefined],
       [
-        'network-access-wifi',
-        '/network-access/wifi',
-        'network-access-wifi',
-        'network_access.sites.view',
-      ],
-      [
-        'network-access-wired',
-        '/network-access/wired',
-        'network-access-wired',
-        'network_access.sites.view',
-      ],
-      [
         'network-access-ssids',
         '/network-access/ssids',
         'network-access-ssids',
@@ -248,12 +236,8 @@ describe('network access routes', () => {
         'network_access.vpn_dashboard.view',
       ],
     ])
-    expect(routes.find(({ meta }) => meta.id === 'network-access-wifi')?.redirectTo).toBe(
-      '/network-access/user-admission',
-    )
-    expect(routes.find(({ meta }) => meta.id === 'network-access-wired')?.redirectTo).toBe(
-      '/network-access/user-admission',
-    )
+    expect(routes.find(({ meta }) => meta.id === 'network-access-wifi')).toBeUndefined()
+    expect(routes.find(({ meta }) => meta.id === 'network-access-wired')).toBeUndefined()
     for (const id of [
       'network-access-ssids',
       'network-access-nas-bindings',

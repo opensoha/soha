@@ -98,22 +98,11 @@ func providerRuntimeStatus(provider sohaapi.ObservabilityProviderDefinition, dat
 }
 
 func providerKeyForDataSource(item domainobservability.DataSource) string {
-	key := strings.ToLower(strings.TrimSpace(item.BackendType))
-	if key == "es" {
-		return "elasticsearch"
-	}
-	return key
-}
-
-func isRetiredLogProviderKey(key string) bool {
-	return domainobservability.IsRetiredBackend("logs", key)
+	return strings.ToLower(strings.TrimSpace(item.BackendType))
 }
 
 func (s *Service) resolveProvider(ctx context.Context, providerKey string) (resolvedProvider, bool, error) {
 	providerKey = strings.ToLower(strings.TrimSpace(providerKey))
-	if providerKey == "es" {
-		providerKey = "elasticsearch"
-	}
 	providers, err := s.providerCatalog(ctx)
 	if err != nil {
 		return resolvedProvider{}, false, err
@@ -150,8 +139,7 @@ func (s *Service) providerCatalog(ctx context.Context) ([]resolvedProvider, erro
 		}
 		for _, contribution := range plugin.Manifest.ExtensionPoints.Observability.Providers {
 			key := strings.ToLower(strings.TrimSpace(contribution.ProviderKey))
-			// A plugin must never inherit the credentials of a retired built-in source.
-			if key == "" || isRetiredLogProviderKey(key) || domainobservability.IsRetiredBackend("traces", key) {
+			if key == "" {
 				continue
 			}
 			if _, exists := seen[key]; exists {

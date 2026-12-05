@@ -19,9 +19,6 @@ type chatDelegateRepository interface {
 }
 
 func (s *Service) delegateChatSpecialist(ctx context.Context, parent domaincopilot.AgentRun, input map[string]any) (map[string]any, error) {
-	if legacyExecutionReadOnly(parent) {
-		return nil, fmt.Errorf("%w: specialist parent execution is read-only", apperrors.ErrAccessDenied)
-	}
 	query := strings.TrimSpace(stringValue(input["query"]))
 	if parent.ParentRunID != "" || query == "" || len([]rune(query)) > 2048 {
 		return nil, fmt.Errorf("%w: one specialist requires a bounded question; recursive delegation is disabled", apperrors.ErrInvalidArgument)

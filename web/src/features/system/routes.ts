@@ -144,23 +144,4 @@ export const systemRoutes = defineRoutes([
       return { default: module.OperationLogsPage }
     },
   },
-  {
-    meta: {
-      id: 'identity-audit',
-      path: '/identity/audit',
-      title: 'Audit',
-      description: '审计日志兼容入口',
-      icon: 'IconFile',
-      group: 'identity',
-      workbenchId: 'settings',
-      requiresAuth: true,
-      tabbar: false,
-      navVisible: false,
-      permissionKey: 'system.audit.view',
-      scopeMode: 'passive',
-      workspace: 'system',
-    },
-    shell: 'app',
-    redirectTo: '/system/audit',
-  },
 ] as const)

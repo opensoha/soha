@@ -63,10 +63,7 @@ func runProfile(ctx context.Context, args []string, rt Runtime) error {
 		if !ok {
 			return fmt.Errorf("profile %q is not configured", name)
 		}
-		view := profile
-		view.AccessToken = redactToken(view.AccessToken)
-		view.RefreshToken = redactToken(view.RefreshToken)
-		return writePrettyJSON(rt.Out, map[string]any{"name": name, "profile": view})
+		return writePrettyJSON(rt.Out, map[string]any{"name": name, "profile": profile})
 	default:
 		return fmt.Errorf("unknown profile command %q", args[0])
 	}
@@ -225,7 +222,7 @@ func removeLocalProfile(ctx context.Context, rt Runtime, name string) error {
 }
 
 func profileHasCredentials(p ProfileConfig) bool {
-	return p.AccessToken != "" || p.RefreshToken != "" || p.CredentialRef != ""
+	return p.CredentialRef != ""
 }
 func persistSetupProfile(ctx context.Context, rt Runtime, name string, desired ProfileConfig, overwriteID, overwriteName, overwriteSkill bool) error {
 	unlock, err := lockProfile(ctx, rt, desired.ServerURL, name)

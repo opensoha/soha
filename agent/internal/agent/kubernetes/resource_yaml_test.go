@@ -61,7 +61,7 @@ data:
 	}
 }
 
-func TestResourceYAMLNamespaceFallbackIsLegacyOnly(t *testing.T) {
+func TestResourceYAMLRequiresExplicitNamespace(t *testing.T) {
 	gvr := schema.GroupVersionResource{Version: "v1", Resource: "configmaps"}
 	const content = `
 apiVersion: v1
@@ -84,12 +84,14 @@ metadata:
 	if _, _, err := client.EditObservedResourceYAML(t.Context(), "", "ConfigMap", "app-config", content, false); !apierrors.IsBadRequest(err) {
 		t.Fatalf("observed edit with omitted namespace: %v", err)
 	}
-	if len(dynamic.Actions()) != 0 {
-		t.Fatal("observed edit with omitted namespace reached Kubernetes")
+	if _, err := client.ApplyResourceYAML(t.Context(), "", "ConfigMap", "app-config", content); !apierrors.IsBadRequest(err) {
+		t.Fatalf("apply with omitted namespace: %v", err)
 	}
-	view, err := client.ApplyResourceYAML(t.Context(), "", "ConfigMap", "app-config", content)
-	if err != nil || view.Namespace != "platform" {
-		t.Fatalf("legacy edit with YAML namespace: view=%#v, error=%v", view, err)
+	if _, err := client.DryRunResourceYAML(t.Context(), "", "ConfigMap", "app-config", content); !apierrors.IsBadRequest(err) {
+		t.Fatalf("dry-run with omitted namespace: %v", err)
+	}
+	if len(dynamic.Actions()) != 0 {
+		t.Fatal("YAML edits with omitted namespace reached Kubernetes")
 	}
 }
 

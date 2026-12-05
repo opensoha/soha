@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -110,25 +109,19 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 		p.UserID = identity.SubjectID
 		p.UserName = identity.DisplayName
 		display = identity.DisplayName
-	case "device", "password", "legacy-password":
+	case "device", "password":
 		var result loginResponse
 		if o.method == "device" {
 			result, clearPending, err = loginWithDevice(ctx, rt, client, &store, o)
 		} else {
-			if o.method == "password" {
-				if err = requireLoginMethod(ctx, client, "password"); err != nil {
-					return err
-				}
+			if err = requireLoginMethod(ctx, client, "password"); err != nil {
+				return err
 			}
 			password, e := loginPassword(rt, o)
 			if e != nil {
 				return e
 			}
-			if o.method == "legacy-password" {
-				result, err = client.Login(ctx, o.login, password)
-			} else {
-				result, err = client.CLIPassword(ctx, o.login, password)
-			}
+			result, err = client.CLIPassword(ctx, o.login, password)
 		}
 		if err != nil {
 			return authRequestFailure(err)
@@ -136,13 +129,11 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 		if result.Data.Tokens.AccessToken == "" {
 			return fmt.Errorf("invalid_auth_response: server did not return an access token")
 		}
-		if o.method != "legacy-password" && int(result.Data.Tokens.ProtocolVersion) != 2 {
+		if int(result.Data.Tokens.ProtocolVersion) != 2 {
 			return fmt.Errorf("unsupported_auth_protocol: expected a v2 CLI session")
 		}
-		if int(result.Data.Tokens.ProtocolVersion) == 2 {
-			if e := validateV2TokenSet(result); e != nil {
-				return e
-			}
+		if e := validateV2TokenSet(result); e != nil {
+			return e
 		}
 		p, err = profileFromAuthResult(p, result, time.Now())
 		if err != nil {
@@ -225,17 +216,14 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 func revokeLoginSession(client APIClient, value credentialEnvelope) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if value.ProtocolVersion == 2 {
-		return client.CLILogout(ctx, value.RefreshToken)
-	}
-	return client.doJSON(ctx, http.MethodPost, "/api/v1/auth/logout", value.AccessToken, nil, sohaapi.RefreshRequest{RefreshToken: value.RefreshToken}, nil)
+	return client.CLILogout(ctx, value.RefreshToken)
 }
 func parseLoginOptions(args []string, rt Runtime) (loginOptions, error) {
 	o := loginOptions{}
 	fs := newRuntimeFlagSet("login", args, rt)
 	fs.StringVar(&o.server, "server", defaultServerFromEnv(), "Soha server URL")
 	fs.StringVar(&o.profile, "profile", defaultProfile, "profile name")
-	fs.StringVar(&o.method, "method", "device", "device, password, key or explicit legacy-password")
+	fs.StringVar(&o.method, "method", "device", "device, password, or key")
 	fs.StringVar(&o.login, "login", env("SOHA_LOGIN"), "local password login name")
 	fs.StringVar(&o.password, "password", env("SOHA_PASSWORD"), "password (prefer --password-stdin to avoid shell history)")
 	fs.BoolVar(&o.passwordStdin, "password-stdin", false, "read password from stdin")
@@ -295,7 +283,7 @@ func parseLoginOptions(args []string, rt Runtime) (loginOptions, error) {
 		if !terminalInput(rt) && !o.deviceCode && !o.noBrowser {
 			return o, fmt.Errorf("non_interactive_login: use --device-code --no-browser, --with-token, or --method password --password-stdin")
 		}
-	case "password", "legacy-password":
+	case "password":
 		if o.login == "" {
 			return o, fmt.Errorf("--login is required for password login")
 		}
@@ -304,7 +292,7 @@ func parseLoginOptions(args []string, rt Runtime) (loginOptions, error) {
 			return o, fmt.Errorf("key login requires --with-token and stdin")
 		}
 	default:
-		return o, fmt.Errorf("invalid --method; use device, password, key or legacy-password")
+		return o, fmt.Errorf("invalid --method; use device, password, or key")
 	}
 	o.profile = profileName(o.profile)
 	return o, nil
@@ -353,7 +341,7 @@ func cliAuthOptionsFor(ctx context.Context, client APIClient, method string) (so
 	if err != nil {
 		var status *httpStatusError
 		if errors.As(err, &status) && (status.StatusCode == 404 || status.StatusCode == 405) {
-			return options, fmt.Errorf("cli_auth_unsupported: upgrade this server or explicitly use --method legacy-password; Key import requires /auth/context")
+			return options, fmt.Errorf("cli_auth_unsupported: this server does not support CLI authentication protocol v2; upgrade the server or import a Key with --with-token if /auth/context is supported")
 		}
 		return options, authRequestFailure(err)
 	}

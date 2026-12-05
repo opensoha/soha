@@ -190,6 +190,5 @@ jobs:
           test -x /app/soha &&
           test -x /app/network-control &&
           test -x /app/ingest &&
-          test -x /app/runtime-upgrade &&
           mkdir -p "$SOHA_PLUGINS_COMPANION_STORAGE_DIR" &&
           touch "$SOHA_PLUGINS_COMPANION_STORAGE_DIR/.writable"'

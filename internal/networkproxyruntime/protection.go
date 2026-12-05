@@ -84,9 +84,9 @@ func protectConfiguration(engine string, raw []byte, protection *domain.Protecti
 	switch engine {
 	case domain.EngineMihomo:
 		return protectMihomo(doc, protection)
-	case domain.EngineSingBox:
+	case dialectSingBox:
 		return protectSingBox(doc, protection)
-	case domain.EngineV2Ray:
+	case dialectV2Ray:
 		return protectV2Ray(doc, protection)
 	}
 	return nil, errUnsafeConfiguration

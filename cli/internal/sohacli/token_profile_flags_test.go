@@ -26,14 +26,7 @@ func TestTokenRevokeTrailingProfileNeverUsesCurrentInstance(t *testing.T) {
 			}))
 			defer target.Close()
 			path := writeTestConfig(t, current.URL)
-			cfg, err := loadConfig(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			cfg.Profiles["selected"] = ProfileConfig{ServerURL: target.URL, AccessToken: "selected-token"}
-			if err := saveConfig(path, cfg); err != nil {
-				t.Fatal(err)
-			}
+			writeTestProfileAtPath(t, path, "selected", ProfileConfig{ServerURL: target.URL, AccessToken: "selected-token"}, false)
 			for _, arguments := range [][]string{
 				{"owned-token", "--profile", "selected"},
 				{"--profile", "selected", "owned-token"},

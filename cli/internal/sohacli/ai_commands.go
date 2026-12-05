@@ -3,7 +3,6 @@ package sohacli
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
@@ -87,23 +86,15 @@ func runAIEvaluationReplay(ctx context.Context, args []string, rt Runtime) error
 	baselineRunID := fs.String("baseline-run-id", "", "baseline evaluation run id")
 	candidateRunID := fs.String("candidate-run-id", "", "candidate evaluation run id")
 	executorProfileID := fs.String("executor-profile-id", "", "executor profile id")
-	legacyTraceRefs := fs.String("source-trace-refs", "", "deprecated alias for one baseline run id")
-	legacyCandidateRefs := fs.String("candidate-refs-json", "", "deprecated candidate run reference JSON")
-	legacyReadOnly := fs.Bool("read-only", true, "deprecated; replay is always read-only")
 	format := fs.String("output", "summary", "output format: summary, json, or yaml")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	baseline, candidate, err := resolveReplayRunIDs(*baselineRunID, *candidateRunID, *legacyTraceRefs, *legacyCandidateRefs)
-	if err != nil {
-		return err
-	}
+	baseline := strings.TrimSpace(*baselineRunID)
+	candidate := strings.TrimSpace(*candidateRunID)
 	profileID := strings.TrimSpace(*executorProfileID)
 	if baseline == "" || candidate == "" || profileID == "" {
 		return fmt.Errorf("--baseline-run-id, --candidate-run-id, and --executor-profile-id are required")
-	}
-	if !*legacyReadOnly {
-		return fmt.Errorf("evaluation replay must remain read-only")
 	}
 	id := strings.TrimSpace(*replayID)
 	if id == "" {
@@ -132,20 +123,12 @@ func runAIEvaluationGate(ctx context.Context, args []string, rt Runtime) error {
 	policyID := fs.String("policy-id", "", "gate policy id")
 	baselineRunID := fs.String("baseline-run-id", "", "baseline evaluation run id")
 	candidateRunID := fs.String("candidate-run-id", "", "candidate evaluation run id")
-	legacyRunID := fs.String("run-id", "", "deprecated alias for baseline run id")
-	legacyCandidateRef := fs.String("candidate-ref", "", "deprecated alias for candidate run id")
 	format := fs.String("output", "summary", "output format: summary, json, or yaml")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	baseline, err := resolveDeprecatedAlias(*baselineRunID, *legacyRunID, "--baseline-run-id", "--run-id")
-	if err != nil {
-		return err
-	}
-	candidate, err := resolveDeprecatedAlias(*candidateRunID, *legacyCandidateRef, "--candidate-run-id", "--candidate-ref")
-	if err != nil {
-		return err
-	}
+	baseline := strings.TrimSpace(*baselineRunID)
+	candidate := strings.TrimSpace(*candidateRunID)
 	if strings.TrimSpace(*policyID) == "" || baseline == "" || candidate == "" {
 		return fmt.Errorf("--policy-id, --baseline-run-id, and --candidate-run-id are required")
 	}
@@ -164,44 +147,6 @@ func runAIEvaluationGate(ctx context.Context, args []string, rt Runtime) error {
 		return err
 	}
 	return writeAIOperationOutput(rt, formatValue, profileName, "evaluation-gate-evaluated", item)
-}
-
-func resolveReplayRunIDs(baseline, candidate, legacyTraces, legacyCandidates string) (string, string, error) {
-	legacyBaseline := ""
-	if refs := splitCommaValues(legacyTraces); len(refs) > 1 {
-		return "", "", fmt.Errorf("--source-trace-refs compatibility alias accepts exactly one baseline run id")
-	} else if len(refs) == 1 {
-		legacyBaseline = refs[0]
-	}
-	legacyCandidate := ""
-	if strings.TrimSpace(legacyCandidates) != "" {
-		var refs map[string]string
-		if err := json.Unmarshal([]byte(legacyCandidates), &refs); err != nil {
-			return "", "", fmt.Errorf("--candidate-refs-json must be a JSON object")
-		}
-		legacyCandidate = firstNonEmptyString(refs["candidateRunId"], refs["evaluationRun"])
-		if legacyCandidate == "" {
-			return "", "", fmt.Errorf("--candidate-refs-json compatibility alias requires candidateRunId or evaluationRun")
-		}
-	}
-	resolvedBaseline, err := resolveDeprecatedAlias(baseline, legacyBaseline, "--baseline-run-id", "--source-trace-refs")
-	if err != nil {
-		return "", "", err
-	}
-	resolvedCandidate, err := resolveDeprecatedAlias(candidate, legacyCandidate, "--candidate-run-id", "--candidate-refs-json")
-	if err != nil {
-		return "", "", err
-	}
-	return resolvedBaseline, resolvedCandidate, nil
-}
-
-func resolveDeprecatedAlias(value, alias, valueName, aliasName string) (string, error) {
-	value = strings.TrimSpace(value)
-	alias = strings.TrimSpace(alias)
-	if value != "" && alias != "" && value != alias {
-		return "", fmt.Errorf("%s conflicts with deprecated %s", valueName, aliasName)
-	}
-	return firstNonEmptyString(value, alias), nil
 }
 
 func deterministicReplayID(baselineRunID, candidateRunID, executorProfileID string) string {
@@ -229,8 +174,6 @@ func runAIMemoryInspect(ctx context.Context, args []string, rt Runtime) error {
 	recordID := fs.String("id", "", "optional memory record id")
 	ownerType := fs.String("owner-type", "", "memory owner type")
 	ownerID := fs.String("owner-id", "", "memory owner id")
-	legacySubjectID := fs.String("subject-id", "", "deprecated alias for owner id")
-	legacyKind := fs.String("kind", "", "deprecated alias for owner type")
 	limit := fs.Int("limit", 50, "maximum records (1-200)")
 	format := fs.String("output", "summary", "output format: summary, json, or yaml")
 	if err := fs.Parse(args); err != nil {
@@ -243,14 +186,8 @@ func runAIMemoryInspect(ctx context.Context, args []string, rt Runtime) error {
 	if err != nil {
 		return err
 	}
-	resolvedOwnerID, err := resolveDeprecatedAlias(*ownerID, *legacySubjectID, "--owner-id", "--subject-id")
-	if err != nil {
-		return err
-	}
-	resolvedOwnerType, err := resolveDeprecatedAlias(*ownerType, *legacyKind, "--owner-type", "--kind")
-	if err != nil {
-		return err
-	}
+	resolvedOwnerID := strings.TrimSpace(*ownerID)
+	resolvedOwnerType := strings.TrimSpace(*ownerType)
 	if resolvedOwnerType == "" {
 		resolvedOwnerType = "user"
 	}

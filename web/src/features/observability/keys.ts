@@ -100,9 +100,6 @@ export const observabilityKeys = {
     topology: (serviceId: string, query: unknown) =>
       [...signalRoot, 'topology', normalizedId(serviceId), query] as const,
   },
-  legacy: {
-    monitoringOverviewIntegrations: ['monitoring-overview-integrations'] as const,
-  },
 }
 
 export const observabilityMutationKeys = {

@@ -31,9 +31,9 @@ func bootstrapConfigurationWithUDP(ctx context.Context, engine string, doc map[s
 	switch engine {
 	case domain.EngineMihomo:
 		return bootstrapMihomoWithUDP(ctx, doc, scope, explicit)
-	case domain.EngineSingBox:
+	case dialectSingBox:
 		return bootstrapSingBox(ctx, doc, scope)
-	case domain.EngineV2Ray:
+	case dialectV2Ray:
 		return bootstrapV2Ray(ctx, doc, scope)
 	}
 	return errUnsafeConfiguration

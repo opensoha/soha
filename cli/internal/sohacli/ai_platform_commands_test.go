@@ -25,7 +25,7 @@ func TestKnowledgeConnectorCommandsUseProtectedEndpointsAndRedactConfigRef(t *te
 				t.Fatal(err)
 			}
 			allowedHosts, _ := input.Config["allowedHosts"].([]any)
-			if input.KnowledgeBaseID != "runbooks" || input.Name != "runbook-git" || input.Kind != "git" || input.SecretRef != "secret:knowledge/git" || len(allowedHosts) != 1 || input.SyncPolicy.Mode != "manual" {
+			if input.KnowledgeBaseID != "runbooks" || input.Name != "runbook-git" || input.Kind != "git" || input.SecretRef != "soha://secrets/knowledge-git" || len(allowedHosts) != 1 || input.SyncPolicy.Mode != "manual" {
 				t.Fatalf("connector input = %#v", input)
 			}
 			writeJSON(t, w, map[string]any{"data": map[string]any{"id": "connector-1", "name": input.Name, "status": "created", "secretRef": input.SecretRef}})
@@ -44,12 +44,12 @@ func TestKnowledgeConnectorCommandsUseProtectedEndpointsAndRedactConfigRef(t *te
 	var out bytes.Buffer
 	code := Run(context.Background(), []string{
 		"knowledge", "connectors", "create", "--profile", "dev", "--base-id", "runbooks", "--name", "runbook-git", "--kind", "git",
-		"--version", "v1", "--config-ref", "secret:knowledge/git", "--config-json", `{"repositoryUrl":"https://github.com/opensoha/docs","branch":"main","depth":1,"maxBytes":1048576}`, "--allowed-hosts", "github.com",
+		"--version", "v1", "--config-ref", "soha://secrets/knowledge-git", "--config-json", `{"repositoryUrl":"https://github.com/opensoha/docs","branch":"main","depth":1,"maxBytes":1048576}`, "--allowed-hosts", "github.com",
 	}, Runtime{Out: &out, Err: &bytes.Buffer{}, ConfigPath: configPath})
 	if code != 0 {
 		t.Fatalf("connector create code = %d, output = %q", code, out.String())
 	}
-	if strings.Contains(out.String(), "secret:knowledge/git") {
+	if strings.Contains(out.String(), "soha://secrets/knowledge-git") {
 		t.Fatalf("connector summary leaked configRef: %q", out.String())
 	}
 
@@ -162,44 +162,25 @@ func TestAIEvaluationCommandsUseBoundedExecutionReplayAndGateEndpoints(t *testin
 	}
 }
 
-func TestAIEvaluationLegacyFlagsMapToFinalWireFields(t *testing.T) {
-	var calls int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		var body map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Fatal(err)
-		}
-		for _, obsolete := range []string{"sourceTraceRefs", "candidateRefs", "readOnly", "evaluationRunId", "candidateRef"} {
-			if _, exists := body[obsolete]; exists {
-				t.Fatalf("request body contains obsolete field %q: %#v", obsolete, body)
-			}
-		}
-		switch calls {
-		case 1:
-			id, ok := body["id"].(string)
-			if r.URL.Path != "/api/v1/ai/evaluations/replays" || body["baselineRunId"] != "baseline-legacy" || body["candidateRunId"] != "candidate-legacy" || body["executorProfileId"] != "executor-1" || !ok || !strings.HasPrefix(id, "replay-") {
-				t.Fatalf("legacy replay request = %s %#v", r.URL.Path, body)
-			}
-		case 2:
-			if r.URL.Path != "/api/v1/ai/evaluations/gates/evaluate" || body["policyId"] != "gate-1" || body["baselineRunId"] != "baseline-legacy" || body["candidateRunId"] != "candidate-legacy" {
-				t.Fatalf("legacy gate request = %s %#v", r.URL.Path, body)
-			}
-		default:
-			t.Fatalf("unexpected call %d", calls)
-		}
-		writeJSON(t, w, map[string]any{"data": map[string]any{"id": "operation-1", "status": "accepted"}})
+func TestDeprecatedAIEvaluationAndMemoryFlagsAreRejected(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Fatal("server must not be called for removed deprecated flags")
 	}))
 	defer server.Close()
 	configPath := writeAICommandProfile(t, server.URL)
 	commands := [][]string{
-		{"ai", "evaluation", "replay", "--profile", "dev", "--source-trace-refs", "baseline-legacy", "--candidate-refs-json", `{"evaluationRun":"candidate-legacy"}`, "--executor-profile-id", "executor-1"},
-		{"ai", "evaluation", "gate", "--profile", "dev", "--policy-id", "gate-1", "--run-id", "baseline-legacy", "--candidate-ref", "candidate-legacy"},
+		{"ai", "evaluation", "replay", "--profile", "dev", "--source-trace-refs", "baseline-legacy", "--candidate-run-id", "candidate-1", "--executor-profile-id", "executor-1"},
+		{"ai", "evaluation", "replay", "--profile", "dev", "--baseline-run-id", "baseline-1", "--candidate-refs-json", `{"evaluationRun":"candidate-legacy"}`, "--executor-profile-id", "executor-1"},
+		{"ai", "evaluation", "replay", "--profile", "dev", "--baseline-run-id", "baseline-1", "--candidate-run-id", "candidate-1", "--executor-profile-id", "executor-1", "--read-only"},
+		{"ai", "evaluation", "gate", "--profile", "dev", "--policy-id", "gate-1", "--run-id", "baseline-legacy", "--candidate-run-id", "candidate-1"},
+		{"ai", "evaluation", "gate", "--profile", "dev", "--policy-id", "gate-1", "--baseline-run-id", "baseline-1", "--candidate-ref", "candidate-legacy"},
+		{"ai", "memory", "inspect", "--profile", "dev", "--subject-id", "user-1"},
+		{"ai", "memory", "inspect", "--profile", "dev", "--kind", "user"},
 	}
 	for _, command := range commands {
 		var errOut bytes.Buffer
-		if code := Run(context.Background(), command, Runtime{Out: &bytes.Buffer{}, Err: &errOut, ConfigPath: configPath}); code != 0 {
-			t.Fatalf("Run(%v) code = %d, stderr = %q", command, code, errOut.String())
+		if code := Run(context.Background(), command, Runtime{Out: &bytes.Buffer{}, Err: &errOut, ConfigPath: configPath}); code != 2 {
+			t.Fatalf("Run(%v) code = %d, want 2 (stderr=%q)", command, code, errOut.String())
 		}
 	}
 }
@@ -228,7 +209,7 @@ func TestAIMemoryInspectAndDeleteUseGovernedEndpoints(t *testing.T) {
 	configPath := writeAICommandProfile(t, server.URL)
 
 	var out bytes.Buffer
-	if code := Run(context.Background(), []string{"ai", "memory", "inspect", "--profile", "dev", "--subject-id", "user-1", "--limit", "25"}, Runtime{Out: &out, Err: &bytes.Buffer{}, ConfigPath: configPath}); code != 0 {
+	if code := Run(context.Background(), []string{"ai", "memory", "inspect", "--profile", "dev", "--owner-id", "user-1", "--limit", "25"}, Runtime{Out: &out, Err: &bytes.Buffer{}, ConfigPath: configPath}); code != 0 {
 		t.Fatalf("memory inspect code = %d", code)
 	}
 	if !strings.Contains(out.String(), "id=memory-1") {
@@ -250,7 +231,10 @@ func TestAICommandsRejectUnsafeInputsBeforeHTTP(t *testing.T) {
 	defer server.Close()
 	configPath := writeAICommandProfile(t, server.URL)
 	tests := [][]string{
-		{"knowledge", "connectors", "create", "--profile", "dev", "--id", "git", "--kind", "git", "--version", "v1", "--config-ref", "plaintext-token"},
+		{"knowledge", "connectors", "create", "--profile", "dev", "--base-id", "runbooks", "--name", "git", "--kind", "git", "--version", "v1", "--config-ref", "plaintext-token"},
+		{"knowledge", "connectors", "create", "--profile", "dev", "--base-id", "runbooks", "--id", "git", "--kind", "git", "--config-ref", "soha://secrets/knowledge-git", "--config-json", `{}`},
+		{"knowledge", "connectors", "create", "--profile", "dev", "--base-id", "runbooks", "--name", "obj", "--kind", "object-store", "--config-ref", "soha://secrets/knowledge-obj", "--config-json", `{}`},
+		{"knowledge", "connectors", "create", "--profile", "dev", "--base-id", "runbooks", "--name", "git", "--kind", "git", "--config-ref", "secret:knowledge/git", "--config-json", `{}`},
 		{"ai", "evaluation", "replay", "--profile", "dev", "--baseline-run-id", "baseline-1", "--candidate-run-id", "candidate-1"},
 		{"ai", "memory", "inspect", "--profile", "dev", "--limit", "201"},
 	}

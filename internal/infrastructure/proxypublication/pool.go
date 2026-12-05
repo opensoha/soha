@@ -43,9 +43,6 @@ func (p Pool) ApprovedPool(ctx context.Context, id string) (publicationDomain.Ap
 		if err != nil {
 			return out, err
 		}
-		if proxyDomain.RetiredEngine(item.Engine) {
-			continue
-		}
 		running, serving := memberAvailability(pool, member.Ordinal)
 		mapped := publicationDomain.PoolMember{RuntimeID: member.RuntimeID, ExpectedRevision: item.DesiredRevision, Running: running, Serving: serving}
 		if !running {

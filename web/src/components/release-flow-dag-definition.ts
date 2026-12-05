@@ -348,82 +348,6 @@ function normalizeDagNode(nodeRaw: unknown, index: number): ReleaseDagNodeDefini
   return normalized
 }
 
-function normalizeLegacyDefinition(raw: Record<string, unknown>): ReleaseDagDefinition {
-  const stages = toArray(raw.stages)
-  const legacySteps = toArray(raw.steps)
-  const nodes: ReleaseDagNodeDefinition[] = []
-  const edges: ReleaseDagEdgeDefinition[] = []
-  let previousLastNodeId = ''
-
-  const stageItems = stages.length > 0
-    ? stages
-    : legacySteps.length > 0
-      ? [{ name: 'deploy', steps: legacySteps }]
-      : []
-
-  stageItems.forEach((stageRaw, stageIndex) => {
-    const stage = toConfigObject(stageRaw)
-    const steps = toArray(stage.steps)
-    let previousStepId = ''
-    steps.forEach((stepRaw, stepIndex) => {
-      const step = toConfigObject(stepRaw)
-      const type = String(step.type || 'deploy_update_image') as ReleaseDagNodeType
-      const node = createDagNode(type, { x: 120 + stageIndex * 320, y: 80 + stepIndex * 180 })
-      node.id = String(step.id || createGraphId('node'))
-      node.name = String(step.name || node.name)
-      node.timeoutSeconds = Number(step.timeoutSeconds || 300)
-      node.continueOnFailure = Boolean(step.continueOnFailure)
-      node.config = toConfigObject(step.config)
-      nodes.push(node)
-      if (previousStepId) {
-        edges.push({ id: createGraphId('edge'), source: previousStepId, target: node.id, condition: 'success' })
-      }
-      previousStepId = node.id
-      if (!previousLastNodeId && stageIndex === 0 && stepIndex === 0) {
-        previousLastNodeId = node.id
-      }
-    })
-    if (previousLastNodeId && previousStepId && previousLastNodeId !== previousStepId) {
-      edges.push({ id: createGraphId('edge'), source: previousLastNodeId, target: steps.length > 0 ? nodes[nodes.length - steps.length].id : previousStepId, condition: 'success' })
-    }
-    if (previousStepId) {
-      previousLastNodeId = previousStepId
-    }
-  })
-
-  const onFailure = toArray(raw.onFailure)
-  let previousFailureNodeId = ''
-  onFailure.forEach((stepRaw, index) => {
-    const step = toConfigObject(stepRaw)
-    const type = String(step.type || 'notify') as ReleaseDagNodeType
-    const node = createDagNode(type, { x: 520 + index * 260, y: 520 })
-    node.id = String(step.id || createGraphId('node'))
-    node.name = String(step.name || node.name)
-    node.timeoutSeconds = Number(step.timeoutSeconds || 300)
-    node.continueOnFailure = Boolean(step.continueOnFailure)
-    node.config = toConfigObject(step.config)
-    nodes.push(node)
-    if (index === 0 && previousLastNodeId) {
-      edges.push({ id: createGraphId('edge'), source: previousLastNodeId, target: node.id, condition: 'failure' })
-    }
-    if (previousFailureNodeId) {
-      edges.push({ id: createGraphId('edge'), source: previousFailureNodeId, target: node.id, condition: 'always' })
-    }
-    previousFailureNodeId = node.id
-  })
-
-  if (nodes.length === 0) {
-    return createDefaultReleaseDagDefinition()
-  }
-
-  return {
-    schemaVersion: 2,
-    mode: 'release_dag',
-    nodes,
-    edges,
-  }
-}
-
 export function normalizeReleaseDagDefinition(raw: unknown): ReleaseDagDefinition {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return createDefaultReleaseDagDefinition()
@@ -432,7 +356,7 @@ export function normalizeReleaseDagDefinition(raw: unknown): ReleaseDagDefinitio
   const nodeItems = toArray(value.nodes)
   const edgeItems = toArray(value.edges)
   if (nodeItems.length === 0 && value.mode !== 'release_dag' && value.mode !== 'delivery_dag' && !('nodes' in value) && !('edges' in value)) {
-    return normalizeLegacyDefinition(value)
+    return createDefaultReleaseDagDefinition()
   }
   return {
     schemaVersion: Number(value.schemaVersion || 2),

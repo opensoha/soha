@@ -120,32 +120,6 @@ export const networkAccessRoutes = defineRoutes([
   },
   {
     meta: {
-      id: 'network-access-wifi',
-      path: '/network-access/wifi',
-      title: 'Wi-Fi 入网',
-      navVisible: false,
-      menuId: 'network-access-wifi',
-      permissionKey: 'network_access.sites.view',
-    },
-    shell: 'app',
-    inheritMetaFrom: 'network-access',
-    redirectTo: '/network-access/user-admission',
-  },
-  {
-    meta: {
-      id: 'network-access-wired',
-      path: '/network-access/wired',
-      title: '有线入网',
-      navVisible: false,
-      menuId: 'network-access-wired',
-      permissionKey: 'network_access.sites.view',
-    },
-    shell: 'app',
-    inheritMetaFrom: 'network-access',
-    redirectTo: '/network-access/user-admission',
-  },
-  {
-    meta: {
       id: 'network-access-ssids',
       path: '/network-access/ssids',
       title: 'SSID',

@@ -728,12 +728,6 @@ func (s *Service) evaluateLogRule(ctx context.Context, rule domainalert.AlertRul
 		if source.SourceKind != "logs" {
 			continue
 		}
-		// A retired source is missing evidence. A successful query against another
-		// source must not clear alerts that may have been raised by this source.
-		if source.RetiredBackend() {
-			result.Errors = append(result.Errors, source.ID+": data source backend has been retired")
-			continue
-		}
 		correlation, queryErr := s.logBackend().Correlate(ctx, source.BackendType, source.ID, source.Config, telemetry.LogCorrelationQuery{
 			Scope:    scope,
 			Query:    query,
@@ -779,12 +773,6 @@ func (s *Service) evaluateTraceRule(ctx context.Context, rule domainalert.AlertR
 	hasData := false
 	for _, source := range sources {
 		if source.SourceKind != "traces" {
-			continue
-		}
-		// A retired source is missing evidence. A successful query against another
-		// source must not clear alerts that may have been raised by this source.
-		if source.RetiredBackend() {
-			result.Errors = append(result.Errors, source.ID+": data source backend has been retired")
 			continue
 		}
 		traceResult, queryErr := s.traceBackend().FindSlowSpans(ctx, source.BackendType, source.ID, source.Config, telemetry.TraceQuery{

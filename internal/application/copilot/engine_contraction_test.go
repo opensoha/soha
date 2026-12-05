@@ -9,7 +9,6 @@ import (
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaigateway "github.com/opensoha/soha/internal/application/aigateway"
 	domainai "github.com/opensoha/soha/internal/domain/aigateway"
-	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"strings"
@@ -77,14 +76,14 @@ func TestDSHProtectedModelTextIsBufferedAcrossDeltaBoundaries(t *testing.T) {
 	}
 }
 
-func TestLegacyRunResumeRequiresReconciliationWithoutCheckpointMutation(t *testing.T) {
+func TestNonDSHRunResumeRejectedWithoutCheckpointMutation(t *testing.T) {
 	s, store, _, _ := executionGovernanceFixture(t)
-	store.lease.Run.ProviderKind = "native"
+	store.lease.Run.ProviderKind = "hermes"
 	store.lease.Checkpoint = json.RawMessage(`{"pending":[{"state":"dispatching"}],"userInput":"original"}`)
 	before := string(store.lease.Checkpoint)
 	_, err := s.ResumeAgentRun(t.Context(), domainidentity.Principal{UserID: "reader", Roles: []string{"reader"}}, store.lease.Run.ID, "new input")
-	if !errors.Is(err, apperrors.ErrConflict) || !strings.Contains(err.Error(), "reconciliation") || string(store.lease.Checkpoint) != before {
-		t.Fatalf("legacy checkpoint resumed: %v", err)
+	if !errors.Is(err, apperrors.ErrConflict) || string(store.lease.Checkpoint) != before {
+		t.Fatalf("non-DSH checkpoint resumed: %v", err)
 	}
 }
 
@@ -130,16 +129,4 @@ func attachDSHQueueFixture(t *testing.T, service *Service, repo *inspectionAuthz
 	capture := &nativeQueueCapture{inspectionAuthzTestRepository: repo, nativeLoopStore: store}
 	service.nativeRuns = capture
 	return capture
-}
-
-func TestLegacyCancelDoesNotChangeFrozenRun(t *testing.T) {
-	s, store, _, _ := executionGovernanceFixture(t)
-	store.lease.Run.ProviderKind = "native"
-	repo := s.sessions.(*inspectionAuthzTestRepository)
-	repo.agentRuns = []domaincopilot.AgentRun{store.lease.Run}
-	s.agentRuns = repo
-	_, err := s.CancelAgentRun(t.Context(), domainidentity.Principal{UserID: "reader", Roles: []string{"reader"}}, store.lease.Run.ID)
-	if !errors.Is(err, apperrors.ErrConflict) || store.lease.CancelRequested {
-		t.Fatalf("legacy cancel changed frozen run: %v", err)
-	}
 }

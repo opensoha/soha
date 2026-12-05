@@ -91,31 +91,6 @@ export function ProviderSetupPanel({ provider }: { provider: IdentityProvider })
           {issues[issue] ?? issue}
         </Typography.Paragraph>
       ))}
-      {setup.migrationRequired ? (
-        <ContextFeedback
-          showIcon
-          type="warning"
-          title="Legacy Core Reverse Proxy：仍需迁移"
-          description={
-            <>
-              {setup.endpoints.legacyReverseProxyUrl && (
-                <Typography.Paragraph>
-                  当前旧入口：
-                  <Typography.Text copyable>
-                    {setup.endpoints.legacyReverseProxyUrl}
-                  </Typography.Text>
-                </Typography.Paragraph>
-              )}
-              <ol>
-                <li>保留原配置与旧入口，在独立入口部署以下 Forward Auth 配置。</li>
-                <li>旁路验证登录、无权拒绝、伪造身份头、Cookie、长连接及节点断联。</li>
-                <li>验证后再切换业务入口并观察；失败时恢复原入口和配置，重新核验当前权限。</li>
-              </ol>
-              读取或复制模板不会完成迁移，也不会关闭旧入口；切换与回退由应用和网关管理员执行。
-            </>
-          }
-        />
-      ) : null}
       {provider.type === 'proxy' ? (
         <ProxySetupPanel provider={provider} setup={setup} />
       ) : (
