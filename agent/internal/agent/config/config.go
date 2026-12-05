@@ -78,6 +78,7 @@ type HTTPConfig struct {
 	ReadTimeout    time.Duration `mapstructure:"read_timeout"`
 	WriteTimeout   time.Duration `mapstructure:"write_timeout"`
 	AllowedOrigins []string      `mapstructure:"allowed_origins"`
+	TrustedProxies []string      `mapstructure:"trusted_proxies"`
 }
 
 type LoggerConfig struct {
@@ -138,6 +139,7 @@ type OutpostConfig struct {
 	StateDir              string            `mapstructure:"state_dir"`
 	PollInterval          time.Duration     `mapstructure:"poll_interval"`
 	HeartbeatInterval     time.Duration     `mapstructure:"heartbeat_interval"`
+	DecisionCacheTTL      time.Duration     `mapstructure:"decision_cache_ttl"`
 }
 
 type CallbackRetryConfig struct {
@@ -374,6 +376,21 @@ func validateOutpostConfig(controlPlane ControlPlaneConfig) error {
 		if controlPlane.Outpost.ProtocolVersion != "v1" {
 			return fmt.Errorf("control_plane.outpost.protocol_version must be v1")
 		}
+		if controlPlane.Outpost.DecisionCacheTTL < 0 || controlPlane.Outpost.DecisionCacheTTL > 10*time.Second {
+			return fmt.Errorf("control_plane.outpost.decision_cache_ttl must be between 0s and 10s")
+		}
+		parsedBase, err := url.Parse(strings.TrimSpace(controlPlane.BaseURL))
+		if err != nil || parsedBase.Host == "" {
+			return fmt.Errorf("control_plane.base_url must be a valid URL when outpost runtime is enabled")
+		}
+		if !strings.EqualFold(parsedBase.Scheme, "https") {
+			host := strings.Trim(strings.ToLower(parsedBase.Hostname()), "[]")
+			ip := net.ParseIP(host)
+			isLoopback := host == "localhost" || (ip != nil && ip.IsLoopback())
+			if !isLoopback {
+				return fmt.Errorf("control_plane.base_url must use https for non-loopback outpost deployments")
+			}
+		}
 	}
 	return nil
 }
@@ -386,6 +403,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("http.read_timeout", "15s")
 	v.SetDefault("http.write_timeout", "15s")
 	v.SetDefault("http.allowed_origins", []string{})
+	v.SetDefault("http.trusted_proxies", []string{})
 	v.SetDefault("logger.level", "info")
 	v.SetDefault("logger.format", "json")
 	v.SetDefault("auth.bearer_token", "")
@@ -443,6 +461,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("control_plane.outpost.trust_public_key", "")
 	v.SetDefault("control_plane.outpost.poll_interval", "5s")
 	v.SetDefault("control_plane.outpost.heartbeat_interval", "15s")
+	v.SetDefault("control_plane.outpost.decision_cache_ttl", "5s")
 	v.SetDefault("control_plane.session.enabled", false)
 	v.SetDefault("control_plane.session.reconnect_min", "1s")
 	v.SetDefault("control_plane.session.reconnect_max", "30s")

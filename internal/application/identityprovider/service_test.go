@@ -1057,17 +1057,21 @@ func TestProviderFromInputValidatesReverseProxyConfiguration(t *testing.T) {
 			"upstreamUrl": "file:///etc/passwd",
 		},
 	}
-	_, err := providerFromInput("provider-1", input, domainidentity.Principal{}, time.Now())
-	if !errors.Is(err, apperrors.ErrInvalidArgument) {
-		t.Fatalf("providerFromInput error = %v, want invalid reverse proxy upstream", err)
+	if _, err := providerFromInput("provider-1", input, domainidentity.Principal{}, time.Now()); err == nil {
+		// Legacy reverse_proxy is validated and rejected by CreateProvider / validateProxyProviderConfigForWrite.
+		svc := New(newMemoryRepo(t), &memoryUsers{}, identityProviderTestPermissions(), nil, "test-encryption-key-32-bytes-long")
+		if _, createErr := svc.CreateProvider(context.Background(), (&memoryUsers{}).principal(), input); !errors.Is(createErr, apperrors.ErrInvalidArgument) {
+			t.Fatalf("CreateProvider reverse_proxy error = %v, want ErrInvalidArgument", createErr)
+		}
 	}
 
+	input.Config["mode"] = domainprovider.ProxyModeForwardAuthSingleApp
 	input.Config["upstreamUrl"] = "https://grafana.internal:3000"
 	provider, err := providerFromInput("provider-1", input, domainidentity.Principal{}, time.Now())
 	if err != nil {
-		t.Fatalf("providerFromInput valid reverse proxy: %v", err)
+		t.Fatalf("providerFromInput valid forward_auth_single_app: %v", err)
 	}
-	if provider.Config["mode"] != domainprovider.ProxyModeReverseProxy {
+	if provider.Config["mode"] != domainprovider.ProxyModeForwardAuthSingleApp {
 		t.Fatalf("provider mode = %#v", provider.Config["mode"])
 	}
 }

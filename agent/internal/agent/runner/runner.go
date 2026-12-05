@@ -208,6 +208,9 @@ func New(cfg cfgpkg.ControlPlaneConfig, logger *zap.Logger) *Runner {
 		cfg: cfg,
 		httpClient: &http.Client{
 			Timeout: 15 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		},
 		logger:           logger,
 		executionSlots:   make(chan struct{}, cfg.MaxConcurrency),

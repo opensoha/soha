@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"net/textproto"
 	"net/url"
 	"regexp"
 	"slices"
@@ -23,6 +22,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	contractauth "github.com/opensoha/soha/contracts/auth"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -76,6 +76,7 @@ type Service struct {
 	publicAccessURL       func() string
 	outpostRuntimeControl OutpostRuntimeControl
 	jwksCache             *jwksCacheState
+	proxyMem              *proxyMemoryStore
 }
 
 func (s *Service) SetPublicAccessURL(accessURL func() string) { s.publicAccessURL = accessURL }
@@ -957,77 +958,54 @@ func (s *Service) UserInfo(ctx context.Context, issuer, bearerToken string) (dom
 }
 
 func (s *Service) IssueProxySession(ctx context.Context, principal domainidentity.Principal, accessCtx domainidentity.AccessContext) (domainprovider.ProxySession, error) {
-	if strings.TrimSpace(principal.UserID) == "" {
-		return domainprovider.ProxySession{}, fmt.Errorf("%w: authentication required", apperrors.ErrUnauthorized)
-	}
-	sessionID := strings.TrimSpace(accessCtx.SessionID)
-	if sessionID == "" {
-		return domainprovider.ProxySession{}, fmt.Errorf("%w: platform session is required", apperrors.ErrUnauthorized)
-	}
-	session, err := s.validateActiveBrowserSession(ctx, sessionID, principal.UserID)
-	if err != nil {
-		return domainprovider.ProxySession{}, err
-	}
-	now := time.Now().UTC()
-	expiresAt := now.Add(proxySessionTTL)
-	if session.ExpiresAt.Before(expiresAt) {
-		expiresAt = session.ExpiresAt.UTC()
-	}
-	claims := proxySessionClaims{
-		TokenType: proxySessionTokenType,
-		SessionID: sessionID,
-		MFA:       metadataMFA(session.Metadata),
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    proxySessionIssuer,
-			Subject:   principal.UserID,
-			Audience:  jwt.ClaimStrings{proxySessionAudience},
-			ID:        uuid.NewString(),
-			IssuedAt:  jwt.NewNumericDate(now),
-			NotBefore: jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(expiresAt),
-		},
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	value, err := token.SignedString(s.proxySessionSigningKey())
-	if err != nil {
-		return domainprovider.ProxySession{}, fmt.Errorf("sign proxy session: %w", err)
-	}
-	return domainprovider.ProxySession{
-		Token:     value,
-		ExpiresAt: expiresAt,
-	}, nil
+	return s.IssueProxySessionForProvider(ctx, principal, accessCtx, "")
 }
 
 func (s *Service) ProxyAuth(ctx context.Context, principal domainidentity.Principal, input domainprovider.ProxyAuthInput) (domainprovider.ProxyAuthResult, error) {
+	canonicalPath, err := canonicalProxyPathFromInput(input)
+	if err != nil {
+		return domainprovider.ProxyAuthResult{}, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+	}
 	provider, application, err := s.resolveProxyProvider(ctx, input)
 	if err != nil {
 		return domainprovider.ProxyAuthResult{}, err
 	}
 	originalURL := proxyOriginalURL(input)
 	requestHost := proxyRequestHost(input)
+	mode := effectiveProxyMode(provider.Config)
 	result := domainprovider.ProxyAuthResult{
-		OriginalURL:  originalURL,
-		CookieDomain: proxyCookieDomain(provider, requestHost),
-		Provider:     redactProviderSecrets(provider),
-		Application:  application,
+		OriginalURL:       originalURL,
+		CookieDomain:      proxyCookieDomain(provider, requestHost),
+		ProxyMode:         mode,
+		HostCookieName:    ProxyHostCookieName(provider.ID, true),
+		BrowserNavigation: isBrowserNavigationRequest(input),
+		Provider:          redactProviderSecrets(provider),
+		Application:       application,
 	}
 	if err := validateProxyProviderRuntime(provider, application); err != nil {
 		return domainprovider.ProxyAuthResult{}, err
 	}
-	if proxyPathSkipped(provider, proxyPath(input)) {
+	if isCORSPreflightRequest(input) {
+		if configBoolean(provider.Config, "allowCorsPreflight", "allow_cors_preflight") {
+			result.Decision = domainprovider.ProxyDecisionAllow
+			result.Reason = "cors_preflight"
+			result.Skipped = true
+			result.CORSPreflightAllowed = true
+			return result, nil
+		}
+		result.Decision = domainprovider.ProxyDecisionLogin
+		result.Reason = "cors_preflight_authentication_required"
+		result.BrowserNavigation = false
+		return result, nil
+	}
+	if proxyPathSkipped(provider, canonicalPath) {
 		result.Decision = domainprovider.ProxyDecisionAllow
 		result.Reason = "skip_auth_path"
 		result.Skipped = true
-		s.recordAudit(ctx, principal, "proxy.allow", "success", provider, domainprovider.OIDCClient{}, map[string]any{
-			"applicationId": application.ID,
-			"originalUrl":   originalURL,
-			"reason":        result.Reason,
-			"skipped":       true,
-		})
 		return result, nil
 	}
 	if strings.TrimSpace(principal.UserID) == "" {
-		if parsedPrincipal, mfa, parseErr := s.parseProxySessionAccess(ctx, input.SessionToken); parseErr == nil {
+		if parsedPrincipal, mfa, parseErr := s.parseProxyTokenForProvider(ctx, input, provider, requestHost); parseErr == nil {
 			principal = parsedPrincipal
 			input.MFAAuthenticated = mfa
 		}
@@ -1059,12 +1037,7 @@ func (s *Service) ProxyAuth(ctx context.Context, principal domainidentity.Princi
 	}
 	result.Decision = domainprovider.ProxyDecisionAllow
 	result.Reason = "proxy access allowed"
-	result.Headers = proxyIdentityHeaders(principal, provider)
-	s.recordAudit(ctx, principal, "proxy.allow", "success", provider, domainprovider.OIDCClient{}, map[string]any{
-		"applicationId": application.ID,
-		"originalUrl":   originalURL,
-		"headers":       sortedMapKeys(result.Headers),
-	})
+	result.Headers = s.resolveProxyIdentityHeaders(ctx, principal, provider)
 	return result, nil
 }
 
@@ -1110,6 +1083,11 @@ func (s *Service) CreateProvider(ctx context.Context, principal domainidentity.P
 	if err != nil {
 		return domainprovider.Provider{}, err
 	}
+	if item.Type == domainprovider.ProviderTypeProxy {
+		if err := s.validateProxyProviderConfigForWrite(item.Config, false, ""); err != nil {
+			return domainprovider.Provider{}, err
+		}
+	}
 	if err := s.ensureProviderApplicationAvailable(ctx, item.ApplicationID, item.ID); err != nil {
 		return domainprovider.Provider{}, err
 	}
@@ -1146,6 +1124,12 @@ func (s *Service) UpdateProvider(ctx context.Context, principal domainidentity.P
 	item, err := providerFromInput(current.ID, input, principal, now)
 	if err != nil {
 		return domainprovider.Provider{}, err
+	}
+	if item.Type == domainprovider.ProviderTypeProxy {
+		existingMode := strings.ToLower(strings.TrimSpace(configString(current.Config, "mode")))
+		if err := s.validateProxyProviderConfigForWrite(item.Config, true, existingMode); err != nil {
+			return domainprovider.Provider{}, err
+		}
 	}
 	item.CreatedBy = current.CreatedBy
 	item.CreatedAt = current.CreatedAt
@@ -1848,6 +1832,7 @@ func proxyAuthInputFromOutpostCheck(input domainprovider.OutpostCheckInput) doma
 		RequestHost:    strings.TrimSpace(input.RequestHost),
 		RequestPath:    strings.TrimSpace(input.RequestPath),
 		Method:         strings.TrimSpace(input.Method),
+		OriginalMethod: strings.TrimSpace(input.Method),
 		SessionToken:   strings.TrimSpace(input.SessionToken),
 		SourceIP:       strings.TrimSpace(input.SourceIP),
 	}
@@ -2192,11 +2177,8 @@ func redactProviderSecrets(item domainprovider.Provider) domainprovider.Provider
 
 func validateProxyProviderConfig(config map[string]any) error {
 	switch strings.ToLower(configString(config, "mode")) {
-	case "", domainprovider.ProxyModeForwardAuth:
+	case "", domainprovider.ProxyModeForwardAuth, domainprovider.ProxyModeForwardAuthSingleApp, domainprovider.ProxyModeForwardAuthDomain, domainprovider.ProxyModeReverseProxy:
 		return nil
-	case domainprovider.ProxyModeReverseProxy:
-		_, err := validateReverseProxyUpstream(configString(config, "upstreamUrl", "upstreamURL", "upstream_url"))
-		return err
 	default:
 		return fmt.Errorf("%w: unsupported proxy mode", apperrors.ErrInvalidArgument)
 	}
@@ -2461,18 +2443,38 @@ func proxyRequestHost(input domainprovider.ProxyAuthInput) string {
 	return normalizeProxyHost(firstNonEmpty(hostFromURL(input.OriginalURL), input.ForwardedHost, input.RequestHost))
 }
 
-func proxyPath(input domainprovider.ProxyAuthInput) string {
-	value := strings.TrimSpace(firstNonEmpty(pathFromURL(input.OriginalURL), input.ForwardedURI, input.RequestPath))
+func canonicalProxyPathFromInput(input domainprovider.ProxyAuthInput) (string, error) {
+	value := strings.TrimSpace(firstNonEmpty(rawPathFromURL(input.OriginalURL), input.ForwardedURI, input.RequestPath))
 	if value == "" {
-		return "/"
+		return "/", nil
 	}
-	if parsed, err := url.Parse(value); err == nil && parsed.Path != "" {
-		value = parsed.Path
+	return contractauth.CanonicalizeProxyPath(value)
+}
+
+func rawPathFromURL(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
 	}
-	if !strings.HasPrefix(value, "/") {
-		value = "/" + value
+	if strings.Contains(value, "://") {
+		parsed, err := url.Parse(value)
+		if err != nil {
+			return value
+		}
+		if parsed.RawPath != "" {
+			return parsed.RawPath
+		}
+		return parsed.Path
 	}
 	return value
+}
+
+func proxyPath(input domainprovider.ProxyAuthInput) string {
+	canon, err := canonicalProxyPathFromInput(input)
+	if err != nil {
+		return "/"
+	}
+	return canon
 }
 
 func normalizeReverseProxyPath(value string) string {
@@ -2566,18 +2568,20 @@ func normalizeCookieDomain(value string) string {
 
 func proxyPathPrefix(provider domainprovider.Provider) string {
 	value := strings.TrimSpace(configString(provider.Config, "pathPrefix", "path_prefix", "protectedPathPrefix", "protected_path_prefix"))
-	if value == "" {
+	normalized, err := contractauth.ValidateProxyPathPrefix(value)
+	if err != nil || normalized == "" {
 		return "/"
 	}
-	if !strings.HasPrefix(value, "/") {
-		value = "/" + value
-	}
-	return strings.TrimRight(value, "/")
+	return normalized
 }
 
-func proxyPathSkipped(provider domainprovider.Provider, requestPath string) bool {
+func proxyPathSkipped(provider domainprovider.Provider, canonicalRequestPath string) bool {
 	for _, prefix := range configStringSlice(provider.Config, "skipAuthPaths", "skip_auth_paths") {
-		if pathHasPrefix(requestPath, prefix) {
+		validSkip, err := contractauth.ValidateProxySkipPath(prefix)
+		if err != nil {
+			continue
+		}
+		if contractauth.ProxyPathHasPrefix(canonicalRequestPath, validSkip) {
 			return true
 		}
 	}
@@ -2585,57 +2589,19 @@ func proxyPathSkipped(provider domainprovider.Provider, requestPath string) bool
 }
 
 func pathHasPrefix(requestPath, prefix string) bool {
-	requestPath = strings.TrimSpace(requestPath)
-	if requestPath == "" {
-		requestPath = "/"
+	canonicalPath, err := contractauth.CanonicalizeProxyPath(requestPath)
+	if err != nil {
+		return false
 	}
-	if !strings.HasPrefix(requestPath, "/") {
-		requestPath = "/" + requestPath
+	canonicalPrefix, err := contractauth.ValidateProxyPathPrefix(prefix)
+	if err != nil {
+		return false
 	}
-	prefix = strings.TrimSpace(prefix)
-	if prefix == "" || prefix == "/" {
-		return true
-	}
-	if !strings.HasPrefix(prefix, "/") {
-		prefix = "/" + prefix
-	}
-	prefix = strings.TrimRight(prefix, "/")
-	return requestPath == prefix || strings.HasPrefix(requestPath, prefix+"/")
+	return contractauth.ProxyPathHasPrefix(canonicalPath, canonicalPrefix)
 }
 
 func proxyIdentityHeaders(principal domainidentity.Principal, provider domainprovider.Provider) map[string]string {
-	defaults := map[string]string{
-		"user":     "X-Soha-User",
-		"userId":   "X-Soha-User-ID",
-		"email":    "X-Soha-Email",
-		"roles":    "X-Soha-Roles",
-		"teams":    "X-Soha-Teams",
-		"groups":   "X-Soha-Groups",
-		"projects": "X-Soha-Projects",
-		"tags":     "X-Soha-Tags",
-	}
-	claims := map[string]string{
-		"user":     firstNonEmpty(principal.UserName, principal.UserID),
-		"userId":   principal.UserID,
-		"email":    principal.Email,
-		"roles":    strings.Join(principal.Roles, ","),
-		"teams":    strings.Join(principal.Teams, ","),
-		"groups":   strings.Join(compactStrings(append(append([]string{}, principal.Roles...), principal.Teams...)), ","),
-		"projects": strings.Join(principal.Projects, ","),
-		"tags":     strings.Join(principal.Tags, ","),
-	}
-	mapping := configStringMap(provider.Config, "headerMappings", "header_mappings")
-	headers := make(map[string]string, len(defaults))
-	for claim, defaultHeader := range defaults {
-		headerName := firstNonEmpty(mapping[claim], defaultHeader)
-		if !isSafeHeaderName(headerName) {
-			continue
-		}
-		if value := strings.TrimSpace(claims[claim]); value != "" {
-			headers[textproto.CanonicalMIMEHeaderKey(headerName)] = value
-		}
-	}
-	return headers
+	return buildProxyIdentityHeaders(principal, principal.UserID, principal.UserName, provider)
 }
 
 func proxyHostsEqual(left, right string) bool {
@@ -2644,7 +2610,9 @@ func proxyHostsEqual(left, right string) bool {
 	if left == "" || right == "" {
 		return false
 	}
-	return left == right || stripHostPort(left) == stripHostPort(right)
+	leftHost, _ := contractauth.SplitProxyHostPort(left)
+	rightHost, _ := contractauth.SplitProxyHostPort(right)
+	return left == right || (leftHost != "" && leftHost == rightHost)
 }
 
 func normalizeProxyHost(value string) string {
@@ -2655,18 +2623,15 @@ func normalizeProxyHost(value string) string {
 	if strings.Contains(value, "://") {
 		return hostFromURL(value)
 	}
-	value = strings.TrimSuffix(value, ".")
-	return value
+	if norm, err := contractauth.NormalizeProxyHost(value); err == nil {
+		return norm
+	}
+	return strings.TrimSuffix(value, ".")
 }
 
 func stripHostPort(value string) string {
-	value = normalizeProxyHost(value)
-	if strings.Count(value, ":") == 1 {
-		if host, _, ok := strings.Cut(value, ":"); ok {
-			return host
-		}
-	}
-	return value
+	host, _ := contractauth.SplitProxyHostPort(value)
+	return host
 }
 
 func hostFromURL(value string) string {

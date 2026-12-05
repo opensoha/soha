@@ -145,7 +145,7 @@ func TestOutpostPersistenceFailureClosesExistingRoutes(t *testing.T) {
 	if r.floor.Version != 1 || r.status(now).Ready {
 		t.Fatal("failed persistence advanced or remained ready")
 	}
-	if _, _, _, err := r.route("app.example.com", "/private", now); err == nil {
+	if _, _, _, _, err := r.route("app.example.com", "/private", now); err == nil {
 		t.Fatal("route authorized after persistence failure")
 	}
 }
@@ -206,7 +206,7 @@ func TestOutpostOnlineCheckFailsClosedWithValidLease(t *testing.T) {
 	runtime.mu.Lock()
 	runtime.leaseDeadline = now.Add(-time.Second)
 	runtime.mu.Unlock()
-	if _, _, _, err := runtime.route("app.example.com", "/private", now); err == nil {
+	if _, _, _, _, err := runtime.route("app.example.com", "/private", now); err == nil {
 		t.Fatal("local deadline failed to expire routing")
 	}
 }

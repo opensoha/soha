@@ -48,11 +48,11 @@ func TestOutpostRuntimeRequiresSignedMonotonicUnexpiredConfig(t *testing.T) {
 		t.Fatal("expired configuration accepted")
 	}
 
-	_, route, skip, err := runtime.route("app.example.com:443", "/public/health", now)
+	_, route, _, skip, err := runtime.route("app.example.com:443", "/public/health", now)
 	if err != nil || route.ProviderID != "provider-1" || !skip {
 		t.Fatalf("signed skip route = %#v, %v, %v", route, skip, err)
 	}
-	if _, _, _, err := runtime.route("app.example.com", "/private", now.Add(2*time.Hour)); err == nil {
+	if _, _, _, _, err := runtime.route("app.example.com", "/private", now.Add(2*time.Hour)); err == nil {
 		t.Fatal("expired last-known-good configuration served traffic")
 	}
 }
@@ -178,7 +178,7 @@ func TestRunnerReportsRejectedConfigurationAndRecovers(t *testing.T) {
 	if heartbeat.Status != sohaapi.IdentityOutpostHeartbeatRequestStatusUnavailable || heartbeat.ErrorCode != "configuration_rejected" || heartbeat.ConfigurationVersion != 0 || heartbeat.ConfigurationExpiresAt != nil {
 		t.Fatalf("rejected configuration reported as applied: %#v", heartbeat)
 	}
-	if _, _, _, err := r.outpost.route("app.example.com", "/private", time.Now()); err == nil {
+	if _, _, _, _, err := r.outpost.route("app.example.com", "/private", time.Now()); err == nil {
 		t.Fatal("unsigned configuration authorized access")
 	}
 	config = signedOutpostConfig(t, privateKey, time.Now().UTC(), 1)

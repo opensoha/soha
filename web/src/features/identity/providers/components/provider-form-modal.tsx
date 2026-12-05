@@ -94,20 +94,7 @@ function ProxyConfigFields({
         >
           <Select mode="tags" placeholder="grafana.example.com" tokenSeparators={[',']} />
         </Form.Item>
-        <Form.Item
-          label={zh ? '上游地址' : 'Upstream URL'}
-          name="proxyUpstreamUrl"
-          rules={
-            proxyMode === 'reverse_proxy'
-              ? [
-                  {
-                    required: true,
-                    message: zh ? '请输入反向代理上游地址' : 'Enter the reverse proxy upstream URL',
-                  },
-                ]
-              : undefined
-          }
-        >
+        <Form.Item label={zh ? '上游地址（用于生成反代配置）' : 'Upstream URL'} name="proxyUpstreamUrl">
           <Input placeholder="http://grafana.monitoring.svc:3000" />
         </Form.Item>
         <Form.Item label={zh ? '模式' : 'Mode'} name="proxyMode">
@@ -115,33 +102,44 @@ function ProxyConfigFields({
             options={proxyModeOptions.map((option) => ({
               ...option,
               label:
-                option.value === 'reverse_proxy'
+                option.value === 'forward_auth_domain'
                   ? zh
-                    ? '反向代理'
+                    ? 'Forward auth（同父域单点）'
                     : option.label
                   : zh
-                    ? 'Forward auth（转发认证）'
+                    ? 'Forward auth（单应用 / 跨域）'
                     : option.label,
             }))}
           />
         </Form.Item>
-        <Form.Item label={zh ? 'Cookie 域' : 'Cookie domain'} name="proxyCookieDomain">
-          <Input placeholder=".example.com" />
-        </Form.Item>
+        {proxyMode === 'forward_auth_domain' ? (
+          <Form.Item
+            label={zh ? 'Cookie 域' : 'Cookie domain'}
+            name="proxyCookieDomain"
+            rules={[
+              {
+                required: true,
+                message: zh
+                  ? '同父域模式必须填写覆盖 Soha 与应用的 Cookie 域'
+                  : 'Cookie domain is required for shared parent domain mode',
+              },
+            ]}
+          >
+            <Input placeholder="example.com" />
+          </Form.Item>
+        ) : null}
         <Form.Item label={zh ? '受保护路径前缀' : 'Protected path prefix'} name="proxyPathPrefix">
           <Input placeholder="/" />
         </Form.Item>
-        {proxyMode === 'forward_auth' ? (
-          <Form.Item label="Outpost" name="proxyOutpostId">
-            <Select
-              allowClear
-              loading={outpostLoading}
-              options={outpostOptions}
-              placeholder={zh ? '内置 forward-auth' : 'Embedded forward-auth'}
-              showSearch={{ optionFilterProp: 'label' }}
-            />
-          </Form.Item>
-        ) : null}
+        <Form.Item label="Outpost" name="proxyOutpostId">
+          <Select
+            allowClear
+            loading={outpostLoading}
+            options={outpostOptions}
+            placeholder={zh ? '内置 forward-auth' : 'Embedded forward-auth'}
+            showSearch={{ optionFilterProp: 'label' }}
+          />
+        </Form.Item>
       </div>
 
       <Form.Item label={zh ? '免认证路径' : 'Skip auth paths'} name="proxySkipAuthPaths">
@@ -155,16 +153,6 @@ function ProxyConfigFields({
       >
         <Switch />
       </Form.Item>
-
-      {proxyMode === 'reverse_proxy' ? (
-        <Form.Item
-          label={zh ? '允许私网上游' : 'Allow private upstream'}
-          name="proxyAllowPrivateUpstream"
-          valuePropName="checked"
-        >
-          <Switch />
-        </Form.Item>
-      ) : null}
 
       <div className="soha-identity-provider-section-title">
         {zh ? '身份请求头' : 'Identity headers'}

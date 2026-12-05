@@ -91,14 +91,31 @@ func registerProviderProtocolRoutes(public gin.IRoutes, deps Dependencies) {
 		return firstRouteValue(c.Param("providerID"), c.Query("provider_id"), c.Query("providerID"))
 	}
 
-	public.GET("/provider/proxy/auth", limits.Middleware("proxy-auth", 120, time.Minute, provider), deps.ProviderPortal.ProxyAuth)
-	public.POST("/provider/proxy/auth", limits.Middleware("proxy-auth", 120, time.Minute, provider), deps.ProviderPortal.ProxyAuth)
-	public.GET("/provider/proxy/start", limits.Middleware("proxy-start", 60, time.Minute, provider), deps.ProviderPortal.ProxyStart)
-	public.GET("/provider/proxy/callback", limits.Middleware("proxy-callback", 60, time.Minute, provider), deps.ProviderPortal.ProxyCallback)
+	proxyAuthKey := func(c *gin.Context) string {
+		pid := firstRouteValue(c.Param("providerID"), c.Query("provider_id"), c.Query("providerID"))
+		host := firstRouteValue(c.GetHeader("X-Forwarded-Host"), c.Request.Host)
+		if session := c.GetHeader("X-Soha-Proxy-Session"); session != "" && len(session) >= 12 {
+			return pid + ":" + host + ":" + session[:12]
+		}
+		return pid + ":" + host + ":" + c.ClientIP()
+	}
+
+	proxyAuthLimit := limits.Middleware("proxy-auth", 3000, time.Minute, proxyAuthKey)
+	public.GET("/provider/proxy/auth", proxyAuthLimit, deps.ProviderPortal.ProxyAuth)
+	public.POST("/provider/proxy/auth", proxyAuthLimit, deps.ProviderPortal.ProxyAuth)
+	public.HEAD("/provider/proxy/auth", proxyAuthLimit, deps.ProviderPortal.ProxyAuth)
+	public.OPTIONS("/provider/proxy/auth", proxyAuthLimit, deps.ProviderPortal.ProxyAuth)
+	public.GET("/provider/proxy/start", limits.Middleware("proxy-start", 120, time.Minute, provider), deps.ProviderPortal.ProxyStart)
+	public.GET("/provider/proxy/callback", limits.Middleware("proxy-callback", 120, time.Minute, provider), deps.ProviderPortal.ProxyCallback)
+	public.GET("/provider/proxy/logout", deps.ProviderPortal.ProxyLogout)
 	public.POST("/provider/proxy/logout", deps.ProviderPortal.ProxyLogout)
+	public.GET("/provider/proxy/app/start", limits.Middleware("proxy-app-start", 120, time.Minute, provider), deps.ProviderPortal.ProxyAppStart)
+	public.GET("/provider/proxy/app/callback", limits.Middleware("proxy-app-callback", 120, time.Minute, provider), deps.ProviderPortal.ProxyAppCallback)
+	public.GET("/provider/proxy/app/logout", deps.ProviderPortal.ProxyAppLogout)
+	public.POST("/provider/proxy/app/logout", deps.ProviderPortal.ProxyAppLogout)
 	public.POST("/identity/outposts/runtime/claim", limits.Middleware("identity-outpost-claim", 30, time.Minute, nil), deps.ProviderPortal.ClaimIdentityOutpostRuntime)
 	public.POST("/identity/outposts/:outpostID/heartbeat", limits.Middleware("identity-outpost-heartbeat", 300, time.Minute, outpost), deps.ProviderPortal.HeartbeatIdentityOutpostRuntime)
-	public.POST("/identity/outposts/:outpostID/check", limits.Middleware("identity-outpost-check", 300, time.Minute, outpost), deps.ProviderPortal.CheckIdentityOutpostAccess)
+	public.POST("/identity/outposts/:outpostID/check", limits.Middleware("identity-outpost-check", 6000, time.Minute, outpost), deps.ProviderPortal.CheckIdentityOutpostAccess)
 	public.POST("/identity/outposts/:outpostID/events", limits.Middleware("identity-outpost-events", 300, time.Minute, outpost), deps.ProviderPortal.RecordIdentityOutpostRuntimeEvents)
 }
 

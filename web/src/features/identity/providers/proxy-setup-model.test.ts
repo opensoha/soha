@@ -71,8 +71,12 @@ describe('proxy setup model', () => {
       const nginx = proxySetupSnippet('nginx-standalone', context)
       expect(nginx).toContain('auth_request /_soha_auth;')
       expect(nginx).toContain('proxy_pass_request_body off;')
+      expect(nginx).toContain('proxy_ssl_server_name on;')
+      expect(nginx).toContain('if ($soha_login = "")')
+      expect(nginx).toContain('location ^~ /_soha/auth/')
       expect(nginx).toContain('return 302 $soha_login;')
       expect(nginx).toContain('proxy_set_header Cookie $http_cookie;')
+      expect(nginx).toContain('proxy_set_header Authorization "";')
       expect(nginx.includes('mode=nginx')).toBe(remote)
       const traefik = parse(proxySetupSnippet('traefik-standalone', context)).http
       expect(traefik.routers.protected.middlewares).toEqual([
@@ -80,9 +84,13 @@ describe('proxy setup model', () => {
         'soha-auth',
         'soha-auth-cleanup',
       ])
+      expect(traefik.routers['soha-app-auth']).toBeDefined()
       expect(traefik.middlewares['soha-auth'].forwardAuth.trustForwardHeader).toBe(false)
       expect(traefik.middlewares['soha-auth'].forwardAuth.authRequestHeaders).not.toContain(
         'X-Soha-Session-Token',
+      )
+      expect(traefik.middlewares['soha-auth'].forwardAuth.authRequestHeaders).not.toContain(
+        'Authorization',
       )
       expect(
         traefik.middlewares['soha-auth-cleanup'].headers.customRequestHeaders[
@@ -93,9 +101,11 @@ describe('proxy setup model', () => {
         parse(proxySetupSnippet('traefik-compose', context)).services['protected-application']
           .labels['traefik.enable'],
       ).toBe('true')
-      expect(proxySetupSnippet('caddy-standalone', context)).toContain(
-        'request_header -X-Soha-User',
-      )
+      const caddy = proxySetupSnippet('caddy-standalone', context)
+      expect(caddy).toContain('request_header -X-Soha-User')
+      expect(caddy).toContain('header_up Host {upstream_hostport}')
+      expect(caddy).toContain('header_up -Authorization')
+      expect(caddy).toContain('handle /_soha/auth/*')
     },
   )
   it('withholds templates for missing configuration or a different provider', () => {
