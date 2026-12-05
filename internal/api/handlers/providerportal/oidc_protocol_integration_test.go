@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -79,9 +81,12 @@ func verifyOIDCClientIDToken(t *testing.T, f *ssoProtocolFixture, discovery doma
 	body, _ := ssoHTTP(t, f.client, request, http.StatusOK)
 	var jwks struct {
 		Keys []struct {
+			Kty string `json:"kty"`
 			Kid string `json:"kid"`
 			X   string `json:"x"`
 			Y   string `json:"y"`
+			N   string `json:"n"`
+			E   string `json:"e"`
 		} `json:"keys"`
 	}
 	ssoNoError(t, json.Unmarshal(body, &jwks))
@@ -90,6 +95,20 @@ func verifyOIDCClientIDToken(t *testing.T, f *ssoProtocolFixture, discovery doma
 		for _, key := range jwks.Keys {
 			if key.Kid != token.Header["kid"] {
 				continue
+			}
+			if key.Kty == "RSA" {
+				nBytes, err := base64.RawURLEncoding.DecodeString(key.N)
+				if err != nil {
+					return nil, err
+				}
+				eBytes, err := base64.RawURLEncoding.DecodeString(key.E)
+				if err != nil {
+					return nil, err
+				}
+				return &rsa.PublicKey{
+					N: new(big.Int).SetBytes(nBytes),
+					E: int(new(big.Int).SetBytes(eBytes).Int64()),
+				}, nil
 			}
 			x, err := base64.RawURLEncoding.DecodeString(key.X)
 			if err != nil {
@@ -107,7 +126,7 @@ func verifyOIDCClientIDToken(t *testing.T, f *ssoProtocolFixture, discovery doma
 			return ecdsa.ParseUncompressedPublicKey(elliptic.P256(), point)
 		}
 		return nil, fmt.Errorf("JWKS signing key missing")
-	}, jwt.WithValidMethods([]string{"ES256"}), jwt.WithIssuer(discovery.Issuer), jwt.WithAudience(audience), jwt.WithExpirationRequired())
+	}, jwt.WithValidMethods([]string{"RS256", "ES256"}), jwt.WithIssuer(discovery.Issuer), jwt.WithAudience(audience), jwt.WithExpirationRequired())
 	ssoCheck(t, err == nil && claims["nonce"] == "opaque-nonce" && claims["sub"] == f.principal.UserID, "client ID token verification: %v", err)
 }
 
@@ -170,8 +189,16 @@ func verifyOIDCClientFlow(t *testing.T, f *ssoProtocolFixture, callbackURL strin
 	code := authorize(kind + "-initial")
 	tokens := decodeOIDCTestTokens(t, post(discovery.TokenEndpoint, exchangeForm(code, verifier), http.StatusOK))
 	verifyOIDCClientIDToken(t, f, discovery, clientID, tokens.IDToken)
-	post(discovery.TokenEndpoint, exchangeForm(code, verifier), http.StatusUnauthorized)
+	// Replaying the consumed authorization code returns 400 invalid_grant and revokes the issued session & refresh token family.
+	post(discovery.TokenEndpoint, exchangeForm(code, verifier), http.StatusBadRequest)
 	infoRequest, _ := http.NewRequest("GET", discovery.UserInfoEndpoint, nil)
+	infoRequest.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
+	ssoHTTP(t, f.client, infoRequest, http.StatusUnauthorized)
+
+	// Re-authorize cleanly for normal userinfo & refresh rotation assertions.
+	code = authorize(kind + "-fresh")
+	tokens = decodeOIDCTestTokens(t, post(discovery.TokenEndpoint, exchangeForm(code, verifier), http.StatusOK))
+	infoRequest, _ = http.NewRequest("GET", discovery.UserInfoEndpoint, nil)
 	infoRequest.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
 	info, _ := ssoHTTP(t, f.client, infoRequest, http.StatusOK)
 	var user map[string]any
@@ -179,11 +206,11 @@ func verifyOIDCClientFlow(t *testing.T, f *ssoProtocolFixture, callbackURL strin
 		t.Fatalf("userinfo: %v", err)
 	}
 	for _, proof := range []string{"", "wrong-verifier"} {
-		post(discovery.TokenEndpoint, exchangeForm(authorize(kind+"-pkce"), proof), http.StatusUnauthorized)
+		post(discovery.TokenEndpoint, exchangeForm(authorize(kind+"-pkce"), proof), http.StatusBadRequest)
 	}
 	wrongRedirect := exchangeForm(authorize(kind+"-redirect"), verifier)
 	wrongRedirect.Set("redirect_uri", callbackURL+"/unregistered")
-	post(discovery.TokenEndpoint, wrongRedirect, http.StatusUnauthorized)
+	post(discovery.TokenEndpoint, wrongRedirect, http.StatusBadRequest)
 	values.Set("redirect_uri", "https://unregistered.invalid/callback")
 	badRequest, _ := http.NewRequest("GET", discovery.AuthorizationEndpoint+"?"+values.Encode(), nil)
 	ssoHTTP(t, f.client, badRequest, http.StatusBadRequest)
@@ -201,20 +228,24 @@ func verifyOIDCClientFlow(t *testing.T, f *ssoProtocolFixture, callbackURL strin
 	}
 	rotated := decodeOIDCTestTokens(t, post(discovery.TokenEndpoint, refresh(tokens.RefreshToken), http.StatusOK))
 	ssoCheck(t, rotated.RefreshToken != tokens.RefreshToken, "refresh token did not rotate")
-	post(discovery.TokenEndpoint, refresh(tokens.RefreshToken), http.StatusUnauthorized)
-	post(discovery.TokenEndpoint, refresh(rotated.RefreshToken), http.StatusUnauthorized)
-	revoked := decodeOIDCTestTokens(t, post(discovery.TokenEndpoint, exchangeForm(authorize(kind+"-revoked"), verifier), http.StatusOK))
-	ssoNoError(t, f.users.RevokeSessionByID(context.Background(), f.sessionID(kind+"-revoked")))
-	post(discovery.TokenEndpoint, refresh(revoked.RefreshToken), http.StatusUnauthorized)
+	post(discovery.TokenEndpoint, refresh(tokens.RefreshToken), http.StatusBadRequest)
+	post(discovery.TokenEndpoint, refresh(rotated.RefreshToken), http.StatusBadRequest)
+	// Offline access refresh token survives browser platform session revocation.
+	offlineTokens := decodeOIDCTestTokens(t, post(discovery.TokenEndpoint, exchangeForm(authorize(kind+"-offline"), verifier), http.StatusOK))
+	ssoNoError(t, f.users.RevokeSessionByID(context.Background(), f.sessionID(kind+"-offline")))
+	decodeOIDCTestTokens(t, post(discovery.TokenEndpoint, refresh(offlineTokens.RefreshToken), http.StatusOK))
+	// Authenticated RP-initiated logout revokes both the OIDC session and the platform session.
+	logoutSessionID := f.login(t, kind+"-logout")
 	logoutTokens := decodeOIDCTestTokens(t, post(discovery.TokenEndpoint, exchangeForm(authorize(kind+"-logout"), verifier), http.StatusOK))
 	logout := url.Values{"id_token_hint": {logoutTokens.IDToken}, "post_logout_redirect_uri": {callbackURL + "/unregistered"}, "state": {"logout-state"}}
 	logoutRequest, _ := http.NewRequest("GET", discovery.EndSessionEndpoint+"?"+logout.Encode(), nil)
 	ssoHTTP(t, f.client, logoutRequest, http.StatusBadRequest)
 	logout.Set("post_logout_redirect_uri", callbackURL+"/logout")
 	logoutRequest, _ = http.NewRequest("GET", discovery.EndSessionEndpoint+"?"+logout.Encode(), nil)
+	logoutRequest.AddCookie(&http.Cookie{Name: "test-platform-session", Value: logoutSessionID}) // #nosec G124 -- Request cookie only.
 	_, headers := ssoHTTP(t, f.client, logoutRequest, http.StatusFound)
 	ssoCheck(t, headers.Get("Location") == callbackURL+"/logout?state=logout-state", "logout did not preserve registered callback/state")
-	session, err := f.users.GetAuthSessionByID(context.Background(), f.sessionID(kind+"-logout"))
+	session, err := f.users.GetAuthSessionByID(context.Background(), logoutSessionID)
 	ssoCheck(t, err == nil && session.Status == "revoked", "logout did not revoke platform session: %v", err)
-	post(discovery.TokenEndpoint, refresh(logoutTokens.RefreshToken), http.StatusUnauthorized)
+	post(discovery.TokenEndpoint, refresh(logoutTokens.RefreshToken), http.StatusBadRequest)
 }

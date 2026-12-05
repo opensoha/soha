@@ -55,7 +55,7 @@ func TestProviderUserMetadataPermissionsMappingsAndNoSessions(t *testing.T) {
 	repo.client.Status = domainprovider.OIDCClientStatusDisabled
 	metadata, err := service.GetProviderUserMetadata(ctx, actor, repo.provider.ID, "target", repo.client.ID)
 	ssoNoError(t, err)
-	want := map[string][]string{"sub": {"target"}, "email": {"target@example.com"}}
+	want := map[string][]string{"sub": {"target"}, "email": {"target@example.com"}, "email_verified": {"true"}}
 	if !reflect.DeepEqual(metadata.Attributes, want) || metadata.UserID != "target" {
 		t.Fatalf("OIDC preview = %#v", metadata)
 	}

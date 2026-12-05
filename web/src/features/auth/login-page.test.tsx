@@ -92,6 +92,7 @@ async function renderLoginPage(
     prefetchLoginOptions?: boolean
     startAtOIDCCallback?: boolean
     previewThirdPartyLogin?: boolean
+    initialPath?: string
   } = {},
 ) {
   const container = document.createElement('div')
@@ -117,7 +118,8 @@ async function renderLoginPage(
     })
   }
 
-  const loginPath = options.previewThirdPartyLogin ? '/login?preview-sso=1' : '/login'
+  const loginPath =
+    options.initialPath ?? (options.previewThirdPartyLogin ? '/login?preview-sso=1' : '/login')
   await act(async () => {
     root.render(
       <QueryClientProvider client={queryClient}>
@@ -486,5 +488,19 @@ describe('login page', () => {
     await vi.waitFor(() => {
       expect(container.textContent).toContain('portal landing page')
     })
+  })
+
+  it('keeps the login form visible when reauth=1 is requested even with an active session', async () => {
+    useAuthStore.getState().setUser(user)
+    useAuthStore.getState().setTokens('existing-access-token')
+
+    const container = await renderLoginPage({
+      initialPath: '/login?reauth=1&return_to=%2Foauth2%2Fauthorize%3Fclient_id%3Dapp-1',
+    })
+
+    expect(container.querySelector('form')).not.toBeNull()
+    expect(container.querySelector('input[autocomplete="username"]')).not.toBeNull()
+    expect(container.textContent).not.toContain('landing page')
+    expect(restoreAuthSession).not.toHaveBeenCalled()
   })
 })

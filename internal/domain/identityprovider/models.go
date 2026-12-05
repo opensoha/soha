@@ -21,6 +21,9 @@ const (
 	OIDCClientTypePublic       = "public"
 	OIDCClientTypeConfidential = "confidential"
 
+	OIDCSigningAlgRS256 = "RS256"
+	OIDCSigningAlgES256 = "ES256"
+
 	TokenTypeAccess = "access"
 	TokenTypeID     = "id"
 
@@ -103,7 +106,7 @@ type OIDCClientInput struct {
 	PostLogoutRedirectURIs []string `json:"postLogoutRedirectUris"`
 	AllowedScopes          []string `json:"allowedScopes"`
 	AllowedGrantTypes      []string `json:"allowedGrantTypes"`
-	RequirePKCE            bool     `json:"requirePkce"`
+	RequirePKCE            *bool    `json:"requirePkce,omitempty"`
 	AccessTokenTTLSeconds  int      `json:"accessTokenTtlSeconds"`
 	IDTokenTTLSeconds      int      `json:"idTokenTtlSeconds"`
 	RefreshTokenTTLSeconds int      `json:"refreshTokenTtlSeconds"`
@@ -276,6 +279,9 @@ type OIDCSession struct {
 	ClientID              string
 	UserID                string
 	PlatformSessionID     string
+	AuthorizationCodeID   string
+	PlatformSessionBound  bool
+	OfflineAccess         bool
 	Scopes                []string
 	AuthTime              time.Time
 	ExpiresAt             time.Time
@@ -297,23 +303,25 @@ type OIDCRefreshToken struct {
 }
 
 type DiscoveryDocument struct {
-	Issuer                            string   `json:"issuer"`
-	AuthorizationEndpoint             string   `json:"authorization_endpoint"`
-	TokenEndpoint                     string   `json:"token_endpoint"`
-	UserInfoEndpoint                  string   `json:"userinfo_endpoint"`
-	JWKSURI                           string   `json:"jwks_uri"`
-	RevocationEndpoint                string   `json:"revocation_endpoint"`
-	IntrospectionEndpoint             string   `json:"introspection_endpoint"`
-	EndSessionEndpoint                string   `json:"end_session_endpoint"`
-	ResponseTypesSupported            []string `json:"response_types_supported"`
-	ResponseModesSupported            []string `json:"response_modes_supported"`
-	SubjectTypesSupported             []string `json:"subject_types_supported"`
-	IDTokenSigningAlgValuesSupported  []string `json:"id_token_signing_alg_values_supported"`
-	ScopesSupported                   []string `json:"scopes_supported"`
-	TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"`
-	ClaimsSupported                   []string `json:"claims_supported"`
-	CodeChallengeMethodsSupported     []string `json:"code_challenge_methods_supported"`
-	GrantTypesSupported               []string `json:"grant_types_supported"`
+	Issuer                                    string   `json:"issuer"`
+	AuthorizationEndpoint                     string   `json:"authorization_endpoint"`
+	TokenEndpoint                             string   `json:"token_endpoint"`
+	UserInfoEndpoint                          string   `json:"userinfo_endpoint"`
+	JWKSURI                                   string   `json:"jwks_uri"`
+	RevocationEndpoint                        string   `json:"revocation_endpoint"`
+	IntrospectionEndpoint                     string   `json:"introspection_endpoint"`
+	EndSessionEndpoint                        string   `json:"end_session_endpoint"`
+	ResponseTypesSupported                    []string `json:"response_types_supported"`
+	ResponseModesSupported                    []string `json:"response_modes_supported"`
+	SubjectTypesSupported                     []string `json:"subject_types_supported"`
+	IDTokenSigningAlgValuesSupported          []string `json:"id_token_signing_alg_values_supported"`
+	ScopesSupported                           []string `json:"scopes_supported"`
+	TokenEndpointAuthMethodsSupported         []string `json:"token_endpoint_auth_methods_supported"`
+	RevocationEndpointAuthMethodsSupported    []string `json:"revocation_endpoint_auth_methods_supported,omitempty"`
+	IntrospectionEndpointAuthMethodsSupported []string `json:"introspection_endpoint_auth_methods_supported,omitempty"`
+	ClaimsSupported                           []string `json:"claims_supported"`
+	CodeChallengeMethodsSupported             []string `json:"code_challenge_methods_supported"`
+	GrantTypesSupported                       []string `json:"grant_types_supported"`
 }
 
 type JWKS struct {
@@ -333,6 +341,7 @@ type AuthorizeInput struct {
 	CodeChallenge       string
 	CodeChallengeMethod string
 	PlatformSessionID   string
+	ReauthSatisfied     bool
 }
 
 type AuthorizeResult struct {
@@ -343,11 +352,65 @@ type AuthorizeResult struct {
 }
 
 type AuthorizeRedirectError struct {
-	RedirectURI string
-	State       string
-	Code        string
-	Description string
-	Err         error
+	RedirectURI  string
+	State        string
+	ResponseMode string
+	Code         string
+	Description  string
+	Err          error
+}
+
+type AuthorizeReauthError struct {
+	Reason string
+	Err    error
+}
+
+func (e *AuthorizeReauthError) Error() string {
+	if e == nil {
+		return ""
+	}
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return "reauthentication required"
+}
+
+func (e *AuthorizeReauthError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
+
+type OAuthError struct {
+	HTTPStatus      int
+	Code            string
+	Description     string
+	WWWAuthenticate string
+	Err             error
+}
+
+func (e *OAuthError) Error() string {
+	if e == nil {
+		return ""
+	}
+	if e.Description != "" {
+		return e.Description
+	}
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	return e.Code
+}
+
+func (e *OAuthError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
 }
 
 func (e *AuthorizeRedirectError) Error() string {
@@ -374,14 +437,18 @@ func (e *AuthorizeRedirectError) Unwrap() error {
 }
 
 type TokenInput struct {
-	GrantType     string
-	Code          string
-	RedirectURI   string
-	ClientID      string
-	ClientSecret  string
-	CodeVerifier  string
-	RefreshToken  string
-	Authenticated bool
+	GrantType          string
+	Code               string
+	RedirectURI        string
+	ClientID           string
+	ClientSecret       string
+	CodeVerifier       string
+	RefreshToken       string
+	Scope              string
+	Authenticated      bool
+	HasBasicAuth       bool
+	HasPostSecret      bool
+	BasicAuthMalformed bool
 }
 
 type TokenResponse struct {
@@ -397,16 +464,22 @@ type EndSessionInput struct {
 	IDTokenHint           string
 	PostLogoutRedirectURI string
 	State                 string
+	CurrentUserID         string
+	CurrentSessionID      string
 }
 
 type EndSessionResult struct {
-	RedirectURI string
-	State       string
+	RedirectURI  string
+	State        string
+	ClearCookies bool
 }
 
 type ClientAuthInput struct {
-	ClientID     string
-	ClientSecret string
+	ClientID           string
+	ClientSecret       string
+	HasBasicAuth       bool
+	HasPostSecret      bool
+	BasicAuthMalformed bool
 }
 
 type IntrospectionResponse struct {
@@ -425,13 +498,16 @@ type IntrospectionResponse struct {
 }
 
 type UserInfoResponse struct {
-	Subject  string   `json:"sub"`
-	Name     string   `json:"name,omitempty"`
-	Email    string   `json:"email,omitempty"`
-	Roles    []string `json:"roles,omitempty"`
-	Teams    []string `json:"teams,omitempty"`
-	Projects []string `json:"projects,omitempty"`
-	Tags     []string `json:"tags,omitempty"`
+	Subject           string   `json:"sub"`
+	Name              string   `json:"name,omitempty"`
+	PreferredUsername string   `json:"preferred_username,omitempty"`
+	Email             string   `json:"email,omitempty"`
+	EmailVerified     *bool    `json:"email_verified,omitempty"`
+	Groups            []string `json:"groups,omitempty"`
+	Roles             []string `json:"roles,omitempty"`
+	Teams             []string `json:"teams,omitempty"`
+	Projects          []string `json:"projects,omitempty"`
+	Tags              []string `json:"tags,omitempty"`
 }
 
 type ProxyAuthInput struct {
@@ -496,9 +572,11 @@ type Repository interface {
 	ConsumeAuthorizationCode(context.Context, string, time.Time) (AuthorizationCode, error)
 	CreateOIDCSession(context.Context, OIDCSession, *OIDCRefreshToken) error
 	GetOIDCSession(context.Context, string, time.Time) (OIDCSession, error)
-	RotateOIDCRefreshToken(context.Context, string, OIDCRefreshToken, time.Time) (OIDCSession, error)
+	GetOIDCRefreshTokenByHash(context.Context, string, time.Time) (OIDCRefreshToken, OIDCSession, error)
+	RotateOIDCRefreshToken(context.Context, string, string, OIDCRefreshToken, time.Time) (OIDCSession, error)
 	RevokeOIDCSession(context.Context, string, string, time.Time) error
 	RevokeOIDCSessionByRefreshToken(context.Context, string, string, time.Time) error
+	RevokeOIDCSessionsByAuthorizationCode(context.Context, string, time.Time) error
 }
 
 type PrincipalLoader interface {

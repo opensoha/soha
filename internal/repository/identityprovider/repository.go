@@ -515,6 +515,7 @@ func (r *Repository) CreateSigningKey(ctx context.Context, item domainprovider.S
 			id, provider_id, key_id, algorithm, encrypted_private_key, public_jwk, active, created_at, rotated_at
 		)
 		VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
+		ON CONFLICT (provider_id) WHERE (active = true) DO NOTHING
 	`, item.ID, item.ProviderID, item.KeyID, item.Algorithm, item.EncryptedPrivateKey, publicJWK,
 		item.Active, item.CreatedAt, item.RotatedAt).Error; err != nil {
 		return domainprovider.SigningKey{}, err
@@ -549,7 +550,7 @@ func (r *Repository) RotateSigningKey(ctx context.Context, providerID string, it
 
 func (r *Repository) ListActivePublicKeys(ctx context.Context) ([]domainprovider.SigningKey, error) {
 	rows, err := r.db.WithContext(ctx).Raw(`
-		SELECT id, provider_id, key_id, algorithm, encrypted_private_key, public_jwk, active, created_at, rotated_at
+		SELECT id, provider_id, key_id, algorithm, '' AS encrypted_private_key, public_jwk, active, created_at, rotated_at
 		FROM identity_provider_signing_keys
 		WHERE active = TRUE OR rotated_at > now() - interval '24 hours'
 		ORDER BY created_at DESC
@@ -608,21 +609,60 @@ func (r *Repository) GetAuthorizationCode(ctx context.Context, codeHash string, 
 }
 
 func (r *Repository) ConsumeAuthorizationCode(ctx context.Context, codeHash string, now time.Time) (domainprovider.AuthorizationCode, error) {
-	row := r.db.WithContext(ctx).Raw(`
-		UPDATE identity_authorization_codes
-		SET consumed_at = ?
-		WHERE code_hash = ? AND consumed_at IS NULL AND expires_at > ?
-		RETURNING id, provider_id, client_id, user_id, code_hash, redirect_uri, scopes, nonce,
-		          code_challenge, code_challenge_method, expires_at, consumed_at, created_at, metadata
-	`, now, strings.TrimSpace(codeHash), now).Row()
-	item, err := scanAuthorizationCode(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return domainprovider.AuthorizationCode{}, fmt.Errorf("%w: authorization code is invalid or expired", apperrors.ErrUnauthorized)
+	var item domainprovider.AuthorizationCode
+	replayed := false
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		row := tx.Raw(`
+			SELECT id, provider_id, client_id, user_id, code_hash, redirect_uri, scopes, nonce,
+			       code_challenge, code_challenge_method, expires_at, consumed_at, created_at, metadata
+			FROM identity_authorization_codes
+			WHERE code_hash = ?
+			LIMIT 1
+			FOR UPDATE
+		`, strings.TrimSpace(codeHash)).Row()
+		current, err := scanAuthorizationCode(row)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("%w: authorization code is invalid or expired", apperrors.ErrUnauthorized)
+			}
+			return err
 		}
+		if current.ConsumedAt != nil {
+			replayed = true
+			item = current
+			return revokeOIDCSessionsByAuthorizationCode(tx, current.ID, now)
+		}
+		if !current.ExpiresAt.After(now) {
+			return fmt.Errorf("%w: authorization code is invalid or expired", apperrors.ErrUnauthorized)
+		}
+		res := tx.Exec(`
+			UPDATE identity_authorization_codes
+			SET consumed_at = ?
+			WHERE id = ? AND consumed_at IS NULL
+		`, now, current.ID)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return fmt.Errorf("%w: authorization code is invalid or expired", apperrors.ErrUnauthorized)
+		}
+		current.ConsumedAt = &now
+		item = current
+		return nil
+	})
+	if err != nil {
 		return domainprovider.AuthorizationCode{}, err
 	}
+	if replayed {
+		return item, fmt.Errorf("%w: authorization code was already consumed", apperrors.ErrConflict)
+	}
 	return item, nil
+}
+
+func (r *Repository) RevokeOIDCSessionsByAuthorizationCode(ctx context.Context, codeID string, now time.Time) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return revokeOIDCSessionsByAuthorizationCode(tx, strings.TrimSpace(codeID), now)
+	})
 }
 
 func (r *Repository) CreateOIDCSession(ctx context.Context, session domainprovider.OIDCSession, refreshToken *domainprovider.OIDCRefreshToken) error {
@@ -633,10 +673,13 @@ func (r *Repository) CreateOIDCSession(ctx context.Context, session domainprovid
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec(`
 			INSERT INTO identity_oidc_sessions (
-				id, provider_id, client_id, user_id, platform_session_id, authorization_source_ip, scopes,
+				id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
+				platform_session_bound, offline_access, authorization_source_ip, scopes,
 				auth_time, expires_at, last_seen_at, revoked_at, created_at
-			) VALUES (?, ?, ?, ?, ?, ?::inet, ?::jsonb, ?, ?, ?, ?, ?)
-		`, session.ID, session.ProviderID, session.ClientID, session.UserID, nullableString(session.PlatformSessionID), nullableString(session.AuthorizationSourceIP), scopes,
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::inet, ?::jsonb, ?, ?, ?, ?, ?)
+		`, session.ID, session.ProviderID, session.ClientID, session.UserID, nullableString(session.PlatformSessionID),
+			strings.TrimSpace(session.AuthorizationCodeID), session.PlatformSessionBound, session.OfflineAccess,
+			nullableString(session.AuthorizationSourceIP), scopes,
 			session.AuthTime, session.ExpiresAt, session.LastSeenAt, session.RevokedAt, session.CreatedAt).Error; err != nil {
 			return err
 		}
@@ -651,7 +694,28 @@ func (r *Repository) GetOIDCSession(ctx context.Context, sessionID string, now t
 	return getActiveOIDCSession(r.db.WithContext(ctx), sessionID, now)
 }
 
-func (r *Repository) RotateOIDCRefreshToken(ctx context.Context, tokenHash string, next domainprovider.OIDCRefreshToken, now time.Time) (domainprovider.OIDCSession, error) {
+func (r *Repository) GetOIDCRefreshTokenByHash(ctx context.Context, tokenHash string, now time.Time) (domainprovider.OIDCRefreshToken, domainprovider.OIDCSession, error) {
+	row := r.db.WithContext(ctx).Raw(`
+		SELECT id, session_id, family_id, token_hash, parent_id, expires_at, consumed_at, revoked_at, created_at
+		FROM identity_oidc_refresh_tokens
+		WHERE token_hash = ? AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+		LIMIT 1
+	`, strings.TrimSpace(tokenHash), now).Row()
+	token, err := scanOIDCRefreshToken(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domainprovider.OIDCRefreshToken{}, domainprovider.OIDCSession{}, fmt.Errorf("%w: refresh token not found", apperrors.ErrNotFound)
+		}
+		return domainprovider.OIDCRefreshToken{}, domainprovider.OIDCSession{}, err
+	}
+	session, err := getActiveOIDCSession(r.db.WithContext(ctx), token.SessionID, now)
+	if err != nil {
+		return domainprovider.OIDCRefreshToken{}, domainprovider.OIDCSession{}, err
+	}
+	return token, session, nil
+}
+
+func (r *Repository) RotateOIDCRefreshToken(ctx context.Context, tokenHash, expectedClientID string, next domainprovider.OIDCRefreshToken, now time.Time) (domainprovider.OIDCSession, error) {
 	var session domainprovider.OIDCSession
 	reused := false
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -672,6 +736,9 @@ func (r *Repository) RotateOIDCRefreshToken(ctx context.Context, tokenHash strin
 		session, err = getActiveOIDCSession(tx, current.SessionID, now)
 		if err != nil {
 			return err
+		}
+		if expectedClientID = strings.TrimSpace(expectedClientID); expectedClientID != "" && session.ClientID != expectedClientID {
+			return fmt.Errorf("%w: refresh token client mismatch", apperrors.ErrUnauthorized)
 		}
 		result := tx.Exec(`
 			UPDATE identity_oidc_refresh_tokens
@@ -754,12 +821,16 @@ func getOIDCRefreshTokenForUpdate(tx *gorm.DB, tokenHash string) (domainprovider
 
 func getActiveOIDCSession(db *gorm.DB, sessionID string, now time.Time) (domainprovider.OIDCSession, error) {
 	row := db.Raw(`
-		SELECT s.id, s.provider_id, s.client_id, s.user_id, s.platform_session_id, COALESCE(host(s.authorization_source_ip), ''), s.scopes,
+		SELECT s.id, s.provider_id, s.client_id, s.user_id, s.platform_session_id, s.authorization_code_id,
+		       s.platform_session_bound, s.offline_access, COALESCE(host(s.authorization_source_ip), ''), s.scopes,
 		       s.auth_time, s.expires_at, s.last_seen_at, s.revoked_at, s.created_at
 		FROM identity_oidc_sessions s
 		LEFT JOIN sessions ps ON ps.id = s.platform_session_id
 		WHERE s.id = ? AND s.revoked_at IS NULL AND s.expires_at > ?
-		  AND (s.platform_session_id IS NULL OR (ps.status = 'active' AND ps.expires_at > ?))
+		  AND (
+		    NOT s.platform_session_bound
+		    OR (s.platform_session_id IS NOT NULL AND ps.status = 'active' AND ps.expires_at > ?)
+		  )
 		LIMIT 1
 	`, strings.TrimSpace(sessionID), now, now).Row()
 	item, err := scanOIDCSession(row)
@@ -767,6 +838,22 @@ func getActiveOIDCSession(db *gorm.DB, sessionID string, now time.Time) (domainp
 		return domainprovider.OIDCSession{}, fmt.Errorf("%w: oidc session is invalid or expired", apperrors.ErrUnauthorized)
 	}
 	return item, err
+}
+
+func revokeOIDCSessionsByAuthorizationCode(tx *gorm.DB, codeID string, now time.Time) error {
+	if strings.TrimSpace(codeID) == "" {
+		return nil
+	}
+	if err := tx.Exec(`
+		UPDATE identity_oidc_refresh_tokens SET revoked_at = COALESCE(revoked_at, ?)
+		WHERE session_id IN (SELECT id FROM identity_oidc_sessions WHERE authorization_code_id = ?)
+	`, now, codeID).Error; err != nil {
+		return err
+	}
+	return tx.Exec(`
+		UPDATE identity_oidc_sessions SET revoked_at = COALESCE(revoked_at, ?)
+		WHERE authorization_code_id = ?
+	`, now, codeID).Error
 }
 
 func revokeOIDCSession(tx *gorm.DB, sessionID, clientID string, now time.Time) error {
@@ -973,7 +1060,8 @@ func scanOIDCSession(row scanner) (domainprovider.OIDCSession, error) {
 	var scopesRaw []byte
 	var revokedAt sql.NullTime
 	if err := row.Scan(
-		&item.ID, &item.ProviderID, &item.ClientID, &item.UserID, &platformSessionID, &item.AuthorizationSourceIP, &scopesRaw,
+		&item.ID, &item.ProviderID, &item.ClientID, &item.UserID, &platformSessionID, &item.AuthorizationCodeID,
+		&item.PlatformSessionBound, &item.OfflineAccess, &item.AuthorizationSourceIP, &scopesRaw,
 		&item.AuthTime, &item.ExpiresAt, &item.LastSeenAt, &revokedAt, &item.CreatedAt,
 	); err != nil {
 		return domainprovider.OIDCSession{}, err
