@@ -88,12 +88,24 @@ type Capabilities struct {
 	RuntimeControls RuntimeControlsService
 }
 
+type GatewaySessionRevoker interface {
+	RevokeGatewaySession(ctx context.Context, gatewayBearerToken, sessionID, userID string) error
+}
+
 type Option func(*Handler)
 
 func WithAccessTokenParser(parser AccessTokenParser) Option {
 	return func(h *Handler) {
 		if !isTypedNil(parser) {
 			h.tokenParser = parser
+		}
+	}
+}
+
+func WithAccessURL(fn func() string) Option {
+	return func(h *Handler) {
+		if fn != nil {
+			h.accessURL = fn
 		}
 	}
 }
@@ -107,6 +119,7 @@ type Handler struct {
 	gatewayAuth     GatewayAuthService
 	runtimeControls RuntimeControlsService
 	tokenParser     AccessTokenParser
+	accessURL       func() string
 }
 
 func New[T interface {
@@ -517,10 +530,32 @@ func (h *Handler) StartBrowserAuth(c *gin.Context) {
 		return
 	}
 	if out.LoginRequired {
-		c.Redirect(http.StatusFound, "/login?return_to="+url.QueryEscape(c.Request.URL.RequestURI()))
+		c.Redirect(http.StatusFound, h.loginPath()+"?return_to="+url.QueryEscape(c.Request.URL.RequestURI()))
 		return
 	}
 	c.Redirect(http.StatusFound, out.RedirectURL)
+}
+
+func (h *Handler) loginPath() string {
+	if h == nil || h.accessURL == nil {
+		return "/login"
+	}
+	raw := strings.TrimSpace(h.accessURL())
+	if raw == "" {
+		return "/login"
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "/login"
+	}
+	basePath := strings.TrimRight(strings.TrimSpace(parsed.Path), "/")
+	if basePath == "" || basePath == "/" {
+		return "/login"
+	}
+	if !strings.HasPrefix(basePath, "/") {
+		basePath = "/" + basePath
+	}
+	return basePath + "/login"
 }
 
 func (h *Handler) ExchangeGatewayTicket(c *gin.Context) {
@@ -557,6 +592,37 @@ func (h *Handler) CheckGatewayAccess(c *gin.Context) {
 	}
 	out, err := h.gatewayAuth.CheckGatewayAccess(c.Request.Context(), token, req)
 	respondItem(c, http.StatusOK, out, err)
+}
+
+type gatewaySessionRevokeRequest struct {
+	SessionID string `json:"sessionId"`
+	UserID    string `json:"userId"`
+}
+
+func (h *Handler) RevokeGatewaySession(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	if h.gatewayAuth == nil {
+		fail(c, apperrors.ErrServiceUnavailable)
+		return
+	}
+	revoker, ok := h.gatewayAuth.(GatewaySessionRevoker)
+	if !ok || revoker == nil {
+		fail(c, apperrors.ErrServiceUnavailable)
+		return
+	}
+	token, ok := extractSingleBearerToken(c)
+	if !ok {
+		return
+	}
+	var req gatewaySessionRevokeRequest
+	if !decodeStrictJSON(c, &req, false) {
+		return
+	}
+	if err := revoker.RevokeGatewaySession(c.Request.Context(), token, req.SessionID, req.UserID); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *Handler) resolveBrowserPrincipal(c *gin.Context) (domainidentity.Principal, string, error) {

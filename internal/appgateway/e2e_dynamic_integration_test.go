@@ -53,7 +53,7 @@ func TestB3DynamicOldBrowserLinkUsesOnlineAudience(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	link := "http://" + app.DNSLabel + ".apps.local:" + env.gwPort + "/form"
+	link := "http://" + app.DNSLabel + ".apps.test:" + env.gwPort + "/form"
 	bob := newLoggedInGatewayBrowser(t, env, "tok-bob", env.gwURL)
 	page := followAllRedirects(t, bob, link)
 	if page.status != http.StatusOK || page.body != "hosted-form-response" {

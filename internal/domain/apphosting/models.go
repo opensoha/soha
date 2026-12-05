@@ -48,10 +48,13 @@ type Settings struct {
 	MaxAppsPerOwner              int32
 	Governance                   *sohaapi.AppHostingGovernance
 	RetainedRevisionsPerApp      int32
-	GatewayTokenSHA256           string
-	GatewayTokenRotatedAt        *time.Time
-	UpdatedBy                    string
-	UpdatedAt                    *time.Time
+	GatewayTokenSHA256            string
+	GatewayTokenRotatedAt         *time.Time
+	PreviousGatewayTokenSHA256    string
+	PreviousGatewayTokenExpiresAt *time.Time
+	VisitorIDSecretEncrypted      string
+	UpdatedBy                     string
+	UpdatedAt                     *time.Time
 }
 
 func DefaultSettings() Settings {
@@ -124,8 +127,8 @@ func (s Settings) EffectiveOrganizationPolicy() sohaapi.AppHostingOrganizationVi
 
 func (s Settings) Validate() error {
 	scheme := strings.ToLower(strings.TrimSpace(s.PublicScheme))
-	if scheme != "https" && scheme != "http" {
-		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "invalid_public_scheme", "publicScheme must be https or http", "公开协议必须为 https 或 http")
+	if err := ValidatePublicSchemeForDomain(scheme, s.AppsDomain); err != nil {
+		return err
 	}
 	if s.OrganizationVisibilityPolicy != "" && !s.OrganizationVisibilityPolicy.Valid() {
 		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "invalid_organization_visibility_policy", "organizationVisibilityPolicy must be allow_direct, require_approval, or disabled", "全公司公开策略必须为 allow_direct、require_approval 或 disabled")
@@ -375,22 +378,28 @@ type VisitorProfile struct {
 	TeamIDs     []string
 }
 
-var defaultPairwiseVisitorKey = []byte("soha-apphosting-default-visitor-hmac-v1")
-
 // DerivePairwiseVisitorID returns an app-scoped stable identifier ("ahv_" + 32 hex chars)
 // so different hosted apps never share global employee user IDs by default.
+// Callers must supply a non-empty persisted secret (fail-closed; no hardcoded fallback).
 func DerivePairwiseVisitorID(secret []byte, appID, userID string) string {
-	key := secret
-	if len(key) == 0 {
-		key = defaultPairwiseVisitorKey
+	id, err := DerivePairwiseVisitorIDChecked(secret, appID, userID)
+	if err != nil {
+		return ""
 	}
-	mac := hmac.New(sha256.New, key)
+	return id
+}
+
+func DerivePairwiseVisitorIDChecked(secret []byte, appID, userID string) (string, error) {
+	if len(secret) == 0 {
+		return "", apperrors.NewBusiness(apperrors.ErrServiceUnavailable, "visitor_id_secret_unconfigured", "pairwise visitor ID secret is not configured", "访客标识密钥未就绪")
+	}
+	mac := hmac.New(sha256.New, secret)
 	_, _ = mac.Write([]byte("soha-apphosting-visitor:v1:"))
 	_, _ = mac.Write([]byte(strings.TrimSpace(appID)))
 	_, _ = mac.Write([]byte(":"))
 	_, _ = mac.Write([]byte(strings.TrimSpace(userID)))
 	sum := mac.Sum(nil)
-	return "ahv_" + hex.EncodeToString(sum[:16])
+	return "ahv_" + hex.EncodeToString(sum[:16]), nil
 }
 
 func (v VisitorProfile) ToPairwiseVisitorIdentity(secret []byte, appID string) sohaapi.HostedAppVisitorIdentity {

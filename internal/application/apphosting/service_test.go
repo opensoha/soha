@@ -242,7 +242,7 @@ func newTestHarness(t *testing.T, extra ...appapphosting.Option) *testHarness {
 
 	_, err = svc.UpdateSettings(t.Context(), h.admin, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                 true,
-		AppsDomain:              "apps.local",
+		AppsDomain:              "apps.test",
 		PublicScheme:            "http",
 		StorageIntegrationID:    "int_minio_1",
 		StoragePrefix:           "hosted",
@@ -421,7 +421,7 @@ func TestBrowserSSOGatewayTicketAndImmediateTeamOrSuspensionRevocation(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	hostWithPort := app.DNSLabel + ".apps.local:18090"
+	hostWithPort := app.DNSLabel + ".apps.test:18090"
 
 	rawTicket := assertStartBrowserAuthDecisions(t, ctx, h, app.DNSLabel, hostWithPort)
 	rotatedToken, sessionID := assertTicketExchangeAndAccessCheck(t, ctx, h, app.ID, deployed.Revision.ID, hostWithPort, rawTicket)
@@ -440,17 +440,19 @@ func assertStartBrowserAuthDecisions(t *testing.T, ctx context.Context, h *testH
 	}
 	if _, err := h.svc.StartBrowserAuth(ctx, h.carol, domainapphosting.BrowserAuthStartInput{
 		Host:            hostWithPort,
+		GatewayState:    "gw-state-1",
 		SourceSessionID: "sess_carol",
 	}); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("Carol StartBrowserAuth = %v, want ErrAccessDenied", err)
 	}
 	if _, err := h.svc.StartBrowserAuth(ctx, h.bob, domainapphosting.BrowserAuthStartInput{
-		Host: hostWithPort,
+		Host:         hostWithPort,
+		GatewayState: "gw-state-1",
 	}); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("missing SourceSessionID StartBrowserAuth = %v, want ErrAccessDenied", err)
 	}
 	bobStart, err := h.svc.StartBrowserAuth(ctx, h.bob, domainapphosting.BrowserAuthStartInput{
-		Host:            strings.ToUpper(dnsLabel) + ".APPS.LOCAL:18090",
+		Host:            strings.ToUpper(dnsLabel) + ".APPS.TEST:18090",
 		ReturnPath:      "/deep/link?x=1",
 		GatewayState:    "gw-state-1",
 		SourceSessionID: "sess_bob",
@@ -532,8 +534,11 @@ func assertTeamDisableAndSuspendRevocations(t *testing.T, ctx context.Context, h
 	if _, err := h.svc.BringOnline(ctx, h.alice, appID, "try self-restore"); !errors.Is(err, apperrors.ErrConflict) {
 		t.Fatalf("author BringOnline while suspended = %v, want ErrConflict", err)
 	}
-	if dec, err := h.svc.CheckGatewayAccess(ctx, gwToken, sohaapi.HostedAppGatewayAccessCheckRequest{Host: hostWithPort, UserID: "usr_alice"}); err != nil || dec.Decision != sohaapi.HostedAppAccessDecisionKindOffline {
-		t.Fatalf("suspended app decision = %#v, %v", dec, err)
+	if dec, err := h.svc.CheckGatewayAccess(ctx, gwToken, sohaapi.HostedAppGatewayAccessCheckRequest{Host: hostWithPort, UserID: "usr_alice"}); err != nil || dec.Decision != sohaapi.HostedAppAccessDecisionKindUnauthenticated {
+		t.Fatalf("unauthenticated suspended app decision = %#v, %v, want Unauthenticated", dec, err)
+	}
+	if dec, err := h.svc.CheckGatewayAccess(ctx, gwToken, sohaapi.HostedAppGatewayAccessCheckRequest{Host: hostWithPort, UserID: "usr_alice", SessionID: "sess_alice"}); err != nil || dec.Decision != sohaapi.HostedAppAccessDecisionKindForbidden || dec.AppStatus != sohaapi.HostedAppStatusSuspendedByAdmin {
+		t.Fatalf("authenticated suspended app decision = %#v, %v, want Forbidden+SuspendedByAdmin", dec, err)
 	}
 	if unsuspended, err := h.svc.UnsuspendApp(ctx, h.admin, appID, "cleared"); err != nil || unsuspended.Status != sohaapi.HostedAppStatusOffline {
 		t.Fatalf("UnsuspendApp = %#v, %v", unsuspended, err)

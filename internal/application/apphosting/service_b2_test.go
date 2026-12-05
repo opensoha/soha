@@ -65,7 +65,7 @@ func newB2TestHarness(t *testing.T, extra ...appapphosting.Option) *b2TestHarnes
 
 	if _, err := svc.UpdateSettings(t.Context(), base.admin, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                 true,
-		AppsDomain:              "apps.local",
+		AppsDomain:              "apps.test",
 		PublicScheme:            "http",
 		StorageIntegrationID:    "int_minio_1",
 		StoragePrefix:           "hosted",
@@ -114,7 +114,7 @@ func setOrgVisibilityPolicy(t *testing.T, ctx context.Context, h *b2TestHarness,
 	t.Helper()
 	got, err := h.svc.UpdateSettings(ctx, h.admin, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                      true,
-		AppsDomain:                   "apps.local",
+		AppsDomain:                   "apps.test",
 		PublicScheme:                 "http",
 		StorageIntegrationID:         "int_minio_1",
 		StoragePrefix:                "hosted",
@@ -153,7 +153,7 @@ func assertPolicyBidirectionalSyncAndDisabledRejection(t *testing.T, ctx context
 	legacyTrue := true
 	s2, err := h.svc.UpdateSettings(ctx, h.admin, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                     true,
-		AppsDomain:                  "apps.local",
+		AppsDomain:                  "apps.test",
 		PublicScheme:                "http",
 		StorageIntegrationID:        "int_minio_1",
 		AllowOrganizationVisibility: &legacyTrue,
@@ -461,7 +461,7 @@ func assertMaintainerValidationAndGatewayIsolation(t *testing.T, ctx context.Con
 	if err != nil {
 		t.Fatalf("collaborator UploadRevision: %v", err)
 	}
-	host := app.DNSLabel + ".apps.local"
+	host := app.DNSLabel + ".apps.test"
 	bobDec, err := h.svc.CheckGatewayAccess(ctx, "bootstrap-gw-token", sohaapi.HostedAppGatewayAccessCheckRequest{
 		Host:      host,
 		UserID:    "usr_bob",
@@ -530,7 +530,7 @@ func assertMidUploadActorRevocationAndOwnershipTransfer(t *testing.T, ctx contex
 		t.Fatalf("TransferOwnership must bump routeGeneration and invalidate pending approval: %#v", transferred)
 	}
 
-	host := transferred.DNSLabel + ".apps.local"
+	host := transferred.DNSLabel + ".apps.test"
 	oldOwnerDec, err := h.svc.CheckGatewayAccess(ctx, "bootstrap-gw-token", sohaapi.HostedAppGatewayAccessCheckRequest{Host: host, UserID: "usr_alice", SessionID: "sess_alice"})
 	if err != nil || oldOwnerDec.Decision != sohaapi.HostedAppAccessDecisionKindForbidden {
 		t.Fatalf("previous owner must immediately lose private access: %#v (%v)", oldOwnerDec, err)
@@ -585,7 +585,7 @@ func assertConfirmedDeleteAndObjectCleanup(t *testing.T, ctx context.Context, h 
 	}
 	assertDeleteAppPurgesFailedRevisionManifestKeys(t, ctx, h)
 	dec, err := h.svc.CheckGatewayAccess(ctx, "bootstrap-gw-token", sohaapi.HostedAppGatewayAccessCheckRequest{
-		Host:      current.DNSLabel + ".apps.local",
+		Host:      current.DNSLabel + ".apps.test",
 		UserID:    "usr_bob",
 		SessionID: "sess_bob",
 	})

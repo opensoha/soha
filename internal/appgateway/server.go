@@ -1,8 +1,10 @@
 package appgateway
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,10 +21,12 @@ import (
 )
 
 const (
-	defaultCoreTimeout = 10 * time.Second
-	readinessTimeout   = 3 * time.Second
-	shutdownTimeout    = 10 * time.Second
-	maxStaticFileBytes = 512 << 20
+	defaultCoreTimeout       = 10 * time.Second
+	defaultRouteWriteTimeout = 60 * time.Second
+	logoutRevokeTimeout      = 3 * time.Second
+	readinessTimeout         = 3 * time.Second
+	shutdownTimeout          = 10 * time.Second
+	maxStaticFileBytes       = 512 << 20
 )
 
 // CoreClient defines the Soha Core control-plane gateway protocol consumed by app-gateway.
@@ -32,13 +36,70 @@ type CoreClient interface {
 	GetReadyz(ctx context.Context) (sohaapi.ReadyzResponse, error)
 }
 
+// CoreSessionRevoker is an optional CoreClient capability invoked on /_soha/logout
+// to revoke the backing Core browser session.
+type CoreSessionRevoker interface {
+	RevokeHostedAppGatewaySession(ctx context.Context, sessionID, userID, gatewayToken string) error
+}
+
+type sohaCoreAdapter struct {
+	*sohaapi.Client
+	baseURL    string
+	httpClient *http.Client
+}
+
+func (a *sohaCoreAdapter) RevokeHostedAppGatewaySession(ctx context.Context, sessionID, userID, gatewayToken string) error {
+	payload, err := json.Marshal(map[string]string{
+		"sessionId": sessionID,
+		"userId":    userID,
+	})
+	if err != nil {
+		return err
+	}
+	endpoint := strings.TrimRight(strings.TrimSuffix(strings.TrimRight(a.baseURL, "/"), "/api/v1"), "/") + "/api/v1/app-hosting/gateway/sessions/revoke"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+gatewayToken)
+	resp, err := a.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode >= 400 {
+		return fmt.Errorf("revoke gateway session failed: %d", resp.StatusCode)
+	}
+	return nil
+}
+
 // Option customizes optional dependencies on a Server instance.
 type Option func(*serverOptions)
 
 type serverOptions struct {
-	coreClient   CoreClient
-	objectReader ObjectReader
-	now          func() time.Time
+	coreClient             CoreClient
+	objectReader           ObjectReader
+	now                    func() time.Time
+	edgeRateLimit          int
+	edgeRateLimitSet       bool
+	dynamicRecheckInterval time.Duration
+}
+
+// WithEdgeRateLimit overrides the per-(clientIP, host) per-minute edge rate limit (0 disables).
+func WithEdgeRateLimit(limit int) Option {
+	return func(o *serverOptions) {
+		o.edgeRateLimit = limit
+		o.edgeRateLimitSet = true
+	}
+}
+
+// WithDynamicRecheckInterval overrides the coalesced dynamic-app polling interval.
+func WithDynamicRecheckInterval(interval time.Duration) Option {
+	return func(o *serverOptions) {
+		o.dynamicRecheckInterval = interval
+	}
 }
 
 // WithCoreClient overrides the Soha Core client used for ticket exchange, access checks, and readiness.
@@ -69,6 +130,9 @@ type Server struct {
 	core             CoreClient
 	objects          ObjectReader
 	cache            *decisionCache
+	edgeLimiter      *edgeRateLimiter
+	negHosts         *negativeHostCache
+	watcherHub       *dynamicWatcherHub
 	now              func() time.Time
 	requireS3        bool
 	runtimeTransport http.RoundTripper
@@ -94,11 +158,22 @@ func NewServer(cfg Config, opts ...Option) (*Server, error) {
 	secrets := newSecretProvider(cfg)
 	coreClient := options.coreClient
 	if coreClient == nil {
-		coreClient = sohaapi.NewClient(
+		httpClient := &http.Client{
+			Timeout: defaultCoreTimeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
+		sdkClient := sohaapi.NewClient(
 			cfg.CoreURL,
-			sohaapi.WithHTTPClient(&http.Client{Timeout: defaultCoreTimeout}),
+			sohaapi.WithHTTPClient(httpClient),
 			sohaapi.WithUserAgent("soha-app-gateway/0.2.0"),
 		)
+		coreClient = &sohaCoreAdapter{
+			Client:     sdkClient,
+			baseURL:    cfg.CoreURL,
+			httpClient: httpClient,
+		}
 	}
 	objectReader := options.objectReader
 	if objectReader == nil {
@@ -108,16 +183,24 @@ func NewServer(cfg Config, opts ...Option) (*Server, error) {
 		}
 		objectReader = s3Reader
 	}
-	return &Server{
+	edgeLimit := defaultEdgeRateLimitPerMin
+	if options.edgeRateLimitSet {
+		edgeLimit = options.edgeRateLimit
+	}
+	srv := &Server{
 		cfg:              cfg,
 		secrets:          secrets,
 		core:             coreClient,
 		objects:          objectReader,
 		cache:            newDecisionCache(cfg.DecisionCacheTTL, nowFn),
+		edgeLimiter:      newEdgeRateLimiter(edgeLimit, defaultEdgeRateLimitWindow, maxEdgeRateLimitEntries, nowFn),
+		negHosts:         newNegativeHostCache(negativeHostCacheTTL, maxNegativeHostEntries, nowFn),
 		now:              nowFn,
 		requireS3:        requireS3,
 		runtimeTransport: newRuntimeTransport(),
-	}, nil
+	}
+	srv.watcherHub = newDynamicWatcherHub(options.dynamicRecheckInterval, srv.evaluateAccess)
+	return srv, nil
 }
 
 // Handler returns the main HTTP handler for hosted application traffic.
@@ -143,12 +226,13 @@ func (s *Server) InvalidateSession(host, sessionID string) {
 	s.cache.invalidateSession(strings.ToLower(strings.TrimSpace(host)), strings.TrimSpace(sessionID))
 }
 
-// ClearDecisionCache removes all cached access decisions.
+// ClearDecisionCache removes all cached access decisions and negative host entries.
 func (s *Server) ClearDecisionCache() {
 	if s == nil {
 		return
 	}
 	s.cache.clear()
+	s.negHosts.clear()
 }
 
 // Run starts the health listener, optional HTTP redirect listener, and main listener until ctx is canceled.
@@ -161,14 +245,14 @@ func (s *Server) Run(ctx context.Context) error {
 	errCh := make(chan error, 3)
 
 	if s.cfg.HealthAddr != "" {
-		srv, err := startHTTPListener(s.cfg.HealthAddr, s.HealthHandler(), nil, errCh)
+		srv, err := startHTTPListener(s.cfg.HealthAddr, s.HealthHandler(), nil, defaultRouteWriteTimeout, errCh)
 		if err != nil {
 			return fmt.Errorf("listen health %s: %w", s.cfg.HealthAddr, err)
 		}
 		servers = append(servers, srv)
 	}
 	if s.cfg.HTTPRedirectAddr != "" {
-		srv, err := startHTTPListener(s.cfg.HTTPRedirectAddr, s.RedirectHandler(), nil, errCh)
+		srv, err := startHTTPListener(s.cfg.HTTPRedirectAddr, s.RedirectHandler(), nil, defaultRouteWriteTimeout, errCh)
 		if err != nil {
 			shutdownAll(servers)
 			return fmt.Errorf("listen HTTP redirect %s: %w", s.cfg.HTTPRedirectAddr, err)
@@ -180,7 +264,7 @@ func (s *Server) Run(ctx context.Context) error {
 		shutdownAll(servers)
 		return err
 	}
-	mainSrv, err := startHTTPListener(s.cfg.ListenAddr, s.Handler(), tlsCfg, errCh)
+	mainSrv, err := startHTTPListener(s.cfg.ListenAddr, s.Handler(), tlsCfg, 0, errCh)
 	if err != nil {
 		shutdownAll(servers)
 		return fmt.Errorf("listen main %s: %w", s.cfg.ListenAddr, err)
@@ -214,7 +298,7 @@ func (s *Server) buildListenerTLSConfig() (*tls.Config, error) {
 	}, nil
 }
 
-func startHTTPListener(addr string, handler http.Handler, tlsCfg *tls.Config, errCh chan<- error) (*http.Server, error) {
+func startHTTPListener(addr string, handler http.Handler, tlsCfg *tls.Config, writeTimeout time.Duration, errCh chan<- error) (*http.Server, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
@@ -226,7 +310,7 @@ func startHTTPListener(addr string, handler http.Handler, tlsCfg *tls.Config, er
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second,
+		WriteTimeout:      writeTimeout,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    32 << 10,
 	}
@@ -250,6 +334,7 @@ func shutdownAll(servers []*http.Server) {
 
 // ServeHTTP handles incoming hosted application requests.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(defaultRouteWriteTimeout))
 	host, ok := parseRequestHost(r.Host, s.cfg.AppsDomain)
 	if !ok {
 		writePlatformStatus(w, r, http.StatusNotFound, "HOST_NOT_FOUND", "未找到请求的应用", "访问的域名无效或未分配托管应用。")
@@ -259,6 +344,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
 		//nolint:gosec // G710: host is strictly validated against <dnsLabel>.<appsDomain> and request URI is sanitized
 		http.Redirect(w, r, httpsRedirectTarget(host, r, false), http.StatusPermanentRedirect)
+		return
+	}
+	clientIP := resolveClientIP(r, s.cfg.trustedProxyPrefixes)
+	if allowed, retryAfter := s.edgeLimiter.allow(clientIP, host.Hostname); !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+		writePlatformStatus(w, r, http.StatusTooManyRequests, "RATE_LIMITED", "请求过于频繁", "当前应用访问频率超过限制，请稍后重试。")
 		return
 	}
 	cookies := r.Cookies()
@@ -367,12 +458,12 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request, host
 		writePlatformStatus(w, r, http.StatusBadRequest, "INVALID_CALLBACK", "登录验证失败", "登录状态缺失或已失效，请重新访问应用。")
 		return
 	}
-	cookieSecret, gatewayToken, ok := s.loadAuthSecrets(w, r)
+	cookieSecrets, gatewayToken, ok := s.loadAuthSecrets(w, r)
 	if !ok {
 		return
 	}
 	now := s.now()
-	stateClaims, err := verifyOAuthState(cookieSecret, host.Hostname, stateCookie, stateParam, now)
+	stateClaims, err := verifyOAuthStateWithSecrets(cookieSecrets, host.Hostname, stateCookie, stateParam, now)
 	if err != nil {
 		writePlatformStatus(w, r, http.StatusForbidden, "INVALID_OAUTH_STATE", "登录状态校验未通过", "浏览器登录状态已过期或不匹配，请重新打开应用链接。")
 		return
@@ -392,7 +483,7 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request, host
 		writePlatformStatus(w, r, http.StatusForbidden, "TICKET_HOST_MISMATCH", "登录票据校验未通过", "票据目标域名或会话无效。")
 		return
 	}
-	sessionCookie, err := sealSessionCookie(cookieSecret, host.Hostname, sessionClaims{
+	sessionCookie, err := sealSessionCookie(cookieSecrets[0], host.Hostname, sessionClaims{
 		SessionID: strings.TrimSpace(result.SessionID),
 		UserID:    strings.TrimSpace(result.PrincipalUserID),
 		Host:      host.Hostname,
@@ -440,10 +531,10 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, host valid
 	secureCookie := s.isSecureCookie()
 	sessCookieKey := sessionCookieName(secureCookie)
 	if rawCookie, present, ambiguous := extractSingleCookie(cookies, sessCookieKey); present && !ambiguous {
-		if secret, err := s.secrets.CookieSecret(); err == nil {
-			var claims sessionClaims
-			if openAEAD(secret, sessionCookieAAD+host.Hostname, rawCookie, &claims) == nil && claims.SessionID != "" {
+		if secrets, err := s.secrets.CookieSecrets(); err == nil {
+			if claims, ok := openSessionClaimsForLogout(secrets, host.Hostname, rawCookie); ok {
 				s.cache.invalidateSession(host.Hostname, claims.SessionID)
+				s.revokeCoreSession(r.Context(), claims.SessionID, claims.UserID)
 			}
 		}
 	}
@@ -451,6 +542,33 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, host valid
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func openSessionClaimsForLogout(secrets [][]byte, host, rawValue string) (sessionClaims, bool) {
+	for _, secret := range secrets {
+		var claims sessionClaims
+		if openAEAD(secret, sessionCookieAAD+host, rawValue, &claims) == nil && claims.SessionID != "" && claims.Host == host {
+			return claims, true
+		}
+	}
+	return sessionClaims{}, false
+}
+
+func (s *Server) revokeCoreSession(ctx context.Context, sessionID, userID string) {
+	if s == nil || s.core == nil || strings.TrimSpace(sessionID) == "" || strings.TrimSpace(userID) == "" {
+		return
+	}
+	revoker, ok := s.core.(CoreSessionRevoker)
+	if !ok || revoker == nil {
+		return
+	}
+	gatewayToken, err := s.secrets.GatewayToken()
+	if err != nil || gatewayToken == "" {
+		return
+	}
+	revokeCtx, cancel := context.WithTimeout(ctx, logoutRevokeTimeout)
+	defer cancel()
+	_ = revoker.RevokeHostedAppGatewaySession(revokeCtx, sessionID, userID, gatewayToken)
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, host validatedHost, cookies []*http.Cookie) {
@@ -522,7 +640,11 @@ func (s *Server) handleAppRequest(w http.ResponseWriter, r *http.Request, host v
 		s.clearStaleSession(w, host.Hostname, session, hadCookie)
 		s.handleUnauthenticatedAppRequest(w, r, host)
 	case sohaapi.HostedAppAccessDecisionKindForbidden:
-		writePlatformStatus(w, r, http.StatusForbidden, "FORBIDDEN", "无权访问该应用", "你不在当前应用的授权可见范围内。")
+		detail := "你不在当前应用的授权可见范围内。"
+		if decision.AppStatus == sohaapi.HostedAppStatusSuspendedByAdmin {
+			detail = "当前应用已被管理员暂停访问。"
+		}
+		writePlatformStatus(w, r, http.StatusForbidden, "FORBIDDEN", "无权访问该应用", detail)
 	case sohaapi.HostedAppAccessDecisionKindAllow:
 		if decision.RuntimeService != "" {
 			s.serveDynamicApp(w, r, host, cookies, session, decision)
@@ -584,13 +706,14 @@ func (s *Server) streamManifestFile(w http.ResponseWriter, r *http.Request, deci
 		contentType = "application/octet-stream"
 	}
 	etag := computeETag(file)
+	isHTTPS := s.isSecureCookie()
 	if r.Method == http.MethodGet && ifNoneMatchHit(r.Header.Values("If-None-Match"), etag) {
-		setStaticAssetHeaders(w, contentType, etag)
+		setStaticAssetHeaders(w, contentType, etag, isHTTPS)
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	if r.Method == http.MethodHead {
-		setStaticAssetHeaders(w, contentType, etag)
+		setStaticAssetHeaders(w, contentType, etag, isHTTPS)
 		if ifNoneMatchHit(r.Header.Values("If-None-Match"), etag) {
 			w.WriteHeader(http.StatusNotModified)
 			return
@@ -616,7 +739,7 @@ func (s *Server) streamManifestFile(w http.ResponseWriter, r *http.Request, deci
 	}
 	defer func() { _ = stream.Body.Close() }()
 
-	setStaticAssetHeaders(w, contentType, etag)
+	setStaticAssetHeaders(w, contentType, etag, isHTTPS)
 	size := file.SizeBytes
 	if stream.ContentLength >= 0 {
 		size = stream.ContentLength
@@ -628,7 +751,7 @@ func (s *Server) streamManifestFile(w http.ResponseWriter, r *http.Request, deci
 	_, _ = io.Copy(w, io.LimitReader(stream.Body, maxStaticFileBytes))
 }
 
-func setStaticAssetHeaders(w http.ResponseWriter, contentType, etag string) {
+func setStaticAssetHeaders(w http.ResponseWriter, contentType, etag string, isHTTPS bool) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, no-cache")
 	if etag != "" {
@@ -636,9 +759,22 @@ func setStaticAssetHeaders(w http.ResponseWriter, contentType, etag string) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "same-origin")
+	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+	if isHTTPS {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+	}
 }
 
 func (s *Server) evaluateAccess(ctx context.Context, host validatedHost, session *sessionClaims) (sohaapi.HostedAppGatewayAccessDecision, error) {
+	if s.negHosts.contains(host.Hostname) {
+		return sohaapi.HostedAppGatewayAccessDecision{
+			Decision: sohaapi.HostedAppAccessDecisionKindNotFound,
+			Host:     host.Authority,
+			Reason:   "hosted application not found (cached)",
+		}, nil
+	}
 	req := sohaapi.HostedAppGatewayAccessCheckRequest{Host: host.Authority}
 	var cacheKey decisionCacheKey
 	var sessionExp time.Time
@@ -658,6 +794,9 @@ func (s *Server) evaluateAccess(ctx context.Context, host validatedHost, session
 	decision, err := s.requestAccessDecision(ctx, req)
 	if err != nil {
 		return sohaapi.HostedAppGatewayAccessDecision{}, err
+	}
+	if decision.Decision == sohaapi.HostedAppAccessDecisionKindNotFound {
+		s.negHosts.markNotFound(host.Hostname)
 	}
 	if session != nil {
 		s.cache.put(cacheKey, decision, sessionExp)
@@ -684,11 +823,11 @@ func (s *Server) readVisitorSession(w http.ResponseWriter, host string, cookies 
 		http.SetCookie(w, clearHostOnlyCookie(sessCookieKey, secureCookie))
 		return nil, false, nil
 	}
-	secret, err := s.secrets.CookieSecret()
+	secrets, err := s.secrets.CookieSecrets()
 	if err != nil {
 		return nil, false, err
 	}
-	claims, err := openSessionCookie(secret, host, rawCookie, s.now())
+	claims, err := openSessionCookieWithSecrets(secrets, host, rawCookie, s.now())
 	if err != nil {
 		http.SetCookie(w, clearHostOnlyCookie(sessCookieKey, secureCookie))
 		return nil, false, nil
@@ -705,8 +844,8 @@ func (s *Server) clearStaleSession(w http.ResponseWriter, host string, session *
 	}
 }
 
-func (s *Server) loadAuthSecrets(w http.ResponseWriter, r *http.Request) ([]byte, string, bool) {
-	cookieSecret, err := s.secrets.CookieSecret()
+func (s *Server) loadAuthSecrets(w http.ResponseWriter, r *http.Request) ([][]byte, string, bool) {
+	cookieSecrets, err := s.secrets.CookieSecrets()
 	if err != nil {
 		writePlatformStatus(w, r, http.StatusServiceUnavailable, "GATEWAY_UNAVAILABLE", "托管网关服务暂不可用", "网关会话密钥不可用，请稍后重试。")
 		return nil, "", false
@@ -716,7 +855,7 @@ func (s *Server) loadAuthSecrets(w http.ResponseWriter, r *http.Request) ([]byte
 		writePlatformStatus(w, r, http.StatusServiceUnavailable, "GATEWAY_UNAVAILABLE", "托管网关服务暂不可用", "网关控制面凭据不可用，请稍后重试。")
 		return nil, "", false
 	}
-	return cookieSecret, gatewayToken, true
+	return cookieSecrets, gatewayToken, true
 }
 
 func (s *Server) isSecureCookie() bool {

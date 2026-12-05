@@ -1,6 +1,9 @@
 package routes
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -12,10 +15,21 @@ func registerPublicAppHostingRoutes(public gin.IRoutes, deps Dependencies) {
 		return
 	}
 	limits := apiMiddleware.NewBoundedRateLimiter(10_000)
-	hostKey := func(c *gin.Context) string { return c.Query("host") }
-	public.GET("/app-hosting/auth/start", limits.Middleware("app-hosting-auth-start", 120, time.Minute, hostKey), deps.AppHosting.StartBrowserAuth)
-	public.POST("/app-hosting/gateway/tickets/exchange", limits.Middleware("app-hosting-ticket-exchange", 300, time.Minute, nil), deps.AppHosting.ExchangeGatewayTicket)
-	public.POST("/app-hosting/gateway/access-check", limits.Middleware("app-hosting-access-check", 2400, time.Minute, nil), deps.AppHosting.CheckGatewayAccess)
+	public.GET("/app-hosting/auth/start", limits.Middleware("app-hosting-auth-start", 120, time.Minute, nil), deps.AppHosting.StartBrowserAuth)
+	public.POST("/app-hosting/gateway/tickets/exchange", limits.MiddlewareByKey("app-hosting-ticket-exchange", 3000, time.Minute, gatewayBearerRateKey), deps.AppHosting.ExchangeGatewayTicket)
+	public.POST("/app-hosting/gateway/access-check", limits.MiddlewareByKey("app-hosting-access-check", 12000, time.Minute, gatewayBearerRateKey), deps.AppHosting.CheckGatewayAccess)
+	public.POST("/app-hosting/gateway/sessions/revoke", limits.MiddlewareByKey("app-hosting-session-revoke", 1200, time.Minute, gatewayBearerRateKey), deps.AppHosting.RevokeGatewaySession)
+}
+
+func gatewayBearerRateKey(c *gin.Context) string {
+	header, valid := apiMiddleware.SingleAuthorizationHeader(c.Request)
+	if valid && len(header) >= 7 && strings.EqualFold(header[:7], "Bearer ") {
+		if token := strings.TrimSpace(header[7:]); token != "" {
+			sum := sha256.Sum256([]byte(token))
+			return "gw:" + hex.EncodeToString(sum[:8])
+		}
+	}
+	return "ip:" + c.ClientIP()
 }
 
 func registerProtectedAppHostingRoutes(protected gin.IRoutes, deps Dependencies) {

@@ -20,7 +20,7 @@ func baseTestEnv() map[string]string {
 	return map[string]string{ //nolint:gosec // G101: synthetic unit test configuration map, not real credentials
 		EnvAppsDomain:        "Apps.Example.Com",
 		EnvCoreURL:           "http://soha-core:8080/",
-		EnvPublicCoreURL:     "https://soha.example.com/",
+		EnvPublicCoreURL:     "https://soha.core.example.org/",
 		EnvToken:             "gw-token-initial",
 		EnvCookieSecret:      "0123456789abcdef0123456789abcdef",
 		EnvS3Endpoint:        "http://minio.internal:9000/",
@@ -41,7 +41,7 @@ func TestLoadConfigDefaultsAndNormalization(t *testing.T) {
 	require.Equal(t, "apps.example.com", cfg.AppsDomain)
 	require.Equal(t, "https", cfg.PublicScheme)
 	require.Equal(t, "http://soha-core:8080", cfg.CoreURL)
-	require.Equal(t, "https://soha.example.com", cfg.PublicCoreURL)
+	require.Equal(t, "https://soha.core.example.org", cfg.PublicCoreURL)
 	require.Equal(t, "http://minio.internal:9000", cfg.S3Endpoint)
 	require.Equal(t, "us-east-1", cfg.S3Region)
 	require.True(t, cfg.S3PathStyle)
@@ -50,14 +50,14 @@ func TestLoadConfigDefaultsAndNormalization(t *testing.T) {
 	require.Equal(t, time.Duration(0), cfg.DecisionCacheTTL)
 
 	env := baseTestEnv()
-	env[EnvAppsDomain] = "*.Apps.Example.Com."
+	env[EnvAppsDomain] = "*.Apps.Test."
 	env[EnvDecisionCacheTTL] = "2s"
 	env[EnvPublicScheme] = "HTTP"
 	env[EnvTrustedProxies] = "10.42.0.0/16, 192.168.1.10, fd00::/64"
 	env[EnvS3Prefix] = "/hosted-apps/"
 	custom, err := LoadConfigFromLookup(mapLookup(env))
 	require.NoError(t, err)
-	require.Equal(t, "apps.example.com", custom.AppsDomain)
+	require.Equal(t, "apps.test", custom.AppsDomain)
 	require.Equal(t, "http", custom.PublicScheme)
 	require.Equal(t, 2*time.Second, custom.DecisionCacheTTL)
 	require.Equal(t, "hosted-apps", custom.S3Prefix)

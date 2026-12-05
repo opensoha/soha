@@ -81,7 +81,7 @@ func (s *Service) validateBrowserAuthInputs(ctx context.Context, input domainapp
 	if err != nil {
 		return "", "", domainapphosting.Settings{}, err
 	}
-	gatewayState, err := domainapphosting.ValidateGatewayState(input.GatewayState)
+	gatewayState, err := domainapphosting.ValidateRequiredGatewayState(input.GatewayState)
 	if err != nil {
 		return "", "", domainapphosting.Settings{}, err
 	}
@@ -210,6 +210,10 @@ func (s *Service) ExchangeGatewayTicket(ctx context.Context, gatewayBearerToken 
 	if err != nil {
 		return sohaapi.HostedAppTicketExchangeResult{}, err
 	}
+	visitorSecret, err := s.resolveVisitorIDSecret(ctx)
+	if err != nil {
+		return sohaapi.HostedAppTicketExchangeResult{}, err
+	}
 	return sohaapi.HostedAppTicketExchangeResult{
 		SessionID:       sessionID,
 		PrincipalUserID: liveProfile.ID,
@@ -219,7 +223,7 @@ func (s *Service) ExchangeGatewayTicket(ctx context.Context, gatewayBearerToken 
 		RouteGeneration: app.RouteGeneration,
 		ReturnPath:      consumed.ReturnPath,
 		ExpiresAt:       sessionExpiry,
-		User:            liveProfile.ToPairwiseVisitorIdentity(s.visitorIDSecret, app.ID),
+		User:            liveProfile.ToPairwiseVisitorIdentity(visitorSecret, app.ID),
 	}, nil
 }
 
@@ -247,14 +251,27 @@ func (s *Service) validateTicketExchangeRequest(ctx context.Context, gatewayBear
 
 func verifyTicketGatewayState(expectedHash, providedState string) bool {
 	trimmed := strings.TrimSpace(providedState)
-	if expectedHash == "" && trimmed == "" {
-		return true
-	}
 	if expectedHash == "" || trimmed == "" {
 		return false
 	}
 	actualHash := sha256HexString(trimmed)
 	return subtle.ConstantTimeCompare([]byte(expectedHash), []byte(actualHash)) == 1
+}
+
+func (s *Service) RevokeGatewaySession(ctx context.Context, gatewayBearerToken, sessionID, userID string) error {
+	if _, err := s.verifyGatewayToken(ctx, gatewayBearerToken); err != nil {
+		return err
+	}
+	sessionID = strings.TrimSpace(sessionID)
+	userID = strings.TrimSpace(userID)
+	if sessionID == "" || userID == "" {
+		return apperrors.ErrInvalidArgument
+	}
+	revoker, ok := s.sessions.(SessionRevoker)
+	if !ok || revoker == nil {
+		return nil
+	}
+	return revoker.RevokeBrowserSession(ctx, sessionID, userID)
 }
 
 func (s *Service) verifyConsumedTicketSession(ctx context.Context, consumed domainapphosting.AuthTicket, now time.Time) (string, time.Time, error) {
@@ -351,11 +368,8 @@ func (s *Service) evaluateLiveAppAccess(ctx context.Context, app domainapphostin
 		AppStatus:       app.Status,
 		RouteGeneration: app.RouteGeneration,
 	}
-	if app.Status != sohaapi.HostedAppStatusOnline || strings.TrimSpace(app.ActiveRevisionID) == "" {
-		base.Decision = sohaapi.HostedAppAccessDecisionKindOffline
-		base.Reason = offlineDecisionReason(app)
-		return base, nil
-	}
+	// Require active authentication BEFORE revealing Offline/Suspended status so
+	// unauthenticated probes cannot enumerate internal hosted app lifecycle states.
 	if userID == "" || sessionID == "" {
 		base.Decision = sohaapi.HostedAppAccessDecisionKindUnauthenticated
 		return base, nil
@@ -365,6 +379,16 @@ func (s *Service) evaluateLiveAppAccess(ctx context.Context, app domainapphostin
 	} else if !active {
 		base.Decision = sohaapi.HostedAppAccessDecisionKindUnauthenticated
 		base.Reason = "source browser session is inactive or revoked"
+		return base, nil
+	}
+	if app.Status == sohaapi.HostedAppStatusSuspendedByAdmin {
+		base.Decision = sohaapi.HostedAppAccessDecisionKindForbidden
+		base.Reason = offlineDecisionReason(app)
+		return base, nil
+	}
+	if app.Status != sohaapi.HostedAppStatusOnline || strings.TrimSpace(app.ActiveRevisionID) == "" {
+		base.Decision = sohaapi.HostedAppAccessDecisionKindOffline
+		base.Reason = offlineDecisionReason(app)
 		return base, nil
 	}
 	visitor, allowed, err := s.checkLiveVisitorPermission(ctx, userID, app, settings)
@@ -409,7 +433,11 @@ func (s *Service) buildAllowedAccessDecision(ctx context.Context, base sohaapi.H
 	if err != nil {
 		return sohaapi.HostedAppGatewayAccessDecision{}, err
 	}
-	identity := visitor.ToPairwiseVisitorIdentity(s.visitorIDSecret, app.ID)
+	visitorSecret, err := s.resolveVisitorIDSecret(ctx)
+	if err != nil {
+		return sohaapi.HostedAppGatewayAccessDecision{}, err
+	}
+	identity := visitor.ToPairwiseVisitorIdentity(visitorSecret, app.ID)
 	s.addOptionalVisitorIdentity(ctx, app, visitor, &identity)
 	base.Decision = sohaapi.HostedAppAccessDecisionKindAllow
 	base.ActiveRevisionID = rev.ID

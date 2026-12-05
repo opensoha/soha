@@ -184,7 +184,7 @@ func newTestServer(t *testing.T, core CoreClient, objects ObjectReader, mutate f
 		PublicScheme:     "https",
 		TrustedProxies:   []string{"10.42.0.0/16"},
 		CoreURL:          "http://soha-core.internal:8080",
-		PublicCoreURL:    "https://soha.example.com",
+		PublicCoreURL:    "https://soha.core.example.org",
 		Token:            testGatewayToken,
 		CookieSecret:     testCookieSecret,
 		S3Prefix:         "hosted-apps",
@@ -668,11 +668,13 @@ func TestLiveServerHotSecretReloadAndS3Streaming(t *testing.T) {
 	listenAddr := freeTCPAddr(t)
 	redirectAddr := freeTCPAddr(t)
 	healthAddr := freeTCPAddr(t)
+	liveAppsDomain := "apps.test"
+	liveAppHost := "sales-dashboard-a1b2.apps.test"
 	srv, err := NewServer(Config{
 		ListenAddr:       listenAddr,
 		HTTPRedirectAddr: redirectAddr,
 		HealthAddr:       healthAddr,
-		AppsDomain:       testAppsDomain,
+		AppsDomain:       liveAppsDomain,
 		PublicScheme:     "http",
 		CoreURL:          coreHTTP.URL,
 		PublicCoreURL:    coreHTTP.URL,
@@ -699,8 +701,8 @@ func TestLiveServerHotSecretReloadAndS3Streaming(t *testing.T) {
 	now := time.Now().UTC()
 	client := &http.Client{CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 
-	cookieV1 := mustTestSessionCookie(t, cookieV1Secret, testAppHost, false, now)
-	status1, body1, _ := doHostGet(t, client, "http://"+listenAddr+"/", testAppHost, cookieV1)
+	cookieV1 := mustTestSessionCookie(t, cookieV1Secret, liveAppHost, false, now)
+	status1, body1, _ := doHostGet(t, client, "http://"+listenAddr+"/", liveAppHost, cookieV1)
 	require.Equal(t, http.StatusOK, status1)
 	require.Contains(t, body1, "Live S3")
 	require.Contains(t, *lastS3Auth.Load(), "Credential=MINIOAKV1/")
@@ -710,19 +712,19 @@ func TestLiveServerHotSecretReloadAndS3Streaming(t *testing.T) {
 	expectedCoreToken.Store(&tokV2)
 	writeSecretFiles(t, tokenFile, cookieFile, akFile, skFile, "gw-live-token-v2\n", cookieV2Secret+"\n", "MINIOAKV2\n", "MINIOSKV2SECRET\n")
 
-	statusOld, _, cookiesOld := doHostGet(t, client, "http://"+listenAddr+"/", testAppHost, cookieV1)
+	statusOld, _, cookiesOld := doHostGet(t, client, "http://"+listenAddr+"/", liveAppHost, cookieV1)
 	require.Equal(t, http.StatusFound, statusOld)
 	cleared := findCookie(cookiesOld, SessionCookieName)
 	require.NotNil(t, cleared)
 	require.Negative(t, cleared.MaxAge)
 
-	cookieV2 := mustTestSessionCookie(t, cookieV2Secret, testAppHost, false, now)
-	status2, body2, _ := doHostGet(t, client, "http://"+listenAddr+"/", testAppHost, cookieV2)
+	cookieV2 := mustTestSessionCookie(t, cookieV2Secret, liveAppHost, false, now)
+	status2, body2, _ := doHostGet(t, client, "http://"+listenAddr+"/", liveAppHost, cookieV2)
 	require.Equal(t, http.StatusOK, status2)
 	require.Contains(t, body2, "Live S3")
 	require.Contains(t, *lastS3Auth.Load(), "Credential=MINIOAKV2/")
 
-	statusRedir, _, _ := doHostGet(t, client, "http://"+redirectAddr+"/welcome?x=1", testAppHost, nil)
+	statusRedir, _, _ := doHostGet(t, client, "http://"+redirectAddr+"/welcome?x=1", liveAppHost, nil)
 	require.Equal(t, http.StatusPermanentRedirect, statusRedir)
 
 	require.NoError(t, os.Remove(tokenFile))

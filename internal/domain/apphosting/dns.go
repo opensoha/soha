@@ -243,14 +243,29 @@ func ParseHostedAppHostForScheme(rawHost, appsDomain, publicScheme string) (stri
 	if port == "80" {
 		return dnsLabel, canonicalHostname, nil
 	}
-	if isLoopbackTestDomain(domain) {
+	if IsLoopbackTestDomain(domain) {
 		return dnsLabel, net.JoinHostPort(canonicalHostname, port), nil
 	}
 	return "", "", apperrors.NewBusiness(apperrors.ErrInvalidArgument, "invalid_host_port", "non-standard port is only permitted on local test domains", "非标准端口仅允许在本地测试域名下使用")
 }
 
-func isLoopbackTestDomain(domain string) bool {
-	return strings.HasSuffix(domain, ".local") || strings.HasSuffix(domain, ".localhost") || strings.HasSuffix(domain, ".test")
+// IsLoopbackTestDomain returns true only for RFC 6761/2606 local development/test
+// suffixes (.localhost, .test). Corporate mDNS .local is explicitly excluded.
+func IsLoopbackTestDomain(domain string) bool {
+	d := NormalizeAppsDomain(domain)
+	return d == "localhost" || strings.HasSuffix(d, ".localhost") || strings.HasSuffix(d, ".test")
+}
+
+// ValidatePublicSchemeForDomain enforces HTTPS for all non-loopback domains.
+func ValidatePublicSchemeForDomain(scheme, appsDomain string) error {
+	s := strings.ToLower(strings.TrimSpace(scheme))
+	if s != "https" && s != "http" {
+		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "invalid_public_scheme", "publicScheme must be https or http", "公开协议必须为 https 或 http")
+	}
+	if s == "http" && strings.TrimSpace(appsDomain) != "" && !IsLoopbackTestDomain(appsDomain) {
+		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "insecure_public_scheme", "http publicScheme is only permitted for local .localhost or .test development domains", "非本地开发域名必须使用 HTTPS 公开访问协议")
+	}
+	return nil
 }
 
 func ValidateReturnPath(raw string) (string, error) {
@@ -268,6 +283,14 @@ func ValidateGatewayState(raw string) (string, error) {
 		return "", apperrors.NewBusiness(apperrors.ErrInvalidArgument, "invalid_gateway_state", "gatewayState is invalid", "网关状态参数不合法")
 	}
 	return raw, nil
+}
+
+func ValidateRequiredGatewayState(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", apperrors.NewBusiness(apperrors.ErrInvalidArgument, "missing_gateway_state", "gatewayState is required", "缺少网关状态参数")
+	}
+	return ValidateGatewayState(trimmed)
 }
 
 func hasControlRune(value string) bool {

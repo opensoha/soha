@@ -30,12 +30,25 @@ func NewBoundedRateLimiter(maxEntries int) *BoundedRateLimiter {
 }
 
 func (l *BoundedRateLimiter) Middleware(class string, limit int, window time.Duration, identifier func(*gin.Context) string, onDeny ...func(*gin.Context)) gin.HandlerFunc {
-	return func(c *gin.Context) {
+	return l.MiddlewareByKey(class, limit, window, func(c *gin.Context) string {
 		id := ""
 		if identifier != nil {
 			id = strings.TrimSpace(identifier(c))
 		}
-		key := strings.TrimSpace(class) + "|" + c.ClientIP() + "|" + id
+		return c.ClientIP() + "|" + id
+	}, onDeny...)
+}
+
+func (l *BoundedRateLimiter) MiddlewareByKey(class string, limit int, window time.Duration, keyFn func(*gin.Context) string, onDeny ...func(*gin.Context)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		bucket := ""
+		if keyFn != nil {
+			bucket = strings.TrimSpace(keyFn(c))
+		}
+		if bucket == "" {
+			bucket = c.ClientIP()
+		}
+		key := strings.TrimSpace(class) + "|" + bucket
 		allowed, retryAfter := l.Allow(key, limit, window)
 		if !allowed {
 			if len(onDeny) > 0 && onDeny[0] != nil {
