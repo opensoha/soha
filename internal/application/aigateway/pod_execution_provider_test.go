@@ -93,7 +93,7 @@ func newPodCapabilityGateway(t *testing.T, repo *memoryGatewayRepository, fixtur
 		t.Fatal(err)
 	}
 	keys := []string{appaccess.PermAIGatewayView, appaccess.PermAIGatewayInvoke, appaccess.PermPlatformPodsExec, appaccess.PermObserveAIChatUse}
-	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"operator": keys, "admin": {appaccess.PermAIGatewayManage}}}), nil, repo)
+	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"operator": keys, "admin": testGatewayManagePermissions()}}), nil, repo)
 	service.relayConfig.CredentialEncryptionKey = "task115-pod-capability-key"
 	service.relayCredentials = newRelayCredentialCodec(service.relayConfig)
 	service.SetCapabilityProviders(provider, BuiltinCapabilityProvider{})

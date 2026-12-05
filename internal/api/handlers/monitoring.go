@@ -27,12 +27,6 @@ type ChannelService interface {
 	UpdateChannel(context.Context, domainidentity.Principal, string, domainalert.ChannelInput) (domainalert.NotificationChannel, error)
 }
 
-type AlertRouteService interface {
-	ListRoutes(context.Context, domainidentity.Principal) ([]domainalert.AlertRoute, error)
-	CreateRoute(context.Context, domainidentity.Principal, domainalert.RouteInput) (domainalert.AlertRoute, error)
-	UpdateRoute(context.Context, domainidentity.Principal, string, domainalert.RouteInput) (domainalert.AlertRoute, error)
-}
-
 type SilenceService interface {
 	ListSilences(context.Context, domainidentity.Principal) ([]domainalert.AlertSilence, error)
 	CreateSilence(context.Context, domainidentity.Principal, domainalert.SilenceInput) (domainalert.AlertSilence, error)
@@ -71,7 +65,6 @@ type AlertEventService interface {
 	GetEvent(context.Context, domainidentity.Principal, string) (domainalert.AlertEvent, error)
 	AcknowledgeEvent(context.Context, domainidentity.Principal, string) (domainalert.AlertEvent, error)
 	ResolveEvent(context.Context, domainidentity.Principal, string) (domainalert.AlertEvent, error)
-	HealEvent(context.Context, domainidentity.Principal, string, string) (domainalert.HealingRun, error)
 	SubscribeEventSignals(context.Context, domainidentity.Principal, string) (<-chan domainalert.AlertEventStreamSignal, error)
 }
 
@@ -135,7 +128,6 @@ type OnCallRuntimeService interface {
 type MonitoringHandler struct {
 	alertHandler
 	channelHandler
-	alertRouteHandler
 	silenceHandler
 	deliveryLogHandler
 	webhookHandler
@@ -156,7 +148,6 @@ type MonitoringHandler struct {
 type MonitoringDependencies struct {
 	Alerts                AlertService
 	Channels              ChannelService
-	Routes                AlertRouteService
 	Silences              SilenceService
 	DeliveryLogs          DeliveryLogService
 	Webhooks              WebhookService
@@ -176,7 +167,6 @@ type MonitoringDependencies struct {
 
 type alertHandler struct{ service AlertService }
 type channelHandler struct{ service ChannelService }
-type alertRouteHandler struct{ service AlertRouteService }
 type silenceHandler struct{ service SilenceService }
 type deliveryLogHandler struct{ service DeliveryLogService }
 type webhookHandler struct{ service WebhookService }
@@ -197,7 +187,6 @@ func NewMonitoringHandler(deps MonitoringDependencies) *MonitoringHandler {
 	return &MonitoringHandler{
 		alertHandler:                alertHandler{service: deps.Alerts},
 		channelHandler:              channelHandler{service: deps.Channels},
-		alertRouteHandler:           alertRouteHandler{service: deps.Routes},
 		silenceHandler:              silenceHandler{service: deps.Silences},
 		deliveryLogHandler:          deliveryLogHandler{service: deps.DeliveryLogs},
 		webhookHandler:              webhookHandler{service: deps.Webhooks},
@@ -322,58 +311,6 @@ func (h *channelHandler) UpdateChannel(c *gin.Context) {
 		ChannelType: req.ChannelType,
 		Enabled:     req.Enabled,
 		Config:      req.Config,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *alertRouteHandler) ListRoutes(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	items, err := h.service.ListRoutes(c.Request.Context(), principal)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Items(c, http.StatusOK, items)
-}
-
-func (h *alertRouteHandler) CreateRoute(c *gin.Context) {
-	var req dto.AlertRouteRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid alert route payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.service.CreateRoute(c.Request.Context(), principal, domainalert.RouteInput{
-		ID:         req.ID,
-		Name:       req.Name,
-		Matchers:   req.Matchers,
-		ChannelIDs: req.ChannelIDs,
-		Enabled:    req.Enabled,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusCreated, item)
-}
-
-func (h *alertRouteHandler) UpdateRoute(c *gin.Context) {
-	var req dto.AlertRouteRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid alert route payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.service.UpdateRoute(c.Request.Context(), principal, c.Param("routeID"), domainalert.RouteInput{
-		ID:         req.ID,
-		Name:       req.Name,
-		Matchers:   req.Matchers,
-		ChannelIDs: req.ChannelIDs,
-		Enabled:    req.Enabled,
 	})
 	if err != nil {
 		writeError(c, err)

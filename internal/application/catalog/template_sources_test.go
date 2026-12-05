@@ -96,7 +96,16 @@ func TestTemplateSourceSyncPinsRequestedCommitWithoutChangingConfiguredRef(t *te
 }
 
 func sourceTestPermissions() *appaccess.PermissionResolver {
-	return catalogPermissions("delivery.template-sources.view", "delivery.template-sources.create", "delivery.template-sources.update", "delivery.template-sources.sync", appaccess.PermDeliveryBuildTemplatesManage, appaccess.PermDeliveryBuildTemplatesView)
+	return catalogPermissions(
+		"delivery.template-sources.view",
+		"delivery.template-sources.create",
+		"delivery.template-sources.update",
+		"delivery.template-sources.sync",
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "delete"),
+		appaccess.PermDeliveryBuildTemplatesView,
+	)
 }
 
 func newTemplateSourceTestService() (*TemplateSourceService, *templateSourceStub, *templateGitStub, domainidentity.Principal) {

@@ -29,7 +29,8 @@ export const directorySyncMutations = {
     },
   }),
   cancel: (queryClient: QueryClient) => ({
-    mutationFn: directorySyncApi.cancelSync,
+    mutationFn: ({ connectionId, runId }: { connectionId: string; runId: string }) =>
+      directorySyncApi.cancelSync(connectionId, runId),
     onSuccess: () => invalidate(queryClient),
   }),
   retryEvent: (queryClient: QueryClient) => ({

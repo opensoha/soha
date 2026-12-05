@@ -133,12 +133,12 @@ describe('proxy runtime pages', () => {
     expect(apiMocks.getConnections).not.toHaveBeenCalled()
   })
 
-  it('shows connection limits for a historical V2Ray instance without a connection table', async () => {
+  it('shows connection limits for an engine without per-connection support', async () => {
     state.permissions = [
       'network_access.proxy_instances.view',
       'network_access.proxy_connections.view',
     ]
-    state.instance.engine = 'v2ray'
+    state.instance.engine = 'external'
     state.instance.capabilities = ['traffic']
     apiMocks.getConnections.mockResolvedValue({
       instanceId: state.instance.id,

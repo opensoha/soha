@@ -138,7 +138,6 @@ beforeEach(() => {
           id: 'edge-new',
           name: 'Edge New',
           mode: 'embedded',
-          status: 'offline',
           runtimeStatus: 'available',
           configurationVersion: 0,
           createdAt: '',
@@ -171,7 +170,6 @@ beforeEach(() => {
           id: 'edge-grafana',
           name: 'Edge Grafana',
           mode: 'embedded',
-          status: 'online',
           runtimeStatus: 'available',
           runtimeReason: 'embedded_runtime',
           configurationVersion: 0,
@@ -183,7 +181,6 @@ beforeEach(() => {
           id: 'edge-harbor',
           name: 'Edge Harbor',
           mode: 'agent',
-          status: 'offline',
           runtimeStatus: 'unavailable',
           runtimeReason: 'awaiting_registration',
           configurationVersion: 0,
@@ -199,7 +196,8 @@ beforeEach(() => {
       id: 'edge-new',
       name: 'Edge New',
       mode: 'embedded',
-      status: 'offline',
+      runtimeStatus: 'available',
+      configurationVersion: 0,
       token: 'one-time-token-value',
       metadata: {},
       createdAt: '2026-07-10T00:00:00Z',
@@ -385,9 +383,10 @@ describe('identity outposts page behavior', () => {
         metadata: {},
         mode: 'embedded',
         name: 'Edge New',
-        status: 'offline',
       }),
     )
+    expect(testState.apiPost.mock.calls[0]?.[1]).not.toHaveProperty('status')
+    expect(testState.apiPost.mock.calls[0]?.[1]).not.toHaveProperty('version')
     expect(document.body.textContent).toContain('Token is shown once')
     expect(document.body.textContent).toContain('one-time-token-value')
   })
@@ -404,7 +403,6 @@ describe('identity outposts page behavior', () => {
     expect(buildIdentityOutpostInput(values)).toEqual({
       name: 'Edge New',
       mode: 'external',
-      status: 'offline',
       endpoint: 'https://edge.example.com',
       forwardAuthUrl: 'https://edge.example.com/api/v1/outpost/forward-auth',
       metadata: { region: 'cn-east' },

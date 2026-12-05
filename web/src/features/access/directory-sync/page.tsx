@@ -204,7 +204,7 @@ export function DirectorySyncPage() {
         {
           mutation: cancelMutation,
           label: '取消同步',
-          target: cancelMutation.variables,
+          target: cancelMutation.variables?.runId,
           receipt: { message: '已提交取消请求，请核对运行记录' },
         },
         {
@@ -557,8 +557,11 @@ export function DirectorySyncPage() {
                     loading={runsQuery.isLoading}
                     unavailable={runsQuery.isError && readableQueryData(runsQuery) === undefined}
                     runs={readableQueryData(runsQuery) ?? []}
-                    onCancel={() =>
-                      selected && void perform(() => cancelMutation.mutateAsync(selected.id))
+                    onCancel={(runId) =>
+                      selected &&
+                      void perform(() =>
+                        cancelMutation.mutateAsync({ connectionId: selected.id, runId }),
+                      )
                     }
                   />
                 </>

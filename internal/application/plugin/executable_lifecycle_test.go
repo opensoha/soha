@@ -31,7 +31,7 @@ func TestExecutableRepositoryTrustAndOfflineLifecycle(t *testing.T) {
 	references := &testDriverReferences{}
 	permissions := appaccess.NewPermissionResolver(stubRolePermissions{
 		"operator": {appaccess.PermPluginInstall, appaccess.PermPluginUpgrade, appaccess.PermPluginLifecycle, appaccess.PermPluginRemove},
-		"manager":  {appaccess.PermPluginManage},
+		"manager":  {appaccess.PermPluginConfigure},
 	})
 	service := NewWithOptions(history, permissions, nil, WithRepositoryDistribution(upstream, bytes.Repeat([]byte{1}, 32)))
 	service.SetExecutablePlugins(store, runtime, references, nil)

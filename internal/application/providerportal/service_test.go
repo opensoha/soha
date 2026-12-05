@@ -197,7 +197,7 @@ func TestServiceUpdatePolicyReplacesAssignments(t *testing.T) {
 	}
 	service := New(repo, appaccess.NewPermissionResolver(staticRolePermissions{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermIdentityPoliciesManage},
+			"admin": {appaccess.ManagedActionPermission(appaccess.PermIdentityPoliciesManage, "update")},
 		},
 	}), nil)
 
@@ -543,7 +543,9 @@ func portalApplicationManagePermissions() *appaccess.PermissionResolver {
 	return appaccess.NewPermissionResolver(staticRolePermissions{
 		matrix: map[string][]string{
 			"admin": {
-				appaccess.PermIdentityApplicationsManage,
+				appaccess.ManagedActionPermission(appaccess.PermIdentityApplicationsManage, "create"),
+				appaccess.ManagedActionPermission(appaccess.PermIdentityApplicationsManage, "update"),
+				appaccess.ManagedActionPermission(appaccess.PermIdentityApplicationsManage, "delete"),
 			},
 		},
 	})

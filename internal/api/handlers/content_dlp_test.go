@@ -29,9 +29,11 @@ func TestVolumeDLPBlockReturnsNoContent(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h := &DockerHandler{projectStorage: blockedVolumeReader{}}
 	r := gin.New()
-	r.GET("/docker/projects/:id/runtime/volume-file", h.ReadProjectVolumeFile)
+	r.POST("/docker/projects/:id/runtime/volume-file/read", h.ReadProjectVolumeTransfer)
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docker/projects/p/runtime/volume-file?target=/data&path=/secret.txt", nil))
+	req := httptest.NewRequest(http.MethodPost, "/docker/projects/p/runtime/volume-file/read", strings.NewReader(`{"target":"/data","path":"/secret.txt"}`))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
 	if w.Code != http.StatusForbidden || strings.Contains(w.Body.String(), `"content":`) || !strings.Contains(w.Body.String(), "content_dlp_blocked") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("unexpected blocked response: %d %s", w.Code, w.Body.String())
 	}

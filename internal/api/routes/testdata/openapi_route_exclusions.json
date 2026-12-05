@@ -147,7 +147,6 @@
         "GET /api/v1/clusters/:param/workloads/pods/:param/terminal",
         "GET /api/v1/delivery/applications/:param/environments/:param/logs/stream",
         "GET /api/v1/docker/projects/:param/logs/stream",
-        "GET /api/v1/docker/projects/:param/runtime/logs/stream",
         "GET /api/v1/docker/projects/:param/runtime/terminal"
       ]
     },

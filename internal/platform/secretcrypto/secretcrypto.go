@@ -24,12 +24,15 @@ const (
 type SecretStorage string
 
 const (
-	SecretStorageNone            SecretStorage = "none"
-	SecretStorageLegacyPlaintext SecretStorage = "legacy_plaintext"
-	SecretStorageEncrypted       SecretStorage = "encrypted"
+	SecretStorageNone        SecretStorage = "none"
+	SecretStorageUnencrypted SecretStorage = "unencrypted"
+	SecretStorageEncrypted   SecretStorage = "encrypted"
 )
 
-var ErrKeyRequired = errors.New("secret crypto key is required")
+var (
+	ErrKeyRequired       = errors.New("secret crypto key is required")
+	ErrUnencryptedSecret = errors.New("secret value is not encrypted")
+)
 
 func EncryptString(key, value string) (string, error) {
 	if strings.TrimSpace(value) == "" {
@@ -80,7 +83,7 @@ func DecryptString(key, value string) (string, error) {
 		return "", nil
 	}
 	if !strings.HasPrefix(value, Prefix) {
-		return value, nil
+		return "", ErrUnencryptedSecret
 	}
 	normalized, err := NormalizeKey(key)
 	if err != nil {
@@ -110,7 +113,7 @@ func DecryptStringWithKeyring(keys keyring.Ring, value string) (string, error) {
 		return decryptPayload(normalized, payload, []byte(PrefixV2+keyID+":"))
 	}
 	if !strings.HasPrefix(value, Prefix) {
-		return value, nil
+		return "", ErrUnencryptedSecret
 	}
 	if keys.Active().ID() == "" {
 		return "", ErrKeyRequired
@@ -141,7 +144,7 @@ func SecretStorageLabel(value string) SecretStorage {
 	if strings.HasPrefix(value, Prefix) || strings.HasPrefix(value, PrefixV2) {
 		return SecretStorageEncrypted
 	}
-	return SecretStorageLegacyPlaintext
+	return SecretStorageUnencrypted
 }
 
 func KeyID(value string) (string, bool, error) {

@@ -23,7 +23,7 @@ func TestApprovalReplayRevalidatesActorAndArguments(t *testing.T) {
 			repo := &memoryGatewayRepository{}
 			delivery := &fakeDeliveryService{workflowRunID: "workflow-1"}
 			service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-				"admin":     {appaccess.PermAIGatewayManage},
+				"admin":     testGatewayManagePermissions(),
 				"developer": {appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryBuildsTrigger, appaccess.PermDeliveryReleasesTrigger},
 			}}), nil, repo)
 			service.SetDeliveryServices(&fakeApplicationService{}, delivery)

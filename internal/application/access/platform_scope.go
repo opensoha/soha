@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
-	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domainscopegrant "github.com/opensoha/soha/internal/domain/scopegrant"
 )
 
@@ -34,10 +33,8 @@ func evaluatePlatformScopeGrants(
 	decision domainaccess.Decision,
 	roleMatrix map[string][]domainaccess.Action,
 	grants []domainscopegrant.Record,
-	envKeyMap map[string]string,
-	applicationEnvironments []domaincatalog.ApplicationEnvironment,
 ) domainaccess.Decision {
-	projections := projectPlatformGrants(request, grants, envKeyMap, applicationEnvironments)
+	projections := projectPlatformGrants(request, grants)
 	if len(projections) == 0 {
 		return denyScopeGrantDecision(decision, "scope grant does not allow this cluster or resource")
 	}
@@ -135,9 +132,6 @@ func (a *platformScopeAccumulator) consume(projection platformGrantProjection, r
 }
 
 func grantAllowsNamespaceActions(grant domainscopegrant.Record) bool {
-	if normalizedScopeType(grant.ScopeType) == domainscopegrant.ScopeTypeLegacy {
-		return true
-	}
 	if len(grant.ResourceGroups) == 0 && len(grant.ResourceKinds) == 0 {
 		return true
 	}
@@ -165,49 +159,22 @@ func (a *platformScopeAccumulator) selectorOnlyListCannotBeEnforced(request doma
 	return request.Namespace.Namespace == "" && !a.allowUnrestricted && len(a.allowedNamespaces) == 0 && len(a.allowedSelectors) > 0 && !isNamespaceDiscovery(request)
 }
 
-func projectPlatformGrants(request domainaccess.Request, grants []domainscopegrant.Record, envKeyMap map[string]string, bindings []domaincatalog.ApplicationEnvironment) []platformGrantProjection {
+func projectPlatformGrants(request domainaccess.Request, grants []domainscopegrant.Record) []platformGrantProjection {
 	result := make([]platformGrantProjection, 0)
 	for _, grant := range grants {
-		switch normalizedScopeType(grant.ScopeType) {
-		case domainscopegrant.ScopeTypeDelivery:
+		if normalizedScopeType(grant.ScopeType) != domainscopegrant.ScopeTypePlatform {
 			continue
-		case domainscopegrant.ScopeTypePlatform:
-			if !platformGrantMatchesResource(grant, request) || !matchesText(grant.ClusterIDs, request.Cluster.ClusterID) {
-				continue
-			}
-			selectors := nonEmptyText(grant.NamespaceSelector)
-			result = append(result, platformGrantProjection{
-				grant: grant, namespaces: uniqueSortedStrings(grant.Namespaces), selectors: selectors,
-				unrestricted: len(grant.Namespaces) == 0 && len(selectors) == 0,
-			})
-		default:
-			namespaces, clusterMatched := legacyGrantNamespaces(grant, request.Cluster.ClusterID, envKeyMap, bindings)
-			if clusterMatched {
-				result = append(result, platformGrantProjection{grant: grant, namespaces: namespaces})
-			}
 		}
+		if !platformGrantMatchesResource(grant, request) || !matchesText(grant.ClusterIDs, request.Cluster.ClusterID) {
+			continue
+		}
+		selectors := nonEmptyText(grant.NamespaceSelector)
+		result = append(result, platformGrantProjection{
+			grant: grant, namespaces: uniqueSortedStrings(grant.Namespaces), selectors: selectors,
+			unrestricted: len(grant.Namespaces) == 0 && len(selectors) == 0,
+		})
 	}
 	return result
-}
-
-func legacyGrantNamespaces(grant domainscopegrant.Record, clusterID string, envKeyMap map[string]string, bindings []domaincatalog.ApplicationEnvironment) ([]string, bool) {
-	namespaces := make(map[string]struct{})
-	clusterMatched := false
-	for _, binding := range bindings {
-		if !bindingMatchesScopeGrant(binding, grant, envKeyMap) {
-			continue
-		}
-		for _, target := range binding.Targets {
-			if !target.Enabled || strings.TrimSpace(target.ClusterID) != clusterID {
-				continue
-			}
-			clusterMatched = true
-			if namespace := strings.TrimSpace(target.Namespace); namespace != "" {
-				namespaces[namespace] = struct{}{}
-			}
-		}
-	}
-	return sortedKeys(namespaces), clusterMatched
 }
 
 func platformGrantMatchesResource(grant domainscopegrant.Record, request domainaccess.Request) bool {

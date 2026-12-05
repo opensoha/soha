@@ -49,7 +49,18 @@ func TestTemplateCopyCreationRetainsDerivationAndRejectsStaleOrUnauthorizedOrigi
 			service := documents.catalog
 			audit := &copyAuditRecorder{}
 			service.repo, service.deploymentTemplates, service.audit = repo, repo, audit
-			service.permissions = catalogPermissions(appaccess.PermDeliveryBuildTemplatesManage, appaccess.PermDeliveryBuildTemplatesView, appaccess.PermDeliveryWorkflowTemplatesManage, appaccess.PermDeliveryWorkflowTemplatesView, appaccess.PermDeliveryDeploymentTemplatesCreate, appaccess.PermDeliveryDeploymentTemplatesView)
+			service.permissions = catalogPermissions(
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "create"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "update"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "delete"),
+				appaccess.PermDeliveryBuildTemplatesView,
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+				appaccess.PermDeliveryWorkflowTemplatesView,
+				appaccess.PermDeliveryDeploymentTemplatesCreate,
+				appaccess.PermDeliveryDeploymentTemplatesView,
+			)
 			origin := &domaincatalog.TemplateCopyOrigin{ID: "parent", Revision: 2}
 			create := func() error {
 				draft := false
@@ -87,7 +98,15 @@ func TestTemplateCopyCreationRetainsDerivationAndRejectsStaleOrUnauthorizedOrigi
 				t.Fatalf("stale copy accepted: %v", err)
 			}
 			origin.Revision = 2
-			service.permissions = catalogPermissions(appaccess.PermDeliveryBuildTemplatesManage, appaccess.PermDeliveryWorkflowTemplatesManage, appaccess.PermDeliveryDeploymentTemplatesCreate)
+			service.permissions = catalogPermissions(
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "create"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "update"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "delete"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+				appaccess.PermDeliveryDeploymentTemplatesCreate,
+			)
 			if err := create(); !errors.Is(err, apperrors.ErrAccessDenied) {
 				t.Fatalf("source read authorization bypassed: %v", err)
 			}

@@ -53,7 +53,7 @@ func (f *resourceCreationCapabilityFixture) AssessCreate(context.Context, domain
 
 func newCreationGateway(t *testing.T, repo *memoryGatewayRepository, provider CapabilityProvider) *Service {
 	t.Helper()
-	s := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"admin": {appaccess.PermAIGatewayManage, appaccess.PermAIGatewayInvoke, appaccess.PermAIGatewayView, appaccess.PermPlatformResourceCreationUse}}}), nil, repo)
+	s := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"admin": testGatewayManagePermissions(appaccess.PermAIGatewayInvoke, appaccess.PermPlatformResourceCreationUse)}}), nil, repo)
 	if err := s.SetCapabilityProviders(BuiltinCapabilityProvider{}, provider); err != nil {
 		t.Fatal(err)
 	}

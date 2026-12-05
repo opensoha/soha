@@ -26,7 +26,7 @@ func TestRuntimeUpdatesRequireCanonicalUpdatePermission(t *testing.T) {
 		{"view only", "identity.outposts.view", false},
 		{"canonical update only", "identity.outposts.update", true},
 		{"create only", "identity.outposts.create", false},
-		{"legacy manage", "identity.outposts.manage", true},
+		{"legacy manage", "identity.outposts.manage", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := context.Background()

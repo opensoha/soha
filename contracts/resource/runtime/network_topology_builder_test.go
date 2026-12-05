@@ -102,10 +102,9 @@ func TestTopologyPreservesZeroWeightMirrorAndCycles(t *testing.T) {
 func TestTopologyNeverLeaksInvisibleCrossNamespaceReferences(t *testing.T) {
 	view := fixtureView(cr.NetworkTopologySourceResult{Coverage: cr.NetworkTopologyCoverage{SourceID: "gateway.referencegrants", Namespace: "private", State: "available"}}, topologyFixture("gateway.httproutes", "team", "route", `{"spec":{"parentRefs":[{"name":"hidden-gateway","namespace":"private"}],"rules":[{"backendRefs":[{"name":"hidden-service","namespace":"private","port":80}]}]}}`))
 	data, _ := json.Marshal(struct {
-		Nodes  []cr.NetworkTopologyGraphNode
-		Edges  []cr.NetworkTopologyGraphEdge
-		Traces []cr.NetworkTopologyTraceView
-	}{view.Nodes, view.Edges, view.Traces})
+		Nodes []cr.NetworkTopologyGraphNode
+		Edges []cr.NetworkTopologyGraphEdge
+	}{view.Nodes, view.Edges})
 	if strings.Contains(string(data), "hidden-service") || strings.Contains(string(data), "hidden-gateway") || strings.Contains(string(data), "private") {
 		t.Fatalf("hidden reference escaped: %s", data)
 	}

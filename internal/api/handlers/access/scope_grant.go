@@ -16,11 +16,8 @@ type ScopeGrantService interface {
 	List(context.Context, domainidentity.Principal, string, string) ([]domainscopegrant.Record, error)
 	ListLegacy(context.Context, domainidentity.Principal) ([]domainscopegrant.Record, error)
 	Create(context.Context, domainidentity.Principal, string, string, domainscopegrant.Input) (domainscopegrant.Record, error)
-	CreateLegacy(context.Context, domainidentity.Principal, domainscopegrant.Input) (domainscopegrant.Record, error)
 	Update(context.Context, domainidentity.Principal, string, string, string, domainscopegrant.Input) (domainscopegrant.Record, error)
-	UpdateLegacy(context.Context, domainidentity.Principal, string, domainscopegrant.Input) (domainscopegrant.Record, error)
 	Delete(context.Context, domainidentity.Principal, string, string, string) error
-	DeleteLegacy(context.Context, domainidentity.Principal, string) error
 }
 
 type ScopeGrantHandler struct {
@@ -39,45 +36,6 @@ func (h *ScopeGrantHandler) ListLegacy(c *gin.Context) {
 		return
 	}
 	apiresponse.Items(c, http.StatusOK, items)
-}
-
-func (h *ScopeGrantHandler) CreateLegacy(c *gin.Context) {
-	var req dto.ScopeGrantRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid scope grant payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.service.CreateLegacy(c.Request.Context(), principal, mapScopeGrantInput(req))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusCreated, item)
-}
-
-func (h *ScopeGrantHandler) UpdateLegacy(c *gin.Context) {
-	var req dto.ScopeGrantRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid scope grant payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.service.UpdateLegacy(c.Request.Context(), principal, c.Param("scopeGrantID"), mapScopeGrantInput(req))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *ScopeGrantHandler) DeleteLegacy(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	if err := h.service.DeleteLegacy(c.Request.Context(), principal, c.Param("scopeGrantID")); err != nil {
-		writeError(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
 }
 
 func (h *ScopeGrantHandler) List(subjectType string) gin.HandlerFunc {

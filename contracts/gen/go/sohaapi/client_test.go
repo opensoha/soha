@@ -13,92 +13,6 @@ import (
 	"time"
 )
 
-func TestDeliveryPlanStatusLegacyConstants(t *testing.T) {
-	statuses := map[DeliveryPlanStatus]string{
-		Draft:           "draft",
-		WaitingApproval: "waiting_approval",
-		Confirming:      "confirming",
-		Confirmed:       "confirmed",
-	}
-	for status, want := range statuses {
-		if string(status) != want || !status.Valid() {
-			t.Fatalf("DeliveryPlanStatus %q is not the compatible value %q", status, want)
-		}
-	}
-}
-
-func TestRuntimeAndWorkbenchLegacyEnumConstants(t *testing.T) {
-	scopes := map[RuntimeNetworkUsageScope]string{
-		NetworkNamespace: "network_namespace",
-		Process:          "process",
-		Unavailable:      "unavailable",
-	}
-	for scope, want := range scopes {
-		if string(scope) != want || !scope.Valid() {
-			t.Fatalf("RuntimeNetworkUsageScope %q is not the compatible value %q", scope, want)
-		}
-	}
-	statuses := map[WorkbenchAgentStatusEventStatus]string{
-		Cancelled: "cancelled",
-		Failed:    "failed",
-		Queued:    "queued",
-		Running:   "running",
-		Succeeded: "succeeded",
-	}
-	for status, want := range statuses {
-		if string(status) != want || !status.Valid() {
-			t.Fatalf("WorkbenchAgentStatusEventStatus %q is not the compatible value %q", status, want)
-		}
-	}
-}
-
-func TestPersonalAgentAccessDecisionPublishedConstants(t *testing.T) {
-	statuses := map[PersonalAgentAccessDecisionStatus]string{
-		PersonalAgentAccessDecisionStatusApproved: "approved",
-		PersonalAgentAccessDecisionStatusRejected: "rejected",
-		PersonalAgentAccessDecisionStatusRevoked:  "revoked",
-	}
-	for status, want := range statuses {
-		if string(status) != want || !status.Valid() {
-			t.Fatalf("PersonalAgentAccessDecisionStatus %q is not the compatible value %q", status, want)
-		}
-	}
-}
-
-func TestObservabilityCredentialKeyLegacyTypes(t *testing.T) {
-	dataSource := ObservabilityDataSource{
-		CredentialKeys: []ObservabilityDataSourceCredentialKeys{
-			ObservabilityDataSourceCredentialKeysBearerToken,
-		},
-	}
-	input := ObservabilityDataSourceInput{
-		ClearCredentialKeys: []ObservabilityDataSourceInputClearCredentialKeys{
-			ObservabilityDataSourceInputClearCredentialKeysPassword,
-		},
-	}
-	if !dataSource.CredentialKeys[0].Valid() || !input.ClearCredentialKeys[0].Valid() {
-		t.Fatal("legacy observability credential key constants must remain valid")
-	}
-}
-
-func TestSAMLAttributeMappingLegacyConstants(t *testing.T) {
-	targets := map[SAMLAttributeMappingTarget]string{
-		Subject:      "subject",
-		Username:     "username",
-		Email:        "email",
-		DisplayName:  "displayName",
-		Role:         "role",
-		Organization: "organization",
-		Team:         "team",
-		Project:      "project",
-	}
-	for target, want := range targets {
-		if string(target) != want || !target.Valid() {
-			t.Fatalf("SAMLAttributeMappingTarget %q is not the compatible value %q", target, want)
-		}
-	}
-}
-
 func TestSystemHealthAndReadinessUsePublicRequests(t *testing.T) {
 	cases := []struct {
 		name string
@@ -1354,7 +1268,7 @@ func TestDecideAIGatewayApprovalRequestPostsBodyAndDecodesData(t *testing.T) {
 		})
 	})
 
-	result, err := client.DecideAIGatewayApprovalRequest(context.Background(), "request/1", Approve, &ApprovalDecisionInput{Comment: "ship it"})
+	result, err := client.DecideAIGatewayApprovalRequest(context.Background(), "request/1", DecideAIGatewayApprovalRequestParamsActionApprove, &ApprovalDecisionInput{Comment: "ship it"})
 	if err != nil {
 		t.Fatalf("DecideAIGatewayApprovalRequest returned error: %v", err)
 	}
@@ -1789,37 +1703,6 @@ func TestRotateServiceAccountTokenEscapesPathPostsBodyAndDecodesData(t *testing.
 	}
 	if got := result.Token.ID; got != "sat-rotated" {
 		t.Fatalf("rotated service account token ID = %q, want sat-rotated", got)
-	}
-}
-
-func TestListMCPCapabilitiesBuildsRequestAndDecodesItems(t *testing.T) {
-	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		assertCommonRequest(t, r, http.MethodGet, "/api/v1/mcp/capabilities")
-		assertQuery(t, r, map[string]string{})
-		writeJSON(t, w, map[string]any{
-			"items": []map[string]any{
-				{
-					"adapterID":   "filesystem",
-					"name":        "resource.read",
-					"description": "read files through the gateway",
-					"scopes":      []string{"resources:read"},
-				},
-			},
-		})
-	})
-
-	items, err := client.ListMCPCapabilities(context.Background())
-	if err != nil {
-		t.Fatalf("ListMCPCapabilities returned error: %v", err)
-	}
-	if len(items) != 1 {
-		t.Fatalf("got %d MCP capabilities, want 1", len(items))
-	}
-	if got := items[0].AdapterID; got != "filesystem" {
-		t.Fatalf("MCP capability adapter ID = %q, want filesystem", got)
-	}
-	if got := items[0].Scopes[0]; got != "resources:read" {
-		t.Fatalf("MCP capability scope = %q, want resources:read", got)
 	}
 }
 

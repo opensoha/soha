@@ -589,6 +589,13 @@ func applicationScopePermission(kind string, action domainaccess.Action) string 
 			return appaccess.PermDeliveryApplicationServicesView
 		}
 		return appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationServicesManage, string(action))
+	case "GitRepository", "GitBranch", "GitTag", "GitCommit":
+		return appaccess.PermDeliveryApplicationsView
+	case "Repository":
+		if read {
+			return appaccess.PermDeliveryApplicationsView
+		}
+		return appaccess.ManagedActionPermission(appaccess.PermDeliveryRegistriesManage, string(action))
 	default:
 		return ""
 	}

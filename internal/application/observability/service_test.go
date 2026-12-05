@@ -99,7 +99,12 @@ func TestDataSourceCredentialsStayEncryptedAndCursorIsPrincipalBound(t *testing.
 	logs := &recordingLogRegistry{}
 	service, err := New(Dependencies{
 		DataSources: store,
-		Permissions: appaccess.NewPermissionResolver(observabilityRoleReader{"ops": {appaccess.PermObserveLogDataSourcesView, appaccess.PermObserveLogDataSourcesManage}}),
+		Permissions: appaccess.NewPermissionResolver(observabilityRoleReader{"ops": {
+			appaccess.PermObserveLogDataSourcesView,
+			appaccess.ManagedActionPermission(appaccess.PermObserveLogDataSourcesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermObserveLogDataSourcesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermObserveLogDataSourcesManage, "validate"),
+		}}),
 		Logs:        logs, Keys: keys,
 	})
 	require.NoError(t, err)

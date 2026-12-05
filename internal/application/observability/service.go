@@ -268,16 +268,14 @@ func (s *Service) normalizeInput(ctx context.Context, input sohaapi.Observabilit
 }
 
 func (s *Service) publicDataSource(item domainobservability.DataSource) sohaapi.ObservabilityDataSource {
-	credentialKeys := make([]sohaapi.ObservabilityDataSourceCredentialKeys, 0)
+	credentialKeys := make([]string, 0)
 	if credentials, err := s.decryptCredentials(item.CredentialRef); err == nil {
 		keys := make([]string, 0, len(credentials))
 		for key := range credentials {
 			keys = append(keys, key)
 		}
 		sort.Strings(keys)
-		for _, key := range keys {
-			credentialKeys = append(credentialKeys, sohaapi.ObservabilityDataSourceCredentialKeys(key))
-		}
+		credentialKeys = append(credentialKeys, keys...)
 	}
 	status, message := sohaapi.ObservabilityDataSourceValidationStatusUnknown, item.ValidationMessage
 	switch {
@@ -362,13 +360,13 @@ func (s *Service) decryptCredentials(reference string) (map[string]string, error
 
 var providerConfigKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]*$`)
 
-func normalizeCredentialChanges(current map[string]string, inputs []sohaapi.SystemIntegrationCredentialInput, clear []sohaapi.ObservabilityDataSourceInputClearCredentialKeys) (map[string]string, error) {
+func normalizeCredentialChanges(current map[string]string, inputs []sohaapi.SystemIntegrationCredentialInput, clear []string) (map[string]string, error) {
 	result := make(map[string]string, len(current)+len(inputs))
 	for key, value := range current {
 		result[key] = value
 	}
 	for _, value := range clear {
-		key := strings.ToLower(strings.TrimSpace(string(value)))
+		key := strings.ToLower(strings.TrimSpace(value))
 		if len(key) > 128 || !providerConfigKeyPattern.MatchString(key) {
 			return nil, fmt.Errorf("%w: invalid data-source credential key", apperrors.ErrInvalidArgument)
 		}

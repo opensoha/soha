@@ -396,15 +396,10 @@ func (h *userHandler) ReplaceUserTeams(c *gin.Context) {
 }
 
 func mapRoleInput(req dto.UpsertRoleRequest) domainaccess.RoleInput {
-	actions := make([]domainaccess.Action, 0, len(req.Capabilities))
-	for _, item := range req.Capabilities {
-		actions = append(actions, domainaccess.Action(item))
-	}
 	return domainaccess.RoleInput{
 		ID:             req.ID,
 		Name:           req.Name,
 		Scope:          req.Scope,
-		Capabilities:   actions,
 		PermissionKeys: req.PermissionKeys,
 	}
 }

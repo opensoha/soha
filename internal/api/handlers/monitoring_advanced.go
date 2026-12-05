@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/opensoha/soha/internal/api/dto"
@@ -150,16 +149,6 @@ func (h *eventHandler) ResolveEvent(c *gin.Context) {
 		return
 	}
 	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *eventHandler) HealEvent(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.service.HealEvent(c.Request.Context(), principal, c.Param("eventID"), c.Query("policyId"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusCreated, item)
 }
 
 func (h *healingRunHandler) GetHealingRun(c *gin.Context) {
@@ -618,8 +607,7 @@ func (h *onCallAssignmentHandler) UpdateOnCallAssignmentRule(c *gin.Context) {
 		return
 	}
 	principal := apiMiddleware.PrincipalFromContext(c)
-	ruleID := firstNonEmptyParam(c.Param("ruleID"), c.Param("routeID"))
-	item, err := h.service.UpdateOnCallAssignmentRule(c.Request.Context(), principal, ruleID, domainalert.OnCallAssignmentRuleInput{
+	item, err := h.service.UpdateOnCallAssignmentRule(c.Request.Context(), principal, c.Param("ruleID"), domainalert.OnCallAssignmentRuleInput{
 		ID:              req.ID,
 		Name:            req.Name,
 		IntegrationID:   req.IntegrationID,
@@ -643,15 +631,6 @@ func (h *onCallAssignmentHandler) UpdateOnCallAssignmentRule(c *gin.Context) {
 		return
 	}
 	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func firstNonEmptyParam(values ...string) string {
-	for _, value := range values {
-		if strings.TrimSpace(value) != "" {
-			return value
-		}
-	}
-	return ""
 }
 
 func (h *onCallRuntimeHandler) GetCurrentOnCall(c *gin.Context) {

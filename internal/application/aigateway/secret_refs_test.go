@@ -91,7 +91,7 @@ func TestApprovalPinsSecretRefsWithoutResolvingUntilReplay(t *testing.T) {
 	resolver := &fakeGatewaySecretResolver{value: "approval-secret"}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
 		"developer": {appaccess.PermAIGatewayInvoke},
-		"admin":     {appaccess.PermAIGatewayManage, appaccess.PermAIGatewayInvoke},
+		"admin":     testGatewayManagePermissions(appaccess.PermAIGatewayInvoke),
 	}}), nil, repo)
 	service.secrets = resolver
 	invoked := false

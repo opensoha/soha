@@ -30,16 +30,8 @@ type DeploymentConfirmation = {
   input: NetworkProxyDeploymentControlInput
   observation: NetworkProxyDeployment
 }
-export function DeploymentPanel({
-  id,
-  canUpdate,
-  retired = false,
-}: {
-  id: string
-  canUpdate: boolean
-  retired?: boolean
-}) {
-  const canBind = canUpdate && !retired
+export function DeploymentPanel({ id, canUpdate }: { id: string; canUpdate: boolean }) {
+  const canBind = canUpdate
   const client = useQueryClient()
   const query = useQuery(workspaceQueries.deployment(id, true))
   const data = readableQueryData(query)
@@ -97,10 +89,7 @@ export function DeploymentPanel({
   ) {
     const pending = confirmation?.input.action === action ? confirmation : undefined
     const disabled =
-      blocked ||
-      (retired && action !== 'stop') ||
-      data?.owner !== 'soha-managed' ||
-      (action === 'scale' && !replicas)
+      blocked || data?.owner !== 'soha-managed' || (action === 'scale' && !replicas)
     return (
       <Popconfirm
         title={title}
@@ -321,7 +310,6 @@ export function DeploymentPanel({
         {controlConfirmation('start', '启动批准的部署目标？', '启动')}
         <InputNumber
           aria-label="目标副本"
-          disabled={retired}
           min={1}
           max={100}
           value={replicas}

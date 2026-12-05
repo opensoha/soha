@@ -43,28 +43,6 @@ export const observabilityNotificationMutations = {
       mutationFn: observabilityNotificationApi.updateChannel,
       onSuccess: () => invalidate(queryClient, observabilityKeys.notifications.channels()),
     }),
-  createRoute: (queryClient: QueryClient) =>
-    mutationOptions({
-      mutationKey: observabilityMutationKeys.notifications('route', 'create'),
-      mutationFn: observabilityNotificationApi.createRoute,
-      onSuccess: () =>
-        invalidate(
-          queryClient,
-          observabilityKeys.notifications.routes(),
-          observabilityKeys.notifications.policies(),
-        ),
-    }),
-  updateRoute: (queryClient: QueryClient) =>
-    mutationOptions({
-      mutationKey: observabilityMutationKeys.notifications('route', 'update'),
-      mutationFn: observabilityNotificationApi.updateRoute,
-      onSuccess: () =>
-        invalidate(
-          queryClient,
-          observabilityKeys.notifications.routes(),
-          observabilityKeys.notifications.policies(),
-        ),
-    }),
   createSilence: (queryClient: QueryClient) =>
     mutationOptions({
       mutationKey: observabilityMutationKeys.notifications('silence', 'create'),

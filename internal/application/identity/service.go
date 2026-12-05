@@ -45,8 +45,8 @@ var (
 		regexp.MustCompile(`^/api/v1/compute/tasks/(virtualization|container_runtime)/[^/]+/stream$`),
 		regexp.MustCompile(`^/api/v1/virtualization/operations/[^/]+/stream$`),
 		regexp.MustCompile(`^/api/v1/virtualization/ssh-sessions/[^/]+/stream$`),
-		regexp.MustCompile(`^/api/v1/virtualization/vms/[^/]+/console/(vnc|novnc)$`),
-		regexp.MustCompile(`^/api/v1/docker/projects/[^/]+/(runtime/logs/stream|logs/stream|runtime/terminal)$`),
+		regexp.MustCompile(`^/api/v1/virtualization/vms/[^/]+/console/vnc$`),
+		regexp.MustCompile(`^/api/v1/docker/projects/[^/]+/(logs/stream|runtime/terminal)$`),
 		regexp.MustCompile(`^/api/v1/delivery/applications/[^/]+/environments/[^/]+/logs/stream$`),
 	}
 )

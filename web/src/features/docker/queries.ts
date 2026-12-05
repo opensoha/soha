@@ -6,8 +6,6 @@ import {
   normalizeDockerOperationListParams,
   normalizeDockerTemplateListParams,
   type DockerOperationListParams,
-  type DockerProjectLogsParams,
-  type DockerProjectVolumeFileParams,
   type DockerProjectVolumeFilesParams,
   type DockerProjectVolumesParams,
   type DockerTemplateListParams,
@@ -71,14 +69,6 @@ export const dockerQueries = {
       enabled: enabled && hasId(projectId),
     })
   },
-  projectLogs: (id: string, params: DockerProjectLogsParams = {}, enabled = true) => {
-    const projectId = id.trim()
-    return queryOptions({
-      queryKey: dockerKeys.projectLogs(projectId, params),
-      queryFn: () => dockerApi.projectLogs(projectId, params),
-      enabled: enabled && hasId(projectId),
-    })
-  },
   projectVolumes: (id: string, params: DockerProjectVolumesParams = {}, enabled = true) => {
     const projectId = id.trim()
     return queryOptions({
@@ -93,19 +83,6 @@ export const dockerQueries = {
       queryKey: dockerKeys.projectVolumeFiles(projectId, params),
       queryFn: () => dockerApi.projectVolumeFiles(projectId, params),
       enabled: enabled && hasId(projectId) && Boolean(params.target),
-    })
-  },
-  projectVolumeFile: (id: string, params: DockerProjectVolumeFileParams, enabled = true) => {
-    const projectId = id.trim()
-    return queryOptions({
-      queryKey: dockerKeys.projectVolumeFile(projectId, params),
-      gcTime: 0,
-      staleTime: 0,
-      retry: false,
-      refetchOnMount: 'always',
-      refetchOnWindowFocus: 'always',
-      queryFn: () => dockerApi.projectVolumeFile(projectId, params),
-      enabled: enabled && hasId(projectId) && Boolean(params.target) && Boolean(params.path),
     })
   },
   services: (params: DockerListParams = {}, enabled = true) => {

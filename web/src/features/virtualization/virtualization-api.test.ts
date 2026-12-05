@@ -87,7 +87,7 @@ describe('virtualizationApi', () => {
       virtualizationApi.deleteCluster('cluster/1', { force: true }),
     ).resolves.toBeUndefined()
 
-    expect(apiMocks.post).toHaveBeenCalledWith('/virtualization/vms/vm%2F1/power', {
+    expect(apiMocks.post).toHaveBeenCalledWith('/virtualization/vms/vm%2F1/actions', {
       action: 'restart',
     })
     expect(apiMocks.delete).toHaveBeenCalledWith('/virtualization/clusters/cluster%2F1?force=true')

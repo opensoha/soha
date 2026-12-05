@@ -211,124 +211,6 @@ async function patchGoEntrypoint(url) {
     )
     .replace("type AnyValue = interface{}", "type AnyValue = any")
     .replaceAll("map[string]interface{}", "map[string]any");
-  // New enums can change collision detection; keep the published reasoning names.
-  const reasoningStart = generated.indexOf("// Defines values for WorkbenchModelOptionReasoningEfforts.");
-  const reasoningEnd = generated.indexOf("\n// Defines values for ", reasoningStart + 1);
-  if (reasoningStart < 0 || reasoningEnd < 0) throw new Error("reasoning effort enum is missing");
-  let reasoning = generated.slice(reasoningStart, reasoningEnd);
-  for (const suffix of ["High", "Medium", "Low"]) {
-    reasoning = reasoning.replaceAll(new RegExp(`\\b${suffix}\\b`, "g"), `WorkbenchModelOptionReasoningEfforts${suffix}`);
-  }
-  generated = generated.slice(0, reasoningStart) + reasoning + generated.slice(reasoningEnd);
-  generated += `
-
-// Deprecated: use the SAMLAttributeMappingTarget-prefixed constants in new code.
-const (
-	Subject      SAMLAttributeMappingTarget = SAMLAttributeMappingTargetSubject
-	Username     SAMLAttributeMappingTarget = SAMLAttributeMappingTargetUsername
-	Email        SAMLAttributeMappingTarget = SAMLAttributeMappingTargetEmail
-	DisplayName  SAMLAttributeMappingTarget = SAMLAttributeMappingTargetDisplayName
-	Role         SAMLAttributeMappingTarget = SAMLAttributeMappingTargetRole
-	Organization SAMLAttributeMappingTarget = SAMLAttributeMappingTargetOrganization
-	Team         SAMLAttributeMappingTarget = SAMLAttributeMappingTargetTeam
-	Project      SAMLAttributeMappingTarget = SAMLAttributeMappingTargetProject
-)
-
-// Deprecated: use the DockerContainerPortInputProtocol-prefixed constants in new code.
-const (
-	TCP DockerContainerPortInputProtocol = DockerContainerPortInputProtocolTCP
-	UDP DockerContainerPortInputProtocol = DockerContainerPortInputProtocolUDP
-)
-
-// Deprecated: use WorkbenchMessageDeltaEventRoleAssistant in new code.
-const Assistant WorkbenchMessageDeltaEventRole = WorkbenchMessageDeltaEventRoleAssistant
-
-// Deprecated: use the ScopeGrantEffect-prefixed constants in new code.
-const (
-	Allow ScopeGrantEffect = ScopeGrantEffectAllow
-	Deny  ScopeGrantEffect = ScopeGrantEffectDeny
-)
-
-// Deprecated: use the MarketplaceAdvisorySeverity-prefixed constants in new code.
-const (
-	Critical MarketplaceAdvisorySeverity = MarketplaceAdvisorySeverityCritical
-	High     MarketplaceAdvisorySeverity = MarketplaceAdvisorySeverityHigh
-	Medium   MarketplaceAdvisorySeverity = MarketplaceAdvisorySeverityMedium
-	Low      MarketplaceAdvisorySeverity = MarketplaceAdvisorySeverityLow
-)
-`;
-  // oapi-codegen changes enum prefixes when another schema introduces the same
-  // value. Preserve both published spellings without redeclaring generated ones.
-  for (const [typeName, values] of [
-    ["IdentityProviderUserMetadataProtocol", [["OIDC", "oidc"], ["Proxy", "proxy"], ["Saml", "saml"]]],
-    ["PersonalEnvironmentTemplateMode", [["ObserveOnly", "observe-only"], ["RestrictedWrite", "restricted-write"]]],
-    ["PersonalEnvironmentActionRequestAction", [["Wake", "wake"], ["Sleep", "sleep"], ["Reconcile", "reconcile"]]],
-    ["PersonalGuestRuntimeInputKind", [["Browser", "browser"], ["Docker", "docker"], ["Execute", "execute"], ["FileRead", "file_read"], ["FileWrite", "file_write"]]],
-    ["ExportDeliveryDocumentParamsFormat", [["JSON", "json"], ["Yaml", "yaml"]]],
-    ["DeliveryDraftServiceServiceKind", [["ExternalService", "external_service"], ["HelmRelease", "helm_release"], ["Job", "job"], ["KubernetesWorkload", "kubernetes_workload"]]],
-    ["PersonalAgentAccessDecisionStatus", [["Approved", "approved"], ["Rejected", "rejected"], ["Revoked", "revoked"]]],
-    ["PersonalEnvironmentTemplateBackend", [["Container", "container"], ["VM", "vm"]]],
-    ["PersonalWorkspaceRuntimeBrowserControlOwner", [["Agent", "agent"], ["Released", "released"], ["User", "user"]]],
-    ["DecideAIGatewayApprovalRequestParamsAction", [["Approve", "approve"], ["Cancel", "cancel"], ["Reject", "reject"]]],
-    ["ListAIGatewayRelayUpstreamsParamsStatus", [["Active", "active"], ["Degraded", "degraded"], ["Disabled", "disabled"]]],
-    ["DeliveryPlanStatus", [["Draft", "draft"], ["WaitingApproval", "waiting_approval"], ["Confirming", "confirming"], ["Confirmed", "confirmed"]]],
-    ["RuntimeNetworkUsageScope", [["NetworkNamespace", "network_namespace"], ["Process", "process"], ["Unavailable", "unavailable"]]],
-    // Rejected already belongs to the published PersonalAgentAccessDecisionStatus.
-    ["WorkflowRequestReceiptSubmissionStatus", [["Accepted", "accepted"], ["Unknown", "unknown"]]],
-    ["WorkbenchAgentStatusEventStatus", [["Cancelled", "cancelled"], ["Failed", "failed"], ["Queued", "queued"], ["Running", "running"], ["Succeeded", "succeeded"]]],
-    ["SearchWorkbenchMessagesParamsWorkspace", [["Chat", "chat"], ["Heya", "heya"]]],
-    ["WorkbenchAgentRunExecutionOwner", [["External", "external"], ["Native", "native"]]],
-    ["ExecuteKubernetesWorkloadActionConditionalParamsKind", [["DaemonSet", "DaemonSet"], ["Deployment", "Deployment"], ["StatefulSet", "StatefulSet"]]],
-    ["ExecuteKubernetesWorkloadActionConditionalParamsAction", [["Restart", "restart"], ["Rollback", "rollback"], ["Scale", "scale"]]],
-  ]) {
-    for (const [suffix, value] of values) {
-      for (const name of [suffix, `${typeName}${suffix}`]) {
-        if (!new RegExp(`\\b${name}\\s+${typeName}\\s*=`).test(generated)) {
-          generated += `\n// Retained for Go SDK source compatibility.\nconst ${name} ${typeName} = "${value}"\n`;
-        }
-      }
-    }
-  }
-  // Action profiles introduce read-only as another enum. Keep published cache constants stable.
-  for (const typeName of [
-    "CreateAIGatewayAnthropicMessageParamsXSohaCacheMode",
-    "CreateAIGatewayCohereRerankParamsXSohaCacheMode",
-    "CreateAIGatewayGeminiGenerateContentParamsXSohaCacheMode",
-    "CreateAIGatewayGeminiInteractionsParamsXSohaCacheMode",
-    "CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIImageEditParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIImageVariationParamsXSohaCacheMode",
-    "CreateAIGatewayOpenAIResponseParamsXSohaCacheMode",
-    "SohaCacheModeHeader"
-]) {
-    for (const [suffix, value] of [["Bypass", "bypass"], ["Default", "default"], ["ReadOnly", "read-only"], ["Refresh", "refresh"]]) {
-      const name = `${typeName}${suffix}`;
-      if (!new RegExp(`\\b${name}\\s+${typeName}\\s*=`).test(generated)) {
-        generated += `\n// Retained for Go SDK source compatibility.\nconst ${name} ${typeName} = "${value}"\n`;
-      }
-    }
-  }
-  for (const [suffix, value] of [["Bypass", "bypass"], ["Hit", "hit"], ["Miss", "miss"], ["StaleHit", "stale_hit"], ["Write", "write"], ["WriteSkipped", "write_skipped"]]) {
-    const name = `LLMCallLogCacheStatus${suffix}`;
-    if (!new RegExp(`\\b${name}\\s+LLMCallLogCacheStatus\\s*=`).test(generated)) {
-      generated += `\n// Retained for Go SDK source compatibility.\nconst ${name} LLMCallLogCacheStatus = "${value}"\n`;
-    }
-  }
   await writeFile(url, generated);
 }
 
@@ -363,36 +245,6 @@ function applyGoCompatibility(spec) {
   sensitivePublishers["x-omitempty"] = false;
   sensitivePublishers["x-omitzero"] = true;
 
-  // Keep Rejected available for the published PersonalAgentAccessDecisionStatus.
-  schemas.WorkflowRequestReceipt.properties.submissionStatus["x-enum-varnames"] = [
-    "WorkflowRequestReceiptSubmissionStatusAccepted",
-    "WorkflowRequestReceiptSubmissionStatusUnknown",
-    "WorkflowRequestReceiptSubmissionStatusRejected",
-  ];
-
-  // Preserve the published connection-mode names and the browser-control Agent alias.
-  const connectionMode = schemas.KubernetesConnectionMode;
-  const connectionModeNames = new Map([
-    ["direct_kubeconfig", "KubernetesConnectionModeDirectKubeconfig"],
-    ["agent", "KubernetesConnectionModeAgent"],
-  ]);
-  connectionMode["x-enum-varnames"] = connectionMode.enum.map((value) => {
-    const name = connectionModeNames.get(value);
-    if (!name) throw new Error(`unmapped Kubernetes connection mode: ${value}`);
-    return name;
-  });
-
-  // Keep Unavailable available for the published RuntimeNetworkUsageScope.
-  schemas.WorkbenchRuntimeAssetStatus.properties.status["x-enum-varnames"] = [
-    "WorkbenchRuntimeAssetStatusStatusLoaded",
-    "WorkbenchRuntimeAssetStatusStatusUnavailable",
-  ];
-
-  // Keep the published full-input request-body alias and its string Content.
-  // Partial HTTP updates have a separate schema used explicitly by new consumers.
-  const proxyBody = spec.paths?.["/network-access/proxy-instances/{instanceID}/configuration"]?.put?.requestBody?.content?.["application/json"];
-  if (proxyBody) proxyBody.schema = { $ref: "#/components/schemas/NetworkProxyConfigurationInput" };
-
   anchorGoSdkSchemas(spec, [
     "KubernetesResourceAgentCreateDocument",
     "KubernetesResourceAgentCreateRequest",
@@ -421,7 +273,6 @@ function applyGoCompatibility(spec) {
     "WorkbenchProfessionalCapabilityInput",
     "NetworkProxyInstanceInput",
     "NetworkProxyServerPublication",
-    "NetworkProxyConfigurationInput",
     "NetworkProxyConfigurationPatchInput",
     "AppHostingGatewayAccessDecision",
     "UpdateAppHostingSettingsRequest",
@@ -461,19 +312,6 @@ function applyGoCompatibility(spec) {
   if (isObject(logQuery)) {
     // Keep the Go pointer guard while public OpenAPI and TypeScript require a selector.
     delete logQuery.allOf;
-  }
-
-  for (const [schemaName, propertyName] of [
-    ["ObservabilityDataSource", "credentialKeys"],
-    ["ObservabilityDataSourceInput", "clearCredentialKeys"],
-  ]) {
-    const items = schemas?.[schemaName]?.properties?.[propertyName]?.items;
-    if (isObject(items)) {
-      // Keep the published Go enum types while the public contract accepts provider-defined keys.
-      items.enum = ["bearer_token", "username", "password"];
-      delete items.pattern;
-      delete items.maxLength;
-    }
   }
 
   setPropertyGoType(schemas, "PluginManifest", "type", "string");

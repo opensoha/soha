@@ -22,12 +22,10 @@ import { NotificationsPage } from './notifications/page'
 import {
   buildNotificationChannelPayload,
   buildNotificationPolicyPayload,
-  buildNotificationRoutePayload,
   buildNotificationSilencePayload,
   buildNotificationTemplatePayload,
   type NotificationChannelFormValues,
   type NotificationPolicyFormValues,
-  type NotificationRouteFormValues,
   type NotificationSilenceFormValues,
   type NotificationTemplateFormValues,
 } from './notifications'
@@ -158,15 +156,6 @@ function setDefaultResponses() {
       },
     ],
     '/notification-templates': [],
-    '/alert-routes': [
-      {
-        id: 'policy-1',
-        name: 'Primary Policy',
-        matchers: { severity: 'critical' },
-        channelIds: ['channel-slack'],
-        enabled: true,
-      },
-    ],
     '/alert-silences': [],
     '/alert-events': [
       {
@@ -479,13 +468,7 @@ describe('observability monitoring payload builders', () => {
     })
   })
 
-  it('builds notification route and silence payloads without raw matcher text', () => {
-    const routeValues = {
-      name: 'Critical Route',
-      matchers: '{"severity":"critical","team":"platform"}',
-      channelIds: 'channel-slack, channel-email',
-      enabled: true,
-    } satisfies NotificationRouteFormValues
+  it('builds notification silence payloads without raw matcher text', () => {
     const silenceValues = {
       name: 'Maintenance',
       matchers: '{"service":"checkout"}',
@@ -495,12 +478,6 @@ describe('observability monitoring payload builders', () => {
       enabled: true,
     } satisfies NotificationSilenceFormValues
 
-    expect(buildNotificationRoutePayload(routeValues)).toEqual({
-      name: 'Critical Route',
-      matchers: { severity: 'critical', team: 'platform' },
-      channelIds: ['channel-slack', 'channel-email'],
-      enabled: true,
-    })
     expect(buildNotificationSilencePayload(silenceValues)).toEqual({
       name: 'Maintenance',
       matchers: { service: 'checkout' },
@@ -579,19 +556,18 @@ describe('observability monitoring pages', () => {
     vi.clearAllMocks()
   })
 
-  it('renders the notification route compatibility view using matchers and channel ids', async () => {
+  it('renders canonical notification policies without requesting retired /alert-routes', async () => {
     const container = await renderWithProviders(
       <NotificationsPage />,
       '/observability/notifications',
     )
-    await clickElementByText('路由规则')
 
     expect(container.textContent).toContain('通知策略')
-    expect(container.textContent).toContain('路由规则')
-    expect(container.textContent).toContain('兼容 `/alert-routes`')
+    expect(container.textContent).toContain('Primary Policy')
     expect(container.textContent).toContain('Primary Slack')
-    expect(container.textContent).toContain('{"severity":"critical"}')
-    expect(apiGetMock).toHaveBeenCalledWith('/alert-routes')
+    expect(container.textContent).not.toContain('路由规则')
+    expect(apiGetMock).toHaveBeenCalledWith('/notification-policies')
+    expect(apiGetMock).not.toHaveBeenCalledWith('/alert-routes')
   })
 
   it('renders alert integrations from the backend integration registry', async () => {

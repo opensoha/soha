@@ -8063,58 +8063,6 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "501": { $ref: "#/components/responses/Error" }
-  /delivery/execution-tasks/{taskID}/cancel:
-    post:
-      tags: [ Delivery ]
-      operationId: cancelExecutionTask
-      x-soha-permissions:
-        mode: all
-        keys: [ delivery.execution-tasks.cancel ]
-      description: Request durable cancellation. Inspect the original task until the server confirms its terminal state; acceptance does not prove the external operation stopped.
-      parameters:
-        - $ref: "#/components/parameters/TaskID"
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ExecutionTaskActionInput" }
-      responses:
-        "202":
-          description: Accepted action with the current task state, not proof of completion.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ExecutionTaskEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
-        "501": { $ref: "#/components/responses/Error" }
-  /delivery/execution-tasks/{taskID}/retry:
-    post:
-      tags: [ Delivery ]
-      operationId: retryExecutionTask
-      x-soha-permissions:
-        mode: all
-        keys: [ delivery.execution-tasks.retry ]
-      description: Explicitly retry an eligible original task after server authorization and lifecycle checks. Preserve its task ID and inspect the actual queued or running state; clients must not automatically retry an uncertain request.
-      parameters:
-        - $ref: "#/components/parameters/TaskID"
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ExecutionTaskActionInput" }
-      responses:
-        "202":
-          description: Accepted action with the current task state, not proof of completion.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ExecutionTaskEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
-        "501": { $ref: "#/components/responses/Error" }
   /delivery/execution-tasks/{taskID}/artifacts:
     get:
       tags: [ Delivery ]
@@ -9130,32 +9078,6 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
-  /virtualization/vms/{vmID}/power:
-    post:
-      tags: [ Virtualization ]
-      operationId: powerVirtualMachine
-      x-soha-permissions:
-        mode: all
-        keys: [ virtualization.vms.power ]
-      x-soha-implementation-status: implemented
-      parameters:
-        - { name: vmID, in: path, required: true, schema: { type: string } }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/VirtualMachinePowerInput" }
-      responses:
-        "202":
-          description: Virtual machine power action accepted.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/VirtualizationOperationEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
   /virtualization/vms/{vmID}/metrics:
     get:
       tags: [ Virtualization ]
@@ -9206,21 +9128,6 @@ paths:
         - { name: vmID, in: path, required: true, schema: { type: string } }
       responses:
         "101": { description: WebSocket protocol upgraded to the provider VNC console stream. }
-        "403": { $ref: "#/components/responses/Error" }
-        "503": { $ref: "#/components/responses/Error" }
-  /virtualization/vms/{vmID}/console/novnc:
-    get:
-      tags: [ Virtualization ]
-      operationId: streamVirtualMachineConsoleNoVNC
-      x-soha-permissions:
-        mode: all
-        keys: [ virtualization.vms.console ]
-      x-soha-implementation-status: implemented
-      parameters:
-        - { name: vmID, in: path, required: true, schema: { type: string } }
-        - { name: token, in: query, schema: { type: string }, description: Short-lived console token. }
-      responses:
-        "101": { description: WebSocket protocol upgraded to the provider noVNC console stream. }
         "403": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /virtualization/images:
@@ -10682,7 +10589,6 @@ paths:
       x-soha-permissions:
         mode: all
         keys: [ observe.ai.chat ]
-      deprecated: true
       description: Read the original Native or dsh run by the current user's session and client request ID after a lost creation response. This never creates or resumes a run. A 404 is only absence at the time of the read and does not prove that an in-flight submission cannot commit later.
       parameters:
         - $ref: "#/components/parameters/SessionID"
@@ -14912,40 +14818,6 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "404":
-          $ref: "#/components/responses/Error"
-  /alert-rules/{ruleID}/validate:
-    post:
-      tags: [ Observability ]
-      operationId: validateAlertRule
-      x-soha-permissions:
-        mode: all
-        keys: [ observe.alert-rules.view ]
-      description: Compatibility alias for testing an alert rule without persisting it.
-      parameters:
-        - name: ruleID
-          in: path
-          required: true
-          description: Compatibility token retained in the legacy path; preview evaluation does not resolve a persisted rule.
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AlertRuleInput"
-      responses:
-        "200":
-          description: Alert rule evaluation preview.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AlertRuleTestResultEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "403":
           $ref: "#/components/responses/Error"
   /alert-rules/{ruleID}/test:
     post:
@@ -20105,22 +19977,6 @@ paths:
           $ref: "#/components/responses/ComputeError"
         "409":
           $ref: "#/components/responses/ComputeError"
-  /mcp/capabilities:
-    get:
-      tags: [ MCP ]
-      operationId: listMCPCapabilities
-      x-soha-permissions:
-        mode: all
-        keys: [ ai.gateway.view ]
-      deprecated: true
-      description: Deprecated and removed from Soha Core runtime (Task148 B3). Use GET /api/v1/ai-gateway/capabilities instead. Retained in OpenAPI 0.2.x as a deprecated tombstone for SDK baseline compatibility.
-      responses:
-        "200":
-          description: MCP adapter capability list.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MCPCapabilityListEnvelope"
   /marketplace/index.json:
     get:
       tags: [ Marketplace ]
@@ -21077,10 +20933,10 @@ paths:
       tags: [ Plugins ]
       operationId: invokeInstalledPluginAction
       description: >-
-        Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.manage. Callers must also hold every permission declared by the plugin in permissions.required.
+        Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.configure. Callers must also hold every permission declared by the plugin in permissions.required.
       x-soha-permissions:
         mode: all
-        keys: [ plugin.manage ]
+        keys: [ plugin.configure ]
       parameters:
         - $ref: "#/components/parameters/PluginID"
       requestBody:
@@ -22782,65 +22638,6 @@ paths:
               schema: { $ref: "#/components/schemas/ScopeGrantListEnvelope" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
-    post:
-      tags: [ Access ]
-      operationId: createScopeGrant
-      x-soha-permissions:
-        mode: all
-        keys: [ access.scope-grants.create ]
-      x-soha-implementation-status: implemented
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ScopeGrantInput" }
-      responses:
-        "201":
-          description: Created resource scope grant.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ScopeGrantEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-  /access/scope-grants/{scopeGrantID}:
-    parameters:
-      - $ref: "#/components/parameters/ScopeGrantID"
-    put:
-      tags: [ Access ]
-      operationId: updateScopeGrant
-      x-soha-permissions:
-        mode: all
-        keys: [ access.scope-grants.update ]
-      x-soha-implementation-status: implemented
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ScopeGrantInput" }
-      responses:
-        "200":
-          description: Updated resource scope grant.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ScopeGrantEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-    delete:
-      tags: [ Access ]
-      operationId: deleteScopeGrant
-      x-soha-permissions:
-        mode: all
-        keys: [ access.scope-grants.delete ]
-      x-soha-implementation-status: implemented
-      responses:
-        "204":
-          description: Resource scope grant deleted.
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
   /access/users/{userID}/scope-grants:
     parameters:
       - $ref: "#/components/parameters/UserID"
@@ -23847,27 +23644,6 @@ paths:
         mode: all
         keys:
           - identity.policies.view
-    post:
-      tags: [ Identity ]
-      operationId: createIdentityPolicy
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/IdentityPolicyInput" }
-      responses:
-        "201":
-          description: Created identity policy.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/IdentityPolicyEnvelope" }
-        "400": { $ref: "#/components/responses/IdentityError" }
-      deprecated: true
-      description: "Deprecated: not mounted on the live Soha server. Update per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}."
-      x-soha-permissions:
-        mode: all
-        keys:
-          - identity.policies.update
   /identity/policies/{identityPolicyID}:
     parameters:
       - $ref: "#/components/parameters/IdentityPolicyID"
@@ -23901,18 +23677,6 @@ paths:
               schema: { $ref: "#/components/schemas/IdentityPolicyEnvelope" }
         "400": { $ref: "#/components/responses/IdentityError" }
         "404": { $ref: "#/components/responses/IdentityError" }
-      x-soha-permissions:
-        mode: all
-        keys:
-          - identity.policies.update
-    delete:
-      tags: [ Identity ]
-      operationId: deleteIdentityPolicy
-      responses:
-        "204": { description: Identity policy deleted. }
-        "404": { $ref: "#/components/responses/IdentityError" }
-      deprecated: true
-      description: "Deprecated: not mounted on the live Soha server. Manage per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}."
       x-soha-permissions:
         mode: all
         keys:
@@ -24050,42 +23814,6 @@ paths:
         keys:
           - identity.outposts.update
       x-soha-implementation-status: implemented
-  /identity/oidc-clients:
-    get:
-      tags: [ Identity ]
-      operationId: listIdentityOIDCClients
-      deprecated: true
-      responses:
-        "200":
-          description: Identity OIDC clients across providers.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/OIDCClientListEnvelope" }
-      x-soha-permissions:
-        mode: all
-        keys:
-          - identity.providers.view
-    post:
-      tags: [ Identity ]
-      operationId: createIdentityOIDCClient
-      deprecated: true
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/OIDCClientInput" }
-      responses:
-        "201":
-          description: Created OIDC client without the one-time client secret.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/OIDCClientEnvelope" }
-        "400": { $ref: "#/components/responses/IdentityError" }
-      x-soha-permissions:
-        mode: any
-        keys:
-          - identity.providers.create
-          - identity.providers.update
   /identity/providers/{identityProviderID}/oidc-clients:
     parameters:
       - $ref: "#/components/parameters/IdentityProviderID"
@@ -28005,40 +27733,6 @@ paths:
             type: string
             format: uuid
 
-  /workflows/trigger:
-    post:
-      tags:
-        - Delivery
-      operationId: triggerWorkflowRun
-      description: Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.workflows.trigger
-      parameters: []
-      responses:
-        "202":
-          description: Authorized operation result; legacy response fields are preserved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkflowRunEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WorkflowTriggerRequest"
   /workflows/{workflowRunID}:
     get:
       tags:
@@ -28607,45 +28301,6 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /alert-events/{eventID}/heal:
-    post:
-      tags:
-        - Observability
-      operationId: healAlertEventRecord
-      description: Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - observe.healing.heal
-      parameters:
-        - name: eventID
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-        - name: policyId
-          in: query
-          schema:
-            type: string
-      responses:
-        "201":
-          description: Authorized operation result; legacy response fields are preserved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GenericDataEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
   /alert-events/{eventID}/healing-requests:
     post:
       tags: [ Observability ]
@@ -28830,41 +28485,6 @@ paths:
             maxLength: 128
       responses:
         "200":
-          description: Authorized operation result; legacy response fields are preserved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GenericDataEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /access/directory-connections/{connectionID}/sync:
-    post:
-      tags:
-        - Directory
-      operationId: startDirectorySynchronization
-      description: Apply the current provider snapshot under directory sync permission. Core currently completes the manual synchronization before returning the original run with HTTP 202; this is not proof of asynchronous background execution.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - access.directory.sync
-      parameters:
-        - name: connectionID
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-      responses:
-        "202":
           description: Authorized operation result; legacy response fields are preserved.
           content:
             application/json:
@@ -29227,61 +28847,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DockerVolumeDLPEventListEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
-  /docker/projects/{dockerProjectID}/runtime/volume-file:
-    get:
-      tags:
-        - Docker
-      operationId: readDockerProjectVolumeFile
-      x-soha-permissions:
-        mode: all
-        keys: [ docker.services.files ]
-      description: Requires docker.services.view. When a project DLP policy is published and enabled, Core additionally requires DockerProject object scope and inspects a complete UTF-8 file up to 262144 bytes before returning content. Block denies matches and incomplete/unsupported scans; audit may allow uninspected content. With no enabled published policy, the existing channel remains uninspected and no transfer DLP event is issued. Terminal/log/direct volume access are outside this channel. No-store; DLP denials return no file content.
-      parameters:
-        - $ref: "#/components/parameters/DockerProjectID"
-        - name: serviceName
-          in: query
-          required: false
-          schema:
-            type: string
-            maxLength: 128
-        - name: target
-          in: query
-          required: true
-          schema:
-            type: string
-            maxLength: 4096
-        - name: path
-          in: query
-          required: true
-          schema:
-            type: string
-            maxLength: 4096
-        - name: limitBytes
-          in: query
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-            maximum: 1048576
-      responses:
-        "200":
-          description: Authorized result.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DockerVolumeFileContentEnvelope"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -30434,39 +29999,6 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /network-access/session-commands/{commandID}:
-    get:
-      tags:
-        - Network Access
-      operationId: getNetworkSessionCommand
-      description: "Deprecated: not mounted on the live Soha server. Inspect network session actions via /network-access/sessions/{sessionID}/actions/{actionId}."
-      x-soha-permissions:
-        mode: all
-        keys:
-          - network_access.sites.view
-      parameters:
-        - name: commandID
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-            pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]*$
-      responses:
-        "200":
-          description: Read command progress only after authorizing its parent session scope. Applied ACK is distinct from verified network effects.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/NetworkSessionCommandEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-      deprecated: true
   /network-access/admission/preview:
     post:
       tags:
@@ -36953,37 +36485,6 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
-  /access/directory-connections/{connectionID}/sync/cancel:
-    post:
-      tags:
-        - Access
-      operationId: cancelDirectoryConnectionSync
-      x-soha-implementation-status: implemented
-      x-soha-permissions:
-        mode: all
-        keys:
-          - access.directory.sync
-      parameters:
-        - $ref: "#/components/parameters/DirectoryConnectionID"
-      responses:
-        "200":
-          description: Cancelled active directory sync run.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DirectoryActionResultEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
   /access/directory-conflicts:
     get:
       tags:
@@ -38885,74 +38386,6 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
-  /oncall/routes:
-    get:
-      tags: [ Observability ]
-      operationId: listOnCallRoutes
-      deprecated: true
-      summary: List on-call routes (legacy alias for assignment rules).
-      x-soha-permissions:
-        mode: all
-        keys: [ observe.oncall.view ]
-      responses:
-        "200":
-          description: On-call assignment rules.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/OnCallAssignmentRuleListEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-    post:
-      tags: [ Observability ]
-      operationId: createOnCallRoute
-      deprecated: true
-      summary: Create an on-call route (legacy alias for assignment rules).
-      x-soha-permissions:
-        mode: all
-        keys: [ observe.oncall.create ]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/OnCallAssignmentRuleInput" }
-      responses:
-        "201":
-          description: Created on-call assignment rule.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/OnCallAssignmentRuleEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-  /oncall/routes/{routeID}:
-    put:
-      tags: [ Observability ]
-      operationId: updateOnCallRoute
-      deprecated: true
-      summary: Update an on-call route (legacy alias for assignment rules).
-      x-soha-permissions:
-        mode: all
-        keys: [ observe.oncall.update ]
-      parameters:
-        - { name: routeID, in: path, required: true, schema: { type: string, minLength: 1 } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/OnCallAssignmentRuleInput" }
-      responses:
-        "200":
-          description: Updated on-call assignment rule.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/OnCallAssignmentRuleEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
   /oncall/current:
     get:
       tags: [ Observability ]
@@ -39251,71 +38684,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AlertIntegrationEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-  /alert-routes:
-    get:
-      tags: [ Observability ]
-      operationId: listAlertRoutes
-      summary: List alert notification routes.
-      x-soha-permissions:
-        mode: all
-        keys: [ observe.notifications.view ]
-      responses:
-        "200":
-          description: Alert routes.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AlertRouteListEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-    post:
-      tags: [ Observability ]
-      operationId: createAlertRoute
-      summary: Create an alert notification route.
-      x-soha-permissions:
-        mode: all
-        keys: [ observe.notifications.create ]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AlertRouteInput" }
-      responses:
-        "201":
-          description: Created alert route.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AlertRouteEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-  /alert-routes/{routeID}:
-    put:
-      tags: [ Observability ]
-      operationId: updateAlertRoute
-      summary: Update an alert notification route.
-      x-soha-permissions:
-        mode: all
-        keys: [ observe.notifications.update ]
-      parameters:
-        - { name: routeID, in: path, required: true, schema: { type: string, minLength: 1 } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AlertRouteInput" }
-      responses:
-        "200":
-          description: Updated alert route.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AlertRouteEnvelope" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
@@ -39660,28 +39028,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/OperationStatusResponse" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-  /docker/projects/{dockerProjectID}/runtime/logs:
-    get:
-      tags: [ Docker ]
-      operationId: getDockerProjectRuntimeLogs
-      summary: Fetch runtime logs for a Docker project.
-      x-soha-permissions:
-        mode: all
-        keys: [ docker.services.logs ]
-      parameters:
-        - { name: dockerProjectID, in: path, required: true, schema: { type: string, minLength: 1 } }
-        - { name: serviceName, in: query, schema: { type: string } }
-        - { name: tail, in: query, schema: { type: integer, minimum: 1, maximum: 5000 } }
-      responses:
-        "200":
-          description: Docker project runtime logs.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/DockerProjectRuntimeLogsEnvelope" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
@@ -43743,10 +43089,6 @@ components:
     IdentityResourceStatus:
       type: string
       enum: [ active, draft, enabled, disabled, maintenance ]
-    IdentityOutpostStatus:
-      type: string
-      description: Legacy Outpost management status; use runtimeStatus for observed health.
-      enum: [ active, draft, enabled, disabled, maintenance, online, offline, degraded ]
     IdentityApplicationProviderType:
       type: string
       enum: [ link, oidc, proxy, saml ]
@@ -44454,7 +43796,7 @@ components:
       additionalProperties: false
     OIDCClient:
       type: object
-      required: [ id, providerId, clientId, redirectUris, grantTypes, status, createdAt, updatedAt ]
+      required: [ id, providerId, clientId, redirectUris, allowedGrantTypes, status, createdAt, updatedAt ]
       properties:
         id: { type: string }
         providerId: { type: string }
@@ -44467,11 +43809,6 @@ components:
           type: array
           description: Strict-match absolute HTTP or HTTPS redirect URIs. HTTPS is recommended for production deployments.
           items: { type: string, format: uri }
-        grantTypes:
-          type: array
-          deprecated: true
-          description: Deprecated response alias retained for 0.1.x compatibility; use allowedGrantTypes.
-          items: { type: string, enum: [ authorization_code, refresh_token ] }
         redirectUriRegexes:
           type: array
           maxItems: 100
@@ -44515,12 +43852,6 @@ components:
               description: Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments.
               items: { type: string, format: uri }
             allowedScopes: { type: array, minItems: 1, items: { type: string } }
-            grantTypes:
-              type: array
-              minItems: 1
-              deprecated: true
-              description: Deprecated request alias retained for 0.1.x compatibility; use allowedGrantTypes.
-              items: { type: string, enum: [ authorization_code, refresh_token ] }
             allowedGrantTypes: { type: array, minItems: 1, items: { type: string, enum: [ authorization_code, refresh_token ] } }
             requirePkce: { type: boolean }
             accessTokenTtlSeconds: { type: integer, minimum: 0 }
@@ -44685,7 +44016,6 @@ components:
         samlSSOUrl: { type: string, format: uri }
         forwardAuthUrl: { type: string, format: uri }
         loginUrl: { type: string, format: uri }
-        legacyReverseProxyUrl: { type: string, format: uri }
     IdentityProvider:
       type: object
       required: [ id, applicationId, name, type, enabled, status, createdAt, updatedAt ]
@@ -44699,12 +44029,6 @@ components:
           type: object
           description: Non-secret provider configuration.
           additionalProperties: { $ref: "#/components/schemas/StructuredJSONValue" }
-        secretRefs:
-          type: object
-          readOnly: true
-          deprecated: true
-          description: Deprecated response field retained for 0.1.x SDK compatibility; current servers omit it.
-          additionalProperties: { type: string }
         configuredSecretAliases:
           type: array
           readOnly: true
@@ -44794,15 +44118,11 @@ components:
       enum: [ embedded, agent, kubernetes, external ]
     IdentityOutpost:
       type: object
-      required: [ id, name, mode, status, configurationVersion, runtimeStatus, createdAt, updatedAt ]
+      required: [ id, name, mode, configurationVersion, runtimeStatus, createdAt, updatedAt ]
       properties:
         id: { type: string }
         name: { type: string }
         mode: { $ref: "#/components/schemas/IdentityOutpostMode" }
-        status:
-          $ref: "#/components/schemas/IdentityOutpostStatus"
-          deprecated: true
-          description: Legacy runtime status derived by the server. Use runtimeStatus and runtimeReason.
         endpoint: { type: string, description: Legacy node base address. Prefer the explicit forwardAuthUrl for edge integration. }
         forwardAuthUrl: { type: string, format: uri, description: Absolute edge-facing Agent Forward Auth URL, separate from the Agent-to-Core check URL. }
         deployment: { $ref: "#/components/schemas/IdentityOutpostDeployment" }
@@ -44815,8 +44135,6 @@ components:
         runtimeVersion: { type: string }
         claimedAgentId: { type: string }
         lastHeartbeatAt: { type: string, format: date-time }
-        lastSeenAt: { type: string, format: date-time, deprecated: true, description: Legacy last contact time; a configuration poll is not a healthy heartbeat. }
-        version: { type: string, deprecated: true, description: Legacy node version. Use runtimeVersion and protocolVersion. }
         token: { type: string, readOnly: true, description: Returned once on creation or token rotation; omitted from normal reads. }
         metadata:
           $ref: "#/components/schemas/StructuredJSONMap"
@@ -44838,17 +44156,12 @@ components:
         trustPublicKey: { type: string }
     IdentityOutpostInput:
       type: object
-      required: [ name, mode, status ]
+      required: [ name, mode ]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         mode: { $ref: "#/components/schemas/IdentityOutpostMode" }
-        status:
-          $ref: "#/components/schemas/IdentityOutpostStatus"
-          deprecated: true
-          description: Compatibility input accepted but ignored. Runtime health is observed, not set by management writes.
         endpoint: { type: string, maxLength: 2048, description: Legacy node base address. }
         forwardAuthUrl: { type: string, format: uri, maxLength: 2048, description: Absolute edge-facing Forward Auth URL. }
-        version: { type: string, deprecated: true, description: Compatibility input accepted but ignored. }
         metadata:
           $ref: "#/components/schemas/StructuredJSONMap"
           description: Legacy non-secret node metadata, separate from runtime observations.
@@ -46252,8 +45565,8 @@ components:
       x-enum-varnames: [ PermissionApprovalPolicyNever, PermissionApprovalPolicyEligible, PermissionApprovalPolicyRequired ]
     PermissionStatus:
       type: string
-      enum: [ active, legacy ]
-      x-enum-varnames: [ PermissionStatusActive, PermissionStatusLegacy ]
+      enum: [ active ]
+      x-enum-varnames: [ PermissionStatusActive ]
     PermissionScopeKind:
       type: string
       enum: [ tenant, workspace, cluster, namespace, project, resource, owner ]
@@ -46276,13 +45589,6 @@ components:
         approvalPolicy: { $ref: "#/components/schemas/PermissionApprovalPolicy" }
         status: { $ref: "#/components/schemas/PermissionStatus" }
         assignable: { type: boolean }
-        legacyAliases: { type: array, uniqueItems: true, items: { type: string, minLength: 1 } }
-        legacyCapabilities:
-          type: array
-          uniqueItems: true
-          description: Migration-only role-global action aliases accepted by this exact permission.
-          items: { type: string, pattern: "^[a-z][a-z0-9_-]*$" }
-        replacedBy: { type: array, uniqueItems: true, items: { type: string, minLength: 1 } }
       additionalProperties: false
     PermissionCatalog:
       type: object
@@ -46304,17 +45610,11 @@ components:
       additionalProperties: false
     AccessRole:
       type: object
-      required: [ id, name, scope, capabilities, permissionKeys, userCount ]
+      required: [ id, name, scope, permissionKeys, userCount ]
       properties:
         id: { type: string, minLength: 1 }
         name: { type: string, minLength: 1 }
         scope: { type: string, minLength: 1 }
-        capabilities:
-          type: array
-          uniqueItems: true
-          deprecated: true
-          description: Legacy role-global action aliases retained only for migration.
-          items: { type: string, minLength: 1 }
         permissionKeys:
           type: array
           uniqueItems: true
@@ -46328,12 +45628,6 @@ components:
         id: { type: string, minLength: 1 }
         name: { type: string, minLength: 1 }
         scope: { type: string, minLength: 1 }
-        capabilities:
-          type: array
-          uniqueItems: true
-          deprecated: true
-          description: Legacy role-global action aliases; new role editors must send an empty array.
-          items: { type: string, minLength: 1 }
         permissionKeys:
           type: array
           uniqueItems: true
@@ -46363,7 +45657,7 @@ components:
       x-enum-varnames: [ ScopeGrantSubjectTypeUser, ScopeGrantSubjectTypeTeam ]
     ScopeGrantType:
       type: string
-      enum: [ legacy, delivery, platform ]
+      enum: [ delivery, platform ]
     ScopeGrantEffect:
       type: string
       enum: [ allow, deny ]
@@ -46377,7 +45671,7 @@ components:
         subjectId: { type: string, minLength: 1 }
         businessLineId:
           type: string
-          description: Required for legacy and delivery grants; empty for platform grants.
+          description: Required for delivery grants; empty for platform grants.
         environmentIds:
           type: array
           uniqueItems: true
@@ -46416,7 +45710,7 @@ components:
       if:
         properties:
           scopeType:
-            enum: [ legacy, delivery ]
+            const: delivery
       then:
         required: [ businessLineId ]
       else:
@@ -46434,7 +45728,7 @@ components:
         businessLineId:
           type: string
           minLength: 1
-          description: Required when scopeType is legacy or delivery.
+          description: Required when scopeType is delivery.
         environmentIds:
           type: array
           uniqueItems: true
@@ -46446,7 +45740,7 @@ components:
         scopeType:
           allOf:
             - $ref: "#/components/schemas/ScopeGrantType"
-          default: legacy
+          default: delivery
         clusterIds:
           type: array
           minItems: 1
@@ -50895,19 +50189,12 @@ components:
       additionalProperties: false
     PersonalAssistantArtifactListEnvelope:
       type: object
-      description: Canonical data array with a legacy items alias for existing Core list clients. When present, items contains the same authorized artifacts as data. New clients prefer data; the alias remains for compatibility.
+      description: Authorized personal assistant artifacts in the canonical data array.
       required: [ data ]
       properties:
         data:
           type: array
           maxItems: 50
-          items:
-            $ref: "#/components/schemas/PersonalAssistantArtifact"
-        items:
-          type: array
-          deprecated: true
-          maxItems: 50
-          description: Legacy alias of data; servers preserve it for existing list clients.
           items:
             $ref: "#/components/schemas/PersonalAssistantArtifact"
       additionalProperties: false
@@ -57591,11 +56878,6 @@ components:
         data:
           type: array
           items: { $ref: "#/components/schemas/ManifestRevision" }
-        items:
-          type: array
-          deprecated: true
-          description: Legacy alias of data containing the same authorized revisions.
-          items: { $ref: "#/components/schemas/ManifestRevision" }
       additionalProperties: false
     DeliveryTemplateUsageApplication:
       type: object
@@ -58299,11 +57581,6 @@ components:
         data:
           type: array
           items: { $ref: "#/components/schemas/ManifestBinding" }
-        items:
-          type: array
-          deprecated: true
-          description: Legacy alias of data containing the same authorized bindings.
-          items: { $ref: "#/components/schemas/ManifestBinding" }
       additionalProperties: false
     ManifestConditionStatus:
       type: string
@@ -58631,11 +57908,6 @@ components:
       properties:
         data:
           type: array
-          items: { $ref: "#/components/schemas/DeliveryBlueprint" }
-        items:
-          type: array
-          deprecated: true
-          description: Legacy alias of data; both arrays contain the same authorized rows.
           items: { $ref: "#/components/schemas/DeliveryBlueprint" }
       additionalProperties: false
     RenderedDeliverySpecEnvelope:
@@ -59150,11 +58422,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Application"
-        items:
-          type: array
-          deprecated: true
-          description: Legacy alias of data; both arrays contain the same authorized rows.
-          items: { $ref: "#/components/schemas/Application" }
       additionalProperties: false
     ApplicationServiceEnvelope:
       type: object
@@ -59172,11 +58439,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ApplicationService"
-        items:
-          type: array
-          deprecated: true
-          description: Legacy alias of data; both arrays contain the same authorized rows.
-          items: { $ref: "#/components/schemas/ApplicationService" }
       additionalProperties: false
     ApplicationEnvironmentEnvelope:
       type: object
@@ -59187,32 +58449,23 @@ components:
       additionalProperties: false
     ApplicationEnvironmentListEnvelope:
       type: object
-      description: Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
+      description: Authorized application environments in the canonical data array.
       required: [ data ]
       properties:
         data:
           type: array
           items:
             $ref: "#/components/schemas/ApplicationEnvironment"
-        items:
-          type: array
-          deprecated: true
-          description: Legacy alias of data; both arrays contain the same authorized rows.
-          items: { $ref: "#/components/schemas/ApplicationEnvironment" }
       additionalProperties: false
     DeliveryEnvironmentListEnvelope:
       type: object
-      description: Canonical data array with the same authorized rows in the deprecated items alias.
+      description: Authorized delivery environments in the canonical data array.
       required: [ data ]
       properties:
         data:
           type: array
           items:
             $ref: "#/components/schemas/DeliveryEnvironment"
-        items:
-          type: array
-          deprecated: true
-          items: { $ref: "#/components/schemas/DeliveryEnvironment" }
       additionalProperties: false
     BuildTemplateEnvelope:
       type: object
@@ -59329,33 +58582,23 @@ components:
       additionalProperties: false
     ExecutionArtifactListEnvelope:
       type: object
-      description: Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
+      description: Authorized execution artifacts in the canonical data array.
       required: [ data ]
       properties:
         data:
           type: array
           items:
             $ref: "#/components/schemas/ExecutionArtifact"
-        items:
-          type: array
-          deprecated: true
-          description: Legacy alias of data; both arrays contain the same authorized rows.
-          items: { $ref: "#/components/schemas/ExecutionArtifact" }
       additionalProperties: false
     ExecutionTaskListEnvelope:
       type: object
-      description: Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
+      description: Authorized execution tasks in the canonical data array.
       required: [ data ]
       properties:
         data:
           type: array
           items:
             $ref: "#/components/schemas/ExecutionTask"
-        items:
-          type: array
-          deprecated: true
-          description: Legacy alias of data; both arrays contain the same authorized rows.
-          items: { $ref: "#/components/schemas/ExecutionTask" }
       additionalProperties: false
     ExecutionTaskControlInput:
       type: object
@@ -59366,11 +58609,6 @@ components:
           enum: [ cancel, retry ]
           x-enum-varnames: [ ExecutionTaskControlCancel, ExecutionTaskControlRetry ]
         reason: { type: string, maxLength: 2048 }
-      additionalProperties: false
-    ExecutionTaskActionInput:
-      type: object
-      properties:
-        reason: { type: string }
       additionalProperties: false
     ExecutionLog:
       type: object
@@ -60303,12 +59541,6 @@ components:
           type: array
           maxItems: 64
           items: { $ref: "#/components/schemas/VirtualMachineNetworkChange" }
-      additionalProperties: false
-    VirtualMachinePowerInput:
-      type: object
-      required: [ action ]
-      properties:
-        action: { type: string, enum: [ start, stop, reboot, delete ] }
       additionalProperties: false
     VirtualMachineDevice:
       type: object
@@ -61860,8 +61092,8 @@ components:
       additionalProperties: false
     KubernetesAgentActionProfile:
       type: string
-      enum: [ legacy, workbench, read-only ]
-      description: Installation preset only. Legacy preserves existing permissions; selecting workbench or read-only requires regenerating and reviewing the installation manifest.
+      enum: [ workbench, read-only ]
+      description: Installation preset only. Selecting workbench or read-only requires regenerating and reviewing the installation manifest.
     KubernetesClusterConnectionDetail:
       type: object
       required: [ mode, credentialType, sourceType, hasInlineKubeconfig, hasToken, usesInformerCache ]
@@ -65779,34 +65011,6 @@ components:
         backendPodCount: { type: integer, minimum: 0 }
         pendingRouteCount: { type: integer, minimum: 0 }
       additionalProperties: false
-    KubernetesNetworkTopologyNode:
-      type: object
-      required: [ id, name, kind, state ]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        kind: { type: string }
-        state: { type: string }
-        namespace: { type: string }
-        resourceName: { type: string }
-        subtitle: { type: string }
-        badge: { type: string }
-      additionalProperties: false
-    KubernetesNetworkTopologyTrace:
-      type: object
-      required: [ id, sourceType, state, entry, route ]
-      properties:
-        id: { type: string }
-        sourceType: { type: string }
-        state: { type: string }
-        entry: { $ref: "#/components/schemas/KubernetesNetworkTopologyNode" }
-        route: { $ref: "#/components/schemas/KubernetesNetworkTopologyNode" }
-        service: { $ref: "#/components/schemas/KubernetesNetworkTopologyNode" }
-        backendPods:
-          type: array
-          items: { $ref: "#/components/schemas/KubernetesNetworkTopologyNode" }
-        note: { type: string }
-      additionalProperties: false
     KubernetesNetworkTopology:
       type: object
       required: [ clusterId, source, generatedAt, summary ]
@@ -65831,9 +65035,6 @@ components:
           items: { $ref: "#/components/schemas/KubernetesTopologyCoverage" }
         observedAt: { type: string, format: date-time }
         truncated: { type: boolean }
-        traces:
-          type: array
-          items: { $ref: "#/components/schemas/KubernetesNetworkTopologyTrace" }
         warnings:
           type: array
           items: { type: string }
@@ -75281,30 +74482,6 @@ components:
         data:
           $ref: "#/components/schemas/GovernanceStatus"
       additionalProperties: false
-    MCPCapability:
-      type: object
-      required: [ adapterID, name, description, scopes ]
-      properties:
-        adapterID:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        scopes:
-          type: array
-          items:
-            type: string
-      additionalProperties: false
-    MCPCapabilityListEnvelope:
-      type: object
-      required: [ items ]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/MCPCapability"
-      additionalProperties: false
     DirectoryEventStatus:
       type: string
       enum: [ queued, processing, succeeded, failed ]
@@ -76769,16 +75946,12 @@ components:
       additionalProperties: false
     NetworkProxyEngine:
       type: string
-      description: sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
+      description: Managed proxy runtime engine type.
       enum:
         - mihomo
-        - sing-box
-        - v2ray
         - external
       x-enum-varnames:
         - NetworkProxyEngineMihomo
-        - NetworkProxyEngineSingBox
-        - NetworkProxyEngineV2Ray
         - NetworkProxyEngineExternal
     NetworkProxyInstanceInput:
       type: object
@@ -76804,7 +75977,7 @@ components:
         engineDescriptor:
           $ref: "#/components/schemas/NetworkProxyEngineDescriptor"
       additionalProperties: false
-      description: Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection.
+      description: Create an instance using mihomo or external. The external engine requires engineDescriptor for adapter selection.
       allOf:
         - if:
             properties:
@@ -76962,15 +76135,6 @@ components:
           maxItems: 200
           items: { $ref: "#/components/schemas/NetworkProxyInstance" }
       additionalProperties: false
-    NetworkProxyConfigurationInput:
-      type: object
-      required: [ expectedRevision, enabled, content ]
-      properties:
-        expectedRevision: { type: integer, format: int64, minimum: 0 }
-        enabled: { type: boolean }
-        content: { type: string, minLength: 1, maxLength: 1048576, format: password, writeOnly: true }
-      additionalProperties: false
-      description: Retained full-configuration SDK input for existing consumers. New partial updates use NetworkProxyConfigurationPatchInput; the HTTP endpoint still accepts full configurations.
     NetworkProxyTrafficSample:
       type: object
       required:
@@ -78403,14 +77567,6 @@ components:
           type: boolean
         dlp:
           $ref: "#/components/schemas/DockerVolumeDLPDecision"
-    DockerVolumeFileContentEnvelope:
-      type: object
-      additionalProperties: false
-      required:
-        - data
-      properties:
-        data:
-          $ref: "#/components/schemas/DockerVolumeFileContent"
     DockerVolumeDLPAuthorizationInput:
       type: object
       additionalProperties: false
@@ -87009,40 +86165,6 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/AlertIntegrationTestResult" }
-    AlertRoute:
-      type: object
-      additionalProperties: false
-      required: [ id, name, enabled ]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        matchers: { $ref: "#/components/schemas/StructuredJSONMap" }
-        channelIds: { type: array, items: { type: string } }
-        enabled: { type: boolean }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-    AlertRouteInput:
-      type: object
-      additionalProperties: false
-      required: [ name ]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        matchers: { $ref: "#/components/schemas/StructuredJSONMap" }
-        channelIds: { type: array, items: { type: string } }
-        enabled: { type: boolean }
-    AlertRouteEnvelope:
-      type: object
-      additionalProperties: false
-      required: [ data ]
-      properties:
-        data: { $ref: "#/components/schemas/AlertRoute" }
-    AlertRouteListEnvelope:
-      type: object
-      additionalProperties: false
-      required: [ items ]
-      properties:
-        items: { type: array, items: { $ref: "#/components/schemas/AlertRoute" } }
     AlertSilence:
       type: object
       additionalProperties: false
@@ -87239,24 +86361,6 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/DockerHost" }
-    DockerProjectRuntimeLogs:
-      type: object
-      additionalProperties: false
-      required: [ projectId, tailLines, content, source ]
-      properties:
-        containerId: { type: string }
-        truncated: { type: boolean }
-        projectId: { type: string }
-        serviceName: { type: string }
-        tailLines: { type: integer }
-        content: { type: string }
-        source: { type: string }
-    DockerProjectRuntimeLogsEnvelope:
-      type: object
-      additionalProperties: false
-      required: [ data ]
-      properties:
-        data: { $ref: "#/components/schemas/DockerProjectRuntimeLogs" }
     DockerProjectVolume:
       type: object
       additionalProperties: false

@@ -22,7 +22,6 @@ describe('identity outpost query options', () => {
     })
     const options = identityOutpostQueries.list({
       mode: 'embedded',
-      status: '',
       limit: 20.8,
     })
 

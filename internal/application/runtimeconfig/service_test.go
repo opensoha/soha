@@ -104,7 +104,12 @@ func cloneState(state domainruntimeconfig.State) domainruntimeconfig.State {
 type runtimePermissions struct{}
 
 func (runtimePermissions) ListRolePermissions(context.Context) (map[string][]string, error) {
-	return map[string][]string{"admin": {appaccess.PermSettingsRuntimeConfigView, appaccess.PermSettingsRuntimeConfigManage}}, nil
+	return map[string][]string{"admin": {
+		appaccess.PermSettingsRuntimeConfigView,
+		appaccess.ManagedActionPermission(appaccess.PermSettingsRuntimeConfigManage, "validate"),
+		appaccess.ManagedActionPermission(appaccess.PermSettingsRuntimeConfigManage, "apply"),
+		appaccess.ManagedActionPermission(appaccess.PermSettingsRuntimeConfigManage, "rollback"),
+	}}, nil
 }
 
 type captureAudit struct {

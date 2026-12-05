@@ -9,7 +9,6 @@ func TestStreamExitMessageMapsKinds(t *testing.T) {
 	}{
 		{streamExitKindPodLogs, "log stream closed"},
 		{streamExitKindPodTerminal, "terminal session closed"},
-		{streamExitKindDockerLogs, "docker log stream closed"},
 		{streamExitKindDockerTerminal, "docker terminal session closed"},
 		{streamExitKindTaskUpdates, "task stream closed"},
 		{"unknown", "stream closed"},

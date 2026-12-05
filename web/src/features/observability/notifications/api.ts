@@ -9,8 +9,6 @@ import type {
   NotificationPolicyPayload,
   NotificationPreviewInput,
   NotificationPreviewItem,
-  NotificationRoute,
-  NotificationRoutePayload,
   NotificationSilence,
   NotificationSilencePayload,
   NotificationTemplate,
@@ -32,7 +30,6 @@ export const observabilityNotificationApi = {
     unwrapList(api.get<ApiResponse<NotificationPolicy[]>>('/notification-policies')),
   listTemplates: () =>
     unwrapList(api.get<ApiResponse<NotificationTemplate[]>>('/notification-templates')),
-  listRoutes: () => unwrapList(api.get<ApiResponse<NotificationRoute[]>>('/alert-routes')),
   listSilences: () => unwrapList(api.get<ApiResponse<NotificationSilence[]>>('/alert-silences')),
   listOncallSchedules: () =>
     unwrapList(api.get<ApiResponse<NotificationOncallOption[]>>('/oncall/schedules')),
@@ -49,9 +46,6 @@ export const observabilityNotificationApi = {
     api.post('/notification-channels', payload),
   updateChannel: ({ id, payload }: NotificationUpdateInput<NotificationChannelPayload>) =>
     api.put(`/notification-channels/${id}`, payload),
-  createRoute: (payload: NotificationRoutePayload) => api.post('/alert-routes', payload),
-  updateRoute: ({ id, payload }: NotificationUpdateInput<NotificationRoutePayload>) =>
-    api.put(`/alert-routes/${id}`, payload),
   createSilence: (payload: NotificationSilencePayload) => api.post('/alert-silences', payload),
   updateSilence: ({ id, payload }: NotificationUpdateInput<NotificationSilencePayload>) =>
     api.put(`/alert-silences/${id}`, payload),

@@ -78,10 +78,6 @@ type dockerRuntimeMessage struct {
 	Message string `json:"message,omitempty"`
 }
 
-func (s *Service) GetProjectLogs(ctx context.Context, principal domainidentity.Principal, projectID, serviceName string, tailLines int) (domaindocker.ProjectRuntimeLogs, error) {
-	return s.getProjectLogs(ctx, principal, projectID, serviceName, tailLines, 0)
-}
-
 func (s *Service) getProjectLogs(ctx context.Context, principal domainidentity.Principal, projectID, serviceName string, tailLines int, sinceSeconds int64) (domaindocker.ProjectRuntimeLogs, error) {
 	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDockerServicesManage, "logs")); err != nil {
 		return domaindocker.ProjectRuntimeLogs{}, err
@@ -97,10 +93,6 @@ func (s *Service) getProjectLogs(ctx context.Context, principal domainidentity.P
 	req.TailLines = normalizeRuntimeTailLines(tailLines)
 	req.SinceSeconds = sinceSeconds
 	return postDockerRuntime[domaindocker.ProjectRuntimeLogs](ctx, target.Endpoint, target.BearerToken, "/docker/runtime/logs", req)
-}
-
-func (s *Service) StreamProjectLogs(ctx context.Context, principal domainidentity.Principal, projectID, serviceName string, tailLines int, stdout io.Writer) error {
-	return s.streamProjectLogs(ctx, principal, projectID, serviceName, tailLines, 0, stdout)
 }
 
 func (s *Service) streamProjectLogs(ctx context.Context, principal domainidentity.Principal, projectID, serviceName string, tailLines int, sinceSeconds int64, stdout io.Writer) error {

@@ -1087,16 +1087,6 @@ func (c *Client) RotateServiceAccountToken(ctx context.Context, tokenID string, 
 	return out.Data, nil
 }
 
-// Deprecated: GET /api/v1/mcp/capabilities was removed from Soha Core runtime in Task148 B3.
-// Use AI Gateway capability discovery (GET /api/v1/ai-gateway/capabilities) instead.
-func (c *Client) ListMCPCapabilities(ctx context.Context) ([]MCPCapability, error) {
-	var out MCPCapabilityListEnvelope
-	if err := c.doJSON(ctx, http.MethodGet, "/mcp/capabilities", true, nil, &out); err != nil {
-		return nil, err
-	}
-	return out.Items, nil
-}
-
 func (c *Client) ListMarketplacePlugins(ctx context.Context, params ListMarketplacePluginsParams) ([]MarketplacePlugin, error) {
 	var out MarketplacePluginListEnvelope
 	if err := c.doJSON(ctx, http.MethodGet, "/plugins/marketplace"+marketplacePluginQuery(params), true, nil, &out); err != nil {

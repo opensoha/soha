@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-// These assignments protect source compatibility for existing SDK consumers.
-var (
-	_ string = NetworkProxyConfigurationInput{}.Content
-	_ string = UpdateNetworkProxyConfigurationJSONRequestBody{}.Content
-)
-
 func TestProxyPartialInputKeepsOmissionSeparateFromEmptyContent(t *testing.T) {
 	var input NetworkProxyConfigurationPatchInput
 	if err := json.Unmarshal([]byte(`{"expectedRevision":4,"enabled":false,"clearBinding":true}`), &input); err != nil {
@@ -29,10 +23,5 @@ func TestProxyPartialInputKeepsOmissionSeparateFromEmptyContent(t *testing.T) {
 	}
 	if input.Content == nil || *input.Content != "" {
 		t.Fatal("explicit empty content lost its presence for server-side rejection")
-	}
-	legacy := UpdateNetworkProxyConfigurationJSONRequestBody{ExpectedRevision: 4, Enabled: true, Content: "mode: rule"}
-	payload, err = json.Marshal(legacy)
-	if err != nil || !strings.Contains(string(payload), `"content":"mode: rule"`) {
-		t.Fatalf("legacy full input = %s, %v", payload, err)
 	}
 }

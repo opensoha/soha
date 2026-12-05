@@ -18,17 +18,17 @@ describe('dockerKeys', () => {
     const detail = dockerKeys.projectDetail(' project-1 ')
 
     expect(detail).toEqual(['docker', 'projects', 'detail', 'project-1'])
-    expect(dockerKeys.projectRuntimeLogs(' project-1 ', 'api', 200)).toEqual([
+    expect(dockerKeys.projectRuntimeVolumes(' project-1 ', 'api')).toEqual([
       ...detail,
       'runtime',
-      'logs',
-      { serviceName: 'api', tailLines: 200 },
+      'volumes',
+      { serviceName: 'api' },
     ])
-    expect(dockerKeys.projectRuntimeVolumeFile('project-1', 'api', '/data', '/a.txt')).toEqual([
+    expect(dockerKeys.projectRuntimeVolumeFiles('project-1', 'api', '/data', '/')).toEqual([
       ...detail,
       'runtime',
-      'volume-file',
-      { serviceName: 'api', target: '/data', path: '/a.txt', limitBytes: 262_144 },
+      'volume-files',
+      { serviceName: 'api', target: '/data', path: '/', limit: 300 },
     ])
   })
 

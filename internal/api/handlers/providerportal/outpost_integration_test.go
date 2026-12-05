@@ -51,10 +51,10 @@ func TestOutpostManagementHTTPWithPostgres(t *testing.T) {
 	router.GET("/outposts/:outpostID", handler.GetOutpost)
 	router.PUT("/outposts/:outpostID", handler.UpdateOutpost)
 	router.POST("/outposts/:outpostID/rotate", handler.RotateOutpostToken)
-	input := domainprovider.OutpostInput{Name: "Integration edge", Mode: "external", Status: "online", Version: "forged", Metadata: map[string]any{"owner": "admin"}}
+	input := domainprovider.OutpostInput{Name: "Integration edge", Mode: "external", Metadata: map[string]any{"owner": "admin"}}
 	created := requestOutpost(t, router, "POST", "/outposts", input, http.StatusCreated)
 	defer func() { _ = repo.DeleteOutpost(ctx, created.ID) }()
-	ssoCheck(t, created.ConfigurationVersion == 0 && created.RuntimeReason == "awaiting_registration" && created.Status == "offline", "created = %#v", created)
+	ssoCheck(t, created.ConfigurationVersion == 0 && created.RuntimeReason == "awaiting_registration" && created.RuntimeStatus == "unavailable", "created = %#v", created)
 	config, err := service.ClaimIdentityOutpostRuntime(ctx, created.Token, sohaapi.IdentityOutpostClaimRequest{AgentID: created.ID, SupportedProtocolVersion: "v1", RuntimeVersion: "test-agent"})
 	ssoNoError(t, err)
 	if _, err := service.HeartbeatIdentityOutpostRuntime(ctx, created.ID, created.Token, sohaapi.IdentityOutpostHeartbeatRequest{AgentID: created.ID, ConfigurationVersion: config.ConfigurationVersion, ConfigurationExpiresAt: &config.ExpiresAt, Status: sohaapi.IdentityOutpostHeartbeatRequestStatusHealthy}); err != nil {
@@ -98,7 +98,13 @@ func TestOutpostManagementHTTPWithPostgres(t *testing.T) {
 type outpostTestPermissions struct{}
 
 func (outpostTestPermissions) ListRolePermissions(context.Context) (map[string][]string, error) {
-	return map[string][]string{"admin": {appaccess.PermIdentityOutpostsView, appaccess.PermIdentityOutpostsManage}}, nil
+	return map[string][]string{"admin": {
+		appaccess.PermIdentityOutpostsView,
+		appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "rotate"),
+	}}, nil
 }
 
 func requestOutpost(t *testing.T, router http.Handler, method, path string, input any, status int) domainprovider.Outpost {

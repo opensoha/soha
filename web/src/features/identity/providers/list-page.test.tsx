@@ -421,7 +421,6 @@ describe('identity providers page behavior', () => {
           id: 'edge',
           name: 'Restricted node',
           mode: 'external',
-          status: 'offline',
           configurationVersion: 0,
           runtimeStatus: 'unavailable',
           createdAt: '',

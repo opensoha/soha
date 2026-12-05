@@ -71,10 +71,10 @@ func TestOutpostManagementUsesRuntimeObservations(t *testing.T) {
 	seed := sha256.Sum256([]byte("management-outpost-test"))
 	service.SetOutpostSigningKey("test-key", ed25519.NewKeyFromSeed(seed[:]))
 	principal := (&memoryUsers{}).principal()
-	input := domainprovider.OutpostInput{Name: "Edge", Mode: "external", Status: "online", Version: "forged", ForwardAuthURL: "https://edge.example.com/api/v1/outpost/forward-auth"}
+	input := domainprovider.OutpostInput{Name: "Edge", Mode: "external", ForwardAuthURL: "https://edge.example.com/api/v1/outpost/forward-auth"}
 	created, err := service.CreateOutpost(ctx, principal, input)
 	ssoNoError(t, err)
-	ssoCheck(t, created.Status == "offline" && created.Version == "" && created.ConfigurationVersion == 0 && created.RuntimeReason == "awaiting_registration", "management input forged observations: %#v", created)
+	ssoCheck(t, created.RuntimeStatus == "unavailable" && created.RuntimeVersion == "" && created.ConfigurationVersion == 0 && created.RuntimeReason == "awaiting_registration", "management input forged observations: %#v", created)
 	claim := sohaapi.IdentityOutpostClaimRequest{AgentID: created.ID, SupportedProtocolVersion: "v1", RuntimeVersion: "0.2.0"}
 	config, err := service.ClaimIdentityOutpostRuntime(ctx, created.Token, claim)
 	ssoNoError(t, err)
@@ -85,7 +85,7 @@ func TestOutpostManagementUsesRuntimeObservations(t *testing.T) {
 		t.Fatal(err)
 	}
 	view, err = service.UpdateOutpost(ctx, principal, created.ID, input)
-	ssoCheck(t, err == nil && view.RuntimeStatus == "available" && view.Version == "0.2.0" && !view.LastHeartbeatAt.After(time.Now()), "update erased observations or trusted client clock: %#v, %v", view, err)
+	ssoCheck(t, err == nil && view.RuntimeStatus == "available" && view.RuntimeVersion == "0.2.0" && !view.LastHeartbeatAt.After(time.Now()), "update erased observations or trusted client clock: %#v, %v", view, err)
 	lastHeartbeat := *view.LastHeartbeatAt
 	if _, err := service.ClaimIdentityOutpostRuntime(ctx, created.Token, claim); err != nil {
 		t.Fatal(err)

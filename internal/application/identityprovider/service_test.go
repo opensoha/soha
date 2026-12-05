@@ -2161,9 +2161,15 @@ func identityProviderTestPermissions() *appaccess.PermissionResolver {
 		matrix: map[string][]string{
 			"admin": {
 				appaccess.PermIdentityProvidersView,
-				appaccess.PermIdentityProvidersManage,
+				appaccess.ManagedActionPermission(appaccess.PermIdentityProvidersManage, "create"),
+				appaccess.ManagedActionPermission(appaccess.PermIdentityProvidersManage, "update"),
+				appaccess.ManagedActionPermission(appaccess.PermIdentityProvidersManage, "delete"),
+				appaccess.ManagedActionPermission(appaccess.PermIdentityProvidersManage, "rotate"),
 				appaccess.PermIdentityOutpostsView,
-				appaccess.PermIdentityOutpostsManage,
+				appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "create"),
+				appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "update"),
+				appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "delete"),
+				appaccess.ManagedActionPermission(appaccess.PermIdentityOutpostsManage, "rotate"),
 			},
 		},
 	})

@@ -7,6 +7,7 @@ import type {
   AlertPreviewInput,
   HealAlertInput,
   HealingPolicyOption,
+  HealingRequestReceipt,
   HealingRun,
 } from './types'
 
@@ -55,10 +56,16 @@ export const observabilityAlertApi = {
     unwrapItem(
       api.post<ApiResponse<AlertEvent>>(`/alert-events/${encodeURIComponent(eventId)}/resolve`),
     ),
-  heal: ({ eventId, policyId }: HealAlertInput) =>
-    unwrapItem(
-      api.post<ApiResponse<HealingRun>>(
-        `/alert-events/${encodeURIComponent(eventId)}/heal?policyId=${encodeURIComponent(policyId)}`,
+  heal: async ({ eventId, policyId }: HealAlertInput): Promise<HealingRun> => {
+    const receipt = await unwrapItem(
+      api.post<ApiResponse<HealingRequestReceipt>>(
+        `/alert-events/${encodeURIComponent(eventId)}/healing-requests`,
+        {
+          policyId,
+          idempotencyKey: crypto.randomUUID(),
+        },
       ),
-    ),
+    )
+    return receipt.run
+  },
 }

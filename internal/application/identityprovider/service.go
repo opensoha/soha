@@ -2025,14 +2025,6 @@ func outpostFromInput(outpostID string, input domainprovider.OutpostInput, princ
 	default:
 		return domainprovider.Outpost{}, fmt.Errorf("%w: unsupported outpost mode", apperrors.ErrInvalidArgument)
 	}
-	// Legacy management fields remain accepted, but only node callbacks may
-	// supply runtime observations. They never initialize an online node.
-	switch strings.ToLower(strings.TrimSpace(input.Status)) {
-	case "", "active", "draft", "enabled", "disabled", "maintenance",
-		domainprovider.OutpostStatusOnline, domainprovider.OutpostStatusOffline, domainprovider.OutpostStatusDegraded:
-	default:
-		return domainprovider.Outpost{}, fmt.Errorf("%w: unsupported outpost status", apperrors.ErrInvalidArgument)
-	}
 	forwardAuthURL, err := normalizeOutpostForwardAuthURL(input.ForwardAuthURL)
 	if err != nil {
 		return domainprovider.Outpost{}, err
@@ -2092,9 +2084,6 @@ func oidcClientFromInput(clientID string, input domainprovider.OIDCClientInput, 
 		return domainprovider.OIDCClient{}, fmt.Errorf("%w: public clients must require PKCE", apperrors.ErrInvalidArgument)
 	}
 	scopes := normalizeAllowedScopes(input.AllowedScopes)
-	if input.AllowedGrantTypes == nil {
-		input.AllowedGrantTypes = input.GrantTypes
-	}
 	grantTypes, err := normalizeOIDCClientGrantTypes(input.AllowedGrantTypes)
 	if err != nil {
 		return domainprovider.OIDCClient{}, err

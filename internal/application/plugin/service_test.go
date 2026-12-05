@@ -562,7 +562,10 @@ func TestRequiredSecretsKeepPluginPendingUntilConfigured(t *testing.T) {
 	service := New(repo, appaccess.NewPermissionResolver(stubRolePermissions{
 		"installer": {appaccess.PermPluginInstall, appaccess.PermPluginView},
 		"manager": {
-			appaccess.PermPluginManage,
+			appaccess.PermPluginConfigure,
+			appaccess.PermPluginLifecycle,
+			appaccess.PermPluginUpgrade,
+			appaccess.PermPluginRemove,
 			appaccess.PermPluginConfigureSecrets,
 			appaccess.PermPlatformExtensionsView,
 		},
@@ -674,7 +677,12 @@ func TestConfigureSecretRefsRequiresDedicatedPermission(t *testing.T) {
 		UpdatedAt:      now,
 	}
 	service := New(repo, appaccess.NewPermissionResolver(stubRolePermissions{
-		"manager": {appaccess.PermPluginManage},
+		"manager": {
+			appaccess.PermPluginConfigure,
+			appaccess.PermPluginLifecycle,
+			appaccess.PermPluginUpgrade,
+			appaccess.PermPluginRemove,
+		},
 	}), nil)
 
 	_, err := service.Configure(context.Background(), domainidentity.Principal{Roles: []string{"manager"}}, "opensoha.k8s-sre-pack", domainplugin.PluginConfigRequest{
@@ -704,7 +712,12 @@ func TestConfigureExplicitEnabledFalseDisablesPlugin(t *testing.T) {
 		EnabledAt:      &now,
 	}
 	service := New(repo, appaccess.NewPermissionResolver(stubRolePermissions{
-		"manager": {appaccess.PermPluginManage},
+		"manager": {
+			appaccess.PermPluginConfigure,
+			appaccess.PermPluginLifecycle,
+			appaccess.PermPluginUpgrade,
+			appaccess.PermPluginRemove,
+		},
 	}), nil)
 
 	item, err := service.Configure(context.Background(), domainidentity.Principal{Roles: []string{"manager"}}, "opensoha.k8s-sre-pack", domainplugin.PluginConfigRequest{

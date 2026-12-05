@@ -10,8 +10,8 @@ describe('notification query options', () => {
     expect(observabilityNotificationQueries.policies().queryKey).toEqual(
       observabilityKeys.notifications.policies(),
     )
-    expect(observabilityNotificationQueries.routes().queryKey).toEqual(
-      observabilityKeys.notifications.routes(),
+    expect(observabilityNotificationQueries.silences().queryKey).toEqual(
+      observabilityKeys.notifications.silences(),
     )
     expect(observabilityNotificationQueries.oncallSchedules().queryKey).toEqual(
       observabilityKeys.notifications.oncallSchedules(),

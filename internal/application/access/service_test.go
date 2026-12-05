@@ -21,7 +21,13 @@ type stubScopeGrantReader struct {
 
 func TestAdminRoleContainsDirectoryPermissions(t *testing.T) {
 	permissions := defaultRolePermissions()["admin"]
-	for _, key := range []string{PermAccessDirectoryView, PermAccessDirectoryManage, PermAccessDirectorySync, PermAccessDirectoryPeopleManage, PermAccessIdentityLinkManage} {
+	for _, key := range []string{
+		PermAccessDirectoryView,
+		ManagedActionPermission(PermAccessDirectoryManage, "create"),
+		PermAccessDirectorySync,
+		ManagedActionPermission(PermAccessDirectoryPeopleManage, "resolve"),
+		ManagedActionPermission(PermAccessIdentityLinkManage, "unlink"),
+	} {
 		if !slices.Contains(permissions, key) {
 			t.Fatalf("admin permissions missing %q", key)
 		}
@@ -98,62 +104,41 @@ func TestExactPermissionAllowsVMCreateAndResizeButDeniesDelete(t *testing.T) {
 	}
 }
 
-type legacyNamespacePolicyRepository struct{}
-
-func (legacyNamespacePolicyRepository) ListRoleCapabilities(context.Context) (map[string][]domainaccess.Action, error) {
-	return map[string][]domainaccess.Action{"legacy": {domainaccess.ActionUpdate}}, nil
-}
-
-func (legacyNamespacePolicyRepository) ListPolicies(context.Context) ([]domainaccess.Policy, error) {
-	return []domainaccess.Policy{{
-		Effect: domainaccess.EffectAllow, Actions: []domainaccess.Action{domainaccess.ActionUpdate},
-		Namespaces: domainaccess.NamespaceMatcher{Labels: map[string][]string{"team": {"a"}}},
-	}}, nil
-}
-
-func TestLegacyPermissionPreservesRequiredNamespaceLabelDecision(t *testing.T) {
-	t.Cleanup(func() { SetRolePermissionMatrix(nil) })
-	service := New(policy.NewEngine(), legacyNamespacePolicyRepository{}, nil, nil)
-	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"legacy": {}}}))
-	request := domainaccess.Request{
-		RequireNamespaceLabels: true, PermissionKey: PermPlatformPodsUpdate, Action: domainaccess.ActionUpdate,
-		Principal: domainidentity.Principal{Roles: []string{"legacy"}},
-		Namespace: domainaccess.NamespaceAttributes{Namespace: "team-a"},
+func TestAuthorizeFailsClosedWithoutPermissionKeyOrPermission(t *testing.T) {
+	service := New(policy.NewEngine(), nil, nil, nil)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"empty": {}}}))
+	decision, err := service.Authorize(context.Background(), domainaccess.Request{
+		Principal: domainidentity.Principal{Roles: []string{"admin"}},
+		Action:    domainaccess.ActionUpdate,
+	})
+	if err != nil || decision.Allowed || decision.ReasonCode != "missing_permission_key" {
+		t.Fatalf("empty permission key decision = %+v, err=%v, want missing_permission_key", decision, err)
 	}
-	decision, err := service.Authorize(context.Background(), request)
-	if err != nil || decision.Allowed || decision.ReasonCode != domainaccess.ReasonNamespaceLabelsRequired {
-		t.Fatalf("legacy fallback swallowed the label proof request: %+v %v", decision, err)
-	}
-	request.Namespace.Labels = map[string]string{"team": "a"}
-	decision, err = service.Authorize(context.Background(), request)
-	if err != nil || !decision.Allowed || decision.ReasonCode != "legacy_capability_allowed" {
-		t.Fatalf("legacy fallback rejected proven namespace labels: %+v %v", decision, err)
+	decision, err = service.Authorize(context.Background(), domainaccess.Request{
+		PermissionKey: PermPlatformPodsUpdate,
+		Action:        domainaccess.ActionUpdate,
+		Principal:     domainidentity.Principal{Roles: []string{"empty"}},
+	})
+	if err != nil || decision.Allowed || decision.ReasonCode != "missing_permission" {
+		t.Fatalf("missing permission decision = %+v, err=%v, want missing_permission", decision, err)
 	}
 }
 
-func TestLegacyManagePermissionExpandsOnlyToReplacementActions(t *testing.T) {
+func TestRetiredLegacyManagePermissionIsRejected(t *testing.T) {
+	if _, err := CanonicalAssignablePermissionKeys([]string{PermVirtualizationVMsManage}); !errors.Is(err, apperrors.ErrInvalidArgument) {
+		t.Fatalf("CanonicalAssignablePermissionKeys(%q) error=%v, want invalid argument", PermVirtualizationVMsManage, err)
+	}
 	resolver := NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-		"custom": {PermVirtualizationVMsManage},
+		"custom": {PermVirtualizationVMsResize},
 	}})
 	principal := domainidentity.Principal{Roles: []string{"custom"}}
-	for _, permissionKey := range []string{
-		PermVirtualizationVMsCreate,
-		PermVirtualizationVMsPower,
-		PermVirtualizationVMsResize,
-		PermVirtualizationVMsDelete,
-	} {
-		allowed, err := resolver.HasPermission(context.Background(), principal, permissionKey)
-		if err != nil || !allowed {
-			t.Fatalf("legacy alias did not allow %s: allowed=%v err=%v", permissionKey, allowed, err)
-		}
+	allowed, err := resolver.HasPermission(context.Background(), principal, PermVirtualizationVMsResize)
+	if err != nil || !allowed {
+		t.Fatalf("exact active grant denied: allowed=%v err=%v", allowed, err)
 	}
-	principal = domainidentity.Principal{Roles: []string{"custom"}, PermissionKeys: []string{PermVirtualizationVMsResize}}
-	allowed, err := resolver.HasPermission(context.Background(), principal, PermVirtualizationVMsDelete)
-	if err != nil {
-		t.Fatalf("HasPermission returned error: %v", err)
-	}
-	if allowed {
-		t.Fatal("token permission cap leaked VM delete from legacy manage")
+	allowed, err = resolver.HasPermission(context.Background(), principal, PermVirtualizationVMsDelete)
+	if err != nil || allowed {
+		t.Fatalf("ungranted action allowed: allowed=%v err=%v", allowed, err)
 	}
 }
 
@@ -192,43 +177,34 @@ func (s stubScopeGrantReader) List(context.Context) ([]domainscopegrant.Record, 
 }
 
 type stubCatalogReader struct {
-	environments            []domaincatalog.Environment
-	applicationEnvironments []domaincatalog.ApplicationEnvironment
+	environments []domaincatalog.Environment
 }
 
 func (s stubCatalogReader) ListEnvironments(context.Context) ([]domaincatalog.Environment, error) {
 	return s.environments, nil
 }
 
-func (s stubCatalogReader) ListApplicationEnvironments(context.Context) ([]domaincatalog.ApplicationEnvironment, error) {
-	return s.applicationEnvironments, nil
-}
-
-func TestRoleMatrixIncludesTesterAsViewOnlyRole(t *testing.T) {
-	matrix := RoleMatrix()
-	actions := matrix["tester"]
-	if len(actions) == 0 {
-		t.Fatal("RoleMatrix missing tester role")
+func TestBuiltinRolesIncludeTesterAsViewOnlyRole(t *testing.T) {
+	if !slices.Contains(BuiltinRoleIDs(), "tester") {
+		t.Fatal("BuiltinRoleIDs missing tester role")
 	}
-	for _, action := range []domainaccess.Action{
-		domainaccess.ActionView,
-		domainaccess.ActionList,
-		domainaccess.ActionWatch,
-		domainaccess.ActionLogs,
-	} {
-		if !slices.Contains(actions, action) {
-			t.Fatalf("tester role actions = %v, missing %s", actions, action)
-		}
+	SetRolePermissionMatrix(nil)
+	perms := PermissionKeysForRoles([]string{"tester"})
+	if len(perms) == 0 {
+		t.Fatal("tester role has no permissions")
 	}
-	for _, action := range []domainaccess.Action{
-		domainaccess.ActionCreate,
-		domainaccess.ActionUpdate,
-		domainaccess.ActionDelete,
-		domainaccess.ActionTrigger,
-		domainaccess.ActionRollback,
+	if !slices.Contains(perms, PermDeliveryApplicationsView) || !slices.Contains(perms, PermDeliveryReleaseBundlesView) {
+		t.Fatalf("tester permissions missing expected view keys: %v", perms)
+	}
+	for _, forbidden := range []string{
+		PermDeliveryApplicationsCreate,
+		PermDeliveryApplicationsUpdate,
+		PermDeliveryApplicationsDelete,
+		PermDeliveryWorkflowsTrigger,
+		PermDeliveryReleasesTrigger,
 	} {
-		if slices.Contains(actions, action) {
-			t.Fatalf("tester role actions = %v, should not include %s", actions, action)
+		if slices.Contains(perms, forbidden) {
+			t.Fatalf("tester role should not include %s", forbidden)
 		}
 	}
 }
@@ -249,7 +225,7 @@ func TestDefaultPoliciesIncludeTesterViewPolicy(t *testing.T) {
 	t.Fatal("DefaultPolicies missing tester-view")
 }
 
-func TestAuthorizeAppliesScopeGrantToPlatformNamespaces(t *testing.T) {
+func TestAuthorizeDeliveryScopeGrantDoesNotLeakToPlatformNamespaces(t *testing.T) {
 	service := New(
 		policy.NewEngine(),
 		nil,
@@ -258,6 +234,7 @@ func TestAuthorizeAppliesScopeGrantToPlatformNamespaces(t *testing.T) {
 				ID:             "grant-1",
 				SubjectType:    "team",
 				SubjectID:      "team-a",
+				ScopeType:      domainscopegrant.ScopeTypeDelivery,
 				BusinessLineID: "bl-retail",
 				EnvironmentIDs: []string{"env-dev"},
 				Role:           "developer",
@@ -266,26 +243,13 @@ func TestAuthorizeAppliesScopeGrantToPlatformNamespaces(t *testing.T) {
 			},
 		}},
 		stubCatalogReader{
-			environments: []domaincatalog.Environment{
-				{ID: "env-dev", Key: "dev"},
-			},
-			applicationEnvironments: []domaincatalog.ApplicationEnvironment{
-				{
-					ID:             "ae-1",
-					ApplicationID:  "app-1",
-					BusinessLineID: "bl-retail",
-					EnvironmentID:  "env-dev",
-					EnvironmentKey: "dev",
-					Targets: []domaincatalog.ReleaseTarget{
-						{ClusterID: "cluster-a", Namespace: "erp-front", WorkloadKind: "Deployment", WorkloadName: "erp-front-web", Enabled: true},
-						{ClusterID: "cluster-a", Namespace: "erp-api", WorkloadKind: "Deployment", WorkloadName: "erp-api-web", Enabled: true},
-					},
-				},
-			},
+			environments: []domaincatalog.Environment{{ID: "env-dev", Key: "dev"}},
 		},
 	)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 
 	decision, err := service.Authorize(context.Background(), domainaccess.Request{
+		PermissionKey: PermPlatformNamespacesView,
 		Principal: domainidentity.Principal{
 			UserID: "user-1",
 			Roles:  []string{"admin"},
@@ -306,71 +270,8 @@ func TestAuthorizeAppliesScopeGrantToPlatformNamespaces(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Authorize returned error: %v", err)
 	}
-	if !decision.Allowed {
-		t.Fatalf("decision.Allowed = false, reason=%q", decision.Reason)
-	}
-	if decision.ResourceScope == nil {
-		t.Fatalf("decision.ResourceScope = nil, want namespace scope")
-	}
-	if len(decision.ResourceScope.Namespaces) != 2 {
-		t.Fatalf("decision.ResourceScope.Namespaces = %v, want 2 namespaces", decision.ResourceScope.Namespaces)
-	}
-}
-
-func TestAuthorizeAppliesScopeGrantToPlatformNamespacesByApplicationGroup(t *testing.T) {
-	service := New(
-		policy.NewEngine(),
-		nil,
-		stubScopeGrantReader{items: []domainscopegrant.Record{
-			{
-				ID:             "grant-1",
-				SubjectType:    "user",
-				SubjectID:      "user-1",
-				BusinessLineID: "retail",
-				Role:           "readonly",
-				Effect:         "allow",
-				Enabled:        true,
-			},
-		}},
-		stubCatalogReader{
-			applicationEnvironments: []domaincatalog.ApplicationEnvironment{
-				{
-					ID:               "ae-1",
-					ApplicationID:    "app-1",
-					ApplicationGroup: "core, retail",
-					Targets: []domaincatalog.ReleaseTarget{
-						{ClusterID: "cluster-a", Namespace: "retail-web", WorkloadKind: "Deployment", WorkloadName: "retail-web", Enabled: true},
-					},
-				},
-			},
-		},
-	)
-
-	decision, err := service.Authorize(context.Background(), domainaccess.Request{
-		Principal: domainidentity.Principal{
-			UserID: "user-1",
-			Roles:  []string{"admin"},
-		},
-		Action: domainaccess.ActionList,
-		Subject: domainaccess.SubjectAttributes{
-			UserID: "user-1",
-			Roles:  []string{"admin"},
-		},
-		Cluster:  domainaccess.ClusterAttributes{ClusterID: "cluster-a"},
-		Resource: domainaccess.ResourceAttributes{Kind: "Namespace"},
-	})
-	if err != nil {
-		t.Fatalf("Authorize returned error: %v", err)
-	}
-	if !decision.Allowed {
-		t.Fatalf("decision.Allowed = false, reason=%q", decision.Reason)
-	}
-	if decision.ResourceScope == nil || len(decision.ResourceScope.Namespaces) != 1 || decision.ResourceScope.Namespaces[0] != "retail-web" {
-		var namespaces []string
-		if decision.ResourceScope != nil {
-			namespaces = decision.ResourceScope.Namespaces
-		}
-		t.Fatalf("decision.ResourceScope.Namespaces = %v, want [retail-web]", namespaces)
+	if decision.Allowed {
+		t.Fatalf("delivery scope grant leaked platform cluster access: %+v", decision)
 	}
 }
 
@@ -380,30 +281,23 @@ func TestAuthorizeDeniesPlatformClusterOutsideScopeGrant(t *testing.T) {
 		nil,
 		stubScopeGrantReader{items: []domainscopegrant.Record{
 			{
-				ID:             "grant-1",
-				SubjectType:    "user",
-				SubjectID:      "user-1",
-				BusinessLineID: "bl-retail",
-				Role:           "readonly",
-				Effect:         "allow",
-				Enabled:        true,
+				ID:          "grant-1",
+				SubjectType: "user",
+				SubjectID:   "user-1",
+				ScopeType:   domainscopegrant.ScopeTypePlatform,
+				ClusterIDs:  []string{"cluster-a"},
+				Namespaces:  []string{"erp-front"},
+				Role:        "readonly",
+				Effect:      "allow",
+				Enabled:     true,
 			},
 		}},
-		stubCatalogReader{
-			applicationEnvironments: []domaincatalog.ApplicationEnvironment{
-				{
-					ID:             "ae-1",
-					ApplicationID:  "app-1",
-					BusinessLineID: "bl-retail",
-					Targets: []domaincatalog.ReleaseTarget{
-						{ClusterID: "cluster-a", Namespace: "erp-front", WorkloadKind: "Deployment", WorkloadName: "erp-front-web", Enabled: true},
-					},
-				},
-			},
-		},
+		nil,
 	)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 
 	decision, err := service.Authorize(context.Background(), domainaccess.Request{
+		PermissionKey: PermPlatformClustersView,
 		Principal: domainidentity.Principal{
 			UserID: "user-1",
 			Roles:  []string{"admin"},
@@ -432,30 +326,23 @@ func TestAuthorizeFiltersPlatformActionsByScopeGrantRole(t *testing.T) {
 		nil,
 		stubScopeGrantReader{items: []domainscopegrant.Record{
 			{
-				ID:             "grant-1",
-				SubjectType:    "user",
-				SubjectID:      "user-1",
-				BusinessLineID: "bl-retail",
-				Role:           "readonly",
-				Effect:         "allow",
-				Enabled:        true,
+				ID:          "grant-1",
+				SubjectType: "user",
+				SubjectID:   "user-1",
+				ScopeType:   domainscopegrant.ScopeTypePlatform,
+				ClusterIDs:  []string{"cluster-a"},
+				Namespaces:  []string{"erp-front"},
+				Role:        "readonly",
+				Effect:      "allow",
+				Enabled:     true,
 			},
 		}},
-		stubCatalogReader{
-			applicationEnvironments: []domaincatalog.ApplicationEnvironment{
-				{
-					ID:             "ae-1",
-					ApplicationID:  "app-1",
-					BusinessLineID: "bl-retail",
-					Targets: []domaincatalog.ReleaseTarget{
-						{ClusterID: "cluster-a", Namespace: "erp-front", WorkloadKind: "Deployment", WorkloadName: "erp-front-web", Enabled: true},
-					},
-				},
-			},
-		},
+		nil,
 	)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 
 	decision, err := service.Authorize(context.Background(), domainaccess.Request{
+		PermissionKey: ManagedActionPermission(PermPlatformNamespacesManage, "delete"),
 		Principal: domainidentity.Principal{
 			UserID: "user-1",
 			Roles:  []string{"admin"},
@@ -495,6 +382,7 @@ func TestAuthorizeAllowsApplicationUpdateWithinApplicationGroupScopeGrant(t *tes
 				ID:             "grant-1",
 				SubjectType:    "user",
 				SubjectID:      "user-1",
+				ScopeType:      domainscopegrant.ScopeTypeDelivery,
 				BusinessLineID: "retail",
 				Role:           "ops",
 				Effect:         "allow",
@@ -503,8 +391,10 @@ func TestAuthorizeAllowsApplicationUpdateWithinApplicationGroupScopeGrant(t *tes
 		}},
 		nil,
 	)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 
 	decision, err := service.Authorize(context.Background(), domainaccess.Request{
+		PermissionKey: PermDeliveryApplicationsUpdate,
 		Principal: domainidentity.Principal{
 			UserID: "user-1",
 			Roles:  []string{"ops"},
@@ -569,12 +459,14 @@ func TestAuthorizeUsesMostSpecificDeliveryScopeGrant(t *testing.T) {
 			service := New(policy.NewEngine(), nil, stubScopeGrantReader{items: tt.grants}, stubCatalogReader{
 				environments: []domaincatalog.Environment{{ID: "env-prod", Key: "prod"}},
 			})
+			service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 			decision, err := service.Authorize(context.Background(), domainaccess.Request{
-				Principal: domainidentity.Principal{UserID: "user-1", Roles: []string{"admin"}, Teams: []string{"team-1"}},
-				Action:    domainaccess.ActionUpdate,
-				Subject:   domainaccess.SubjectAttributes{UserID: "user-1", Roles: []string{"admin"}, Teams: []string{"team-1"}},
-				Resource:  domainaccess.ResourceAttributes{Kind: "ApplicationEnvironment", Name: "binding-prod"},
-				Delivery:  domainaccess.DeliveryAttributes{BusinessLineID: "bl-retail", EnvironmentKey: "prod", ApplicationID: "app-1"},
+				PermissionKey: "delivery.application-environments.update",
+				Principal:     domainidentity.Principal{UserID: "user-1", Roles: []string{"admin"}, Teams: []string{"team-1"}},
+				Action:        domainaccess.ActionUpdate,
+				Subject:       domainaccess.SubjectAttributes{UserID: "user-1", Roles: []string{"admin"}, Teams: []string{"team-1"}},
+				Resource:      domainaccess.ResourceAttributes{Kind: "ApplicationEnvironment", Name: "binding-prod"},
+				Delivery:      domainaccess.DeliveryAttributes{BusinessLineID: "bl-retail", EnvironmentKey: "prod", ApplicationID: "app-1"},
 			})
 			if err != nil {
 				t.Fatalf("Authorize returned error: %v", err)
@@ -610,8 +502,10 @@ func assertDeveloperTriggerAllowed(t *testing.T, grantBusinessLine string, deliv
 			},
 		},
 	)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 
 	decision, err := service.Authorize(context.Background(), domainaccess.Request{
+		PermissionKey: PermDeliveryWorkflowsTrigger,
 		Principal: domainidentity.Principal{
 			UserID: "user-1",
 			Roles:  []string{"developer"},
@@ -638,30 +532,25 @@ func TestAuthorizeAllowsDeveloperRollbackWithinPlatformScopeGrant(t *testing.T) 
 		nil,
 		stubScopeGrantReader{items: []domainscopegrant.Record{
 			{
-				ID:             "grant-1",
-				SubjectType:    "user",
-				SubjectID:      "user-1",
-				BusinessLineID: "bl-retail",
-				Role:           "developer",
-				Effect:         "allow",
-				Enabled:        true,
+				ID:          "grant-1",
+				SubjectType: "user",
+				SubjectID:   "user-1",
+				ScopeType:   domainscopegrant.ScopeTypePlatform,
+				ClusterIDs:  []string{"cluster-a"},
+				Namespaces:  []string{"erp-front"},
+				Role:        "developer",
+				Effect:      "allow",
+				Enabled:     true,
 			},
 		}},
-		stubCatalogReader{
-			applicationEnvironments: []domaincatalog.ApplicationEnvironment{
-				{
-					ID:             "ae-1",
-					ApplicationID:  "app-1",
-					BusinessLineID: "bl-retail",
-					Targets: []domaincatalog.ReleaseTarget{
-						{ClusterID: "cluster-a", Namespace: "erp-front", WorkloadKind: "Deployment", WorkloadName: "erp-front-web", Enabled: true},
-					},
-				},
-			},
-		},
+		nil,
 	)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
+		"developer": {PermPlatformDeploymentRollback},
+	}}))
 
 	decision, err := service.Authorize(context.Background(), domainaccess.Request{
+		PermissionKey: PermPlatformDeploymentRollback,
 		Principal: domainidentity.Principal{
 			UserID: "user-1",
 			Roles:  []string{"developer"},
@@ -686,10 +575,12 @@ func TestAuthorizeAllowsDeveloperRollbackWithinPlatformScopeGrant(t *testing.T) 
 	}
 }
 
-func TestAuthorizeAllowsUnknownPlatformKindWhenRBACAndABACMatch(t *testing.T) {
+func TestAuthorizeAllowsUnknownPlatformKindWhenPermissionAndABACMatch(t *testing.T) {
 	service := New(policy.NewEngine(), nil, nil, nil)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 
 	decision, err := service.Authorize(context.Background(), domainaccess.Request{
+		PermissionKey: PermPlatformResourceCreationUse,
 		Principal: domainidentity.Principal{
 			UserID: "user-1",
 			Roles:  []string{"ops"},
@@ -730,11 +621,14 @@ func TestAuthorizeDirectPlatformGrantsUnionUserAndTeamNamespaces(t *testing.T) {
 			Role: "ops", Effect: "allow", Enabled: true,
 		},
 	}}, nil)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 
-	decision, err := service.Authorize(context.Background(), platformRequest(
+	req := platformRequest(
 		domainidentity.Principal{UserID: "user-1", Roles: []string{"admin"}, Teams: []string{"team-a"}},
 		domainaccess.ActionList, "", "configuration", "ConfigMap",
-	))
+	)
+	req.PermissionKey = "platform.configuration.config-maps.view"
+	decision, err := service.Authorize(context.Background(), req)
 	if err != nil {
 		t.Fatalf("Authorize returned error: %v", err)
 	}
@@ -759,11 +653,17 @@ func TestAuthorizeDirectPlatformKindDenyTakesPriority(t *testing.T) {
 			Role: "ops", Effect: "deny", Enabled: true,
 		},
 	}}, nil)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
+		"admin": {"platform.configuration.config-maps.create"},
+		"ops":   {"platform.configuration.config-maps.create"},
+	}}))
 
-	decision, err := service.Authorize(context.Background(), platformRequest(
+	req := platformRequest(
 		domainidentity.Principal{UserID: "user-1", Roles: []string{"admin"}, Teams: []string{"team-a"}},
 		domainaccess.ActionCreate, "ops", "configuration", "ConfigMap",
-	))
+	)
+	req.PermissionKey = "platform.configuration.config-maps.create"
+	decision, err := service.Authorize(context.Background(), req)
 	if err != nil {
 		t.Fatalf("Authorize returned error: %v", err)
 	}
@@ -788,10 +688,17 @@ func TestAuthorizeDirectPlatformCreateActionUsesGrantRoleIntersection(t *testing
 				ClusterIDs: []string{"cluster-a"}, Namespaces: []string{"minio"}, ResourceKinds: []string{"ConfigMap"},
 				Role: tt.role, Effect: "allow", Enabled: true,
 			}}}, nil)
-			decision, err := service.Authorize(context.Background(), platformRequest(
+			service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
+				"admin":    {"platform.configuration.config-maps.create"},
+				"ops":      {"platform.configuration.config-maps.create"},
+				"readonly": {"platform.configuration.config-maps.view"},
+			}}))
+			req := platformRequest(
 				domainidentity.Principal{UserID: "user-1", Roles: []string{"admin"}},
 				domainaccess.ActionCreate, "minio", "configuration", "ConfigMap",
-			))
+			)
+			req.PermissionKey = "platform.configuration.config-maps.create"
+			decision, err := service.Authorize(context.Background(), req)
 			if err != nil {
 				t.Fatalf("Authorize returned error: %v", err)
 			}
@@ -808,7 +715,9 @@ func TestNamespaceDiscoveryDoesNotGrantNamespaceMutationFromOtherResourceGroup(t
 		ClusterIDs: []string{"cluster-a"}, Namespaces: []string{"minio"}, ResourceGroups: []string{"configuration"},
 		Role: "ops", Effect: "allow", Enabled: true,
 	}}}, nil)
+	service.SetPermissionResolver(NewPermissionResolver(stubRolePermissionReader{matrix: defaultRolePermissions()}))
 	request := platformRequest(domainidentity.Principal{UserID: "user-1", Roles: []string{"admin"}}, domainaccess.ActionList, "", "inventory", "Namespace")
+	request.PermissionKey = PermPlatformNamespacesView
 	decision, err := service.Authorize(context.Background(), request)
 	if err != nil {
 		t.Fatalf("Authorize returned error: %v", err)

@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { buildScopeGrantPayload } from './scope-grant-editor'
 import type { AccessScopeGrant } from './types'
 
-const legacyGrant: AccessScopeGrant = {
+const deliveryGrant: AccessScopeGrant = {
   id: 'grant-1',
   subjectType: 'user',
   subjectId: 'user-1',
   businessLineId: 'payments',
   environmentIds: ['prod'],
   applicationIds: ['checkout'],
-  scopeType: 'legacy',
+  scopeType: 'delivery',
   clusterIds: ['cluster-1'],
   namespaces: ['payments'],
   namespaceSelector: 'team=payments',
@@ -23,7 +23,7 @@ const legacyGrant: AccessScopeGrant = {
 }
 
 describe('scope grant payloads', () => {
-  it('preserves hidden restrictions when editing a legacy grant', () => {
+  it('preserves hidden restrictions when editing a delivery grant', () => {
     expect(
       buildScopeGrantPayload(
         {
@@ -33,11 +33,11 @@ describe('scope grant payloads', () => {
           enabled: false,
           environmentIds: ['prod'],
           role: 'developer',
-          scopeType: 'legacy',
+          scopeType: 'delivery',
           subjectId: 'user-1',
           subjectType: 'user',
         },
-        legacyGrant,
+        deliveryGrant,
       ),
     ).toMatchObject({
       businessLineId: 'payments',

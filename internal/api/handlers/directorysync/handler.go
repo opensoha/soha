@@ -37,7 +37,6 @@ type Repository interface {
 	ListConnections(context.Context) ([]domain.Connection, error)
 	GetRun(context.Context, string) (domain.Run, error)
 	ListRuns(context.Context, string, int) ([]domain.Run, error)
-	GetActiveRun(context.Context, string) (domain.Run, error)
 	ListConflicts(context.Context, string, int) ([]domain.Conflict, error)
 	ResolveConflict(context.Context, string, string, string, time.Time) error
 	UnlinkIdentity(context.Context, string, string, time.Time) (domain.IdentityLinkSuppression, error)
@@ -297,23 +296,6 @@ func (h *Handler) Preview(c *gin.Context) {
 	apiresponse.Item(c, http.StatusOK, gin.H{"connectionId": c.Param("connectionID"), "organizations": organizations, "people": people, "generatedAt": h.now().UTC(), "cursor": cursor})
 }
 
-func (h *Handler) Sync(c *gin.Context) {
-	snapshot, cursor, err := h.pull(c)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	run, plan, err := h.service.Apply(c.Request.Context(), c.Param("connectionID"), snapshot, principal.UserID)
-	if err != nil {
-		writeError(c, normalizeError(err))
-		return
-	}
-	h.record(c, principal, "access.directory.sync", "DirectorySyncRun", run.ID, "completed manual directory synchronization")
-	_, _ = plan, cursor
-	apiresponse.Item(c, http.StatusAccepted, runView(run))
-}
-
 func (h *Handler) GetRun(c *gin.Context) {
 	run, err := h.repository.GetRun(c.Request.Context(), c.Param("runID"))
 	if err != nil {
@@ -324,13 +306,7 @@ func (h *Handler) GetRun(c *gin.Context) {
 }
 
 func (h *Handler) Cancel(c *gin.Context) {
-	var run domain.Run
-	var err error
-	if c.Param("runID") == "" {
-		run, err = h.repository.GetActiveRun(c.Request.Context(), c.Param("connectionID"))
-	} else {
-		run, err = h.repository.GetRun(c.Request.Context(), c.Param("runID"))
-	}
+	run, err := h.repository.GetRun(c.Request.Context(), c.Param("runID"))
 	if err != nil {
 		writeError(c, err)
 		return

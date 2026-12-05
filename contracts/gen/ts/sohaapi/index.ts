@@ -3800,40 +3800,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/delivery/execution-tasks/{taskID}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Request durable cancellation. Inspect the original task until the server confirms its terminal state; acceptance does not prove the external operation stopped. */
-        post: operations["cancelExecutionTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/delivery/execution-tasks/{taskID}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Explicitly retry an eligible original task after server authorization and lifecycle checks. Preserve its task ID and inspect the actual queued or running state; clients must not automatically retry an uncertain request. */
-        post: operations["retryExecutionTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/delivery/execution-tasks/{taskID}/artifacts": {
         parameters: {
             query?: never;
@@ -4393,22 +4359,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/virtualization/vms/{vmID}/power": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["powerVirtualMachine"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/virtualization/vms/{vmID}/metrics": {
         parameters: {
             query?: never;
@@ -4449,22 +4399,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["streamVirtualMachineConsoleVNC"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/virtualization/vms/{vmID}/console/novnc": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["streamVirtualMachineConsoleNoVNC"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5220,10 +5154,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * @deprecated
-         * @description Read the original Native or dsh run by the current user's session and client request ID after a lost creation response. This never creates or resumes a run. A 404 is only absence at the time of the read and does not prove that an in-flight submission cannot commit later.
-         */
+        /** @description Read the original Native or dsh run by the current user's session and client request ID after a lost creation response. This never creates or resumes a run. A 404 is only absence at the time of the read and does not prove that an in-flight submission cannot commit later. */
         get: operations["findNativeRequest"];
         put?: never;
         post?: never;
@@ -8122,23 +8053,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/alert-rules/{ruleID}/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Compatibility alias for testing an alert rule without persisting it. */
-        post: operations["validateAlertRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/alert-rules/{ruleID}/test": {
         parameters: {
             query?: never;
@@ -10392,26 +10306,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/mcp/capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * @deprecated
-         * @description Deprecated and removed from Soha Core runtime (Task148 B3). Use GET /api/v1/ai-gateway/capabilities instead. Retained in OpenAPI 0.2.x as a deprecated tombstone for SDK baseline compatibility.
-         */
-        get: operations["listMCPCapabilities"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/marketplace/index.json": {
         parameters: {
             query?: never;
@@ -10925,7 +10819,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.manage. Callers must also hold every permission declared by the plugin in permissions.required. */
+        /** @description Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.configure. Callers must also hold every permission declared by the plugin in permissions.required. */
         post: operations["invokeInstalledPluginAction"];
         delete?: never;
         options?: never;
@@ -11907,26 +11801,8 @@ export interface paths {
         };
         get: operations["listScopeGrants"];
         put?: never;
-        post: operations["createScopeGrant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/access/scope-grants/{scopeGrantID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scopeGrantID: components["parameters"]["ScopeGrantID"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["updateScopeGrant"];
         post?: never;
-        delete: operations["deleteScopeGrant"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12522,11 +12398,7 @@ export interface paths {
         };
         get: operations["listIdentityPolicies"];
         put?: never;
-        /**
-         * @deprecated
-         * @description Deprecated: not mounted on the live Soha server. Update per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}.
-         */
-        post: operations["createIdentityPolicy"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12545,11 +12417,7 @@ export interface paths {
         get: operations["getIdentityPolicy"];
         put: operations["updateIdentityPolicy"];
         post?: never;
-        /**
-         * @deprecated
-         * @description Deprecated: not mounted on the live Soha server. Manage per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}.
-         */
-        delete: operations["deleteIdentityPolicy"];
+        delete?: never;
         options?: never;
         head?: never;
         patch: operations["patchIdentityPolicy"];
@@ -12587,24 +12455,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["patchIdentityOutpost"];
-        trace?: never;
-    };
-    "/identity/oidc-clients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @deprecated */
-        get: operations["listIdentityOIDCClients"];
-        put?: never;
-        /** @deprecated */
-        post: operations["createIdentityOIDCClient"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/identity/providers/{identityProviderID}/oidc-clients": {
@@ -14642,23 +14492,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workflows/trigger": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        post: operations["triggerWorkflowRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/workflows/{workflowRunID}": {
         parameters: {
             query?: never;
@@ -14914,23 +14747,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/alert-events/{eventID}/heal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        post: operations["healAlertEventRecord"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/alert-events/{eventID}/healing-requests": {
         parameters: {
             query?: never;
@@ -15027,23 +14843,6 @@ export interface paths {
         put?: never;
         /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
         post: operations["previewDirectorySynchronization"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/access/directory-connections/{connectionID}/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Apply the current provider snapshot under directory sync permission. Core currently completes the manual synchronization before returning the original run with HTTP 202; this is not proof of asynchronous background execution. */
-        post: operations["startDirectorySynchronization"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15213,23 +15012,6 @@ export interface paths {
         };
         /** @description Requires docker.dlp-events.view and DockerProject object scope. Metadata contains no file content or matched excerpts. Returns latest 100 events, newest first; bounded history, not a total or export. */
         get: operations["listDockerVolumeDLPEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/docker/projects/{dockerProjectID}/runtime/volume-file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Requires docker.services.view. When a project DLP policy is published and enabled, Core additionally requires DockerProject object scope and inspects a complete UTF-8 file up to 262144 bytes before returning content. Block denies matches and incomplete/unsupported scans; audit may allow uninspected content. With no enabled published policy, the existing channel remains uninspected and no transfer DLP event is issued. Terminal/log/direct volume access are outside this channel. No-store; DLP denials return no file content. */
-        get: operations["readDockerProjectVolumeFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15669,26 +15451,6 @@ export interface paths {
         };
         /** @description Read current trusted service presence separately from device registration and UI state. */
         get: operations["getNetworkEndpointPresence"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/network-access/session-commands/{commandID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * @deprecated
-         * @description Deprecated: not mounted on the live Soha server. Inspect network session actions via /network-access/sessions/{sessionID}/actions/{actionId}.
-         */
-        get: operations["getNetworkSessionCommand"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17912,22 +17674,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/access/directory-connections/{connectionID}/sync/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelDirectoryConnectionSync"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/access/directory-conflicts": {
         parameters: {
             query?: never;
@@ -18833,50 +18579,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/oncall/routes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List on-call routes (legacy alias for assignment rules).
-         * @deprecated
-         */
-        get: operations["listOnCallRoutes"];
-        put?: never;
-        /**
-         * Create an on-call route (legacy alias for assignment rules).
-         * @deprecated
-         */
-        post: operations["createOnCallRoute"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/oncall/routes/{routeID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update an on-call route (legacy alias for assignment rules).
-         * @deprecated
-         */
-        put: operations["updateOnCallRoute"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/oncall/current": {
         parameters: {
             query?: never;
@@ -19067,41 +18769,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/alert-routes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List alert notification routes. */
-        get: operations["listAlertRoutes"];
-        put?: never;
-        /** Create an alert notification route. */
-        post: operations["createAlertRoute"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/alert-routes/{routeID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update an alert notification route. */
-        put: operations["updateAlertRoute"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/alert-silences": {
         parameters: {
             query?: never;
@@ -19273,23 +18940,6 @@ export interface paths {
         post?: never;
         /** Delete a Docker host. */
         delete: operations["deleteDockerHost"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/docker/projects/{dockerProjectID}/runtime/logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fetch runtime logs for a Docker project. */
-        get: operations["getDockerProjectRuntimeLogs"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -20261,11 +19911,6 @@ export interface components {
         };
         /** @enum {string} */
         IdentityResourceStatus: "active" | "draft" | "enabled" | "disabled" | "maintenance";
-        /**
-         * @description Legacy Outpost management status; use runtimeStatus for observed health.
-         * @enum {string}
-         */
-        IdentityOutpostStatus: "active" | "draft" | "enabled" | "disabled" | "maintenance" | "online" | "offline" | "degraded";
         /** @enum {string} */
         IdentityApplicationProviderType: "link" | "oidc" | "proxy" | "saml";
         /** @enum {string} */
@@ -20748,17 +20393,12 @@ export interface components {
             clientSecretAvailable?: boolean;
             /** @description Strict-match absolute HTTP or HTTPS redirect URIs. HTTPS is recommended for production deployments. */
             redirectUris: string[];
-            /**
-             * @deprecated
-             * @description Deprecated response alias retained for 0.1.x compatibility; use allowedGrantTypes.
-             */
-            grantTypes: ("authorization_code" | "refresh_token")[];
             /** @description RE2 regular expressions matched against the complete absolute HTTP or HTTPS redirect URI. Evaluated in addition to redirectUris. */
             redirectUriRegexes?: string[];
             /** @description Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments. */
             postLogoutRedirectUris?: string[];
             allowedScopes?: string[];
-            allowedGrantTypes?: ("authorization_code" | "refresh_token")[];
+            allowedGrantTypes: ("authorization_code" | "refresh_token")[];
             requirePkce?: boolean;
             accessTokenTtlSeconds?: number;
             idTokenTtlSeconds?: number;
@@ -20783,11 +20423,6 @@ export interface components {
             /** @description Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments. */
             postLogoutRedirectUris?: string[];
             allowedScopes?: string[];
-            /**
-             * @deprecated
-             * @description Deprecated request alias retained for 0.1.x compatibility; use allowedGrantTypes.
-             */
-            grantTypes?: ("authorization_code" | "refresh_token")[];
             allowedGrantTypes?: ("authorization_code" | "refresh_token")[];
             requirePkce?: boolean;
             accessTokenTtlSeconds?: number;
@@ -20905,8 +20540,6 @@ export interface components {
             forwardAuthUrl?: string;
             /** Format: uri */
             loginUrl?: string;
-            /** Format: uri */
-            legacyReverseProxyUrl?: string;
         };
         IdentityProvider: {
             id: string;
@@ -20917,13 +20550,6 @@ export interface components {
             /** @description Non-secret provider configuration. */
             config?: {
                 [key: string]: components["schemas"]["StructuredJSONValue"];
-            };
-            /**
-             * @deprecated
-             * @description Deprecated response field retained for 0.1.x SDK compatibility; current servers omit it.
-             */
-            readonly secretRefs?: {
-                [key: string]: string;
             };
             readonly configuredSecretAliases?: string[];
             status: components["schemas"]["IdentityResourceStatus"];
@@ -20993,11 +20619,6 @@ export interface components {
             id: string;
             name: string;
             mode: components["schemas"]["IdentityOutpostMode"];
-            /**
-             * @deprecated
-             * @description Legacy runtime status derived by the server. Use runtimeStatus and runtimeReason.
-             */
-            status: components["schemas"]["IdentityOutpostStatus"];
             /** @description Legacy node base address. Prefer the explicit forwardAuthUrl for edge integration. */
             endpoint?: string;
             /**
@@ -21025,17 +20646,6 @@ export interface components {
             claimedAgentId?: string;
             /** Format: date-time */
             lastHeartbeatAt?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Legacy last contact time; a configuration poll is not a healthy heartbeat.
-             */
-            lastSeenAt?: string;
-            /**
-             * @deprecated
-             * @description Legacy node version. Use runtimeVersion and protocolVersion.
-             */
-            version?: string;
             /** @description Returned once on creation or token rotation; omitted from normal reads. */
             readonly token?: string;
             /** @description Legacy non-secret node metadata. Never used as runtime health evidence. */
@@ -21058,11 +20668,6 @@ export interface components {
         IdentityOutpostInput: {
             name: string;
             mode: components["schemas"]["IdentityOutpostMode"];
-            /**
-             * @deprecated
-             * @description Compatibility input accepted but ignored. Runtime health is observed, not set by management writes.
-             */
-            status: components["schemas"]["IdentityOutpostStatus"];
             /** @description Legacy node base address. */
             endpoint?: string;
             /**
@@ -21070,11 +20675,6 @@ export interface components {
              * @description Absolute edge-facing Forward Auth URL.
              */
             forwardAuthUrl?: string;
-            /**
-             * @deprecated
-             * @description Compatibility input accepted but ignored.
-             */
-            version?: string;
             /** @description Legacy non-secret node metadata, separate from runtime observations. */
             metadata?: components["schemas"]["StructuredJSONMap"];
         };
@@ -21797,7 +21397,7 @@ export interface components {
         /** @enum {string} */
         PermissionApprovalPolicy: "never" | "eligible" | "required";
         /** @enum {string} */
-        PermissionStatus: "active" | "legacy";
+        PermissionStatus: "active";
         /** @enum {string} */
         PermissionScopeKind: "tenant" | "workspace" | "cluster" | "namespace" | "project" | "resource" | "owner";
         PermissionDefinition: {
@@ -21811,10 +21411,6 @@ export interface components {
             approvalPolicy: components["schemas"]["PermissionApprovalPolicy"];
             status: components["schemas"]["PermissionStatus"];
             assignable: boolean;
-            legacyAliases?: string[];
-            /** @description Migration-only role-global action aliases accepted by this exact permission. */
-            legacyCapabilities?: string[];
-            replacedBy?: string[];
         };
         PermissionCatalog: {
             /** @constant */
@@ -21830,11 +21426,6 @@ export interface components {
             id: string;
             name: string;
             scope: string;
-            /**
-             * @deprecated
-             * @description Legacy role-global action aliases retained only for migration.
-             */
-            capabilities: string[];
             permissionKeys: string[];
             userCount: number;
         };
@@ -21842,11 +21433,6 @@ export interface components {
             id?: string;
             name: string;
             scope: string;
-            /**
-             * @deprecated
-             * @description Legacy role-global action aliases; new role editors must send an empty array.
-             */
-            capabilities?: string[];
             permissionKeys: string[];
         };
         AccessRoleEnvelope: {
@@ -21862,14 +21448,14 @@ export interface components {
         /** @enum {string} */
         ScopeGrantSubjectType: "user" | "team";
         /** @enum {string} */
-        ScopeGrantType: "legacy" | "delivery" | "platform";
+        ScopeGrantType: "delivery" | "platform";
         /** @enum {string} */
         ScopeGrantEffect: "allow" | "deny";
         ScopeGrant: {
             id: string;
             subjectType: components["schemas"]["ScopeGrantSubjectType"];
             subjectId: string;
-            /** @description Required for legacy and delivery grants; empty for platform grants. */
+            /** @description Required for delivery grants; empty for platform grants. */
             businessLineId: string;
             environmentIds?: string[];
             applicationIds?: string[];
@@ -21891,11 +21477,11 @@ export interface components {
             id?: string;
             subjectType: components["schemas"]["ScopeGrantSubjectType"];
             subjectId: string;
-            /** @description Required when scopeType is legacy or delivery. */
+            /** @description Required when scopeType is delivery. */
             businessLineId?: string;
             environmentIds?: string[];
             applicationIds?: string[];
-            /** @default legacy */
+            /** @default delivery */
             scopeType?: components["schemas"]["ScopeGrantType"];
             /** @description Required when scopeType is platform. */
             clusterIds?: string[];
@@ -24672,14 +24258,9 @@ export interface components {
             /** Format: date-time */
             readonly createdAt: string;
         };
-        /** @description Canonical data array with a legacy items alias for existing Core list clients. When present, items contains the same authorized artifacts as data. New clients prefer data; the alias remains for compatibility. */
+        /** @description Authorized personal assistant artifacts in the canonical data array. */
         PersonalAssistantArtifactListEnvelope: {
             data: components["schemas"]["PersonalAssistantArtifact"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data; servers preserve it for existing list clients.
-             */
-            items?: components["schemas"]["PersonalAssistantArtifact"][];
         };
         PersonalAssistantEnvelope: {
             data: components["schemas"]["PersonalAssistant"];
@@ -28616,11 +28197,6 @@ export interface components {
         };
         ManifestRevisionListEnvelope: {
             data: components["schemas"]["ManifestRevision"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data containing the same authorized revisions.
-             */
-            items?: components["schemas"]["ManifestRevision"][];
         };
         DeliveryTemplateUsageApplication: {
             id: string;
@@ -29135,11 +28711,6 @@ export interface components {
         };
         ManifestBindingListEnvelope: {
             data: components["schemas"]["ManifestBinding"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data containing the same authorized bindings.
-             */
-            items?: components["schemas"]["ManifestBinding"][];
         };
         /** @enum {string} */
         ManifestConditionStatus: "true" | "false" | "unknown";
@@ -29361,11 +28932,6 @@ export interface components {
         /** @description Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients. */
         DeliveryBlueprintListEnvelope: {
             data: components["schemas"]["DeliveryBlueprint"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data; both arrays contain the same authorized rows.
-             */
-            items?: components["schemas"]["DeliveryBlueprint"][];
         };
         RenderedDeliverySpecEnvelope: {
             data: components["schemas"]["RenderedDeliverySpec"];
@@ -29632,11 +29198,6 @@ export interface components {
         /** @description Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients. */
         ApplicationListEnvelope: {
             data: components["schemas"]["Application"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data; both arrays contain the same authorized rows.
-             */
-            items?: components["schemas"]["Application"][];
         };
         ApplicationServiceEnvelope: {
             data: components["schemas"]["ApplicationService"];
@@ -29644,29 +29205,17 @@ export interface components {
         /** @description Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients. */
         ApplicationServiceListEnvelope: {
             data: components["schemas"]["ApplicationService"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data; both arrays contain the same authorized rows.
-             */
-            items?: components["schemas"]["ApplicationService"][];
         };
         ApplicationEnvironmentEnvelope: {
             data: components["schemas"]["ApplicationEnvironment"];
         };
-        /** @description Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients. */
+        /** @description Authorized application environments in the canonical data array. */
         ApplicationEnvironmentListEnvelope: {
             data: components["schemas"]["ApplicationEnvironment"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data; both arrays contain the same authorized rows.
-             */
-            items?: components["schemas"]["ApplicationEnvironment"][];
         };
-        /** @description Canonical data array with the same authorized rows in the deprecated items alias. */
+        /** @description Authorized delivery environments in the canonical data array. */
         DeliveryEnvironmentListEnvelope: {
             data: components["schemas"]["DeliveryEnvironment"][];
-            /** @deprecated */
-            items?: components["schemas"]["DeliveryEnvironment"][];
         };
         BuildTemplateEnvelope: {
             data: components["schemas"]["BuildTemplate"];
@@ -29713,30 +29262,17 @@ export interface components {
         ReleaseBoardListEnvelope: {
             items: components["schemas"]["ReleaseBoardEntry"][];
         };
-        /** @description Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients. */
+        /** @description Authorized execution artifacts in the canonical data array. */
         ExecutionArtifactListEnvelope: {
             data: components["schemas"]["ExecutionArtifact"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data; both arrays contain the same authorized rows.
-             */
-            items?: components["schemas"]["ExecutionArtifact"][];
         };
-        /** @description Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients. */
+        /** @description Authorized execution tasks in the canonical data array. */
         ExecutionTaskListEnvelope: {
             data: components["schemas"]["ExecutionTask"][];
-            /**
-             * @deprecated
-             * @description Legacy alias of data; both arrays contain the same authorized rows.
-             */
-            items?: components["schemas"]["ExecutionTask"][];
         };
         ExecutionTaskControlInput: {
             /** @enum {string} */
             action: "cancel" | "retry";
-            reason?: string;
-        };
-        ExecutionTaskActionInput: {
             reason?: string;
         };
         ExecutionLog: {
@@ -30372,10 +29908,6 @@ export interface components {
             requireCapacity?: boolean;
             disks?: components["schemas"]["VirtualMachineDiskChange"][];
             networks?: components["schemas"]["VirtualMachineNetworkChange"][];
-        };
-        VirtualMachinePowerInput: {
-            /** @enum {string} */
-            action: "start" | "stop" | "reboot" | "delete";
         };
         VirtualMachineDevice: {
             id: string;
@@ -31262,10 +30794,10 @@ export interface components {
             scope?: "cluster";
         };
         /**
-         * @description Installation preset only. Legacy preserves existing permissions; selecting workbench or read-only requires regenerating and reviewing the installation manifest.
+         * @description Installation preset only. Selecting workbench or read-only requires regenerating and reviewing the installation manifest.
          * @enum {string}
          */
-        KubernetesAgentActionProfile: "legacy" | "workbench" | "read-only";
+        KubernetesAgentActionProfile: "workbench" | "read-only";
         KubernetesClusterConnectionDetail: {
             mode: components["schemas"]["KubernetesConnectionMode"];
             credentialType: string;
@@ -33458,26 +32990,6 @@ export interface components {
             backendPodCount: number;
             pendingRouteCount: number;
         };
-        KubernetesNetworkTopologyNode: {
-            id: string;
-            name: string;
-            kind: string;
-            state: string;
-            namespace?: string;
-            resourceName?: string;
-            subtitle?: string;
-            badge?: string;
-        };
-        KubernetesNetworkTopologyTrace: {
-            id: string;
-            sourceType: string;
-            state: string;
-            entry: components["schemas"]["KubernetesNetworkTopologyNode"];
-            route: components["schemas"]["KubernetesNetworkTopologyNode"];
-            service?: components["schemas"]["KubernetesNetworkTopologyNode"];
-            backendPods?: components["schemas"]["KubernetesNetworkTopologyNode"][];
-            note?: string;
-        };
         KubernetesNetworkTopology: {
             clusterId: string;
             namespace?: string;
@@ -33491,7 +33003,6 @@ export interface components {
             /** Format: date-time */
             observedAt?: string;
             truncated?: boolean;
-            traces?: components["schemas"]["KubernetesNetworkTopologyTrace"][];
             warnings?: string[];
         };
         KubernetesNetworkTopologyEnvelope: {
@@ -38081,15 +37592,6 @@ export interface components {
         GovernanceStatusEnvelope: {
             data: components["schemas"]["GovernanceStatus"];
         };
-        MCPCapability: {
-            adapterID: string;
-            name: string;
-            description: string;
-            scopes: string[];
-        };
-        MCPCapabilityListEnvelope: {
-            items: components["schemas"]["MCPCapability"][];
-        };
         /** @enum {string} */
         DirectoryEventStatus: "queued" | "processing" | "succeeded" | "failed";
         /** @enum {string} */
@@ -38801,11 +38303,11 @@ export interface components {
             items: components["schemas"]["NetworkSiteProfileBinding"][];
         };
         /**
-         * @description sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
+         * @description Managed proxy runtime engine type.
          * @enum {string}
          */
-        NetworkProxyEngine: "mihomo" | "sing-box" | "v2ray" | "external";
-        /** @description Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection. */
+        NetworkProxyEngine: "mihomo" | "external";
+        /** @description Create an instance using mihomo or external. The external engine requires engineDescriptor for adapter selection. */
         NetworkProxyInstanceInput: {
             id: string;
             name: string;
@@ -38856,14 +38358,6 @@ export interface components {
         };
         NetworkProxyInstanceListEnvelope: {
             items: components["schemas"]["NetworkProxyInstance"][];
-        };
-        /** @description Retained full-configuration SDK input for existing consumers. New partial updates use NetworkProxyConfigurationPatchInput; the HTTP endpoint still accepts full configurations. */
-        NetworkProxyConfigurationInput: {
-            /** Format: int64 */
-            expectedRevision: number;
-            enabled: boolean;
-            /** Format: password */
-            content: string;
         };
         /** @description Rates are numeric for existing clients. When rateState is unknown or gap, numeric placeholders carry no rate information. A known rate requires contiguous sample sequence within one process epoch and an acceptable sampling interval. An absent rateState identifies a legacy response. */
         NetworkProxyTrafficSample: {
@@ -39743,9 +39237,6 @@ export interface components {
             sizeBytes: number;
             truncated: boolean;
             dlp?: components["schemas"]["DockerVolumeDLPDecision"];
-        };
-        DockerVolumeFileContentEnvelope: {
-            data: components["schemas"]["DockerVolumeFileContent"];
         };
         DockerVolumeDLPAuthorizationInput: {
             /** @enum {string} */
@@ -42890,30 +42381,6 @@ export interface components {
         AlertIntegrationTestResultEnvelope: {
             data: components["schemas"]["AlertIntegrationTestResult"];
         };
-        AlertRoute: {
-            id: string;
-            name: string;
-            matchers?: components["schemas"]["StructuredJSONMap"];
-            channelIds?: string[];
-            enabled: boolean;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        AlertRouteInput: {
-            id?: string;
-            name: string;
-            matchers?: components["schemas"]["StructuredJSONMap"];
-            channelIds?: string[];
-            enabled?: boolean;
-        };
-        AlertRouteEnvelope: {
-            data: components["schemas"]["AlertRoute"];
-        };
-        AlertRouteListEnvelope: {
-            items: components["schemas"]["AlertRoute"][];
-        };
         AlertSilence: {
             id: string;
             name: string;
@@ -43066,18 +42533,6 @@ export interface components {
         };
         DockerHostEnvelope: {
             data: components["schemas"]["DockerHost"];
-        };
-        DockerProjectRuntimeLogs: {
-            containerId?: string;
-            truncated?: boolean;
-            projectId: string;
-            serviceName?: string;
-            tailLines: number;
-            content: string;
-            source: string;
-        };
-        DockerProjectRuntimeLogsEnvelope: {
-            data: components["schemas"]["DockerProjectRuntimeLogs"];
         };
         DockerProjectVolume: {
             name?: string;
@@ -43565,7 +43020,6 @@ export type IdentityOutpostRuntimeCapability = components['schemas']['IdentityOu
 export type IdentityRuntimeCapability = components['schemas']['IdentityRuntimeCapability'];
 export type IdentityRuntimeCapabilityEnvelope = components['schemas']['IdentityRuntimeCapabilityEnvelope'];
 export type IdentityResourceStatus = components['schemas']['IdentityResourceStatus'];
-export type IdentityOutpostStatus = components['schemas']['IdentityOutpostStatus'];
 export type IdentityApplicationProviderType = components['schemas']['IdentityApplicationProviderType'];
 export type IdentityApplicationAssignmentSubjectType = components['schemas']['IdentityApplicationAssignmentSubjectType'];
 export type IdentityApplicationAssignmentEffect = components['schemas']['IdentityApplicationAssignmentEffect'];
@@ -44675,7 +44129,6 @@ export type ReleaseBoardListEnvelope = components['schemas']['ReleaseBoardListEn
 export type ExecutionArtifactListEnvelope = components['schemas']['ExecutionArtifactListEnvelope'];
 export type ExecutionTaskListEnvelope = components['schemas']['ExecutionTaskListEnvelope'];
 export type ExecutionTaskControlInput = components['schemas']['ExecutionTaskControlInput'];
-export type ExecutionTaskActionInput = components['schemas']['ExecutionTaskActionInput'];
 export type ExecutionLog = components['schemas']['ExecutionLog'];
 export type ExecutionLogListEnvelope = components['schemas']['ExecutionLogListEnvelope'];
 export type ExecutionTask = components['schemas']['ExecutionTask'];
@@ -44741,7 +44194,6 @@ export type VirtualMachineListEnvelope = components['schemas']['VirtualMachineLi
 export type VirtualMachinePage = components['schemas']['VirtualMachinePage'];
 export type VirtualMachinePageEnvelope = components['schemas']['VirtualMachinePageEnvelope'];
 export type VirtualMachineActionInput = components['schemas']['VirtualMachineActionInput'];
-export type VirtualMachinePowerInput = components['schemas']['VirtualMachinePowerInput'];
 export type VirtualMachineDevice = components['schemas']['VirtualMachineDevice'];
 export type VirtualMachineDeviceListEnvelope = components['schemas']['VirtualMachineDeviceListEnvelope'];
 export type VirtualMachineDetail = components['schemas']['VirtualMachineDetail'];
@@ -45083,8 +44535,6 @@ export type ResourceMonitoringPanel = components['schemas']['ResourceMonitoringP
 export type ResourceMonitoringView = components['schemas']['ResourceMonitoringView'];
 export type ResourceMonitoringEnvelope = components['schemas']['ResourceMonitoringEnvelope'];
 export type KubernetesNetworkTopologySummary = components['schemas']['KubernetesNetworkTopologySummary'];
-export type KubernetesNetworkTopologyNode = components['schemas']['KubernetesNetworkTopologyNode'];
-export type KubernetesNetworkTopologyTrace = components['schemas']['KubernetesNetworkTopologyTrace'];
 export type KubernetesNetworkTopology = components['schemas']['KubernetesNetworkTopology'];
 export type KubernetesNetworkTopologyEnvelope = components['schemas']['KubernetesNetworkTopologyEnvelope'];
 export type KubernetesGatewayClass = components['schemas']['KubernetesGatewayClass'];
@@ -45635,8 +45085,6 @@ export type GovernancePolicyCoverage = components['schemas']['GovernancePolicyCo
 export type GovernanceFinding = components['schemas']['GovernanceFinding'];
 export type GovernanceRecommendationAction = components['schemas']['GovernanceRecommendationAction'];
 export type GovernanceStatusEnvelope = components['schemas']['GovernanceStatusEnvelope'];
-export type MCPCapability = components['schemas']['MCPCapability'];
-export type MCPCapabilityListEnvelope = components['schemas']['MCPCapabilityListEnvelope'];
 export type DirectoryEventStatus = components['schemas']['DirectoryEventStatus'];
 export type DirectorySyncRunMode = components['schemas']['DirectorySyncRunMode'];
 export type DirectorySyncRunStatus = components['schemas']['DirectorySyncRunStatus'];
@@ -45740,7 +45188,6 @@ export type NetworkProxyCapability = components['schemas']['NetworkProxyCapabili
 export type NetworkProxyInstance = components['schemas']['NetworkProxyInstance'];
 export type NetworkProxyInstanceEnvelope = components['schemas']['NetworkProxyInstanceEnvelope'];
 export type NetworkProxyInstanceListEnvelope = components['schemas']['NetworkProxyInstanceListEnvelope'];
-export type NetworkProxyConfigurationInput = components['schemas']['NetworkProxyConfigurationInput'];
 export type NetworkProxyTrafficSample = components['schemas']['NetworkProxyTrafficSample'];
 export type NetworkProxyTrafficEnvelope = components['schemas']['NetworkProxyTrafficEnvelope'];
 export type NetworkProxyConnection = components['schemas']['NetworkProxyConnection'];
@@ -45848,7 +45295,6 @@ export type DockerVolumeDLPEvent = components['schemas']['DockerVolumeDLPEvent']
 export type DockerVolumeDLPPolicyEnvelope = components['schemas']['DockerVolumeDLPPolicyEnvelope'];
 export type DockerVolumeDLPEventListEnvelope = components['schemas']['DockerVolumeDLPEventListEnvelope'];
 export type DockerVolumeFileContent = components['schemas']['DockerVolumeFileContent'];
-export type DockerVolumeFileContentEnvelope = components['schemas']['DockerVolumeFileContentEnvelope'];
 export type DockerVolumeDLPAuthorizationInput = components['schemas']['DockerVolumeDLPAuthorizationInput'];
 export type DockerVolumeDLPAuthorization = components['schemas']['DockerVolumeDLPAuthorization'];
 export type DockerVolumeDLPAppealInput = components['schemas']['DockerVolumeDLPAppealInput'];
@@ -46251,10 +45697,6 @@ export type AlertIntegrationTestInput = components['schemas']['AlertIntegrationT
 export type AlertIngestItem = components['schemas']['AlertIngestItem'];
 export type AlertIntegrationTestResult = components['schemas']['AlertIntegrationTestResult'];
 export type AlertIntegrationTestResultEnvelope = components['schemas']['AlertIntegrationTestResultEnvelope'];
-export type AlertRoute = components['schemas']['AlertRoute'];
-export type AlertRouteInput = components['schemas']['AlertRouteInput'];
-export type AlertRouteEnvelope = components['schemas']['AlertRouteEnvelope'];
-export type AlertRouteListEnvelope = components['schemas']['AlertRouteListEnvelope'];
 export type AlertSilence = components['schemas']['AlertSilence'];
 export type AlertSilenceInput = components['schemas']['AlertSilenceInput'];
 export type AlertSilenceEnvelope = components['schemas']['AlertSilenceEnvelope'];
@@ -46274,8 +45716,6 @@ export type NotificationTemplateEnvelope = components['schemas']['NotificationTe
 export type NotificationTemplateListEnvelope = components['schemas']['NotificationTemplateListEnvelope'];
 export type DockerHostInput = components['schemas']['DockerHostInput'];
 export type DockerHostEnvelope = components['schemas']['DockerHostEnvelope'];
-export type DockerProjectRuntimeLogs = components['schemas']['DockerProjectRuntimeLogs'];
-export type DockerProjectRuntimeLogsEnvelope = components['schemas']['DockerProjectRuntimeLogsEnvelope'];
 export type DockerProjectVolume = components['schemas']['DockerProjectVolume'];
 export type DockerProjectVolumeListEnvelope = components['schemas']['DockerProjectVolumeListEnvelope'];
 export type DockerProjectVolumeFileEntry = components['schemas']['DockerProjectVolumeFileEntry'];
@@ -54695,68 +54135,6 @@ export interface operations {
             501: components["responses"]["Error"];
         };
     };
-    cancelExecutionTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                taskID: components["parameters"]["TaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ExecutionTaskActionInput"];
-            };
-        };
-        responses: {
-            /** @description Accepted action with the current task state, not proof of completion. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExecutionTaskEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            501: components["responses"]["Error"];
-        };
-    };
-    retryExecutionTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                taskID: components["parameters"]["TaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ExecutionTaskActionInput"];
-            };
-        };
-        responses: {
-            /** @description Accepted action with the current task state, not proof of completion. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExecutionTaskEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            501: components["responses"]["Error"];
-        };
-    };
     listExecutionTaskArtifacts: {
         parameters: {
             query?: never;
@@ -55909,38 +55287,6 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
-    powerVirtualMachine: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                vmID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VirtualMachinePowerInput"];
-            };
-        };
-        responses: {
-            /** @description Virtual machine power action accepted. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VirtualizationOperationEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
     getVirtualMachineMetrics: {
         parameters: {
             query?: {
@@ -56004,31 +55350,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description WebSocket protocol upgraded to the provider VNC console stream. */
-            101: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            403: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    streamVirtualMachineConsoleNoVNC: {
-        parameters: {
-            query?: {
-                /** @description Short-lived console token. */
-                token?: string;
-            };
-            header?: never;
-            path: {
-                vmID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description WebSocket protocol upgraded to the provider noVNC console stream. */
             101: {
                 headers: {
                     [name: string]: unknown;
@@ -63023,35 +62344,6 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
-    validateAlertRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Compatibility token retained in the legacy path; preview evaluation does not resolve a persisted rule. */
-                ruleID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlertRuleInput"];
-            };
-        };
-        responses: {
-            /** @description Alert rule evaluation preview. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlertRuleTestResultEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
     testAlertRule: {
         parameters: {
             query?: never;
@@ -67779,26 +67071,6 @@ export interface operations {
             409: components["responses"]["ComputeError"];
         };
     };
-    listMCPCapabilities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description MCP adapter capability list. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MCPCapabilityListEnvelope"];
-                };
-            };
-        };
-    };
     getPublicMarketplaceCatalog: {
         parameters: {
             query?: never;
@@ -70960,86 +70232,6 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
-    createScopeGrant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ScopeGrantInput"];
-            };
-        };
-        responses: {
-            /** @description Created resource scope grant. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScopeGrantEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    updateScopeGrant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scopeGrantID: components["parameters"]["ScopeGrantID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ScopeGrantInput"];
-            };
-        };
-        responses: {
-            /** @description Updated resource scope grant. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScopeGrantEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    deleteScopeGrant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scopeGrantID: components["parameters"]["ScopeGrantID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Resource scope grant deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
     listUserScopeGrants: {
         parameters: {
             query?: never;
@@ -72267,31 +71459,6 @@ export interface operations {
             };
         };
     };
-    createIdentityPolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["IdentityPolicyInput"];
-            };
-        };
-        responses: {
-            /** @description Created identity policy. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IdentityPolicyEnvelope"];
-                };
-            };
-            400: components["responses"]["IdentityError"];
-        };
-    };
     getIdentityPolicy: {
         parameters: {
             query?: never;
@@ -72340,27 +71507,6 @@ export interface operations {
                 };
             };
             400: components["responses"]["IdentityError"];
-            404: components["responses"]["IdentityError"];
-        };
-    };
-    deleteIdentityPolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identityPolicyID: components["parameters"]["IdentityPolicyID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Identity policy deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             404: components["responses"]["IdentityError"];
         };
     };
@@ -72535,51 +71681,6 @@ export interface operations {
             };
             400: components["responses"]["IdentityError"];
             404: components["responses"]["IdentityError"];
-        };
-    };
-    listIdentityOIDCClients: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Identity OIDC clients across providers. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OIDCClientListEnvelope"];
-                };
-            };
-        };
-    };
-    createIdentityOIDCClient: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OIDCClientInput"];
-            };
-        };
-        responses: {
-            /** @description Created OIDC client without the one-time client secret. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OIDCClientEnvelope"];
-                };
-            };
-            400: components["responses"]["IdentityError"];
         };
     };
     listIdentityProviderOIDCClients: {
@@ -77320,35 +76421,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    triggerWorkflowRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkflowTriggerRequest"];
-            };
-        };
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRunEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
     getWorkflowRun: {
         parameters: {
             query?: never;
@@ -77772,35 +76844,6 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
-    healAlertEventRecord: {
-        parameters: {
-            query?: {
-                policyId?: string;
-            };
-            header?: never;
-            path: {
-                eventID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GenericDataEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
     createOriginalHealingRequest: {
         parameters: {
             query?: never;
@@ -77961,33 +77004,6 @@ export interface operations {
         responses: {
             /** @description Authorized operation result; legacy response fields are preserved. */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GenericDataEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    startDirectorySynchronization: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                connectionID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78308,39 +77324,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DockerVolumeDLPEventListEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    readDockerProjectVolumeFile: {
-        parameters: {
-            query: {
-                serviceName?: string;
-                target: string;
-                path: string;
-                limitBytes?: number;
-            };
-            header?: never;
-            path: {
-                dockerProjectID: components["parameters"]["DockerProjectID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DockerVolumeFileContentEnvelope"];
                 };
             };
             400: components["responses"]["Error"];
@@ -79214,31 +78197,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NetworkEndpointPresenceEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    getNetworkSessionCommand: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                commandID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Read command progress only after authorizing its parent session scope. Applied ACK is distinct from verified network effects. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NetworkSessionCommandEnvelope"];
                 };
             };
             400: components["responses"]["Error"];
@@ -84833,34 +83791,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    cancelDirectoryConnectionSync: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                connectionID: components["parameters"]["DirectoryConnectionID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Cancelled active directory sync run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DirectoryActionResultEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     listDirectoryConflicts: {
         parameters: {
             query?: {
@@ -86895,88 +85825,6 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
-    listOnCallRoutes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description On-call assignment rules. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnCallAssignmentRuleListEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    createOnCallRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OnCallAssignmentRuleInput"];
-            };
-        };
-        responses: {
-            /** @description Created on-call assignment rule. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnCallAssignmentRuleEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    updateOnCallRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                routeID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OnCallAssignmentRuleInput"];
-            };
-        };
-        responses: {
-            /** @description Updated on-call assignment rule. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnCallAssignmentRuleEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
     getCurrentOnCall: {
         parameters: {
             query: {
@@ -87355,88 +86203,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertIntegrationEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listAlertRoutes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Alert routes. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlertRouteListEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    createAlertRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlertRouteInput"];
-            };
-        };
-        responses: {
-            /** @description Created alert route. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlertRouteEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    updateAlertRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                routeID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlertRouteInput"];
-            };
-        };
-        responses: {
-            /** @description Updated alert route. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlertRouteEnvelope"];
                 };
             };
             400: components["responses"]["Error"];
@@ -87875,35 +86641,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperationStatusResponse"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    getDockerProjectRuntimeLogs: {
-        parameters: {
-            query?: {
-                serviceName?: string;
-                tail?: number;
-            };
-            header?: never;
-            path: {
-                dockerProjectID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Docker project runtime logs. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DockerProjectRuntimeLogsEnvelope"];
                 };
             };
             400: components["responses"]["Error"];

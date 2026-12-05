@@ -435,15 +435,12 @@ var deliveryMutationRules = []deliveryMutationRule{
 	{method: "POST", prefix: "/api/v1/delivery-batches/", suffix: "/cancel", resourceKind: "DeliveryBatch", action: "cancel", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/delivery-batches", resourceKind: "DeliveryBatch", action: "trigger", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{prefix: "/api/v1/delivery-workflows", resourceKind: "DeliveryWorkflow", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
-	{prefix: "/api/v1/workflows/trigger", resourceKind: "Workflow", action: "trigger", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/workflow-requests", resourceKind: "WorkflowRequest", action: "trigger", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{prefix: "/api/v1/workflows/", suffix: "/approve", resourceKind: "WorkflowApproval", action: "approve", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{prefix: "/api/v1/workflows/", suffix: "/reject", resourceKind: "WorkflowApproval", action: "reject", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{prefix: "/api/v1/registries", resourceKind: "RegistryConnection", permission: appaccess.PermDeliveryRegistriesManage},
 	{prefix: "/api/v1/releases/trigger", resourceKind: "Release", action: "trigger", permission: appaccess.PermDeliveryReleasesTrigger, scopeRequired: true},
-	{prefix: "/api/v1/delivery/execution-tasks/", suffix: "/cancel", resourceKind: "ExecutionTask", action: "cancel", permission: appaccess.PermDeliveryExecutionTasksManage, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/delivery/execution-tasks/", suffix: "/rollout", resourceKind: "ManifestDeployment", action: "trigger", permission: appaccess.PermDeliveryManifestDeploymentsManage, scopeRequired: true},
-	{prefix: "/api/v1/delivery/execution-tasks/", suffix: "/retry", resourceKind: "ExecutionTask", action: "retry", permission: appaccess.PermDeliveryExecutionTasksManage, scopeRequired: true},
 	{prefix: "/api/v1/delivery/blueprints", contains: "/render-spec", resourceKind: "DeliveryBlueprint", action: "render", permission: appaccess.PermDeliveryApplicationsCreate, scopeRequired: true},
 	{prefix: "/api/v1/delivery/blueprints", contains: "/bootstrap-application", resourceKind: "DeliveryBlueprint", action: "bootstrap", permission: appaccess.PermDeliveryApplicationsCreate, scopeRequired: true},
 	{prefix: "/api/v1/delivery/blueprints", resourceKind: "DeliveryBlueprint", permission: appaccess.PermDeliveryApplicationsCreate, scopeRequired: true},
@@ -467,8 +464,6 @@ func monitoringMutationSecuritySurface(method, path string) (nonPlatformMutation
 		return nonPlatformMutationEntry("ObservabilityDataSource", nonPlatformMutationAction(method, path), appaccess.PermObserveLogDataSourcesManage, false), true
 	case strings.HasPrefix(path, "/api/v1/alerts/"):
 		return nonPlatformMutationEntry("Alert", monitoringAlertAction(path), monitoringAlertPermission(path), false), true
-	case strings.HasPrefix(path, "/api/v1/alert-events/") && strings.HasSuffix(path, "/heal"):
-		return nonPlatformMutationEntry("AlertEvent", "heal", appaccess.PermObserveHealingManage, false), true
 	case strings.HasPrefix(path, "/api/v1/alert-events/"):
 		return nonPlatformMutationEntry("AlertEvent", monitoringAlertAction(path), appaccess.PermObserveAlertsAcknowledge, false), true
 	case strings.HasPrefix(path, "/api/v1/healing-runs/"):
@@ -489,8 +484,6 @@ func monitoringMutationSecuritySurface(method, path string) (nonPlatformMutation
 		return nonPlatformMutationEntry("AlertSilence", nonPlatformMutationAction(method, path), appaccess.PermObserveAlertsManage, false), true
 	case strings.HasPrefix(path, "/api/v1/notification-channels"):
 		return nonPlatformMutationEntry("NotificationChannel", nonPlatformMutationAction(method, path), appaccess.PermObserveNotificationsManage, false), true
-	case strings.HasPrefix(path, "/api/v1/alert-routes"):
-		return nonPlatformMutationEntry("AlertRoute", nonPlatformMutationAction(method, path), appaccess.PermObserveNotificationsManage, false), true
 	}
 	return nonPlatformMutationSecuritySurfaceEntry{}, false
 }
@@ -532,8 +525,6 @@ func runtimeMutationSecuritySurface(method, path string) (nonPlatformMutationSec
 		return nonPlatformMutationEntry("VirtualMachinePlan", "plan", appaccess.PermVirtualizationVMsView, false), true
 	case path == "/api/v1/virtualization/vms":
 		return nonPlatformMutationEntry("VirtualMachine", "create", appaccess.PermVirtualizationVMsCreate, false), true
-	case strings.HasSuffix(path, "/power"):
-		return nonPlatformMutationEntry("VirtualMachine", "power", appaccess.PermVirtualizationVMsPower, false), true
 	case strings.HasPrefix(path, "/api/v1/virtualization/vms"):
 		entry := nonPlatformMutationEntry("VirtualMachine", nonPlatformMutationAction(method, path), appaccess.PermVirtualizationVMsManage, false)
 		entry.DynamicPermission = true
@@ -695,8 +686,6 @@ func accessMutationSecuritySurface(method, path string) (nonPlatformMutationSecu
 		return nonPlatformMutationEntry("DirectorySyncRun", nonPlatformMutationAction(method, path), appaccess.PermAccessDirectorySync, false), true
 	case strings.HasPrefix(path, "/api/v1/access/directory-connections"):
 		return nonPlatformMutationEntry("DirectoryConnection", nonPlatformMutationAction(method, path), appaccess.PermAccessDirectoryManage, false), true
-	case strings.HasPrefix(path, "/api/v1/access/scope-grants"):
-		return nonPlatformMutationEntry("ScopeGrant", nonPlatformMutationAction(method, path), appaccess.PermAccessScopeGrantsManage, false), true
 	case (strings.HasPrefix(path, "/api/v1/access/users/") || strings.HasPrefix(path, "/api/v1/access/teams/")) && strings.Contains(path, "/scope-grants"):
 		return nonPlatformMutationEntry("ScopeGrant", nonPlatformMutationAction(method, path), appaccess.PermAccessScopeGrantsManage, false), true
 	case strings.HasPrefix(path, "/api/v1/access/users"):
@@ -748,8 +737,8 @@ func aiGatewayMutationSecuritySurface(method, path string) (nonPlatformMutationS
 func pluginMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
 	switch {
 	case method == http.MethodPost && path == "/api/v1/plugins/:pluginID/actions":
-		entry := nonPlatformMutationEntry("Plugin", "invoke", appaccess.PermPluginManage, false)
-		// The active actions use plugin.manage, diagnostic reads use plugin.view,
+		entry := nonPlatformMutationEntry("Plugin", "invoke", appaccess.PermPluginConfigure, false)
+		// The active actions use plugin.configure, diagnostic reads use plugin.view,
 		// and both check the installed manifest's required permissions.
 		entry.DynamicPermission = true
 		return entry, true
@@ -766,7 +755,7 @@ func pluginMutationSecuritySurface(method, path string) (nonPlatformMutationSecu
 	case method == "DELETE" && strings.HasPrefix(path, "/api/v1/plugins/"):
 		return nonPlatformMutationEntry("Plugin", "remove", appaccess.PermPluginRemove, false), true
 	case strings.HasPrefix(path, "/api/v1/plugins/"):
-		return nonPlatformMutationEntry("Plugin", nonPlatformMutationAction(method, path), appaccess.PermPluginManage, false), true
+		return nonPlatformMutationEntry("Plugin", nonPlatformMutationAction(method, path), appaccess.PermPluginConfigure, false), true
 	}
 	return nonPlatformMutationSecuritySurfaceEntry{}, false
 }
@@ -1341,7 +1330,7 @@ func assertPluginSandboxMutationSurface(t *testing.T, entry pluginSandboxSurface
 	if !ok || mutation.PermissionKey != entry.Permission || mutation.Action != "invoke" || !mutation.DynamicPermission || !mutation.AuditRequired {
 		t.Fatalf("unexpected mutation security entry: %#v", mutation)
 	}
-	if len(entry.ActionPermissions[appaccess.PermPluginView]) != 3 || len(entry.ActionPermissions[appaccess.PermPluginManage]) != 2 {
+	if len(entry.ActionPermissions[appaccess.PermPluginView]) != 3 || len(entry.ActionPermissions[appaccess.PermPluginConfigure]) != 2 {
 		t.Fatalf("unexpected sandbox action permissions: %#v", entry.ActionPermissions)
 	}
 	for permission, actions := range entry.ActionPermissions {

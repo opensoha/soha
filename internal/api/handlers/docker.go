@@ -8,10 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/gorilla/websocket"
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
@@ -51,8 +49,6 @@ type DockerProjectService interface {
 }
 
 type DockerProjectRuntimeService interface {
-	GetProjectLogs(context.Context, domainidentity.Principal, string, string, int) (domaindocker.ProjectRuntimeLogs, error)
-	StreamProjectLogs(context.Context, domainidentity.Principal, string, string, int, io.Writer) error
 	QueryProjectLogs(context.Context, domainidentity.Principal, string, domainresource.LogQuery) (domainresource.LogPage, error)
 	IssueProjectLogStreamTicket(context.Context, domainidentity.Principal, domainidentity.AccessContext, string, domainresource.LogQuery) (domainidentity.StreamTicket, error)
 	StreamProjectLogEventsFromTicket(context.Context, domainidentity.Principal, domainidentity.AccessContext, string, func(domainresource.LogStreamEvent) error) error
@@ -464,15 +460,6 @@ func (h *DockerHandler) StartContainer(c *gin.Context) {
 	apiresponse.Item(c, http.StatusAccepted, item)
 }
 
-func (h *DockerHandler) GetProjectLogs(c *gin.Context) {
-	item, err := h.projectRuntime.GetProjectLogs(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("id"), c.Query("serviceName"), queryInt(c, "tailLines", 200))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
 func (h *DockerHandler) QueryProjectLogs(c *gin.Context) {
 	var query domainresource.LogQuery
 	if err := c.ShouldBindJSON(&query); err != nil {
@@ -528,75 +515,6 @@ func (h *DockerHandler) StreamProjectLogEvents(c *gin.Context) {
 	case <-readDone:
 		session.Cancel()
 		<-streamDone
-	}
-}
-
-func (h *DockerHandler) StreamProjectLogs(c *gin.Context) {
-	conn, err := podTerminalUpgrader.Upgrade(c.Writer, c.Request, nil)
-	if err != nil {
-		return
-	}
-	defer func() { _ = conn.Close() }()
-	configureWebSocketReadLimit(conn)
-
-	ctx, cancel := context.WithCancel(c.Request.Context())
-	defer cancel()
-
-	var writeMu sync.Mutex
-	go func() {
-		ticker := time.NewTicker(podLogPingInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if err := writeControlMessage(conn, &writeMu, websocket.PingMessage, nil); err != nil {
-					cancel()
-					return
-				}
-			}
-		}
-	}()
-
-	streamErrCh := make(chan error, 1)
-	go func() {
-		streamErrCh <- h.projectRuntime.StreamProjectLogs(
-			ctx,
-			apiMiddleware.PrincipalFromContext(c),
-			c.Param("id"),
-			c.Query("serviceName"),
-			queryInt(c, "tailLines", 100),
-			&logStreamWriter{conn: conn, writeMu: &writeMu},
-		)
-	}()
-
-	readDone := make(chan struct{})
-	go func() {
-		defer close(readDone)
-		for {
-			_, payload, err := conn.ReadMessage()
-			if err != nil {
-				cancel()
-				return
-			}
-			var message terminalMessage
-			if err := json.Unmarshal(payload, &message); err != nil {
-				continue
-			}
-			if message.Type == "close" {
-				cancel()
-				return
-			}
-		}
-	}()
-
-	select {
-	case err := <-streamErrCh:
-		_ = err
-		_ = writeTerminalMessage(conn, &writeMu, terminalMessage{Type: "exit", Message: streamExitMessage(streamExitKindDockerLogs)})
-	case <-readDone:
-		_ = writeTerminalMessage(conn, &writeMu, terminalMessage{Type: "exit", Message: streamExitMessage(streamExitKindDockerLogs)})
 	}
 }
 
@@ -687,23 +605,6 @@ func (h *DockerHandler) ListProjectVolumeFiles(c *gin.Context) {
 		Target:      c.Query("target"),
 		Path:        c.Query("path"),
 		Limit:       queryInt(c, "limit", 200),
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *DockerHandler) ReadProjectVolumeFile(c *gin.Context) {
-	c.Header("Cache-Control", "no-store")
-	item, err := h.projectStorage.ReadProjectVolumeFile(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("id"), domaindocker.ProjectVolumeFileReadInput{
-		SessionID:     apiMiddleware.AccessContextFromContext(c).SessionID,
-		ServiceName:   c.Query("serviceName"),
-		Target:        c.Query("target"),
-		Path:          c.Query("path"),
-		Authorization: c.GetHeader("X-Soha-DLP-Authorization"),
-		LimitBytes:    int64(queryInt(c, "limitBytes", 262144)),
 	})
 	if err != nil {
 		writeError(c, err)

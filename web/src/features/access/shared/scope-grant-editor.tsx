@@ -17,7 +17,7 @@ export type ScopeGrantFormValues = {
   enabled: boolean
   environmentIds?: string[]
   role?: string
-  scopeType: 'delivery' | 'legacy' | 'platform'
+  scopeType: 'delivery' | 'platform'
   subjectId?: string
   subjectType?: 'team' | 'user'
 }
@@ -287,9 +287,6 @@ export function ScopeGrantEditor({
 
   const scopeOptions = useMemo(
     () => [
-      ...(editing?.scopeType === 'legacy'
-        ? [{ label: '交付范围（兼容）', value: 'legacy' as const }]
-        : []),
       {
         disabled: !canViewDelivery && editing?.scopeType !== 'delivery',
         label: '交付范围',

@@ -6,8 +6,6 @@ import type {
   NotificationMatchers,
   NotificationPolicyFormValues,
   NotificationPolicyPayload,
-  NotificationRouteFormValues,
-  NotificationRoutePayload,
   NotificationSilence,
   NotificationSilenceFormValues,
   NotificationSilencePayload,
@@ -72,17 +70,6 @@ export function buildNotificationChannelPayload(
   }
 }
 
-export function buildNotificationRoutePayload(
-  values: NotificationRouteFormValues,
-): NotificationRoutePayload {
-  return {
-    name: toText(values.name),
-    matchers: parseObservabilityJson(toText(values.matchers || '{}'), emptyPayloadMap()),
-    channelIds: splitList(values.channelIds),
-    enabled: Boolean(values.enabled),
-  }
-}
-
 export function buildNotificationSilencePayload(
   values: NotificationSilenceFormValues,
 ): NotificationSilencePayload {
@@ -102,11 +89,6 @@ export function resolveChannelEndpoint(config?: NotificationChannelConfig) {
     if (typeof value === 'string' && value.trim()) return value.trim()
   }
   return '-'
-}
-
-export function stringifyNotificationMatchers(matchers?: NotificationMatchers) {
-  if (!matchers || Object.keys(matchers).length === 0) return '{}'
-  return JSON.stringify(matchers)
 }
 
 export function prettyNotificationJson(value: unknown) {

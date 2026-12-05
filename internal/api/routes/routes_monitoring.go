@@ -66,7 +66,6 @@ func registerAlertRuleRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.GET("/alert-rules/:ruleID", deps.Monitoring.GetRule)
 	protected.POST("/alert-rules", deps.Monitoring.CreateRule)
 	protected.PUT("/alert-rules/:ruleID", deps.Monitoring.UpdateRule)
-	protected.POST("/alert-rules/:ruleID/validate", deps.Monitoring.TestRule)
 	protected.POST("/alert-rules/:ruleID/test", deps.Monitoring.TestRule)
 	protected.GET("/alert-rule-runs", deps.Monitoring.ListRuleRuns)
 }
@@ -77,7 +76,6 @@ func registerAlertEventRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.GET("/alert-events/:eventID", deps.Monitoring.GetEvent)
 	protected.POST("/alert-events/:eventID/acknowledge", deps.Monitoring.AcknowledgeEvent)
 	protected.POST("/alert-events/:eventID/resolve", deps.Monitoring.ResolveEvent)
-	protected.POST("/alert-events/:eventID/heal", deps.Monitoring.HealEvent)
 	protected.POST("/alert-events/:eventID/healing-requests", deps.Monitoring.CreateOriginalHealingRequest)
 	protected.GET("/alert-events/:eventID/healing-requests/:requestID", deps.Monitoring.GetOriginalHealingRequest)
 	protected.POST("/healing-runs/:runID/approve", deps.Monitoring.ApproveHealingRun)
@@ -113,9 +111,6 @@ func registerOnCallRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.GET("/oncall/assignment-rules", deps.Monitoring.ListOnCallAssignmentRules)
 	protected.POST("/oncall/assignment-rules", deps.Monitoring.CreateOnCallAssignmentRule)
 	protected.PUT("/oncall/assignment-rules/:ruleID", deps.Monitoring.UpdateOnCallAssignmentRule)
-	protected.GET("/oncall/routes", deps.Monitoring.ListOnCallAssignmentRules)
-	protected.POST("/oncall/routes", deps.Monitoring.CreateOnCallAssignmentRule)
-	protected.PUT("/oncall/routes/:routeID", deps.Monitoring.UpdateOnCallAssignmentRule)
 	protected.GET("/oncall/current", deps.Monitoring.GetCurrentOnCall)
 	protected.GET("/oncall/resolve", deps.Monitoring.ResolveOnCall)
 	protected.GET("/oncall/tasks", deps.Monitoring.ListOnCallTasks)
@@ -129,7 +124,4 @@ func registerAlertDeliveryRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.GET("/notification-channels", deps.Monitoring.ListChannels)
 	protected.POST("/notification-channels", deps.Monitoring.CreateChannel)
 	protected.PUT("/notification-channels/:channelID", deps.Monitoring.UpdateChannel)
-	protected.GET("/alert-routes", deps.Monitoring.ListRoutes)
-	protected.POST("/alert-routes", deps.Monitoring.CreateRoute)
-	protected.PUT("/alert-routes/:routeID", deps.Monitoring.UpdateRoute)
 }

@@ -39,7 +39,7 @@ func TestAgentProviderEndpointConfigurationGatesRegistration(t *testing.T) {
 
 func TestAgentPluginInstallConfigureAndDisable(t *testing.T) {
 	service := New(newMemoryPluginRepo(), appaccess.NewPermissionResolver(stubRolePermissions{
-		"manager": {appaccess.PermPluginInstall, appaccess.PermPluginView, appaccess.PermPluginManage, appaccess.PermPlatformExtensionsView},
+		"manager": {appaccess.PermPluginInstall, appaccess.PermPluginView, appaccess.PermPluginConfigure, appaccess.PermPluginLifecycle, appaccess.PermPlatformExtensionsView},
 	}), nil)
 	principal := domainidentity.Principal{Roles: []string{"manager"}}
 	var manifest domainplugin.PluginManifest

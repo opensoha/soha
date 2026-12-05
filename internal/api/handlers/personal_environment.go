@@ -106,7 +106,7 @@ func (h *copilotPersonalEnvironmentHandler) ChangePersonalEnvironment(c *gin.Con
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	var fields map[string]json.RawMessage
-	if err := decoder.Decode(&req); err != nil || decoder.Decode(&struct{}{}) != io.EOF || json.Unmarshal(body, &fields) != nil || !req.Action.Valid() || (fields["templateId"] != nil && (req.Action != sohaapi.Wake || req.TemplateID == "")) {
+	if err := decoder.Decode(&req); err != nil || decoder.Decode(&struct{}{}) != io.EOF || json.Unmarshal(body, &fields) != nil || !req.Action.Valid() || (fields["templateId"] != nil && (req.Action != sohaapi.PersonalEnvironmentActionRequestActionWake || req.TemplateID == "")) {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid personal environment action")
 		return
 	}

@@ -2820,7 +2820,7 @@ func TestListPersonalAccessTokensDefaultsToOwnerAndAllowsManageScopeAll(t *testi
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
 			"developer": {appaccess.PermAIGatewayView},
-			"admin":     {appaccess.PermAIGatewayManage},
+			"admin":     testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -2863,7 +2863,7 @@ func TestManageCanRevokeAnotherUsersPersonalAccessToken(t *testing.T) {
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
 			"developer": {appaccess.PermAIGatewayInvoke},
-			"admin":     {appaccess.PermAIGatewayManage},
+			"admin":     testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -2934,9 +2934,7 @@ func TestCreateServiceAccountTokenUsesServiceAccountRolePermissions(t *testing.T
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayManage,
-			},
+			"admin": testGatewayManagePermissions(),
 			"ci-role": {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryBuildsTrigger,
@@ -2979,7 +2977,7 @@ func TestRotateServiceAccountTokenUsesCurrentServiceAccountPermissions(t *testin
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin":   {appaccess.PermAIGatewayManage},
+			"admin":   testGatewayManagePermissions(),
 			"ci-role": {appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryBuildsTrigger},
 		},
 	}), nil, repo)
@@ -3015,7 +3013,7 @@ func TestListServiceAccountTokensRequiresManageAndHidesHashFromJSON(t *testing.T
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin":     {appaccess.PermAIGatewayManage},
+			"admin":     testGatewayManagePermissions(),
 			"developer": {appaccess.PermAIGatewayView},
 		},
 	}), nil, repo)
@@ -3044,7 +3042,7 @@ func TestCreateAIClientRequiresManageAndPersistsClient(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -3066,7 +3064,7 @@ func TestCreateAIClientPendingCreatesRegistrationApprovalRequest(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -3098,7 +3096,7 @@ func TestApproveAIClientRegistrationActivatesClient(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -3135,7 +3133,7 @@ func TestCreateToolGrantDefaultsRiskFromKnownTool(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -3157,7 +3155,7 @@ func TestCreateToolGrantDefaultsRiskFromInjectedProvider(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 	service.SetCapabilityProviders(testCapabilityProvider{
@@ -3184,7 +3182,7 @@ func TestCreateAccessPolicyAndSkillBindingRequireManage(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -3221,7 +3219,7 @@ func TestCreateSkillBindingUsesInjectedProvider(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 	service.SetCapabilityProviders(testCapabilityProvider{
@@ -3295,7 +3293,7 @@ func TestGovernanceStatusSummarizesTokensAuditAndPolicyCoverage(t *testing.T) {
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -3429,7 +3427,7 @@ func TestGovernanceStatusReportsResourceScopeCoverageHealth(t *testing.T) {
 		}
 		return newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 			matrix: map[string][]string{
-				"admin": {appaccess.PermAIGatewayManage},
+				"admin": testGatewayManagePermissions(),
 			},
 		}), nil, repo)
 	}
@@ -3608,7 +3606,7 @@ func governanceHealthyControlRepo() *memoryGatewayRepository {
 func governanceAdminPermissions() *appaccess.PermissionResolver {
 	return appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	})
 }
@@ -3682,7 +3680,7 @@ func TestGovernanceStatusFlagsUnguardedHighRiskAllows(t *testing.T) {
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -3712,7 +3710,7 @@ func TestGovernanceStatusUsesInjectedCapabilityProvider(t *testing.T) {
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 	service.SetCapabilityProviders(testCapabilityProvider{
@@ -3788,16 +3786,7 @@ func TestGatewayGovernanceListRuntimeTools(t *testing.T) {
 	repo := newGatewayGovernanceListRepository(time.Now().UTC())
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayView,
-				appaccess.PermAIGatewayInvoke,
-				appaccess.PermAIGatewayApprovalsManage,
-				appaccess.PermAIGatewayClientsManage,
-				appaccess.PermAIGatewayGrantsManage,
-				appaccess.PermAIGatewayPoliciesManage,
-				appaccess.PermAIGatewaySkillsManage,
-				appaccess.PermAIGatewayTokensManage,
-			},
+			"admin": testGatewayManagePermissions(appaccess.PermAIGatewayInvoke),
 		},
 	}), &captureAuditRecorder{}, repo)
 	principal := testPrincipal("admin")
@@ -4027,13 +4016,10 @@ func TestGatewayApprovalRelayCallAndCacheRuntimeTools(t *testing.T) {
 	})
 	service := newTestServiceWithRelay(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayView,
-				appaccess.PermAIGatewayInvoke,
-				appaccess.PermAIGatewayApprovalsManage,
-				appaccess.PermAIGatewayRelayView,
-				appaccess.PermAIGatewayRelayManage,
-			},
+			"admin": append(
+				testGatewayApprovalsPermissions(appaccess.PermAIGatewayView, appaccess.PermAIGatewayInvoke, appaccess.PermAIGatewayRelayView),
+				testGatewayRelayManagePermissions()...,
+			),
 			"relay-viewer": {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermAIGatewayRelayView,
@@ -4115,7 +4101,7 @@ func TestGovernanceStatusFlagsUnscopedHighRiskAllows(t *testing.T) {
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -6607,11 +6593,10 @@ func TestApproveApprovalRequestAppliesOutputRedactionPolicy(t *testing.T) {
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayManage,
+			"admin": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
+			),
 			"developer": {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
@@ -6674,11 +6659,10 @@ func TestApproveApprovalRequestWritesProviderUsageSummaryToAudit(t *testing.T) {
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayManage,
+			"admin": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsView,
-			},
+			),
 			"developer": {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsView,
@@ -6797,12 +6781,11 @@ func TestApproveApprovalRequestExecutesThroughOwningService(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayManage,
+			"admin": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryBuildsTrigger,
 				appaccess.PermDeliveryReleasesTrigger,
-			},
+			),
 			"developer": {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryBuildsTrigger,
@@ -6839,12 +6822,11 @@ func TestApproveApprovalRequestCanTriggerRollbackDeliveryAction(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayManage,
+			"admin": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryBuildsTrigger,
 				appaccess.PermDeliveryReleasesTrigger,
-			},
+			),
 			"developer": {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryBuildsTrigger,
@@ -6894,12 +6876,11 @@ func TestRejectAndCancelApprovalRequestTransitionWithoutMutation(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayManage,
+			"admin": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryBuildsTrigger,
 				appaccess.PermDeliveryReleasesTrigger,
-			},
+			),
 			"developer": {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryBuildsTrigger,
@@ -6960,7 +6941,7 @@ func TestListApprovalRequestsExpiresTimedOutRequests(t *testing.T) {
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -7005,7 +6986,7 @@ func TestListApprovalRequestsFiltersByID(t *testing.T) {
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -7128,20 +7109,18 @@ func TestApprovalRequestStoresRoutingAndRestrictsDecisionCandidates(t *testing.T
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {
-				appaccess.PermAIGatewayManage,
+			"admin": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
+			),
 			"developer": {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
 			},
-			"release-manager": {
-				appaccess.PermAIGatewayManage,
+			"release-manager": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
+			),
 		},
 	}), nil, repo)
 	service.SetDeliveryServices(apps, &fakeDeliveryService{})
@@ -7199,11 +7178,10 @@ func TestApprovalRequestResolvesOnCallCandidate(t *testing.T) {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
 			},
-			"release-manager": {
-				appaccess.PermAIGatewayManage,
+			"release-manager": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
+			),
 		},
 	}), nil, repo)
 	oncall := &fakeOnCallResolver{
@@ -7287,11 +7265,10 @@ func TestApprovalRequestRequiresMultipleApprovalsBeforeReplay(t *testing.T) {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
 			},
-			"release-manager": {
-				appaccess.PermAIGatewayManage,
+			"release-manager": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
+			),
 		},
 	}), nil, repo)
 	service.SetDeliveryServices(apps, &fakeDeliveryService{})
@@ -7437,11 +7414,10 @@ func TestApprovalRequestAnyModeReplaysWhenAnyQuotaMatches(t *testing.T) {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
 			},
-			"release-manager": {
-				appaccess.PermAIGatewayManage,
+			"release-manager": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
+			),
 		},
 	}), nil, repo)
 	service.SetDeliveryServices(apps, &fakeDeliveryService{})
@@ -7509,16 +7485,14 @@ func TestApprovalRequestAdvancesApprovalStagesBeforeReplay(t *testing.T) {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
 			},
-			"release-manager": {
-				appaccess.PermAIGatewayManage,
+			"release-manager": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
-			"security-reviewer": {
-				appaccess.PermAIGatewayManage,
+			),
+			"security-reviewer": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
+			),
 		},
 	}), nil, repo)
 	service.SetDeliveryServices(apps, &fakeDeliveryService{})
@@ -7584,7 +7558,7 @@ func TestGetApprovalTimelineAggregatesTraceAndAuditEvents(t *testing.T) {
 	repo := approvalTimelineTestRepository(now, stageTime, decisionTime)
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermAIGatewayManage},
+			"admin": testGatewayManagePermissions(),
 		},
 	}), nil, repo)
 
@@ -7732,11 +7706,10 @@ func TestApprovalRequestRejectsApproveOutsideChangeWindow(t *testing.T) {
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
 			},
-			"release-manager": {
-				appaccess.PermAIGatewayManage,
+			"release-manager": testGatewayManagePermissions(
 				appaccess.PermAIGatewayInvoke,
 				appaccess.PermDeliveryApplicationsCreate,
-			},
+			),
 		},
 	}), nil, repo)
 	service.SetDeliveryServices(apps, &fakeDeliveryService{})

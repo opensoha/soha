@@ -97,7 +97,7 @@ func TestListVisibleDerivesMenusFromPermissionKeys(t *testing.T) {
 			"custom": {
 				appaccess.PermWorkbenchPlatformView,
 				appaccess.PermWorkbenchSettingsView,
-				appaccess.PermPlatformWorkloadsView,
+				appaccess.PermPlatformPodsView,
 				appaccess.PermSettingsIdentityView,
 			},
 		},
@@ -176,7 +176,7 @@ func TestListVisibleIncludesNetworkTopologyUnderNetwork(t *testing.T) {
 		},
 	}, appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"custom": {appaccess.PermWorkbenchPlatformView, appaccess.PermPlatformNetworkView},
+			"custom": {appaccess.PermWorkbenchPlatformView, appaccess.PermPlatformNetworkTopologyView, appaccess.PermPlatformNetworkServicesView},
 		},
 	}), nil, nil)
 
@@ -287,7 +287,7 @@ func TestCreateAllowsEmptyMenuSection(t *testing.T) {
 	repo := &captureRepository{}
 	service := New(repo, appaccess.NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"admin": {appaccess.PermSystemMenusManage},
+			"admin": {appaccess.ManagedActionPermission(appaccess.PermSystemMenusManage, "create")},
 		},
 	}), nil, nil)
 

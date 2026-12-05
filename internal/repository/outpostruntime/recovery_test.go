@@ -108,7 +108,7 @@ func (r *recoveryRepository) RecordResult(_ context.Context, task delivery.Execu
 type recoveryPermissionReader struct{}
 
 func (recoveryPermissionReader) ListRolePermissions(context.Context) (map[string][]string, error) {
-	return map[string][]string{"recovery-operator": {"identity.outposts.manage"}}, nil
+	return map[string][]string{"recovery-operator": {"identity.outposts.update"}}, nil
 }
 
 type recoveryTasks struct{ app.ExecutionTasks }

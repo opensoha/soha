@@ -295,7 +295,11 @@ func (s stubCatalogDeliveryRuntimeReader) ListExecutionTasks(context.Context, do
 
 func TestCreateWorkflowTemplateRejectsUnsupportedStepType(t *testing.T) {
 	repo := &stubCatalogRepository{}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryWorkflowTemplatesManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+	), nil, nil)
 	principal := domainidentity.Principal{Roles: []string{"admin"}}
 
 	_, err := service.CreateWorkflowTemplate(context.Background(), principal, domaincatalog.WorkflowTemplateInput{
@@ -335,7 +339,11 @@ func TestListWorkflowTemplatesHidesApplicationWorkflows(t *testing.T) {
 
 func TestCreateWorkflowTemplateRejectsApplicationCategory(t *testing.T) {
 	repo := &stubCatalogRepository{}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryWorkflowTemplatesManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+	), nil, nil)
 
 	_, err := service.CreateWorkflowTemplate(context.Background(), domainidentity.Principal{Roles: []string{"admin"}}, domaincatalog.WorkflowTemplateInput{
 		Key:      "private",
@@ -354,7 +362,11 @@ func TestUpdateWorkflowTemplateHidesApplicationTemplate(t *testing.T) {
 	repo := &stubCatalogRepository{workflowTemplates: map[string]domaincatalog.WorkflowTemplate{
 		"private": {ID: "private", Category: "application:app-2"},
 	}}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryWorkflowTemplatesManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+	), nil, nil)
 
 	_, err := service.UpdateWorkflowTemplate(context.Background(), domainidentity.Principal{Roles: []string{"admin"}}, "private", domaincatalog.WorkflowTemplateInput{
 		Key:  "private",
@@ -375,7 +387,11 @@ func TestSaveApplicationWorkflowUsesApplicationBoundary(t *testing.T) {
 			EnvironmentKey: "production",
 		},
 	}}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryApplicationEnvManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "delete"),
+	), nil, nil)
 
 	item, err := service.SaveApplicationWorkflow(context.Background(), domainidentity.Principal{Roles: []string{"admin"}}, "app-1", "binding-1", domaincatalog.ApplicationWorkflowInput{
 		Name:       "Production release",
@@ -400,7 +416,11 @@ func TestSaveApplicationWorkflowRejectsBindingFromAnotherApplication(t *testing.
 	repo := &stubCatalogRepository{applicationEnvironments: map[string]domaincatalog.ApplicationEnvironment{
 		"binding-1": {ID: "binding-1", ApplicationID: "app-1", EnvironmentID: "production"},
 	}}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryApplicationEnvManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "delete"),
+	), nil, nil)
 
 	_, err := service.SaveApplicationWorkflow(context.Background(), domainidentity.Principal{Roles: []string{"admin"}}, "app-2", "binding-1", domaincatalog.ApplicationWorkflowInput{
 		Name:       "Production release",
@@ -424,7 +444,11 @@ func TestUpdateApplicationEnvironmentRejectsWorkflowFromAnotherApplication(t *te
 			"workflow-2": {ID: "workflow-2", Category: "application:app-2"},
 		},
 	}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryApplicationEnvManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "delete"),
+	), nil, nil)
 
 	_, err := service.UpdateApplicationEnvironment(context.Background(), domainidentity.Principal{Roles: []string{"admin"}}, "binding-1", domaincatalog.ApplicationEnvironmentInput{
 		ApplicationID:      "app-1",
@@ -438,7 +462,11 @@ func TestUpdateApplicationEnvironmentRejectsWorkflowFromAnotherApplication(t *te
 
 func TestCreateWorkflowTemplateDefaultsReleaseDefinition(t *testing.T) {
 	repo := &stubCatalogRepository{}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryWorkflowTemplatesManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+	), nil, nil)
 	principal := domainidentity.Principal{Roles: []string{"admin"}}
 
 	_, err := service.CreateWorkflowTemplate(context.Background(), principal, domaincatalog.WorkflowTemplateInput{
@@ -458,7 +486,11 @@ func TestCreateWorkflowTemplateDefaultsReleaseDefinition(t *testing.T) {
 
 func TestCreateWorkflowTemplateRejectsGraphCycle(t *testing.T) {
 	repo := &stubCatalogRepository{}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryWorkflowTemplatesManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+	), nil, nil)
 	principal := domainidentity.Principal{Roles: []string{"admin"}}
 
 	_, err := service.CreateWorkflowTemplate(context.Background(), principal, domaincatalog.WorkflowTemplateInput{
@@ -483,7 +515,11 @@ func TestCreateWorkflowTemplateRejectsGraphCycle(t *testing.T) {
 
 func TestCreateWorkflowTemplateAcceptsDeliveryDAGPreviewFields(t *testing.T) {
 	repo := &stubCatalogRepository{}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryWorkflowTemplatesManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+	), nil, nil)
 	principal := domainidentity.Principal{Roles: []string{"admin"}}
 
 	_, err := service.CreateWorkflowTemplate(context.Background(), principal, domaincatalog.WorkflowTemplateInput{
@@ -702,7 +738,11 @@ func TestCreateWorkflowTemplateAllowsDelegatedManagePermission(t *testing.T) {
 	repo := &stubCatalogRepository{}
 	service := New(repo, nil, nil, appaccess.NewPermissionResolver(stubCatalogRolePermissionReader{
 		matrix: map[string][]string{
-			"delegated": {appaccess.PermDeliveryWorkflowTemplatesManage},
+			"delegated": {
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+				appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+			},
 		},
 	}), nil, nil)
 
@@ -907,7 +947,12 @@ func (s *stubCatalogRepository) PublishWorkflowTemplate(context.Context, string,
 
 func TestPublishedWorkflowVersionsKeepPrivateApplicationBoundary(t *testing.T) {
 	repo := &stubCatalogRepository{workflowTemplates: map[string]domaincatalog.WorkflowTemplate{"private": {ID: "private", Category: "application:app-1"}}}
-	service := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryWorkflowTemplatesView, appaccess.PermDeliveryWorkflowTemplatesManage), nil, nil)
+	service := New(repo, nil, nil, catalogPermissions(
+		appaccess.PermDeliveryWorkflowTemplatesView,
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+	), nil, nil)
 	principal := domainidentity.Principal{Roles: []string{"admin"}}
 	if _, err := service.GetWorkflowTemplate(context.Background(), principal, "private"); !errors.Is(err, apperrors.ErrNotFound) {
 		t.Fatalf("private head leaked: %v", err)

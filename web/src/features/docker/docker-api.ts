@@ -14,9 +14,7 @@ import type {
   DockerPortMappingInput,
   DockerProject,
   DockerProjectInput,
-  DockerProjectRuntimeLogs,
   DockerProjectVolume,
-  DockerProjectVolumeFileContent,
   DockerProjectVolumeFileList,
   DockerQuickCreateHostInput,
   DockerService,
@@ -98,12 +96,6 @@ export const dockerApi = {
         { 'Idempotency-Key': idempotencyKey },
       ),
     ),
-  projectLogs: (id: string, params: { serviceName?: string; tailLines?: number } = {}) =>
-    unwrap(
-      api.get<ApiResponse<DockerProjectRuntimeLogs>>(
-        withQuery(`${BASE}/projects/${encodeURIComponent(id)}/runtime/logs`, params),
-      ),
-    ),
   projectVolumes: (id: string, params: { serviceName?: string } = {}) =>
     unwrap(
       api.get<ApiResponse<DockerProjectVolume[]>>(
@@ -117,15 +109,6 @@ export const dockerApi = {
     unwrap(
       api.get<ApiResponse<DockerProjectVolumeFileList>>(
         withQuery(`${BASE}/projects/${encodeURIComponent(id)}/runtime/volume-files`, params),
-      ),
-    ),
-  projectVolumeFile: (
-    id: string,
-    params: { serviceName?: string; target: string; path: string; limitBytes?: number },
-  ) =>
-    unwrap(
-      api.get<ApiResponse<DockerProjectVolumeFileContent>>(
-        withQuery(`${BASE}/projects/${encodeURIComponent(id)}/runtime/volume-file`, params),
       ),
     ),
   startContainer: (payload: DockerContainerStartInput) =>

@@ -117,8 +117,8 @@ func TestStreamProjectLogsProxiesToDockerAgentRuntime(t *testing.T) {
 
 	service := newDockerRuntimeProxyTestService(server.URL)
 	var out bytes.Buffer
-	if err := service.StreamProjectLogs(context.Background(), dockerRuntimeProxyPrincipal(), "project-1", "web", 25, &out); err != nil {
-		t.Fatalf("StreamProjectLogs() error = %v", err)
+	if err := service.streamProjectLogs(context.Background(), dockerRuntimeProxyPrincipal(), "project-1", "web", 25, 0, &out); err != nil {
+		t.Fatalf("streamProjectLogs() error = %v", err)
 	}
 	if out.String() != "web line 1\nweb line 2\n" {
 		t.Fatalf("output = %q, want streamed logs", out.String())
@@ -229,11 +229,11 @@ func TestRuntimeLogPermissionsAcrossReadAndStream(t *testing.T) {
 			principal := domainidentity.Principal{UserID: "reader", Roles: []string{"reader"}}
 			query := domainresource.LogQuery{Selector: &domainresource.LogSourceSelector{DockerService: "web"}}
 			before := calls.Load()
-			_, readErr := service.GetProjectLogs(context.Background(), principal, "project-1", "web", 20)
+			_, readErr := service.getProjectLogs(context.Background(), principal, "project-1", "web", 20, 0)
 			_, queryErr := service.QueryProjectLogs(context.Background(), principal, "project-1", query)
 			_, ticketErr := service.IssueProjectLogStreamTicket(context.Background(), principal, domainidentity.AccessContext{TokenKind: "session_access"}, "project-1", query)
 			var out bytes.Buffer
-			streamErr := service.StreamProjectLogs(context.Background(), principal, "project-1", "web", 20, &out)
+			streamErr := service.streamProjectLogs(context.Background(), principal, "project-1", "web", 20, 0, &out)
 			accessCtx := domainidentity.AccessContext{TokenKind: "stream_ticket", Metadata: map[string]any{dockerLogProjectMetadataKey: "project-1", dockerLogQueryMetadataKey: query}}
 			eventErr := service.StreamProjectLogEventsFromTicket(context.Background(), principal, accessCtx, "project-1", func(domainresource.LogStreamEvent) error { return nil })
 			for name, err := range map[string]error{"read": readErr, "query": queryErr, "ticket": ticketErr, "stream": streamErr, "events": eventErr} {

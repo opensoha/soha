@@ -72,20 +72,6 @@ func (s *Service) Create(ctx context.Context, principal domainidentity.Principal
 	return item, err
 }
 
-func (s *Service) CreateLegacy(ctx context.Context, principal domainidentity.Principal, input domainscopegrant.Input) (domainscopegrant.Record, error) {
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermAccessScopeGrantsManage, "create")); err != nil {
-		return domainscopegrant.Record{}, err
-	}
-	if err := validateInput(input); err != nil {
-		return domainscopegrant.Record{}, err
-	}
-	item, err := s.repo.Create(ctx, input)
-	if err == nil {
-		s.recordWriteLogs(ctx, principal, "access.scope_grant.create", item.ID, input.SubjectID, "created scope grant")
-	}
-	return item, err
-}
-
 func (s *Service) Update(ctx context.Context, principal domainidentity.Principal, subjectType, subjectID, id string, input domainscopegrant.Input) (domainscopegrant.Record, error) {
 	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermAccessScopeGrantsManage, "update")); err != nil {
 		return domainscopegrant.Record{}, err
@@ -103,20 +89,6 @@ func (s *Service) Update(ctx context.Context, principal domainidentity.Principal
 	}
 	if existing.SubjectType != input.SubjectType || existing.SubjectID != input.SubjectID {
 		return domainscopegrant.Record{}, fmt.Errorf("%w: scope grant not found", apperrors.ErrNotFound)
-	}
-	item, err := s.repo.Update(ctx, id, input)
-	if err == nil {
-		s.recordWriteLogs(ctx, principal, "access.scope_grant.update", item.ID, input.SubjectID, "updated scope grant")
-	}
-	return item, normalizeRepoError(err)
-}
-
-func (s *Service) UpdateLegacy(ctx context.Context, principal domainidentity.Principal, id string, input domainscopegrant.Input) (domainscopegrant.Record, error) {
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermAccessScopeGrantsManage, "update")); err != nil {
-		return domainscopegrant.Record{}, err
-	}
-	if err := validateInput(input); err != nil {
-		return domainscopegrant.Record{}, err
 	}
 	item, err := s.repo.Update(ctx, id, input)
 	if err == nil {
@@ -144,17 +116,6 @@ func (s *Service) Delete(ctx context.Context, principal domainidentity.Principal
 		return err
 	}
 	s.recordWriteLogs(ctx, principal, "access.scope_grant.delete", id, existing.SubjectID, "deleted scope grant")
-	return nil
-}
-
-func (s *Service) DeleteLegacy(ctx context.Context, principal domainidentity.Principal, id string) error {
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermAccessScopeGrantsManage, "delete")); err != nil {
-		return err
-	}
-	if err := normalizeRepoError(s.repo.Delete(ctx, id)); err != nil {
-		return err
-	}
-	s.recordWriteLogs(ctx, principal, "access.scope_grant.delete", id, id, "deleted scope grant")
 	return nil
 }
 
@@ -190,10 +151,10 @@ func validateInput(input domainscopegrant.Input) error {
 	}
 	scopeType := strings.ToLower(strings.TrimSpace(input.ScopeType))
 	if scopeType == "" {
-		scopeType = domainscopegrant.ScopeTypeLegacy
+		scopeType = domainscopegrant.ScopeTypeDelivery
 	}
-	if scopeType != domainscopegrant.ScopeTypeLegacy && scopeType != domainscopegrant.ScopeTypeDelivery && scopeType != domainscopegrant.ScopeTypePlatform {
-		return fmt.Errorf("%w: scopeType must be legacy, delivery, or platform", apperrors.ErrInvalidArgument)
+	if scopeType != domainscopegrant.ScopeTypeDelivery && scopeType != domainscopegrant.ScopeTypePlatform {
+		return fmt.Errorf("%w: scopeType must be delivery or platform", apperrors.ErrInvalidArgument)
 	}
 	if scopeType != domainscopegrant.ScopeTypePlatform && strings.TrimSpace(input.BusinessLineID) == "" {
 		return fmt.Errorf("%w: businessLineId is required", apperrors.ErrInvalidArgument)

@@ -2616,8 +2616,11 @@ describe('ApplicationsPage workspace layout', () => {
       ).find((el) => el.textContent?.includes('重试执行任务'))
       expect(retryMenuItem?.getAttribute('aria-disabled') === 'true').toBe(unknown)
       expect(testState.apiPost).toHaveBeenCalledWith(
-        '/delivery/execution-tasks/task-failed/retry',
-        expect.objectContaining({ reason: 'Retried from execution tasks console' }),
+        '/delivery/execution-tasks/task-failed/control',
+        expect.objectContaining({
+          action: 'retry',
+          reason: 'Retried from execution tasks console',
+        }),
       )
     },
   )

@@ -33,18 +33,18 @@ describe('dockerApi', () => {
   })
 
   it('unwraps runtime values and serializes required volume file parameters', async () => {
-    const logs = { projectId: 'project/a', tailLines: 200, content: 'ready' }
+    const volumes = [{ target: '/data', name: 'data' }]
     const files = {
       projectId: 'project/a',
       target: '/data',
       path: '/',
       items: [],
     }
-    apiMocks.get.mockResolvedValueOnce({ data: logs }).mockResolvedValueOnce({ data: files })
+    apiMocks.get.mockResolvedValueOnce({ data: volumes }).mockResolvedValueOnce({ data: files })
 
     await expect(
-      dockerApi.projectLogs('project/a', { serviceName: 'api', tailLines: 200 }),
-    ).resolves.toEqual(logs)
+      dockerApi.projectVolumes('project/a', { serviceName: 'api' }),
+    ).resolves.toEqual(volumes)
     await expect(
       dockerApi.projectVolumeFiles('project/a', {
         serviceName: 'api',
@@ -56,7 +56,7 @@ describe('dockerApi', () => {
 
     expect(apiMocks.get).toHaveBeenNthCalledWith(
       1,
-      '/docker/projects/project%2Fa/runtime/logs?serviceName=api&tailLines=200',
+      '/docker/projects/project%2Fa/runtime/volumes?serviceName=api',
     )
     expect(apiMocks.get).toHaveBeenNthCalledWith(
       2,

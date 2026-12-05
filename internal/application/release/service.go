@@ -1001,8 +1001,11 @@ func (s *Service) authorizeWithConnectionUsing(ctx context.Context, authorizer d
 		return nil
 	}
 	permissionKey := ""
-	if kind == "Release" && (action == domainaccess.ActionView || action == domainaccess.ActionList || action == domainaccess.ActionWatch) {
+	switch {
+	case kind == "Release" && (action == domainaccess.ActionView || action == domainaccess.ActionList || action == domainaccess.ActionWatch):
 		permissionKey = appaccess.PermDeliveryReleasesView
+	case action == domainaccess.ActionTrigger:
+		permissionKey = appaccess.PermDeliveryReleasesTrigger
 	}
 	decision, err := authorizer.Authorize(ctx, domainaccess.Request{
 		PermissionKey: permissionKey,

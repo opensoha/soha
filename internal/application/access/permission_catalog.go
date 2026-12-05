@@ -3,7 +3,6 @@ package access
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 
@@ -47,61 +46,26 @@ func IsActiveAssignablePermission(permissionKey string) bool {
 	return err == nil && found && definition.Status == sohaapi.PermissionStatusActive && definition.Assignable
 }
 
-func expandLegacyPermissionKeys(permissionKeys []string) ([]string, error) {
-	catalog, err := loadPermissionCatalog()
-	if err != nil {
-		return nil, err
-	}
-	keys := normalizePermissionKeys(permissionKeys)
-	for _, definition := range catalog.Permissions {
-		for _, alias := range definition.LegacyAliases {
-			if slices.Contains(keys, alias) && !slices.Contains(keys, definition.Key) {
-				keys = append(keys, definition.Key)
-			}
-		}
-		if slices.Contains(keys, definition.Key) {
-			for _, replacement := range definition.ReplacedBy {
-				if !slices.Contains(keys, replacement) {
-					keys = append(keys, replacement)
-				}
-			}
-		}
-	}
-	return normalizePermissionKeys(keys), nil
-}
-
 func CanonicalAssignablePermissionKeys(permissionKeys []string) ([]string, error) {
 	catalog, err := loadPermissionCatalog()
 	if err != nil {
 		return nil, err
 	}
-	for _, key := range normalizePermissionKeys(permissionKeys) {
+	normalized := normalizePermissionKeys(permissionKeys)
+	for _, key := range normalized {
 		known := false
 		for _, definition := range catalog.Permissions {
 			if definition.Key == key {
 				known = true
-				if definition.Status == sohaapi.PermissionStatusActive && !definition.Assignable {
+				if definition.Status != sohaapi.PermissionStatusActive || !definition.Assignable {
 					return nil, fmt.Errorf("%w: permission key %q is not assignable", apperrors.ErrInvalidArgument, key)
 				}
 				break
-			}
-			if slices.Contains(definition.LegacyAliases, key) {
-				known = true
 			}
 		}
 		if !known {
 			return nil, fmt.Errorf("%w: unknown permission key %q", apperrors.ErrInvalidArgument, key)
 		}
 	}
-	expanded, err := expandLegacyPermissionKeys(permissionKeys)
-	if err != nil {
-		return nil, err
-	}
-	canonical := make([]string, 0, len(expanded))
-	for _, key := range expanded {
-		if IsActiveAssignablePermission(key) {
-			canonical = append(canonical, key)
-		}
-	}
-	return normalizePermissionKeys(canonical), nil
+	return normalized, nil
 }

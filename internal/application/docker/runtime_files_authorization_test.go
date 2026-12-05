@@ -99,11 +99,11 @@ func TestProjectRuntimeScopeIsCheckedBeforeAgentAccess(t *testing.T) {
 	defer agent.Close()
 	reads := runtimeVolumeReads()
 	reads["logs"] = func(ctx context.Context, s *Service, p domainidentity.Principal) error {
-		_, err := s.GetProjectLogs(ctx, p, "project-1", "web", 20)
+		_, err := s.getProjectLogs(ctx, p, "project-1", "web", 20, 0)
 		return err
 	}
 	reads["log stream"] = func(ctx context.Context, s *Service, p domainidentity.Principal) error {
-		return s.StreamProjectLogs(ctx, p, "project-1", "web", 20, io.Discard)
+		return s.streamProjectLogs(ctx, p, "project-1", "web", 20, 0, io.Discard)
 	}
 	reads["terminal"] = func(ctx context.Context, s *Service, p domainidentity.Principal) error {
 		return s.StreamProjectTerminal(ctx, p, "project-1", "web", "/bin/sh", strings.NewReader(""), io.Discard, io.Discard)

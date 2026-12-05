@@ -930,9 +930,9 @@ describe('virtualization pages', () => {
     expect(document.body.textContent).toContain('此操作不会删除虚拟化连接')
 
     await clickButtonByText(document.body, '确认删除')
-    await waitForPostCall('/virtualization/vms/vm-1/power')
+    await waitForPostCall('/virtualization/vms/vm-1/actions')
 
-    expect(testState.apiPost).toHaveBeenCalledWith('/virtualization/vms/vm-1/power', {
+    expect(testState.apiPost).toHaveBeenCalledWith('/virtualization/vms/vm-1/actions', {
       action: 'delete',
     })
   })
@@ -1386,7 +1386,7 @@ describe('virtualization pages', () => {
           const start = container.querySelector<HTMLButtonElement>('button[aria-label="启动"]')!
           expect(start.disabled).toBe(false)
           await clickButtonByLabel(container, '启动')
-          await waitForPostCall('/virtualization/vms/vm-1/power')
+          await waitForPostCall('/virtualization/vms/vm-1/actions')
           await vi.waitFor(() => expect(document.body.textContent).toContain('refresh unavailable'))
           expect(start.disabled).toBe(!rejected)
           expect(container.textContent?.includes('请求结果不明')).toBe(!rejected)

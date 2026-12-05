@@ -1,16 +1,13 @@
 import type {
-  IdentityOutpost as ContractOutpost,
-  IdentityOutpostInput as ContractOutpostInput,
+  IdentityOutpost,
+  IdentityOutpostInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 
-export type IdentityOutpost = ContractOutpost
-export type IdentityOutpostInput = ContractOutpostInput
+export type { IdentityOutpost, IdentityOutpostInput }
 export type IdentityOutpostMode = IdentityOutpost['mode']
-export type IdentityOutpostStatus = 'online' | 'offline' | 'degraded'
 
 export interface IdentityOutpostFilters {
   mode?: IdentityOutpostMode | ''
-  status?: IdentityOutpostStatus | ''
   limit?: number
   offset?: number
 }

@@ -72,7 +72,7 @@ func TestStreamVMConsoleProviderHandshake(t *testing.T) {
 			defer backend.Close()
 
 			result := consoleport.ConsoleURLResult{
-				Type: test.kind, URL: vmConsolePath + "/" + test.kind, Token: test.token, Ready: true,
+				Type: test.kind, URL: vmConsolePath + "/vnc", Token: test.token, Ready: true,
 				BackendURL: backend.URL + test.target + test.backendQuery, BackendHeaders: test.headers,
 				BackendTLS: consoleport.BackendTLS{InsecureSkipVerify: test.tls},
 			}
@@ -173,7 +173,7 @@ func TestStreamVMConsoleRejectsBeforeDial(t *testing.T) {
 				dials.Add(1)
 				return nil, consoleport.ErrBackendConnection
 			})
-			path := vmConsolePath + "/novnc"
+			path := vmConsolePath + "/vnc"
 			query := "?token=provider-ticket-cannot-authorize"
 			if !test.noTicket {
 				ticket := issueVMConsoleStreamTicket(t, server, path)
@@ -219,7 +219,7 @@ func TestStreamVMConsoleSanitizesDialErrors(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server, _ := newVMConsoleTestServer(t, &consoleURLStubService{result: consoleport.ConsoleURLResult{Ready: true}},
 				func(context.Context, consoleport.ConsoleURLResult) (consoleport.Stream, error) { return nil, test.err })
-			path := vmConsolePath + "/novnc"
+			path := vmConsolePath + "/vnc"
 			ticket := issueVMConsoleStreamTicket(t, server, path)
 			conn, response, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+path+"?stream_ticket="+ticket, http.Header{"Origin": {server.URL}})
 			if response != nil {
@@ -268,7 +268,6 @@ func newVMConsoleTestServer(t *testing.T, service VirtualizationRuntimeService, 
 	protected := router.Group("/api/v1", apiMiddleware.BuildPrincipalMiddleware(cfgpkg.AuthConfig{}, vmConsoleBrowserAuth{identity}), apiMiddleware.RequireAuth())
 	protected.POST("/auth/stream-ticket", auth.IssueStreamTicket)
 	protected.GET("/virtualization/vms/:id/console", handler.GetConsoleURL)
-	protected.GET("/virtualization/vms/:id/console/novnc", handler.StreamVMConsole)
 	protected.GET("/virtualization/vms/:id/console/vnc", handler.StreamVMConsole)
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)

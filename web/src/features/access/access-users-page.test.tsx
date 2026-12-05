@@ -421,12 +421,11 @@ describe('access users page columns', () => {
         id: 'ops',
         name: '运维角色',
         scope: 'custom',
-        capabilities: ['view'],
         permissionKeys: [
           'access.users.view',
-          'access.users.manage',
+          'access.users.update',
           'settings.identity.view',
-          'settings.identity.manage',
+          'settings.identity.update',
           'ai.gateway.view',
         ],
         userCount: 0,
@@ -438,8 +437,8 @@ describe('access users page columns', () => {
 
     const permissionCell = container.querySelector('[data-testid="cell-0-2"]')
     expect(permissionCell?.textContent).toContain('+4')
-    expect(permissionCell?.textContent).toContain('管理用户')
-    expect(permissionCell?.textContent).not.toContain('管理登录设置')
+    expect(permissionCell?.textContent).toContain('修改用户')
+    expect(permissionCell?.textContent).not.toContain('修改登录设置')
   })
 
   it('preserves exact role permissions without inferring a workbench entry', async () => {
@@ -449,7 +448,6 @@ describe('access users page columns', () => {
         id: 'ops',
         name: '运维角色',
         scope: 'custom',
-        capabilities: ['view', 'create'],
         permissionKeys: ['platform.configuration.secret-data.view', 'platform.helm.values.view'],
         userCount: 0,
       },
@@ -494,7 +492,6 @@ describe('access users page columns', () => {
     expect(api.put).toHaveBeenCalledWith('/access/roles/ops', {
       name: '运维角色',
       scope: 'custom',
-      capabilities: [],
       permissionKeys: ['platform.configuration.secret-data.view', 'platform.helm.values.view'],
     })
   })

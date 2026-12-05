@@ -14,8 +14,7 @@
         "scopeKinds": ["workspace", "resource"],
         "approvalPolicy": "never",
         "status": "active",
-        "assignable": true,
-        "legacyAliases": ["virtualization.vms.manage"]
+        "assignable": true
       }
     ]
   }

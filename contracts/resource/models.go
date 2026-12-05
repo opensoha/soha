@@ -913,28 +913,6 @@ type NetworkTopologySummaryView struct {
 	PendingRouteCount   int `json:"pendingRouteCount"`
 }
 
-type NetworkTopologyNodeView struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Kind         string `json:"kind"`
-	State        string `json:"state"`
-	Namespace    string `json:"namespace,omitempty"`
-	ResourceName string `json:"resourceName,omitempty"`
-	Subtitle     string `json:"subtitle,omitempty"`
-	Badge        string `json:"badge,omitempty"`
-}
-
-type NetworkTopologyTraceView struct {
-	ID          string                    `json:"id"`
-	SourceType  string                    `json:"sourceType"`
-	State       string                    `json:"state"`
-	Entry       NetworkTopologyNodeView   `json:"entry"`
-	Route       NetworkTopologyNodeView   `json:"route"`
-	Service     *NetworkTopologyNodeView  `json:"service,omitempty"`
-	BackendPods []NetworkTopologyNodeView `json:"backendPods,omitempty"`
-	Note        string                    `json:"note,omitempty"`
-}
-
 type NetworkTopologyView struct {
 	GraphVersion string                     `json:"graphVersion,omitempty"`
 	Nodes        []NetworkTopologyGraphNode `json:"nodes,omitempty"`
@@ -947,7 +925,6 @@ type NetworkTopologyView struct {
 	Source       string                     `json:"source"`
 	GeneratedAt  string                     `json:"generatedAt"`
 	Summary      NetworkTopologySummaryView `json:"summary"`
-	Traces       []NetworkTopologyTraceView `json:"traces,omitempty"`
 	Warnings     []string                   `json:"warnings,omitempty"`
 }
 

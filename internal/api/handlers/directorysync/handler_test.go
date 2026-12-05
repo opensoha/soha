@@ -208,7 +208,12 @@ func (factoryStub) Connector(string) (appdirectorysync.Connector, error) { retur
 
 func testConnectionService(t *testing.T, repo *repositoryStub, audit *auditRecorderStub, operations *operationRecorderStub) *appdirectorysync.ConnectionService {
 	t.Helper()
-	permissions := appaccess.NewPermissionResolver(directoryPermissionRoles{keys: []string{appaccess.PermAccessDirectoryManage}})
+	permissions := appaccess.NewPermissionResolver(directoryPermissionRoles{keys: []string{
+		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "validate"),
+	}})
 	service, err := appdirectorysync.NewConnectionService(repo, factoryStub{}, permissions, audit, operations)
 	if err != nil {
 		t.Fatal(err)
@@ -273,7 +278,7 @@ func TestPreviewPullsRemoteSnapshot(t *testing.T) {
 	}
 }
 
-func TestSyncReportsUnavailableLoginProvider(t *testing.T) {
+func TestPreviewReportsUnavailableLoginProvider(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	repo := &repositoryStub{connection: domain.Connection{ID: "c-1", ProviderType: domain.ProviderFeishu}, policy: domain.DefaultPolicy("c-1")}
 	handler := New(repo, &serviceStub{repository: repo, pullErr: apperrors.ErrNotFound}, factoryStub{}, nil)
@@ -282,7 +287,7 @@ func TestSyncReportsUnavailableLoginProvider(t *testing.T) {
 	ctx.Params = gin.Params{{Key: "connectionID", Value: "c-1"}}
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/", nil)
 
-	handler.Sync(ctx)
+	handler.Preview(ctx)
 
 	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "directory_login_provider_unavailable") || !strings.Contains(recorder.Body.String(), "select it again") {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())

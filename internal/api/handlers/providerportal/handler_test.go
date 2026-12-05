@@ -168,12 +168,12 @@ func TestOutpostTokenFromRequestPrefersBearerToken(t *testing.T) {
 	}
 }
 
-func TestCreateOIDCClientLegacyResponseOmitsOneTimeSecret(t *testing.T) {
+func TestCreateOIDCClientReturnsCreatedEnvelopeWithOneTimeSecret(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := stubOIDCClientService{
 		create: func(_ context.Context, _ domainidentity.Principal, providerID string, input domainprovider.OIDCClientInput) (domainprovider.OIDCClientCreated, error) {
-			if providerID != "" || input.ProviderID != "provider-1" {
-				t.Fatalf("provider path = %q, input provider = %q", providerID, input.ProviderID)
+			if providerID != "provider-1" {
+				t.Fatalf("provider path = %q, want provider-1", providerID)
 			}
 			return domainprovider.OIDCClientCreated{
 				Client: domainprovider.OIDCClient{
@@ -188,7 +188,8 @@ func TestCreateOIDCClientLegacyResponseOmitsOneTimeSecret(t *testing.T) {
 	handler := New(Services{OIDCClients: service})
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
-	c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/identity/oidc-clients", strings.NewReader(`{"providerId":"provider-1","clientId":"client-1"}`))
+	c.Params = gin.Params{{Key: "providerID", Value: "provider-1"}}
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/identity/providers/provider-1/oidc-clients", strings.NewReader(`{"clientId":"client-1"}`))
 	c.Request.Header.Set("Content-Type", "application/json")
 
 	handler.CreateOIDCClient(c)
@@ -196,12 +197,12 @@ func TestCreateOIDCClientLegacyResponseOmitsOneTimeSecret(t *testing.T) {
 	if recorder.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusCreated)
 	}
-	body := recorder.Body.String()
-	if strings.Contains(body, "one-time-secret") || strings.Contains(body, `"clientSecret"`) {
-		t.Fatalf("legacy response exposed client secret: %s", body)
+	if recorder.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("Cache-Control = %q, want no-store", recorder.Header().Get("Cache-Control"))
 	}
-	if !strings.Contains(body, `"clientId":"client-1"`) || strings.Contains(body, `"client":`) {
-		t.Fatalf("legacy response = %s, want direct OIDC client envelope", body)
+	body := recorder.Body.String()
+	if !strings.Contains(body, `"clientSecret":"one-time-secret"`) || !strings.Contains(body, `"client":{`) {
+		t.Fatalf("response = %s, want OIDCClientCreated envelope", body)
 	}
 }
 

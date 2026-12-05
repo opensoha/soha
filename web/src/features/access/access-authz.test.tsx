@@ -313,7 +313,6 @@ describe('frontend access authorization splits', () => {
     const values = {
       name: 'Support updated',
       scope: 'custom',
-      capabilities: [],
       permissionKeys: ['access.roles.update', 'access.roles.view', 'future.permission.view'],
     }
     expect(apiPutMock).toHaveBeenCalledWith('/access/roles/role-1', values)

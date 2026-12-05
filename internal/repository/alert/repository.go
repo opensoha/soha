@@ -349,82 +349,6 @@ func (r *Repository) UpdateChannel(ctx context.Context, channelID string, input 
 	return channel, nil
 }
 
-func (r *Repository) ListRoutes(ctx context.Context) ([]domainalert.AlertRoute, error) {
-	rows, err := r.db.WithContext(ctx).Raw(`
-		SELECT id, name, matchers, channel_refs, enabled, created_at, updated_at
-		FROM notification_policies
-		ORDER BY name ASC, id ASC
-	`).Rows()
-	if err != nil {
-		return nil, fmt.Errorf("query alert routes: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	items := make([]domainalert.AlertRoute, 0)
-	for rows.Next() {
-		var item domainalert.AlertRoute
-		var matchers []byte
-		var channelIDs []byte
-		if err := rows.Scan(&item.ID, &item.Name, &matchers, &channelIDs, &item.Enabled, &item.CreatedAt, &item.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan alert route: %w", err)
-		}
-		if len(matchers) > 0 {
-			_ = json.Unmarshal(matchers, &item.Matchers)
-		}
-		if len(channelIDs) > 0 {
-			_ = json.Unmarshal(channelIDs, &item.ChannelIDs)
-		}
-		items = append(items, item)
-	}
-	return items, rows.Err()
-}
-
-func (r *Repository) CreateRoute(ctx context.Context, input domainalert.RouteInput) (domainalert.AlertRoute, error) {
-	route := normalizeRouteInput(input, time.Now().UTC())
-	matchers, err := json.Marshal(route.Matchers)
-	if err != nil {
-		return domainalert.AlertRoute{}, fmt.Errorf("marshal route matchers: %w", err)
-	}
-	channelIDs, err := json.Marshal(route.ChannelIDs)
-	if err != nil {
-		return domainalert.AlertRoute{}, fmt.Errorf("marshal route channel ids: %w", err)
-	}
-	if err := r.db.WithContext(ctx).Exec(`
-		INSERT INTO notification_policies (id, name, matchers, processor_chain, channel_refs, oncall_ref, send_resolved, cooldown_seconds, enabled, created_at, updated_at)
-		VALUES (?, ?, ?, '["webhook_update"]', ?, NULL, FALSE, 0, ?, ?, ?)
-	`, route.ID, route.Name, string(matchers), string(channelIDs), route.Enabled, route.CreatedAt, route.UpdatedAt).Error; err != nil {
-		return domainalert.AlertRoute{}, fmt.Errorf("create alert route: %w", err)
-	}
-	return route, nil
-}
-
-func (r *Repository) UpdateRoute(ctx context.Context, routeID string, input domainalert.RouteInput) (domainalert.AlertRoute, error) {
-	now := time.Now().UTC()
-	route := normalizeRouteInput(input, now)
-	route.ID = strings.TrimSpace(routeID)
-	matchers, err := json.Marshal(route.Matchers)
-	if err != nil {
-		return domainalert.AlertRoute{}, fmt.Errorf("marshal route matchers: %w", err)
-	}
-	channelIDs, err := json.Marshal(route.ChannelIDs)
-	if err != nil {
-		return domainalert.AlertRoute{}, fmt.Errorf("marshal route channel ids: %w", err)
-	}
-	result := r.db.WithContext(ctx).Exec(`
-		UPDATE notification_policies
-		SET name = ?, matchers = ?, channel_refs = ?, enabled = ?, updated_at = ?
-		WHERE id = ?
-	`, route.Name, string(matchers), string(channelIDs), route.Enabled, route.UpdatedAt, route.ID)
-	if result.Error != nil {
-		return domainalert.AlertRoute{}, fmt.Errorf("update alert route: %w", result.Error)
-	}
-	if result.RowsAffected == 0 {
-		return domainalert.AlertRoute{}, alertNotFound("alert route", route.ID)
-	}
-	route.CreatedAt = fetchRouteCreatedAt(ctx, r.db, route.ID)
-	return route, nil
-}
-
 func (r *Repository) CreateDeliveryLog(ctx context.Context, item domainalert.DeliveryLog) error {
 	metadata, err := json.Marshal(item.Metadata)
 	if err != nil {
@@ -760,30 +684,6 @@ func normalizeChannelInput(input domainalert.ChannelInput, now time.Time) domain
 	}
 }
 
-func normalizeRouteInput(input domainalert.RouteInput, now time.Time) domainalert.AlertRoute {
-	matchers := input.Matchers
-	if matchers == nil {
-		matchers = map[string]any{}
-	}
-	channelIDs := input.ChannelIDs
-	if channelIDs == nil {
-		channelIDs = []string{}
-	}
-	id := strings.TrimSpace(input.ID)
-	if id == "" {
-		id = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(input.Name), " ", "-"))
-	}
-	return domainalert.AlertRoute{
-		ID:         id,
-		Name:       strings.TrimSpace(input.Name),
-		Matchers:   matchers,
-		ChannelIDs: channelIDs,
-		Enabled:    input.Enabled,
-		CreatedAt:  now,
-		UpdatedAt:  now,
-	}
-}
-
 func normalizeSilenceInput(input domainalert.SilenceInput, now time.Time) domainalert.AlertSilence {
 	matchers := input.Matchers
 	if matchers == nil {
@@ -809,14 +709,6 @@ func normalizeSilenceInput(input domainalert.SilenceInput, now time.Time) domain
 func fetchCreatedAt(ctx context.Context, db *gorm.DB, channelID string) time.Time {
 	var createdAt time.Time
 	if err := db.WithContext(ctx).Raw(`SELECT created_at FROM notification_channels WHERE id = ?`, channelID).Row().Scan(&createdAt); err != nil {
-		return time.Time{}
-	}
-	return createdAt
-}
-
-func fetchRouteCreatedAt(ctx context.Context, db *gorm.DB, routeID string) time.Time {
-	var createdAt time.Time
-	if err := db.WithContext(ctx).Raw(`SELECT created_at FROM notification_policies WHERE id = ?`, routeID).Row().Scan(&createdAt); err != nil {
 		return time.Time{}
 	}
 	return createdAt

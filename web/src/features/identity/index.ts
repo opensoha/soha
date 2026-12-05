@@ -26,7 +26,6 @@ export type {
   IdentityOutpostFilters,
   IdentityOutpostInput,
   IdentityOutpostMode,
-  IdentityOutpostStatus,
   UpdateIdentityOutpostVariables,
 } from './outposts'
 export {

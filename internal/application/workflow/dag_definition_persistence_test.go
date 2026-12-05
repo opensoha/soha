@@ -57,7 +57,7 @@ func TestDAGDefinitionRestoresPersistedNodeConfiguration(t *testing.T) {
 func TestDAGMetadataRestorationPreservesCanonicalAndNestedFields(t *testing.T) {
 	config := map[string]any{"CaseSensitive": "kept", "large": json.Number("9007199254740993")}
 	metadata := map[string]any{"mode": "release_dag", "nodes": []map[string]any{
-		{"ID": "legacy", "id": "canonical", "Type": "check", "Config": config, "TargetID": "owned-target", "": "ignored"},
+		{"id": "canonical", "type": "check", "config": config, "targetId": "owned-target"},
 	}, "edges": []map[string]any{}}
 	before, err := json.Marshal(metadata)
 	if err != nil {

@@ -225,30 +225,17 @@ func (s *Service) sandboxActionPermissions(ctx context.Context, actor domainiden
 	if err != nil {
 		return keys, err
 	}
-	readOnly := false
 	switch actionID {
 	case "plugin.ping", "storage.diagnostics", "storage.listPrefix":
-		readOnly = true
 		if !slices.Contains(keys, appaccess.PermPluginView) {
 			return nil, apperrors.ErrAccessDenied
 		}
 	case "storage.probe", "storage.testConnection":
+		if !slices.Contains(keys, appaccess.PermPluginConfigure) {
+			return nil, apperrors.ErrAccessDenied
+		}
 	default:
 		return nil, apperrors.ErrInvalidArgument
-	}
-	if slices.Contains(keys, appaccess.PermPluginManage) {
-		return keys, nil
-	}
-	// Role migration replaces plugin.manage with its complete set of exact grants.
-	required, err := appaccess.CanonicalAssignablePermissionKeys([]string{appaccess.PermPluginManage})
-	if err != nil {
-		return nil, err
-	}
-	if len(required) != 0 && !slices.ContainsFunc(required, func(key string) bool { return !slices.Contains(keys, key) }) {
-		return append(keys, appaccess.PermPluginManage), nil
-	}
-	if !readOnly {
-		return nil, apperrors.ErrAccessDenied
 	}
 	return keys, nil
 }

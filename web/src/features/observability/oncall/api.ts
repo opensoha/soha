@@ -25,7 +25,8 @@ export const observabilityOncallApi = {
   listRotations: () => unwrapList(api.get<ApiResponse<OnCallRotation[]>>('/oncall/rotations')),
   listEscalationPolicies: () =>
     unwrapList(api.get<ApiResponse<OnCallEscalationPolicy[]>>('/oncall/escalation-policies')),
-  listRoutes: () => unwrapList(api.get<ApiResponse<OnCallAssignmentRule[]>>('/oncall/routes')),
+  listRoutes: () =>
+    unwrapList(api.get<ApiResponse<OnCallAssignmentRule[]>>('/oncall/assignment-rules')),
   listTasks: () =>
     unwrapList(
       api.get<ApiResponse<OnCallTask[]>>('/oncall/tasks?status=pending&status=acknowledged'),
@@ -40,7 +41,7 @@ export const observabilityOncallApi = {
     api.post('/oncall/escalation-policies', payload),
   updateEscalationPolicy: ({ id, payload }: OnCallUpdateInput<OnCallEscalationPolicyPayload>) =>
     api.put(`/oncall/escalation-policies/${id}`, payload),
-  createRoute: (payload: OnCallAssignmentPayload) => api.post('/oncall/routes', payload),
+  createRoute: (payload: OnCallAssignmentPayload) => api.post('/oncall/assignment-rules', payload),
   updateRoute: ({ id, payload }: OnCallUpdateInput<OnCallAssignmentPayload>) =>
-    api.put(`/oncall/routes/${id}`, payload),
+    api.put(`/oncall/assignment-rules/${id}`, payload),
 }

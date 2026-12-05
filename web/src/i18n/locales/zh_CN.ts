@@ -1393,7 +1393,7 @@ export const zhCN: Dictionary = {
   'networkAccess.proxyRuntime.id': '实例 ID',
   'networkAccess.proxyRuntime.instance': '代理实例',
   'networkAccess.proxyRuntime.instanceScope':
-    '管理服务器上的 Mihomo 和已登记的外部内核实例。配置由已登记的 Linux 运行时拉取并应用。历史 sing-box 和 V2Ray 实例可查看和停止。',
+    '管理服务器上的 Mihomo 和已登记的外部内核实例。配置由已登记的 Linux 运行时拉取并应用。',
   'networkAccess.proxyRuntime.instances': '代理实例',
   'networkAccess.proxyRuntime.lastSeen': '最近联系',
   'networkAccess.proxyRuntime.maxConnections': '最多展示 200 条',

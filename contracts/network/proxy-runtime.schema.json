@@ -389,8 +389,6 @@
     "Engine": {
       "enum": [
         "mihomo",
-        "sing-box",
-        "v2ray",
         "external"
       ]
     },
@@ -665,7 +663,6 @@
         "engine": {
           "enum": [
             "mihomo",
-            "sing-box",
             "external"
           ]
         },

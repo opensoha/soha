@@ -215,13 +215,7 @@ func TestOpenAPIPermissionExtensionsUseActiveCatalogKeys(t *testing.T) {
 	document := decodeOpenAPIDocument(t)
 	activeKeys := loadActivePermissionCatalogKeys(t)
 
-	// Pack 04-A reviewed plugin sandbox contract expands plugin.manage at runtime via
-	// CanonicalAssignablePermissionKeys and locks this key in TestPluginSandboxSecuritySurface.
-	allowExpandedLegacy := map[string]bool{
-		"POST /plugins/{pluginID}/actions::plugin.manage": true,
-	}
-
-	violations := validateOpenAPIPermissionExtensions(document, activeKeys, allowExpandedLegacy)
+	violations := validateOpenAPIPermissionExtensions(document, activeKeys, nil)
 	if len(violations) > 0 {
 		t.Fatalf("OpenAPI x-soha-permissions contains non-active or unknown keys (%d):\n%s", len(violations), strings.Join(violations, "\n"))
 	}
@@ -568,8 +562,7 @@ func TestLegacyMCPCapabilitiesRouteRemoved(t *testing.T) {
 			t.Fatalf("legacy route %s %s must remain removed from Core runtime", route.Method, route.Path)
 		}
 	}
-	legacy, ok := document.Paths["/mcp/capabilities"]
-	if !ok || legacy.Get == nil || !legacy.Get.Deprecated {
-		t.Fatalf("OpenAPI GET /mcp/capabilities must be marked deprecated for 0.2.x SDK compatibility")
+	if _, ok := document.Paths["/mcp/capabilities"]; ok {
+		t.Fatalf("OpenAPI /mcp/capabilities tombstone must remain removed")
 	}
 }

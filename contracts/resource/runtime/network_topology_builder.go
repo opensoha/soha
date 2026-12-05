@@ -18,16 +18,15 @@ type topologyObject struct {
 	body       map[string]any
 }
 type topologyGraph struct {
-	view        cr.NetworkTopologyView
-	objects     map[string]topologyObject
-	ordered     []topologyObject
-	nodes       map[string]cr.NetworkTopologyGraphNode
-	expanded    map[string]bool
-	legacyWalks int
-	ctx         context.Context
-	nodeLimit   int
-	edgeLimit   int
-	hiddenRefs  map[string]cr.ResourceRef
+	view       cr.NetworkTopologyView
+	objects    map[string]topologyObject
+	ordered    []topologyObject
+	nodes      map[string]cr.NetworkTopologyGraphNode
+	expanded   map[string]bool
+	ctx        context.Context
+	nodeLimit  int
+	edgeLimit  int
+	hiddenRefs map[string]cr.ResourceRef
 }
 
 // The public topology permits coverage for both issued and denied source queries.
@@ -40,7 +39,7 @@ func BuildNetworkTopology(clusterID, namespace string, snapshot cr.NetworkTopolo
 
 func buildNetworkTopology(ctx context.Context, clusterID, namespace string, snapshot cr.NetworkTopologySnapshot, nodeLimit, edgeLimit int, root *cr.ResourceRef) *topologyGraph {
 	now := time.Now().UTC().Format(time.RFC3339)
-	g := &topologyGraph{hiddenRefs: map[string]cr.ResourceRef{}, ctx: ctx, nodeLimit: nodeLimit, edgeLimit: edgeLimit, view: cr.NetworkTopologyView{ClusterID: clusterID, Namespace: namespace, GraphVersion: "v1", Source: "kubernetes-snapshot", GeneratedAt: now, Nodes: []cr.NetworkTopologyGraphNode{}, Edges: []cr.NetworkTopologyGraphEdge{}, Traces: []cr.NetworkTopologyTraceView{}}, objects: map[string]topologyObject{}, nodes: map[string]cr.NetworkTopologyGraphNode{}, expanded: map[string]bool{}}
+	g := &topologyGraph{hiddenRefs: map[string]cr.ResourceRef{}, ctx: ctx, nodeLimit: nodeLimit, edgeLimit: edgeLimit, view: cr.NetworkTopologyView{ClusterID: clusterID, Namespace: namespace, GraphVersion: "v1", Source: "kubernetes-snapshot", GeneratedAt: now, Nodes: []cr.NetworkTopologyGraphNode{}, Edges: []cr.NetworkTopologyGraphEdge{}}, objects: map[string]topologyObject{}, nodes: map[string]cr.NetworkTopologyGraphNode{}, expanded: map[string]bool{}}
 	totalBytes := 0
 	for sourceIndex, source := range snapshot.Sources {
 		if sourceIndex >= topologyCoverageLimit {
@@ -115,9 +114,6 @@ func buildNetworkTopology(ctx context.Context, clusterID, namespace string, snap
 	}
 	sort.Slice(g.view.Nodes, func(i, j int) bool { return g.view.Nodes[i].ID < g.view.Nodes[j].ID })
 	sort.Slice(g.view.Edges, func(i, j int) bool { return g.view.Edges[i].ID < g.view.Edges[j].ID })
-	if root == nil {
-		g.projectLegacy()
-	}
 	return g
 }
 

@@ -37,7 +37,6 @@ export const observabilityKeys = {
     policies: () => [...notificationRoot, 'policies'] as const,
     templates: () => [...notificationRoot, 'templates'] as const,
     channels: () => [...notificationRoot, 'channels'] as const,
-    routes: () => [...notificationRoot, 'routes'] as const,
     silences: () => [...notificationRoot, 'silences'] as const,
     previewEvents: () => [...notificationRoot, 'preview-events'] as const,
     oncallSchedules: () => [...notificationRoot, 'oncall-schedules'] as const,

@@ -718,11 +718,60 @@ func assertSecretClassifierRejected(t *testing.T, apps *fakeApplicationService, 
 	}
 }
 
+func testGatewayApprovalsPermissions(extra ...string) []string {
+	keys := []string{
+		appaccess.PermAIGatewayApprovalsView,
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayApprovalsManage, "approve"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayApprovalsManage, "cancel"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayApprovalsManage, "reject"),
+	}
+	return append(keys, extra...)
+}
+
+func testGatewayRelayManagePermissions(extra ...string) []string {
+	keys := []string{
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayRelayManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayRelayManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayRelayManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayRelayManage, "test"),
+	}
+	return append(keys, extra...)
+}
+
+func testGatewayManagePermissions(extra ...string) []string {
+	keys := []string{
+		appaccess.PermAIGatewayView,
+		appaccess.PermAIGatewayApprovalsView,
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayApprovalsManage, "approve"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayApprovalsManage, "cancel"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayApprovalsManage, "reject"),
+		appaccess.PermAIGatewayClientsView,
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayClientsManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayClientsManage, "update"),
+		appaccess.PermAIGatewayGrantsView,
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayGrantsManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayGrantsManage, "delete"),
+		appaccess.PermAIGatewayPoliciesView,
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "delete"),
+		appaccess.PermAIGatewaySkillsView,
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "delete"),
+		appaccess.PermAIGatewayTokensView,
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayTokensManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayTokensManage, "revoke"),
+		appaccess.ManagedActionPermission(appaccess.PermAIGatewayTokensManage, "rotate"),
+	}
+	return append(keys, extra...)
+}
+
 func newGroupQuotaTestService(repo *memoryGatewayRepository, apps *fakeApplicationService) *Service {
 	permissions := appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
 		"developer":         {appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryApplicationsCreate},
-		"release-manager":   {appaccess.PermAIGatewayManage, appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryApplicationsCreate},
-		"security-reviewer": {appaccess.PermAIGatewayManage, appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryApplicationsCreate},
+		"release-manager":   testGatewayManagePermissions(appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryApplicationsCreate),
+		"security-reviewer": testGatewayManagePermissions(appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryApplicationsCreate),
 	}})
 	service := newTestService(permissions, nil, repo)
 	service.SetDeliveryServices(apps, &fakeDeliveryService{})

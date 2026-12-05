@@ -29,8 +29,16 @@ export const directorySyncApi = {
       .post<{ data: DirectorySyncPreview }>(`${basePath}/${id}/sync/preview`)
       .then((result) => result.data),
   startSync: (id: string) =>
-    api.post<{ data: DirectorySyncRun }>(`${basePath}/${id}/sync`).then((result) => result.data),
-  cancelSync: (id: string) => api.post<void>(`${basePath}/${id}/sync/cancel`),
+    api
+      .post<{ data: { protocol: string; idempotencyKey: string; run: DirectorySyncRun } }>(
+        `${basePath}/${encodeURIComponent(id)}/sync-requests`,
+        { idempotencyKey: crypto.randomUUID() },
+      )
+      .then((result) => result.data.run),
+  cancelSync: (connectionId: string, runId: string) =>
+    api.post<void>(
+      `${basePath}/${encodeURIComponent(connectionId)}/runs/${encodeURIComponent(runId)}/cancel`,
+    ),
   listRuns: (id: string) =>
     api.get<{ data: DirectorySyncRun[] }>(`${basePath}/${id}/runs`).then((result) => result.data),
   getRuntimeStatus: (id: string) =>

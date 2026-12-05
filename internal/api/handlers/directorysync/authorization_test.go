@@ -19,7 +19,7 @@ func (s directoryPermissionRoles) ListRolePermissions(context.Context) (map[stri
 
 func TestDirectoryManagementPermissionsRespectCredentialCeilingAndFailClosed(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	legacy := []string{appaccess.PermAccessDirectoryView, appaccess.PermAccessDirectoryManage, appaccess.PermAccessDirectorySync, appaccess.PermAccessDirectoryPeopleManage, appaccess.PermAccessIdentityLinkManage}
+	legacy := []string{appaccess.PermAccessDirectoryManage, appaccess.PermAccessDirectoryPeopleManage, appaccess.PermAccessIdentityLinkManage}
 	permissions := []string{appaccess.PermAccessDirectoryView, appaccess.PermAccessDirectorySync,
 		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "create"),
 		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryManage, "update"),
@@ -28,11 +28,11 @@ func TestDirectoryManagementPermissionsRespectCredentialCeilingAndFailClosed(t *
 		appaccess.ManagedActionPermission(appaccess.PermAccessDirectoryPeopleManage, "resolve"),
 		appaccess.ManagedActionPermission(appaccess.PermAccessIdentityLinkManage, "unlink")}
 	for _, permission := range permissions {
-		for _, scenario := range []string{"permitted", "legacy-permitted", "view-only", "key-ceiling", "resolver-missing"} {
+		for _, scenario := range []string{"permitted", "legacy-denied", "view-only", "key-ceiling", "resolver-missing"} {
 			t.Run(permission+"/"+scenario, func(t *testing.T) {
 				keys := permissions
 				principal := domainidentity.Principal{UserID: "test-user", Roles: []string{"test-role"}}
-				if scenario == "legacy-permitted" {
+				if scenario == "legacy-denied" {
 					keys = legacy
 				}
 				if scenario == "view-only" {
@@ -51,7 +51,7 @@ func TestDirectoryManagementPermissionsRespectCredentialCeilingAndFailClosed(t *
 				router.POST("/directory-operation", handler.RequirePermission(permission), func(c *gin.Context) { calls++; c.Status(http.StatusNoContent) })
 				recorder := httptest.NewRecorder()
 				router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/directory-operation", nil))
-				allowed := scenario == "permitted" || scenario == "legacy-permitted" || permission == appaccess.PermAccessDirectoryView && scenario != "resolver-missing"
+				allowed := scenario == "permitted" || (permission == appaccess.PermAccessDirectoryView && (scenario == "view-only" || scenario == "key-ceiling"))
 				if allowed && (recorder.Code != 204 || calls != 1) || !allowed && (recorder.Code != 403 || calls != 0) {
 					t.Fatalf("allowed=%t status=%d calls=%d", allowed, recorder.Code, calls)
 				}

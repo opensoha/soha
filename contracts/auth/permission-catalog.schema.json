@@ -51,23 +51,8 @@
           }
         },
         "approvalPolicy": { "type": "string", "enum": ["never", "eligible", "required"] },
-        "status": { "type": "string", "enum": ["active", "legacy"] },
-        "assignable": { "type": "boolean" },
-        "legacyAliases": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1 }
-        },
-        "legacyCapabilities": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" }
-        },
-        "replacedBy": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1 }
-        }
+        "status": { "type": "string", "enum": ["active"] },
+        "assignable": { "type": "boolean" }
       }
     }
   }

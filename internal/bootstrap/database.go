@@ -439,12 +439,9 @@ func devPrincipalUsername(cfg cfgpkg.Config) string {
 
 func seedRoles(ctx context.Context, db *gorm.DB) error {
 	now := time.Now().UTC()
-	items := make([]roleSeed, 0, len(accessapp.RoleMatrix()))
-	for name, actions := range accessapp.RoleMatrix() {
-		capabilities, err := json.Marshal(actions)
-		if err != nil {
-			return fmt.Errorf("marshal capabilities for role %s: %w", name, err)
-		}
+	roleIDs := accessapp.BuiltinRoleIDs()
+	items := make([]roleSeed, 0, len(roleIDs))
+	for _, name := range roleIDs {
 		canonicalPermissionKeys, err := accessapp.CanonicalAssignablePermissionKeys(accessapp.PermissionKeysForRoles([]string{name}))
 		if err != nil {
 			return fmt.Errorf("canonicalize permission keys for role %s: %w", name, err)
@@ -453,7 +450,7 @@ func seedRoles(ctx context.Context, db *gorm.DB) error {
 		if err != nil {
 			return fmt.Errorf("marshal permission keys for role %s: %w", name, err)
 		}
-		items = append(items, roleSeed{ID: name, Name: name, Capabilities: string(capabilities), PermissionKeys: string(permissionKeys)})
+		items = append(items, roleSeed{ID: name, Name: name, Capabilities: "[]", PermissionKeys: string(permissionKeys)})
 	}
 	return upsertRoles(ctx, db, items, now)
 }

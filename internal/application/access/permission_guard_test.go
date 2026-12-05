@@ -30,14 +30,12 @@ func loadLegacyPermissionSets(t *testing.T, repoRoot string) (map[string]bool, m
 	if err := json.Unmarshal(contractsauth.PermissionCatalogJSON(), &catalog); err != nil {
 		t.Fatalf("decode permission catalog: %v", err)
 	}
-	legacyKeys := make(map[string]bool)
+	activeKeys := make(map[string]bool, len(catalog.Permissions))
 	for _, perm := range catalog.Permissions {
-		if perm.Status != "active" || !perm.Assignable {
-			legacyKeys[perm.Key] = true
+		if perm.Status != "active" {
+			t.Fatalf("permission catalog must contain only active permissions, found %q with status %q", perm.Key, perm.Status)
 		}
-	}
-	if len(legacyKeys) == 0 {
-		t.Fatal("expected non-empty legacy permission set from catalog")
+		activeKeys[perm.Key] = true
 	}
 
 	fset := token.NewFileSet()
@@ -45,6 +43,7 @@ func loadLegacyPermissionSets(t *testing.T, repoRoot string) (map[string]bool, m
 	if err != nil {
 		t.Fatalf("parse permissions.go: %v", err)
 	}
+	legacyKeys := make(map[string]bool)
 	legacyConsts := make(map[string]string)
 	for _, decl := range permFile.Decls {
 		genDecl, ok := decl.(*ast.GenDecl)
@@ -65,7 +64,8 @@ func loadLegacyPermissionSets(t *testing.T, repoRoot string) (map[string]bool, m
 					continue
 				}
 				val, err := strconv.Unquote(lit.Value)
-				if err == nil && legacyKeys[val] {
+				if err == nil && !activeKeys[val] {
+					legacyKeys[val] = true
 					legacyConsts[name.Name] = val
 				}
 			}

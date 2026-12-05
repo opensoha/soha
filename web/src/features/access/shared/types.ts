@@ -34,7 +34,6 @@ export interface AccessRole {
   id: string
   name: string
   scope: string
-  capabilities: string[]
   permissionKeys?: string[]
   userCount: number
 }
@@ -128,7 +127,7 @@ export interface AccessScopeGrant {
   businessLineId: string
   environmentIds?: string[]
   applicationIds?: string[]
-  scopeType: 'delivery' | 'legacy' | 'platform'
+  scopeType: 'delivery' | 'platform'
   clusterIds?: string[]
   namespaces?: string[]
   namespaceSelector?: string

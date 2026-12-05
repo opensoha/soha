@@ -18,7 +18,12 @@ type marketplaceRuntimePermissions struct{}
 
 func (marketplaceRuntimePermissions) ListRolePermissions(context.Context) (map[string][]string, error) {
 	return map[string][]string{
-		"admin":     {appaccess.PermSettingsRuntimeConfigView, appaccess.PermSettingsRuntimeConfigManage},
+		"admin": {
+			appaccess.PermSettingsRuntimeConfigView,
+			appaccess.ManagedActionPermission(appaccess.PermSettingsRuntimeConfigManage, "validate"),
+			appaccess.ManagedActionPermission(appaccess.PermSettingsRuntimeConfigManage, "apply"),
+			appaccess.ManagedActionPermission(appaccess.PermSettingsRuntimeConfigManage, "rollback"),
+		},
 		"installer": {appaccess.PermPluginView, appaccess.PermPluginInstall},
 	}, nil
 }

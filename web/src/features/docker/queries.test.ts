@@ -44,24 +44,21 @@ describe('dockerQueries', () => {
   it('returns domain values and covers option, detail, and runtime factories', async () => {
     const hostPage = { items: [], total: 0, page: 1, pageSize: 200 }
     const project = { id: 'project-1', hostId: 'host-1', name: 'Project 1' }
-    const logs = { projectId: 'project-1', tailLines: 200, content: 'ready' }
+    const volumes = [{ target: '/data', name: 'data' }]
     vi.spyOn(dockerApi, 'hosts').mockResolvedValue(hostPage)
     vi.spyOn(dockerApi, 'project').mockResolvedValue(project)
-    vi.spyOn(dockerApi, 'projectLogs').mockResolvedValue(logs)
+    vi.spyOn(dockerApi, 'projectVolumes').mockResolvedValue(volumes)
 
     await expect(executeQuery(dockerQueries.hostOptions())).resolves.toBe(hostPage)
     await expect(executeQuery(dockerQueries.project(' project-1 '))).resolves.toBe(project)
     await expect(
-      executeQuery(
-        dockerQueries.projectLogs(' project-1 ', { serviceName: 'api', tailLines: 200 }),
-      ),
-    ).resolves.toBe(logs)
+      executeQuery(dockerQueries.projectVolumes(' project-1 ', { serviceName: 'api' })),
+    ).resolves.toBe(volumes)
 
     expect(dockerApi.hosts).toHaveBeenCalledWith({ page: 1, pageSize: 200 })
     expect(dockerApi.project).toHaveBeenCalledWith('project-1')
-    expect(dockerApi.projectLogs).toHaveBeenCalledWith('project-1', {
+    expect(dockerApi.projectVolumes).toHaveBeenCalledWith('project-1', {
       serviceName: 'api',
-      tailLines: 200,
     })
   })
 
@@ -69,8 +66,8 @@ describe('dockerQueries', () => {
     expect(dockerQueries.host(' ').enabled).toBe(false)
     expect(dockerQueries.project('', true).enabled).toBe(false)
     expect(dockerQueries.operationLogs('', true).enabled).toBe(false)
-    expect(dockerQueries.projectLogs('', {}, true).enabled).toBe(false)
-    expect(dockerQueries.projectLogs('project-1', {}, true).enabled).toBe(true)
+    expect(dockerQueries.projectVolumes('', {}, true).enabled).toBe(false)
+    expect(dockerQueries.projectVolumes('project-1', {}, true).enabled).toBe(true)
     expect(
       dockerQueries.projectVolumeFiles(
         'project-1',

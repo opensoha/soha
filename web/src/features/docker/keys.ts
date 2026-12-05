@@ -11,11 +11,6 @@ export interface DockerOperationListParams extends DockerListParams {
   pending?: boolean
 }
 
-export interface DockerProjectLogsParams {
-  serviceName?: string
-  tailLines?: number
-}
-
 export interface DockerProjectVolumesParams {
   serviceName?: string
 }
@@ -24,12 +19,6 @@ export interface DockerProjectVolumeFilesParams extends DockerProjectVolumesPara
   target: string
   path?: string
   limit?: number
-}
-
-export interface DockerProjectVolumeFileParams extends DockerProjectVolumesParams {
-  target: string
-  path: string
-  limitBytes?: number
 }
 
 function includeString(value: string | undefined) {
@@ -80,13 +69,6 @@ export function normalizeDockerOperationListParams(
   }
 }
 
-function normalizeProjectLogsParams(params: DockerProjectLogsParams = {}) {
-  return {
-    ...(includeString(params.serviceName) !== undefined ? { serviceName: params.serviceName } : {}),
-    ...(params.tailLines !== undefined ? { tailLines: params.tailLines } : {}),
-  }
-}
-
 function normalizeProjectVolumesParams(params: DockerProjectVolumesParams = {}) {
   return {
     ...(includeString(params.serviceName) !== undefined ? { serviceName: params.serviceName } : {}),
@@ -99,15 +81,6 @@ function normalizeProjectVolumeFilesParams(params: DockerProjectVolumeFilesParam
     target: params.target,
     ...(includeString(params.path) !== undefined ? { path: params.path } : {}),
     ...(params.limit !== undefined ? { limit: params.limit } : {}),
-  }
-}
-
-function normalizeProjectVolumeFileParams(params: DockerProjectVolumeFileParams) {
-  return {
-    ...normalizeProjectVolumesParams(params),
-    target: params.target,
-    path: params.path,
-    ...(params.limitBytes !== undefined ? { limitBytes: params.limitBytes } : {}),
   }
 }
 
@@ -130,10 +103,6 @@ export const dockerKeys = {
   projectServices: (id: string) =>
     dockerKeys.serviceList({ projectId: normalizeId(id), page: 1, pageSize: 100 }),
   projectRuntime: (id: string) => [...dockerKeys.projectDetail(id), 'runtime'] as const,
-  projectLogs: (id: string, params: DockerProjectLogsParams = {}) =>
-    [...dockerKeys.projectRuntime(id), 'logs', normalizeProjectLogsParams(params)] as const,
-  projectRuntimeLogs: (id: string, serviceName?: string, tailLines?: number) =>
-    dockerKeys.projectLogs(id, { serviceName, tailLines }),
   projectVolumes: (id: string, params: DockerProjectVolumesParams = {}) =>
     [...dockerKeys.projectRuntime(id), 'volumes', normalizeProjectVolumesParams(params)] as const,
   projectRuntimeVolumes: (id: string, serviceName?: string) =>
@@ -151,19 +120,6 @@ export const dockerKeys = {
     path?: string,
     limit = 300,
   ) => dockerKeys.projectVolumeFiles(id, { serviceName, target, path, limit }),
-  projectVolumeFile: (id: string, params: DockerProjectVolumeFileParams) =>
-    [
-      ...dockerKeys.projectRuntime(id),
-      'volume-file',
-      normalizeProjectVolumeFileParams(params),
-    ] as const,
-  projectRuntimeVolumeFile: (
-    id: string,
-    serviceName: string | undefined,
-    target: string,
-    path: string,
-    limitBytes = 262_144,
-  ) => dockerKeys.projectVolumeFile(id, { serviceName, target, path, limitBytes }),
   services: () => [...dockerKeys.all, 'services'] as const,
   serviceLists: () => [...dockerKeys.services(), 'list'] as const,
   serviceList: (params: DockerListParams = {}) =>

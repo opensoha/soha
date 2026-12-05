@@ -20,7 +20,6 @@ describe('Network Topology contracts', () => {
       source: 'kubernetes',
       generatedAt: 'now',
       summary: {},
-      traces: [],
       warnings: [],
     }
     apiMocks.get.mockResolvedValue({ data: topology })

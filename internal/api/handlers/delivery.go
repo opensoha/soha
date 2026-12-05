@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	contractresource "github.com/opensoha/soha/contracts/resource"
-	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -744,40 +743,6 @@ func (h *DeliveryHandler) DecideDeliveryPlanApproval(c *gin.Context) {
 		return
 	}
 	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *DeliveryHandler) CancelExecutionTask(c *gin.Context) {
-	var req dto.ExecutionTaskActionRequest
-	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid execution task action payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.actions.CancelExecutionTask(c.Request.Context(), principal, c.Param("taskID"), domaindelivery.ExecutionTaskActionInput{
-		Reason: req.Reason,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusAccepted, item)
-}
-
-func (h *DeliveryHandler) RetryExecutionTask(c *gin.Context) {
-	var req dto.ExecutionTaskActionRequest
-	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid execution task action payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.actions.RetryExecutionTask(c.Request.Context(), principal, c.Param("taskID"), domaindelivery.ExecutionTaskActionInput{
-		Reason: req.Reason,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusAccepted, item)
 }
 
 func (h *DeliveryHandler) GetExecutionTaskRunnerStatus(c *gin.Context) {

@@ -42,7 +42,7 @@ func governedApprovalReloadsOriginalCredentialPhase1(t *testing.T, sharedSubject
 	repo := &memoryGatewayRepository{aiClients: map[string]domainaigateway.AIClient{"codex": {ID: "codex", Status: "active"}}}
 	delivery := &fakeDeliveryService{workflowRunID: "workflow-1"}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-		"admin":     {appaccess.PermAIGatewayManage},
+		"admin":     testGatewayManagePermissions(),
 		"developer": {appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryBuildsTrigger, appaccess.PermDeliveryReleasesTrigger, appaccess.PermDeliveryApplicationsCreate},
 	}}), nil, repo)
 	service.SetDeliveryServices(&fakeApplicationService{}, delivery)

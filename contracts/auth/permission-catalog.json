@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:b3b30797d46d51ac01cec35e9caaed9781910f4351b98fe92665da1b131748b6",
+  "contentHash": "sha256:a9122d88cc03ff2fe584e8c2df615b0ac824ebe091ef9378d2be1ad691ee71e6",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -17,10 +17,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.directory.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.directory.delete",
@@ -36,51 +33,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.directory.manage"
-      ]
-    },
-    {
-      "key": "access.directory.manage",
-      "domain": "access",
-      "resource": "directory",
-      "action": "manage",
-      "displayName": "管理目录连接",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "access.directory.create",
-        "access.directory.update",
-        "access.directory.delete",
-        "access.directory.validate"
-      ]
-    },
-    {
-      "key": "access.directory.people.manage",
-      "domain": "access",
-      "resource": "directory.people",
-      "action": "manage",
-      "displayName": "管理目录成员",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "access.directory.people.resolve"
-      ]
+      "assignable": true
     },
     {
       "key": "access.directory.people.resolve",
@@ -96,10 +49,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.directory.people.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.directory.sync",
@@ -131,10 +81,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.directory.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.directory.validate",
@@ -150,10 +97,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.directory.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.directory.view",
@@ -185,10 +129,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.groups.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.groups.delete",
@@ -204,31 +145,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.groups.manage"
-      ]
-    },
-    {
-      "key": "access.groups.manage",
-      "domain": "access",
-      "resource": "groups",
-      "action": "manage",
-      "displayName": "管理组织",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "access.groups.create",
-        "access.groups.delete",
-        "access.groups.update"
-      ]
+      "assignable": true
     },
     {
       "key": "access.groups.update",
@@ -244,10 +161,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.groups.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.groups.view",
@@ -266,25 +180,6 @@
       "assignable": true
     },
     {
-      "key": "access.identity.link.manage",
-      "domain": "access",
-      "resource": "identity.link",
-      "action": "manage",
-      "displayName": "管理身份关联",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "access.identity.link.unlink"
-      ]
-    },
-    {
       "key": "access.identity.link.unlink",
       "domain": "access",
       "resource": "identity.link",
@@ -298,10 +193,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.identity.link.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.policies.create",
@@ -317,10 +209,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.policies.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.policies.delete",
@@ -336,31 +225,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.policies.manage"
-      ]
-    },
-    {
-      "key": "access.policies.manage",
-      "domain": "access",
-      "resource": "policies",
-      "action": "manage",
-      "displayName": "管理策略",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "access.policies.create",
-        "access.policies.delete",
-        "access.policies.update"
-      ]
+      "assignable": true
     },
     {
       "key": "access.policies.update",
@@ -376,10 +241,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.policies.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.policies.view",
@@ -411,10 +273,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.roles.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.roles.delete",
@@ -430,31 +289,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.roles.manage"
-      ]
-    },
-    {
-      "key": "access.roles.manage",
-      "domain": "access",
-      "resource": "roles",
-      "action": "manage",
-      "displayName": "管理角色",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "access.roles.create",
-        "access.roles.delete",
-        "access.roles.update"
-      ]
+      "assignable": true
     },
     {
       "key": "access.roles.update",
@@ -470,10 +305,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.roles.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.roles.view",
@@ -505,10 +337,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.scope-grants.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.scope-grants.delete",
@@ -524,31 +353,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.scope-grants.manage"
-      ]
-    },
-    {
-      "key": "access.scope-grants.manage",
-      "domain": "access",
-      "resource": "scope-grants",
-      "action": "manage",
-      "displayName": "管理授权范围",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "access.scope-grants.create",
-        "access.scope-grants.delete",
-        "access.scope-grants.update"
-      ]
+      "assignable": true
     },
     {
       "key": "access.scope-grants.update",
@@ -564,10 +369,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.scope-grants.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.scope-grants.view",
@@ -599,10 +401,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.users.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.users.delete",
@@ -618,10 +417,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.users.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.users.inherit-heya-assets",
@@ -639,30 +435,6 @@
       "assignable": true
     },
     {
-      "key": "access.users.manage",
-      "domain": "access",
-      "resource": "users",
-      "action": "manage",
-      "displayName": "管理用户",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "access.users.create",
-        "access.users.delete",
-        "access.users.replace-roles",
-        "access.users.replace-teams",
-        "access.users.revoke-sessions",
-        "access.users.update"
-      ]
-    },
-    {
       "key": "access.users.replace-roles",
       "domain": "access",
       "resource": "users",
@@ -676,10 +448,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.users.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.users.replace-teams",
@@ -695,10 +464,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.users.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.users.revoke-sessions",
@@ -714,10 +480,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.users.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.users.update",
@@ -733,10 +496,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "access.users.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "access.users.view",
@@ -768,10 +528,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.agent-fleet.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.agent-fleet.delete",
@@ -787,31 +544,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.agent-fleet.manage"
-      ]
-    },
-    {
-      "key": "ai.agent-fleet.manage",
-      "domain": "ai",
-      "resource": "agent-fleet",
-      "action": "manage",
-      "displayName": "管理 Agent Fleet",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.agent-fleet.create",
-        "ai.agent-fleet.update",
-        "ai.agent-fleet.delete"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.agent-fleet.update",
@@ -827,10 +560,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.agent-fleet.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.agent-fleet.view",
@@ -862,10 +592,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.agent-providers.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.agent-providers.create",
@@ -881,31 +608,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.agent-providers.manage"
-      ]
-    },
-    {
-      "key": "ai.agent-providers.manage",
-      "domain": "ai",
-      "resource": "agent-providers",
-      "action": "manage",
-      "displayName": "管理 Agent Provider",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.agent-providers.acknowledge",
-        "ai.agent-providers.create",
-        "ai.agent-providers.update"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.agent-providers.update",
@@ -921,10 +624,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.agent-providers.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.agent-providers.view",
@@ -1036,10 +736,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.environments.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.environments.delete",
@@ -1055,31 +752,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.environments.manage"
-      ]
-    },
-    {
-      "key": "ai.environments.manage",
-      "domain": "ai",
-      "resource": "environments",
-      "action": "manage",
-      "displayName": "管理 AI 运行环境",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.environments.create",
-        "ai.environments.update",
-        "ai.environments.delete"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.environments.update",
@@ -1095,10 +768,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.environments.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.environments.view",
@@ -1130,10 +800,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.evaluations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.evaluations.create",
@@ -1149,10 +816,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.evaluations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.evaluations.delete",
@@ -1168,10 +832,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.evaluations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.evaluations.execute",
@@ -1219,30 +880,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.evaluations.gates.manage"
-      ]
-    },
-    {
-      "key": "ai.evaluations.gates.manage",
-      "domain": "ai",
-      "resource": "evaluations.gates",
-      "action": "manage",
-      "displayName": "管理评测门禁",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.evaluations.gates.evaluate",
-        "ai.evaluations.gates.update"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.evaluations.gates.update",
@@ -1258,32 +896,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.evaluations.gates.manage"
-      ]
-    },
-    {
-      "key": "ai.evaluations.manage",
-      "domain": "ai",
-      "resource": "evaluations",
-      "action": "manage",
-      "displayName": "管理 AI 评测",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.evaluations.create",
-        "ai.evaluations.update",
-        "ai.evaluations.delete",
-        "ai.evaluations.complete"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.evaluations.update",
@@ -1299,10 +912,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.evaluations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.evaluations.view",
@@ -1334,11 +944,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.approvals.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.approvals.cancel",
@@ -1354,32 +960,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.approvals.manage",
-        "ai.gateway.manage"
-      ]
-    },
-    {
-      "key": "ai.gateway.approvals.manage",
-      "domain": "ai",
-      "resource": "gateway.approvals",
-      "action": "manage",
-      "displayName": "处理 AI Gateway 审批",
-      "riskLevel": "high",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.gateway.approvals.approve",
-        "ai.gateway.approvals.cancel",
-        "ai.gateway.approvals.reject"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.approvals.reject",
@@ -1395,11 +976,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.approvals.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.approvals.view",
@@ -1415,11 +992,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.approvals.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.clients.create",
@@ -1435,31 +1008,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.clients.manage",
-        "ai.gateway.manage"
-      ]
-    },
-    {
-      "key": "ai.gateway.clients.manage",
-      "domain": "ai",
-      "resource": "gateway.clients",
-      "action": "manage",
-      "displayName": "管理 AI Gateway 客户端",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.gateway.clients.create",
-        "ai.gateway.clients.update"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.clients.update",
@@ -1475,11 +1024,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.clients.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.clients.view",
@@ -1495,11 +1040,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.clients.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.grants.create",
@@ -1515,11 +1056,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.grants.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.grants.delete",
@@ -1535,31 +1072,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.grants.manage",
-        "ai.gateway.manage"
-      ]
-    },
-    {
-      "key": "ai.gateway.grants.manage",
-      "domain": "ai",
-      "resource": "gateway.grants",
-      "action": "manage",
-      "displayName": "管理 AI Gateway 工具授权",
-      "riskLevel": "high",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "eligible",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.gateway.grants.create",
-        "ai.gateway.grants.delete"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.grants.view",
@@ -1575,11 +1088,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.grants.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.invoke",
@@ -1598,31 +1107,6 @@
       "assignable": true
     },
     {
-      "key": "ai.gateway.manage",
-      "domain": "ai",
-      "resource": "gateway",
-      "action": "manage",
-      "displayName": "管理 AI Gateway",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.gateway.approvals.manage",
-        "ai.gateway.clients.manage",
-        "ai.gateway.grants.manage",
-        "ai.gateway.policies.manage",
-        "ai.gateway.skills.manage",
-        "ai.gateway.tokens.manage",
-        "ai.gateway.view"
-      ]
-    },
-    {
       "key": "ai.gateway.policies.create",
       "domain": "ai",
       "resource": "gateway.policies",
@@ -1636,11 +1120,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.policies.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.policies.delete",
@@ -1656,32 +1136,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.policies.manage",
-        "ai.gateway.manage"
-      ]
-    },
-    {
-      "key": "ai.gateway.policies.manage",
-      "domain": "ai",
-      "resource": "gateway.policies",
-      "action": "manage",
-      "displayName": "管理 AI Gateway 访问策略",
-      "riskLevel": "high",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "eligible",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.gateway.policies.create",
-        "ai.gateway.policies.delete",
-        "ai.gateway.policies.update"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.policies.update",
@@ -1697,11 +1152,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.policies.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.policies.view",
@@ -1717,11 +1168,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.policies.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.relay.create",
@@ -1737,11 +1184,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.relay.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.relay.delete",
@@ -1757,11 +1200,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.relay.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.relay.invoke",
@@ -1777,32 +1216,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.manage"
-      ]
-    },
-    {
-      "key": "ai.gateway.relay.manage",
-      "domain": "ai",
-      "resource": "gateway.relay",
-      "action": "manage",
-      "displayName": "管理 AI Gateway 模型中转",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.gateway.relay.create",
-        "ai.gateway.relay.delete",
-        "ai.gateway.relay.test",
-        "ai.gateway.relay.update"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.relay.test",
@@ -1818,11 +1232,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.relay.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.relay.update",
@@ -1838,11 +1248,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.relay.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.relay.view",
@@ -1858,10 +1264,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.skills.create",
@@ -1877,11 +1280,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.skills.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.skills.delete",
@@ -1897,32 +1296,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.skills.manage",
-        "ai.gateway.manage"
-      ]
-    },
-    {
-      "key": "ai.gateway.skills.manage",
-      "domain": "ai",
-      "resource": "gateway.skills",
-      "action": "manage",
-      "displayName": "管理 AI Gateway Skill 绑定",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.gateway.skills.create",
-        "ai.gateway.skills.delete",
-        "ai.gateway.skills.update"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.skills.update",
@@ -1938,11 +1312,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.skills.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.skills.view",
@@ -1958,11 +1328,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.skills.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.tokens.create",
@@ -1978,32 +1344,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.tokens.manage",
-        "ai.gateway.manage"
-      ]
-    },
-    {
-      "key": "ai.gateway.tokens.manage",
-      "domain": "ai",
-      "resource": "gateway.tokens",
-      "action": "manage",
-      "displayName": "管理 AI Gateway Token 与服务账号",
-      "riskLevel": "high",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "eligible",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.gateway.tokens.create",
-        "ai.gateway.tokens.revoke",
-        "ai.gateway.tokens.rotate"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.tokens.revoke",
@@ -2019,11 +1360,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.tokens.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.tokens.rotate",
@@ -2039,11 +1376,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.tokens.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.tokens.view",
@@ -2059,11 +1392,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.gateway.tokens.manage",
-        "ai.gateway.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.gateway.view",
@@ -2095,30 +1424,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.knowledge.connectors.manage"
-      ]
-    },
-    {
-      "key": "ai.knowledge.connectors.manage",
-      "domain": "ai",
-      "resource": "knowledge.connectors",
-      "action": "manage",
-      "displayName": "管理知识连接器",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.knowledge.connectors.create",
-        "ai.knowledge.connectors.validate"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.knowledge.connectors.validate",
@@ -2134,10 +1440,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.knowledge.connectors.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.knowledge.connectors.view",
@@ -2169,10 +1472,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.knowledge.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.knowledge.delete",
@@ -2188,29 +1488,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.knowledge.manage"
-      ]
-    },
-    {
-      "key": "ai.knowledge.graph.manage",
-      "domain": "ai",
-      "resource": "knowledge.graph",
-      "action": "manage",
-      "displayName": "管理知识图谱",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.knowledge.graph.update"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.knowledge.graph.update",
@@ -2226,10 +1504,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.knowledge.graph.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.knowledge.ingestion.operate",
@@ -2246,27 +1521,6 @@
       "approvalPolicy": "never",
       "status": "active",
       "assignable": true
-    },
-    {
-      "key": "ai.knowledge.manage",
-      "domain": "ai",
-      "resource": "knowledge",
-      "action": "manage",
-      "displayName": "管理 AI 知识库",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.knowledge.create",
-        "ai.knowledge.update",
-        "ai.knowledge.delete"
-      ]
     },
     {
       "key": "ai.knowledge.rebuild",
@@ -2298,10 +1552,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.knowledge.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.knowledge.view",
@@ -2320,25 +1571,6 @@
       "assignable": true
     },
     {
-      "key": "ai.memory.manage",
-      "domain": "ai",
-      "resource": "memory",
-      "action": "manage",
-      "displayName": "管理 AI 记忆",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.memory.update"
-      ]
-    },
-    {
       "key": "ai.memory.update",
       "domain": "ai",
       "resource": "memory",
@@ -2352,10 +1584,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.memory.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.memory.view",
@@ -2403,10 +1632,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.operations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.operations.create",
@@ -2422,31 +1648,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.operations.manage"
-      ]
-    },
-    {
-      "key": "ai.operations.manage",
-      "domain": "ai",
-      "resource": "operations",
-      "action": "manage",
-      "displayName": "管理 AI 操作记录",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "ai.operations.cancel",
-        "ai.operations.create",
-        "ai.operations.retry"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.operations.retry",
@@ -2462,10 +1664,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "ai.operations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "ai.operations.view",
@@ -2575,10 +1774,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.application-environments.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.application-environments.delete",
@@ -2594,31 +1790,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.application-environments.manage"
-      ]
-    },
-    {
-      "key": "delivery.application-environments.manage",
-      "domain": "delivery",
-      "resource": "application-environments",
-      "action": "manage",
-      "displayName": "管理应用环境绑定",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "delivery.application-environments.create",
-        "delivery.application-environments.delete",
-        "delivery.application-environments.update"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.application-environments.update",
@@ -2634,10 +1806,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.application-environments.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.application-environments.view",
@@ -2669,10 +1838,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.application-services.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.application-services.delete",
@@ -2688,31 +1854,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.application-services.manage"
-      ]
-    },
-    {
-      "key": "delivery.application-services.manage",
-      "domain": "delivery",
-      "resource": "application-services",
-      "action": "manage",
-      "displayName": "管理应用服务",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "delivery.application-services.create",
-        "delivery.application-services.delete",
-        "delivery.application-services.update"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.application-services.update",
@@ -2728,10 +1870,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.application-services.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.application-services.view",
@@ -2827,10 +1966,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.build-templates.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.build-templates.delete",
@@ -2846,31 +1982,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.build-templates.manage"
-      ]
-    },
-    {
-      "key": "delivery.build-templates.manage",
-      "domain": "delivery",
-      "resource": "build-templates",
-      "action": "manage",
-      "displayName": "管理构建模板",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "delivery.build-templates.create",
-        "delivery.build-templates.delete",
-        "delivery.build-templates.update"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.build-templates.update",
@@ -2886,10 +1998,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.build-templates.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.build-templates.view",
@@ -2993,10 +2102,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.execution-tasks.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.execution-tasks.claim",
@@ -3012,31 +2118,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.execution-tasks.manage"
-      ]
-    },
-    {
-      "key": "delivery.execution-tasks.manage",
-      "domain": "delivery",
-      "resource": "execution-tasks",
-      "action": "manage",
-      "displayName": "管理执行任务",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "delivery.execution-tasks.cancel",
-        "delivery.execution-tasks.claim",
-        "delivery.execution-tasks.retry"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.execution-tasks.retry",
@@ -3052,10 +2134,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.execution-tasks.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.execution-tasks.view",
@@ -3087,10 +2166,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.manifest-deployments.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.manifest-deployments.delete",
@@ -3106,33 +2182,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.manifest-deployments.manage"
-      ]
-    },
-    {
-      "key": "delivery.manifest-deployments.manage",
-      "domain": "delivery",
-      "resource": "manifest-deployments",
-      "action": "manage",
-      "displayName": "管理清单部署",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "delivery.manifest-deployments.create",
-        "delivery.manifest-deployments.delete",
-        "delivery.manifest-deployments.preflight",
-        "delivery.manifest-deployments.trigger",
-        "delivery.manifest-deployments.update"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.manifest-deployments.preflight",
@@ -3148,10 +2198,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.manifest-deployments.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.manifest-deployments.trigger",
@@ -3167,10 +2214,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.manifest-deployments.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.manifest-deployments.update",
@@ -3186,10 +2230,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.manifest-deployments.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.manifest-drift.adopt",
@@ -3240,26 +2281,6 @@
       "assignable": true
     },
     {
-      "key": "delivery.manifest-sources.manage",
-      "domain": "delivery",
-      "resource": "manifest-sources",
-      "action": "manage",
-      "displayName": "管理清单来源",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "delivery.manifest-sources.sync",
-        "delivery.manifest-sources.update"
-      ]
-    },
-    {
       "key": "delivery.manifest-sources.sync",
       "domain": "delivery",
       "resource": "manifest-sources",
@@ -3273,10 +2294,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.manifest-sources.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.manifest-sources.update",
@@ -3292,10 +2310,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.manifest-sources.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.registries.create",
@@ -3311,10 +2326,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.registries.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.registries.delete",
@@ -3330,31 +2342,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.registries.manage"
-      ]
-    },
-    {
-      "key": "delivery.registries.manage",
-      "domain": "delivery",
-      "resource": "registries",
-      "action": "manage",
-      "displayName": "管理镜像仓库",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "delivery.registries.create",
-        "delivery.registries.delete",
-        "delivery.registries.update"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.registries.update",
@@ -3370,10 +2358,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.registries.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.registries.view",
@@ -3589,10 +2574,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.workflow-templates.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.workflow-templates.delete",
@@ -3608,31 +2590,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.workflow-templates.manage"
-      ]
-    },
-    {
-      "key": "delivery.workflow-templates.manage",
-      "domain": "delivery",
-      "resource": "workflow-templates",
-      "action": "manage",
-      "displayName": "管理流程模板",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "delivery.workflow-templates.create",
-        "delivery.workflow-templates.delete",
-        "delivery.workflow-templates.update"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.workflow-templates.update",
@@ -3648,10 +2606,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "delivery.workflow-templates.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "delivery.workflow-templates.view",
@@ -3795,10 +2750,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.hosts.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.hosts.delete",
@@ -3814,31 +2766,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.hosts.manage"
-      ]
-    },
-    {
-      "key": "docker.hosts.manage",
-      "domain": "docker",
-      "resource": "hosts",
-      "action": "manage",
-      "displayName": "管理 Docker 主机",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "docker.hosts.create",
-        "docker.hosts.delete",
-        "docker.hosts.update"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.hosts.update",
@@ -3854,10 +2782,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.hosts.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.hosts.view",
@@ -3889,10 +2814,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.operations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.operations.claim",
@@ -3908,31 +2830,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.operations.manage"
-      ]
-    },
-    {
-      "key": "docker.operations.manage",
-      "domain": "docker",
-      "resource": "operations",
-      "action": "manage",
-      "displayName": "管理 Docker 操作任务",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "docker.operations.cancel",
-        "docker.operations.claim",
-        "docker.operations.retry"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.operations.retry",
@@ -3948,10 +2846,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.operations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.operations.view",
@@ -3999,10 +2894,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.ports.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.ports.delete",
@@ -4018,31 +2910,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.ports.manage"
-      ]
-    },
-    {
-      "key": "docker.ports.manage",
-      "domain": "docker",
-      "resource": "ports",
-      "action": "manage",
-      "displayName": "管理容器端口映射",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "docker.ports.create",
-        "docker.ports.delete",
-        "docker.ports.update"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.ports.update",
@@ -4058,10 +2926,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.ports.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.ports.view",
@@ -4093,10 +2958,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.projects.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.projects.delete",
@@ -4112,10 +2974,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.projects.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.projects.deploy",
@@ -4134,27 +2993,6 @@
       "assignable": true
     },
     {
-      "key": "docker.projects.manage",
-      "domain": "docker",
-      "resource": "projects",
-      "action": "manage",
-      "displayName": "管理容器项目",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "docker.projects.create",
-        "docker.projects.delete",
-        "docker.projects.update"
-      ]
-    },
-    {
       "key": "docker.projects.update",
       "domain": "docker",
       "resource": "projects",
@@ -4168,10 +3006,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.projects.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.projects.view",
@@ -4188,32 +3023,6 @@
       "approvalPolicy": "never",
       "status": "active",
       "assignable": true
-    },
-    {
-      "key": "docker.services.actions",
-      "domain": "docker",
-      "resource": "services",
-      "action": "actions",
-      "displayName": "执行 actions：操作容器运行态",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "legacyAliases": [
-        "docker.services.manage"
-      ],
-      "replacedBy": [
-        "docker.services.start",
-        "docker.services.stop",
-        "docker.services.restart",
-        "docker.services.logs",
-        "docker.services.terminal"
-      ]
     },
     {
       "key": "docker.services.files",
@@ -4245,33 +3054,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.services.manage"
-      ]
-    },
-    {
-      "key": "docker.services.manage",
-      "domain": "docker",
-      "resource": "services",
-      "action": "manage",
-      "displayName": "操作容器运行态",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "docker.services.start",
-        "docker.services.stop",
-        "docker.services.restart",
-        "docker.services.logs",
-        "docker.services.terminal"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.services.restart",
@@ -4287,10 +3070,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.services.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.services.start",
@@ -4306,10 +3086,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.services.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.services.stop",
@@ -4325,10 +3102,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.services.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.services.terminal",
@@ -4344,10 +3118,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.services.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.services.view",
@@ -4379,10 +3150,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.templates.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.templates.delete",
@@ -4398,31 +3166,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.templates.manage"
-      ]
-    },
-    {
-      "key": "docker.templates.manage",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "manage",
-      "displayName": "管理 Docker 模板",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "docker.templates.create",
-        "docker.templates.delete",
-        "docker.templates.update"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.templates.update",
@@ -4438,10 +3182,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "docker.templates.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "docker.templates.view",
@@ -4473,10 +3214,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.applications.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.applications.delete",
@@ -4492,31 +3230,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.applications.manage"
-      ]
-    },
-    {
-      "key": "identity.applications.manage",
-      "domain": "identity",
-      "resource": "applications",
-      "action": "manage",
-      "displayName": "管理身份应用目录",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "identity.applications.create",
-        "identity.applications.delete",
-        "identity.applications.update"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.applications.update",
@@ -4532,10 +3246,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.applications.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.applications.view",
@@ -4583,10 +3294,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.outposts.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.outposts.delete",
@@ -4602,32 +3310,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.outposts.manage"
-      ]
-    },
-    {
-      "key": "identity.outposts.manage",
-      "domain": "identity",
-      "resource": "outposts",
-      "action": "manage",
-      "displayName": "管理身份 Outpost",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "identity.outposts.create",
-        "identity.outposts.delete",
-        "identity.outposts.rotate",
-        "identity.outposts.update"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.outposts.rotate",
@@ -4643,10 +3326,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.outposts.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.outposts.update",
@@ -4662,10 +3342,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.outposts.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.outposts.view",
@@ -4684,25 +3361,6 @@
       "assignable": true
     },
     {
-      "key": "identity.policies.manage",
-      "domain": "identity",
-      "resource": "policies",
-      "action": "manage",
-      "displayName": "管理身份访问策略",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "identity.policies.update"
-      ]
-    },
-    {
       "key": "identity.policies.update",
       "domain": "identity",
       "resource": "policies",
@@ -4716,10 +3374,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.policies.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.policies.view",
@@ -4767,10 +3422,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.providers.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.providers.delete",
@@ -4786,32 +3438,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.providers.manage"
-      ]
-    },
-    {
-      "key": "identity.providers.manage",
-      "domain": "identity",
-      "resource": "providers",
-      "action": "manage",
-      "displayName": "管理身份 Provider",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "identity.providers.create",
-        "identity.providers.delete",
-        "identity.providers.rotate",
-        "identity.providers.update"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.providers.rotate",
@@ -4827,10 +3454,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.providers.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.providers.update",
@@ -4846,10 +3470,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "identity.providers.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "identity.providers.view",
@@ -6129,10 +4750,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.ai.inspection.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.ai.inspection.create",
@@ -6148,10 +4766,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.ai.inspection.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.ai.inspection.delete",
@@ -6167,33 +4782,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.ai.inspection.manage"
-      ]
-    },
-    {
-      "key": "observe.ai.inspection.manage",
-      "domain": "observe",
-      "resource": "ai.inspection",
-      "action": "manage",
-      "displayName": "管理巡检任务",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.ai.inspection.cancel",
-        "observe.ai.inspection.create",
-        "observe.ai.inspection.delete",
-        "observe.ai.inspection.update",
-        "observe.ai.inspection.validate"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.ai.inspection.run",
@@ -6225,10 +4814,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.ai.inspection.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.ai.inspection.validate",
@@ -6244,10 +4830,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.ai.inspection.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.ai.root-cause.run",
@@ -6295,31 +4878,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alert-integrations.manage"
-      ]
-    },
-    {
-      "key": "observe.alert-integrations.manage",
-      "domain": "observe",
-      "resource": "alert-integrations",
-      "action": "manage",
-      "displayName": "管理告警集成",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.alert-integrations.create",
-        "observe.alert-integrations.test",
-        "observe.alert-integrations.update"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alert-integrations.test",
@@ -6335,10 +4894,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alert-integrations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alert-integrations.update",
@@ -6354,10 +4910,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alert-integrations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alert-integrations.view",
@@ -6389,32 +4942,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alert-rules.manage"
-      ]
-    },
-    {
-      "key": "observe.alert-rules.manage",
-      "domain": "observe",
-      "resource": "alert-rules",
-      "action": "manage",
-      "displayName": "管理告警规则",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.alert-rules.create",
-        "observe.alert-rules.test",
-        "observe.alert-rules.update",
-        "observe.alert-rules.validate"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alert-rules.test",
@@ -6430,10 +4958,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alert-rules.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alert-rules.update",
@@ -6449,10 +4974,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alert-rules.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alert-rules.validate",
@@ -6468,10 +4990,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alert-rules.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alert-rules.view",
@@ -6535,30 +5054,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alerts.manage"
-      ]
-    },
-    {
-      "key": "observe.alerts.manage",
-      "domain": "observe",
-      "resource": "alerts",
-      "action": "manage",
-      "displayName": "管理告警",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.alerts.create",
-        "observe.alerts.update"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alerts.update",
@@ -6574,10 +5070,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.alerts.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.alerts.view",
@@ -6609,10 +5102,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.dashboards.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.dashboards.delete",
@@ -6628,30 +5118,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.dashboards.manage"
-      ]
-    },
-    {
-      "key": "observe.dashboards.manage",
-      "domain": "observe",
-      "resource": "dashboards",
-      "action": "manage",
-      "displayName": "管理监控仪表盘",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.dashboards.create",
-        "observe.dashboards.delete"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.events.view",
@@ -6683,10 +5150,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.healing.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.healing.create",
@@ -6702,10 +5166,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.healing.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.healing.heal",
@@ -6721,34 +5182,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.healing.manage"
-      ]
-    },
-    {
-      "key": "observe.healing.manage",
-      "domain": "observe",
-      "resource": "healing",
-      "action": "manage",
-      "displayName": "管理自愈中心",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.healing.approve",
-        "observe.healing.create",
-        "observe.healing.heal",
-        "observe.healing.reject",
-        "observe.healing.retry",
-        "observe.healing.update"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.healing.reject",
@@ -6764,10 +5198,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.healing.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.healing.retry",
@@ -6783,10 +5214,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.healing.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.healing.update",
@@ -6802,10 +5230,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.healing.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.healing.view",
@@ -6824,26 +5249,6 @@
       "assignable": true
     },
     {
-      "key": "observe.log-collection.manage",
-      "domain": "observe",
-      "resource": "log-collection",
-      "action": "manage",
-      "displayName": "管理日志采集",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.observability.logging.enable",
-        "platform.observability.logging.disable"
-      ]
-    },
-    {
       "key": "observe.log-data-sources.create",
       "domain": "observe",
       "resource": "log-data-sources",
@@ -6857,31 +5262,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.log-data-sources.manage"
-      ]
-    },
-    {
-      "key": "observe.log-data-sources.manage",
-      "domain": "observe",
-      "resource": "log-data-sources",
-      "action": "manage",
-      "displayName": "管理日志数据源",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.log-data-sources.create",
-        "observe.log-data-sources.update",
-        "observe.log-data-sources.validate"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.log-data-sources.update",
@@ -6897,10 +5278,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.log-data-sources.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.log-data-sources.validate",
@@ -6916,10 +5294,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.log-data-sources.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.log-data-sources.view",
@@ -6967,30 +5342,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.notifications.manage"
-      ]
-    },
-    {
-      "key": "observe.notifications.manage",
-      "domain": "observe",
-      "resource": "notifications",
-      "action": "manage",
-      "displayName": "管理通知策略",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.notifications.create",
-        "observe.notifications.update"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.notifications.update",
@@ -7006,10 +5358,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.notifications.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.notifications.view",
@@ -7041,30 +5390,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.oncall.manage"
-      ]
-    },
-    {
-      "key": "observe.oncall.manage",
-      "domain": "observe",
-      "resource": "oncall",
-      "action": "manage",
-      "displayName": "管理值班协同",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "observe.oncall.create",
-        "observe.oncall.update"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.oncall.update",
@@ -7080,10 +5406,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "observe.oncall.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "observe.oncall.view",
@@ -7132,10 +5455,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.access-control.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.cluster-role-bindings.create",
@@ -7151,13 +5471,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.cluster-role-bindings.delete",
@@ -7173,13 +5487,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.cluster-role-bindings.update",
@@ -7195,13 +5503,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.cluster-role-bindings.view",
@@ -7217,10 +5519,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.access-control.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.cluster-roles.create",
@@ -7236,13 +5535,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.cluster-roles.delete",
@@ -7258,13 +5551,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.cluster-roles.update",
@@ -7280,13 +5567,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.cluster-roles.view",
@@ -7302,10 +5583,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.access-control.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.role-bindings.create",
@@ -7321,13 +5599,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.role-bindings.delete",
@@ -7343,13 +5615,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.role-bindings.update",
@@ -7365,13 +5631,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.role-bindings.view",
@@ -7387,10 +5647,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.access-control.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.roles.create",
@@ -7406,13 +5663,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.roles.delete",
@@ -7428,13 +5679,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.roles.update",
@@ -7450,13 +5695,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.roles.view",
@@ -7472,10 +5711,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.access-control.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.service-accounts.create",
@@ -7491,13 +5727,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.service-accounts.delete",
@@ -7513,13 +5743,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.service-accounts.update",
@@ -7535,13 +5759,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.rbac.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.access-control.service-accounts.view",
@@ -7557,84 +5775,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.access-control.view"
-      ]
-    },
-    {
-      "key": "platform.access-control.view",
-      "domain": "platform",
-      "resource": "access-control",
-      "action": "view",
-      "displayName": "查看 Kubernetes RBAC",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.access-control.access-reviews.execute",
-        "platform.access-control.cluster-role-bindings.view",
-        "platform.access-control.cluster-roles.view",
-        "platform.access-control.role-bindings.view",
-        "platform.access-control.roles.view",
-        "platform.access-control.service-accounts.view"
-      ]
-    },
-    {
-      "key": "platform.admission.manage",
-      "domain": "platform",
-      "resource": "admission",
-      "action": "manage",
-      "displayName": "管理准入策略",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.configuration.mutating-webhook-configurations.create",
-        "platform.configuration.mutating-webhook-configurations.delete",
-        "platform.configuration.mutating-webhook-configurations.update",
-        "platform.configuration.validating-webhook-configurations.create",
-        "platform.configuration.validating-webhook-configurations.delete",
-        "platform.configuration.validating-webhook-configurations.update"
-      ]
-    },
-    {
-      "key": "platform.cluster-resources.manage",
-      "domain": "platform",
-      "resource": "cluster-resources",
-      "action": "manage",
-      "displayName": "管理集群级资源",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.configuration.priority-classes.create",
-        "platform.configuration.priority-classes.delete",
-        "platform.configuration.priority-classes.update",
-        "platform.storage.storage-classes.create",
-        "platform.storage.storage-classes.delete",
-        "platform.storage.storage-classes.update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.clusters.create",
@@ -7650,10 +5791,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.clusters.delete",
@@ -7669,10 +5807,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.clusters.update",
@@ -7688,10 +5823,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.clusters.view",
@@ -7724,10 +5856,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.config-maps.delete",
@@ -7743,10 +5872,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.config-maps.update",
@@ -7762,10 +5888,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.config-maps.view",
@@ -7782,10 +5905,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.horizontal-pod-autoscalers.create",
@@ -7801,10 +5921,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.horizontal-pod-autoscalers.delete",
@@ -7820,10 +5937,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.horizontal-pod-autoscalers.update",
@@ -7839,10 +5953,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.horizontal-pod-autoscalers.view",
@@ -7859,10 +5970,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.leases.create",
@@ -7878,10 +5986,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.leases.delete",
@@ -7897,10 +6002,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.leases.update",
@@ -7916,10 +6018,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.leases.view",
@@ -7936,10 +6035,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.limit-ranges.create",
@@ -7955,10 +6051,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.limit-ranges.delete",
@@ -7974,10 +6067,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.limit-ranges.update",
@@ -7993,10 +6083,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.limit-ranges.view",
@@ -8013,10 +6100,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.mutating-webhook-configurations.create",
@@ -8032,13 +6116,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.admission.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.mutating-webhook-configurations.delete",
@@ -8054,13 +6132,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.admission.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.mutating-webhook-configurations.update",
@@ -8076,13 +6148,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.admission.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.mutating-webhook-configurations.view",
@@ -8099,10 +6165,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.pod-disruption-budgets.create",
@@ -8118,10 +6181,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.pod-disruption-budgets.delete",
@@ -8137,10 +6197,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.pod-disruption-budgets.update",
@@ -8156,10 +6213,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.pod-disruption-budgets.view",
@@ -8176,10 +6230,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.priority-classes.create",
@@ -8195,13 +6246,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.cluster-resources.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.priority-classes.delete",
@@ -8217,13 +6262,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.cluster-resources.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.priority-classes.update",
@@ -8239,13 +6278,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.cluster-resources.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.priority-classes.view",
@@ -8262,10 +6295,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.resource-quotas.create",
@@ -8281,10 +6311,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.resource-quotas.delete",
@@ -8300,10 +6327,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.resource-quotas.update",
@@ -8319,10 +6343,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.resource-quotas.view",
@@ -8339,10 +6360,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.runtime-classes.create",
@@ -8358,10 +6376,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.runtime-classes.delete",
@@ -8377,10 +6392,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.runtime-classes.update",
@@ -8396,10 +6408,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.runtime-classes.view",
@@ -8416,10 +6425,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.secret-data.view",
@@ -8452,10 +6458,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.secrets.delete",
@@ -8471,10 +6474,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.secrets.update",
@@ -8490,10 +6490,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.secrets.view",
@@ -8510,10 +6507,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.validating-webhook-configurations.create",
@@ -8529,13 +6523,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.admission.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.validating-webhook-configurations.delete",
@@ -8551,13 +6539,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.admission.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.validating-webhook-configurations.update",
@@ -8573,13 +6555,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.admission.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.configuration.validating-webhook-configurations.view",
@@ -8596,62 +6572,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.configuration.view"
-      ]
-    },
-    {
-      "key": "platform.configuration.view",
-      "domain": "platform",
-      "resource": "configuration",
-      "action": "view",
-      "displayName": "查看配置资源",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.configuration.config-maps.view",
-        "platform.configuration.horizontal-pod-autoscalers.view",
-        "platform.configuration.leases.view",
-        "platform.configuration.limit-ranges.view",
-        "platform.configuration.mutating-webhook-configurations.view",
-        "platform.configuration.pod-disruption-budgets.view",
-        "platform.configuration.priority-classes.view",
-        "platform.configuration.resource-quotas.view",
-        "platform.configuration.runtime-classes.view",
-        "platform.configuration.secrets.view",
-        "platform.configuration.validating-webhook-configurations.view"
-      ]
-    },
-    {
-      "key": "platform.crds.manage",
-      "domain": "platform",
-      "resource": "crds",
-      "action": "manage",
-      "displayName": "管理 CRD",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.extensions.crds.create",
-        "platform.extensions.crds.delete",
-        "platform.extensions.crds.update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.deployment.create",
@@ -8765,10 +6686,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.extensions.crds.create",
@@ -8784,13 +6702,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.crds.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.extensions.crds.delete",
@@ -8806,13 +6718,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.crds.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.extensions.crds.update",
@@ -8828,13 +6734,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.crds.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.extensions.custom-resources.create",
@@ -8850,10 +6750,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.extensions.custom-resources.delete",
@@ -8869,10 +6766,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.extensions.custom-resources.update",
@@ -8888,10 +6782,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.extensions.view",
@@ -8924,10 +6815,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.helm.releases.delete",
@@ -8943,10 +6831,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.helm.releases.rollback",
@@ -8962,10 +6847,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "rollback"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.helm.releases.update",
@@ -8981,10 +6863,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.helm.values.view",
@@ -9034,13 +6913,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.namespaces.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.namespaces.delete",
@@ -9056,35 +6929,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.namespaces.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
-    },
-    {
-      "key": "platform.namespaces.manage",
-      "domain": "platform",
-      "resource": "namespaces",
-      "action": "manage",
-      "displayName": "管理命名空间",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.namespaces.create",
-        "platform.namespaces.delete",
-        "platform.namespaces.update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.namespaces.update",
@@ -9100,13 +6945,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.namespaces.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.namespaces.view",
@@ -9188,10 +7027,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.certificates.retry",
@@ -9223,10 +7059,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.endpoint-slices.delete",
@@ -9242,10 +7075,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.endpoint-slices.update",
@@ -9261,10 +7091,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.endpoint-slices.view",
@@ -9281,10 +7108,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.gateway-classes.create",
@@ -9300,10 +7124,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.gateway-classes.delete",
@@ -9319,10 +7140,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.gateway-classes.update",
@@ -9338,10 +7156,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.gateway-classes.view",
@@ -9358,10 +7173,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.gateways.create",
@@ -9377,10 +7189,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.gateways.delete",
@@ -9396,10 +7205,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.gateways.update",
@@ -9415,10 +7221,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.gateways.view",
@@ -9435,10 +7238,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.grpc-routes.create",
@@ -9503,10 +7303,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.http-routes.create",
@@ -9571,10 +7368,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.ingress-classes.create",
@@ -9590,10 +7384,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.ingress-classes.delete",
@@ -9609,10 +7400,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.ingress-classes.update",
@@ -9628,10 +7416,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.ingress-classes.view",
@@ -9648,10 +7433,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.ingresses.create",
@@ -9667,10 +7449,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.ingresses.delete",
@@ -9686,10 +7465,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.ingresses.update",
@@ -9705,10 +7481,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.ingresses.view",
@@ -9725,10 +7498,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.network-policies.create",
@@ -9744,10 +7514,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.network-policies.delete",
@@ -9763,10 +7530,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.network-policies.update",
@@ -9782,10 +7546,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.network-policies.view",
@@ -9802,10 +7563,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.port-forwards.create",
@@ -9821,10 +7579,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.port-forwards.delete",
@@ -9840,10 +7595,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.port-forwards.view",
@@ -9860,10 +7612,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.reference-grants.create",
@@ -9928,10 +7677,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.services.create",
@@ -9947,10 +7693,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.services.delete",
@@ -9966,10 +7709,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.services.update",
@@ -9985,10 +7725,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.services.view",
@@ -10005,10 +7742,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.network.topology.view",
@@ -10024,42 +7758,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.network.view"
-      ]
-    },
-    {
-      "key": "platform.network.view",
-      "domain": "platform",
-      "resource": "network",
-      "action": "view",
-      "displayName": "查看网络资源",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.network.backend-tls-policies.view",
-        "platform.network.endpoint-slices.view",
-        "platform.network.gateway-classes.view",
-        "platform.network.gateways.view",
-        "platform.network.grpc-routes.view",
-        "platform.network.http-routes.view",
-        "platform.network.ingress-classes.view",
-        "platform.network.ingresses.view",
-        "platform.network.network-policies.view",
-        "platform.network.port-forwards.view",
-        "platform.network.reference-grants.view",
-        "platform.network.services.view",
-        "platform.network.topology.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.nodes.create",
@@ -10089,10 +7788,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.nodes.drain",
@@ -10108,10 +7804,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "drain"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.nodes.update",
@@ -10127,10 +7820,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.nodes.view",
@@ -10163,10 +7853,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "disable"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.observability.logging.enable",
@@ -10182,10 +7869,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "enable"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.pods.create",
@@ -10266,10 +7950,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.pods.view",
@@ -10286,10 +7967,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.rbac.bind",
@@ -10306,10 +7984,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "bind"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.rbac.escalate",
@@ -10326,44 +8001,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "escalate"
-      ]
-    },
-    {
-      "key": "platform.rbac.manage",
-      "domain": "platform",
-      "resource": "rbac",
-      "action": "manage",
-      "displayName": "管理 Kubernetes RBAC",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.access-control.cluster-role-bindings.create",
-        "platform.access-control.cluster-role-bindings.delete",
-        "platform.access-control.cluster-role-bindings.update",
-        "platform.access-control.cluster-roles.create",
-        "platform.access-control.cluster-roles.delete",
-        "platform.access-control.cluster-roles.update",
-        "platform.access-control.role-bindings.create",
-        "platform.access-control.role-bindings.delete",
-        "platform.access-control.role-bindings.update",
-        "platform.access-control.roles.create",
-        "platform.access-control.roles.delete",
-        "platform.access-control.roles.update",
-        "platform.access-control.service-accounts.create",
-        "platform.access-control.service-accounts.delete",
-        "platform.access-control.service-accounts.update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.resource-creation.use",
@@ -10471,10 +8109,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.persistent-volume-claims.delete",
@@ -10490,10 +8125,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.persistent-volume-claims.update",
@@ -10509,10 +8141,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.persistent-volume-claims.view",
@@ -10529,10 +8158,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.storage.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.persistent-volumes.create",
@@ -10548,10 +8174,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.persistent-volumes.delete",
@@ -10567,10 +8190,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.persistent-volumes.update",
@@ -10586,10 +8206,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.persistent-volumes.view",
@@ -10606,10 +8223,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.storage.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.storage-classes.create",
@@ -10625,13 +8239,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.cluster-resources.manage"
-      ],
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.storage-classes.delete",
@@ -10647,13 +8255,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.cluster-resources.manage"
-      ],
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.storage-classes.update",
@@ -10669,13 +8271,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.cluster-resources.manage"
-      ],
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.storage.storage-classes.view",
@@ -10692,32 +8288,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.storage.view"
-      ]
-    },
-    {
-      "key": "platform.storage.view",
-      "domain": "platform",
-      "resource": "storage",
-      "action": "view",
-      "displayName": "查看存储资源",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.storage.persistent-volume-claims.view",
-        "platform.storage.persistent-volumes.view",
-        "platform.storage.storage-classes.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.cron-jobs.create",
@@ -10733,10 +8304,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.cron-jobs.delete",
@@ -10752,10 +8320,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.cron-jobs.suspend",
@@ -10771,10 +8336,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "suspend"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.cron-jobs.update",
@@ -10790,10 +8352,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.cron-jobs.view",
@@ -10810,10 +8369,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.daemon-sets.create",
@@ -10829,10 +8385,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.daemon-sets.delete",
@@ -10848,10 +8401,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.daemon-sets.restart",
@@ -10867,10 +8417,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "restart"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.daemon-sets.update",
@@ -10886,10 +8433,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.daemon-sets.view",
@@ -10906,10 +8450,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.jobs.create",
@@ -10925,10 +8466,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.jobs.delete",
@@ -10944,10 +8482,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.jobs.update",
@@ -10963,10 +8498,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.jobs.view",
@@ -10983,10 +8515,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.overview.view",
@@ -11002,10 +8531,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.replica-sets.create",
@@ -11021,10 +8547,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.replica-sets.delete",
@@ -11040,10 +8563,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.replica-sets.update",
@@ -11059,10 +8579,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.replica-sets.view",
@@ -11079,10 +8596,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.replication-controllers.create",
@@ -11098,10 +8612,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.replication-controllers.delete",
@@ -11133,10 +8644,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.replication-controllers.view",
@@ -11153,10 +8661,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.stateful-sets.create",
@@ -11172,10 +8677,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "create"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.stateful-sets.delete",
@@ -11191,10 +8693,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "delete"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.stateful-sets.restart",
@@ -11210,10 +8709,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "restart"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.stateful-sets.scale",
@@ -11229,10 +8725,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "scale"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.stateful-sets.update",
@@ -11248,10 +8741,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyCapabilities": [
-        "update"
-      ]
+      "assignable": true
     },
     {
       "key": "platform.workloads.stateful-sets.view",
@@ -11268,38 +8758,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "platform.workloads.view"
-      ]
-    },
-    {
-      "key": "platform.workloads.view",
-      "domain": "platform",
-      "resource": "workloads",
-      "action": "view",
-      "displayName": "查看工作负载",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "platform.deployment.view",
-        "platform.pods.view",
-        "platform.workloads.cron-jobs.view",
-        "platform.workloads.daemon-sets.view",
-        "platform.workloads.jobs.view",
-        "platform.workloads.overview.view",
-        "platform.workloads.replica-sets.view",
-        "platform.workloads.replication-controllers.view",
-        "platform.workloads.stateful-sets.view"
-      ]
+      "assignable": true
     },
     {
       "key": "plugin.configure",
@@ -11366,28 +8825,6 @@
       "assignable": true
     },
     {
-      "key": "plugin.manage",
-      "domain": "plugin",
-      "resource": "plugin",
-      "action": "manage",
-      "displayName": "管理插件",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "plugin.configure",
-        "plugin.lifecycle",
-        "plugin.remove",
-        "plugin.upgrade"
-      ]
-    },
-    {
       "key": "plugin.remove",
       "domain": "plugin",
       "resource": "plugin",
@@ -11450,28 +8887,6 @@
       "approvalPolicy": "eligible",
       "status": "active",
       "assignable": true
-    },
-    {
-      "key": "secret.manage",
-      "domain": "secret",
-      "resource": "secret",
-      "action": "manage",
-      "displayName": "管理 Secret",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "secret.create",
-        "secret.revoke",
-        "secret.rotate",
-        "secret.update"
-      ]
     },
     {
       "key": "secret.revoke",
@@ -11554,25 +8969,6 @@
       "assignable": true
     },
     {
-      "key": "settings.ai.manage",
-      "domain": "settings",
-      "resource": "ai",
-      "action": "manage",
-      "displayName": "管理 AI 设置",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "settings.ai.update"
-      ]
-    },
-    {
       "key": "settings.ai.update",
       "domain": "settings",
       "resource": "ai",
@@ -11586,10 +8982,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.ai.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.ai.view",
@@ -11651,30 +9044,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.branding.manage"
-      ]
-    },
-    {
-      "key": "settings.branding.manage",
-      "domain": "settings",
-      "resource": "branding",
-      "action": "manage",
-      "displayName": "管理品牌设置",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "settings.branding.create",
-        "settings.branding.update"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.branding.update",
@@ -11690,10 +9060,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.branding.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.branding.view",
@@ -11725,10 +9092,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.identity.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.identity.delete",
@@ -11744,32 +9108,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.identity.manage"
-      ]
-    },
-    {
-      "key": "settings.identity.manage",
-      "domain": "settings",
-      "resource": "identity",
-      "action": "manage",
-      "displayName": "管理登录设置",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "settings.identity.create",
-        "settings.identity.delete",
-        "settings.identity.update",
-        "settings.identity.validate"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.identity.update",
@@ -11785,10 +9124,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.identity.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.identity.validate",
@@ -11804,10 +9140,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.identity.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.identity.view",
@@ -11839,31 +9172,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.runtime-config.manage"
-      ]
-    },
-    {
-      "key": "settings.runtime-config.manage",
-      "domain": "settings",
-      "resource": "runtime-config",
-      "action": "manage",
-      "displayName": "管理运行时配置",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "settings.runtime-config.validate",
-        "settings.runtime-config.apply",
-        "settings.runtime-config.rollback"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.runtime-config.rollback",
@@ -11879,10 +9188,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.runtime-config.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.runtime-config.validate",
@@ -11898,10 +9204,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.runtime-config.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.runtime-config.view",
@@ -11933,10 +9236,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.system-integrations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.system-integrations.delete",
@@ -11952,32 +9252,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.system-integrations.manage"
-      ]
-    },
-    {
-      "key": "settings.system-integrations.manage",
-      "domain": "settings",
-      "resource": "system-integrations",
-      "action": "manage",
-      "displayName": "管理系统集成",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "settings.system-integrations.create",
-        "settings.system-integrations.delete",
-        "settings.system-integrations.test",
-        "settings.system-integrations.update"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.system-integrations.test",
@@ -11993,10 +9268,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.system-integrations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.system-integrations.update",
@@ -12012,10 +9284,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "settings.system-integrations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "settings.system-integrations.view",
@@ -12139,10 +9408,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.announcements.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "system.announcements.delete",
@@ -12158,33 +9424,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.announcements.manage"
-      ]
-    },
-    {
-      "key": "system.announcements.manage",
-      "domain": "system",
-      "resource": "announcements",
-      "action": "manage",
-      "displayName": "管理公告",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "system.announcements.create",
-        "system.announcements.delete",
-        "system.announcements.publish",
-        "system.announcements.update",
-        "system.announcements.withdraw"
-      ]
+      "assignable": true
     },
     {
       "key": "system.announcements.publish",
@@ -12200,10 +9440,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.announcements.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "system.announcements.update",
@@ -12219,10 +9456,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.announcements.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "system.announcements.view",
@@ -12254,10 +9488,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.announcements.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "system.audit.view",
@@ -12289,10 +9520,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.menus.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "system.menus.delete",
@@ -12308,31 +9536,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.menus.manage"
-      ]
-    },
-    {
-      "key": "system.menus.manage",
-      "domain": "system",
-      "resource": "menus",
-      "action": "manage",
-      "displayName": "管理菜单",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "system.menus.create",
-        "system.menus.delete",
-        "system.menus.update"
-      ]
+      "assignable": true
     },
     {
       "key": "system.menus.update",
@@ -12348,10 +9552,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.menus.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "system.menus.view",
@@ -12370,25 +9571,6 @@
       "assignable": true
     },
     {
-      "key": "system.online-users.manage",
-      "domain": "system",
-      "resource": "online-users",
-      "action": "manage",
-      "displayName": "管理在线用户",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "system.online-users.revoke"
-      ]
-    },
-    {
       "key": "system.online-users.revoke",
       "domain": "system",
       "resource": "online-users",
@@ -12402,10 +9584,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "system.online-users.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "system.online-users.view",
@@ -12452,10 +9631,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.clusters.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.clusters.delete",
@@ -12470,50 +9646,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.clusters.manage"
-      ]
-    },
-    {
-      "key": "virtualization.clusters.manage",
-      "domain": "virtualization",
-      "resource": "clusters",
-      "action": "manage",
-      "displayName": "管理虚拟化集群",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "virtualization.clusters.create",
-        "virtualization.clusters.delete",
-        "virtualization.clusters.test",
-        "virtualization.clusters.update",
-        "virtualization.sync.sync"
-      ]
-    },
-    {
-      "key": "virtualization.clusters.sync",
-      "domain": "virtualization",
-      "resource": "clusters",
-      "action": "sync",
-      "displayName": "同步虚拟化集群",
-      "riskLevel": "execute",
-      "scopeKinds": [
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "virtualization.sync.sync"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.clusters.test",
@@ -12528,10 +9661,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.clusters.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.clusters.update",
@@ -12546,10 +9676,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.clusters.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.clusters.view",
@@ -12579,10 +9706,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.flavors.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.flavors.delete",
@@ -12597,30 +9721,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.flavors.manage"
-      ]
-    },
-    {
-      "key": "virtualization.flavors.manage",
-      "domain": "virtualization",
-      "resource": "flavors",
-      "action": "manage",
-      "displayName": "管理虚拟机规格",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "virtualization.flavors.create",
-        "virtualization.flavors.delete",
-        "virtualization.flavors.update"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.flavors.update",
@@ -12635,10 +9736,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.flavors.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.flavors.view",
@@ -12668,10 +9766,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.images.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.images.delete",
@@ -12686,30 +9781,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.images.manage"
-      ]
-    },
-    {
-      "key": "virtualization.images.manage",
-      "domain": "virtualization",
-      "resource": "images",
-      "action": "manage",
-      "displayName": "管理虚拟机镜像",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "virtualization.images.create",
-        "virtualization.images.delete",
-        "virtualization.images.update"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.images.update",
@@ -12724,10 +9796,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.images.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.images.view",
@@ -12757,29 +9826,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.operations.manage"
-      ]
-    },
-    {
-      "key": "virtualization.operations.manage",
-      "domain": "virtualization",
-      "resource": "operations",
-      "action": "manage",
-      "displayName": "管理虚拟化操作",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "virtualization.operations.cancel",
-        "virtualization.operations.retry"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.operations.retry",
@@ -12794,10 +9841,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.operations.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.operations.view",
@@ -12845,24 +9889,6 @@
       "assignable": true
     },
     {
-      "key": "virtualization.sync.manage",
-      "domain": "virtualization",
-      "resource": "sync",
-      "action": "manage",
-      "displayName": "管理虚拟化同步任务",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "virtualization.sync.sync"
-      ]
-    },
-    {
       "key": "virtualization.sync.sync",
       "domain": "virtualization",
       "resource": "sync",
@@ -12875,11 +9901,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.clusters.sync",
-        "virtualization.sync.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.sync.view",
@@ -12909,8 +9931,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": []
+      "assignable": true
     },
     {
       "key": "virtualization.vms.connect",
@@ -12955,10 +9976,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.vms.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.vms.delete",
@@ -12973,31 +9991,7 @@
       ],
       "approvalPolicy": "eligible",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.vms.manage"
-      ]
-    },
-    {
-      "key": "virtualization.vms.manage",
-      "domain": "virtualization",
-      "resource": "vms",
-      "action": "manage",
-      "displayName": "管理虚拟机",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "legacy",
-      "assignable": false,
-      "replacedBy": [
-        "virtualization.vms.create",
-        "virtualization.vms.power",
-        "virtualization.vms.resize",
-        "virtualization.vms.delete"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.vms.metrics",
@@ -13027,10 +10021,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.vms.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.vms.resize",
@@ -13045,10 +10036,7 @@
       ],
       "approvalPolicy": "never",
       "status": "active",
-      "assignable": true,
-      "legacyAliases": [
-        "virtualization.vms.manage"
-      ]
+      "assignable": true
     },
     {
       "key": "virtualization.vms.view",

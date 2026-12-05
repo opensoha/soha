@@ -4,11 +4,19 @@
   "clientId": "tenant-app",
   "clientType": "public",
   "redirectUris": [],
-  "grantTypes": ["authorization_code"],
-  "redirectUriRegexes": ["https://tenant-[a-z0-9]+\\.example\\.com/callback"],
-  "postLogoutRedirectUris": ["https://app.example.com/logout/callback"],
-  "allowedScopes": ["openid", "profile"],
-  "allowedGrantTypes": ["authorization_code"],
+  "redirectUriRegexes": [
+    "https://tenant-[a-z0-9]+\\.example\\.com/callback"
+  ],
+  "postLogoutRedirectUris": [
+    "https://app.example.com/logout/callback"
+  ],
+  "allowedScopes": [
+    "openid",
+    "profile"
+  ],
+  "allowedGrantTypes": [
+    "authorization_code"
+  ],
   "requirePkce": true,
   "accessTokenTtlSeconds": 900,
   "idTokenTtlSeconds": 900,

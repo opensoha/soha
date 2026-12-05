@@ -17,7 +17,6 @@ vi.mock('./api', () => apiMocks)
 const input = {
   name: 'Edge Grafana',
   mode: 'embedded',
-  status: 'offline',
   metadata: {},
 } as IdentityOutpostInput
 const outpost = { id: 'edge/id', ...input } as IdentityOutpost

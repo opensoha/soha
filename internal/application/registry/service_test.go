@@ -50,7 +50,11 @@ func (r registryRoleReader) ListRolePermissions(context.Context) (map[string][]s
 func TestCreateEncryptsRegistrySecretAndScrubsResponse(t *testing.T) {
 	repo := &captureRegistryRepository{}
 	service := New(repo, appaccess.NewPermissionResolver(registryRoleReader{
-		"admin": {appaccess.PermDeliveryRegistriesManage},
+		"admin": {
+			appaccess.ManagedActionPermission(appaccess.PermDeliveryRegistriesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermDeliveryRegistriesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermDeliveryRegistriesManage, "delete"),
+		},
 	}), WithCredentialEncryptionKey("stable-test-key-32-bytes-or-more"))
 
 	item, err := service.Create(context.Background(), domainidentity.Principal{Roles: []string{"admin"}}, domainregistry.Input{
@@ -76,7 +80,11 @@ func TestCreateEncryptsRegistrySecretAndScrubsResponse(t *testing.T) {
 
 func TestCreateRegistrySecretRequiresEncryptionKey(t *testing.T) {
 	service := New(&captureRegistryRepository{}, appaccess.NewPermissionResolver(registryRoleReader{
-		"admin": {appaccess.PermDeliveryRegistriesManage},
+		"admin": {
+			appaccess.ManagedActionPermission(appaccess.PermDeliveryRegistriesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermDeliveryRegistriesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermDeliveryRegistriesManage, "delete"),
+		},
 	}))
 
 	_, err := service.Create(context.Background(), domainidentity.Principal{Roles: []string{"admin"}}, domainregistry.Input{
@@ -108,7 +116,7 @@ func TestListScrubsRegistrySecrets(t *testing.T) {
 	if items[0].Secret != "" || items[0].Metadata["secretStorage"] != "encrypted" {
 		t.Fatalf("encrypted item leaked secret: %#v", items[0])
 	}
-	if items[1].Secret != "" || items[1].Metadata["secretStorage"] != "legacy_plaintext" {
-		t.Fatalf("legacy item not marked correctly: %#v", items[1])
+	if items[1].Secret != "" || items[1].Metadata["secretStorage"] != "unencrypted" {
+		t.Fatalf("unencrypted item not marked correctly: %#v", items[1])
 	}
 }

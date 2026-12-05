@@ -111,9 +111,9 @@ func byteRate(delta int64, seconds float64) float64 {
 
 func networkScope(available bool) sohaapi.RuntimeNetworkUsageScope {
 	if available {
-		return sohaapi.NetworkNamespace
+		return sohaapi.RuntimeNetworkUsageScopeNetworkNamespace
 	}
-	return sohaapi.Unavailable
+	return sohaapi.RuntimeNetworkUsageScopeUnavailable
 }
 
 func aggregateServices(metrics MetricsProvider) sohaapi.RuntimeServiceUsage {

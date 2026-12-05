@@ -25,7 +25,6 @@ const outpost: IdentityOutpost = {
   name: 'Edge Grafana',
   mode: 'embedded',
   token: 'shown-once',
-  status: 'offline',
   runtimeStatus: 'available',
   configurationVersion: 0,
   metadata: { region: 'cn-east' },
@@ -37,8 +36,6 @@ const input: IdentityOutpostInput = {
   name: outpost.name,
   mode: outpost.mode,
   endpoint: '',
-  status: outpost.status,
-  version: '',
   metadata: outpost.metadata ?? {},
 }
 
@@ -53,14 +50,13 @@ describe('identity outposts api', () => {
     await expect(
       listIdentityOutposts({
         mode: 'embedded',
-        status: 'offline',
         limit: 25.9,
         offset: 50,
       }),
     ).resolves.toEqual([outpost])
 
     expect(apiMocks.get).toHaveBeenCalledWith(
-      '/identity/outposts?mode=embedded&status=offline&limit=25&offset=50',
+      '/identity/outposts?mode=embedded&limit=25&offset=50',
     )
   })
 

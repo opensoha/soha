@@ -27,7 +27,7 @@ export interface TerminalMessage {
 
 export function dockerRuntimeWebSocketURL(
   projectId: string,
-  path: 'logs/stream' | 'terminal',
+  path: 'terminal',
   params: Record<string, string | number | undefined>,
 ) {
   const base = buildSameOriginStreamURL(
@@ -40,15 +40,6 @@ export function dockerRuntimeWebSocketURL(
     }
   })
   return base.toString()
-}
-
-export function splitLogContent(content?: string) {
-  return (content || '').split(/\r?\n/).filter((line) => line.trim() !== '')
-}
-
-export function appendLogLine(items: string[], line: string) {
-  const next = [...items, line]
-  return next.length > 2000 ? next.slice(next.length - 2000) : next
 }
 
 export function runtimeServiceSelector({

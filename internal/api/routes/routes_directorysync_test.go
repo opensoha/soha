@@ -27,7 +27,6 @@ func TestRegisterDirectorySyncRoutes(t *testing.T) {
 		"GET /api/v1/access/directory-connections",
 		"POST /api/v1/access/directory-connections/:connectionID/validate",
 		"POST /api/v1/access/directory-connections/:connectionID/sync/preview",
-		"POST /api/v1/access/directory-connections/:connectionID/sync",
 		"POST /api/v1/access/directory-connections/:connectionID/sync-requests",
 		"GET /api/v1/access/directory-connections/:connectionID/sync-requests/:idempotencyKey",
 		"POST /api/v1/access/directory-connections/:connectionID/runs/:runID/cancel",
@@ -109,7 +108,7 @@ func TestDirectoryRoutesUseCanonicalPerActionPermissions(t *testing.T) {
 				request.Header.Set("Content-Type", "application/json")
 				router.ServeHTTP(recorder, request)
 				want := 403
-				if grant == route.action || grant == "legacy" {
+				if grant == route.action {
 					want = route.allowedStatus
 				}
 				if recorder.Code != want {
@@ -148,7 +147,7 @@ func TestDirectoryViewCannotReachAnyManagementMutation(t *testing.T) {
 		}
 		mutations++
 	}
-	if mutations != 13 {
+	if mutations != 11 {
 		t.Fatalf("review every directory mutation: %d", mutations)
 	}
 }
@@ -173,7 +172,7 @@ func TestAllDirectoryManagementRoutesDenyWithoutPermissionResolver(t *testing.T)
 		}
 		count++
 	}
-	if count != 21 {
+	if count != 19 {
 		t.Fatalf("review every directory management route: count=%d", count)
 	}
 }

@@ -871,7 +871,6 @@ func TestStreamTicketAllowsRuntimeStreams(t *testing.T) {
 		"/api/v1/alert-events/stream",
 		"/api/v1/clusters/cluster-a/resources/stream",
 		"/api/v1/compute/tasks/container_runtime/task-1/stream",
-		"/api/v1/docker/projects/project-1/runtime/logs/stream",
 		"/api/v1/docker/projects/project-1/logs/stream",
 		"/api/v1/docker/projects/project-1/runtime/terminal",
 		"/api/v1/delivery/applications/app-1/environments/binding-1/logs/stream",

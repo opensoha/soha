@@ -8,11 +8,11 @@ import {
 describe('identity outpost query keys', () => {
   it('uses stable hierarchical list and detail prefixes', () => {
     expect(identityOutpostKeys.lists()).toEqual(['identity', 'outposts', 'list'])
-    expect(identityOutpostKeys.list({ mode: 'embedded', status: 'offline' })).toEqual([
+    expect(identityOutpostKeys.list({ mode: 'embedded' })).toEqual([
       'identity',
       'outposts',
       'list',
-      { mode: 'embedded', status: 'offline' },
+      { mode: 'embedded' },
     ])
     expect(identityOutpostKeys.detail(' edge/id ')).toEqual([
       'identity',
@@ -26,14 +26,11 @@ describe('identity outpost query keys', () => {
     expect(
       normalizeIdentityOutpostFilters({
         mode: '',
-        status: '',
         limit: 25.9,
         offset: 0,
       }),
     ).toEqual({ limit: 25 })
-    expect(identityOutpostKeys.list({ mode: '', status: '', offset: -1 })).toEqual(
-      identityOutpostKeys.list(),
-    )
+    expect(identityOutpostKeys.list({ mode: '', offset: -1 })).toEqual(identityOutpostKeys.list())
     expect(identityOutpostKeys.list({ limit: 0.5, offset: 0.5 })).toEqual(
       identityOutpostKeys.list(),
     )

@@ -43,7 +43,12 @@ func TestPermissionSnapshotUsesPersistedRolePermissionKeys(t *testing.T) {
 	SetRolePermissionMatrix(nil)
 	catalog := NewCatalog(nil, stubPolicyCatalogReader{}, nil, stubVisibleMenuReader{}, NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"custom-role": {PermAccessUsersView, PermAccessScopeGrantsManage},
+			"custom-role": {
+				PermAccessUsersView,
+				"access.scope-grants.create",
+				"access.scope-grants.update",
+				"access.scope-grants.delete",
+			},
 		},
 	}))
 
@@ -63,7 +68,7 @@ func TestPermissionSnapshotUsesPersistedRolePermissionKeys(t *testing.T) {
 			t.Fatalf("PermissionKeys = %v, want effective permission %q", snapshot.PermissionKeys, permissionKey)
 		}
 	}
-	if !HasPermission([]string{"custom-role"}, PermAccessScopeGrantsManage) {
+	if !HasPermission([]string{"custom-role"}, "access.scope-grants.create") {
 		t.Fatalf("HasPermission should use runtime role permission matrix for custom roles")
 	}
 	if len(snapshot.VisibleMenuIDs) != 2 {
@@ -231,11 +236,11 @@ func TestDefaultRolePermissionsDeliveryWorkbenchRoles(t *testing.T) {
 }
 
 func TestDefaultRolePermissionsAIGateway(t *testing.T) {
-	assertDefaultGatewayRolePermissions(t, PermAIGatewayView, PermAIGatewayInvoke, PermAIGatewayManage)
+	assertDefaultGatewayRolePermissions(t, PermAIGatewayView, PermAIGatewayInvoke, ManagedActionPermission(PermAIGatewayPoliciesManage, "create"))
 }
 
 func TestDefaultRolePermissionsAIGatewayRelay(t *testing.T) {
-	assertDefaultGatewayRolePermissions(t, PermAIGatewayRelayView, PermAIGatewayRelayInvoke, PermAIGatewayRelayManage)
+	assertDefaultGatewayRolePermissions(t, PermAIGatewayRelayView, PermAIGatewayRelayInvoke, ManagedActionPermission(PermAIGatewayRelayManage, "create"))
 }
 
 func assertDefaultGatewayRolePermissions(t *testing.T, view, invoke, manage string) {
@@ -275,12 +280,12 @@ func assertDefaultGatewayRolePermissions(t *testing.T, view, invoke, manage stri
 func TestDefaultRolePermissionsPlugins(t *testing.T) {
 	SetRolePermissionMatrix(nil)
 
-	for _, permission := range []string{PermPluginView, PermPluginInstall, PermPluginManage, PermPluginConfigureSecrets} {
+	for _, permission := range []string{PermPluginView, PermPluginInstall, PermPluginConfigure, PermPluginLifecycle, PermPluginUpgrade, PermPluginRemove, PermPluginConfigureSecrets} {
 		if !HasPermission([]string{"admin"}, permission) {
 			t.Fatalf("admin role should include %s", permission)
 		}
 	}
-	for _, permission := range []string{PermPluginView, PermPluginInstall, PermPluginManage, PermPluginConfigureSecrets} {
+	for _, permission := range []string{PermPluginView, PermPluginInstall, PermPluginConfigure, PermPluginLifecycle, PermPluginUpgrade, PermPluginRemove, PermPluginConfigureSecrets} {
 		if !HasPermission([]string{"ops"}, permission) {
 			t.Fatalf("ops role should include %s", permission)
 		}
@@ -289,7 +294,7 @@ func TestDefaultRolePermissionsPlugins(t *testing.T) {
 		if !HasPermission([]string{role}, PermPluginView) {
 			t.Fatalf("%s role should include %s", role, PermPluginView)
 		}
-		for _, permission := range []string{PermPluginInstall, PermPluginManage, PermPluginConfigureSecrets} {
+		for _, permission := range []string{PermPluginInstall, PermPluginConfigure, PermPluginLifecycle, PermPluginUpgrade, PermPluginRemove, PermPluginConfigureSecrets} {
 			if HasPermission([]string{role}, permission) {
 				t.Fatalf("%s role should not include %s", role, permission)
 			}
@@ -299,7 +304,7 @@ func TestDefaultRolePermissionsPlugins(t *testing.T) {
 
 func TestDefaultRolePermissionsSecrets(t *testing.T) {
 	SetRolePermissionMatrix(nil)
-	for _, permission := range []string{PermSecretView, PermSecretManage, PermSecretUse} {
+	for _, permission := range []string{PermSecretView, PermSecretCreate, PermSecretUpdate, PermSecretRotate, PermSecretRevoke, PermSecretUse} {
 		for _, role := range []string{"admin", "ops"} {
 			if !HasPermission([]string{role}, permission) {
 				t.Fatalf("%s role should include %s", role, permission)
@@ -311,8 +316,10 @@ func TestDefaultRolePermissionsSecrets(t *testing.T) {
 			t.Fatalf("developer role should include %s", permission)
 		}
 	}
-	if HasPermission([]string{"developer"}, PermSecretManage) {
-		t.Fatalf("developer role should not include %s", PermSecretManage)
+	for _, permission := range []string{PermSecretCreate, PermSecretUpdate, PermSecretRotate, PermSecretRevoke} {
+		if HasPermission([]string{"developer"}, permission) {
+			t.Fatalf("developer role should not include %s", permission)
+		}
 	}
 	if !HasPermission([]string{"readonly"}, PermSecretView) || HasPermission([]string{"readonly"}, PermSecretUse) {
 		t.Fatalf("readonly secret permissions are invalid")
@@ -369,9 +376,9 @@ func TestDefaultRolePermissionsVirtualizationManageGrants(t *testing.T) {
 	SetRolePermissionMatrix(nil)
 
 	adminOnlyPermissions := []string{
-		PermVirtualizationClustersManage,
-		PermVirtualizationFlavorsManage,
-		PermVirtualizationOperationsManage,
+		ManagedActionPermission(PermVirtualizationClustersManage, "create"),
+		ManagedActionPermission(PermVirtualizationFlavorsManage, "create"),
+		ManagedActionPermission(PermVirtualizationOperationsManage, "cancel"),
 	}
 	for _, permission := range adminOnlyPermissions {
 		if !HasPermission([]string{"admin"}, permission) {
@@ -384,7 +391,7 @@ func TestDefaultRolePermissionsVirtualizationManageGrants(t *testing.T) {
 		}
 	}
 
-	for _, permission := range []string{PermVirtualizationVMsManage, PermVirtualizationSyncManage} {
+	for _, permission := range []string{PermVirtualizationVMsCreate, PermVirtualizationVMsPower, ManagedActionPermission(PermVirtualizationSyncManage, "sync")} {
 		if !HasPermission([]string{"admin"}, permission) {
 			t.Fatalf("admin role should include %s", permission)
 		}

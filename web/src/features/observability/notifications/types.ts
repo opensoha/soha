@@ -17,16 +17,6 @@ export interface NotificationChannel {
   updatedAt?: string
 }
 
-export interface NotificationRoute {
-  id: string
-  name: string
-  matchers?: NotificationMatchers
-  channelIds?: string[]
-  enabled: boolean
-  createdAt?: string
-  updatedAt?: string
-}
-
 export interface NotificationSilence {
   id: string
   name: string
@@ -104,13 +94,6 @@ export interface NotificationChannelFormValues {
   enabled?: boolean
 }
 
-export interface NotificationRouteFormValues {
-  name?: string
-  matchers?: string
-  channelIds?: unknown
-  enabled?: boolean
-}
-
 export interface NotificationSilenceFormValues {
   name?: string
   matchers?: string
@@ -146,13 +129,6 @@ export interface NotificationChannelPayload {
   name: string
   channelType: string
   config: NotificationChannelConfig
-  enabled: boolean
-}
-
-export interface NotificationRoutePayload {
-  name: string
-  matchers: NotificationMatchers
-  channelIds: string[]
   enabled: boolean
 }
 

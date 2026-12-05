@@ -18,17 +18,19 @@ const responses = vi.hoisted(() => ({
     },
   ],
   '/alert-events?limit=20': [],
-  '/notification-policies': [],
-  '/notification-templates': [],
-  '/alert-routes': [
+  '/notification-policies': [
     {
-      id: 'route-1',
-      name: 'Critical Route',
+      id: 'policy-1',
+      name: 'Critical Policy',
       matchers: { severity: 'critical' },
-      channelIds: ['channel-slack'],
+      processorChain: ['template_render'],
+      channelRefs: ['channel-slack'],
+      sendResolved: false,
+      cooldownSeconds: 0,
       enabled: true,
     },
   ],
+  '/notification-templates': [],
   '/alert-silences': [],
   '/oncall/schedules': [],
   '/oncall/escalation-policies': [],
@@ -137,7 +139,7 @@ afterEach(async () => {
 })
 
 describe('NotificationsPage', () => {
-  it('renders the alert route compatibility view with resolved channel names', async () => {
+  it('renders canonical notification policies with resolved channel names without the retired route tab', async () => {
     const container = document.createElement('div')
     document.body.appendChild(container)
     containers.push(container)
@@ -165,11 +167,11 @@ describe('NotificationsPage', () => {
     }
 
     expect(container.textContent).toContain('通知策略')
-    expect(container.textContent).toContain('路由规则')
-    expect(container.textContent).toContain('兼容 `/alert-routes`')
+    expect(container.textContent).toContain('Critical Policy')
     expect(container.textContent).toContain('Primary Slack')
-    expect(container.textContent).toContain('{"severity":"critical"}')
-    expect(container.querySelectorAll('.soha-metadata-tag')).toHaveLength(2)
-    expect(apiMocks.get).toHaveBeenCalledWith('/alert-routes')
+    expect(container.textContent).not.toContain('路由规则')
+    expect(container.textContent).not.toContain('/alert-routes')
+    expect(apiMocks.get).toHaveBeenCalledWith('/notification-policies')
+    expect(apiMocks.get).not.toHaveBeenCalledWith('/alert-routes')
   })
 })

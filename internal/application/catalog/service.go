@@ -720,9 +720,6 @@ func validateApplicationWorkflowDefinition(definition map[string]any) error {
 		}
 		return nil
 	}
-	if legacySteps, ok := toSliceAny(definition["steps"]); ok && len(legacySteps) > 0 {
-		return validateWorkflowTemplateSteps(legacySteps)
-	}
 	return fmt.Errorf("%w: definition must contain stages", apperrors.ErrInvalidArgument)
 }
 

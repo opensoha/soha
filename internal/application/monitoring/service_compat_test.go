@@ -139,18 +139,6 @@ func (s *stubMonitoringCompatRepository) UpdateChannel(context.Context, string, 
 	return domainalert.NotificationChannel{}, nil
 }
 
-func (s *stubMonitoringCompatRepository) ListRoutes(context.Context) ([]domainalert.AlertRoute, error) {
-	return nil, nil
-}
-
-func (s *stubMonitoringCompatRepository) CreateRoute(context.Context, domainalert.RouteInput) (domainalert.AlertRoute, error) {
-	return domainalert.AlertRoute{}, nil
-}
-
-func (s *stubMonitoringCompatRepository) UpdateRoute(context.Context, string, domainalert.RouteInput) (domainalert.AlertRoute, error) {
-	return domainalert.AlertRoute{}, nil
-}
-
 func (s *stubMonitoringCompatRepository) ListSilences(context.Context) ([]domainalert.AlertSilence, error) {
 	return nil, nil
 }
@@ -704,7 +692,7 @@ func TestServiceAlertIntegrationMutationAuditFollowsAuthorization(t *testing.T) 
 	service := serviceWithCompatRepository(repo)
 	audit := &captureMonitoringAudit{}
 	service.audit = audit
-	service.permissions = monitoringCompatPermissions(appaccess.PermObserveAlertIntegrationsManage)
+	service.permissions = monitoringCompatPermissions(appaccess.ManagedActionPermission(appaccess.PermObserveAlertIntegrationsManage, "create"))
 	item, err := service.CreateAlertIntegration(context.Background(), monitoringCompatPrincipal(), input)
 	if err != nil {
 		t.Fatalf("CreateAlertIntegration returned error: %v", err)
@@ -815,7 +803,7 @@ func TestServiceIngestAlertmanagerIntegrationNormalizesPayload(t *testing.T) {
 
 func TestServiceTestGrafanaIntegrationNormalizesPayload(t *testing.T) {
 	service := serviceWithCompatRepository(&stubMonitoringCompatRepository{})
-	service.permissions = monitoringCompatPermissions(appaccess.PermObserveAlertIntegrationsManage)
+	service.permissions = monitoringCompatPermissions(appaccess.ManagedActionPermission(appaccess.PermObserveAlertIntegrationsManage, "test"))
 	service.enabled = true
 
 	result, err := service.TestAlertIntegration(context.Background(), monitoringCompatPrincipal(), domainalert.AlertIntegrationTestInput{
@@ -858,175 +846,6 @@ func TestServiceTestGrafanaIntegrationNormalizesPayload(t *testing.T) {
 	}
 	if got := alert.Annotations["dashboardURL"]; got != "https://grafana.example.com/d/checkout" {
 		t.Fatalf("dashboardURL annotation = %s", got)
-	}
-}
-
-func TestServiceListRoutesUsesNotificationPolicies(t *testing.T) {
-	repo := &stubMonitoringCompatRepository{
-		listNotificationPoliciesFn: func(context.Context) ([]domainalert.NotificationPolicy, error) {
-			return []domainalert.NotificationPolicy{
-				{
-					ID:          "policy-empty",
-					Name:        "Empty Policy",
-					Matchers:    map[string]any{},
-					ChannelRefs: []string{},
-					Enabled:     true,
-				},
-				{
-					ID:          "policy-critical",
-					Name:        "Critical Route",
-					Matchers:    map[string]any{"severity": "critical"},
-					ChannelRefs: []string{"channel-a", "channel-b"},
-					Enabled:     false,
-				},
-			}, nil
-		},
-	}
-	service := serviceWithCompatRepository(repo)
-	service.events = &stubMonitoringEventWriter{}
-	service.permissions = monitoringCompatPermissions(appaccess.PermObserveNotificationsView)
-
-	items, err := service.ListRoutes(context.Background(), monitoringCompatPrincipal())
-	if err != nil {
-		t.Fatalf("ListRoutes returned error: %v", err)
-	}
-	if len(items) != 2 {
-		t.Fatalf("len(items) = %d, want 2", len(items))
-	}
-	if items[0].ID != "policy-empty" || items[0].Name != "Empty Policy" {
-		t.Fatalf("items[0] = %#v, want projected empty policy", items[0])
-	}
-	if len(items[0].Matchers) != 0 {
-		t.Fatalf("items[0].Matchers = %#v, want empty matchers", items[0].Matchers)
-	}
-	if len(items[0].ChannelIDs) != 0 {
-		t.Fatalf("items[0].ChannelIDs = %#v, want empty channels", items[0].ChannelIDs)
-	}
-	if items[1].ID != "policy-critical" || items[1].Name != "Critical Route" {
-		t.Fatalf("items[1] = %#v, want projected critical policy", items[1])
-	}
-	if got := items[1].Matchers["severity"]; got != "critical" {
-		t.Fatalf("items[1].Matchers[severity] = %v, want critical", got)
-	}
-	if len(items[1].ChannelIDs) != 2 || items[1].ChannelIDs[0] != "channel-a" || items[1].ChannelIDs[1] != "channel-b" {
-		t.Fatalf("items[1].ChannelIDs = %#v, want projected channels", items[1].ChannelIDs)
-	}
-}
-
-func TestServiceCreateRouteMapsToCompatibilityNotificationPolicy(t *testing.T) {
-	var captured domainalert.NotificationPolicyInput
-	repo := &stubMonitoringCompatRepository{
-		createNotificationPolicyFn: func(_ context.Context, input domainalert.NotificationPolicyInput) (domainalert.NotificationPolicy, error) {
-			captured = input
-			return domainalert.NotificationPolicy{
-				ID:              "route-primary",
-				Name:            input.Name,
-				Matchers:        input.Matchers,
-				ProcessorChain:  input.ProcessorChain,
-				ChannelRefs:     input.ChannelRefs,
-				OnCallRef:       input.OnCallRef,
-				SendResolved:    input.SendResolved,
-				CooldownSeconds: input.CooldownSeconds,
-				Enabled:         input.Enabled,
-			}, nil
-		},
-	}
-	service := serviceWithCompatRepository(repo)
-	service.events = &stubMonitoringEventWriter{}
-	service.permissions = monitoringCompatPermissions(appaccess.PermObserveNotificationsManage)
-
-	item, err := service.CreateRoute(context.Background(), monitoringCompatPrincipal(), domainalert.RouteInput{
-		ID:         "route-primary",
-		Name:       "Primary Route",
-		Matchers:   map[string]any{"severity": "critical"},
-		ChannelIDs: []string{"channel-slack"},
-		Enabled:    true,
-	})
-	if err != nil {
-		t.Fatalf("CreateRoute returned error: %v", err)
-	}
-	if captured.ID != "route-primary" {
-		t.Fatalf("captured.ID = %q, want route-primary", captured.ID)
-	}
-	if captured.Name != "Primary Route" {
-		t.Fatalf("captured.Name = %q, want Primary Route", captured.Name)
-	}
-	if got := captured.Matchers["severity"]; got != "critical" {
-		t.Fatalf("captured.Matchers[severity] = %v, want critical", got)
-	}
-	if len(captured.ChannelRefs) != 1 || captured.ChannelRefs[0] != "channel-slack" {
-		t.Fatalf("captured.ChannelRefs = %#v, want [channel-slack]", captured.ChannelRefs)
-	}
-	if len(captured.ProcessorChain) != 1 || captured.ProcessorChain[0] != "webhook_update" {
-		t.Fatalf("captured.ProcessorChain = %#v, want [webhook_update]", captured.ProcessorChain)
-	}
-	if captured.OnCallRef != "" || captured.SendResolved || captured.CooldownSeconds != 0 {
-		t.Fatalf("captured compatibility defaults = %#v, want empty oncall + false sendResolved + zero cooldown", captured)
-	}
-	if item.ID != "route-primary" || item.Name != "Primary Route" {
-		t.Fatalf("item = %#v, want projected route", item)
-	}
-	if len(item.ChannelIDs) != 1 || item.ChannelIDs[0] != "channel-slack" {
-		t.Fatalf("item.ChannelIDs = %#v, want [channel-slack]", item.ChannelIDs)
-	}
-}
-
-func TestServiceUpdateRouteMapsToCompatibilityNotificationPolicy(t *testing.T) {
-	var capturedID string
-	var captured domainalert.NotificationPolicyInput
-	repo := &stubMonitoringCompatRepository{
-		updateNotificationPolicyFn: func(_ context.Context, policyID string, input domainalert.NotificationPolicyInput) (domainalert.NotificationPolicy, error) {
-			capturedID = policyID
-			captured = input
-			return domainalert.NotificationPolicy{
-				ID:              policyID,
-				Name:            input.Name,
-				Matchers:        input.Matchers,
-				ProcessorChain:  input.ProcessorChain,
-				ChannelRefs:     input.ChannelRefs,
-				OnCallRef:       input.OnCallRef,
-				SendResolved:    input.SendResolved,
-				CooldownSeconds: input.CooldownSeconds,
-				Enabled:         input.Enabled,
-			}, nil
-		},
-	}
-	service := serviceWithCompatRepository(repo)
-	service.events = &stubMonitoringEventWriter{}
-	service.permissions = monitoringCompatPermissions(appaccess.PermObserveNotificationsManage)
-
-	item, err := service.UpdateRoute(context.Background(), monitoringCompatPrincipal(), "route-legacy", domainalert.RouteInput{
-		Name:       "Legacy Route",
-		Matchers:   nil,
-		ChannelIDs: []string{"channel-feishu"},
-		Enabled:    false,
-	})
-	if err != nil {
-		t.Fatalf("UpdateRoute returned error: %v", err)
-	}
-	if capturedID != "route-legacy" {
-		t.Fatalf("capturedID = %q, want route-legacy", capturedID)
-	}
-	if captured.Name != "Legacy Route" {
-		t.Fatalf("captured.Name = %q, want Legacy Route", captured.Name)
-	}
-	if captured.Matchers != nil {
-		t.Fatalf("captured.Matchers = %#v, want nil for empty matcher compatibility", captured.Matchers)
-	}
-	if len(captured.ChannelRefs) != 1 || captured.ChannelRefs[0] != "channel-feishu" {
-		t.Fatalf("captured.ChannelRefs = %#v, want [channel-feishu]", captured.ChannelRefs)
-	}
-	if len(captured.ProcessorChain) != 1 || captured.ProcessorChain[0] != "webhook_update" {
-		t.Fatalf("captured.ProcessorChain = %#v, want [webhook_update]", captured.ProcessorChain)
-	}
-	if item.ID != "route-legacy" || item.Name != "Legacy Route" {
-		t.Fatalf("item = %#v, want projected route", item)
-	}
-	if item.Enabled {
-		t.Fatalf("item.Enabled = true, want false")
-	}
-	if len(item.ChannelIDs) != 1 || item.ChannelIDs[0] != "channel-feishu" {
-		t.Fatalf("item.ChannelIDs = %#v, want [channel-feishu]", item.ChannelIDs)
 	}
 }
 

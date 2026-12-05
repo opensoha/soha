@@ -44,7 +44,16 @@ func TestWorkerPoolRegistrationPinsSourcesWithoutCreatingVM(t *testing.T) {
 	repo.images["image"] = domain.Image{ID: "image", Provider: ProviderPVE, ConnectionID: connection.ID, ExternalID: "101"}
 	adapter := &workerPoolImageAdapter{}
 	service := newTestService(repo, &captureOperations{}, adapter)
-	service.permissions = appaccess.NewPermissionResolver(testRoleReader{matrix: map[string][]string{"admin": {appaccess.PermVirtualizationClustersManage, appaccess.PermVirtualizationImagesView, appaccess.PlatformActionPermission("", "Node", "create"), appaccess.PlatformActionPermission("", "Node", "view")}}})
+	service.permissions = appaccess.NewPermissionResolver(testRoleReader{matrix: map[string][]string{"admin": {
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, "test"),
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationSyncManage, "sync"),
+		appaccess.PermVirtualizationImagesView,
+		appaccess.PlatformActionPermission("", "Node", "create"),
+		appaccess.PlatformActionPermission("", "Node", "view"),
+	}}})
 	store := &workerPoolStore{}
 	service.workerPools = store
 	service.authorizeWorkerCluster = func(context.Context, domainidentity.Principal, string, bool) error { return nil }

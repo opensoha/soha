@@ -285,7 +285,7 @@ async function vmMocks(context: BrowserContext, page: Page, readonly = false, ca
         },
       }
     }
-    if (path === `${apiPath}/power` && method === 'POST') {
+    if (path === `${apiPath}/actions` && method === 'POST') {
       state.action = request.postDataJSON().action
       state.writes.push(state.action)
       if (state.submitFails)
