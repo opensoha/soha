@@ -2,7 +2,7 @@ schemaVersion: opensoha.dev/mcp-preset/v1
 id: cloud-governance
 name: Cloud Governance Operations
 version: 0.1.0
-description: Cloud-compatible governance preset for onboarding, incident handoff, plugin administration, and approved delivery actions.
+description: "Cloud-compatible governance preset for onboarding, incident handoff, plugin administration, and approved delivery actions."
 riskLevel: execute
 skillRefs:
   - onboarding
@@ -123,13 +123,13 @@ tools:
       - namespace
       - timeRange
   - name: plugins.installed.list
-    description: List installed plugins, capability slots, versions, and verification state.
+    description: "List installed plugins, capability slots, versions, and verification state."
     riskLevel: read
     requiredScopes:
       - aiClient
       - skill
   - name: plugins.installed.get
-    description: Inspect one installed plugin's metadata and signature status.
+    description: "Inspect one installed plugin's metadata and signature status."
     riskLevel: read
     requiredScopes:
       - aiClient
@@ -170,15 +170,25 @@ tools:
     requiredScopes:
       - aiClient
       - skill
+  - name: gateway.approvals.decide
+    description: Decide Gateway Approval
+    riskLevel: execute
+    requiredScopes:
+      - approval
+  - name: gateway.relay.cache.purge
+    description: Purge Relay Cache
+    riskLevel: execute
+    requiredScopes:
+      - relayCache
 resources:
-  - name: soha://governance/context
-    description: Governed cloud operation context for application, environment, cluster, and namespace.
+  - name: "soha://governance/context"
+    description: "Governed cloud operation context for application, environment, cluster, and namespace."
     requiredScopes:
       - application
       - environment
 prompts:
   - name: soha.governance.plan_change
-    description: Change planning prompt bounded to approval, rollback, and audit evidence.
+    description: "Change planning prompt bounded to approval, rollback, and audit evidence."
     requiredScopes:
       - application
       - environment

@@ -2,12 +2,13 @@ schemaVersion: opensoha.dev/mcp-preset/v1
 id: local-environment-provisioning
 name: Local Environment Provisioning
 version: 0.1.0
-description: Local AI preset for approval-bound VM, Docker Compose, and Kubernetes demo environment provisioning.
+description: "Local AI preset for approval-bound VM, Docker Compose, and Kubernetes demo environment provisioning."
 riskLevel: high
 skillRefs:
   - virtualization-operator
   - docker-runtime-operator
   - k8s-resource-provisioner
+  - personal-environment-operator
 platformCapabilityRefs:
   - resource.creation
 requiredScopes:
@@ -149,7 +150,7 @@ tools:
     requiredScopes:
       - dockerOperation
   - name: k8s.workloads.snapshot.generate
-    description: Generate a Job, CronJob, or image-following WorkloadCronJob manifest from a scoped workload template.
+    description: "Generate a Job, CronJob, or image-following WorkloadCronJob manifest from a scoped workload template."
     riskLevel: analyze
     requiredScopes:
       - cluster
@@ -178,6 +179,78 @@ tools:
     requiredScopes:
       - cluster
       - namespace
+  - name: virtualization.vm_ssh.preflight
+    description: Check VM SSH Command Readiness
+    riskLevel: read
+    requiredScopes:
+      - virtualizationConnection
+      - vm
+  - name: virtualization.vm_ssh.execute
+    description: Run Approved VM SSH Command
+    riskLevel: execute
+    requiredScopes:
+      - virtualizationConnection
+      - vm
+  - name: virtualization.vm_ssh.get
+    description: Read Original VM SSH Receipt
+    riskLevel: read
+    requiredScopes:
+      - virtualizationConnection
+      - vm
+  - name: virtualization.vm_ssh.cancel
+    description: Cancel Original VM SSH Command
+    riskLevel: execute
+    requiredScopes:
+      - virtualizationConnection
+      - vm
+  - name: virtualization.vm_ssh.assess
+    description: Assess Original SSH Command Result
+    riskLevel: read
+    requiredScopes:
+      - virtualizationConnection
+      - vm
+  - name: personal.environment.inspect
+    description: Inspect Personal Environment
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: personal.environment.files.read
+    description: Read Personal Environment File
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: personal.commands.preflight
+    description: Check Personal Command Readiness
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: personal.commands.execute
+    description: Run Personal Command
+    riskLevel: execute
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: personal.commands.get
+    description: Read Original Command Receipt
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: personal.commands.assess
+    description: Assess Original Command Completion
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: personal.commands.cancel
+    description: Cancel Original Personal Command
+    riskLevel: execute
+    requiredScopes:
+      - aiClient
+      - skill
 guardrails:
   - discover_live_capabilities
   - use_provider_allowed_actions_only

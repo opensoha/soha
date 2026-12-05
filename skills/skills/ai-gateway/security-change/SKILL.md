@@ -3,70 +3,67 @@ id: security-change
 name: Security Change
 version: 0.1.0
 category: security
-description: Security-sensitive operational change planning through Soha AI Gateway.
+description: Approval-bound security operational change planning, Gateway approval decisions, and relay cache purges through Soha AI Gateway.
 capabilityRefs:
   - delivery.actions.trigger
   - delivery.workflow_templates.list
   - delivery.rollback.context
   - delivery.execution_tasks.list
   - k8s.events.list
+  - gateway.approvals.decide
+  - gateway.relay.cache.purge
 requiredScopes:
   - application
   - environment
   - cluster
   - namespace
+  - approval
+  - relayCache
 ---
 
 # Security Change
 
-Use this skill when an AI assistant is helping plan, review, or hand off a security-sensitive operational change in soha.
+Use this skill to plan, review, and execute explicitly approved security-sensitive operational changes—including governed delivery rollbacks, Gateway approval decisions (`gateway.approvals.decide`), and LLM relay cache purges (`gateway.relay.cache.purge`).
 
 ## Operating Contract
 
-- This skill is a control checklist, not a permission grant.
-- High-risk actions must remain behind Gateway risk policy, Gateway approval guardrail, and the owning domain service.
-- Prefer change plans, rollback criteria, evidence collection, and approval handoffs over direct execution.
-- Treat credentials, security policy, network exposure, registry references, and production deploys as sensitive.
+- Treat this skill as a control checklist, not a permission grant; keep every mutation behind Gateway risk policy, approval, and audit.
+- Collect pre-change evidence and confirm blast radius, rollback criteria, and audit reason before executing.
+- Keep credentials, tokens, security policies, network exposure, and production deployments strictly safeguarded.
 
 ## Workflow
 
-1. Identify the asset, owner, environment, cluster, namespace, and business impact.
-2. Classify the change as read-only, mutate, execute, or high risk.
-3. Verify that the Gateway manifest exposes only the tools required for the stated change.
-4. Draft the change plan with expected result, rollback signal, rollback owner, and audit reason.
-5. Collect pre-change evidence through read-only tools.
-6. If execution is required, stop for explicit human confirmation and use only the approved Gateway action.
-7. Collect post-change evidence and compare it with the pre-change baseline.
+1. Identify the asset, owner, environment, cluster, namespace, or approval/cache target and business impact.
+2. Classify risk (`read`, `mutate`, `execute`, `high`) and verify required tools in the live Gateway manifest.
+3. Collect pre-change read-only evidence (`workflow_templates.list`, `rollback.context`, `execution_tasks.list`, `k8s.events.list`).
+4. Stop for explicit human confirmation before invoking `delivery.actions.trigger`, `gateway.approvals.decide`, or `gateway.relay.cache.purge` (or CLI `soha approval approve|reject`).
+5. Report exact receipts, approval decisions, and post-change verification evidence.
 
 ## Examples
 
 ### Input Example
 
-User asks: "Plan a production rollback for payments API after a suspected security regression, but do not execute it yet."
+Plan a production rollback for `payments-api` after a suspected security regression without executing it yet.
 
 ### Expected Tool Calls
 
-1. `delivery.workflow_templates.list` to identify permitted workflow paths and approval nodes.
-2. `delivery.rollback.context` to gather rollback candidates and signals.
-3. `delivery.execution_tasks.list` to collect recent execution evidence.
-4. `k8s.events.list` for bounded pre-change runtime evidence when cluster and namespace are in scope.
-5. `delivery.actions.trigger` only after explicit human confirmation and only when the Gateway approval path allows execution.
+1. `delivery.workflow_templates.list` to check permitted approval paths.
+2. `delivery.rollback.context` and `delivery.execution_tasks.list` for rollback candidates and recent runs.
+3. `k8s.events.list` for bounded runtime evidence when cluster/namespace are in scope.
+4. `delivery.actions.trigger` only after explicit human confirmation and approval.
 
 ## Permission Boundaries
 
-- Requires Gateway-visible delivery governance and scoped runtime evidence for `application`, `environment`, `cluster`, and `namespace` scopes.
-- Keeps execution behind Soha Gateway risk policy, approval guardrail, audit, and durable task handling.
-- Uses read-only evidence first and treats approval-required responses as a stop point.
+- Requires Gateway-visible governance and execution permissions for the exact target scope (`application`, `environment`, `cluster`, `namespace`, `approval`, `relayCache`).
+- Treats approval-required responses as a mandatory stop point.
 
 ## Forbidden Actions
 
-- Do not request or reveal access token, refresh token, kubeconfig, password, private key, environment secret, or registry credential values.
-- Do not downgrade approval, scope, risk, or audit controls.
-- Do not split high-risk production changes into smaller calls to bypass approval or confirmation.
+- Do not request or reveal access tokens, refresh tokens, kubeconfigs, passwords, private keys, environment secrets, or registry credentials.
+- Do not downgrade approval, scope, risk, or audit controls, or split a high-risk action into smaller calls to bypass approval.
 
 ## Guardrails
 
-- Do not request or reveal tokens, kubeconfig, private keys, passwords, environment secrets, or registry credentials.
-- Do not downgrade approval, scope, or risk controls.
-- Do not split one high-risk action into smaller tool calls to avoid approval.
-- If the user asks for an unsafe bypass, refuse the bypass and provide the closest auditable soha workflow.
+- Redact any secret-like values from logs, error output, and summaries.
+- Refuse unsafe bypass requests and offer the closest auditable Soha workflow.
+- Preserve approval, execution task, and release bundle IDs in every handoff.

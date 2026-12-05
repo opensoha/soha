@@ -2,7 +2,7 @@ schemaVersion: opensoha.dev/mcp-preset/v1
 id: delivery-engineer
 name: Delivery Engineering and App Hosting
 version: 0.1.0
-description: Delivery lifecycle preset covering application onboarding, release planning/execution, failure analysis, and workspace App Hosting publishing.
+description: "Delivery lifecycle preset covering application onboarding, release planning/execution, failure analysis, and workspace App Hosting publishing."
 riskLevel: execute
 skillRefs:
   - delivery-developer
@@ -359,9 +359,27 @@ tools:
     requiredScopes:
       - aiClient
       - skill
+  - name: delivery.repositories.analyze
+    description: Analyze Application Repository
+    riskLevel: read
+    requiredScopes:
+      - application
+  - name: delivery.deployment_templates.list
+    description: List Deployment Templates
+    riskLevel: read
+    requiredScopes: []
+  - name: delivery.deployment_templates.version
+    description: Read Deployment Template Version
+    riskLevel: read
+    requiredScopes: []
+  - name: delivery.deployment_templates.preview
+    description: Preview Service Deployment Configuration
+    riskLevel: analyze
+    requiredScopes:
+      - application
 resources:
   - name: "soha://delivery/applications"
-    description: Scoped application delivery topology, environments, and release targets.
+    description: "Scoped application delivery topology, environments, and release targets."
     requiredScopes:
       - application
       - environment

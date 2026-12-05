@@ -2,13 +2,14 @@ schemaVersion: opensoha.dev/agent-profile/v1
 id: local-environment-provisioner
 name: Local Environment Provisioner
 version: 0.1.0
-description: Approval-bound local provisioning profile for virtual machines, Docker Compose projects, and Kubernetes demo workloads.
+description: "Approval-bound local provisioning profile for virtual machines, Docker Compose projects, and Kubernetes demo workloads."
 mode: platform_resource_diagnosis
 providerKind: soha-agent-runtime
 skillRefs:
   - virtualization-operator
   - docker-runtime-operator
   - k8s-resource-provisioner
+  - personal-environment-operator
 mcpPresetRefs:
   - local-environment-provisioning
 capabilityRefs:
@@ -47,6 +48,18 @@ enabledToolRefs:
   - k8s.resources.create.trigger
   - k8s.resources.create.get
   - k8s.resources.create.assess
+  - virtualization.vm_ssh.preflight
+  - virtualization.vm_ssh.execute
+  - virtualization.vm_ssh.get
+  - virtualization.vm_ssh.cancel
+  - virtualization.vm_ssh.assess
+  - personal.environment.inspect
+  - personal.environment.files.read
+  - personal.commands.preflight
+  - personal.commands.execute
+  - personal.commands.get
+  - personal.commands.assess
+  - personal.commands.cancel
 disabledToolRefs:
   - k8s.exec
   - k8s.delete

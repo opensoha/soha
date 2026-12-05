@@ -175,6 +175,8 @@ class SimpleYAMLParser:
         return re.fullmatch(r"[A-Za-z0-9_.-]+", key.strip()) is not None
 
     def _parse_scalar(self, number: int, value: str) -> Any:
+        if value == "[]":
+            return []
         if value in {"true", "false"}:
             return value == "true"
         if value == "null":

@@ -2,13 +2,14 @@ schemaVersion: opensoha.dev/agent-profile/v1
 id: platform-ops-operator
 name: Platform Operations Operator
 version: 0.1.0
-description: Approval-bound profile for conditional Kubernetes operations, audited Pod execution, and encrypted platform backups.
+description: "Approval-bound profile for conditional Kubernetes operations, audited Pod execution, and encrypted platform backups."
 mode: platform_resource_diagnosis
 providerKind: soha-agent-runtime
 skillRefs:
   - k8s-operator
   - k8s-pod-executor
   - platform-backup-operator
+  - network-access-admin
 mcpPresetRefs:
   - platform-ops
 capabilityRefs:
@@ -42,6 +43,14 @@ enabledToolRefs:
   - backup.config.read
   - backup.records.list
   - backup.create
+  - k8s.tls_certificates.retry
+  - network_access.access_grants.create
+  - network_access.access_grants.revoke
+  - network_access.enrollments.create
+  - network_access.enrollments.revoke
+  - network_access.gateways.create
+  - network_access.gateways.update
+  - network_access.session.coa.execute
 disabledToolRefs:
   - k8s.apply
   - k8s.delete

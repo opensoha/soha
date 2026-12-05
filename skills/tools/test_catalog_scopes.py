@@ -185,6 +185,43 @@ class ValidatorAlignmentGuardTest(unittest.TestCase):
         self.assertEqual(sorted(set(skills_by_id) - preset_skills), [])
         self.assertEqual(sorted(set(skills_by_id) - profile_skills), [])
 
+    def test_every_concrete_gateway_tool_is_covered_by_at_least_one_skill(self):
+        import validate_assets as va
+
+        catalog = load_capability_catalog()
+        concrete_tools = {
+            tool["name"]
+            for tool in catalog["tools"]
+            if tool.get("status") == "stable-runtime" and not tool["name"].endswith(".*")
+        }
+        ai_caps = {cap["key"]: cap for cap in va.load_ai_platform_capability_catalog()["capabilities"]}
+        permission_catalog, known_permissions = va.load_permission_catalog(va.default_contracts_permission_catalog())
+        skills_by_id, _ = va.validate_skills(
+            "0.1.5",
+            va.default_contracts_skill_schema(),
+            ai_caps,
+            known_permissions,
+            permission_catalog,
+        )
+        covered = {ref for skill in skills_by_id.values() for ref in skill["capabilityRefs"]}
+        self.assertEqual(sorted(concrete_tools - covered), [])
+
+    def test_published_skills_are_english_only_and_concise(self):
+        import re
+        import validate_assets as va
+
+        cjk_re = re.compile(r"[\u4e00-\u9fff]")
+        for path in sorted((va.ROOT / "skills").glob("**/SKILL.md")):
+            text = path.read_text()
+            self.assertIsNone(cjk_re.search(text), f"{path}: unexpected CJK characters in English skill")
+            words = len(text.split())
+            self.assertLessEqual(words, 800, f"{path}: runtime skill exceeds concise 800-word budget ({words} words)")
+        for path in sorted(va.AGENT_SKILLS_ROOT.glob("*/SKILL.md")):
+            text = path.read_text()
+            self.assertIsNone(cjk_re.search(text), f"{path}: unexpected CJK characters in English agent skill")
+            words = len(text.split())
+            self.assertLessEqual(words, 1300, f"{path}: agent skill exceeds concise 1300-word budget ({words} words)")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,8 +15,8 @@
     "verification": "Verify the GitHub build provenance attestation, release manifest, checksum file, validation report, and embedded package manifest before activating a skills runtime."
   },
   "permissionReview": {
-    "reviewedAt": "2026-12-04",
-    "reviewer": "Task148 B3 scoped incremental role-preset/profile orchestration and catalog cleanup; prior maintainer approvals retained; not human release approval",
+    "reviewedAt": "2026-12-05",
+    "reviewer": "Pre-release skills v0.1.5 capability alignment (zero orphaned Gateway tools), conciseness pass, and English-only hygiene; prior maintainer approvals retained; not human release approval",
     "assets": [
       {
         "type": "skill",
@@ -25,22 +25,22 @@
         "riskLevel": "high",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "gateway.manifest.read",
+          "delivery.execution_logs.list",
           "delivery.execution_tasks.list",
-          "delivery.execution_logs.list"
+          "gateway.manifest.read"
         ],
         "httpCapabilityRefs": [
-          "evaluation.run.execute",
+          "evaluation.gate.evaluate",
           "evaluation.replay.create",
-          "evaluation.gate.evaluate"
+          "evaluation.run.execute"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "aiClient",
-          "skill",
           "application",
           "environment",
-          "executionTask"
+          "executionTask",
+          "skill"
         ],
         "guardrails": [
           "explicit_approval",
@@ -61,13 +61,13 @@
           "knowledge.search"
         ],
         "httpCapabilityRefs": [
-          "knowledge.connectors.list",
           "knowledge.connectors.create",
+          "knowledge.connectors.list",
           "knowledge.connectors.validate",
-          "knowledge.sync.start",
-          "knowledge.sync.status",
           "knowledge.sync.cancel",
-          "knowledge.sync.retry"
+          "knowledge.sync.retry",
+          "knowledge.sync.start",
+          "knowledge.sync.status"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -92,8 +92,8 @@
           "gateway.manifest.read"
         ],
         "httpCapabilityRefs": [
-          "memory.inspect",
-          "memory.delete"
+          "memory.delete",
+          "memory.inspect"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -115,9 +115,9 @@
         "riskLevel": "high",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "gateway.manifest.read",
+          "delivery.execution_logs.list",
           "delivery.execution_tasks.list",
-          "delivery.execution_logs.list"
+          "gateway.manifest.read"
         ],
         "httpCapabilityRefs": [
           "agent.providers.rollout"
@@ -125,10 +125,10 @@
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "aiClient",
-          "skill",
           "application",
           "environment",
-          "executionTask"
+          "executionTask",
+          "skill"
         ],
         "guardrails": [
           "explicit_approval",
@@ -149,8 +149,8 @@
           "knowledge.search"
         ],
         "httpCapabilityRefs": [
-          "knowledge.sync.status",
-          "knowledge.rebuild"
+          "knowledge.rebuild",
+          "knowledge.sync.status"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -172,17 +172,17 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "gateway.manifest.read",
+          "delivery.execution_logs.list",
           "delivery.execution_tasks.list",
-          "delivery.execution_logs.list"
+          "gateway.manifest.read"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "aiClient",
-          "skill",
           "application",
           "environment",
-          "executionTask"
+          "executionTask",
+          "skill"
         ],
         "guardrails": [
           "read_only_evidence",
@@ -190,7 +190,8 @@
           "runtime_manifest_gate",
           "redact_sensitive_logs"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -199,46 +200,50 @@
         "riskLevel": "execute",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "delivery.applications.list",
-          "delivery.applications.detail",
+          "delivery.actions.trigger",
+          "delivery.application.bootstrap",
+          "delivery.application_environments.list",
+          "delivery.application_environments.pods.list",
+          "delivery.application_environments.runtime_summary",
+          "delivery.application_services.list",
           "delivery.applications.create",
+          "delivery.applications.detail",
+          "delivery.applications.list",
+          "delivery.batches.assess",
+          "delivery.batches.cancel",
+          "delivery.batches.create",
+          "delivery.batches.get",
+          "delivery.build_sources.list",
+          "delivery.deployment_templates.list",
+          "delivery.deployment_templates.preview",
+          "delivery.deployment_templates.version",
+          "delivery.drafts.confirm",
+          "delivery.drafts.create",
+          "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
           "delivery.onboarding.analyze_repo",
+          "delivery.plans.confirm",
+          "delivery.plans.create",
+          "delivery.release.plan",
+          "delivery.release_bundles.list",
+          "delivery.release_context.diff",
+          "delivery.release_targets.list",
+          "delivery.repositories.analyze",
+          "delivery.rollback.context",
+          "delivery.spec.render",
           "delivery.standards.dockerfile.generate",
           "delivery.standards.dockerfile.validate",
           "delivery.standards.helm.generate",
           "delivery.standards.k8s.validate",
-          "delivery.spec.render",
-          "delivery.application.bootstrap",
-          "delivery.drafts.create",
-          "delivery.drafts.confirm",
-          "delivery.application_environments.list",
-          "delivery.application_services.list",
-          "delivery.build_sources.list",
-          "delivery.release_targets.list",
-          "delivery.release_bundles.list",
-          "delivery.execution_tasks.list",
-          "delivery.execution_logs.list",
-          "delivery.release.plan",
-          "delivery.plans.create",
-          "delivery.plans.confirm",
-          "delivery.release_context.diff",
-          "delivery.rollback.context",
-          "delivery.actions.trigger",
+          "delivery.template_updates.targets.list",
           "delivery.workflows.create",
           "delivery.workflows.get",
-          "delivery.batches.create",
-          "delivery.batches.get",
-          "delivery.batches.cancel",
-          "delivery.batches.assess",
-          "observability.metrics.assess",
-          "delivery.application_environments.runtime_summary",
-          "delivery.application_environments.pods.list",
-          "delivery.template_updates.targets.list"
+          "observability.metrics.assess"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
-          "businessLine",
           "application",
+          "businessLine",
           "environment"
         ],
         "guardrails": [
@@ -247,7 +252,8 @@
           "no_direct_runtime_access",
           "preserve_delivery_evidence"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -257,12 +263,12 @@
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
           "delivery.application_environments.list",
-          "delivery.release_targets.list",
-          "delivery.release_bundles.list",
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
           "delivery.release.plan",
+          "delivery.release_bundles.list",
           "delivery.release_context.diff",
+          "delivery.release_targets.list",
           "diagnosis.release_failure.analyze"
         ],
         "platformCapabilityRefs": [],
@@ -276,7 +282,8 @@
           "minimal_failure_logs",
           "preserve_artifact_ids"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -299,7 +306,8 @@
           "opaque_secret_refs",
           "runtime_manifest_gate"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -322,7 +330,8 @@
           "no_scope_broadening",
           "redact_sensitive_content"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -332,11 +341,11 @@
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
           "compute.overview.read",
-          "compute.resources.read",
           "compute.resource_relations.list",
-          "compute.tasks.list",
+          "compute.resources.read",
+          "compute.task_logs.list",
           "compute.tasks.get",
-          "compute.task_logs.list"
+          "compute.tasks.list"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -350,7 +359,8 @@
           "no_secret_output",
           "require_resource_task_evidence"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -359,26 +369,30 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "k8s.namespaces.list",
-          "k8s.workloads.overview",
           "k8s.configmaps.list",
-          "k8s.secrets.metadata",
+          "k8s.crds.list",
+          "k8s.custom_resources.list",
+          "k8s.deployments.events",
+          "k8s.deployments.list",
+          "k8s.deployments.metrics",
+          "k8s.deployments.rollout_status",
+          "k8s.events.list",
           "k8s.helm.releases.list",
+          "k8s.namespaces.list",
+          "k8s.nodes.detail",
+          "k8s.pods.describe",
           "k8s.pods.list",
           "k8s.pods.logs",
-          "k8s.pods.describe",
-          "k8s.deployments.list",
-          "k8s.deployments.rollout_status",
-          "k8s.deployments.events",
-          "k8s.services.list",
-          "k8s.services.backends",
+          "k8s.pods.metrics",
           "k8s.routes.context",
-          "k8s.storage.context",
-          "k8s.nodes.detail",
-          "k8s.events.list",
-          "k8s.tls_certificates.list",
           "k8s.secrets.certificate.read",
-          "k8s.workloads.finops.read"
+          "k8s.secrets.metadata",
+          "k8s.services.backends",
+          "k8s.services.list",
+          "k8s.storage.context",
+          "k8s.tls_certificates.list",
+          "k8s.workloads.finops.read",
+          "k8s.workloads.overview"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -391,7 +405,8 @@
           "scoped_cluster_namespace",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -401,17 +416,21 @@
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
           "delivery.actions.trigger",
-          "delivery.workflow_templates.list",
-          "delivery.rollback.context",
           "delivery.execution_tasks.list",
+          "delivery.rollback.context",
+          "delivery.workflow_templates.list",
+          "gateway.approvals.decide",
+          "gateway.relay.cache.purge",
           "k8s.events.list"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "application",
-          "environment",
+          "approval",
           "cluster",
-          "namespace"
+          "environment",
+          "namespace",
+          "relayCache"
         ],
         "guardrails": [
           "human_confirmation",
@@ -419,7 +438,8 @@
           "approval_handoff",
           "pre_post_change_evidence"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -428,11 +448,11 @@
         "riskLevel": "high",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "k8s.workloads.snapshot.generate",
+          "k8s.resources.create.assess",
+          "k8s.resources.create.get",
           "k8s.resources.create.preflight",
           "k8s.resources.create.trigger",
-          "k8s.resources.create.get",
-          "k8s.resources.create.assess"
+          "k8s.workloads.snapshot.generate"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -445,7 +465,8 @@
           "stable_idempotency_keys",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -467,11 +488,11 @@
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
-          "virtualizationConnection",
           "dockerHost",
+          "dockerOperation",
           "dockerProject",
           "dockerService",
-          "dockerOperation"
+          "virtualizationConnection"
         ],
         "guardrails": [
           "plan_before_execute",
@@ -479,7 +500,8 @@
           "stable_idempotency_keys",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -492,6 +514,11 @@
           "virtualization.operations.cancel",
           "virtualization.operations.get",
           "virtualization.operations.retry",
+          "virtualization.vm_ssh.assess",
+          "virtualization.vm_ssh.cancel",
+          "virtualization.vm_ssh.execute",
+          "virtualization.vm_ssh.get",
+          "virtualization.vm_ssh.preflight",
           "virtualization.vms.action.trigger",
           "virtualization.vms.create.plan",
           "virtualization.vms.create.trigger",
@@ -513,7 +540,8 @@
           "stable_idempotency_keys",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -522,17 +550,34 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "gateway.manifest.read",
+          "gateway.access_policies.list",
+          "gateway.approvals.list",
+          "gateway.audit_logs.list",
+          "gateway.clients.list",
           "gateway.governance.status",
-          "gateway.audit_logs.list"
+          "gateway.manifest.read",
+          "gateway.relay.model_calls.list",
+          "gateway.relay.model_routes.list",
+          "gateway.relay.upstreams.list",
+          "gateway.service_accounts.list",
+          "gateway.skill_bindings.list",
+          "gateway.tokens.list",
+          "gateway.tool_grants.list"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "aiClient",
-          "skill",
+          "approval",
+          "audit",
           "policy",
-          "tool",
-          "audit"
+          "relayCall",
+          "relayRoute",
+          "relayUpstream",
+          "serviceAccount",
+          "skill",
+          "subject",
+          "token",
+          "tool"
         ],
         "guardrails": [
           "read_only",
@@ -540,7 +585,8 @@
           "no_secret_output",
           "separate_approved_mutations"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
@@ -559,22 +605,34 @@
           "docker.projects.get",
           "docker.projects.runtime.assess",
           "docker.services.action.trigger",
+          "k8s.resources.create.assess",
+          "k8s.resources.create.get",
           "k8s.resources.create.preflight",
           "k8s.resources.create.trigger",
           "k8s.workloads.snapshot.generate",
+          "personal.commands.assess",
+          "personal.commands.cancel",
+          "personal.commands.execute",
+          "personal.commands.get",
+          "personal.commands.preflight",
+          "personal.environment.files.read",
+          "personal.environment.inspect",
           "virtualization.capacity.check",
           "virtualization.operations.cancel",
           "virtualization.operations.get",
           "virtualization.operations.retry",
+          "virtualization.vm_ssh.assess",
+          "virtualization.vm_ssh.cancel",
+          "virtualization.vm_ssh.execute",
+          "virtualization.vm_ssh.get",
+          "virtualization.vm_ssh.preflight",
           "virtualization.vms.action.trigger",
           "virtualization.vms.create.plan",
           "virtualization.vms.create.trigger",
           "virtualization.worker_pools.get",
           "virtualization.worker_pools.list",
           "virtualization.workers.assess",
-          "virtualization.workers.create",
-          "k8s.resources.create.get",
-          "k8s.resources.create.assess"
+          "virtualization.workers.create"
         ],
         "platformCapabilityRefs": [
           "resource.creation"
@@ -591,7 +649,8 @@
           "no_direct_runtime_credentials",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
@@ -600,34 +659,38 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "k8s.namespaces.list",
-          "k8s.workloads.overview",
           "k8s.configmaps.list",
-          "k8s.secrets.metadata",
+          "k8s.crds.list",
+          "k8s.custom_resources.list",
+          "k8s.deployments.events",
+          "k8s.deployments.list",
+          "k8s.deployments.metrics",
+          "k8s.deployments.rollout_status",
+          "k8s.events.list",
           "k8s.helm.releases.list",
+          "k8s.namespaces.list",
+          "k8s.nodes.detail",
+          "k8s.pods.describe",
           "k8s.pods.list",
           "k8s.pods.logs",
-          "k8s.pods.describe",
-          "k8s.deployments.list",
-          "k8s.deployments.rollout_status",
-          "k8s.deployments.events",
-          "k8s.services.list",
-          "k8s.services.backends",
+          "k8s.pods.metrics",
           "k8s.routes.context",
-          "k8s.storage.context",
-          "k8s.nodes.detail",
-          "k8s.events.list",
-          "k8s.tls_certificates.list",
           "k8s.secrets.certificate.read",
-          "k8s.workloads.finops.read"
+          "k8s.secrets.metadata",
+          "k8s.services.backends",
+          "k8s.services.list",
+          "k8s.storage.context",
+          "k8s.tls_certificates.list",
+          "k8s.workloads.finops.read",
+          "k8s.workloads.overview"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.read",
           "configuration.inventory",
           "network.inventory",
+          "pod.logs",
           "storage.inventory",
-          "pod.logs"
+          "workload.read"
         ],
         "requiredScopes": [
           "cluster",
@@ -639,7 +702,8 @@
           "no_secret_output",
           "scoped_cluster_namespace"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
@@ -648,31 +712,38 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "k8s.namespaces.list",
-          "k8s.workloads.overview",
           "k8s.configmaps.list",
-          "k8s.secrets.metadata",
+          "k8s.crds.list",
+          "k8s.custom_resources.list",
+          "k8s.deployments.events",
+          "k8s.deployments.list",
+          "k8s.deployments.metrics",
+          "k8s.deployments.rollout_status",
+          "k8s.events.list",
           "k8s.helm.releases.list",
+          "k8s.namespaces.list",
+          "k8s.nodes.detail",
+          "k8s.pods.describe",
           "k8s.pods.list",
           "k8s.pods.logs",
-          "k8s.pods.describe",
-          "k8s.deployments.list",
-          "k8s.deployments.rollout_status",
-          "k8s.deployments.events",
-          "k8s.services.list",
-          "k8s.services.backends",
+          "k8s.pods.metrics",
           "k8s.routes.context",
+          "k8s.secrets.certificate.read",
+          "k8s.secrets.metadata",
+          "k8s.services.backends",
+          "k8s.services.list",
           "k8s.storage.context",
-          "k8s.nodes.detail",
-          "k8s.events.list"
+          "k8s.tls_certificates.list",
+          "k8s.workloads.finops.read",
+          "k8s.workloads.overview"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.read",
           "configuration.inventory",
           "network.inventory",
+          "pod.logs",
           "storage.inventory",
-          "pod.logs"
+          "workload.read"
         ],
         "requiredScopes": [
           "cluster",
@@ -684,7 +755,8 @@
           "no_secret_output",
           "require_cluster_namespace_scope"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -693,8 +765,8 @@
         "riskLevel": "analyze",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
           "diagnosis.release_failure.analyze",
           "k8s.events.list",
           "k8s.pods.logs"
@@ -702,9 +774,9 @@
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "application",
+          "cluster",
           "environment",
           "executionTask",
-          "cluster",
           "namespace"
         ],
         "guardrails": [
@@ -713,7 +785,8 @@
           "no_secret_output",
           "callback_state_clarity"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -722,19 +795,25 @@
         "riskLevel": "analyze",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "k8s.pods.logs",
-          "k8s.events.list",
-          "k8s.nodes.detail",
+          "copilot.inspection_review.analyze",
+          "copilot.performance.analyze",
+          "copilot.root_cause.analyze",
+          "copilot.trace.analyze",
           "delivery.execution_logs.list",
           "diagnosis.release_failure.analyze",
+          "k8s.events.list",
+          "k8s.nodes.detail",
+          "k8s.pods.logs",
           "observability.metrics.assess"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
-          "cluster",
-          "namespace",
+          "aiClient",
           "application",
-          "environment"
+          "cluster",
+          "environment",
+          "namespace",
+          "skill"
         ],
         "guardrails": [
           "read_only_observability",
@@ -742,7 +821,8 @@
           "preserve_evidence_ids",
           "no_unapproved_mutation"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -751,8 +831,8 @@
         "riskLevel": "analyze",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
           "delivery.release_context.diff",
           "delivery.rollback.context",
           "diagnosis.release_failure.analyze",
@@ -761,11 +841,11 @@
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "application",
+          "cluster",
           "environment",
           "executionTask",
-          "releaseBundle",
-          "cluster",
-          "namespace"
+          "namespace",
+          "releaseBundle"
         ],
         "guardrails": [
           "handoff_only",
@@ -773,7 +853,8 @@
           "no_secret_output",
           "preserve_incident_evidence"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -782,10 +863,10 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "delivery.applications.list",
-          "delivery.applications.detail",
           "delivery.application_environments.list",
           "delivery.application_services.list",
+          "delivery.applications.detail",
+          "delivery.applications.list",
           "delivery.build_sources.list",
           "delivery.release_targets.list",
           "k8s.pods.list",
@@ -793,10 +874,10 @@
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
-          "businessLine",
           "application",
-          "environment",
+          "businessLine",
           "cluster",
+          "environment",
           "namespace"
         ],
         "guardrails": [
@@ -805,7 +886,8 @@
           "explicit_scope",
           "handoff_for_creation"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -814,14 +896,14 @@
         "riskLevel": "mutate",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "plugins.installed.list",
-          "plugins.installed.get",
-          "plugins.marketplace.search",
-          "plugins.updates.list",
           "plugins.install",
+          "plugins.installed.get",
+          "plugins.installed.list",
           "plugins.lifecycle",
-          "plugins.upgrade",
-          "plugins.rollback"
+          "plugins.marketplace.search",
+          "plugins.rollback",
+          "plugins.updates.list",
+          "plugins.upgrade"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -834,7 +916,8 @@
           "no_direct_marketplace_edit",
           "preserve_audit_context"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -846,15 +929,15 @@
           "delivery.applications.list",
           "delivery.execution_tasks.list",
           "delivery.workflow_templates.list",
-          "k8s.pods.list",
-          "k8s.events.list"
+          "k8s.events.list",
+          "k8s.pods.list"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
-          "businessLine",
           "application",
-          "environment",
+          "businessLine",
           "cluster",
+          "environment",
           "namespace"
         ],
         "guardrails": [
@@ -863,7 +946,8 @@
           "no_secret_output",
           "approval_visibility"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
@@ -872,41 +956,49 @@
         "riskLevel": "analyze",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
+          "copilot.inspection_review.analyze",
+          "copilot.performance.analyze",
+          "copilot.root_cause.analyze",
+          "copilot.trace.analyze",
           "delivery.applications.list",
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
           "delivery.workflow_templates.list",
           "diagnosis.release_failure.analyze",
-          "k8s.namespaces.list",
-          "k8s.workloads.overview",
           "k8s.configmaps.list",
-          "k8s.secrets.metadata",
+          "k8s.crds.list",
+          "k8s.custom_resources.list",
+          "k8s.deployments.events",
+          "k8s.deployments.list",
+          "k8s.deployments.metrics",
+          "k8s.deployments.rollout_status",
+          "k8s.events.list",
           "k8s.helm.releases.list",
+          "k8s.namespaces.list",
+          "k8s.nodes.detail",
+          "k8s.pods.describe",
           "k8s.pods.list",
           "k8s.pods.logs",
-          "k8s.pods.describe",
-          "k8s.deployments.list",
-          "k8s.deployments.rollout_status",
-          "k8s.deployments.events",
-          "k8s.services.list",
-          "k8s.services.backends",
+          "k8s.pods.metrics",
           "k8s.routes.context",
-          "k8s.storage.context",
-          "k8s.nodes.detail",
-          "k8s.events.list",
-          "observability.metrics.assess",
-          "k8s.tls_certificates.list",
           "k8s.secrets.certificate.read",
-          "k8s.workloads.finops.read"
+          "k8s.secrets.metadata",
+          "k8s.services.backends",
+          "k8s.services.list",
+          "k8s.storage.context",
+          "k8s.tls_certificates.list",
+          "k8s.workloads.finops.read",
+          "k8s.workloads.overview",
+          "observability.metrics.assess"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.read",
           "configuration.inventory",
+          "metrics",
           "network.inventory",
-          "storage.inventory",
           "pod.logs",
-          "metrics"
+          "storage.inventory",
+          "workload.read"
         ],
         "requiredScopes": [
           "cluster",
@@ -918,7 +1010,8 @@
           "no_secret_output",
           "preserve_runtime_evidence"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
@@ -927,42 +1020,44 @@
         "riskLevel": "execute",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "delivery.applications.list",
-          "delivery.applications.detail",
+          "delivery.actions.trigger",
           "delivery.application_environments.list",
           "delivery.application_services.list",
+          "delivery.applications.detail",
+          "delivery.applications.list",
           "delivery.build_sources.list",
-          "delivery.release_targets.list",
-          "delivery.workflow_templates.list",
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
           "delivery.release_context.diff",
+          "delivery.release_targets.list",
           "delivery.rollback.context",
-          "delivery.actions.trigger",
+          "delivery.workflow_templates.list",
           "diagnosis.release_failure.analyze",
+          "gateway.approvals.decide",
+          "gateway.relay.cache.purge",
+          "k8s.events.list",
           "k8s.pods.list",
           "k8s.services.list",
-          "k8s.events.list",
-          "plugins.installed.list",
-          "plugins.installed.get",
-          "plugins.marketplace.search",
-          "plugins.updates.list",
           "plugins.install",
+          "plugins.installed.get",
+          "plugins.installed.list",
           "plugins.lifecycle",
-          "plugins.upgrade",
-          "plugins.rollback"
+          "plugins.marketplace.search",
+          "plugins.rollback",
+          "plugins.updates.list",
+          "plugins.upgrade"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.read",
-          "network.inventory",
           "delivery.actions",
-          "metrics"
+          "metrics",
+          "network.inventory",
+          "workload.read"
         ],
         "requiredScopes": [
           "application",
-          "environment",
           "cluster",
+          "environment",
           "namespace"
         ],
         "guardrails": [
@@ -971,7 +1066,8 @@
           "preserve_audit_context",
           "verify_plugin_source_checksum"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
@@ -980,36 +1076,49 @@
         "riskLevel": "analyze",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
+          "copilot.inspection_review.analyze",
+          "copilot.performance.analyze",
+          "copilot.root_cause.analyze",
+          "copilot.trace.analyze",
           "delivery.applications.list",
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
+          "delivery.workflow_templates.list",
           "diagnosis.release_failure.analyze",
-          "k8s.namespaces.list",
-          "k8s.workloads.overview",
           "k8s.configmaps.list",
-          "k8s.secrets.metadata",
+          "k8s.crds.list",
+          "k8s.custom_resources.list",
+          "k8s.deployments.events",
+          "k8s.deployments.list",
+          "k8s.deployments.metrics",
+          "k8s.deployments.rollout_status",
+          "k8s.events.list",
           "k8s.helm.releases.list",
+          "k8s.namespaces.list",
+          "k8s.nodes.detail",
+          "k8s.pods.describe",
           "k8s.pods.list",
           "k8s.pods.logs",
-          "k8s.pods.describe",
-          "k8s.deployments.list",
-          "k8s.deployments.rollout_status",
-          "k8s.deployments.events",
-          "k8s.services.list",
-          "k8s.services.backends",
+          "k8s.pods.metrics",
           "k8s.routes.context",
+          "k8s.secrets.certificate.read",
+          "k8s.secrets.metadata",
+          "k8s.services.backends",
+          "k8s.services.list",
           "k8s.storage.context",
-          "k8s.nodes.detail",
-          "k8s.events.list"
+          "k8s.tls_certificates.list",
+          "k8s.workloads.finops.read",
+          "k8s.workloads.overview",
+          "observability.metrics.assess"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.read",
           "configuration.inventory",
+          "metrics",
           "network.inventory",
-          "storage.inventory",
           "pod.logs",
-          "metrics"
+          "storage.inventory",
+          "workload.read"
         ],
         "requiredScopes": [
           "cluster",
@@ -1021,7 +1130,8 @@
           "no_secret_output",
           "preserve_runtime_evidence"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
@@ -1030,34 +1140,44 @@
         "riskLevel": "execute",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "delivery.applications.list",
-          "delivery.applications.detail",
+          "delivery.actions.trigger",
           "delivery.application_environments.list",
           "delivery.application_services.list",
+          "delivery.applications.detail",
+          "delivery.applications.list",
           "delivery.build_sources.list",
-          "delivery.release_targets.list",
-          "delivery.workflow_templates.list",
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
           "delivery.release_context.diff",
+          "delivery.release_targets.list",
           "delivery.rollback.context",
-          "delivery.actions.trigger",
+          "delivery.workflow_templates.list",
           "diagnosis.release_failure.analyze",
+          "gateway.approvals.decide",
+          "gateway.relay.cache.purge",
+          "k8s.events.list",
           "k8s.pods.list",
           "k8s.services.list",
-          "k8s.events.list"
+          "plugins.install",
+          "plugins.installed.get",
+          "plugins.installed.list",
+          "plugins.lifecycle",
+          "plugins.marketplace.search",
+          "plugins.rollback",
+          "plugins.updates.list",
+          "plugins.upgrade"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.read",
-          "network.inventory",
           "delivery.actions",
-          "metrics"
+          "metrics",
+          "network.inventory",
+          "workload.read"
         ],
         "requiredScopes": [
           "application",
-          "environment",
           "cluster",
+          "environment",
           "namespace"
         ],
         "guardrails": [
@@ -1066,7 +1186,8 @@
           "no_secret_output",
           "preserve_audit_context"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -1075,14 +1196,15 @@
         "riskLevel": "high",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "k8s.resources.identity.read",
-          "k8s.resources.conditional.preflight",
-          "k8s.resources.conditional.update",
-          "k8s.resources.conditional.delete",
-          "k8s.workloads.conditional.preflight",
-          "k8s.workloads.conditional.action",
           "k8s.deployments.rollout_status",
           "k8s.resources.conditional.assess",
+          "k8s.resources.conditional.delete",
+          "k8s.resources.conditional.preflight",
+          "k8s.resources.conditional.update",
+          "k8s.resources.identity.read",
+          "k8s.tls_certificates.retry",
+          "k8s.workloads.conditional.action",
+          "k8s.workloads.conditional.preflight",
           "k8s.workloads.scale",
           "k8s.workloads.scale.assess"
         ],
@@ -1101,7 +1223,8 @@
           "preserve_external_ownership_and_finalizers",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -1110,10 +1233,10 @@
         "riskLevel": "high",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "k8s.resources.identity.read",
           "k8s.pods.exec",
+          "k8s.pods.exec.assess",
           "k8s.pods.exec.receipt",
-          "k8s.pods.exec.assess"
+          "k8s.resources.identity.read"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -1131,7 +1254,8 @@
           "redacted_text_and_binary_withheld",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -1140,25 +1264,25 @@
         "riskLevel": "mutate",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "gateway.manifest.read",
-          "apphosting.audience.search",
-          "apphosting.apps.list",
+          "apphosting.approvals.decide",
+          "apphosting.approvals.list",
           "apphosting.apps.create",
           "apphosting.apps.get",
-          "apphosting.apps.visibility.set",
+          "apphosting.apps.list",
           "apphosting.apps.maintainers",
           "apphosting.apps.offline",
           "apphosting.apps.online",
           "apphosting.apps.preflight",
           "apphosting.apps.revisions.list",
           "apphosting.apps.rollback",
-          "apphosting.workspace.publish",
-          "apphosting.approvals.list",
-          "apphosting.approvals.decide",
           "apphosting.apps.suspend",
           "apphosting.apps.unsuspend",
+          "apphosting.apps.visibility.set",
+          "apphosting.audience.search",
           "apphosting.revisions.logs.read",
-          "apphosting.runtime_usage.read"
+          "apphosting.runtime_usage.read",
+          "apphosting.workspace.publish",
+          "gateway.manifest.read"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -1174,34 +1298,51 @@
           "reject_local_secrets_and_symlinks",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
         "id": "network-access-operator",
         "version": "0.1.0",
-        "riskLevel": "read",
+        "riskLevel": "analyze",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "network_access.vpn.dashboard.read",
-          "network_access.vpn.profiles.list",
-          "network_access.vpn.selection_policies.list",
+          "network_access.access_grants.list",
+          "network_access.conflicts.analyze",
           "network_access.endpoint_onboarding.requests.list",
           "network_access.endpoint_response.events.list",
+          "network_access.enrollments.list",
+          "network_access.mihomo_profiles.list",
+          "network_access.policy.preview",
+          "network_access.proxy_connections.list",
           "network_access.proxy_instances.list",
-          "network_access.proxy_connections.list"
+          "network_access.session.coa.plan",
+          "network_access.sessions.list",
+          "network_access.telemetry.summary",
+          "network_access.vpn.dashboard.read",
+          "network_access.vpn.profiles.list",
+          "network_access.vpn.selection_policies.list"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
           "aiClient",
-          "skill"
+          "device",
+          "enrollment",
+          "grant",
+          "policy",
+          "producer",
+          "session",
+          "skill",
+          "subject"
         ],
         "guardrails": [
           "read_only_mcp",
           "no_secret_output",
           "preserve_scope_filters"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "skill",
@@ -1211,8 +1352,8 @@
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
           "backup.config.read",
-          "backup.records.list",
-          "backup.create"
+          "backup.create",
+          "backup.records.list"
         ],
         "platformCapabilityRefs": [],
         "requiredScopes": [
@@ -1224,7 +1365,8 @@
           "no_passphrase_or_secret_output",
           "verify_config_before_snapshot"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
@@ -1233,9 +1375,9 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "gateway.manifest.read",
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
+          "gateway.manifest.read",
           "knowledge.search"
         ],
         "platformCapabilityRefs": [
@@ -1254,7 +1396,8 @@
           "citation_and_lineage_required",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
@@ -1263,72 +1406,76 @@
         "riskLevel": "execute",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "delivery.applications.list",
-          "delivery.applications.detail",
-          "delivery.applications.create",
-          "delivery.onboarding.analyze_repo",
-          "delivery.standards.dockerfile.generate",
-          "delivery.standards.dockerfile.validate",
-          "delivery.standards.helm.generate",
-          "delivery.standards.k8s.validate",
-          "delivery.spec.render",
-          "delivery.application.bootstrap",
-          "delivery.drafts.create",
-          "delivery.drafts.confirm",
-          "delivery.application_environments.list",
-          "delivery.application_environments.runtime_summary",
-          "delivery.application_environments.pods.list",
-          "delivery.application_services.list",
-          "delivery.build_sources.list",
-          "delivery.release_targets.list",
-          "delivery.release_bundles.list",
-          "delivery.execution_tasks.list",
-          "delivery.execution_logs.list",
-          "delivery.release.plan",
-          "delivery.plans.create",
-          "delivery.plans.confirm",
-          "delivery.release_context.diff",
-          "delivery.rollback.context",
-          "delivery.actions.trigger",
-          "delivery.workflows.create",
-          "delivery.workflows.get",
-          "delivery.batches.create",
-          "delivery.batches.get",
-          "delivery.batches.cancel",
-          "delivery.batches.assess",
-          "delivery.template_updates.targets.list",
-          "observability.metrics.assess",
-          "diagnosis.release_failure.analyze",
-          "gateway.manifest.read",
-          "apphosting.audience.search",
-          "apphosting.apps.list",
+          "apphosting.approvals.decide",
+          "apphosting.approvals.list",
           "apphosting.apps.create",
           "apphosting.apps.get",
-          "apphosting.apps.visibility.set",
+          "apphosting.apps.list",
           "apphosting.apps.maintainers",
           "apphosting.apps.offline",
           "apphosting.apps.online",
           "apphosting.apps.preflight",
           "apphosting.apps.revisions.list",
           "apphosting.apps.rollback",
-          "apphosting.workspace.publish",
-          "apphosting.approvals.list",
-          "apphosting.approvals.decide",
           "apphosting.apps.suspend",
           "apphosting.apps.unsuspend",
+          "apphosting.apps.visibility.set",
+          "apphosting.audience.search",
           "apphosting.revisions.logs.read",
-          "apphosting.runtime_usage.read"
+          "apphosting.runtime_usage.read",
+          "apphosting.workspace.publish",
+          "delivery.actions.trigger",
+          "delivery.application.bootstrap",
+          "delivery.application_environments.list",
+          "delivery.application_environments.pods.list",
+          "delivery.application_environments.runtime_summary",
+          "delivery.application_services.list",
+          "delivery.applications.create",
+          "delivery.applications.detail",
+          "delivery.applications.list",
+          "delivery.batches.assess",
+          "delivery.batches.cancel",
+          "delivery.batches.create",
+          "delivery.batches.get",
+          "delivery.build_sources.list",
+          "delivery.deployment_templates.list",
+          "delivery.deployment_templates.preview",
+          "delivery.deployment_templates.version",
+          "delivery.drafts.confirm",
+          "delivery.drafts.create",
+          "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
+          "delivery.onboarding.analyze_repo",
+          "delivery.plans.confirm",
+          "delivery.plans.create",
+          "delivery.release.plan",
+          "delivery.release_bundles.list",
+          "delivery.release_context.diff",
+          "delivery.release_targets.list",
+          "delivery.repositories.analyze",
+          "delivery.rollback.context",
+          "delivery.spec.render",
+          "delivery.standards.dockerfile.generate",
+          "delivery.standards.dockerfile.validate",
+          "delivery.standards.helm.generate",
+          "delivery.standards.k8s.validate",
+          "delivery.template_updates.targets.list",
+          "delivery.workflows.create",
+          "delivery.workflows.get",
+          "diagnosis.release_failure.analyze",
+          "gateway.manifest.read",
+          "observability.metrics.assess"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.read",
           "delivery.actions",
-          "metrics"
+          "metrics",
+          "workload.read"
         ],
         "requiredScopes": [
           "application",
-          "environment",
           "cluster",
+          "environment",
           "namespace"
         ],
         "guardrails": [
@@ -1338,7 +1485,8 @@
           "no_direct_runtime_access",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
@@ -1347,32 +1495,44 @@
         "riskLevel": "high",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "virtualization.worker_pools.list",
-          "virtualization.worker_pools.get",
-          "virtualization.workers.create",
-          "virtualization.workers.assess",
-          "virtualization.capacity.check",
-          "virtualization.operations.get",
-          "virtualization.operations.cancel",
-          "virtualization.operations.retry",
-          "virtualization.vms.create.plan",
-          "virtualization.vms.create.trigger",
-          "virtualization.vms.action.trigger",
           "docker.hosts.quick_create.plan",
           "docker.hosts.quick_create.trigger",
+          "docker.operations.cancel",
+          "docker.operations.get",
           "docker.projects.create",
-          "docker.projects.get",
           "docker.projects.deploy.plan",
           "docker.projects.deploy.trigger",
-          "docker.services.action.trigger",
-          "docker.operations.get",
+          "docker.projects.get",
           "docker.projects.runtime.assess",
-          "docker.operations.cancel",
-          "k8s.workloads.snapshot.generate",
+          "docker.services.action.trigger",
+          "k8s.resources.create.assess",
+          "k8s.resources.create.get",
           "k8s.resources.create.preflight",
           "k8s.resources.create.trigger",
-          "k8s.resources.create.get",
-          "k8s.resources.create.assess"
+          "k8s.workloads.snapshot.generate",
+          "personal.commands.assess",
+          "personal.commands.cancel",
+          "personal.commands.execute",
+          "personal.commands.get",
+          "personal.commands.preflight",
+          "personal.environment.files.read",
+          "personal.environment.inspect",
+          "virtualization.capacity.check",
+          "virtualization.operations.cancel",
+          "virtualization.operations.get",
+          "virtualization.operations.retry",
+          "virtualization.vm_ssh.assess",
+          "virtualization.vm_ssh.cancel",
+          "virtualization.vm_ssh.execute",
+          "virtualization.vm_ssh.get",
+          "virtualization.vm_ssh.preflight",
+          "virtualization.vms.action.trigger",
+          "virtualization.vms.create.plan",
+          "virtualization.vms.create.trigger",
+          "virtualization.worker_pools.get",
+          "virtualization.worker_pools.list",
+          "virtualization.workers.assess",
+          "virtualization.workers.create"
         ],
         "platformCapabilityRefs": [
           "resource.creation"
@@ -1389,22 +1549,31 @@
           "no_direct_runtime_credentials",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
         "id": "network-access-readonly",
         "version": "0.1.0",
-        "riskLevel": "read",
+        "riskLevel": "analyze",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "network_access.vpn.dashboard.read",
-          "network_access.vpn.profiles.list",
-          "network_access.vpn.selection_policies.list",
+          "network_access.access_grants.list",
+          "network_access.conflicts.analyze",
           "network_access.endpoint_onboarding.requests.list",
           "network_access.endpoint_response.events.list",
+          "network_access.enrollments.list",
+          "network_access.mihomo_profiles.list",
+          "network_access.policy.preview",
+          "network_access.proxy_connections.list",
           "network_access.proxy_instances.list",
-          "network_access.proxy_connections.list"
+          "network_access.session.coa.plan",
+          "network_access.sessions.list",
+          "network_access.telemetry.summary",
+          "network_access.vpn.dashboard.read",
+          "network_access.vpn.profiles.list",
+          "network_access.vpn.selection_policies.list"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
@@ -1420,7 +1589,8 @@
           "no_vpn_key_exposure",
           "discover_live_capabilities"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
@@ -1429,29 +1599,37 @@
         "riskLevel": "high",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "k8s.resources.identity.read",
-          "k8s.resources.conditional.preflight",
-          "k8s.resources.conditional.update",
-          "k8s.resources.conditional.delete",
-          "k8s.resources.conditional.assess",
-          "k8s.workloads.conditional.preflight",
-          "k8s.workloads.conditional.action",
-          "k8s.workloads.scale",
-          "k8s.workloads.scale.assess",
+          "backup.config.read",
+          "backup.create",
+          "backup.records.list",
           "k8s.deployments.rollout_status",
           "k8s.pods.exec",
-          "k8s.pods.exec.receipt",
           "k8s.pods.exec.assess",
-          "backup.config.read",
-          "backup.records.list",
-          "backup.create"
+          "k8s.pods.exec.receipt",
+          "k8s.resources.conditional.assess",
+          "k8s.resources.conditional.delete",
+          "k8s.resources.conditional.preflight",
+          "k8s.resources.conditional.update",
+          "k8s.resources.identity.read",
+          "k8s.tls_certificates.retry",
+          "k8s.workloads.conditional.action",
+          "k8s.workloads.conditional.preflight",
+          "k8s.workloads.scale",
+          "k8s.workloads.scale.assess",
+          "network_access.access_grants.create",
+          "network_access.access_grants.revoke",
+          "network_access.enrollments.create",
+          "network_access.enrollments.revoke",
+          "network_access.gateways.create",
+          "network_access.gateways.update",
+          "network_access.session.coa.execute"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.mutations",
-          "resource.yaml.apply",
+          "configuration.inventory",
           "pod.exec",
-          "configuration.inventory"
+          "resource.yaml.apply",
+          "workload.mutations"
         ],
         "requiredScopes": [
           "cluster",
@@ -1465,7 +1643,8 @@
           "original_uid_and_receipt_verification",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "agentProfile",
@@ -1474,15 +1653,30 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
+          "assistant_mesh.assets.list",
+          "assistant_mesh.delegations.list",
+          "assistant_mesh.inquiries.get",
+          "assistant_mesh.inquiries.list",
           "compute.overview.read",
-          "compute.resources.read",
           "compute.resource_relations.list",
-          "compute.tasks.list",
-          "compute.tasks.get",
+          "compute.resources.read",
           "compute.task_logs.list",
-          "gateway.manifest.read",
+          "compute.tasks.get",
+          "compute.tasks.list",
+          "gateway.access_policies.list",
+          "gateway.approvals.list",
+          "gateway.audit_logs.list",
+          "gateway.clients.list",
           "gateway.governance.status",
-          "gateway.audit_logs.list"
+          "gateway.manifest.read",
+          "gateway.relay.model_calls.list",
+          "gateway.relay.model_routes.list",
+          "gateway.relay.upstreams.list",
+          "gateway.service_accounts.list",
+          "gateway.skill_bindings.list",
+          "gateway.tokens.list",
+          "gateway.tool_grants.list",
+          "portal.inbox.list"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
@@ -1499,7 +1693,8 @@
           "no_secret_output",
           "scoped_governance_evidence"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
@@ -1508,9 +1703,9 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "gateway.manifest.read",
-          "delivery.execution_tasks.list",
           "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
+          "gateway.manifest.read",
           "knowledge.search"
         ],
         "platformCapabilityRefs": [
@@ -1529,7 +1724,8 @@
           "citation_and_lineage_required",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
@@ -1538,72 +1734,76 @@
         "riskLevel": "execute",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "delivery.applications.list",
-          "delivery.applications.detail",
-          "delivery.applications.create",
-          "delivery.onboarding.analyze_repo",
-          "delivery.standards.dockerfile.generate",
-          "delivery.standards.dockerfile.validate",
-          "delivery.standards.helm.generate",
-          "delivery.standards.k8s.validate",
-          "delivery.spec.render",
-          "delivery.application.bootstrap",
-          "delivery.drafts.create",
-          "delivery.drafts.confirm",
-          "delivery.application_environments.list",
-          "delivery.application_environments.runtime_summary",
-          "delivery.application_environments.pods.list",
-          "delivery.application_services.list",
-          "delivery.build_sources.list",
-          "delivery.release_targets.list",
-          "delivery.release_bundles.list",
-          "delivery.execution_tasks.list",
-          "delivery.execution_logs.list",
-          "delivery.release.plan",
-          "delivery.plans.create",
-          "delivery.plans.confirm",
-          "delivery.release_context.diff",
-          "delivery.rollback.context",
-          "delivery.actions.trigger",
-          "delivery.workflows.create",
-          "delivery.workflows.get",
-          "delivery.batches.create",
-          "delivery.batches.get",
-          "delivery.batches.cancel",
-          "delivery.batches.assess",
-          "delivery.template_updates.targets.list",
-          "observability.metrics.assess",
-          "diagnosis.release_failure.analyze",
-          "gateway.manifest.read",
-          "apphosting.audience.search",
-          "apphosting.apps.list",
+          "apphosting.approvals.decide",
+          "apphosting.approvals.list",
           "apphosting.apps.create",
           "apphosting.apps.get",
-          "apphosting.apps.visibility.set",
+          "apphosting.apps.list",
           "apphosting.apps.maintainers",
           "apphosting.apps.offline",
           "apphosting.apps.online",
           "apphosting.apps.preflight",
           "apphosting.apps.revisions.list",
           "apphosting.apps.rollback",
-          "apphosting.workspace.publish",
-          "apphosting.approvals.list",
-          "apphosting.approvals.decide",
           "apphosting.apps.suspend",
           "apphosting.apps.unsuspend",
+          "apphosting.apps.visibility.set",
+          "apphosting.audience.search",
           "apphosting.revisions.logs.read",
-          "apphosting.runtime_usage.read"
+          "apphosting.runtime_usage.read",
+          "apphosting.workspace.publish",
+          "delivery.actions.trigger",
+          "delivery.application.bootstrap",
+          "delivery.application_environments.list",
+          "delivery.application_environments.pods.list",
+          "delivery.application_environments.runtime_summary",
+          "delivery.application_services.list",
+          "delivery.applications.create",
+          "delivery.applications.detail",
+          "delivery.applications.list",
+          "delivery.batches.assess",
+          "delivery.batches.cancel",
+          "delivery.batches.create",
+          "delivery.batches.get",
+          "delivery.build_sources.list",
+          "delivery.deployment_templates.list",
+          "delivery.deployment_templates.preview",
+          "delivery.deployment_templates.version",
+          "delivery.drafts.confirm",
+          "delivery.drafts.create",
+          "delivery.execution_logs.list",
+          "delivery.execution_tasks.list",
+          "delivery.onboarding.analyze_repo",
+          "delivery.plans.confirm",
+          "delivery.plans.create",
+          "delivery.release.plan",
+          "delivery.release_bundles.list",
+          "delivery.release_context.diff",
+          "delivery.release_targets.list",
+          "delivery.repositories.analyze",
+          "delivery.rollback.context",
+          "delivery.spec.render",
+          "delivery.standards.dockerfile.generate",
+          "delivery.standards.dockerfile.validate",
+          "delivery.standards.helm.generate",
+          "delivery.standards.k8s.validate",
+          "delivery.template_updates.targets.list",
+          "delivery.workflows.create",
+          "delivery.workflows.get",
+          "diagnosis.release_failure.analyze",
+          "gateway.manifest.read",
+          "observability.metrics.assess"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.read",
           "delivery.actions",
-          "metrics"
+          "metrics",
+          "workload.read"
         ],
         "requiredScopes": [
           "application",
-          "environment",
           "cluster",
+          "environment",
           "namespace"
         ],
         "guardrails": [
@@ -1613,22 +1813,31 @@
           "no_direct_runtime_access",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
         "id": "network-access-readonly",
         "version": "0.1.0",
-        "riskLevel": "read",
+        "riskLevel": "analyze",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
-          "network_access.vpn.dashboard.read",
-          "network_access.vpn.profiles.list",
-          "network_access.vpn.selection_policies.list",
+          "network_access.access_grants.list",
+          "network_access.conflicts.analyze",
           "network_access.endpoint_onboarding.requests.list",
           "network_access.endpoint_response.events.list",
+          "network_access.enrollments.list",
+          "network_access.mihomo_profiles.list",
+          "network_access.policy.preview",
+          "network_access.proxy_connections.list",
           "network_access.proxy_instances.list",
-          "network_access.proxy_connections.list"
+          "network_access.session.coa.plan",
+          "network_access.sessions.list",
+          "network_access.telemetry.summary",
+          "network_access.vpn.dashboard.read",
+          "network_access.vpn.profiles.list",
+          "network_access.vpn.selection_policies.list"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
@@ -1644,7 +1853,8 @@
           "no_vpn_key_exposure",
           "discover_live_capabilities"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
@@ -1653,29 +1863,37 @@
         "riskLevel": "high",
         "approvalRequired": true,
         "gatewayCapabilityRefs": [
-          "k8s.resources.identity.read",
-          "k8s.resources.conditional.preflight",
-          "k8s.resources.conditional.update",
-          "k8s.resources.conditional.delete",
-          "k8s.resources.conditional.assess",
-          "k8s.workloads.conditional.preflight",
-          "k8s.workloads.conditional.action",
-          "k8s.workloads.scale",
-          "k8s.workloads.scale.assess",
+          "backup.config.read",
+          "backup.create",
+          "backup.records.list",
           "k8s.deployments.rollout_status",
           "k8s.pods.exec",
-          "k8s.pods.exec.receipt",
           "k8s.pods.exec.assess",
-          "backup.config.read",
-          "backup.records.list",
-          "backup.create"
+          "k8s.pods.exec.receipt",
+          "k8s.resources.conditional.assess",
+          "k8s.resources.conditional.delete",
+          "k8s.resources.conditional.preflight",
+          "k8s.resources.conditional.update",
+          "k8s.resources.identity.read",
+          "k8s.tls_certificates.retry",
+          "k8s.workloads.conditional.action",
+          "k8s.workloads.conditional.preflight",
+          "k8s.workloads.scale",
+          "k8s.workloads.scale.assess",
+          "network_access.access_grants.create",
+          "network_access.access_grants.revoke",
+          "network_access.enrollments.create",
+          "network_access.enrollments.revoke",
+          "network_access.gateways.create",
+          "network_access.gateways.update",
+          "network_access.session.coa.execute"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
-          "workload.mutations",
-          "resource.yaml.apply",
+          "configuration.inventory",
           "pod.exec",
-          "configuration.inventory"
+          "resource.yaml.apply",
+          "workload.mutations"
         ],
         "requiredScopes": [
           "cluster",
@@ -1689,7 +1907,8 @@
           "original_uid_and_receipt_verification",
           "no_secret_output"
         ],
-        "reviewStatus": "approved"
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
       },
       {
         "type": "mcpPreset",
@@ -1698,15 +1917,30 @@
         "riskLevel": "read",
         "approvalRequired": false,
         "gatewayCapabilityRefs": [
+          "assistant_mesh.assets.list",
+          "assistant_mesh.delegations.list",
+          "assistant_mesh.inquiries.get",
+          "assistant_mesh.inquiries.list",
           "compute.overview.read",
-          "compute.resources.read",
           "compute.resource_relations.list",
-          "compute.tasks.list",
-          "compute.tasks.get",
+          "compute.resources.read",
           "compute.task_logs.list",
-          "gateway.manifest.read",
+          "compute.tasks.get",
+          "compute.tasks.list",
+          "gateway.access_policies.list",
+          "gateway.approvals.list",
+          "gateway.audit_logs.list",
+          "gateway.clients.list",
           "gateway.governance.status",
-          "gateway.audit_logs.list"
+          "gateway.manifest.read",
+          "gateway.relay.model_calls.list",
+          "gateway.relay.model_routes.list",
+          "gateway.relay.upstreams.list",
+          "gateway.service_accounts.list",
+          "gateway.skill_bindings.list",
+          "gateway.tokens.list",
+          "gateway.tool_grants.list",
+          "portal.inbox.list"
         ],
         "platformCapabilityRefs": [
           "cluster.inventory",
@@ -1722,6 +1956,98 @@
           "no_direct_provider_access",
           "no_secret_output",
           "scoped_governance_evidence"
+        ],
+        "reviewStatus": "approved",
+        "httpCapabilityRefs": []
+      },
+      {
+        "type": "skill",
+        "id": "network-access-admin",
+        "version": "0.1.0",
+        "riskLevel": "high",
+        "approvalRequired": true,
+        "gatewayCapabilityRefs": [
+          "network_access.access_grants.create",
+          "network_access.access_grants.revoke",
+          "network_access.enrollments.create",
+          "network_access.enrollments.revoke",
+          "network_access.gateways.create",
+          "network_access.gateways.update",
+          "network_access.session.coa.execute"
+        ],
+        "httpCapabilityRefs": [],
+        "platformCapabilityRefs": [],
+        "requiredScopes": [
+          "device",
+          "enrollment",
+          "gateway",
+          "grant",
+          "resource",
+          "runtime",
+          "session",
+          "site",
+          "subject"
+        ],
+        "guardrails": [
+          "plan_before_execute",
+          "explicit_approval",
+          "no_secret_output",
+          "no_vpn_key_exposure"
+        ],
+        "reviewStatus": "approved"
+      },
+      {
+        "type": "skill",
+        "id": "personal-environment-operator",
+        "version": "0.1.0",
+        "riskLevel": "execute",
+        "approvalRequired": true,
+        "gatewayCapabilityRefs": [
+          "personal.commands.assess",
+          "personal.commands.cancel",
+          "personal.commands.execute",
+          "personal.commands.get",
+          "personal.commands.preflight",
+          "personal.environment.files.read",
+          "personal.environment.inspect"
+        ],
+        "httpCapabilityRefs": [],
+        "platformCapabilityRefs": [],
+        "requiredScopes": [
+          "aiClient",
+          "skill"
+        ],
+        "guardrails": [
+          "preflight_before_execute",
+          "explicit_approval",
+          "stable_idempotency_key",
+          "no_secret_output"
+        ],
+        "reviewStatus": "approved"
+      },
+      {
+        "type": "skill",
+        "id": "workspace-collaboration",
+        "version": "0.1.0",
+        "riskLevel": "read",
+        "approvalRequired": false,
+        "gatewayCapabilityRefs": [
+          "assistant_mesh.assets.list",
+          "assistant_mesh.delegations.list",
+          "assistant_mesh.inquiries.get",
+          "assistant_mesh.inquiries.list",
+          "portal.inbox.list"
+        ],
+        "httpCapabilityRefs": [],
+        "platformCapabilityRefs": [],
+        "requiredScopes": [
+          "aiClient",
+          "skill"
+        ],
+        "guardrails": [
+          "read_only",
+          "no_secret_output",
+          "caller_scope_enforced"
         ],
         "reviewStatus": "approved"
       }
