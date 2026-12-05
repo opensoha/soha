@@ -166,8 +166,6 @@ type DevPrincipalConfig = appconfig.DevPrincipal
 
 type JWTConfig = appconfig.JWT
 
-type OIDCConfig = appconfig.OIDC
-
 type MonitoringConfig = appconfig.Monitoring
 
 type SwaggerConfig struct {
@@ -481,7 +479,6 @@ func (c *Config) expandEnv() {
 	c.Runtime.ExecutionRunnerToken = os.ExpandEnv(c.Runtime.ExecutionRunnerToken)
 	c.Auth.DevPrincipal.Password = os.ExpandEnv(c.Auth.DevPrincipal.Password)
 	c.Auth.JWT.Secret = os.ExpandEnv(c.Auth.JWT.Secret)
-	c.Auth.OIDC.ClientSecret = os.ExpandEnv(c.Auth.OIDC.ClientSecret)
 	c.Monitoring.WebhookToken = os.ExpandEnv(c.Monitoring.WebhookToken)
 	c.Monitoring.PrometheusBearerToken = os.ExpandEnv(c.Monitoring.PrometheusBearerToken)
 	c.AIGateway.RateLimit.Redis.Password = os.ExpandEnv(c.AIGateway.RateLimit.Redis.Password)
@@ -600,7 +597,6 @@ func (c Config) staticProblems() []string {
 	if _, _, err := c.Security.OutpostSigningKey(); err != nil {
 		problems = append(problems, err.Error())
 	}
-	problems = append(problems, validateSharedConfigProblems(c)...)
 	return problems
 }
 
@@ -842,25 +838,6 @@ func (c *Config) initializeRuntimeKeyrings() error {
 	return nil
 }
 
-func validateSharedConfigProblems(c Config) []string {
-	var problems []string
-	if c.Auth.OIDC.Enabled {
-		problems = appendRequiredFieldProblem(problems, "auth.oidc.issuer", c.Auth.OIDC.Issuer)
-		problems = appendRequiredFieldProblem(problems, "auth.oidc.client_id", c.Auth.OIDC.ClientID)
-		if strings.TrimSpace(c.Auth.OIDC.ClientSecret) != "" {
-			problems = appendSecretProblem(problems, "auth.oidc.client_secret", c.Auth.OIDC.ClientSecret, false, 20)
-		}
-	}
-	return problems
-}
-
-func appendRequiredFieldProblem(problems []string, name, value string) []string {
-	if strings.TrimSpace(value) == "" {
-		return append(problems, fmt.Sprintf("%s is required", name))
-	}
-	return problems
-}
-
 func appendSecretProblem(problems []string, name, value string, required bool, minLength int) []string {
 	secret := strings.TrimSpace(value)
 	switch {
@@ -984,9 +961,6 @@ var configDefaults = []struct {
 	{"auth.jwt.secret", defaultSystemSecret},
 	{"auth.jwt.access_ttl", "15m"},
 	{"auth.jwt.refresh_ttl", "168h"},
-	{"auth.oidc.enabled", false},
-	{"auth.oidc.scopes", []string{"openid", "profile", "email"}},
-	{"auth.oidc.default_roles", []string{"readonly"}},
 	{"monitoring.enabled", true},
 	{"monitoring.webhook_token", defaultSystemSecret},
 	{"monitoring.prometheus_url", ""},

@@ -5712,6 +5712,42 @@ func (e HealingOriginalRunSubmissionStatus) Valid() bool {
 	}
 }
 
+// Defines values for HealthzResponsePostgres.
+const (
+	HealthzPostgresStatusOK          HealthzResponsePostgres = "ok"
+	HealthzPostgresStatusUnavailable HealthzResponsePostgres = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the HealthzResponsePostgres enum.
+func (e HealthzResponsePostgres) Valid() bool {
+	switch e {
+	case HealthzPostgresStatusOK:
+		return true
+	case HealthzPostgresStatusUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthzResponseStatus.
+const (
+	HealthzStatusDegraded HealthzResponseStatus = "degraded"
+	HealthzStatusOK       HealthzResponseStatus = "ok"
+)
+
+// Valid indicates whether the value is a known member of the HealthzResponseStatus enum.
+func (e HealthzResponseStatus) Valid() bool {
+	switch e {
+	case HealthzStatusDegraded:
+		return true
+	case HealthzStatusOK:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HelmDeliverySnapshotOperation.
 const (
 	HelmDeliverySnapshotOperationInstall  HelmDeliverySnapshotOperation = "install"
@@ -14094,6 +14130,27 @@ func (e PortalOnboardingVerificationSource) Valid() bool {
 	}
 }
 
+// Defines values for PrincipalAvatarFit.
+const (
+	PrincipalAvatarFitContain PrincipalAvatarFit = "contain"
+	PrincipalAvatarFitCover   PrincipalAvatarFit = "cover"
+	PrincipalAvatarFitFill    PrincipalAvatarFit = "fill"
+)
+
+// Valid indicates whether the value is a known member of the PrincipalAvatarFit enum.
+func (e PrincipalAvatarFit) Valid() bool {
+	switch e {
+	case PrincipalAvatarFitContain:
+		return true
+	case PrincipalAvatarFitCover:
+		return true
+	case PrincipalAvatarFitFill:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProgressiveRolloutControlInputAction.
 const (
 	ProgressiveRolloutControlInputActionAbort   ProgressiveRolloutControlInputAction = "abort"
@@ -14127,6 +14184,21 @@ func (e ProgressiveRolloutStatusStrategy) Valid() bool {
 	case BlueGreen:
 		return true
 	case Canary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReadyzResponseStatus.
+const (
+	ReadyzStatusReady ReadyzResponseStatus = "ready"
+)
+
+// Valid indicates whether the value is a known member of the ReadyzResponseStatus enum.
+func (e ReadyzResponseStatus) Valid() bool {
+	switch e {
+	case ReadyzStatusReady:
 		return true
 	default:
 		return false
@@ -15599,19 +15671,19 @@ func (e UpdateProfileRequestAvatarFit) Valid() bool {
 
 // Defines values for UserProfileAvatarFit.
 const (
-	UserProfileAvatarFitContain UserProfileAvatarFit = "contain"
-	UserProfileAvatarFitCover   UserProfileAvatarFit = "cover"
-	UserProfileAvatarFitFill    UserProfileAvatarFit = "fill"
+	Contain UserProfileAvatarFit = "contain"
+	Cover   UserProfileAvatarFit = "cover"
+	Fill    UserProfileAvatarFit = "fill"
 )
 
 // Valid indicates whether the value is a known member of the UserProfileAvatarFit enum.
 func (e UserProfileAvatarFit) Valid() bool {
 	switch e {
-	case UserProfileAvatarFitContain:
+	case Contain:
 		return true
-	case UserProfileAvatarFitCover:
+	case Cover:
 		return true
-	case UserProfileAvatarFitFill:
+	case Fill:
 		return true
 	default:
 		return false
@@ -21924,18 +21996,17 @@ type AuditLogListEnvelope struct {
 	Items []AuditLog `json:"items"`
 }
 
-// AuthBootstrapEnvelope defines model for AuthBootstrapEnvelope.
-type AuthBootstrapEnvelope struct {
-	Data AuthBootstrapEnvelope_Data `json:"data"`
+// AuthBootstrap defines model for AuthBootstrap.
+type AuthBootstrap struct {
+	Branding           BrandingSettings   `json:"branding"`
+	CurrentUser        Principal          `json:"currentUser"`
+	PermissionSnapshot PermissionSnapshot `json:"permissionSnapshot"`
+	User               Principal          `json:"user"`
 }
 
-// AuthBootstrapEnvelope_Data defines model for AuthBootstrapEnvelope.Data.
-type AuthBootstrapEnvelope_Data struct {
-	Branding             map[string]any `json:"branding"`
-	CurrentUser          Principal      `json:"currentUser"`
-	PermissionSnapshot   map[string]any `json:"permissionSnapshot"`
-	User                 Principal      `json:"user"`
-	AdditionalProperties map[string]any `json:"-"`
+// AuthBootstrapEnvelope defines model for AuthBootstrapEnvelope.
+type AuthBootstrapEnvelope struct {
+	Data AuthBootstrap `json:"data"`
 }
 
 // AuthProvider defines model for AuthProvider.
@@ -27851,9 +27922,6 @@ type GenericItemsEnvelope struct {
 	Items []AnyValue `json:"items"`
 }
 
-// GenericObject defines model for GenericObject.
-type GenericObject map[string]any
-
 // GitCommit defines model for GitCommit.
 type GitCommit struct {
 	AuthorEmail openapi_types.Email `json:"authorEmail,omitempty"`
@@ -28185,6 +28253,18 @@ type HealingPolicyInput struct {
 type HealingPolicyListEnvelope struct {
 	Items []HealingPolicy `json:"items"`
 }
+
+// HealthzResponse defines model for HealthzResponse.
+type HealthzResponse struct {
+	Postgres HealthzResponsePostgres `json:"postgres"`
+	Status   HealthzResponseStatus   `json:"status"`
+}
+
+// HealthzResponsePostgres defines model for HealthzResponse.Postgres.
+type HealthzResponsePostgres string
+
+// HealthzResponseStatus defines model for HealthzResponse.Status.
+type HealthzResponseStatus string
 
 // HelmChartInspection defines model for HelmChartInspection.
 type HelmChartInspection struct {
@@ -30224,6 +30304,11 @@ type KubernetesClusterDiagnostics struct {
 	Transport       string                              `json:"transport"`
 }
 
+// KubernetesClusterEnvelope defines model for KubernetesClusterEnvelope.
+type KubernetesClusterEnvelope struct {
+	Data KubernetesClusterSummary `json:"data"`
+}
+
 // KubernetesClusterEvent defines model for KubernetesClusterEvent.
 type KubernetesClusterEvent struct {
 	AgeSeconds    int64  `json:"ageSeconds"`
@@ -30253,6 +30338,33 @@ type KubernetesClusterHealth struct {
 // KubernetesClusterListEnvelope defines model for KubernetesClusterListEnvelope.
 type KubernetesClusterListEnvelope struct {
 	Items []KubernetesClusterSummary `json:"items"`
+}
+
+// KubernetesClusterRegistrationRequest defines model for KubernetesClusterRegistrationRequest.
+type KubernetesClusterRegistrationRequest struct {
+	// AgentActionProfile Installation preset only. Selecting workbench or read-only requires regenerating and reviewing the installation manifest.
+	AgentActionProfile       KubernetesAgentActionProfile        `json:"agentActionProfile,omitempty"`
+	AgentCustomResourceRules []KubernetesAgentCustomResourceRule `json:"agentCustomResourceRules,omitempty"`
+	AgentEndpoint            string                              `json:"agentEndpoint,omitempty"`
+	AgentToken               string                              `json:"agentToken,omitempty"`
+	ConnectionMode           KubernetesConnectionMode            `json:"connectionMode,omitempty"`
+	Context                  string                              `json:"context,omitempty"`
+	Environment              string                              `json:"environment,omitempty"`
+	GrafanaBaseURL           string                              `json:"grafanaBaseUrl,omitempty"`
+	ID                       string                              `json:"id,omitempty"`
+	Kubeconfig               string                              `json:"kubeconfig,omitempty"`
+	Labels                   map[string]string                   `json:"labels,omitempty"`
+	Name                     string                              `json:"name,omitempty"`
+	PrometheusBaseURL        string                              `json:"prometheusBaseUrl,omitempty"`
+	PrometheusBearerToken    string                              `json:"prometheusBearerToken,omitempty"`
+
+	// PrometheusClusterLabel Omit on update to keep the saved label. An empty string disables label matching for a dedicated Prometheus source. Clusters sharing a source require the same label name and distinct values.
+	PrometheusClusterLabel string `json:"prometheusClusterLabel,omitempty"`
+
+	// PrometheusClusterLabelValue Exact metric label value. Omit on update to keep the saved value unless the label name is cleared. With a label name configured, an empty value uses the Soha cluster ID. A non-empty value requires a valid label name.
+	PrometheusClusterLabelValue string                        `json:"prometheusClusterLabelValue,omitempty"`
+	PrometheusTransport         KubernetesPrometheusTransport `json:"prometheusTransport,omitempty"`
+	Region                      string                        `json:"region,omitempty"`
 }
 
 // KubernetesClusterRole defines model for KubernetesClusterRole.
@@ -30326,6 +30438,32 @@ type KubernetesClusterSummary struct {
 	Name           string                   `json:"name"`
 	Region         string                   `json:"region"`
 	Version        string                   `json:"version,omitempty"`
+}
+
+// KubernetesClusterUpdateRequest defines model for KubernetesClusterUpdateRequest.
+type KubernetesClusterUpdateRequest struct {
+	// AgentActionProfile Installation preset only. Selecting workbench or read-only requires regenerating and reviewing the installation manifest.
+	AgentActionProfile       KubernetesAgentActionProfile        `json:"agentActionProfile,omitempty"`
+	AgentCustomResourceRules []KubernetesAgentCustomResourceRule `json:"agentCustomResourceRules,omitempty"`
+	AgentEndpoint            string                              `json:"agentEndpoint,omitempty"`
+	AgentToken               string                              `json:"agentToken,omitempty"`
+	ConnectionMode           KubernetesConnectionMode            `json:"connectionMode,omitempty"`
+	Context                  string                              `json:"context,omitempty"`
+	Environment              string                              `json:"environment,omitempty"`
+	GrafanaBaseURL           string                              `json:"grafanaBaseUrl,omitempty"`
+	Kubeconfig               string                              `json:"kubeconfig,omitempty"`
+	Labels                   map[string]string                   `json:"labels,omitempty"`
+	Name                     string                              `json:"name,omitempty"`
+	PrometheusBaseURL        string                              `json:"prometheusBaseUrl,omitempty"`
+	PrometheusBearerToken    string                              `json:"prometheusBearerToken,omitempty"`
+
+	// PrometheusClusterLabel Omit on update to keep the saved label. An empty string disables label matching for a dedicated Prometheus source. Clusters sharing a source require the same label name and distinct values.
+	PrometheusClusterLabel string `json:"prometheusClusterLabel,omitempty"`
+
+	// PrometheusClusterLabelValue Exact metric label value. Omit on update to keep the saved value unless the label name is cleared. With a label name configured, an empty value uses the Soha cluster ID. A non-empty value requires a valid label name.
+	PrometheusClusterLabelValue string                        `json:"prometheusClusterLabelValue,omitempty"`
+	PrometheusTransport         KubernetesPrometheusTransport `json:"prometheusTransport,omitempty"`
+	Region                      string                        `json:"region,omitempty"`
 }
 
 // KubernetesConditionalResourceYamlInput Bounded YAML edit with mandatory caller-reviewed preconditions. Any UID or resourceVersion supplied within YAML must match the preconditions. Dry-run and mutation use distinct routes and never fall back to an unconditional edit.
@@ -34067,6 +34205,17 @@ type LLMUpstreamTestResultStatus string
 // LLMUpstreamTestResultEnvelope defines model for LLMUpstreamTestResultEnvelope.
 type LLMUpstreamTestResultEnvelope struct {
 	Data LLMUpstreamTestResult `json:"data"`
+}
+
+// LinkedIdentity defines model for LinkedIdentity.
+type LinkedIdentity struct {
+	DisplayName    string     `json:"displayName,omitempty"`
+	Email          string     `json:"email,omitempty"`
+	ID             string     `json:"id"`
+	LastLoginAt    *time.Time `json:"lastLoginAt,omitempty"`
+	ProviderID     string     `json:"providerId"`
+	ProviderType   string     `json:"providerType"`
+	ProviderUserID string     `json:"providerUserId"`
 }
 
 // LogCollectionComponentHealth defines model for LogCollectionComponentHealth.
@@ -40457,9 +40606,9 @@ type PluginCapabilityRequest struct {
 
 // PluginCompatibility defines model for PluginCompatibility.
 type PluginCompatibility struct {
-	Contracts            string         `json:"contracts,omitempty"`
-	Soha                 string         `json:"soha,omitempty"`
-	AdditionalProperties map[string]any `json:"-"`
+	Contracts            string            `json:"contracts,omitempty"`
+	Soha                 string            `json:"soha,omitempty"`
+	AdditionalProperties map[string]string `json:"-"`
 }
 
 // PluginComputeContainerRuntimeProvider defines model for PluginComputeContainerRuntimeProvider.
@@ -41249,16 +41398,20 @@ type PortalSecuritySummaryEnvelope struct {
 
 // Principal defines model for Principal.
 type Principal struct {
-	Email                string         `json:"email"`
-	PermissionKeys       []string       `json:"permissionKeys,omitempty"`
-	Projects             []string       `json:"projects"`
-	Roles                []string       `json:"roles"`
-	Tags                 []string       `json:"tags"`
-	Teams                []string       `json:"teams"`
-	UserID               string         `json:"userId"`
-	UserName             string         `json:"userName"`
-	AdditionalProperties map[string]any `json:"-"`
+	AvatarFit      PrincipalAvatarFit `json:"avatarFit,omitempty"`
+	AvatarURL      string             `json:"avatarUrl,omitempty"`
+	Email          string             `json:"email"`
+	PermissionKeys []string           `json:"permissionKeys,omitempty"`
+	Projects       []string           `json:"projects"`
+	Roles          []string           `json:"roles"`
+	Tags           []string           `json:"tags"`
+	Teams          []string           `json:"teams"`
+	UserID         string             `json:"userId"`
+	UserName       string             `json:"userName"`
 }
+
+// PrincipalAvatarFit defines model for Principal.AvatarFit.
+type PrincipalAvatarFit string
 
 // PrincipalEnvelope defines model for PrincipalEnvelope.
 type PrincipalEnvelope struct {
@@ -41369,6 +41522,14 @@ type PromptMessage struct {
 	Content string `json:"content"`
 	Role    string `json:"role"`
 }
+
+// ReadyzResponse defines model for ReadyzResponse.
+type ReadyzResponse struct {
+	Status ReadyzResponseStatus `json:"status"`
+}
+
+// ReadyzResponseStatus defines model for ReadyzResponse.Status.
+type ReadyzResponseStatus string
 
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
@@ -43923,22 +44084,21 @@ type UploadBrandingAssetRequest struct {
 
 // UserProfile defines model for UserProfile.
 type UserProfile struct {
-	AvatarFit            UserProfileAvatarFit `json:"avatarFit,omitempty"`
-	AvatarURL            string               `json:"avatarUrl,omitempty"`
-	DisplayName          string               `json:"displayName"`
-	Email                string               `json:"email"`
-	Identities           []map[string]any     `json:"identities,omitempty"`
-	LastLoginAt          *time.Time           `json:"lastLoginAt,omitempty"`
-	Phone                string               `json:"phone,omitempty"`
-	Projects             []string             `json:"projects"`
-	Roles                []string             `json:"roles"`
-	Sessions             []map[string]any     `json:"sessions,omitempty"`
-	Status               string               `json:"status"`
-	Tags                 []string             `json:"tags"`
-	Teams                []string             `json:"teams"`
-	UserID               string               `json:"userId"`
-	Username             string               `json:"username"`
-	AdditionalProperties map[string]any       `json:"-"`
+	AvatarFit   UserProfileAvatarFit `json:"avatarFit,omitempty"`
+	AvatarURL   string               `json:"avatarUrl,omitempty"`
+	DisplayName string               `json:"displayName"`
+	Email       string               `json:"email"`
+	Identities  []LinkedIdentity     `json:"identities,omitempty"`
+	LastLoginAt *time.Time           `json:"lastLoginAt,omitempty"`
+	Phone       string               `json:"phone,omitempty"`
+	Projects    []string             `json:"projects"`
+	Roles       []string             `json:"roles"`
+	Sessions    []UserSessionRecord  `json:"sessions,omitempty"`
+	Status      string               `json:"status"`
+	Tags        []string             `json:"tags"`
+	Teams       []string             `json:"teams"`
+	UserID      string               `json:"userId"`
+	Username    string               `json:"username"`
 }
 
 // UserProfileAvatarFit defines model for UserProfile.AvatarFit.
@@ -43947,6 +44107,39 @@ type UserProfileAvatarFit string
 // UserProfileEnvelope defines model for UserProfileEnvelope.
 type UserProfileEnvelope struct {
 	Data UserProfile `json:"data"`
+}
+
+// UserSessionMetadata defines model for UserSessionMetadata.
+type UserSessionMetadata struct {
+	CliAbsoluteExpiresAt *time.Time `json:"cliAbsoluteExpiresAt,omitempty"`
+	CliPermissionKeys    []string   `json:"cliPermissionKeys,omitempty"`
+	CliProtocolVersion   int        `json:"cliProtocolVersion,omitempty"`
+	ClientVersion        string     `json:"clientVersion,omitempty"`
+	DeviceName           string     `json:"deviceName,omitempty"`
+	Roles                []string   `json:"roles,omitempty"`
+	Source               string     `json:"source,omitempty"`
+	SourceIP             string     `json:"sourceIp,omitempty"`
+	UserAgent            string     `json:"userAgent,omitempty"`
+}
+
+// UserSessionRecord defines model for UserSessionRecord.
+type UserSessionRecord struct {
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode CredentialAccessMode `json:"accessMode,omitempty"`
+	CreatedAt  time.Time            `json:"createdAt"`
+	Email      string               `json:"email"`
+	ExpiresAt  time.Time            `json:"expiresAt"`
+
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI     *GovernedAITokenBinding `json:"governedAI,omitempty"`
+	ID             string                  `json:"id"`
+	LastSeenAt     time.Time               `json:"lastSeenAt"`
+	Metadata       *UserSessionMetadata    `json:"metadata,omitempty"`
+	ProviderType   string                  `json:"providerType"`
+	RefreshTokenID string                  `json:"refreshTokenId"`
+	Status         string                  `json:"status"`
+	UserID         string                  `json:"userId"`
+	UserName       string                  `json:"userName"`
 }
 
 // VMSSHCredentialRedemptionInput defines model for VMSSHCredentialRedemptionInput.
@@ -47819,12 +48012,6 @@ type HandleProviderCallbackParams struct {
 	State OIDCState `form:"state,omitempty" json:"state,omitempty"`
 }
 
-// HandleOIDCCallbackParams defines parameters for HandleOIDCCallback.
-type HandleOIDCCallbackParams struct {
-	Code  OIDCCode  `form:"code,omitempty" json:"code,omitempty"`
-	State OIDCState `form:"state,omitempty" json:"state,omitempty"`
-}
-
 // ListBuildRecordsParams defines parameters for ListBuildRecords.
 type ListBuildRecordsParams struct {
 	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
@@ -50681,6 +50868,12 @@ type PublishBuildTemplateJSONRequestBody = TemplatePublishInput
 // TriggerBuildJSONRequestBody defines body for TriggerBuild for application/json ContentType.
 type TriggerBuildJSONRequestBody = BuildTriggerRequest
 
+// CreateKubernetesClusterJSONRequestBody defines body for CreateKubernetesCluster for application/json ContentType.
+type CreateKubernetesClusterJSONRequestBody = KubernetesClusterRegistrationRequest
+
+// UpdateKubernetesClusterJSONRequestBody defines body for UpdateKubernetesCluster for application/json ContentType.
+type UpdateKubernetesClusterJSONRequestBody = KubernetesClusterUpdateRequest
+
 // ReviewKubernetesSubjectAccessJSONRequestBody defines body for ReviewKubernetesSubjectAccess for application/json ContentType.
 type ReviewKubernetesSubjectAccessJSONRequestBody = KubernetesSubjectAccessReviewInput
 
@@ -52704,115 +52897,6 @@ func (a AnthropicModelsResponse) MarshalJSON() ([]byte, error) {
 	object["last_id"], err = json.Marshal(a.LastID)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'last_id': %w", err)
-	}
-
-	for fieldName, field := range a.AdditionalProperties {
-		object[fieldName], err = json.Marshal(field)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
-		}
-	}
-	return json.Marshal(object)
-}
-
-// Getter for additional properties for AuthBootstrapEnvelope_Data. Returns the specified
-// element and whether it was found
-func (a AuthBootstrapEnvelope_Data) Get(fieldName string) (value interface{}, found bool) {
-	if a.AdditionalProperties != nil {
-		value, found = a.AdditionalProperties[fieldName]
-	}
-	return
-}
-
-// Setter for additional properties for AuthBootstrapEnvelope_Data
-func (a *AuthBootstrapEnvelope_Data) Set(fieldName string, value interface{}) {
-	if a.AdditionalProperties == nil {
-		a.AdditionalProperties = make(map[string]any)
-	}
-	a.AdditionalProperties[fieldName] = value
-}
-
-// Override default JSON handling for AuthBootstrapEnvelope_Data to handle AdditionalProperties
-func (a *AuthBootstrapEnvelope_Data) UnmarshalJSON(b []byte) error {
-	object := make(map[string]json.RawMessage)
-	err := json.Unmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["branding"]; found {
-		err = json.Unmarshal(raw, &a.Branding)
-		if err != nil {
-			return fmt.Errorf("error reading 'branding': %w", err)
-		}
-		delete(object, "branding")
-	}
-
-	if raw, found := object["currentUser"]; found {
-		err = json.Unmarshal(raw, &a.CurrentUser)
-		if err != nil {
-			return fmt.Errorf("error reading 'currentUser': %w", err)
-		}
-		delete(object, "currentUser")
-	}
-
-	if raw, found := object["permissionSnapshot"]; found {
-		err = json.Unmarshal(raw, &a.PermissionSnapshot)
-		if err != nil {
-			return fmt.Errorf("error reading 'permissionSnapshot': %w", err)
-		}
-		delete(object, "permissionSnapshot")
-	}
-
-	if raw, found := object["user"]; found {
-		err = json.Unmarshal(raw, &a.User)
-		if err != nil {
-			return fmt.Errorf("error reading 'user': %w", err)
-		}
-		delete(object, "user")
-	}
-
-	if len(object) != 0 {
-		a.AdditionalProperties = make(map[string]any)
-		for fieldName, fieldBuf := range object {
-			var fieldVal interface{}
-			err := json.Unmarshal(fieldBuf, &fieldVal)
-			if err != nil {
-				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
-			}
-			a.AdditionalProperties[fieldName] = fieldVal
-		}
-	}
-	return nil
-}
-
-// Override default JSON handling for AuthBootstrapEnvelope_Data to handle AdditionalProperties
-func (a AuthBootstrapEnvelope_Data) MarshalJSON() ([]byte, error) {
-	var err error
-	object := make(map[string]json.RawMessage)
-
-	if a.Branding != nil {
-		object["branding"], err = json.Marshal(a.Branding)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'branding': %w", err)
-		}
-	}
-
-	object["currentUser"], err = json.Marshal(a.CurrentUser)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'currentUser': %w", err)
-	}
-
-	if a.PermissionSnapshot != nil {
-		object["permissionSnapshot"], err = json.Marshal(a.PermissionSnapshot)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'permissionSnapshot': %w", err)
-		}
-	}
-
-	object["user"], err = json.Marshal(a.User)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'user': %w", err)
 	}
 
 	for fieldName, field := range a.AdditionalProperties {
@@ -56024,7 +56108,7 @@ func (a OpenAIResponseRequest) MarshalJSON() ([]byte, error) {
 
 // Getter for additional properties for PluginCompatibility. Returns the specified
 // element and whether it was found
-func (a PluginCompatibility) Get(fieldName string) (value interface{}, found bool) {
+func (a PluginCompatibility) Get(fieldName string) (value string, found bool) {
 	if a.AdditionalProperties != nil {
 		value, found = a.AdditionalProperties[fieldName]
 	}
@@ -56032,9 +56116,9 @@ func (a PluginCompatibility) Get(fieldName string) (value interface{}, found boo
 }
 
 // Setter for additional properties for PluginCompatibility
-func (a *PluginCompatibility) Set(fieldName string, value interface{}) {
+func (a *PluginCompatibility) Set(fieldName string, value string) {
 	if a.AdditionalProperties == nil {
-		a.AdditionalProperties = make(map[string]any)
+		a.AdditionalProperties = make(map[string]string)
 	}
 	a.AdditionalProperties[fieldName] = value
 }
@@ -56064,9 +56148,9 @@ func (a *PluginCompatibility) UnmarshalJSON(b []byte) error {
 	}
 
 	if len(object) != 0 {
-		a.AdditionalProperties = make(map[string]any)
+		a.AdditionalProperties = make(map[string]string)
 		for fieldName, fieldBuf := range object {
-			var fieldVal interface{}
+			var fieldVal string
 			err := json.Unmarshal(fieldBuf, &fieldVal)
 			if err != nil {
 				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
@@ -56090,173 +56174,6 @@ func (a PluginCompatibility) MarshalJSON() ([]byte, error) {
 	object["soha"], err = json.Marshal(a.Soha)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'soha': %w", err)
-	}
-
-	for fieldName, field := range a.AdditionalProperties {
-		object[fieldName], err = json.Marshal(field)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
-		}
-	}
-	return json.Marshal(object)
-}
-
-// Getter for additional properties for Principal. Returns the specified
-// element and whether it was found
-func (a Principal) Get(fieldName string) (value interface{}, found bool) {
-	if a.AdditionalProperties != nil {
-		value, found = a.AdditionalProperties[fieldName]
-	}
-	return
-}
-
-// Setter for additional properties for Principal
-func (a *Principal) Set(fieldName string, value interface{}) {
-	if a.AdditionalProperties == nil {
-		a.AdditionalProperties = make(map[string]any)
-	}
-	a.AdditionalProperties[fieldName] = value
-}
-
-// Override default JSON handling for Principal to handle AdditionalProperties
-func (a *Principal) UnmarshalJSON(b []byte) error {
-	object := make(map[string]json.RawMessage)
-	err := json.Unmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["email"]; found {
-		err = json.Unmarshal(raw, &a.Email)
-		if err != nil {
-			return fmt.Errorf("error reading 'email': %w", err)
-		}
-		delete(object, "email")
-	}
-
-	if raw, found := object["permissionKeys"]; found {
-		err = json.Unmarshal(raw, &a.PermissionKeys)
-		if err != nil {
-			return fmt.Errorf("error reading 'permissionKeys': %w", err)
-		}
-		delete(object, "permissionKeys")
-	}
-
-	if raw, found := object["projects"]; found {
-		err = json.Unmarshal(raw, &a.Projects)
-		if err != nil {
-			return fmt.Errorf("error reading 'projects': %w", err)
-		}
-		delete(object, "projects")
-	}
-
-	if raw, found := object["roles"]; found {
-		err = json.Unmarshal(raw, &a.Roles)
-		if err != nil {
-			return fmt.Errorf("error reading 'roles': %w", err)
-		}
-		delete(object, "roles")
-	}
-
-	if raw, found := object["tags"]; found {
-		err = json.Unmarshal(raw, &a.Tags)
-		if err != nil {
-			return fmt.Errorf("error reading 'tags': %w", err)
-		}
-		delete(object, "tags")
-	}
-
-	if raw, found := object["teams"]; found {
-		err = json.Unmarshal(raw, &a.Teams)
-		if err != nil {
-			return fmt.Errorf("error reading 'teams': %w", err)
-		}
-		delete(object, "teams")
-	}
-
-	if raw, found := object["userId"]; found {
-		err = json.Unmarshal(raw, &a.UserID)
-		if err != nil {
-			return fmt.Errorf("error reading 'userId': %w", err)
-		}
-		delete(object, "userId")
-	}
-
-	if raw, found := object["userName"]; found {
-		err = json.Unmarshal(raw, &a.UserName)
-		if err != nil {
-			return fmt.Errorf("error reading 'userName': %w", err)
-		}
-		delete(object, "userName")
-	}
-
-	if len(object) != 0 {
-		a.AdditionalProperties = make(map[string]any)
-		for fieldName, fieldBuf := range object {
-			var fieldVal interface{}
-			err := json.Unmarshal(fieldBuf, &fieldVal)
-			if err != nil {
-				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
-			}
-			a.AdditionalProperties[fieldName] = fieldVal
-		}
-	}
-	return nil
-}
-
-// Override default JSON handling for Principal to handle AdditionalProperties
-func (a Principal) MarshalJSON() ([]byte, error) {
-	var err error
-	object := make(map[string]json.RawMessage)
-
-	object["email"], err = json.Marshal(a.Email)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'email': %w", err)
-	}
-
-	if a.PermissionKeys != nil {
-		object["permissionKeys"], err = json.Marshal(a.PermissionKeys)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'permissionKeys': %w", err)
-		}
-	}
-
-	if a.Projects != nil {
-		object["projects"], err = json.Marshal(a.Projects)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'projects': %w", err)
-		}
-	}
-
-	if a.Roles != nil {
-		object["roles"], err = json.Marshal(a.Roles)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'roles': %w", err)
-		}
-	}
-
-	if a.Tags != nil {
-		object["tags"], err = json.Marshal(a.Tags)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'tags': %w", err)
-		}
-	}
-
-	if a.Teams != nil {
-		object["teams"], err = json.Marshal(a.Teams)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'teams': %w", err)
-		}
-	}
-
-	object["userId"], err = json.Marshal(a.UserID)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'userId': %w", err)
-	}
-
-	object["userName"], err = json.Marshal(a.UserName)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'userName': %w", err)
 	}
 
 	for fieldName, field := range a.AdditionalProperties {
@@ -56722,268 +56639,6 @@ func (a ToolInvocationResult) MarshalJSON() ([]byte, error) {
 	object["toolName"], err = json.Marshal(a.ToolName)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'toolName': %w", err)
-	}
-
-	for fieldName, field := range a.AdditionalProperties {
-		object[fieldName], err = json.Marshal(field)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
-		}
-	}
-	return json.Marshal(object)
-}
-
-// Getter for additional properties for UserProfile. Returns the specified
-// element and whether it was found
-func (a UserProfile) Get(fieldName string) (value interface{}, found bool) {
-	if a.AdditionalProperties != nil {
-		value, found = a.AdditionalProperties[fieldName]
-	}
-	return
-}
-
-// Setter for additional properties for UserProfile
-func (a *UserProfile) Set(fieldName string, value interface{}) {
-	if a.AdditionalProperties == nil {
-		a.AdditionalProperties = make(map[string]any)
-	}
-	a.AdditionalProperties[fieldName] = value
-}
-
-// Override default JSON handling for UserProfile to handle AdditionalProperties
-func (a *UserProfile) UnmarshalJSON(b []byte) error {
-	object := make(map[string]json.RawMessage)
-	err := json.Unmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["avatarFit"]; found {
-		err = json.Unmarshal(raw, &a.AvatarFit)
-		if err != nil {
-			return fmt.Errorf("error reading 'avatarFit': %w", err)
-		}
-		delete(object, "avatarFit")
-	}
-
-	if raw, found := object["avatarUrl"]; found {
-		err = json.Unmarshal(raw, &a.AvatarURL)
-		if err != nil {
-			return fmt.Errorf("error reading 'avatarUrl': %w", err)
-		}
-		delete(object, "avatarUrl")
-	}
-
-	if raw, found := object["displayName"]; found {
-		err = json.Unmarshal(raw, &a.DisplayName)
-		if err != nil {
-			return fmt.Errorf("error reading 'displayName': %w", err)
-		}
-		delete(object, "displayName")
-	}
-
-	if raw, found := object["email"]; found {
-		err = json.Unmarshal(raw, &a.Email)
-		if err != nil {
-			return fmt.Errorf("error reading 'email': %w", err)
-		}
-		delete(object, "email")
-	}
-
-	if raw, found := object["identities"]; found {
-		err = json.Unmarshal(raw, &a.Identities)
-		if err != nil {
-			return fmt.Errorf("error reading 'identities': %w", err)
-		}
-		delete(object, "identities")
-	}
-
-	if raw, found := object["lastLoginAt"]; found {
-		err = json.Unmarshal(raw, &a.LastLoginAt)
-		if err != nil {
-			return fmt.Errorf("error reading 'lastLoginAt': %w", err)
-		}
-		delete(object, "lastLoginAt")
-	}
-
-	if raw, found := object["phone"]; found {
-		err = json.Unmarshal(raw, &a.Phone)
-		if err != nil {
-			return fmt.Errorf("error reading 'phone': %w", err)
-		}
-		delete(object, "phone")
-	}
-
-	if raw, found := object["projects"]; found {
-		err = json.Unmarshal(raw, &a.Projects)
-		if err != nil {
-			return fmt.Errorf("error reading 'projects': %w", err)
-		}
-		delete(object, "projects")
-	}
-
-	if raw, found := object["roles"]; found {
-		err = json.Unmarshal(raw, &a.Roles)
-		if err != nil {
-			return fmt.Errorf("error reading 'roles': %w", err)
-		}
-		delete(object, "roles")
-	}
-
-	if raw, found := object["sessions"]; found {
-		err = json.Unmarshal(raw, &a.Sessions)
-		if err != nil {
-			return fmt.Errorf("error reading 'sessions': %w", err)
-		}
-		delete(object, "sessions")
-	}
-
-	if raw, found := object["status"]; found {
-		err = json.Unmarshal(raw, &a.Status)
-		if err != nil {
-			return fmt.Errorf("error reading 'status': %w", err)
-		}
-		delete(object, "status")
-	}
-
-	if raw, found := object["tags"]; found {
-		err = json.Unmarshal(raw, &a.Tags)
-		if err != nil {
-			return fmt.Errorf("error reading 'tags': %w", err)
-		}
-		delete(object, "tags")
-	}
-
-	if raw, found := object["teams"]; found {
-		err = json.Unmarshal(raw, &a.Teams)
-		if err != nil {
-			return fmt.Errorf("error reading 'teams': %w", err)
-		}
-		delete(object, "teams")
-	}
-
-	if raw, found := object["userId"]; found {
-		err = json.Unmarshal(raw, &a.UserID)
-		if err != nil {
-			return fmt.Errorf("error reading 'userId': %w", err)
-		}
-		delete(object, "userId")
-	}
-
-	if raw, found := object["username"]; found {
-		err = json.Unmarshal(raw, &a.Username)
-		if err != nil {
-			return fmt.Errorf("error reading 'username': %w", err)
-		}
-		delete(object, "username")
-	}
-
-	if len(object) != 0 {
-		a.AdditionalProperties = make(map[string]any)
-		for fieldName, fieldBuf := range object {
-			var fieldVal interface{}
-			err := json.Unmarshal(fieldBuf, &fieldVal)
-			if err != nil {
-				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
-			}
-			a.AdditionalProperties[fieldName] = fieldVal
-		}
-	}
-	return nil
-}
-
-// Override default JSON handling for UserProfile to handle AdditionalProperties
-func (a UserProfile) MarshalJSON() ([]byte, error) {
-	var err error
-	object := make(map[string]json.RawMessage)
-
-	object["avatarFit"], err = json.Marshal(a.AvatarFit)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'avatarFit': %w", err)
-	}
-
-	object["avatarUrl"], err = json.Marshal(a.AvatarURL)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'avatarUrl': %w", err)
-	}
-
-	object["displayName"], err = json.Marshal(a.DisplayName)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'displayName': %w", err)
-	}
-
-	object["email"], err = json.Marshal(a.Email)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'email': %w", err)
-	}
-
-	if a.Identities != nil {
-		object["identities"], err = json.Marshal(a.Identities)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'identities': %w", err)
-		}
-	}
-
-	if a.LastLoginAt != nil {
-		object["lastLoginAt"], err = json.Marshal(a.LastLoginAt)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'lastLoginAt': %w", err)
-		}
-	}
-
-	object["phone"], err = json.Marshal(a.Phone)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'phone': %w", err)
-	}
-
-	if a.Projects != nil {
-		object["projects"], err = json.Marshal(a.Projects)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'projects': %w", err)
-		}
-	}
-
-	if a.Roles != nil {
-		object["roles"], err = json.Marshal(a.Roles)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'roles': %w", err)
-		}
-	}
-
-	if a.Sessions != nil {
-		object["sessions"], err = json.Marshal(a.Sessions)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'sessions': %w", err)
-		}
-	}
-
-	object["status"], err = json.Marshal(a.Status)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'status': %w", err)
-	}
-
-	if a.Tags != nil {
-		object["tags"], err = json.Marshal(a.Tags)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'tags': %w", err)
-		}
-	}
-
-	if a.Teams != nil {
-		object["teams"], err = json.Marshal(a.Teams)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'teams': %w", err)
-		}
-	}
-
-	object["userId"], err = json.Marshal(a.UserID)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'userId': %w", err)
-	}
-
-	object["username"], err = json.Marshal(a.Username)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'username': %w", err)
 	}
 
 	for fieldName, field := range a.AdditionalProperties {

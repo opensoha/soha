@@ -116,18 +116,6 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AuthBootstrapEnvelope/properties/data/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AuthBootstrapEnvelope/properties/data/properties/branding/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/AuthBootstrapEnvelope/properties/data/properties/permissionSnapshot/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/BuildTemplate/properties/variableSchema/additionalProperties"
     },
     {
@@ -300,19 +288,11 @@
     },
     {
       "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/PluginCompatibility/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
       "path": "components/schemas/PluginConfigRequest/properties/metadata/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
       "path": "components/schemas/PluginManifest/properties/metadata/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/Principal/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
@@ -381,18 +361,6 @@
     {
       "kind": "additionalPropertiesTrue",
       "path": "components/schemas/ToolInvocationResult/properties/relatedIds/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/UserProfile/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/UserProfile/properties/identities/items/additionalProperties"
-    },
-    {
-      "kind": "additionalPropertiesTrue",
-      "path": "components/schemas/UserProfile/properties/sessions/items/additionalProperties"
     },
     {
       "kind": "additionalPropertiesTrue",
@@ -471,16 +439,6 @@
       "kind": "schemaRef",
       "path": "components/schemas/WorkbenchToolCall/properties/outputPreview",
       "target": "#/components/schemas/AnyValue"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "paths//healthz/get/responses/200/content/application/json/schema",
-      "target": "#/components/schemas/GenericObject"
-    },
-    {
-      "kind": "schemaRef",
-      "path": "paths//readyz/get/responses/200/content/application/json/schema",
-      "target": "#/components/schemas/GenericObject"
     }
   ]
 }

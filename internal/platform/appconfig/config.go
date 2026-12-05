@@ -15,7 +15,6 @@ type Auth struct {
 	LoginVerification LoginVerification `mapstructure:"login_verification"`
 	DevPrincipal      DevPrincipal      `mapstructure:"dev_principal"`
 	JWT               JWT               `mapstructure:"jwt"`
-	OIDC              OIDC              `mapstructure:"oidc"`
 }
 
 type LoginVerification struct {
@@ -36,18 +35,6 @@ type JWT struct {
 	Issuer     string        `mapstructure:"issuer"`
 	AccessTTL  time.Duration `mapstructure:"access_ttl"`
 	RefreshTTL time.Duration `mapstructure:"refresh_ttl"`
-}
-
-type OIDC struct {
-	Enabled             bool     `mapstructure:"enabled"`
-	ProviderName        string   `mapstructure:"provider_name"`
-	Issuer              string   `mapstructure:"issuer"`
-	ClientID            string   `mapstructure:"client_id"`
-	ClientSecret        string   `mapstructure:"client_secret"`
-	RedirectURL         string   `mapstructure:"redirect_url"`
-	FrontendRedirectURL string   `mapstructure:"frontend_redirect_url"`
-	Scopes              []string `mapstructure:"scopes"`
-	DefaultRoles        []string `mapstructure:"default_roles"`
 }
 
 type Monitoring struct {

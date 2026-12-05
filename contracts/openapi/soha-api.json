@@ -11620,34 +11620,35 @@
         ],
         "type": "object"
       },
+      "AuthBootstrap": {
+        "additionalProperties": false,
+        "properties": {
+          "branding": {
+            "$ref": "#/components/schemas/BrandingSettings"
+          },
+          "currentUser": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "permissionSnapshot": {
+            "$ref": "#/components/schemas/PermissionSnapshot"
+          },
+          "user": {
+            "$ref": "#/components/schemas/Principal"
+          }
+        },
+        "required": [
+          "user",
+          "currentUser",
+          "permissionSnapshot",
+          "branding"
+        ],
+        "type": "object"
+      },
       "AuthBootstrapEnvelope": {
         "additionalProperties": false,
         "properties": {
           "data": {
-            "additionalProperties": true,
-            "properties": {
-              "branding": {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              "currentUser": {
-                "$ref": "#/components/schemas/Principal"
-              },
-              "permissionSnapshot": {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              "user": {
-                "$ref": "#/components/schemas/Principal"
-              }
-            },
-            "required": [
-              "user",
-              "currentUser",
-              "permissionSnapshot",
-              "branding"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/AuthBootstrap"
           }
         },
         "required": [
@@ -32340,6 +32341,38 @@
         ],
         "type": "object"
       },
+      "HealthzResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "postgres": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "HealthzPostgresStatusOK",
+              "HealthzPostgresStatusUnavailable"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "HealthzStatusOK",
+              "HealthzStatusDegraded"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "postgres"
+        ],
+        "type": "object"
+      },
       "HelmChartInspection": {
         "additionalProperties": false,
         "properties": {
@@ -38999,6 +39032,18 @@
         ],
         "type": "object"
       },
+      "KubernetesClusterEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/KubernetesClusterSummary"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "KubernetesClusterEvent": {
         "additionalProperties": false,
         "properties": {
@@ -39409,6 +39454,75 @@
           "connectionMode",
           "health"
         ],
+        "type": "object"
+      },
+      "KubernetesClusterUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "agentActionProfile": {
+            "$ref": "#/components/schemas/KubernetesAgentActionProfile"
+          },
+          "agentCustomResourceRules": {
+            "items": {
+              "$ref": "#/components/schemas/KubernetesAgentCustomResourceRule"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "agentEndpoint": {
+            "type": "string"
+          },
+          "agentToken": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "connectionMode": {
+            "$ref": "#/components/schemas/KubernetesConnectionMode"
+          },
+          "context": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "grafanaBaseUrl": {
+            "type": "string"
+          },
+          "kubeconfig": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prometheusBaseUrl": {
+            "type": "string"
+          },
+          "prometheusBearerToken": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "prometheusClusterLabel": {
+            "description": "Omit on update to keep the saved label. An empty string disables label matching for a dedicated Prometheus source. Clusters sharing a source require the same label name and distinct values.",
+            "type": "string"
+          },
+          "prometheusClusterLabelValue": {
+            "description": "Exact metric label value. Omit on update to keep the saved value unless the label name is cleared. With a label name configured, an empty value uses the Soha cluster ID. A non-empty value requires a valid label name.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "prometheusTransport": {
+            "$ref": "#/components/schemas/KubernetesPrometheusTransport"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "KubernetesConditionalResourceYamlInput": {
@@ -51320,6 +51434,40 @@
           "KubernetesWorkloadSnapshotTargetKindCronJob",
           "KubernetesWorkloadSnapshotTargetKindWorkloadCronJob"
         ]
+      },
+      "LinkedIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastLoginAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "providerType": {
+            "type": "string"
+          },
+          "providerUserId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "providerType",
+          "providerId",
+          "providerUserId"
+        ],
+        "type": "object"
       },
       "LLMCallLog": {
         "additionalProperties": false,
@@ -76679,7 +76827,9 @@
         "type": "object"
       },
       "PluginCompatibility": {
-        "additionalProperties": true,
+        "additionalProperties": {
+          "type": "string"
+        },
         "properties": {
           "contracts": {
             "type": "string"
@@ -79390,8 +79540,20 @@
         "type": "object"
       },
       "Principal": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
+          "avatarFit": {
+            "enum": [
+              "cover",
+              "contain",
+              "fill"
+            ],
+            "type": "string"
+          },
+          "avatarUrl": {
+            "maxLength": 700000,
+            "type": "string"
+          },
           "email": {
             "type": "string"
           },
@@ -79799,6 +79961,24 @@
         "required": [
           "role",
           "content"
+        ],
+        "type": "object"
+      },
+      "ReadyzResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ready"
+            ],
+            "type": "string",
+            "x-enum-varnames": [
+              "ReadyzStatusReady"
+            ]
+          }
+        },
+        "required": [
+          "status"
         ],
         "type": "object"
       },
@@ -88530,7 +88710,7 @@
         "type": "object"
       },
       "UserProfile": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "avatarFit": {
             "enum": [
@@ -88552,8 +88732,7 @@
           },
           "identities": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/LinkedIdentity"
             },
             "type": "array"
           },
@@ -88578,8 +88757,7 @@
           },
           "sessions": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/UserSessionRecord"
             },
             "type": "array"
           },
@@ -88627,6 +88805,106 @@
         },
         "required": [
           "data"
+        ],
+        "type": "object"
+      },
+      "UserSessionMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "cliAbsoluteExpiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "clientVersion": {
+            "type": "string"
+          },
+          "cliPermissionKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cliProtocolVersion": {
+            "type": "integer"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sourceIp": {
+            "type": "string"
+          },
+          "userAgent": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UserSessionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "accessMode": {
+            "$ref": "#/components/schemas/CredentialAccessMode"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "governedAI": {
+            "$ref": "#/components/schemas/GovernedAITokenBinding"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/UserSessionMetadata"
+          },
+          "providerType": {
+            "type": "string"
+          },
+          "refreshTokenId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "userName",
+          "email",
+          "providerType",
+          "status",
+          "expiresAt",
+          "lastSeenAt",
+          "createdAt",
+          "refreshTokenId"
         ],
         "type": "object"
       },
@@ -115437,28 +115715,6 @@
         }
       }
     },
-    "/auth/oidc/callback": {
-      "get": {
-        "operationId": "handleOIDCCallback",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/OIDCCode"
-          },
-          {
-            "$ref": "#/components/parameters/OIDCState"
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect back to the web console with an exchange code."
-          }
-        },
-        "security": [],
-        "tags": [
-          "Auth"
-        ]
-      }
-    },
     "/auth/oidc/exchange": {
       "post": {
         "operationId": "exchangeOIDCCode",
@@ -115482,20 +115738,6 @@
               }
             },
             "description": "Authenticated session."
-          }
-        },
-        "security": [],
-        "tags": [
-          "Auth"
-        ]
-      }
-    },
-    "/auth/oidc/login": {
-      "get": {
-        "operationId": "beginOIDCLogin",
-        "responses": {
-          "302": {
-            "description": "Redirect to the configured OIDC provider."
           }
         },
         "security": [],
@@ -116507,6 +116749,133 @@
         "x-soha-permissions": {
           "keys": [
             "platform.clusters.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createKubernetesCluster",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesClusterRegistrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesClusterEnvelope"
+                }
+              }
+            },
+            "description": "Cluster registration created."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.clusters.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}": {
+      "delete": {
+        "operationId": "deleteKubernetesCluster",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cluster registration deleted."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.clusters.delete"
+          ],
+          "mode": "all"
+        }
+      },
+      "put": {
+        "operationId": "updateKubernetesCluster",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesClusterUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesClusterEnvelope"
+                }
+              }
+            },
+            "description": "Cluster registration updated."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.clusters.update"
           ],
           "mode": "all"
         }
@@ -144894,11 +145263,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericObject"
+                  "$ref": "#/components/schemas/HealthzResponse"
                 }
               }
             },
-            "description": "Process is alive."
+            "description": "Process is alive and PostgreSQL is reachable."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthzResponse"
+                }
+              }
+            },
+            "description": "Process is degraded because PostgreSQL is unavailable."
           }
         },
         "security": [],
@@ -165286,11 +165665,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericObject"
+                  "$ref": "#/components/schemas/ReadyzResponse"
                 }
               }
             },
             "description": "Process is ready."
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [],

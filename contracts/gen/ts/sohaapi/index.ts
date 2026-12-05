@@ -386,38 +386,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/oidc/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["beginOIDCLogin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/oidc/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["handleOIDCCallback"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/oidc/exchange": {
         parameters: {
             query?: never;
@@ -6217,8 +6185,24 @@ export interface paths {
         };
         get: operations["listKubernetesClusters"];
         put?: never;
-        post?: never;
+        post: operations["createKubernetesCluster"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateKubernetesCluster"];
+        post?: never;
+        delete: operations["deleteKubernetesCluster"];
         options?: never;
         head?: never;
         patch?: never;
@@ -21348,6 +21332,16 @@ export interface components {
             targetVersion: number;
             reason?: string;
         };
+        HealthzResponse: {
+            /** @enum {string} */
+            status: "ok" | "degraded";
+            /** @enum {string} */
+            postgres: "ok" | "unavailable";
+        };
+        ReadyzResponse: {
+            /** @enum {string} */
+            status: "ready";
+        };
         GenericObject: {
             [key: string]: unknown;
         };
@@ -25358,13 +25352,14 @@ export interface components {
             userId: string;
             userName: string;
             email: string;
+            avatarUrl?: string;
+            /** @enum {string} */
+            avatarFit?: "cover" | "contain" | "fill";
             roles: string[];
             teams: string[];
             projects: string[];
             tags: string[];
             permissionKeys?: string[];
-        } & {
-            [key: string]: unknown;
         };
         /**
          * @default all
@@ -25392,6 +25387,46 @@ export interface components {
         AnnouncementReceiptPageEnvelope: {
             data: components["schemas"]["AnnouncementReceiptPage"];
         };
+        LinkedIdentity: {
+            id: string;
+            providerType: string;
+            providerId: string;
+            providerUserId: string;
+            displayName?: string;
+            email?: string;
+            /** Format: date-time */
+            lastLoginAt?: string;
+        };
+        UserSessionMetadata: {
+            roles?: string[];
+            source?: string;
+            sourceIp?: string;
+            userAgent?: string;
+            cliProtocolVersion?: number;
+            /** Format: date-time */
+            cliAbsoluteExpiresAt?: string;
+            cliPermissionKeys?: string[];
+            deviceName?: string;
+            clientVersion?: string;
+        };
+        UserSessionRecord: {
+            id: string;
+            userId: string;
+            userName: string;
+            email: string;
+            providerType: string;
+            status: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            refreshTokenId: string;
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
+            metadata?: components["schemas"]["UserSessionMetadata"];
+        };
         UserProfile: {
             userId: string;
             username: string;
@@ -25406,16 +25441,10 @@ export interface components {
             teams: string[];
             projects: string[];
             tags: string[];
-            identities?: {
-                [key: string]: unknown;
-            }[];
-            sessions?: {
-                [key: string]: unknown;
-            }[];
+            identities?: components["schemas"]["LinkedIdentity"][];
+            sessions?: components["schemas"]["UserSessionRecord"][];
             /** Format: date-time */
             lastLoginAt?: string;
-        } & {
-            [key: string]: unknown;
         };
         UpdateProfileRequest: {
             displayName: string;
@@ -25564,19 +25593,14 @@ export interface components {
         LoginOptionsEnvelope: {
             data: components["schemas"]["LoginOptions"];
         };
+        AuthBootstrap: {
+            user: components["schemas"]["Principal"];
+            currentUser: components["schemas"]["Principal"];
+            permissionSnapshot: components["schemas"]["PermissionSnapshot"];
+            branding: components["schemas"]["BrandingSettings"];
+        };
         AuthBootstrapEnvelope: {
-            data: {
-                user: components["schemas"]["Principal"];
-                currentUser: components["schemas"]["Principal"];
-                permissionSnapshot: {
-                    [key: string]: unknown;
-                };
-                branding: {
-                    [key: string]: unknown;
-                };
-            } & {
-                [key: string]: unknown;
-            };
+            data: components["schemas"]["AuthBootstrap"];
         };
         StreamTicketEnvelope: {
             data: components["schemas"]["StreamTicket"];
@@ -30756,6 +30780,9 @@ export interface components {
             capabilities?: string[];
             health: components["schemas"]["KubernetesClusterHealth"];
         };
+        KubernetesClusterEnvelope: {
+            data: components["schemas"]["KubernetesClusterSummary"];
+        };
         KubernetesClusterListEnvelope: {
             items: components["schemas"]["KubernetesClusterSummary"][];
         };
@@ -30819,6 +30846,29 @@ export interface components {
         };
         KubernetesClusterRegistrationRequest: {
             id?: string;
+            name?: string;
+            region?: string;
+            environment?: string;
+            labels?: {
+                [key: string]: string;
+            };
+            connectionMode?: components["schemas"]["KubernetesConnectionMode"];
+            kubeconfig?: string;
+            context?: string;
+            agentEndpoint?: string;
+            agentToken?: string;
+            prometheusBaseUrl?: string;
+            prometheusBearerToken?: string;
+            /** @description Omit on update to keep the saved label. An empty string disables label matching for a dedicated Prometheus source. Clusters sharing a source require the same label name and distinct values. */
+            prometheusClusterLabel?: string;
+            /** @description Exact metric label value. Omit on update to keep the saved value unless the label name is cleared. With a label name configured, an empty value uses the Soha cluster ID. A non-empty value requires a valid label name. */
+            prometheusClusterLabelValue?: string;
+            grafanaBaseUrl?: string;
+            prometheusTransport?: components["schemas"]["KubernetesPrometheusTransport"];
+            agentActionProfile?: components["schemas"]["KubernetesAgentActionProfile"];
+            agentCustomResourceRules?: components["schemas"]["KubernetesAgentCustomResourceRule"][];
+        };
+        KubernetesClusterUpdateRequest: {
             name?: string;
             region?: string;
             environment?: string;
@@ -36358,7 +36408,7 @@ export interface components {
             soha?: string;
             contracts?: string;
         } & {
-            [key: string]: unknown;
+            [key: string]: string;
         };
         /** @enum {string} */
         PluginSlotKind: "storage.driver" | "ai.auth-provider" | "observe.signal-provider" | "identity.credential-broker" | "network.proxy-engine";
@@ -43216,6 +43266,8 @@ export type RuntimeConfigRevisionListEnvelope = components['schemas']['RuntimeCo
 export type RuntimeConfigApplyResult = components['schemas']['RuntimeConfigApplyResult'];
 export type RuntimeConfigApplyResultEnvelope = components['schemas']['RuntimeConfigApplyResultEnvelope'];
 export type RuntimeConfigRollbackRequest = components['schemas']['RuntimeConfigRollbackRequest'];
+export type HealthzResponse = components['schemas']['HealthzResponse'];
+export type ReadyzResponse = components['schemas']['ReadyzResponse'];
 export type GenericObject = components['schemas']['GenericObject'];
 export type GenericDataEnvelope = components['schemas']['GenericDataEnvelope'];
 export type GenericItemsEnvelope = components['schemas']['GenericItemsEnvelope'];
@@ -43728,6 +43780,9 @@ export type AnnouncementReceiptState = components['schemas']['AnnouncementReceip
 export type AnnouncementReceipt = components['schemas']['AnnouncementReceipt'];
 export type AnnouncementReceiptPage = components['schemas']['AnnouncementReceiptPage'];
 export type AnnouncementReceiptPageEnvelope = components['schemas']['AnnouncementReceiptPageEnvelope'];
+export type LinkedIdentity = components['schemas']['LinkedIdentity'];
+export type UserSessionMetadata = components['schemas']['UserSessionMetadata'];
+export type UserSessionRecord = components['schemas']['UserSessionRecord'];
 export type UserProfile = components['schemas']['UserProfile'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
@@ -43756,6 +43811,7 @@ export type PermissionSnapshot = components['schemas']['PermissionSnapshot'];
 export type VisibleMenu = components['schemas']['VisibleMenu'];
 export type AuthProviderListEnvelope = components['schemas']['AuthProviderListEnvelope'];
 export type LoginOptionsEnvelope = components['schemas']['LoginOptionsEnvelope'];
+export type AuthBootstrap = components['schemas']['AuthBootstrap'];
 export type AuthBootstrapEnvelope = components['schemas']['AuthBootstrapEnvelope'];
 export type StreamTicketEnvelope = components['schemas']['StreamTicketEnvelope'];
 export type RepositoryProvider = components['schemas']['RepositoryProvider'];
@@ -44278,6 +44334,7 @@ export type KubernetesStringMap = components['schemas']['KubernetesStringMap'];
 export type KubernetesConnectionMode = components['schemas']['KubernetesConnectionMode'];
 export type KubernetesClusterHealth = components['schemas']['KubernetesClusterHealth'];
 export type KubernetesClusterSummary = components['schemas']['KubernetesClusterSummary'];
+export type KubernetesClusterEnvelope = components['schemas']['KubernetesClusterEnvelope'];
 export type KubernetesClusterListEnvelope = components['schemas']['KubernetesClusterListEnvelope'];
 export type KubernetesCacheResourceDiagnostic = components['schemas']['KubernetesCacheResourceDiagnostic'];
 export type KubernetesClusterDiagnostics = components['schemas']['KubernetesClusterDiagnostics'];
@@ -44287,6 +44344,7 @@ export type KubernetesClusterConnectionDetail = components['schemas']['Kubernete
 export type KubernetesCustomResourceAccess = components['schemas']['KubernetesCustomResourceAccess'];
 export type KubernetesCustomResourceAccessEnvelope = components['schemas']['KubernetesCustomResourceAccessEnvelope'];
 export type KubernetesClusterRegistrationRequest = components['schemas']['KubernetesClusterRegistrationRequest'];
+export type KubernetesClusterUpdateRequest = components['schemas']['KubernetesClusterUpdateRequest'];
 export type KubernetesAgentCustomResourceRule = components['schemas']['KubernetesAgentCustomResourceRule'];
 export type KubernetesPrometheusTransport = components['schemas']['KubernetesPrometheusTransport'];
 export type AgentPrometheusQueryRequest = components['schemas']['AgentPrometheusQueryRequest'];
@@ -46620,13 +46678,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Process is alive. */
+            /** @description Process is alive and PostgreSQL is reachable. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GenericObject"];
+                    "application/json": components["schemas"]["HealthzResponse"];
+                };
+            };
+            /** @description Process is degraded because PostgreSQL is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthzResponse"];
                 };
             };
         };
@@ -46646,9 +46713,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GenericObject"];
+                    "application/json": components["schemas"]["ReadyzResponse"];
                 };
             };
+            503: components["responses"]["Error"];
         };
     };
     listAnnouncementReceipts: {
@@ -46811,45 +46879,6 @@ export interface operations {
                         message: string;
                     };
                 };
-            };
-        };
-    };
-    beginOIDCLogin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect to the configured OIDC provider. */
-            302: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    handleOIDCCallback: {
-        parameters: {
-            query?: {
-                code?: components["parameters"]["OIDCCode"];
-                state?: components["parameters"]["OIDCState"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect back to the web console with an exchange code. */
-            302: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -59013,6 +59042,85 @@ export interface operations {
                 };
             };
             403: components["responses"]["Error"];
+        };
+    };
+    createKubernetesCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesClusterRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Cluster registration created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesClusterEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateKubernetesCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesClusterUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Cluster registration updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesClusterEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteKubernetesCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cluster registration deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getKubernetesClusterDetail: {

@@ -32,7 +32,6 @@ type stubIdentityService struct {
 	streamTicket     domainidentity.StreamTicket
 	providerID       string
 	providerReturnTo string
-	oidcReturnTo     string
 	updateProfile    func(domainidentity.ProfileUpdate) domainidentity.UserProfile
 	loginErr         error
 	refreshErr       error
@@ -75,19 +74,11 @@ func (s stubIdentityService) ChangeCurrentPassword(context.Context, domainidenti
 	return nil
 }
 
-func (s stubIdentityService) BeginOIDCLogin(context.Context, string) (string, error) {
-	return "", nil
-}
-
 func (s stubIdentityService) BeginProviderLogin(context.Context, string, string) (string, error) {
 	return "", nil
 }
 
 func (s stubIdentityService) BeginProviderLink(context.Context, domainidentity.Principal, string, string) (string, error) {
-	return "", nil
-}
-
-func (s stubIdentityService) HandleOIDCCallback(context.Context, string, string) (string, error) {
 	return "", nil
 }
 
@@ -414,30 +405,6 @@ func TestProviderLoginPassesReturnToAndRedirects(t *testing.T) {
 	}
 }
 
-func TestOIDCLoginPassesReturnToAndRedirects(t *testing.T) {
-	t.Parallel()
-
-	identity := &recordingIdentityService{}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
-	returnTo := "/portal/applications/app-1"
-
-	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/oidc/login?return_to="+url.QueryEscape(returnTo), nil)
-
-	handler.OIDCLogin(ctx)
-
-	if recorder.Code != http.StatusTemporaryRedirect {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusTemporaryRedirect)
-	}
-	if location := recorder.Header().Get("Location"); location != "/oidc-login" {
-		t.Fatalf("Location = %q, want /oidc-login", location)
-	}
-	if identity.oidcReturnTo != returnTo {
-		t.Fatalf("oidc return_to = %q, want %q", identity.oidcReturnTo, returnTo)
-	}
-}
-
 type recordingIdentityService struct {
 	stubIdentityService
 	refreshToken string
@@ -458,11 +425,6 @@ func (s *recordingIdentityService) Logout(_ context.Context, accessToken, refres
 func (s *recordingIdentityService) RefreshSession(_ context.Context, refreshToken string) (domainidentity.AuthResult, error) {
 	s.refreshToken = refreshToken
 	return s.refreshResult, s.refreshErr
-}
-
-func (s *recordingIdentityService) BeginOIDCLogin(_ context.Context, returnTo string) (string, error) {
-	s.oidcReturnTo = returnTo
-	return "/oidc-login", nil
 }
 
 func (s *recordingIdentityService) BeginProviderLogin(_ context.Context, providerID, returnTo string) (string, error) {

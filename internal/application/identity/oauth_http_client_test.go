@@ -139,7 +139,7 @@ func TestOIDCCallbackPropagatesBoundedHTTPClient(t *testing.T) {
 	}
 
 	oauthCtx := svc.withOAuthHTTPClient(context.Background())
-	_, oidcProvider, _, _, err := svc.oidcRuntimeWithProvider(oauthCtx, loginProvider)
+	oidcProvider, _, _, err := svc.oidcRuntimeWithProvider(oauthCtx, loginProvider)
 	if err != nil {
 		t.Fatalf("oidcRuntimeWithProvider failed: %v", err)
 	}

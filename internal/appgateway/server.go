@@ -29,7 +29,7 @@ const (
 type CoreClient interface {
 	ExchangeHostedAppGatewayTicket(ctx context.Context, req sohaapi.HostedAppTicketExchangeRequest, gatewayToken ...string) (sohaapi.HostedAppTicketExchangeResult, error)
 	CheckHostedAppGatewayAccess(ctx context.Context, req sohaapi.HostedAppGatewayAccessCheckRequest, gatewayToken ...string) (sohaapi.HostedAppGatewayAccessDecision, error)
-	GetReadyz(ctx context.Context) (sohaapi.GenericObject, error)
+	GetReadyz(ctx context.Context) (sohaapi.ReadyzResponse, error)
 }
 
 // Option customizes optional dependencies on a Server instance.

@@ -612,6 +612,25 @@
         }
       }
     },
+    "DELETE /clusters/{clusterID}": {
+      "operationId": "deleteKubernetesCluster",
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ClusterID"
+        }
+      ],
+      "responses": {
+        "204": {
+          "content": {}
+        },
+        "403": {
+          "$ref": "#/components/responses/Error"
+        },
+        "404": {
+          "$ref": "#/components/responses/Error"
+        }
+      }
+    },
     "DELETE /clusters/{clusterID}/configuration/hpas/{name}": {
       "operationId": "deleteKubernetesHorizontalPodAutoscaler",
       "parameters": [
@@ -7866,31 +7885,6 @@
         },
         "401": {
           "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "GET /auth/oidc/callback": {
-      "operationId": "handleOIDCCallback",
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/OIDCCode"
-        },
-        {
-          "$ref": "#/components/parameters/OIDCState"
-        }
-      ],
-      "responses": {
-        "302": {
-          "content": {}
-        }
-      }
-    },
-    "GET /auth/oidc/login": {
-      "operationId": "beginOIDCLogin",
-      "parameters": [],
-      "responses": {
-        "302": {
-          "content": {}
         }
       }
     },
@@ -19715,7 +19709,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GenericObject"
+                "$ref": "#/components/schemas/HealthzResponse"
+              }
+            }
+          }
+        },
+        "503": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthzResponse"
               }
             }
           }
@@ -26044,10 +26047,13 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GenericObject"
+                "$ref": "#/components/schemas/ReadyzResponse"
               }
             }
           }
+        },
+        "503": {
+          "$ref": "#/components/responses/Error"
         }
       }
     },
@@ -36080,6 +36086,40 @@
           "$ref": "#/components/responses/Error"
         },
         "500": {
+          "$ref": "#/components/responses/Error"
+        }
+      }
+    },
+    "POST /clusters": {
+      "operationId": "createKubernetesCluster",
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/KubernetesClusterRegistrationRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "201": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesClusterEnvelope"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Error"
+        },
+        "403": {
+          "$ref": "#/components/responses/Error"
+        },
+        "409": {
           "$ref": "#/components/responses/Error"
         }
       }
@@ -51654,6 +51694,47 @@
         }
       }
     },
+    "PUT /clusters/{clusterID}": {
+      "operationId": "updateKubernetesCluster",
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ClusterID"
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/KubernetesClusterUpdateRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesClusterEnvelope"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Error"
+        },
+        "403": {
+          "$ref": "#/components/responses/Error"
+        },
+        "404": {
+          "$ref": "#/components/responses/Error"
+        },
+        "409": {
+          "$ref": "#/components/responses/Error"
+        }
+      }
+    },
     "PUT /clusters/{clusterID}/configuration/configmaps/{name}/data": {
       "operationId": "updateKubernetesConfigMapData",
       "parameters": [
@@ -65546,34 +65627,35 @@
       ],
       "type": "object"
     },
+    "AuthBootstrap": {
+      "additionalProperties": false,
+      "properties": {
+        "branding": {
+          "$ref": "#/components/schemas/BrandingSettings"
+        },
+        "currentUser": {
+          "$ref": "#/components/schemas/Principal"
+        },
+        "permissionSnapshot": {
+          "$ref": "#/components/schemas/PermissionSnapshot"
+        },
+        "user": {
+          "$ref": "#/components/schemas/Principal"
+        }
+      },
+      "required": [
+        "branding",
+        "currentUser",
+        "permissionSnapshot",
+        "user"
+      ],
+      "type": "object"
+    },
     "AuthBootstrapEnvelope": {
       "additionalProperties": false,
       "properties": {
         "data": {
-          "additionalProperties": true,
-          "properties": {
-            "branding": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "currentUser": {
-              "$ref": "#/components/schemas/Principal"
-            },
-            "permissionSnapshot": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "user": {
-              "$ref": "#/components/schemas/Principal"
-            }
-          },
-          "required": [
-            "branding",
-            "currentUser",
-            "permissionSnapshot",
-            "user"
-          ],
-          "type": "object"
+          "$ref": "#/components/schemas/AuthBootstrap"
         }
       },
       "required": [
@@ -83765,6 +83847,30 @@
       ],
       "type": "object"
     },
+    "HealthzResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "postgres": {
+          "enum": [
+            "ok",
+            "unavailable"
+          ],
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "degraded",
+            "ok"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "postgres",
+        "status"
+      ],
+      "type": "object"
+    },
     "HelmChartInspection": {
       "additionalProperties": false,
       "properties": {
@@ -89820,6 +89926,18 @@
       ],
       "type": "object"
     },
+    "KubernetesClusterEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/KubernetesClusterSummary"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "type": "object"
+    },
     "KubernetesClusterEvent": {
       "additionalProperties": false,
       "properties": {
@@ -90216,6 +90334,69 @@
         "name",
         "region"
       ],
+      "type": "object"
+    },
+    "KubernetesClusterUpdateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "agentActionProfile": {
+          "$ref": "#/components/schemas/KubernetesAgentActionProfile"
+        },
+        "agentCustomResourceRules": {
+          "items": {
+            "$ref": "#/components/schemas/KubernetesAgentCustomResourceRule"
+          },
+          "type": "array"
+        },
+        "agentEndpoint": {
+          "type": "string"
+        },
+        "agentToken": {
+          "type": "string"
+        },
+        "connectionMode": {
+          "$ref": "#/components/schemas/KubernetesConnectionMode"
+        },
+        "context": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "grafanaBaseUrl": {
+          "type": "string"
+        },
+        "kubeconfig": {
+          "type": "string"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "type": "string"
+        },
+        "prometheusBaseUrl": {
+          "type": "string"
+        },
+        "prometheusBearerToken": {
+          "type": "string"
+        },
+        "prometheusClusterLabel": {
+          "type": "string"
+        },
+        "prometheusClusterLabelValue": {
+          "type": "string"
+        },
+        "prometheusTransport": {
+          "$ref": "#/components/schemas/KubernetesPrometheusTransport"
+        },
+        "region": {
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "KubernetesConditionalResourceYamlInput": {
@@ -100999,6 +101180,40 @@
         "WorkloadCronJob"
       ],
       "type": "string"
+    },
+    "LinkedIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "displayName": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lastLoginAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "providerId": {
+          "type": "string"
+        },
+        "providerType": {
+          "type": "string"
+        },
+        "providerUserId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "providerId",
+        "providerType",
+        "providerUserId"
+      ],
+      "type": "object"
     },
     "LLMCallLog": {
       "additionalProperties": false,
@@ -121759,7 +121974,9 @@
       "type": "object"
     },
     "PluginCompatibility": {
-      "additionalProperties": true,
+      "additionalProperties": {
+        "type": "string"
+      },
       "properties": {
         "contracts": {
           "type": "string"
@@ -124028,8 +124245,19 @@
       "type": "object"
     },
     "Principal": {
-      "additionalProperties": true,
+      "additionalProperties": false,
       "properties": {
+        "avatarFit": {
+          "enum": [
+            "contain",
+            "cover",
+            "fill"
+          ],
+          "type": "string"
+        },
+        "avatarUrl": {
+          "type": "string"
+        },
         "email": {
           "type": "string"
         },
@@ -124415,6 +124643,21 @@
       "required": [
         "content",
         "role"
+      ],
+      "type": "object"
+    },
+    "ReadyzResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ready"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
       ],
       "type": "object"
     },
@@ -131938,7 +132181,7 @@
       "type": "object"
     },
     "UserProfile": {
-      "additionalProperties": true,
+      "additionalProperties": false,
       "properties": {
         "avatarFit": {
           "enum": [
@@ -131959,8 +132202,7 @@
         },
         "identities": {
           "items": {
-            "additionalProperties": true,
-            "type": "object"
+            "$ref": "#/components/schemas/LinkedIdentity"
           },
           "type": "array"
         },
@@ -131985,8 +132227,7 @@
         },
         "sessions": {
           "items": {
-            "additionalProperties": true,
-            "type": "object"
+            "$ref": "#/components/schemas/UserSessionRecord"
           },
           "type": "array"
         },
@@ -132034,6 +132275,106 @@
       },
       "required": [
         "data"
+      ],
+      "type": "object"
+    },
+    "UserSessionMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "cliAbsoluteExpiresAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "clientVersion": {
+          "type": "string"
+        },
+        "cliPermissionKeys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cliProtocolVersion": {
+          "type": "integer"
+        },
+        "deviceName": {
+          "type": "string"
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source": {
+          "type": "string"
+        },
+        "sourceIp": {
+          "type": "string"
+        },
+        "userAgent": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "UserSessionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "accessMode": {
+          "$ref": "#/components/schemas/CredentialAccessMode"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "governedAI": {
+          "$ref": "#/components/schemas/GovernedAITokenBinding"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lastSeenAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/components/schemas/UserSessionMetadata"
+        },
+        "providerType": {
+          "type": "string"
+        },
+        "refreshTokenId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "userName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "createdAt",
+        "email",
+        "expiresAt",
+        "id",
+        "lastSeenAt",
+        "providerType",
+        "refreshTokenId",
+        "status",
+        "userId",
+        "userName"
       ],
       "type": "object"
     },

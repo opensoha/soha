@@ -9,17 +9,17 @@
     {
       "method": "POST",
       "path": "/api/v1/clusters",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "DELETE",
       "path": "/api/v1/clusters/:clusterID",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
       "path": "/api/v1/clusters/:clusterID",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "POST",

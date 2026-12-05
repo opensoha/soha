@@ -76,18 +76,18 @@ func NewClient(baseURL string, opts ...ClientOption) *Client {
 	return c
 }
 
-func (c *Client) GetHealthz(ctx context.Context) (GenericObject, error) {
-	var out GenericObject
+func (c *Client) GetHealthz(ctx context.Context) (HealthzResponse, error) {
+	var out HealthzResponse
 	if err := c.doJSON(ctx, http.MethodGet, "/healthz", false, nil, &out); err != nil {
-		return nil, err
+		return HealthzResponse{}, err
 	}
 	return out, nil
 }
 
-func (c *Client) GetReadyz(ctx context.Context) (GenericObject, error) {
-	var out GenericObject
+func (c *Client) GetReadyz(ctx context.Context) (ReadyzResponse, error) {
+	var out ReadyzResponse
 	if err := c.doJSON(ctx, http.MethodGet, "/readyz", false, nil, &out); err != nil {
-		return nil, err
+		return ReadyzResponse{}, err
 	}
 	return out, nil
 }
@@ -532,10 +532,10 @@ func (c *Client) GetCurrentUserProfile(ctx context.Context) (UserProfile, error)
 	return out.Data, nil
 }
 
-func (c *Client) GetAuthBootstrap(ctx context.Context) (AuthBootstrapEnvelope_Data, error) {
+func (c *Client) GetAuthBootstrap(ctx context.Context) (AuthBootstrap, error) {
 	var out AuthBootstrapEnvelope
 	if err := c.doJSON(ctx, http.MethodGet, "/auth/bootstrap", true, nil, &out); err != nil {
-		return AuthBootstrapEnvelope_Data{}, err
+		return AuthBootstrap{}, err
 	}
 	return out.Data, nil
 }

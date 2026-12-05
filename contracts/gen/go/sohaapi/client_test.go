@@ -14,46 +14,38 @@ import (
 )
 
 func TestSystemHealthAndReadinessUsePublicRequests(t *testing.T) {
-	cases := []struct {
-		name string
-		path string
-		call func(*Client) (GenericObject, error)
-	}{
-		{
-			name: "healthz",
-			path: "/api/v1/healthz",
-			call: func(client *Client) (GenericObject, error) {
-				return client.GetHealthz(context.Background())
-			},
-		},
-		{
-			name: "readyz",
-			path: "/api/v1/readyz",
-			call: func(client *Client) (GenericObject, error) {
-				return client.GetReadyz(context.Background())
-			},
-		},
-	}
-	for _, tt := range cases {
-		t.Run(tt.name, func(t *testing.T) {
-			client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-				assertPublicRequest(t, r, http.MethodGet, tt.path)
-				writeJSON(t, w, map[string]any{"status": "ok", "check": tt.name})
-			})
-
-			result, err := tt.call(client)
-			if err != nil {
-				t.Fatalf("%s returned error: %v", tt.name, err)
-			}
-			if got := result["status"]; got != "ok" {
-				t.Fatalf("%s status = %v, want ok", tt.name, got)
-			}
+	t.Run("healthz", func(t *testing.T) {
+		client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			assertPublicRequest(t, r, http.MethodGet, "/api/v1/healthz")
+			writeJSON(t, w, map[string]any{"status": "ok", "postgres": "ok"})
 		})
-	}
+
+		result, err := client.GetHealthz(context.Background())
+		if err != nil {
+			t.Fatalf("healthz returned error: %v", err)
+		}
+		if result.Status != HealthzStatusOK || result.Postgres != HealthzPostgresStatusOK {
+			t.Fatalf("healthz = %+v, want status=ok postgres=ok", result)
+		}
+	})
+	t.Run("readyz", func(t *testing.T) {
+		client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			assertPublicRequest(t, r, http.MethodGet, "/api/v1/readyz")
+			writeJSON(t, w, map[string]any{"status": "ready"})
+		})
+
+		result, err := client.GetReadyz(context.Background())
+		if err != nil {
+			t.Fatalf("readyz returned error: %v", err)
+		}
+		if result.Status != ReadyzStatusReady {
+			t.Fatalf("readyz status = %q, want ready", result.Status)
+		}
+	})
 }
 
 func TestJSONResponseSizeBoundary(t *testing.T) {
-	const payload = `{"status":"ok"}`
+	const payload = `{"status":"ok","postgres":"ok"}`
 	for _, test := range []struct {
 		name   string
 		bytes  int
@@ -71,15 +63,15 @@ func TestJSONResponseSizeBoundary(t *testing.T) {
 			})
 			result, err := client.GetHealthz(t.Context())
 			if test.bytes == maxJSONResponseBytes {
-				if err != nil || result["status"] != "ok" {
-					t.Fatalf("exact limit response = %v, %v", result, err)
+				if err != nil || result.Status != HealthzStatusOK || result.Postgres != HealthzPostgresStatusOK {
+					t.Fatalf("exact limit response = %+v, %v", result, err)
 				}
 				return
 			}
 			var oversized *ResponseTooLargeError
-			if result != nil || !errors.As(err, &oversized) || oversized.StatusCode != test.status ||
+			if result != (HealthzResponse{}) || !errors.As(err, &oversized) || oversized.StatusCode != test.status ||
 				oversized.Limit != maxJSONResponseBytes || oversized.RequestID != "size-fixture" {
-				t.Fatalf("oversized response = %v, %v", result, err)
+				t.Fatalf("oversized response = %+v, %v", result, err)
 			}
 		})
 	}
@@ -972,17 +964,31 @@ func TestCurrentAuthMethodsBuildBearerRequestsAndDecodeData(t *testing.T) {
 				if got := bootstrap.CurrentUser.UserID; got != "user-1" {
 					t.Fatalf("auth bootstrap current user ID = %q, want user-1", got)
 				}
-				if got := bootstrap.Branding["productName"]; got != "OpenSoha" {
-					t.Fatalf("auth bootstrap branding product name = %v, want OpenSoha", got)
+				if got := bootstrap.Branding.AppTitle; got != "OpenSoha" {
+					t.Fatalf("auth bootstrap branding appTitle = %q, want OpenSoha", got)
+				}
+				if len(bootstrap.PermissionSnapshot.PermissionKeys) != 1 || bootstrap.PermissionSnapshot.PermissionKeys[0] != "platform.clusters.view" {
+					t.Fatalf("auth bootstrap permission keys = %v", bootstrap.PermissionSnapshot.PermissionKeys)
 				}
 				return nil
 			},
 			body: map[string]any{
 				"data": map[string]any{
-					"branding":           map[string]any{"productName": "OpenSoha"},
-					"currentUser":        principalJSON("user-1"),
-					"permissionSnapshot": map[string]any{"allowed": []string{"auth.read"}},
-					"user":               principalJSON("user-1"),
+					"branding": map[string]any{
+						"appTitle":        "OpenSoha",
+						"sidebarTitle":    "OpenSoha",
+						"loginLogoUrl":    "/logo.svg",
+						"expandedLogoUrl": "/logo.svg",
+						"collapsedLogoUrl": "/logo-mark.svg",
+						"faviconUrl":      "/favicon.ico",
+					},
+					"currentUser": principalJSON("user-1"),
+					"permissionSnapshot": map[string]any{
+						"permissionKeys": []string{"platform.clusters.view"},
+						"visibleMenuIds": []string{"clusters"},
+						"visibleMenus":   []map[string]any{},
+					},
+					"user": principalJSON("user-1"),
 				},
 			},
 		},
