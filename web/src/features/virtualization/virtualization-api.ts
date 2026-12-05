@@ -123,7 +123,7 @@ export const virtualizationApi = {
   },
   powerVm: async (id: string, action: VirtualMachinePowerAction) => {
     const response = await api.post<ApiResponse<VirtualizationOperation>>(
-      `${BASE}/vms/${encodeURIComponent(id)}/power`,
+      `${BASE}/vms/${encodeURIComponent(id)}/actions`,
       { action },
     )
     return response.data

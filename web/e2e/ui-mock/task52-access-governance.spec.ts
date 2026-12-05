@@ -32,7 +32,6 @@ async function governanceMocks(context: BrowserContext, page: Page) {
       name: '生产只读与故障诊断',
       scope: 'custom',
       permissionKeys: ['platform.deployment.view'],
-      capabilities: [],
       userCount: 3,
     },
   ]
@@ -273,7 +272,26 @@ async function governanceMocks(context: BrowserContext, page: Page) {
       if (method !== 'GET') {
         state.writes++
         if (state.writeGate) await state.writeGate
-        if (path.endsWith('/sync')) state.syncWrites++
+        if (path.endsWith('/sync-requests')) {
+          state.syncWrites++
+          return state.writeStatus === 200
+            ? {
+                status: 202,
+                body: {
+                  data: {
+                    protocol: 'directory-sync-request-v1',
+                    idempotencyKey: '00000000-0000-0000-0000-000000000000',
+                    run: {
+                      id: 'run-directory-1',
+                      connectionId: connection.id,
+                      trigger: 'manual',
+                      status: 'queued',
+                    },
+                  },
+                },
+              }
+            : failure(state.writeStatus)
+        }
         return state.writeStatus === 200
           ? {
               body: {

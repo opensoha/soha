@@ -113,7 +113,10 @@ func postBrandingUpload(t *testing.T, filename string, content []byte) *httptest
 		nil,
 		appaccess.NewPermissionResolver(stubUploadRolePermissionReader{
 			matrix: map[string][]string{
-				"admin": {appaccess.PermSettingsBrandingManage},
+				"admin": {
+					appaccess.ManagedActionPermission(appaccess.PermSettingsBrandingManage, "create"),
+					appaccess.ManagedActionPermission(appaccess.PermSettingsBrandingManage, "update"),
+				},
 			},
 		}),
 	)

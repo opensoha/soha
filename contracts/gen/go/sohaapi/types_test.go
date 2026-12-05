@@ -71,12 +71,6 @@ func TestWorkbenchMessageDoneEventRoleGeneratedName(t *testing.T) {
 	}
 }
 
-func TestWorkbenchMessageDeltaEventLegacyRoleName(t *testing.T) {
-	if Assistant != WorkbenchMessageDeltaEventRole("assistant") {
-		t.Fatalf("role = %q", Assistant)
-	}
-}
-
 func TestKubernetesResourceSearchGeneratedShape(t *testing.T) {
 	result := KubernetesResourceSearchResult{
 		Items: []KubernetesResourceSearchItem{
@@ -125,43 +119,6 @@ func TestDeliveryBatchInputPreservesSourceChoice(t *testing.T) {
 	}
 }
 
-func TestLegacyEnumAliasesRemainSourceCompatible(t *testing.T) {
-	if Allow != ScopeGrantEffect("allow") || Deny != ScopeGrantEffect("deny") {
-		t.Fatalf("scope grant effect aliases = %q/%q", Allow, Deny)
-	}
-	if ListAIGatewayRelayModelCallsParamsStatusSuccess != ListAIGatewayRelayModelCallsParamsStatus("success") ||
-		ListAIGatewayRelayModelCallsParamsStatusFailure != ListAIGatewayRelayModelCallsParamsStatus("failure") ||
-		ListAIGatewayRelayModelCallsParamsStatusCancelled != ListAIGatewayRelayModelCallsParamsStatus("cancelled") ||
-		ListAIGatewayRelayModelCallsParamsStatusClientCancelled != ListAIGatewayRelayModelCallsParamsStatus("client_cancelled") ||
-		ListAIGatewayRelayModelCallsParamsStatusRateLimited != ListAIGatewayRelayModelCallsParamsStatus("rate_limited") ||
-		ListAIGatewayRelayModelCallsParamsStatusPolicyDenied != ListAIGatewayRelayModelCallsParamsStatus("policy_denied") {
-		t.Fatalf("relay model call status aliases changed")
-	}
-	if TCP != DockerContainerPortInputProtocolTCP || UDP != DockerContainerPortInputProtocolUDP {
-		t.Fatalf("docker protocol aliases = %q/%q", TCP, UDP)
-	}
-	if Critical != MarketplaceAdvisorySeverityCritical ||
-		High != MarketplaceAdvisorySeverityHigh ||
-		Medium != MarketplaceAdvisorySeverityMedium ||
-		Low != MarketplaceAdvisorySeverityLow {
-		t.Fatalf("marketplace severity aliases = %q/%q/%q/%q", Critical, High, Medium, Low)
-	}
-	if ListAIGatewayRelayUpstreamsParamsStatusActive != Active ||
-		ListAIGatewayRelayUpstreamsParamsStatusDegraded != Degraded ||
-		ListAIGatewayRelayUpstreamsParamsStatusDisabled != Disabled {
-		t.Fatalf("relay status aliases changed")
-	}
-}
-
-func TestIdentityAndEnvironmentEnumAliasesRemainSourceCompatible(t *testing.T) {
-	if OIDC != IdentityProviderUserMetadataProtocolOIDC || Proxy != IdentityProviderUserMetadataProtocolProxy || Saml != IdentityProviderUserMetadataProtocolSaml {
-		t.Fatal("identity provider protocol aliases changed")
-	}
-	if ObserveOnly != PersonalEnvironmentTemplateModeObserveOnly || RestrictedWrite != PersonalEnvironmentTemplateModeRestrictedWrite {
-		t.Fatal("personal environment template mode aliases changed")
-	}
-}
-
 func TestApprovalScopeKeepsMapCompatibility(t *testing.T) {
 	var item ApprovalRequest
 	if err := json.Unmarshal([]byte(`{"resourceScope":{"projectId":"project-1","invocationScopes":[{"hostId":"host-1","projectId":"project-1"}]}}`), &item); err != nil {
@@ -195,7 +152,6 @@ func TestNetworkProxyInputsRemainInGoSDK(t *testing.T) {
 		value any
 	}{
 		{`{"id":"proxy-a","name":"Proxy A","engine":"mihomo","host":"host-a"}`, &NetworkProxyInstanceInput{}},
-		{`{"expectedRevision":3,"enabled":false,"content":"mode: rule"}`, &NetworkProxyConfigurationInput{}},
 	} {
 		if err := json.Unmarshal([]byte(input.raw), input.value); err != nil {
 			t.Fatal(err)
@@ -255,18 +211,5 @@ func TestEnvironmentServiceReferenceInputRoundTrip(t *testing.T) {
 				t.Fatalf("reference CAS fields or presence changed: %s", encoded)
 			}
 		})
-	}
-}
-
-func TestDeliveryReferenceEnumCompatibility(t *testing.T) {
-	for _, value := range []DeliveryPlanStatus{Confirmed, Confirming, Draft, WaitingApproval} {
-		if !value.Valid() {
-			t.Fatalf("published Plan status %q is invalid", value)
-		}
-	}
-	for _, value := range []PersonalAgentAccessDecisionStatus{Approved, Rejected, Revoked} {
-		if !value.Valid() {
-			t.Fatalf("published access decision %q is invalid", value)
-		}
 	}
 }

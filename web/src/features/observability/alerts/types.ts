@@ -85,3 +85,9 @@ export interface HealAlertInput {
   eventId: string
   policyId: string
 }
+
+export interface HealingRequestReceipt {
+  protocol: string
+  idempotencyKey: string
+  run: HealingRun
+}

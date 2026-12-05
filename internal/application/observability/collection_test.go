@@ -98,8 +98,11 @@ func newCollectionTestService(t *testing.T, now time.Time, authorizer domainacce
 		DataSources: &memoryDataSources{items: map[string]domainobservability.DataSource{}},
 		Permissions: appaccess.NewPermissionResolver(observabilityRoleReader{"admin": {
 			appaccess.PermPlatformClustersView,
-			appaccess.PermObserveLogCollectionManage,
-			appaccess.PermObserveLogDataSourcesManage,
+			"platform.observability.logging.enable",
+			"platform.observability.logging.disable",
+			appaccess.ManagedActionPermission(appaccess.PermObserveLogDataSourcesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermObserveLogDataSourcesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermObserveLogDataSourcesManage, "validate"),
 		}}),
 		Logs: &recordingLogRegistry{}, Keys: keys,
 	})

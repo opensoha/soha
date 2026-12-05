@@ -28,4 +28,36 @@ describe('alert api', () => {
       '/alert-delivery-logs?alertId=event%2Fa',
     ])
   })
+
+  it('submits healing requests with strict two-key JSON and unwraps receipt.run', async () => {
+    const run = {
+      id: 'run-1',
+      policyId: 'policy-1',
+      eventId: 'event/a',
+      status: 'pending_approval',
+      createdAt: '2026-05-06T10:00:00Z',
+      updatedAt: '2026-05-06T10:00:00Z',
+    }
+    const idempotencyKey = '11111111-2222-4333-8444-555555555555'
+    const uuidSpy = vi.spyOn(crypto, 'randomUUID').mockReturnValue(idempotencyKey)
+    apiMocks.post.mockResolvedValueOnce({
+      data: {
+        protocol: 'healing-request-v1',
+        idempotencyKey,
+        run,
+      },
+    })
+
+    try {
+      await expect(
+        observabilityAlertApi.heal({ eventId: 'event/a', policyId: 'policy-1' }),
+      ).resolves.toEqual(run)
+      expect(apiMocks.post).toHaveBeenCalledWith('/alert-events/event%2Fa/healing-requests', {
+        policyId: 'policy-1',
+        idempotencyKey,
+      })
+    } finally {
+      uuidSpy.mockRestore()
+    }
+  })
 })

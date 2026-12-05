@@ -362,23 +362,29 @@ func (s *Service) validateCollectionPlanAccess(ctx context.Context, principal do
 	blockers := make([]string, 0)
 	for _, namespace := range plan.NamespaceAllowlist {
 		if validKubernetesName(namespace) {
-			if err := s.authorizeCollectionScope(ctx, principal, connection, namespace, "Pod", domainaccess.ActionLogs); err != nil {
+			if err := s.authorizeCollectionScope(ctx, principal, connection, namespace, "Pod", domainaccess.ActionLogs, appaccess.PermPlatformPodsLogs); err != nil {
 				blockers = append(blockers, fmt.Sprintf("No log access to namespace %q.", namespace))
 			}
 		}
 	}
 	if len(plan.NamespaceAllowlist) == 0 {
-		if err := s.authorizeCollectionScope(ctx, principal, connection, "", "Pod", domainaccess.ActionLogs); err != nil {
+		if err := s.authorizeCollectionScope(ctx, principal, connection, "", "Pod", domainaccess.ActionLogs, appaccess.PermPlatformPodsLogs); err != nil {
 			blockers = append(blockers, "Cluster-wide collection requires cluster-wide Pod log access; select authorized namespaces instead.")
 		}
 	}
 	if plan.Namespace != "" {
-		if err := s.authorizeCollectionScope(ctx, principal, connection, plan.Namespace, "HelmRelease", domainaccess.ActionCreate); err != nil {
+		if err := s.authorizeCollectionScope(ctx, principal, connection, plan.Namespace, "HelmRelease", domainaccess.ActionCreate, "platform.helm.releases.create"); err != nil {
 			blockers = append(blockers, "No permission to install a Helm release in the selected namespace.")
 		}
 		if plan.Profile == sohaapi.LogCollectionProfileStarter {
-			for _, action := range []domainaccess.Action{domainaccess.ActionList, domainaccess.ActionUpdate} {
-				if err := s.authorizeCollectionScope(ctx, principal, connection, plan.Namespace, "PortForward", action); err != nil {
+			for _, check := range []struct {
+				action        domainaccess.Action
+				permissionKey string
+			}{
+				{action: domainaccess.ActionList, permissionKey: "platform.network.port-forwards.view"},
+				{action: domainaccess.ActionUpdate, permissionKey: "platform.network.port-forwards.create"},
+			} {
+				if err := s.authorizeCollectionScope(ctx, principal, connection, plan.Namespace, "PortForward", check.action, check.permissionKey); err != nil {
 					blockers = append(blockers, "No permission to manage the Loki query tunnel in the selected namespace.")
 				}
 			}
@@ -446,12 +452,12 @@ func (s *Service) collectionConnection(ctx context.Context, clusterID string) (s
 	return connection.Summary.ID, connection, nil
 }
 
-func (s *Service) authorizeCollectionScope(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, namespace, kind string, action domainaccess.Action) error {
+func (s *Service) authorizeCollectionScope(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, namespace, kind string, action domainaccess.Action, permissionKey string) error {
 	if s.collection.Access == nil {
 		return fmt.Errorf("%w: collection access policy is unavailable", apperrors.ErrAccessDenied)
 	}
 	decision, err := s.collection.Access.Authorize(ctx, domainaccess.Request{
-		Principal: principal, Action: action,
+		PermissionKey: permissionKey, Principal: principal, Action: action,
 		Subject:   domainaccess.SubjectAttributes{UserID: principal.UserID, Roles: principal.Roles, Teams: principal.Teams, Projects: principal.Projects, Tags: principal.Tags},
 		Cluster:   domainaccess.ClusterAttributes{ClusterID: connection.Summary.ID, Region: connection.Summary.Region, Environment: connection.Summary.Environment, Labels: connection.Summary.Labels},
 		Namespace: domainaccess.NamespaceAttributes{Namespace: namespace}, Resource: domainaccess.ResourceAttributes{Kind: kind},

@@ -480,11 +480,17 @@ func (s *Service) authorizeManifest(ctx context.Context, principal domainidentit
 	if s.authorizer == nil {
 		return nil
 	}
-	if permissionKey == "" && (action == domainaccess.ActionView || action == domainaccess.ActionList || action == domainaccess.ActionWatch) {
-		permissionKey = appaccess.PermDeliveryApplicationsView
-	}
-	if permissionKey == "" && action == domainaccess.ActionTrigger {
-		permissionKey = appaccess.ManagedActionPermission(appaccess.PermDeliveryManifestDeploymentsManage, "trigger")
+	if permissionKey == "" {
+		switch action {
+		case domainaccess.ActionView, domainaccess.ActionList, domainaccess.ActionWatch:
+			permissionKey = appaccess.PermDeliveryApplicationsView
+		case domainaccess.ActionTrigger:
+			permissionKey = appaccess.ManagedActionPermission(appaccess.PermDeliveryManifestDeploymentsManage, "trigger")
+		case domainaccess.ActionCreate, domainaccess.ActionUpdate:
+			permissionKey = appaccess.PermDeliveryApplicationsUpdate
+		case domainaccess.ActionDelete:
+			permissionKey = appaccess.PermDeliveryApplicationsDelete
+		}
 	}
 	request := domainaccess.Request{
 		PermissionKey: permissionKey,

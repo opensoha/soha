@@ -282,7 +282,6 @@ const requiredOpenapiFixtureSchemas = [
   "SoftwarePackageURLImportRequest",
   "SoftwareStorage",
   "GovernanceStatusEnvelope",
-  "MCPCapabilityListEnvelope",
   "CloudExtensionPointListEnvelope",
   "WorkbenchStreamEvent",
   "WorkbenchTaskIntent",
@@ -547,10 +546,8 @@ async function validatePermissionCatalog() {
   }
   const definitions = new Map(catalog.permissions.map((permission) => [permission.key, permission]));
   for (const permission of catalog.permissions) {
-    for (const replacement of permission.replacedBy ?? []) {
-      if (!definitions.has(replacement)) {
-        throw new Error(`${permission.key} references unknown replacement ${replacement}`);
-      }
+    if (permission.status !== "active") {
+      throw new Error(`${permission.key} must have active status`);
     }
   }
   return definitions;
@@ -733,8 +730,7 @@ function validateAuthProfileContract(openapi) {
 
 function validateReleasedScopeGrantOperations(openapi) {
   const operations = {
-    "/access/scope-grants": { get: "listScopeGrants", post: "createScopeGrant" },
-    "/access/scope-grants/{scopeGrantID}": { put: "updateScopeGrant", delete: "deleteScopeGrant" },
+    "/access/scope-grants": { get: "listScopeGrants" },
   };
   for (const [path, methods] of Object.entries(operations)) {
     for (const [method, operationId] of Object.entries(methods)) {

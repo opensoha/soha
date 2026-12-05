@@ -15,7 +15,6 @@ import (
 type WorkflowService interface {
 	List(context.Context, domainidentity.Principal, string, string, int) ([]domainworkflow.Run, error)
 	Get(context.Context, domainidentity.Principal, string) (domainworkflow.Run, error)
-	Trigger(context.Context, domainidentity.Principal, domainworkflow.Input) (domainworkflow.Run, error)
 	Approve(context.Context, domainidentity.Principal, string, string) (domainworkflow.Run, error)
 	Reject(context.Context, domainidentity.Principal, string, string) (domainworkflow.Run, error)
 }
@@ -46,38 +45,6 @@ func (h *WorkflowHandler) Get(c *gin.Context) {
 		return
 	}
 	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *WorkflowHandler) Trigger(c *gin.Context) {
-	var req dto.TriggerWorkflowRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid workflow trigger payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.service.Trigger(c.Request.Context(), principal, domainworkflow.Input{
-		ApplicationID:            req.ApplicationID,
-		ApplicationEnvironmentID: req.ApplicationEnvironmentID,
-		WorkflowName:             req.WorkflowName,
-		ClusterID:                req.ClusterID,
-		Namespace:                req.Namespace,
-		DeploymentName:           req.DeploymentName,
-		BuildSourceID:            req.BuildSourceID,
-		RefType:                  req.RefType,
-		RefName:                  req.RefName,
-		ImageTag:                 req.ImageTag,
-		ReleaseName:              req.ReleaseName,
-		ContainerName:            req.ContainerName,
-		Variables:                req.Variables,
-		BuildArgs:                req.BuildArgs,
-		TriggerBuild:             req.TriggerBuild,
-		TriggerRelease:           req.TriggerRelease,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusAccepted, item)
 }
 
 func (h *WorkflowHandler) Approve(c *gin.Context) {

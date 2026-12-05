@@ -121,7 +121,14 @@ func TestAdminResetUserMFARevokesCredentialsCodesChallengesAndSessions(t *testin
 	repo.recoveryCodes = []domainmfa.RecoveryCode{{ID: "code-1", UserID: "user-1"}}
 	repo.challenges["challenge-1"] = domainmfa.Challenge{ID: "challenge-1", UserID: "user-1"}
 	service := testService(t, repo, now)
-	service.SetPermissionResolver(appaccess.NewPermissionResolver(mfaRolePermissions{"admin": {appaccess.PermAccessUsersManage}}))
+	service.SetPermissionResolver(appaccess.NewPermissionResolver(mfaRolePermissions{"admin": {
+		appaccess.ManagedActionPermission(appaccess.PermAccessUsersManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessUsersManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessUsersManage, "replace-roles"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessUsersManage, "replace-teams"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessUsersManage, "revoke-sessions"),
+		appaccess.ManagedActionPermission(appaccess.PermAccessUsersManage, "update"),
+	}}))
 	principal := domainidentity.Principal{UserID: "admin-1", Roles: []string{"admin"}}
 
 	result, err := service.AdminResetUserMFA(t.Context(), principal, "user-1", sohaapi.MFAAdminResetRequest{Reason: "lost device", RevokeSessions: true})

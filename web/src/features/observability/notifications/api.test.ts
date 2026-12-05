@@ -16,7 +16,6 @@ describe('notification api', () => {
       observabilityNotificationApi.listPreviewEvents(),
       observabilityNotificationApi.listPolicies(),
       observabilityNotificationApi.listTemplates(),
-      observabilityNotificationApi.listRoutes(),
       observabilityNotificationApi.listSilences(),
       observabilityNotificationApi.listOncallSchedules(),
       observabilityNotificationApi.listOncallPolicies(),
@@ -27,32 +26,35 @@ describe('notification api', () => {
       '/alert-events?limit=20',
       '/notification-policies',
       '/notification-templates',
-      '/alert-routes',
       '/alert-silences',
       '/oncall/schedules',
       '/oncall/escalation-policies',
     ])
   })
 
-  it('preserves compatibility route writes and encoded policy preview', async () => {
+  it('preserves canonical policy writes and encoded policy preview', async () => {
     apiMocks.post.mockResolvedValue({})
     apiMocks.put.mockResolvedValue({})
     apiMocks.get.mockResolvedValue({ data: [{ channelId: 'channel-1' }] })
     const payload = {
       name: 'Critical',
       matchers: { severity: 'critical' },
-      channelIds: ['channel-1'],
+      processorChain: ['template_render'],
+      channelRefs: ['channel-1'],
+      oncallRef: '',
+      sendResolved: false,
+      cooldownSeconds: 0,
       enabled: true,
     }
 
-    await observabilityNotificationApi.createRoute(payload)
-    await observabilityNotificationApi.updateRoute({ id: 'route-1', payload })
+    await observabilityNotificationApi.createPolicy(payload)
+    await observabilityNotificationApi.updatePolicy({ id: 'policy-1', payload })
     await expect(
       observabilityNotificationApi.preview({ policyId: 'policy-1', eventId: 'event/a' }),
     ).resolves.toEqual([{ channelId: 'channel-1' }])
 
-    expect(apiMocks.post).toHaveBeenCalledWith('/alert-routes', payload)
-    expect(apiMocks.put).toHaveBeenCalledWith('/alert-routes/route-1', payload)
+    expect(apiMocks.post).toHaveBeenCalledWith('/notification-policies', payload)
+    expect(apiMocks.put).toHaveBeenCalledWith('/notification-policies/policy-1', payload)
     expect(apiMocks.get).toHaveBeenCalledWith(
       '/notification-policies/policy-1/preview?eventId=event%2Fa',
     )

@@ -149,7 +149,7 @@ func (s *DeclarativeService) UpdateSource(ctx context.Context, principal domaini
 	if err != nil {
 		return domainmanifest.Source{}, err
 	}
-	if _, err := s.base.authorizePackage(ctx, principal, domainaccess.ActionUpdate, item); err != nil {
+	if _, err := s.base.authorizePackage(ctx, principal, domainaccess.ActionUpdate, item, appaccess.ManagedActionPermission(appaccess.PermDeliveryManifestSourcesManage, "update")); err != nil {
 		return domainmanifest.Source{}, err
 	}
 	existing, err := s.repository.GetSource(ctx, item.ID)

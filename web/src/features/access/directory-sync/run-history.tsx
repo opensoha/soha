@@ -18,7 +18,7 @@ export function DirectoryRunHistory({
 }: {
   canSync: boolean
   loading: boolean
-  onCancel: () => void
+  onCancel: (runId: string) => void
   runs: DirectorySyncRun[]
   unavailable?: boolean
 }) {
@@ -48,7 +48,7 @@ export function DirectoryRunHistory({
       render: (value?: string) => (value ? <Text type="danger">{value}</Text> : '-'),
     },
   ]
-  const hasRunning = runs.some((run) => run.status === 'queued' || run.status === 'running')
+  const activeRun = runs.find((run) => run.status === 'queued' || run.status === 'running')
 
   if (unavailable) return null
   if (!loading && runs.length === 0) {
@@ -64,8 +64,8 @@ export function DirectoryRunHistory({
 
   return (
     <>
-      {canSync && hasRunning ? (
-        <Button danger size="small" icon={<StopOutlined />} onClick={onCancel}>
+      {canSync && activeRun ? (
+        <Button danger size="small" icon={<StopOutlined />} onClick={() => onCancel(activeRun.id)}>
           取消当前同步
         </Button>
       ) : null}

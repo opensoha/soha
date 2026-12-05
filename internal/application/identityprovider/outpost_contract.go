@@ -128,11 +128,14 @@ func (s *Service) HeartbeatIdentityOutpostRuntime(ctx context.Context, outpostID
 		}
 	}
 	outpost.Status = domainprovider.OutpostStatusDegraded
+	outpost.RuntimeStatus = "degraded"
 	switch request.Status {
 	case sohaapi.IdentityOutpostHeartbeatRequestStatusHealthy:
 		outpost.Status = domainprovider.OutpostStatusOnline
+		outpost.RuntimeStatus = "available"
 	case sohaapi.IdentityOutpostHeartbeatRequestStatusUnavailable:
 		outpost.Status = domainprovider.OutpostStatusOffline
+		outpost.RuntimeStatus = "unavailable"
 	case sohaapi.IdentityOutpostHeartbeatRequestStatusDegraded:
 	default:
 		return sohaapi.IdentityOutpostHeartbeat{}, fmt.Errorf("%w: invalid outpost heartbeat status", apperrors.ErrInvalidArgument)
@@ -141,7 +144,6 @@ func (s *Service) HeartbeatIdentityOutpostRuntime(ctx context.Context, outpostID
 	outpost.LastSeenAt, outpost.LastHeartbeatAt, outpost.UpdatedAt = &now, &now, now
 	outpost.AppliedConfigurationVersion = request.ConfigurationVersion
 	outpost.ConfigurationExpiresAt = request.ConfigurationExpiresAt
-	outpost.RuntimeStatus = runtimeStatusFromOutpostStatus(outpost.Status)
 	outpost.RuntimeReason = strings.TrimSpace(request.ErrorCode)
 	outpost.RuntimeVersion = strings.TrimSpace(request.RuntimeVersion)
 	outpost.Version = outpost.RuntimeVersion

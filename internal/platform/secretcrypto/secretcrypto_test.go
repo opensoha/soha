@@ -92,13 +92,14 @@ func TestDecryptStringReturnsPlaintext(t *testing.T) {
 	}
 }
 
-func TestDecryptStringKeepsLegacyPlaintext(t *testing.T) {
-	plaintext, err := DecryptString("stable-test-key-32-bytes-or-more", "legacy-token")
-	if err != nil {
-		t.Fatalf("DecryptString returned error: %v", err)
+func TestDecryptStringRejectsUnencryptedPlaintext(t *testing.T) {
+	if _, err := DecryptString("stable-test-key-32-bytes-or-more", "plaintext-token"); !errors.Is(err, ErrUnencryptedSecret) {
+		t.Fatalf("DecryptString error = %v, want ErrUnencryptedSecret", err)
 	}
-	if plaintext != "legacy-token" {
-		t.Fatalf("DecryptString() = %q, want legacy-token", plaintext)
+	active, _ := keyring.NewKey("active-key", "active-stable-test-key-32-bytes-long", time.Now(), nil)
+	keys, _ := keyring.New(active, nil)
+	if _, err := DecryptStringWithKeyring(keys, "plaintext-token"); !errors.Is(err, ErrUnencryptedSecret) {
+		t.Fatalf("DecryptStringWithKeyring error = %v, want ErrUnencryptedSecret", err)
 	}
 }
 
@@ -112,8 +113,8 @@ func TestSecretStorageLabel(t *testing.T) {
 	if got := SecretStorageLabel(""); got != SecretStorageNone {
 		t.Fatalf("SecretStorageLabel(\"\") = %q, want %q", got, SecretStorageNone)
 	}
-	if got := SecretStorageLabel("legacy-token"); got != SecretStorageLegacyPlaintext {
-		t.Fatalf("SecretStorageLabel(legacy-token) = %q, want %q", got, SecretStorageLegacyPlaintext)
+	if got := SecretStorageLabel("plaintext-token"); got != SecretStorageUnencrypted {
+		t.Fatalf("SecretStorageLabel(plaintext-token) = %q, want %q", got, SecretStorageUnencrypted)
 	}
 	if got := SecretStorageLabel(Prefix + "payload"); got != SecretStorageEncrypted {
 		t.Fatalf("SecretStorageLabel(encrypted) = %q, want %q", got, SecretStorageEncrypted)

@@ -37,10 +37,6 @@ type ClaimExecutionTaskRequest struct {
 	RuntimeEndpoint string   `json:"runtimeEndpoint"`
 }
 
-type ExecutionTaskActionRequest struct {
-	Reason string `json:"reason"`
-}
-
 type DeliveryBlueprintFileRequest struct {
 	Path     string `json:"path"`
 	Kind     string `json:"kind"`

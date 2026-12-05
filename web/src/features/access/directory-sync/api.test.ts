@@ -38,4 +38,40 @@ describe('directory sync api', () => {
       '/access/directory-connections/dir%2F1/events/event%2F1/retry',
     )
   })
+
+  it('starts sync through /sync-requests and cancels an active run by run id', async () => {
+    const run = {
+      id: 'run/1',
+      connectionId: 'dir/1',
+      trigger: 'manual',
+      status: 'queued',
+    }
+    const idempotencyKey = '11111111-2222-4333-8444-555555555555'
+    const uuidSpy = vi.spyOn(crypto, 'randomUUID').mockReturnValue(idempotencyKey)
+    apiMock.post
+      .mockResolvedValueOnce({
+        data: {
+          protocol: 'directory-sync-request-v1',
+          idempotencyKey,
+          run,
+        },
+      })
+      .mockResolvedValueOnce(undefined)
+
+    try {
+      await expect(directorySyncApi.startSync('dir/1')).resolves.toBe(run)
+      await expect(directorySyncApi.cancelSync('dir/1', 'run/1')).resolves.toBeUndefined()
+      expect(apiMock.post).toHaveBeenNthCalledWith(
+        1,
+        '/access/directory-connections/dir%2F1/sync-requests',
+        { idempotencyKey },
+      )
+      expect(apiMock.post).toHaveBeenNthCalledWith(
+        2,
+        '/access/directory-connections/dir%2F1/runs/run%2F1/cancel',
+      )
+    } finally {
+      uuidSpy.mockRestore()
+    }
+  })
 })

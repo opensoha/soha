@@ -1242,7 +1242,7 @@ func TestPVEAdapterGetConsoleURLReturnsBackendWebsocketURL(t *testing.T) {
 	if !result.Ready || result.Provider != "pve" || result.ProxyMode != "backend-ws-proxy" {
 		t.Fatalf("result = %#v", result)
 	}
-	if result.URL != "/api/v1/virtualization/vms/vm-local/console/novnc" {
+	if result.URL != "/api/v1/virtualization/vms/vm-local/console/vnc" {
 		t.Fatalf("result.URL = %q", result.URL)
 	}
 	if !strings.Contains(result.BackendURL, "/api2/json/nodes/pve-a/qemu/101/vncwebsocket") || !strings.Contains(result.BackendURL, "port=5901") || !strings.Contains(result.BackendURL, "vncticket=ticket-1") {

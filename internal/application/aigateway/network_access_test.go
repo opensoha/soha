@@ -327,7 +327,7 @@ func TestApprovedNetworkAccessGrantPreservesPrivateActorSession(t *testing.T) {
 	}}}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
 		"operator": {appaccess.PermAIGatewayInvoke, appaccess.PermNetworkAccessAccessGrantsCreate},
-		"admin":    {appaccess.PermAIGatewayManage, appaccess.PermAIGatewayInvoke},
+		"admin":    testGatewayManagePermissions(appaccess.PermAIGatewayInvoke),
 	}}), nil, repo)
 	grants := &fakeNetworkAccessGrantService{item: domainnetworkruntime.AccessGrant{
 		ID: "grant-1", SubjectID: "user-1", DeviceID: "device-1", SiteID: "site-1", NetworkSpaceID: "space-1",

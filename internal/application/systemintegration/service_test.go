@@ -495,7 +495,13 @@ func TestLegacyReferenceMethodsForwardSearchAndBoundedLimit(t *testing.T) {
 
 func testIntegrationService(t *testing.T, repo domain.Repository) *Service {
 	t.Helper()
-	return New(repo, appaccess.NewPermissionResolver(integrationRoleReader{"admin": {appaccess.PermSettingsSystemIntegrationsView, appaccess.PermSettingsSystemIntegrationsManage}}), nil, nil, testKeyring(t))
+	return New(repo, appaccess.NewPermissionResolver(integrationRoleReader{"admin": {
+		appaccess.PermSettingsSystemIntegrationsView,
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "test"),
+	}}), nil, nil, testKeyring(t))
 }
 
 func testKeyring(t *testing.T) keyring.Ring {

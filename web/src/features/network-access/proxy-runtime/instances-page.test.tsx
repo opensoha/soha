@@ -101,8 +101,19 @@ beforeEach(() => {
   ]
   state.instances = [
     instance({}),
-    instance({ id: 'proxy-singbox', name: 'Sing-box legacy', engine: 'sing-box' }),
-    instance({ id: 'proxy-v2ray', name: 'V2Ray legacy', engine: 'v2ray' }),
+    instance({
+      id: 'proxy-external',
+      name: 'External active',
+      engine: 'external',
+      engineDescriptor: {
+        engineId: 'custom-kernel',
+        adapterId: 'adapter-1',
+        version: '1.0.0',
+        protocolMajor: 1,
+        protocolMinor: 0,
+        capabilities: [],
+      },
+    }),
   ]
 })
 
@@ -140,26 +151,21 @@ async function click(element: Element | null | undefined) {
   await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
 }
 
-describe('proxy instance retirement', () => {
-  it.each(['Sing-box legacy', 'V2Ray legacy'])(
-    'keeps %s readable while blocking configuration',
-    async (name) => {
-      await render()
-      expect(container.textContent).toContain('旧版 · 只读')
-      const trigger = container.querySelector(`button[aria-label="更多操作：${name}"]`)
-      await click(trigger)
-      const items = [...document.body.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item')]
-      const configure = items.find((item) => item.textContent === '配置')
-      expect(configure).toBeDefined()
-      expect(configure!.className).toContain('ant-dropdown-menu-item-disabled')
-      const history = items.find((item) => item.textContent === '历史')
-      expect(history).toBeDefined()
-      expect(history!.className).not.toContain('ant-dropdown-menu-item-disabled')
-    },
-  )
-
-  it('offers only supported engines when creating an instance', async () => {
+describe('proxy instances supported engines', () => {
+  it('offers only supported engines in the filter and create modal without legacy read-only badges', async () => {
     await render()
+    expect(container.textContent).not.toContain('旧版 · 只读')
+    const filterSelect = container.querySelector('.ant-select-content')
+    expect(filterSelect).not.toBeNull()
+    await act(async () => {
+      filterSelect!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    })
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
+    const filterOptions = [...document.body.querySelectorAll('.ant-select-item-option')].map(
+      (option) => option.textContent,
+    )
+    expect(filterOptions).toEqual(['mihomo', 'external'])
+
     const add = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent?.replace(/\s/g, '') === '新增实例',
     )
@@ -172,7 +178,9 @@ describe('proxy instance retirement', () => {
       select!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     })
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
-    const options = [...document.body.querySelectorAll('.ant-select-item-option')].map(
+    const dropdowns = [...document.body.querySelectorAll('.ant-select-dropdown')]
+    const createDropdown = dropdowns[dropdowns.length - 1]
+    const options = [...createDropdown.querySelectorAll('.ant-select-item-option')].map(
       (option) => option.textContent,
     )
     expect(options).toEqual(['mihomo', 'external'])

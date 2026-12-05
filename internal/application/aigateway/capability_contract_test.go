@@ -33,7 +33,7 @@ func (s *contractDockerService) GetOperation(_ context.Context, _ domainidentity
 
 func contractTestService(repo *memoryGatewayRepository, docker *contractDockerService) *Service {
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-		"admin":     {appaccess.PermAIGatewayManage},
+		"admin":     testGatewayManagePermissions(),
 		"developer": {appaccess.PermAIGatewayView, appaccess.PermAIGatewayInvoke, appaccess.PermDockerProjectsDeploy, appaccess.PermDockerOperationsView},
 	}}), nil, repo)
 	service.docker = docker

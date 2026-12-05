@@ -47,7 +47,7 @@ type Provider struct {
 	Type                    string         `json:"type"`
 	Enabled                 bool           `json:"enabled"`
 	Config                  map[string]any `json:"config,omitempty"`
-	SecretRefs              map[string]any `json:"secretRefs,omitempty"`
+	SecretRefs              map[string]any `json:"-"`
 	ConfiguredSecretAliases []string       `json:"configuredSecretAliases,omitempty"`
 	Status                  string         `json:"status"`
 	CreatedBy               string         `json:"createdBy,omitempty"`
@@ -75,7 +75,6 @@ type ProviderFilter struct {
 }
 
 type OIDCClient struct {
-	GrantTypes                   []string  `json:"grantTypes"`
 	ID                           string    `json:"id"`
 	ProviderID                   string    `json:"providerId"`
 	ClientID                     string    `json:"clientId"`
@@ -99,7 +98,6 @@ type OIDCClient struct {
 }
 
 type OIDCClientInput struct {
-	GrantTypes             []string `json:"grantTypes"`
 	ProviderID             string   `json:"providerId"`
 	ClientID               string   `json:"clientId"`
 	ClientType             string   `json:"clientType"`
@@ -136,9 +134,9 @@ type Outpost struct {
 	ForwardAuthURL              string             `json:"forwardAuthUrl,omitempty"`
 	Token                       string             `json:"token,omitempty"`
 	TokenHash                   string             `json:"-"`
-	Status                      string             `json:"status"`
-	Version                     string             `json:"version,omitempty"`
-	LastSeenAt                  *time.Time         `json:"lastSeenAt,omitempty"`
+	Status                      string             `json:"-"`
+	Version                     string             `json:"-"`
+	LastSeenAt                  *time.Time         `json:"-"`
 	ConfigurationVersion        int64              `json:"configurationVersion"`
 	AppliedConfigurationVersion int64              `json:"appliedConfigurationVersion"`
 	ConfigurationExpiresAt      *time.Time         `json:"configurationExpiresAt,omitempty"`
@@ -167,14 +165,11 @@ type OutpostInput struct {
 	Mode           string         `json:"mode"`
 	Endpoint       string         `json:"endpoint"`
 	ForwardAuthURL string         `json:"forwardAuthUrl"`
-	Status         string         `json:"status"`
-	Version        string         `json:"version"`
 	Metadata       map[string]any `json:"metadata"`
 }
 
 type OutpostFilter struct {
 	Mode   string
-	Status string
 	Limit  int
 	Offset int
 }

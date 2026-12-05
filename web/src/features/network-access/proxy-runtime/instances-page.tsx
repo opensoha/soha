@@ -43,9 +43,7 @@ import { createEnrollment, createInstance, updateConfiguration } from './api'
 import { proxyKeys, proxyQueries } from './queries'
 import './styles.css'
 import { ProxyConfigurationHistoryModal } from './history'
-import { isRetiredEngine } from './engines'
 const supportedEngines: NetworkProxyInstanceInput['engine'][] = ['mihomo', 'external']
-const filterEngines: NetworkProxyEngine[] = ['mihomo', 'sing-box', 'v2ray', 'external']
 export default function ProxyInstancesPage() {
   const navigate = useNavigate()
   const { t, localeCode } = useI18n()
@@ -157,14 +155,9 @@ export default function ProxyInstancesPage() {
       dataIndex: 'engine',
       width: 170,
       render: (value: string, item) => (
-        <Space orientation="vertical" size={4}>
-          <MetadataTag
-            label={value === 'external' ? (item.engineDescriptor?.engineId ?? value) : value}
-          />
-          {isRetiredEngine(item.engine) ? (
-            <MetadataTag label={text('旧版 · 只读', 'Legacy · read-only')} />
-          ) : null}
-        </Space>
+        <MetadataTag
+          label={value === 'external' ? (item.engineDescriptor?.engineId ?? value) : value}
+        />
       ),
     },
     {
@@ -266,7 +259,7 @@ export default function ProxyInstancesPage() {
                     key: 'configure',
                     icon: <SettingOutlined />,
                     label: t('networkAccess.proxyRuntime.configure', '配置'),
-                    disabled: operationBlocked || isRetiredEngine(item.engine),
+                    disabled: operationBlocked,
                     onClick: () => {
                       setConfigurationTarget(item)
                       configurationForm.setFieldsValue({
@@ -280,7 +273,7 @@ export default function ProxyInstancesPage() {
                   },
                 ]
               : []),
-            ...(canEnroll && !isRetiredEngine(item.engine)
+            ...(canEnroll
               ? [
                   {
                     key: 'enroll',
@@ -319,7 +312,7 @@ export default function ProxyInstancesPage() {
       <Typography.Text type="secondary">
         {t(
           'networkAccess.proxyRuntime.instanceScope',
-          '管理服务器上的 Mihomo 和已登记的外部内核实例。配置由已登记的 Linux 运行时拉取并应用。历史 sing-box 和 V2Ray 实例可查看和停止。',
+          '管理服务器上的 Mihomo 和已登记的外部内核实例。配置由已登记的 Linux 运行时拉取并应用。',
         )}
       </Typography.Text>
       <ContextFeedback
@@ -359,7 +352,7 @@ export default function ProxyInstancesPage() {
             placeholder={t('networkAccess.proxyRuntime.allEngines', '全部引擎')}
             value={draftEngine}
             onChange={setDraftEngine}
-            options={filterEngines.map((value) => ({ value, label: value }))}
+            options={supportedEngines.map((value) => ({ value, label: value }))}
           />
         </ManagementQueryField>
       </ManagementQueryPanel>
@@ -399,7 +392,7 @@ export default function ProxyInstancesPage() {
       />
       <ProxyConfigurationHistoryModal
         instance={historyTarget}
-        canUpdate={canUpdate && !isRetiredEngine(historyTarget?.engine)}
+        canUpdate={canUpdate}
         disabled={operationBlocked}
         open={Boolean(historyTarget)}
         onClose={() => setHistoryTarget(undefined)}
@@ -417,7 +410,6 @@ export default function ProxyInstancesPage() {
         onOk={() => {
           if (canCreate && !readDenied)
             void createForm.validateFields().then((values) => {
-              if (isRetiredEngine(values.engine)) return
               create.mutate({
                 ...values,
                 engineDescriptor:
@@ -504,12 +496,7 @@ export default function ProxyInstancesPage() {
             ? `${t('networkAccess.proxyRuntime.configure', '配置')} · ${configurationTarget.name}`
             : ''
         }
-        open={
-          canUpdate &&
-          Boolean(configurationTarget) &&
-          !readDenied &&
-          !isRetiredEngine(configurationTarget?.engine)
-        }
+        open={canUpdate && Boolean(configurationTarget) && !readDenied}
         destroyOnHidden
         width={760}
         confirmLoading={configure.isPending}
@@ -517,13 +504,7 @@ export default function ProxyInstancesPage() {
           if (!operationBlocked) (() => setConfigurationTarget(undefined))()
         }}
         onOk={() => {
-          if (
-            !configurationTarget ||
-            !canUpdate ||
-            readDenied ||
-            isRetiredEngine(configurationTarget.engine)
-          )
-            return
+          if (!configurationTarget || !canUpdate || readDenied) return
           void configurationForm.validateFields().then((input) => {
             if (!input.content?.trim()) delete input.content
             if (input.clearBinding) delete input.binding

@@ -116,8 +116,6 @@ type (
 	IngressClassView             = contractsresource.IngressClassView
 	IngressClassDetailView       = contractsresource.IngressClassDetailView
 	NetworkTopologyView          = contractsresource.NetworkTopologyView
-	NetworkTopologyNodeView      = contractsresource.NetworkTopologyNodeView
-	NetworkTopologyTraceView     = contractsresource.NetworkTopologyTraceView
 	NetworkTopologySummaryView   = contractsresource.NetworkTopologySummaryView
 
 	NodeView                = contractsresource.NodeView

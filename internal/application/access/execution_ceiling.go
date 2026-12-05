@@ -23,14 +23,12 @@ func WithExecutionAuthorizationCeiling(ctx context.Context, revision string) con
 }
 
 type executionAuthorizationState struct {
-	Subject                 domainaccess.SubjectAttributes
-	TokenID                 string
-	Policies                []domainaccess.Policy
-	Grants                  []domainscopegrant.Record
-	RoleActions             map[string][]domainaccess.Action
-	RolePermissions         map[string][]string
-	Environments            []domaincatalog.Environment
-	ApplicationEnvironments []domaincatalog.ApplicationEnvironment
+	Subject         domainaccess.SubjectAttributes
+	TokenID         string
+	Policies        []domainaccess.Policy
+	Grants          []domainscopegrant.Record
+	RolePermissions map[string][]string
+	Environments    []domaincatalog.Environment
 }
 
 func (s *Service) ExecutionAuthorizationRevision(ctx context.Context, principal domainidentity.Principal) (string, error) {
@@ -50,17 +48,11 @@ func (s *Service) executionAuthorizationState(ctx context.Context, principal dom
 	if state.Grants, err = s.loadScopeGrants(ctx); err != nil {
 		return nil, "", err
 	}
-	if state.RoleActions, err = s.loadRoleMatrix(ctx); err != nil {
-		return nil, "", err
-	}
 	if state.RolePermissions, err = s.permissions.RolePermissionMatrix(ctx); err != nil {
 		return nil, "", err
 	}
 	if s.catalog != nil {
 		if state.Environments, err = s.catalog.ListEnvironments(ctx); err != nil {
-			return nil, "", err
-		}
-		if state.ApplicationEnvironments, err = s.catalog.ListApplicationEnvironments(ctx); err != nil {
 			return nil, "", err
 		}
 	}
@@ -107,9 +99,6 @@ func (s *Service) authorizeExecutionCeiling(ctx context.Context, request domaina
 func (s *executionAuthorizationState) ListPolicies(context.Context) ([]domainaccess.Policy, error) {
 	return s.Policies, nil
 }
-func (s *executionAuthorizationState) ListRoleCapabilities(context.Context) (map[string][]domainaccess.Action, error) {
-	return s.RoleActions, nil
-}
 func (s *executionAuthorizationState) ListRolePermissions(context.Context) (map[string][]string, error) {
 	return s.RolePermissions, nil
 }
@@ -118,7 +107,4 @@ func (s *executionAuthorizationState) List(context.Context) ([]domainscopegrant.
 }
 func (s *executionAuthorizationState) ListEnvironments(context.Context) ([]domaincatalog.Environment, error) {
 	return s.Environments, nil
-}
-func (s *executionAuthorizationState) ListApplicationEnvironments(context.Context) ([]domaincatalog.ApplicationEnvironment, error) {
-	return s.ApplicationEnvironments, nil
 }

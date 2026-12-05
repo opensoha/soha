@@ -439,8 +439,11 @@ func (s *Service) authorizeWithApp(ctx context.Context, authorizer domainaccess.
 		return nil
 	}
 	permissionKey := ""
-	if action == domainaccess.ActionView || action == domainaccess.ActionList || action == domainaccess.ActionWatch {
+	switch action {
+	case domainaccess.ActionView, domainaccess.ActionList, domainaccess.ActionWatch:
 		permissionKey = appaccess.PermDeliveryApplicationsView
+	case domainaccess.ActionTrigger:
+		permissionKey = appaccess.PermDeliveryBuildsTrigger
 	}
 	decision, err := authorizer.Authorize(ctx, domainaccess.Request{
 		PermissionKey: permissionKey,

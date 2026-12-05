@@ -29,11 +29,6 @@ export const observabilityNotificationQueries = {
       queryKey: observabilityKeys.notifications.templates(),
       queryFn: observabilityNotificationApi.listTemplates,
     }),
-  routes: () =>
-    queryOptions({
-      queryKey: observabilityKeys.notifications.routes(),
-      queryFn: observabilityNotificationApi.listRoutes,
-    }),
   silences: () =>
     queryOptions({
       queryKey: observabilityKeys.notifications.silences(),

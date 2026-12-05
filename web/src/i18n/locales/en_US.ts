@@ -1341,7 +1341,7 @@ export const enUS: Dictionary = {
   'networkAccess.proxyRuntime.id': 'Instance ID',
   'networkAccess.proxyRuntime.instance': 'Proxy instance',
   'networkAccess.proxyRuntime.instanceScope':
-    'Manage server-side Mihomo and registered external engine instances. Enrolled Linux runtimes pull and apply saved configurations. Historical sing-box and V2Ray instances can be viewed and stopped.',
+    'Manage server-side Mihomo and registered external engine instances. Enrolled Linux runtimes pull and apply saved configurations.',
   'networkAccess.proxyRuntime.instances': 'Proxy instances',
   'networkAccess.proxyRuntime.lastSeen': 'Last contact',
   'networkAccess.proxyRuntime.maxConnections': 'Showing up to 200',

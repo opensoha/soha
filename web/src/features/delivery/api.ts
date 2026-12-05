@@ -851,9 +851,19 @@ export const deliveryApi = {
     callback: (payload: ExecutionCallbackInput) =>
       discard(api.post('/delivery/execution-callbacks', payload)),
     cancel: ({ id, reason }: ExecutionTaskActionInput) =>
-      discard(api.post(`/delivery/execution-tasks/${segment(id)}/cancel`, { reason })),
+      discard(
+        api.post(`/delivery/execution-tasks/${segment(id)}/control`, {
+          action: 'cancel',
+          ...(reason ? { reason } : {}),
+        }),
+      ),
     retry: ({ id, reason }: ExecutionTaskActionInput) =>
-      discard(api.post(`/delivery/execution-tasks/${segment(id)}/retry`, { reason })),
+      discard(
+        api.post(`/delivery/execution-tasks/${segment(id)}/control`, {
+          action: 'retry',
+          ...(reason ? { reason } : {}),
+        }),
+      ),
   },
   runtime: {
     detail: (kind: DeliveryRuntimeKind, id: string) =>

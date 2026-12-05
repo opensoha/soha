@@ -4,16 +4,13 @@ import { observabilityKeys } from '../keys'
 import { observabilityNotificationMutations } from './mutations'
 
 describe('notification mutations', () => {
-  it('invalidates both compatibility routes and canonical policies after route writes', async () => {
+  it('invalidates canonical policies after policy writes', async () => {
     const queryClient = new QueryClient()
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined)
-    const options = observabilityNotificationMutations.createRoute(queryClient)
+    const options = observabilityNotificationMutations.createPolicy(queryClient)
 
     await options.onSuccess?.(undefined, {} as never, undefined, {} as never)
 
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: observabilityKeys.notifications.routes(),
-    })
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: observabilityKeys.notifications.policies(),
     })

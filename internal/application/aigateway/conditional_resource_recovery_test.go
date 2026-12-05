@@ -13,7 +13,7 @@ import (
 func TestConditionalApprovalRetainsOriginalHumanSession(t *testing.T) {
 	repo := &memoryGatewayRepository{}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-		"admin":     {appaccess.PermAIGatewayManage},
+		"admin":     testGatewayManagePermissions(),
 		"developer": {appaccess.PermAIGatewayInvoke},
 	}}), nil, repo)
 	service.relayConfig.CredentialEncryptionKey = "task115-human-approval-fixture-key"

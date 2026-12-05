@@ -148,7 +148,6 @@ export function AccessRolesPage() {
   const filteredRoles = useManagementTextFilter(crud.data, searchKeyword, (item) => [
     item.name,
     item.scope,
-    ...(item.capabilities ?? []),
     ...(item.permissionKeys ?? []),
   ])
 
@@ -239,7 +238,6 @@ export function AccessRolesPage() {
             crud.handleSubmit({
               name: String(values.name ?? '').trim(),
               scope: String(values.scope ?? 'custom'),
-              capabilities: [],
               permissionKeys: normalizeRolePermissionKeys(values.permissionKeys),
             })
           } catch {

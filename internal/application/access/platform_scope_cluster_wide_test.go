@@ -23,12 +23,12 @@ func TestClusterWideNamespaceScopeDoesNotBorrowAnotherActionsGrant(t *testing.T)
 		{ScopeType: domainscopegrant.ScopeTypePlatform, Role: "viewer"},
 		{ScopeType: domainscopegrant.ScopeTypePlatform, Role: "writer", Namespaces: []string{"team-a"}},
 	}
-	limited := evaluatePlatformScopeGrants(request, decision, roles, grants, nil, nil)
+	limited := evaluatePlatformScopeGrants(request, decision, roles, grants)
 	if limited.Allowed {
 		t.Fatalf("namespace-scoped write borrowed the cluster-wide read grant: %+v", limited)
 	}
 	grants[1].Namespaces = nil
-	wide := evaluatePlatformScopeGrants(request, decision, roles, grants, nil, nil)
+	wide := evaluatePlatformScopeGrants(request, decision, roles, grants)
 	if !wide.Allowed || wide.ResourceScope == nil || len(wide.ResourceScope.Namespaces) != 0 {
 		t.Fatalf("explicitly unrestricted action was denied: %+v", wide)
 	}
@@ -72,13 +72,13 @@ func TestClusterWideNamespaceScopeIgnoresOnlyRedundantPositiveSelectors(t *testi
 		{ScopeType: domainscopegrant.ScopeTypePlatform, Role: "writer", Effect: "deny", NamespaceSelector: "blocked=true"},
 	}
 	decision := domainaccess.Decision{Allowed: true, AllowedActions: []domainaccess.Action{domainaccess.ActionUpdate}}
-	got := evaluatePlatformScopeGrants(request, decision, roles, grants, nil, nil)
+	got := evaluatePlatformScopeGrants(request, decision, roles, grants)
 	if !got.Allowed || got.ResourceScope == nil || len(got.ResourceScope.NamespaceSelectors) != 0 ||
 		got.ResourceScope.LabelSelector != "" || !slices.Equal(got.ResourceScope.ExcludedNamespaceSelectors, []string{"blocked=true"}) {
 		t.Fatalf("strict namespace scope = %+v", got.ResourceScope)
 	}
 	decision.ResourceScope = &domainaccess.ResourceScope{NamespaceSelectors: []string{"policy=applies"}}
-	got = evaluatePlatformScopeGrants(request, decision, roles, grants, nil, nil)
+	got = evaluatePlatformScopeGrants(request, decision, roles, grants)
 	if got.ResourceScope == nil || !slices.Equal(got.ResourceScope.NamespaceSelectors, []string{"policy=applies"}) {
 		t.Fatalf("strict scope discarded policy selector: %+v", got.ResourceScope)
 	}

@@ -7,13 +7,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  BellOutlined,
-  EditOutlined,
-  EyeOutlined,
-  NotificationOutlined,
-  PlusOutlined,
-} from '@ant-design/icons'
+import { BellOutlined, EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableProps } from 'antd'
 import {
@@ -34,14 +28,12 @@ import '../observability-pages.css'
 import {
   buildNotificationChannelPayload,
   buildNotificationPolicyPayload,
-  buildNotificationRoutePayload,
   buildNotificationSilencePayload,
   buildNotificationTemplatePayload,
   formatNotificationSilenceStatus,
   prettyNotificationJson,
   resolveChannelEndpoint,
   shortNotificationJson,
-  stringifyNotificationMatchers,
 } from './model'
 import { observabilityNotificationMutations } from './mutations'
 import { observabilityNotificationQueries } from './queries'
@@ -52,8 +44,6 @@ import type {
   NotificationMatchers,
   NotificationPolicy,
   NotificationPolicyFormValues,
-  NotificationRoute,
-  NotificationRouteFormValues,
   NotificationSilence,
   NotificationSilenceFormValues,
   NotificationTemplate,
@@ -72,17 +62,14 @@ export function NotificationsPage() {
   const [policyForm] = Form.useForm<NotificationPolicyFormValues>()
   const [templateForm] = Form.useForm<NotificationTemplateFormValues>()
   const [channelForm] = Form.useForm<NotificationChannelFormValues>()
-  const [routeForm] = Form.useForm<NotificationRouteFormValues>()
   const [silenceForm] = Form.useForm<NotificationSilenceFormValues>()
   const [policyOpen, setPolicyOpen] = useState(false)
   const [templateOpen, setTemplateOpen] = useState(false)
   const [channelOpen, setChannelOpen] = useState(false)
-  const [routeOpen, setRouteOpen] = useState(false)
   const [silenceOpen, setSilenceOpen] = useState(false)
   const [editingPolicy, setEditingPolicy] = useState<NotificationPolicy | null>(null)
   const [editingTemplate, setEditingTemplate] = useState<NotificationTemplate | null>(null)
   const [editingChannel, setEditingChannel] = useState<NotificationChannel | null>(null)
-  const [editingRoute, setEditingRoute] = useState<NotificationRoute | null>(null)
   const [editingSilence, setEditingSilence] = useState<NotificationSilence | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewPolicy, setPreviewPolicy] = useState<NotificationPolicy | null>(null)
@@ -92,7 +79,6 @@ export function NotificationsPage() {
   const alertEventsQuery = useQuery(observabilityNotificationQueries.previewEvents())
   const policiesQuery = useQuery(observabilityNotificationQueries.policies())
   const templatesQuery = useQuery(observabilityNotificationQueries.templates())
-  const routesQuery = useQuery(observabilityNotificationQueries.routes())
   const silencesQuery = useQuery(observabilityNotificationQueries.silences())
   const oncallSchedulesQuery = useQuery(observabilityNotificationQueries.oncallSchedules())
   const oncallPoliciesQuery = useQuery(observabilityNotificationQueries.oncallPolicies())
@@ -143,22 +129,6 @@ export function NotificationsPage() {
       label: ['更新通知渠道', 'Update notification channel'],
       target: ({ id }) => id,
       receipt: () => ({ message: '通知渠道记录已保存' }),
-    },
-  )
-  const createRoute = useOperationMutation(
-    observabilityNotificationMutations.createRoute(queryClient),
-    {
-      label: ['创建路由规则', 'Create notification route'],
-      target: (input) => input.name,
-      receipt: () => ({ message: '路由规则记录已保存' }),
-    },
-  )
-  const updateRoute = useOperationMutation(
-    observabilityNotificationMutations.updateRoute(queryClient),
-    {
-      label: ['更新路由规则', 'Update notification route'],
-      target: ({ id }) => id,
-      receipt: () => ({ message: '路由规则记录已保存' }),
     },
   )
   const createSilence = useOperationMutation(
@@ -237,22 +207,6 @@ export function NotificationsPage() {
       channelForm.resetFields()
     }
   }, [channelDenied, createChannel.error, updateChannel.error, channelForm])
-  const routeDenied = queryAccessDenied(routesQuery)
-  const routeWriteBlocked = createRoute.blocked || updateRoute.blocked
-  const routeBlocked = routeWriteBlocked || routeDenied || !readableQueryData(channelsQuery)
-  function closeRouteEditor() {
-    if (routeWriteBlocked) return
-    setRouteOpen(false)
-    setEditingRoute(null)
-    routeForm.resetFields()
-  }
-  useEffect(() => {
-    if (routeDenied || queryAccessDenied(createRoute) || queryAccessDenied(updateRoute)) {
-      setRouteOpen(false)
-      setEditingRoute(null)
-      routeForm.resetFields()
-    }
-  }, [routeDenied, createRoute.error, updateRoute.error, routeForm])
   const silenceDenied = queryAccessDenied(silencesQuery)
   const silenceWriteBlocked = createSilence.blocked || updateSilence.blocked
   const silenceBlocked = silenceWriteBlocked || silenceDenied
@@ -379,29 +333,6 @@ export function NotificationsPage() {
     )
   }
 
-  function openRouteEditor(record: NotificationRoute | null) {
-    if (routeWriteBlocked || routeDenied) return
-    createRoute.reset()
-    updateRoute.reset()
-    routeForm.resetFields()
-    setEditingRoute(record)
-    setRouteOpen(true)
-    routeForm.setFieldsValue(
-      record
-        ? {
-            ...record,
-            matchers: prettyNotificationJson(record.matchers ?? {}),
-            channelIds: record.channelIds ?? [],
-          }
-        : {
-            name: '',
-            matchers: '{\n  "severity": "critical"\n}',
-            channelIds: [],
-            enabled: true,
-          },
-    )
-  }
-
   function openSilenceEditor(record: NotificationSilence | null) {
     if (silenceWriteBlocked || silenceDenied) return
     createSilence.reset()
@@ -483,25 +414,6 @@ export function NotificationsPage() {
     }
   }
 
-  function submitRoute(values: NotificationRouteFormValues) {
-    if (routeBlocked || !(editingRoute ? canUpdateNotification : canCreateNotification)) return
-    try {
-      const payload = buildNotificationRoutePayload(values)
-      const onSuccess = () => {
-        setRouteOpen(false)
-        setEditingRoute(null)
-        routeForm.resetFields()
-      }
-      if (editingRoute?.id) {
-        updateRoute.mutate({ id: editingRoute.id, payload }, { onSuccess })
-        return
-      }
-      createRoute.mutate(payload, { onSuccess })
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败')
-    }
-  }
-
   function submitSilence(values: NotificationSilenceFormValues) {
     if (silenceBlocked || !(editingSilence ? canUpdateNotification : canCreateNotification)) return
     try {
@@ -577,79 +489,6 @@ export function NotificationsPage() {
                 icon: <BellOutlined />,
                 disabled: channelWriteBlocked || channelDenied,
                 onClick: () => openChannelEditor(record),
-              },
-            ]}
-          />
-        ) : null,
-    },
-  ]
-
-  const routeColumns: TableProps<NotificationRoute>['columns'] = [
-    {
-      title: '名称',
-      dataIndex: 'name',
-      render: (value: string, record) =>
-        canUpdateNotification ? (
-          <Button
-            type="link"
-            style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-            onClick={() => openRouteEditor(record)}
-          >
-            {value || record.id}
-          </Button>
-        ) : (
-          value
-        ),
-    },
-    {
-      title: '匹配规则',
-      dataIndex: 'matchers',
-      render: (value: NotificationMatchers) => (
-        <Text code>{stringifyNotificationMatchers(value)}</Text>
-      ),
-    },
-    {
-      title: '接收器',
-      dataIndex: 'channelIds',
-      render: (value: string[]) => {
-        const items = (value ?? []).map((item) => channelNamesById[item] || item)
-        return items.length > 0 ? (
-          <Space wrap>
-            {items.map((item) => (
-              <MetadataTag key={item} label={item} />
-            ))}
-          </Space>
-        ) : (
-          '-'
-        )
-      },
-    },
-    {
-      ...tableColumnPresets.status,
-      title: '状态',
-      dataIndex: 'enabled',
-      render: (value: boolean) => <BooleanTag value={value} trueLabel="启用" falseLabel="禁用" />,
-    },
-    {
-      ...tableColumnPresets.datetime,
-      title: '更新时间',
-      dataIndex: 'updatedAt',
-      render: (value: string) => formatDateTime(value),
-    },
-    {
-      ...tableColumnPresets.action,
-      title: '操作',
-      dataIndex: 'id',
-      render: (_: string, record) =>
-        canUpdateNotification ? (
-          <TableRowActionMenu
-            targetLabel={record.name || record.id}
-            items={[
-              {
-                key: 'edit',
-                label: '编辑通知路由',
-                icon: <NotificationOutlined />,
-                onClick: () => openRouteEditor(record),
               },
             ]}
           />
@@ -885,12 +724,6 @@ export function NotificationsPage() {
           {updateChannel.feedback}
         </>
       ) : null}
-      {!routeOpen ? (
-        <>
-          {createRoute.feedback}
-          {updateRoute.feedback}
-        </>
-      ) : null}
       {!silenceOpen ? (
         <>
           {createSilence.feedback}
@@ -993,43 +826,6 @@ export function NotificationsPage() {
                 dataSource={readableQueryData(channelsQuery) ?? []}
                 rowKey="id"
                 loading={channelsQuery.isLoading}
-              />
-            ),
-          },
-          {
-            key: 'routes',
-            label: '路由规则',
-            children: (
-              <AdminTable
-                enableDensity
-                error={routesQuery.error}
-                hasReadData={routesQuery.data !== undefined}
-                refreshing={routesQuery.isFetching}
-                onRefresh={() => routesQuery.refetch()}
-                columnSettingPlacement="header"
-                columnSettingIconOnly
-                shellClassName="soha-management-table-shell"
-                columns={routeColumns}
-                dataSource={routesQuery.data ?? []}
-                rowKey="id"
-                loading={routesQuery.isLoading}
-                headerExtra={
-                  <Space>
-                    <Text data-testid="notification-route-compat-note" type="secondary">
-                      兼容 `/alert-routes`，保存后同步到通知策略。
-                    </Text>
-                    {canCreateNotification ? (
-                      <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        disabled={routeWriteBlocked || routeDenied}
-                        onClick={() => openRouteEditor(null)}
-                      >
-                        新建路由
-                      </Button>
-                    ) : null}
-                  </Space>
-                }
               />
             ),
           },
@@ -1276,62 +1072,6 @@ export function NotificationsPage() {
           </Form.Item>
           <Form.Item name="config" label="配置(JSON)" rules={[{ required: true }]}>
             <Input.TextArea rows={7} />
-          </Form.Item>
-          <Form.Item name="enabled" label="启用" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        className="soha-observability-modal"
-        style={{ top: 32 }}
-        classNames={{
-          body: 'soha-observability-modal-body',
-          header: 'soha-observability-modal-header',
-        }}
-        title={editingRoute ? '编辑路由规则' : '新建路由规则'}
-        open={routeOpen && !routeDenied}
-        closable={!routeWriteBlocked}
-        keyboard={!routeWriteBlocked}
-        mask={{ closable: false }}
-        onCancel={closeRouteEditor}
-        footer={
-          <Space>
-            <Button disabled={routeWriteBlocked} onClick={closeRouteEditor}>
-              取消
-            </Button>
-            <Button
-              type="primary"
-              disabled={routeBlocked}
-              onClick={() => routeForm.submit()}
-              loading={createRoute.isPending || updateRoute.isPending}
-            >
-              保存
-            </Button>
-          </Space>
-        }
-        destroyOnHidden
-        width={760}
-      >
-        {createRoute.feedback}
-        {updateRoute.feedback}
-        <ReadFeedback label="通知渠道选项" query={channelsQuery} />
-        <Form
-          layout="vertical"
-          disabled={routeBlocked}
-          form={routeForm}
-          onFinish={submitRoute}
-          initialValues={{ enabled: true }}
-        >
-          <Form.Item name="name" label="名称" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="matchers" label="匹配器(JSON)">
-            <Input.TextArea rows={5} />
-          </Form.Item>
-          <Form.Item name="channelIds" label="接收渠道">
-            <Select mode="multiple" allowClear options={channelOptions} />
           </Form.Item>
           <Form.Item name="enabled" label="启用" valuePropName="checked">
             <Switch />

@@ -220,7 +220,7 @@ func TestDockerProjectCapabilityApprovalAndRecovery(t *testing.T) {
 }
 
 func newProjectGatewayTestService(repo *memoryGatewayRepository) *Service {
-	return newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"admin": {appaccess.PermAIGatewayManage, appaccess.PermAIGatewayInvoke, appaccess.PermAIGatewayView, appaccess.PermDockerProjectsView, appaccess.ManagedActionPermission(appaccess.PermDockerProjectsManage, "create")}}}), nil, repo)
+	return newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"admin": testGatewayManagePermissions(appaccess.PermAIGatewayInvoke, appaccess.PermDockerProjectsView, appaccess.ManagedActionPermission(appaccess.PermDockerProjectsManage, "create"))}}), nil, repo)
 }
 
 func TestDockerProjectPlanBindsCreationDeploymentAndAssessment(t *testing.T) {

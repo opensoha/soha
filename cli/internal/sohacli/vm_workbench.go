@@ -121,12 +121,7 @@ func runVMWorkbench(ctx context.Context, args []string, rt Runtime) error {
 		} else {
 			out = &sohaapi.VirtualizationOperationEnvelope{}
 		}
-	case "power":
-		method = http.MethodPost
-		path += "/power"
-		body = &sohaapi.VirtualMachinePowerInput{}
-		out = &sohaapi.VirtualizationOperationEnvelope{}
-	case "action":
+	case "power", "action":
 		method = http.MethodPost
 		path += "/actions"
 		body = &sohaapi.VirtualMachineActionInput{}
@@ -160,12 +155,12 @@ func runVMWorkbench(ctx context.Context, args []string, rt Runtime) error {
 	if write {
 		intent := action
 		switch input := body.(type) {
-		case *sohaapi.VirtualMachinePowerInput:
-			intent = string(input.Action)
 		case *sohaapi.VirtualMachineActionInput:
 			intent = string(input.Action)
-			if err := writeStructuredOutput(rt.Err, format, map[string]any{"action": input.Action, "cpu": input.CPU, "memoryMiB": input.MemoryMiB, "diskGiB": input.DiskGiB, "providerConfigSupplied": input.Config != nil, "review": "Review the original input file for device and provider configuration changes."}); err != nil {
-				return err
+			if action == "action" {
+				if err := writeStructuredOutput(rt.Err, format, map[string]any{"action": input.Action, "cpu": input.CPU, "memoryMiB": input.MemoryMiB, "diskGiB": input.DiskGiB, "providerConfigSupplied": input.Config != nil, "review": "Review the original input file for device and provider configuration changes."}); err != nil {
+					return err
+				}
 			}
 		}
 		if err := confirmWorkbenchAction(rt, *yes, "Run VM "+terminalLabel(intent)+" "+terminalLabel(strings.Join(ids, ""))+" using the reviewed input?"); err != nil {

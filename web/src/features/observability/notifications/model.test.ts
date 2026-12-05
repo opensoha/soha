@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   buildNotificationChannelPayload,
   buildNotificationPolicyPayload,
-  buildNotificationRoutePayload,
   buildNotificationSilencePayload,
   buildNotificationTemplatePayload,
 } from './model'
@@ -61,20 +60,7 @@ describe('notification payload model', () => {
     })
   })
 
-  it('normalizes compatibility route lists and silence ISO times', () => {
-    expect(
-      buildNotificationRoutePayload({
-        name: 'Critical Route',
-        matchers: '{"severity":"critical"}',
-        channelIds: 'channel-slack, channel-email',
-        enabled: true,
-      }),
-    ).toEqual({
-      name: 'Critical Route',
-      matchers: { severity: 'critical' },
-      channelIds: ['channel-slack', 'channel-email'],
-      enabled: true,
-    })
+  it('normalizes silence ISO times', () => {
     expect(
       buildNotificationSilencePayload({
         name: 'Maintenance',

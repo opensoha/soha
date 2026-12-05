@@ -27,10 +27,9 @@ func TestApplicationEnvironmentListAppliesDeclaredFiltersAfterAuthorization(t *t
 	ctx.Request = httptest.NewRequest("GET", "/application-environments?applicationId=app-1&environmentId=dev", nil)
 	(&CatalogHandler{environments: environmentFilterSource{}}).ListApplicationEnvironments(ctx)
 	var result struct {
-		Data  []domaincatalog.ApplicationEnvironment `json:"data"`
-		Items []domaincatalog.ApplicationEnvironment `json:"items"`
+		Data []domaincatalog.ApplicationEnvironment `json:"data"`
 	}
-	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil || len(result.Data) != 1 || len(result.Items) != 1 || result.Data[0].ID != "wanted" || result.Items[0].ID != "wanted" {
+	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil || len(result.Data) != 1 || result.Data[0].ID != "wanted" {
 		t.Fatal("declared filters broadened or lost authorized rows")
 	}
 }

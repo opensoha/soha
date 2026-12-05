@@ -1547,10 +1547,10 @@
       "method": "POST",
       "path": "/api/v1/plugins/:pluginID/actions",
       "classification": "public",
-      "permission": "plugin.manage",
+      "permission": "plugin.configure",
       "actionPermissions": {
         "plugin.view": ["plugin.ping", "storage.diagnostics", "storage.listPrefix"],
-        "plugin.manage": ["storage.testConnection", "storage.probe"]
+        "plugin.configure": ["storage.testConnection", "storage.probe"]
       }
     },
     {

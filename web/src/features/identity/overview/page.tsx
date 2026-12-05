@@ -79,7 +79,7 @@ export function IdentityOverviewPage() {
     (provider) => provider.enabled && provider.status === 'enabled',
   )
   const enabledApplications = applications.filter((application) => application.status === 'enabled')
-  const onlineOutposts = outposts.filter((outpost) => outpost.status === 'online')
+  const onlineOutposts = outposts.filter((outpost) => outpost.runtimeStatus === 'available')
   const enabledStorageIntegrations = storageIntegrations.filter((item) => item.enabled)
   const healthyStorageIntegrations = storageIntegrations.filter(
     (item) => item.enabled && item.healthStatus === 'healthy',

@@ -88,19 +88,6 @@ func TestLegacyScopeGrantOperationsPreserveGlobalSemantics(t *testing.T) {
 	if err != nil || len(items) != 2 {
 		t.Fatalf("ListLegacy() items = %#v, error = %v, want both subjects", items, err)
 	}
-	input := domainscopegrant.Input{SubjectType: "team", SubjectID: "team-1", BusinessLineID: "bl-1", Role: "developer"}
-	if _, err := service.UpdateLegacy(context.Background(), principal, "grant-team", input); err != nil {
-		t.Fatalf("UpdateLegacy() error = %v", err)
-	}
-	if repo.updatedID != "grant-team" || repo.updatedInput.SubjectID != "team-1" {
-		t.Fatalf("legacy update = (%q, %#v), want body subject unchanged", repo.updatedID, repo.updatedInput)
-	}
-	if err := service.DeleteLegacy(context.Background(), principal, "grant-team"); err != nil {
-		t.Fatalf("DeleteLegacy() error = %v", err)
-	}
-	if repo.deletedID != "grant-team" {
-		t.Fatalf("legacy delete id = %q, want grant-team", repo.deletedID)
-	}
 }
 
 func TestCreateRequiresScopeGrantManagePermission(t *testing.T) {

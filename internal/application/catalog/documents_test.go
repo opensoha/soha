@@ -88,7 +88,17 @@ func (s documentSourceStub) GetRepository(context.Context, domainidentity.Princi
 
 func newDocumentTestService() (*DocumentService, *documentCatalogStub, *documentWorkflowStub, domainidentity.Principal) {
 	repo := &documentCatalogStub{build: domaincatalog.BuildTemplate{ID: "build-1", Key: "example-build", Name: "Example build", BuilderKind: "custom", BuildCommands: []string{"echo build"}, Enabled: true, Revision: 2, PublishedVersion: 1, PublicationState: "published"}}
-	catalog := New(repo, nil, nil, catalogPermissions(appaccess.PermDeliveryBuildTemplatesManage, appaccess.PermDeliveryBuildTemplatesView, appaccess.PermDeliveryWorkflowTemplatesManage, appaccess.PermDeliveryWorkflowTemplatesView, appaccess.PermDeliveryDeploymentTemplatesCreate), nil, nil)
+	catalog := New(repo, nil, nil, catalogPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryBuildTemplatesManage, "delete"),
+		appaccess.PermDeliveryBuildTemplatesView,
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "delete"),
+		appaccess.PermDeliveryWorkflowTemplatesView,
+		appaccess.PermDeliveryDeploymentTemplatesCreate,
+	), nil, nil)
 	workflows := &documentWorkflowStub{}
 	return NewDocuments(catalog, workflows, documentSourceStub{}, repo), repo, workflows, domainidentity.Principal{UserID: "author", Roles: []string{"admin"}}
 }

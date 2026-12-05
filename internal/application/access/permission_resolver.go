@@ -71,17 +71,10 @@ func (r *PermissionResolver) PermissionKeys(ctx context.Context, principal domai
 	if err != nil {
 		return nil, err
 	}
-	keys, err = expandLegacyPermissionKeys(keys)
-	if err != nil {
-		return nil, err
-	}
 	if len(principal.PermissionKeys) == 0 {
 		return keys, nil
 	}
-	allowedCaps, err := expandLegacyPermissionKeys(principal.PermissionKeys)
-	if err != nil {
-		return nil, err
-	}
+	allowedCaps := normalizePermissionKeys(principal.PermissionKeys)
 	capped := make([]string, 0, len(keys))
 	for _, key := range keys {
 		if slices.Contains(allowedCaps, key) {
@@ -129,10 +122,7 @@ func (r *PermissionResolver) RolePermissionMatrix(ctx context.Context) (map[stri
 	}
 	result := make(map[string][]string, len(matrix))
 	for roleID, permissionKeys := range matrix {
-		result[roleID], err = expandLegacyPermissionKeys(permissionKeys)
-		if err != nil {
-			return nil, err
-		}
+		result[roleID] = normalizePermissionKeys(permissionKeys)
 	}
 	return result, nil
 }

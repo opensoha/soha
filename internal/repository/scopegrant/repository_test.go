@@ -15,14 +15,14 @@ func TestErrNotFoundWrapsAppErrorSentinel(t *testing.T) {
 	}
 }
 
-func TestNormalizeInputDefaultsLegacyAndNormalizesPlatformLists(t *testing.T) {
+func TestNormalizeInputDefaultsDeliveryAndNormalizesPlatformLists(t *testing.T) {
 	item := normalizeInput(domainscopegrant.Input{
 		SubjectType: " user ", SubjectID: " user-1 ",
 		ClusterIDs: []string{" cluster-a ", "cluster-a", ""},
 		Namespaces: []string{" minio ", "ops"},
 	})
-	if item.ScopeType != domainscopegrant.ScopeTypeLegacy {
-		t.Fatalf("ScopeType = %q, want legacy", item.ScopeType)
+	if item.ScopeType != domainscopegrant.ScopeTypeDelivery {
+		t.Fatalf("ScopeType = %q, want delivery", item.ScopeType)
 	}
 	if !slices.Equal(item.ClusterIDs, []string{"cluster-a"}) || !slices.Equal(item.Namespaces, []string{"minio", "ops"}) {
 		t.Fatalf("platform scope = clusters %v namespaces %v", item.ClusterIDs, item.Namespaces)

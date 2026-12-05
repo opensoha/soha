@@ -2582,7 +2582,7 @@ func (a *PVEAdapter) GetConsoleURL(ctx context.Context, connection Connection, v
 
 	return ConsoleURLResult{
 		Type:           "novnc",
-		URL:            fmt.Sprintf("/api/v1/virtualization/vms/%s/console/novnc", vm.ID),
+		URL:            fmt.Sprintf("/api/v1/virtualization/vms/%s/console/vnc", vm.ID),
 		BackendURL:     base.String(),
 		Token:          ticketResponse.Data.Ticket,
 		Ready:          true,

@@ -10,13 +10,11 @@ export function normalizeIdentityOutpostFilters(
   filters: IdentityOutpostFilters = {},
 ): IdentityOutpostFilters {
   const mode = filters.mode?.trim() as IdentityOutpostFilters['mode']
-  const status = filters.status?.trim() as IdentityOutpostFilters['status']
   const limit = normalizePositiveInteger(filters.limit)
   const offset = normalizePositiveInteger(filters.offset)
 
   return {
     ...(mode ? { mode } : {}),
-    ...(status ? { status } : {}),
     ...(limit === undefined ? {} : { limit }),
     ...(offset === undefined ? {} : { offset }),
   }

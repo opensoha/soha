@@ -387,7 +387,11 @@ func (f *workerExecutionFixture) checkHistoricalWorkerReads(t *testing.T, ctx co
 func (f *workerExecutionFixture) checkHistoricalWorkerCancellation(t *testing.T, ctx context.Context, principal domainidentity.Principal, task domain.Task) {
 	t.Helper()
 	noWorkerPermissions := principal
-	noWorkerPermissions.PermissionKeys = []string{appaccess.PermVirtualizationOperationsView, appaccess.PermVirtualizationOperationsManage}
+	noWorkerPermissions.PermissionKeys = []string{
+		appaccess.PermVirtualizationOperationsView,
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "cancel"),
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "retry"),
+	}
 	noClusterAccess := principal
 	noClusterAccess.UserID = "other-user"
 	for _, tt := range []struct {

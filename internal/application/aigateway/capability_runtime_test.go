@@ -206,7 +206,7 @@ func capabilityApprovalFixture(t *testing.T) (*Service, *memoryGatewayRepository
 	service := contractTestService(repo, docker)
 	service.approvals = capabilityApprovalRepositoryFixture{repo}
 	service.permissions = appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-		"admin":     {appaccess.PermAIGatewayManage},
+		"admin":     testGatewayManagePermissions(),
 		"developer": {appaccess.PermAIGatewayView, appaccess.PermAIGatewayInvoke, appaccess.PermDockerProjectsDeploy, appaccess.PermDockerOperationsView, appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "cancel")},
 	}})
 	identity := &capabilityIdentityFixture{}

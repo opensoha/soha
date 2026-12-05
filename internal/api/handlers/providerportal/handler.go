@@ -569,7 +569,6 @@ func (h *outpostHandler) ListOutposts(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
 	items, err := h.service.ListOutposts(c.Request.Context(), principal, domainprovider.OutpostFilter{
 		Mode:   c.Query("mode"),
-		Status: c.Query("status"),
 		Limit:  parseLimit(c.Query("limit"), 0),
 		Offset: parseOffset(c.Query("offset")),
 	})
@@ -723,10 +722,6 @@ func (h *oidcClientHandler) CreateOIDCClient(c *gin.Context) {
 	if item.ClientSecret != "" {
 		c.Header("Cache-Control", "no-store")
 		c.Header("Pragma", "no-cache")
-	}
-	if providerID == "" {
-		apiresponse.Item(c, http.StatusCreated, item.Client)
-		return
 	}
 	apiresponse.Item(c, http.StatusCreated, item)
 }

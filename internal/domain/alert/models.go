@@ -60,24 +60,6 @@ type ChannelInput struct {
 	Config      map[string]any `json:"config,omitempty"`
 }
 
-type AlertRoute struct {
-	ID         string         `json:"id"`
-	Name       string         `json:"name"`
-	Matchers   map[string]any `json:"matchers,omitempty"`
-	ChannelIDs []string       `json:"channelIds,omitempty"`
-	Enabled    bool           `json:"enabled"`
-	CreatedAt  time.Time      `json:"createdAt"`
-	UpdatedAt  time.Time      `json:"updatedAt"`
-}
-
-type RouteInput struct {
-	ID         string         `json:"id"`
-	Name       string         `json:"name"`
-	Matchers   map[string]any `json:"matchers,omitempty"`
-	ChannelIDs []string       `json:"channelIds,omitempty"`
-	Enabled    bool           `json:"enabled"`
-}
-
 type AlertSilence struct {
 	ID        string         `json:"id"`
 	Name      string         `json:"name"`
@@ -208,9 +190,6 @@ type Repository interface {
 	ListChannels(context.Context) ([]NotificationChannel, error)
 	CreateChannel(context.Context, ChannelInput) (NotificationChannel, error)
 	UpdateChannel(context.Context, string, ChannelInput) (NotificationChannel, error)
-	ListRoutes(context.Context) ([]AlertRoute, error)
-	CreateRoute(context.Context, RouteInput) (AlertRoute, error)
-	UpdateRoute(context.Context, string, RouteInput) (AlertRoute, error)
 	ListSilences(context.Context) ([]AlertSilence, error)
 	CreateSilence(context.Context, SilenceInput) (AlertSilence, error)
 	UpdateSilence(context.Context, string, SilenceInput) (AlertSilence, error)

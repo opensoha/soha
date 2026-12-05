@@ -47,7 +47,6 @@ export function buildIdentityOutpostInput(values: IdentityOutpostFormValues): Id
     metadata: parseMetadata(values.metadataJson),
     mode: values.mode,
     name: values.name.trim(),
-    status: 'offline',
   }
 }
 export function IdentityOutpostFormModal({

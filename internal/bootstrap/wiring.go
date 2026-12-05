@@ -1737,7 +1737,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	dependencies.Module = apiHandlers.NewModuleHandler(core.moduleService)
 	dependencies.ModuleState = core.runtimeConfigService
 	dependencies.Monitoring = apiHandlers.NewMonitoringHandler(apiHandlers.MonitoringDependencies{
-		Alerts: core.monitoringService, Channels: core.monitoringService, Routes: core.monitoringService,
+		Alerts: core.monitoringService, Channels: core.monitoringService,
 		Silences: core.monitoringService, DeliveryLogs: core.monitoringService, Webhooks: core.monitoringService,
 		Integrations: core.monitoringService, Rules: core.monitoringService, Events: core.monitoringService,
 		HealingRuns: core.monitoringService, NotificationPolicies: core.monitoringService,

@@ -34,10 +34,6 @@ func (s *alertEventStreamServiceStub) ResolveEvent(context.Context, domainidenti
 	return domainalert.AlertEvent{}, nil
 }
 
-func (s *alertEventStreamServiceStub) HealEvent(context.Context, domainidentity.Principal, string, string) (domainalert.HealingRun, error) {
-	return domainalert.HealingRun{}, nil
-}
-
 func (s *alertEventStreamServiceStub) SubscribeEventSignals(_ context.Context, _ domainidentity.Principal, clusterID string) (<-chan domainalert.AlertEventStreamSignal, error) {
 	s.clusterID = clusterID
 	return s.signals, nil

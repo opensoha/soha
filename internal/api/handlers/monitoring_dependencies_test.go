@@ -11,7 +11,6 @@ func TestMonitoringCapabilityInterfacesRemainFocused(t *testing.T) {
 	interfaces := map[string]reflect.Type{
 		"alerts":                 reflect.TypeOf((*AlertService)(nil)).Elem(),
 		"channels":               reflect.TypeOf((*ChannelService)(nil)).Elem(),
-		"routes":                 reflect.TypeOf((*AlertRouteService)(nil)).Elem(),
 		"silences":               reflect.TypeOf((*SilenceService)(nil)).Elem(),
 		"delivery logs":          reflect.TypeOf((*DeliveryLogService)(nil)).Elem(),
 		"webhooks":               reflect.TypeOf((*WebhookService)(nil)).Elem(),

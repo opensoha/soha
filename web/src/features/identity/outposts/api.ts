@@ -15,7 +15,6 @@ function queryString(filters: IdentityOutpostFilters) {
   const normalized = normalizeIdentityOutpostFilters(filters)
   const params = new URLSearchParams()
   if (normalized.mode) params.set('mode', normalized.mode)
-  if (normalized.status) params.set('status', normalized.status)
   if (normalized.limit !== undefined) params.set('limit', String(normalized.limit))
   if (normalized.offset !== undefined) params.set('offset', String(normalized.offset))
   const suffix = params.toString()

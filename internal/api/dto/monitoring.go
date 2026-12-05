@@ -49,14 +49,6 @@ type NotificationChannelRequest struct {
 	Config      map[string]any `json:"config"`
 }
 
-type AlertRouteRequest struct {
-	ID         string         `json:"id"`
-	Name       string         `json:"name"`
-	Matchers   map[string]any `json:"matchers"`
-	ChannelIDs []string       `json:"channelIds"`
-	Enabled    bool           `json:"enabled"`
-}
-
 type AlertSilenceRequest struct {
 	ID       string         `json:"id"`
 	Name     string         `json:"name"`

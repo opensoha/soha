@@ -55,8 +55,6 @@ func registerProviderPortalRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.DELETE("/identity/providers/:providerID", deps.ProviderPortal.DeleteIdentityProvider)
 	protected.GET("/identity/providers/:providerID/oidc-clients", deps.ProviderPortal.ListOIDCClients)
 	protected.POST("/identity/providers/:providerID/oidc-clients", deps.ProviderPortal.CreateOIDCClient)
-	protected.GET("/identity/oidc-clients", deps.ProviderPortal.ListOIDCClients)
-	protected.POST("/identity/oidc-clients", deps.ProviderPortal.CreateOIDCClient)
 	protected.POST("/identity/providers/:providerID/signing-keys/rotate", deps.ProviderPortal.RotateSigningKey)
 	protected.POST("/identity/providers/:providerID/saml/certificate/rotate", deps.ProviderPortal.RotateSAMLProviderCertificate)
 	protected.POST("/identity/saml/certificates/:certificateID/rotate", deps.ProviderPortal.RotateSAMLCertificate)

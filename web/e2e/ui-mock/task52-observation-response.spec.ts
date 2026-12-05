@@ -226,7 +226,20 @@ async function mocks(context: BrowserContext, page: Page) {
         }
       if (path === '/alert-integrations' || path.startsWith('/alert-integrations/'))
         return { body: { data: { ...integration, token: state.returnedToken || undefined } } }
-      if (path.includes('/heal') || path.startsWith('/healing-runs')) return { body: { data: run } }
+      if (path.endsWith('/healing-requests')) {
+        const body = request.postDataJSON() as { idempotencyKey?: string } | null
+        return {
+          status: 201,
+          body: {
+            data: {
+              protocol: 'healing-request-v1',
+              idempotencyKey: body?.idempotencyKey ?? '00000000-0000-0000-0000-000000000000',
+              run,
+            },
+          },
+        }
+      }
+      if (path.startsWith('/healing-runs')) return { body: { data: run } }
       return {
         body: { data: path.includes('acknowledge') ? { ...event, status: 'acknowledged' } : {} },
       }
@@ -276,20 +289,6 @@ async function mocks(context: BrowserContext, page: Page) {
     if (path === '/notification-policies') return { body: { items: [policy] } }
     if (path === '/notification-templates') return { body: { items: [template] } }
     if (path === '/notification-channels') return { body: { items: [channel] } }
-    if (path === '/alert-routes')
-      return {
-        body: {
-          items: [
-            {
-              id: 'route-qa',
-              name: 'Route QA',
-              channelIds: [channel.id],
-              matchers: {},
-              enabled: true,
-            },
-          ],
-        },
-      }
     if (path === '/alert-silences')
       return {
         body: {
@@ -341,7 +340,7 @@ async function mocks(context: BrowserContext, page: Page) {
     if (path === '/oncall/schedules') return { body: { items: [schedule] } }
     if (path === '/oncall/rotations') return { body: { items: [rotation] } }
     if (path === '/oncall/escalation-policies') return { body: { items: [escalation] } }
-    if (path === '/oncall/routes') return { body: { items: [assignment] } }
+    if (path === '/oncall/assignment-rules') return { body: { items: [assignment] } }
     if (path === '/oncall/tasks')
       return {
         body: {
@@ -375,7 +374,7 @@ for (const [route, api, row] of [
   ['notifications', '/notification-policies', policy.name],
   ['integrations', '/alert-integrations', integration.name],
   ['events', '/events', 'Evidence event QA'],
-  ['oncall/settings', '/oncall/routes', assignment.name],
+  ['oncall/settings', '/oncall/assignment-rules', assignment.name],
 ] as const) {
   test(`${route} retains stale records and hides them after access denial`, async ({
     context,
@@ -449,7 +448,11 @@ test('healing submission preserves its event and policy and shows a run receipt'
   await expect(dialog).toBeHidden()
   await expect(page.getByText('自愈请求已返回')).toBeVisible()
   await expect(page.getByText('运行 run-qa')).toBeVisible()
-  expect(state.writes[0].path).toBe('/alert-events/alert-qa/heal')
+  expect(state.writes[0].path).toBe('/alert-events/alert-qa/healing-requests')
+  expect(state.writes[0].body).toEqual({
+    policyId: healing.id,
+    idempotencyKey: expect.any(String),
+  })
   verifyBrowserEvidence(evidence)
 })
 

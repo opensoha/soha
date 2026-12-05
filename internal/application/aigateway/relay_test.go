@@ -4986,7 +4986,7 @@ func newRelayRuntimeTestServiceWithAudit(repo *relayTestRepository, audit AuditR
 	rateLimits := &fakeRateLimitBackend{}
 	return NewWithDeps(ServiceDeps{
 		Permissions: appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-			"developer": {appaccess.PermAIGatewayRelayView, appaccess.PermAIGatewayRelayInvoke, appaccess.PermAIGatewayRelayManage, appaccess.PermObserveAIChatUse},
+			"developer": testGatewayRelayManagePermissions(appaccess.PermAIGatewayRelayView, appaccess.PermAIGatewayRelayInvoke, appaccess.PermObserveAIChatUse),
 		}}),
 		Audit:            audit,
 		AuditLogs:        auditRepo,

@@ -16,46 +16,46 @@ type dagPlanner struct {
 }
 
 type dagWorkflowNode struct {
-	TargetID            string
-	Stage               string
-	ID                  string
-	Name                string
-	Type                string
-	ExecutorKind        string
-	TargetKind          string
-	CapabilityRef       string
-	ProviderRef         string
-	TimeoutSeconds      int
-	ContinueOnFailure   bool
-	Config              map[string]any
-	Inputs              []string
-	Outputs             []string
-	ServiceSelector     map[string]any
-	EnvironmentSelector map[string]any
-	TargetSelector      map[string]any
-	InputMapping        map[string]any
-	ArtifactOutputs     []map[string]any
-	ArtifactKinds       []string
-	RunCondition        string
-	FailurePolicy       string
-	FanOutStrategy      string
-	FanOutBatchSize     int
-	FanOutFailurePolicy string
-	Observability       map[string]any
+	TargetID            string           `json:"targetId,omitempty"`
+	Stage               string           `json:"stage,omitempty"`
+	ID                  string           `json:"id"`
+	Name                string           `json:"name,omitempty"`
+	Type                string           `json:"type"`
+	ExecutorKind        string           `json:"executorKind,omitempty"`
+	TargetKind          string           `json:"targetKind,omitempty"`
+	CapabilityRef       string           `json:"capabilityRef,omitempty"`
+	ProviderRef         string           `json:"providerRef,omitempty"`
+	TimeoutSeconds      int              `json:"timeoutSeconds,omitempty"`
+	ContinueOnFailure   bool             `json:"continueOnFailure,omitempty"`
+	Config              map[string]any   `json:"config,omitempty"`
+	Inputs              []string         `json:"inputs,omitempty"`
+	Outputs             []string         `json:"outputs,omitempty"`
+	ServiceSelector     map[string]any   `json:"serviceSelector,omitempty"`
+	EnvironmentSelector map[string]any   `json:"environmentSelector,omitempty"`
+	TargetSelector      map[string]any   `json:"targetSelector,omitempty"`
+	InputMapping        map[string]any   `json:"inputMapping,omitempty"`
+	ArtifactOutputs     []map[string]any `json:"artifactOutputs,omitempty"`
+	ArtifactKinds       []string         `json:"artifactKinds,omitempty"`
+	RunCondition        string           `json:"runCondition,omitempty"`
+	FailurePolicy       string           `json:"failurePolicy,omitempty"`
+	FanOutStrategy      string           `json:"fanOutStrategy,omitempty"`
+	FanOutBatchSize     int              `json:"fanOutBatchSize,omitempty"`
+	FanOutFailurePolicy string           `json:"fanOutFailurePolicy,omitempty"`
+	Observability       map[string]any   `json:"observability,omitempty"`
 }
 
 type dagWorkflowEdge struct {
-	ID        string
-	Source    string
-	Target    string
-	Condition string
+	ID        string `json:"id"`
+	Source    string `json:"source"`
+	Target    string `json:"target"`
+	Condition string `json:"condition,omitempty"`
 }
 
 type dagWorkflowDefinition struct {
-	SchemaVersion int
-	Mode          string
-	Nodes         []dagWorkflowNode
-	Edges         []dagWorkflowEdge
+	SchemaVersion int               `json:"schemaVersion"`
+	Mode          string            `json:"mode"`
+	Nodes         []dagWorkflowNode `json:"nodes"`
+	Edges         []dagWorkflowEdge `json:"edges"`
 }
 
 func (s *Service) dagPlanner() dagPlanner {

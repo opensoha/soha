@@ -13,7 +13,6 @@ import (
 
 type Repository interface {
 	ListPolicies(context.Context) ([]domainaccess.Policy, error)
-	ListRoleCapabilities(context.Context) (map[string][]domainaccess.Action, error)
 }
 
 type ScopeGrantReader interface {
@@ -22,7 +21,6 @@ type ScopeGrantReader interface {
 
 type EnvironmentReader interface {
 	ListEnvironments(context.Context) ([]domaincatalog.Environment, error)
-	ListApplicationEnvironments(context.Context) ([]domaincatalog.ApplicationEnvironment, error)
 }
 
 type Service struct {
@@ -41,20 +39,18 @@ func (s *Service) Authorize(ctx context.Context, request domainaccess.Request) (
 	if revision, guarded := ctx.Value(executionCeilingKey{}).(string); guarded {
 		return s.authorizeExecutionCeiling(ctx, request, revision)
 	}
-	var (
-		decision domainaccess.Decision
-		err      error
-	)
-	if strings.TrimSpace(request.PermissionKey) != "" {
-		if definition, found, lookupErr := permissionDefinition(request.PermissionKey); lookupErr != nil {
-			return domainaccess.Decision{}, lookupErr
-		} else if found && request.Action == "" {
-			request.Action = domainaccess.Action(definition.Action)
-		}
-		decision, err = s.authorizePermission(ctx, request)
-	} else {
-		decision, err = s.authorizeLegacyAction(ctx, request)
+	if strings.TrimSpace(request.PermissionKey) == "" {
+		return finalizeDecision(request, domainaccess.Decision{
+			Reason:     "permission key is required",
+			ReasonCode: "missing_permission_key",
+		}), nil
 	}
+	if definition, found, lookupErr := permissionDefinition(request.PermissionKey); lookupErr != nil {
+		return domainaccess.Decision{}, lookupErr
+	} else if found && request.Action == "" {
+		request.Action = domainaccess.Action(definition.Action)
+	}
+	decision, err := s.authorizePermission(ctx, request)
 	if err != nil {
 		return domainaccess.Decision{}, err
 	}
@@ -63,52 +59,6 @@ func (s *Service) Authorize(ctx context.Context, request domainaccess.Request) (
 
 func (s *Service) SetPermissionResolver(permissions *PermissionResolver) {
 	s.permissions = permissions
-}
-
-func (s *Service) authorizeLegacyAction(ctx context.Context, request domainaccess.Request) (domainaccess.Decision, error) {
-	roleMatrix, err := s.loadRoleMatrix(ctx)
-	if err != nil {
-		return domainaccess.Decision{}, err
-	}
-	policies, err := s.loadPolicies(ctx)
-	if err != nil {
-		return domainaccess.Decision{}, err
-	}
-
-	baseline := roleActions(roleMatrix, request.Principal.Roles)
-	if !slices.Contains(baseline, request.Action) {
-		return domainaccess.Decision{Allowed: false, Reason: fmt.Sprintf("requested action %s is not granted by RBAC roles", request.Action)}, nil
-	}
-
-	decision, err := s.policyEngine.Evaluate(ctx, request, policies)
-	if err != nil {
-		return domainaccess.Decision{}, err
-	}
-	if !decision.Allowed && decision.Reason != "" {
-		return decision, nil
-	}
-	if decision.Reason == "" && isClusterlessDeliveryRequest(request) {
-		decision = domainaccess.Decision{
-			Allowed:        true,
-			Reason:         "delivery RBAC baseline matched without cluster-scoped ABAC policy",
-			AllowedActions: append([]domainaccess.Action(nil), baseline...),
-		}
-	}
-	if decision.Reason == "" {
-		return domainaccess.Decision{Allowed: false, Reason: "no ABAC policy matched request scope"}, nil
-	}
-
-	decision.AllowedActions = intersectActions(baseline, decision.AllowedActions)
-	if len(decision.AllowedActions) == 0 {
-		decision.Allowed = false
-		decision.Reason = "ABAC scope matched but no effective actions remain after RBAC intersection"
-		return decision, nil
-	}
-	decision.Allowed = slices.Contains(decision.AllowedActions, request.Action)
-	if !decision.Allowed {
-		decision.Reason = fmt.Sprintf("action %s filtered out by ABAC policy", request.Action)
-	}
-	return s.applyScopeGrantConstraint(ctx, request, decision, roleMatrix)
 }
 
 func (s *Service) authorizePermission(ctx context.Context, request domainaccess.Request) (domainaccess.Decision, error) {
@@ -130,7 +80,7 @@ func (s *Service) authorizePermission(ctx context.Context, request domainaccess.
 		return domainaccess.Decision{}, err
 	}
 	if !allowed {
-		return s.authorizeMissingPermission(ctx, request, definition.LegacyCapabilities)
+		return domainaccess.Decision{Reason: fmt.Sprintf("missing permission %s", request.PermissionKey), ReasonCode: "missing_permission"}, nil
 	}
 	if string(definition.ApprovalPolicy) == "required" && request.Context.ApprovalState != "approved" {
 		return domainaccess.Decision{
@@ -141,23 +91,6 @@ func (s *Service) authorizePermission(ctx context.Context, request domainaccess.
 	}
 
 	return s.authorizePermissionScope(ctx, request)
-}
-
-func (s *Service) authorizeMissingPermission(ctx context.Context, request domainaccess.Request, legacyCapabilities []string) (domainaccess.Decision, error) {
-	if len(request.Principal.PermissionKeys) == 0 && slices.Contains(legacyCapabilities, string(request.Action)) {
-		legacyDecision, err := s.authorizeLegacyAction(ctx, request)
-		if err != nil {
-			return domainaccess.Decision{}, err
-		}
-		if legacyDecision.ReasonCode == domainaccess.ReasonNamespaceLabelsRequired {
-			return legacyDecision, nil
-		}
-		if legacyDecision.Allowed {
-			legacyDecision.ReasonCode = "legacy_capability_allowed"
-			return legacyDecision, nil
-		}
-	}
-	return domainaccess.Decision{Reason: fmt.Sprintf("missing permission %s", request.PermissionKey), ReasonCode: "missing_permission"}, nil
 }
 
 func (s *Service) authorizePermissionScope(ctx context.Context, request domainaccess.Request) (domainaccess.Decision, error) {
@@ -234,20 +167,6 @@ func (s *Service) loadPolicies(ctx context.Context) ([]domainaccess.Policy, erro
 	return policies, nil
 }
 
-func (s *Service) loadRoleMatrix(ctx context.Context) (map[string][]domainaccess.Action, error) {
-	if s.repo == nil {
-		return RoleMatrix(), nil
-	}
-	matrix, err := s.repo.ListRoleCapabilities(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("load role capabilities: %w", err)
-	}
-	if len(matrix) == 0 {
-		return RoleMatrix(), nil
-	}
-	return matrix, nil
-}
-
 func (s *Service) loadScopeGrants(ctx context.Context) ([]domainscopegrant.Record, error) {
 	if s.grants == nil {
 		return nil, nil
@@ -274,17 +193,6 @@ func (s *Service) loadEnvironmentKeyMap(ctx context.Context) (map[string]string,
 	return result, nil
 }
 
-func (s *Service) loadApplicationEnvironments(ctx context.Context) ([]domaincatalog.ApplicationEnvironment, error) {
-	if s.catalog == nil {
-		return nil, nil
-	}
-	items, err := s.catalog.ListApplicationEnvironments(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("load application environments: %w", err)
-	}
-	return items, nil
-}
-
 func (s *Service) applyScopeGrantConstraint(ctx context.Context, request domainaccess.Request, decision domainaccess.Decision, roleMatrix map[string][]domainaccess.Action) (domainaccess.Decision, error) {
 	grants, err := s.loadScopeGrants(ctx)
 	if err != nil {
@@ -300,22 +208,18 @@ func (s *Service) applyScopeGrantConstraint(ctx context.Context, request domaina
 	if request.RequireUnscopedPlatform {
 		return denyScopeGrantDecision(decision, "this operation requires unscoped platform access"), nil
 	}
-	envKeyMap, err := s.loadEnvironmentKeyMap(ctx)
-	if err != nil {
-		return domainaccess.Decision{}, err
-	}
 
 	if hasDeliveryScopeAttributes(request) {
+		envKeyMap, err := s.loadEnvironmentKeyMap(ctx)
+		if err != nil {
+			return domainaccess.Decision{}, err
+		}
 		return s.applyDeliveryScopeGrantConstraint(request, decision, roleMatrix, subjectGrants, envKeyMap), nil
 	}
 	if !shouldApplyPlatformScope(request) {
 		return decision, nil
 	}
-	applicationEnvironments, err := s.loadApplicationEnvironments(ctx)
-	if err != nil {
-		return domainaccess.Decision{}, err
-	}
-	return s.applyPlatformScopeGrantConstraint(request, decision, roleMatrix, subjectGrants, envKeyMap, applicationEnvironments), nil
+	return evaluatePlatformScopeGrants(request, decision, roleMatrix, subjectGrants), nil
 }
 
 func (s *Service) applyDeliveryScopeGrantConstraint(
@@ -387,17 +291,6 @@ func deliveryScopeGrantSpecificity(grant domainscopegrant.Record) int {
 	return specificity
 }
 
-func (s *Service) applyPlatformScopeGrantConstraint(
-	request domainaccess.Request,
-	decision domainaccess.Decision,
-	roleMatrix map[string][]domainaccess.Action,
-	subjectGrants []domainscopegrant.Record,
-	envKeyMap map[string]string,
-	applicationEnvironments []domaincatalog.ApplicationEnvironment,
-) domainaccess.Decision {
-	return evaluatePlatformScopeGrants(request, decision, roleMatrix, subjectGrants, envKeyMap, applicationEnvironments)
-}
-
 func matchedSubjectScopeGrants(grants []domainscopegrant.Record, request domainaccess.Request) ([]domainscopegrant.Record, bool) {
 	items := make([]domainscopegrant.Record, 0)
 	hasScopedGrant := false
@@ -424,7 +317,7 @@ func matchedSubjectScopeGrants(grants []domainscopegrant.Record, request domaina
 func normalizedScopeType(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value == "" {
-		return domainscopegrant.ScopeTypeLegacy
+		return domainscopegrant.ScopeTypeDelivery
 	}
 	return value
 }
@@ -454,28 +347,6 @@ func grantMatchesDeliveryScope(grant domainscopegrant.Record, delivery domainacc
 		}
 	}
 	if len(grant.ApplicationIDs) > 0 && !slices.Contains(grant.ApplicationIDs, delivery.ApplicationID) {
-		return false
-	}
-	return true
-}
-
-func bindingMatchesScopeGrant(binding domaincatalog.ApplicationEnvironment, grant domainscopegrant.Record, envKeyMap map[string]string) bool {
-	if !grantMatchesScopeKey(grant.BusinessLineID, binding.BusinessLineID, binding.ApplicationGroup) {
-		return false
-	}
-	if len(grant.EnvironmentIDs) > 0 {
-		allowed := false
-		for _, environmentID := range grant.EnvironmentIDs {
-			if environmentID == binding.EnvironmentID || environmentID == binding.EnvironmentKey || envKeyMap[environmentID] == binding.EnvironmentKey {
-				allowed = true
-				break
-			}
-		}
-		if !allowed {
-			return false
-		}
-	}
-	if len(grant.ApplicationIDs) > 0 && !slices.Contains(grant.ApplicationIDs, binding.ApplicationID) {
 		return false
 	}
 	return true
@@ -611,15 +482,8 @@ func hasDeliveryScopeAttributes(request domainaccess.Request) bool {
 		strings.TrimSpace(request.Delivery.ApplicationID) != ""
 }
 
-func RoleMatrix() map[string][]domainaccess.Action {
-	return map[string][]domainaccess.Action{
-		"admin":     allActions(),
-		"ops":       {domainaccess.ActionView, domainaccess.ActionList, domainaccess.ActionWatch, domainaccess.ActionLogs, domainaccess.ActionRestart, domainaccess.ActionRollback, domainaccess.ActionScale, domainaccess.ActionTrigger, domainaccess.ActionCreate, domainaccess.ActionUpdate},
-		"developer": {domainaccess.ActionView, domainaccess.ActionList, domainaccess.ActionWatch, domainaccess.ActionLogs, domainaccess.ActionRestart, domainaccess.ActionRollback, domainaccess.ActionScale, domainaccess.ActionTrigger},
-		"tester":    {domainaccess.ActionView, domainaccess.ActionList, domainaccess.ActionWatch, domainaccess.ActionLogs},
-		"readonly":  {domainaccess.ActionView, domainaccess.ActionList, domainaccess.ActionWatch, domainaccess.ActionLogs},
-		"auditor":   {domainaccess.ActionView, domainaccess.ActionList, domainaccess.ActionWatch},
-	}
+func BuiltinRoleIDs() []string {
+	return []string{"admin", "ops", "developer", "tester", "readonly", "auditor"}
 }
 
 func DefaultPolicies() []domainaccess.Policy {
@@ -689,20 +553,6 @@ func DefaultPolicies() []domainaccess.Policy {
 			Reason:   "role auditor matched",
 		},
 	}
-}
-
-func roleActions(matrix map[string][]domainaccess.Action, roles []string) []domainaccess.Action {
-	set := map[domainaccess.Action]struct{}{}
-	for _, role := range roles {
-		for _, action := range matrix[role] {
-			set[action] = struct{}{}
-		}
-	}
-	actions := make([]domainaccess.Action, 0, len(set))
-	for action := range set {
-		actions = append(actions, action)
-	}
-	return actions
 }
 
 func intersectActions(left []domainaccess.Action, right []domainaccess.Action) []domainaccess.Action {

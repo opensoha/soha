@@ -2,7 +2,6 @@ export { observabilityNotificationApi } from './api'
 export {
   buildNotificationChannelPayload,
   buildNotificationPolicyPayload,
-  buildNotificationRoutePayload,
   buildNotificationSilencePayload,
   buildNotificationTemplatePayload,
 } from './model'
@@ -15,9 +14,6 @@ export type {
   NotificationPolicy,
   NotificationPolicyFormValues,
   NotificationPolicyPayload,
-  NotificationRoute,
-  NotificationRouteFormValues,
-  NotificationRoutePayload,
   NotificationSilence,
   NotificationSilenceFormValues,
   NotificationSilencePayload,

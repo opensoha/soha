@@ -386,6 +386,7 @@ describe('deliveryApi', () => {
     await deliveryApi.plans.create({ applicationId: 'app-1' } as never)
     await deliveryApi.plans.confirm('plan/1')
     await deliveryApi.executionTasks.cancel({ id: 'task/1', reason: 'manual cancel' })
+    await deliveryApi.executionTasks.retry({ id: 'task/2', reason: '' })
     await deliveryApi.deployments.rollback({
       clusterId: 'cluster/1',
       namespace: 'default',
@@ -398,11 +399,15 @@ describe('deliveryApi', () => {
       '/delivery/blueprints/blueprint%2F1/render-spec',
       {},
     )
-    expect(apiMocks.post).toHaveBeenNthCalledWith(4, '/delivery/execution-tasks/task%2F1/cancel', {
+    expect(apiMocks.post).toHaveBeenNthCalledWith(4, '/delivery/execution-tasks/task%2F1/control', {
+      action: 'cancel',
       reason: 'manual cancel',
     })
+    expect(apiMocks.post).toHaveBeenNthCalledWith(5, '/delivery/execution-tasks/task%2F2/control', {
+      action: 'retry',
+    })
     expect(apiMocks.post).toHaveBeenNthCalledWith(
-      5,
+      6,
       '/clusters/cluster%2F1/workloads/deployments/rollback',
       { namespace: 'default', name: 'api', revision: '2' },
     )

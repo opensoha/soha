@@ -223,7 +223,6 @@ type RoleRecord struct {
 	ID             string   `json:"id"`
 	Name           string   `json:"name"`
 	Scope          string   `json:"scope"`
-	Capabilities   []Action `json:"capabilities"`
 	PermissionKeys []string `json:"permissionKeys"`
 	UserCount      int      `json:"userCount"`
 }
@@ -244,7 +243,6 @@ type RoleInput struct {
 	ID             string   `json:"id"`
 	Name           string   `json:"name"`
 	Scope          string   `json:"scope"`
-	Capabilities   []Action `json:"capabilities"`
 	PermissionKeys []string `json:"permissionKeys"`
 }
 

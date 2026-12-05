@@ -474,20 +474,6 @@ func (s *Service) UpdateChannel(ctx context.Context, principal domainidentity.Pr
 	return item, err
 }
 
-func (s *Service) ListRoutes(ctx context.Context, principal domainidentity.Principal) ([]domainalert.AlertRoute, error) {
-	if err := s.authorize(ctx, principal, appaccess.PermObserveNotificationsView); err != nil {
-		return nil, err
-	}
-	if s.notificationPolicies == nil {
-		return []domainalert.AlertRoute{}, nil
-	}
-	items, err := s.notificationPolicies.ListNotificationPolicies(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return compatAlertRoutes(items), nil
-}
-
 func (s *Service) ListSilences(ctx context.Context, principal domainidentity.Principal) ([]domainalert.AlertSilence, error) {
 	if err := s.authorize(ctx, principal, appaccess.PermObserveNotificationsView); err != nil {
 		return nil, err
@@ -561,50 +547,6 @@ func (s *Service) ListDeliveryLogs(ctx context.Context, principal domainidentity
 		return []domainalert.DeliveryLog{}, nil
 	}
 	return s.deliveryLogs.ListDeliveryLogs(ctx, filter)
-}
-
-func (s *Service) CreateRoute(ctx context.Context, principal domainidentity.Principal, input domainalert.RouteInput) (domainalert.AlertRoute, error) {
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermObserveNotificationsManage, "create")); err != nil {
-		return domainalert.AlertRoute{}, err
-	}
-	if s.notificationPolicies == nil {
-		return domainalert.AlertRoute{}, fmt.Errorf("%w: alert repository is not configured", apperrors.ErrInvalidArgument)
-	}
-	if err := validateRouteInput(input); err != nil {
-		return domainalert.AlertRoute{}, err
-	}
-	item, err := s.notificationPolicies.CreateNotificationPolicy(ctx, compatNotificationPolicyInput(input))
-	if err != nil {
-		return domainalert.AlertRoute{}, err
-	}
-	result := compatAlertRoute(item)
-	s.recordMonitoringMutation(ctx, principal, "AlertRoute", result.ID, "observability.alert_route.create", "created alert route")
-	return result, nil
-}
-
-func (s *Service) UpdateRoute(ctx context.Context, principal domainidentity.Principal, routeID string, input domainalert.RouteInput) (domainalert.AlertRoute, error) {
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermObserveNotificationsManage, "update")); err != nil {
-		return domainalert.AlertRoute{}, err
-	}
-	if s.notificationPolicies == nil {
-		return domainalert.AlertRoute{}, fmt.Errorf("%w: alert repository is not configured", apperrors.ErrInvalidArgument)
-	}
-	if strings.TrimSpace(routeID) == "" {
-		return domainalert.AlertRoute{}, fmt.Errorf("%w: alert route id is required", apperrors.ErrInvalidArgument)
-	}
-	if err := validateRouteInput(input); err != nil {
-		return domainalert.AlertRoute{}, err
-	}
-	item, err := s.notificationPolicies.UpdateNotificationPolicy(ctx, routeID, compatNotificationPolicyInput(input))
-	if err != nil {
-		if errors.Is(err, apperrors.ErrNotFound) {
-			return domainalert.AlertRoute{}, fmt.Errorf("%w: %s", apperrors.ErrNotFound, strings.TrimSpace(routeID))
-		}
-		return domainalert.AlertRoute{}, err
-	}
-	result := compatAlertRoute(item)
-	s.recordMonitoringMutation(ctx, principal, "AlertRoute", result.ID, "observability.alert_route.update", "updated alert route")
-	return result, nil
 }
 
 func (s *Service) ValidateWebhookToken(token string) error {
@@ -713,50 +655,6 @@ func validateChannelInput(input domainalert.ChannelInput) error {
 		return fmt.Errorf("%w: notification channel config is required", apperrors.ErrInvalidArgument)
 	}
 	return nil
-}
-
-func validateRouteInput(input domainalert.RouteInput) error {
-	if strings.TrimSpace(input.Name) == "" {
-		return fmt.Errorf("%w: alert route name is required", apperrors.ErrInvalidArgument)
-	}
-	if len(input.ChannelIDs) == 0 {
-		return fmt.Errorf("%w: at least one channel id is required", apperrors.ErrInvalidArgument)
-	}
-	return nil
-}
-
-func compatAlertRoutes(items []domainalert.NotificationPolicy) []domainalert.AlertRoute {
-	routes := make([]domainalert.AlertRoute, 0, len(items))
-	for _, item := range items {
-		routes = append(routes, compatAlertRoute(item))
-	}
-	return routes
-}
-
-func compatAlertRoute(item domainalert.NotificationPolicy) domainalert.AlertRoute {
-	return domainalert.AlertRoute{
-		ID:         item.ID,
-		Name:       item.Name,
-		Matchers:   item.Matchers,
-		ChannelIDs: append([]string{}, item.ChannelRefs...),
-		Enabled:    item.Enabled,
-		CreatedAt:  item.CreatedAt,
-		UpdatedAt:  item.UpdatedAt,
-	}
-}
-
-func compatNotificationPolicyInput(input domainalert.RouteInput) domainalert.NotificationPolicyInput {
-	return domainalert.NotificationPolicyInput{
-		ID:              input.ID,
-		Name:            input.Name,
-		Matchers:        input.Matchers,
-		ProcessorChain:  []string{"webhook_update"},
-		ChannelRefs:     append([]string{}, input.ChannelIDs...),
-		OnCallRef:       "",
-		SendResolved:    false,
-		CooldownSeconds: 0,
-		Enabled:         input.Enabled,
-	}
 }
 
 func validateSilenceInput(input domainalert.SilenceInput) error {

@@ -135,7 +135,11 @@ func TestVMOperationMutationRecoveryAndCurrentRetryPermission(t *testing.T) {
 	if _, err := service.FindOperationMutation(context.Background(), testPrincipal(), task.ID, "cancel", input); !errors.Is(err, apperrors.ErrConflict) {
 		t.Fatalf("different mutation recovered: %v", err)
 	}
-	service.permissions = appaccess.NewPermissionResolver(testRoleReader{matrix: map[string][]string{"admin": {appaccess.PermVirtualizationOperationsManage, appaccess.PermVirtualizationOperationsView}}})
+	service.permissions = appaccess.NewPermissionResolver(testRoleReader{matrix: map[string][]string{"admin": {
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "cancel"),
+		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "retry"),
+		appaccess.PermVirtualizationOperationsView,
+	}}})
 	if _, err := service.RetryOperation(context.Background(), testPrincipal(), task.ID); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("retry bypassed revoked VM create permission: %v", err)
 	}

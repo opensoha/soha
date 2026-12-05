@@ -100,10 +100,10 @@ func sandboxServiceFixture(t *testing.T) (*Service, domainplugin.InstalledPlugin
 	repo.items[item.ID] = item
 	audit := &capturePluginAuditRecorder{}
 	svc := New(repo, appaccess.NewPermissionResolver(stubRolePermissions{
-		"maintainer": {appaccess.PermPluginManage},
+		"maintainer": {appaccess.PermPluginConfigure},
 		"viewer":     {appaccess.PermPluginView},
 		"migrated":   {appaccess.PermPluginConfigure, appaccess.PermPluginLifecycle, appaccess.PermPluginRemove, appaccess.PermPluginUpgrade},
-		"partial":    {appaccess.PermPluginView, appaccess.PermPluginConfigure, appaccess.PermPluginLifecycle, appaccess.PermPluginUpgrade},
+		"partial":    {appaccess.PermPluginView, appaccess.PermPluginLifecycle, appaccess.PermPluginUpgrade},
 	}), audit)
 	actor := domainidentity.Principal{UserID: "operator", Roles: []string{"maintainer", "viewer"}}
 	return svc, item, actor, audit

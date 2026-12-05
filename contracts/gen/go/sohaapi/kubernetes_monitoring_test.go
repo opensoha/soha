@@ -31,37 +31,3 @@ func TestMonitoringDTOsKeepNullAndZeroDistinct(t *testing.T) {
 		t.Fatalf("zero weight omitted: %s %v", raw, err)
 	}
 }
-func TestPublishedCacheEnumNamesRemainSourceCompatible(t *testing.T) {
-	values := []string{
-		string(LLMCallLogCacheStatusBypass), string(LLMCallLogCacheStatusHit), string(LLMCallLogCacheStatusMiss), string(LLMCallLogCacheStatusStaleHit), string(LLMCallLogCacheStatusWrite), string(LLMCallLogCacheStatusWriteSkipped),
-		string(CreateAIGatewayAnthropicMessageParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayCohereRerankParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayGeminiGenerateContentParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayGeminiInteractionsParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIImageEditParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIImageVariationParamsXSohaCacheModeBypass),
-		string(CreateAIGatewayOpenAIResponseParamsXSohaCacheModeBypass),
-		string(SohaCacheModeHeaderBypass),
-	}
-	for _, value := range values {
-		if value == "" {
-			t.Fatal("empty published enum")
-		}
-	}
-}

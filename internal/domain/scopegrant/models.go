@@ -6,7 +6,6 @@ import (
 )
 
 const (
-	ScopeTypeLegacy   = "legacy"
 	ScopeTypeDelivery = "delivery"
 	ScopeTypePlatform = "platform"
 )

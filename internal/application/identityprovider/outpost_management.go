@@ -93,17 +93,6 @@ func outpostReportedHealth(item domainprovider.Outpost, now time.Time) (string, 
 	return "available", ""
 }
 
-func runtimeStatusFromOutpostStatus(status string) string {
-	switch status {
-	case domainprovider.OutpostStatusOnline:
-		return "available"
-	case domainprovider.OutpostStatusDegraded:
-		return "degraded"
-	default:
-		return "unavailable"
-	}
-}
-
 func normalizeOutpostForwardAuthURL(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {

@@ -1804,16 +1804,6 @@
       "AccessRole": {
         "additionalProperties": false,
         "properties": {
-          "capabilities": {
-            "deprecated": true,
-            "description": "Legacy role-global action aliases retained only for migration.",
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -1843,7 +1833,6 @@
           "id",
           "name",
           "scope",
-          "capabilities",
           "permissionKeys",
           "userCount"
         ],
@@ -1877,16 +1866,6 @@
       "AccessRoleInput": {
         "additionalProperties": false,
         "properties": {
-          "capabilities": {
-            "deprecated": true,
-            "description": "Legacy role-global action aliases; new role editors must send an empty array.",
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -6512,97 +6491,6 @@
         ],
         "type": "object"
       },
-      "AlertRoute": {
-        "additionalProperties": false,
-        "properties": {
-          "channelIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "matchers": {
-            "$ref": "#/components/schemas/StructuredJSONMap"
-          },
-          "name": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "enabled"
-        ],
-        "type": "object"
-      },
-      "AlertRouteEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/AlertRoute"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
-      "AlertRouteInput": {
-        "additionalProperties": false,
-        "properties": {
-          "channelIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "matchers": {
-            "$ref": "#/components/schemas/StructuredJSONMap"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "AlertRouteListEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AlertRoute"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "type": "object"
-      },
       "AlertRule": {
         "additionalProperties": false,
         "properties": {
@@ -8344,17 +8232,9 @@
       },
       "ApplicationEnvironmentListEnvelope": {
         "additionalProperties": false,
-        "description": "Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.",
+        "description": "Authorized application environments in the canonical data array.",
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/ApplicationEnvironment"
-            },
-            "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data; both arrays contain the same authorized rows.",
             "items": {
               "$ref": "#/components/schemas/ApplicationEnvironment"
             },
@@ -8557,14 +8437,6 @@
         "description": "Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.",
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/Application"
-            },
-            "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data; both arrays contain the same authorized rows.",
             "items": {
               "$ref": "#/components/schemas/Application"
             },
@@ -9128,14 +9000,6 @@
         "description": "Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.",
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/ApplicationService"
-            },
-            "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data; both arrays contain the same authorized rows.",
             "items": {
               "$ref": "#/components/schemas/ApplicationService"
             },
@@ -18322,14 +18186,6 @@
               "$ref": "#/components/schemas/DeliveryBlueprint"
             },
             "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data; both arrays contain the same authorized rows.",
-            "items": {
-              "$ref": "#/components/schemas/DeliveryBlueprint"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -19923,16 +19779,9 @@
       },
       "DeliveryEnvironmentListEnvelope": {
         "additionalProperties": false,
-        "description": "Canonical data array with the same authorized rows in the deprecated items alias.",
+        "description": "Authorized delivery environments in the canonical data array.",
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/DeliveryEnvironment"
-            },
-            "type": "array"
-          },
-          "items": {
-            "deprecated": true,
             "items": {
               "$ref": "#/components/schemas/DeliveryEnvironment"
             },
@@ -25832,51 +25681,6 @@
         ],
         "type": "object"
       },
-      "DockerProjectRuntimeLogs": {
-        "additionalProperties": false,
-        "properties": {
-          "containerId": {
-            "type": "string"
-          },
-          "content": {
-            "type": "string"
-          },
-          "projectId": {
-            "type": "string"
-          },
-          "serviceName": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "tailLines": {
-            "type": "integer"
-          },
-          "truncated": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "projectId",
-          "tailLines",
-          "content",
-          "source"
-        ],
-        "type": "object"
-      },
-      "DockerProjectRuntimeLogsEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/DockerProjectRuntimeLogs"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
       "DockerProjectVolume": {
         "additionalProperties": false,
         "properties": {
@@ -27634,18 +27438,6 @@
           "content",
           "sizeBytes",
           "truncated"
-        ],
-        "type": "object"
-      },
-      "DockerVolumeFileContentEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/DockerVolumeFileContent"
-          }
-        },
-        "required": [
-          "data"
         ],
         "type": "object"
       },
@@ -30846,17 +30638,9 @@
       },
       "ExecutionArtifactListEnvelope": {
         "additionalProperties": false,
-        "description": "Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.",
+        "description": "Authorized execution artifacts in the canonical data array.",
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/ExecutionArtifact"
-            },
-            "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data; both arrays contain the same authorized rows.",
             "items": {
               "$ref": "#/components/schemas/ExecutionArtifact"
             },
@@ -31073,15 +30857,6 @@
         ],
         "type": "object"
       },
-      "ExecutionTaskActionInput": {
-        "additionalProperties": false,
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "ExecutionTaskClaimRequest": {
         "additionalProperties": false,
         "properties": {
@@ -31141,17 +30916,9 @@
       },
       "ExecutionTaskListEnvelope": {
         "additionalProperties": false,
-        "description": "Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.",
+        "description": "Authorized execution tasks in the canonical data array.",
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/ExecutionTask"
-            },
-            "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data; both arrays contain the same authorized rows.",
             "items": {
               "$ref": "#/components/schemas/ExecutionTask"
             },
@@ -35153,12 +34920,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "lastSeenAt": {
-            "deprecated": true,
-            "description": "Legacy last contact time; a configuration poll is not a healthy heartbeat.",
-            "format": "date-time",
-            "type": "string"
-          },
           "metadata": {
             "$ref": "#/components/schemas/StructuredJSONMap",
             "description": "Legacy non-secret node metadata. Never used as runtime health evidence."
@@ -35181,11 +34942,6 @@
           "runtimeVersion": {
             "type": "string"
           },
-          "status": {
-            "$ref": "#/components/schemas/IdentityOutpostStatus",
-            "deprecated": true,
-            "description": "Legacy runtime status derived by the server. Use runtimeStatus and runtimeReason."
-          },
           "token": {
             "description": "Returned once on creation or token rotation; omitted from normal reads.",
             "readOnly": true,
@@ -35197,18 +34953,12 @@
           },
           "updatedBy": {
             "type": "string"
-          },
-          "version": {
-            "deprecated": true,
-            "description": "Legacy node version. Use runtimeVersion and protocolVersion.",
-            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
           "mode",
-          "status",
           "configurationVersion",
           "runtimeStatus",
           "createdAt",
@@ -35549,22 +35299,11 @@
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/IdentityOutpostStatus",
-            "deprecated": true,
-            "description": "Compatibility input accepted but ignored. Runtime health is observed, not set by management writes."
-          },
-          "version": {
-            "deprecated": true,
-            "description": "Compatibility input accepted but ignored.",
-            "type": "string"
           }
         },
         "required": [
           "name",
-          "mode",
-          "status"
+          "mode"
         ],
         "type": "object"
       },
@@ -36083,20 +35822,6 @@
         ],
         "type": "object"
       },
-      "IdentityOutpostStatus": {
-        "description": "Legacy Outpost management status; use runtimeStatus for observed health.",
-        "enum": [
-          "active",
-          "draft",
-          "enabled",
-          "disabled",
-          "maintenance",
-          "online",
-          "offline",
-          "degraded"
-        ],
-        "type": "string"
-      },
       "IdentityOutpostTokenRotationEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -36350,15 +36075,6 @@
           "name": {
             "type": "string"
           },
-          "secretRefs": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "deprecated": true,
-            "description": "Deprecated response field retained for 0.1.x SDK compatibility; current servers omit it.",
-            "readOnly": true,
-            "type": "object"
-          },
           "status": {
             "$ref": "#/components/schemas/IdentityResourceStatus"
           },
@@ -36589,10 +36305,6 @@
             "type": "string"
           },
           "jwksUrl": {
-            "format": "uri",
-            "type": "string"
-          },
-          "legacyReverseProxyUrl": {
             "format": "uri",
             "type": "string"
           },
@@ -38916,9 +38628,8 @@
         "type": "object"
       },
       "KubernetesAgentActionProfile": {
-        "description": "Installation preset only. Legacy preserves existing permissions; selecting workbench or read-only requires regenerating and reviewing the installation manifest.",
+        "description": "Installation preset only. Selecting workbench or read-only requires regenerating and reviewing the installation manifest.",
         "enum": [
-          "legacy",
           "workbench",
           "read-only"
         ],
@@ -44307,12 +44018,6 @@
           "summary": {
             "$ref": "#/components/schemas/KubernetesNetworkTopologySummary"
           },
-          "traces": {
-            "items": {
-              "$ref": "#/components/schemas/KubernetesNetworkTopologyTrace"
-            },
-            "type": "array"
-          },
           "truncated": {
             "type": "boolean"
           },
@@ -44340,42 +44045,6 @@
         },
         "required": [
           "data"
-        ],
-        "type": "object"
-      },
-      "KubernetesNetworkTopologyNode": {
-        "additionalProperties": false,
-        "properties": {
-          "badge": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "namespace": {
-            "type": "string"
-          },
-          "resourceName": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          },
-          "subtitle": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "state"
         ],
         "type": "object"
       },
@@ -44414,46 +44083,6 @@
           "missingServiceCount",
           "backendPodCount",
           "pendingRouteCount"
-        ],
-        "type": "object"
-      },
-      "KubernetesNetworkTopologyTrace": {
-        "additionalProperties": false,
-        "properties": {
-          "backendPods": {
-            "items": {
-              "$ref": "#/components/schemas/KubernetesNetworkTopologyNode"
-            },
-            "type": "array"
-          },
-          "entry": {
-            "$ref": "#/components/schemas/KubernetesNetworkTopologyNode"
-          },
-          "id": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "route": {
-            "$ref": "#/components/schemas/KubernetesNetworkTopologyNode"
-          },
-          "service": {
-            "$ref": "#/components/schemas/KubernetesNetworkTopologyNode"
-          },
-          "sourceType": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "sourceType",
-          "state",
-          "entry",
-          "route"
         ],
         "type": "object"
       },
@@ -55144,14 +54773,6 @@
               "$ref": "#/components/schemas/ManifestBinding"
             },
             "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data containing the same authorized bindings.",
-            "items": {
-              "$ref": "#/components/schemas/ManifestBinding"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -57011,14 +56632,6 @@
               "$ref": "#/components/schemas/ManifestRevision"
             },
             "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data containing the same authorized revisions.",
-            "items": {
-              "$ref": "#/components/schemas/ManifestRevision"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -58000,48 +57613,6 @@
         "required": [
           "sourceId",
           "status"
-        ],
-        "type": "object"
-      },
-      "MCPCapability": {
-        "additionalProperties": false,
-        "properties": {
-          "adapterID": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "scopes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "adapterID",
-          "name",
-          "description",
-          "scopes"
-        ],
-        "type": "object"
-      },
-      "MCPCapabilityListEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/MCPCapability"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
         ],
         "type": "object"
       },
@@ -63463,33 +63034,6 @@
         ],
         "type": "object"
       },
-      "NetworkProxyConfigurationInput": {
-        "additionalProperties": false,
-        "description": "Retained full-configuration SDK input for existing consumers. New partial updates use NetworkProxyConfigurationPatchInput; the HTTP endpoint still accepts full configurations.",
-        "properties": {
-          "content": {
-            "format": "password",
-            "maxLength": 1048576,
-            "minLength": 1,
-            "type": "string",
-            "writeOnly": true
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "expectedRevision": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "expectedRevision",
-          "enabled",
-          "content"
-        ],
-        "type": "object"
-      },
       "NetworkProxyConfigurationPatchInput": {
         "additionalProperties": false,
         "properties": {
@@ -64776,18 +64320,14 @@
         "type": "object"
       },
       "NetworkProxyEngine": {
-        "description": "sing-box and v2ray identify historical instances and remain valid in read responses and list filters.",
+        "description": "Managed proxy runtime engine type.",
         "enum": [
           "mihomo",
-          "sing-box",
-          "v2ray",
           "external"
         ],
         "type": "string",
         "x-enum-varnames": [
           "NetworkProxyEngineMihomo",
-          "NetworkProxyEngineSingBox",
-          "NetworkProxyEngineV2Ray",
           "NetworkProxyEngineExternal"
         ]
       },
@@ -65257,7 +64797,7 @@
             }
           }
         ],
-        "description": "Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection.",
+        "description": "Create an instance using mihomo or external. The external engine requires engineDescriptor for adapter selection.",
         "properties": {
           "engine": {
             "$ref": "#/components/schemas/NetworkProxyEngine"
@@ -73362,18 +72902,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "grantTypes": {
-            "deprecated": true,
-            "description": "Deprecated response alias retained for 0.1.x compatibility; use allowedGrantTypes.",
-            "items": {
-              "enum": [
-                "authorization_code",
-                "refresh_token"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "id": {
             "type": "string"
           },
@@ -73430,7 +72958,7 @@
           "providerId",
           "clientId",
           "redirectUris",
-          "grantTypes",
+          "allowedGrantTypes",
           "status",
           "createdAt",
           "updatedAt"
@@ -73519,19 +73047,6 @@
                   "confidential"
                 ],
                 "type": "string"
-              },
-              "grantTypes": {
-                "deprecated": true,
-                "description": "Deprecated request alias retained for 0.1.x compatibility; use allowedGrantTypes.",
-                "items": {
-                  "enum": [
-                    "authorization_code",
-                    "refresh_token"
-                  ],
-                  "type": "string"
-                },
-                "minItems": 1,
-                "type": "array"
               },
               "idTokenTtlSeconds": {
                 "minimum": 0,
@@ -74892,31 +74407,6 @@
             "pattern": "^[a-z][a-z0-9_-]*(?:\\.[a-z][a-z0-9_-]*)+$",
             "type": "string"
           },
-          "legacyAliases": {
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "legacyCapabilities": {
-            "description": "Migration-only role-global action aliases accepted by this exact permission.",
-            "items": {
-              "pattern": "^[a-z][a-z0-9_-]*$",
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "replacedBy": {
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
           "resource": {
             "pattern": "^[a-z][a-z0-9_.-]*$",
             "type": "string"
@@ -75033,13 +74523,11 @@
       },
       "PermissionStatus": {
         "enum": [
-          "active",
-          "legacy"
+          "active"
         ],
         "type": "string",
         "x-enum-varnames": [
-          "PermissionStatusActive",
-          "PermissionStatusLegacy"
+          "PermissionStatusActive"
         ]
       },
       "PersonalAccessToken": {
@@ -75353,18 +74841,9 @@
       },
       "PersonalAssistantArtifactListEnvelope": {
         "additionalProperties": false,
-        "description": "Canonical data array with a legacy items alias for existing Core list clients. When present, items contains the same authorized artifacts as data. New clients prefer data; the alias remains for compatibility.",
+        "description": "Authorized personal assistant artifacts in the canonical data array.",
         "properties": {
           "data": {
-            "items": {
-              "$ref": "#/components/schemas/PersonalAssistantArtifact"
-            },
-            "maxItems": 50,
-            "type": "array"
-          },
-          "items": {
-            "deprecated": true,
-            "description": "Legacy alias of data; servers preserve it for existing list clients.",
             "items": {
               "$ref": "#/components/schemas/PersonalAssistantArtifact"
             },
@@ -83659,7 +83138,7 @@
             "uniqueItems": true
           },
           "businessLineId": {
-            "description": "Required for legacy and delivery grants; empty for platform grants.",
+            "description": "Required for delivery grants; empty for platform grants.",
             "type": "string"
           },
           "clusterIds": {
@@ -83797,10 +83276,7 @@
         "if": {
           "properties": {
             "scopeType": {
-              "enum": [
-                "legacy",
-                "delivery"
-              ]
+              "const": "delivery"
             }
           }
         },
@@ -83814,7 +83290,7 @@
             "uniqueItems": true
           },
           "businessLineId": {
-            "description": "Required when scopeType is legacy or delivery.",
+            "description": "Required when scopeType is delivery.",
             "minLength": 1,
             "type": "string"
           },
@@ -83888,7 +83364,7 @@
                 "$ref": "#/components/schemas/ScopeGrantType"
               }
             ],
-            "default": "legacy"
+            "default": "delivery"
           },
           "subjectId": {
             "minLength": 1,
@@ -83939,7 +83415,6 @@
       },
       "ScopeGrantType": {
         "enum": [
-          "legacy",
           "delivery",
           "platform"
         ],
@@ -91510,24 +90985,6 @@
         ],
         "type": "object"
       },
-      "VirtualMachinePowerInput": {
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "enum": [
-              "start",
-              "stop",
-              "reboot",
-              "delete"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "action"
-        ],
-        "type": "object"
-      },
       "VirtualMachineSSHCommand": {
         "additionalProperties": false,
         "properties": {
@@ -97513,60 +96970,6 @@
         }
       }
     },
-    "/access/directory-connections/{connectionID}/sync": {
-      "post": {
-        "description": "Apply the current provider snapshot under directory sync permission. Core currently completes the manual synchronization before returning the original run with HTTP 202; this is not proof of asynchronous background execution.",
-        "operationId": "startDirectorySynchronization",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "connectionID",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GenericDataEnvelope"
-                }
-              }
-            },
-            "description": "Authorized operation result; legacy response fields are preserved."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Directory"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "access.directory.sync"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/access/directory-connections/{connectionID}/sync-requests": {
       "post": {
         "description": "Claim the original actor/credential-bound request before pulling the provider. Only its first claimant may synchronize. The same request returns its original queued/running/terminal run without another pull or projection. A claimed interruption is never replayed. This synchronous implementation can return a completed run with 202; acceptance alone does not prove success. Old /sync remains compatible and is never a fallback for this protocol.",
@@ -97689,56 +97092,6 @@
         "x-soha-permissions": {
           "keys": [
             "access.directory.view",
-            "access.directory.sync"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/access/directory-connections/{connectionID}/sync/cancel": {
-      "post": {
-        "operationId": "cancelDirectoryConnectionSync",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/DirectoryConnectionID"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DirectoryActionResultEnvelope"
-                }
-              }
-            },
-            "description": "Cancelled active directory sync run."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Access"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
             "access.directory.sync"
           ],
           "mode": "all"
@@ -98493,131 +97846,6 @@
         "x-soha-permissions": {
           "keys": [
             "access.scope-grants.view"
-          ],
-          "mode": "all"
-        }
-      },
-      "post": {
-        "operationId": "createScopeGrant",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScopeGrantInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScopeGrantEnvelope"
-                }
-              }
-            },
-            "description": "Created resource scope grant."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Access"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "access.scope-grants.create"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/access/scope-grants/{scopeGrantID}": {
-      "delete": {
-        "operationId": "deleteScopeGrant",
-        "responses": {
-          "204": {
-            "description": "Resource scope grant deleted."
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Access"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "access.scope-grants.delete"
-          ],
-          "mode": "all"
-        }
-      },
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/ScopeGrantID"
-        }
-      ],
-      "put": {
-        "operationId": "updateScopeGrant",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScopeGrantInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScopeGrantEnvelope"
-                }
-              }
-            },
-            "description": "Updated resource scope grant."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Access"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "access.scope-grants.update"
           ],
           "mode": "all"
         }
@@ -108222,67 +107450,6 @@
         }
       }
     },
-    "/alert-events/{eventID}/heal": {
-      "post": {
-        "description": "Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.",
-        "operationId": "healAlertEventRecord",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "eventID",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "policyId",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GenericDataEnvelope"
-                }
-              }
-            },
-            "description": "Authorized operation result; legacy response fields are preserved."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Observability"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "observe.healing.heal"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/alert-events/{eventID}/healing-requests": {
       "post": {
         "description": "Atomically create an original manual healing request and its pending run. Approval and workflow execution are independent actions. Never fall back to the legacy unkeyed heal endpoint.",
@@ -108742,152 +107909,6 @@
         }
       }
     },
-    "/alert-routes": {
-      "get": {
-        "operationId": "listAlertRoutes",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertRouteListEnvelope"
-                }
-              }
-            },
-            "description": "Alert routes."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "List alert notification routes.",
-        "tags": [
-          "Observability"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "observe.notifications.view"
-          ],
-          "mode": "all"
-        }
-      },
-      "post": {
-        "operationId": "createAlertRoute",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AlertRouteInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertRouteEnvelope"
-                }
-              }
-            },
-            "description": "Created alert route."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Create an alert notification route.",
-        "tags": [
-          "Observability"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "observe.notifications.create"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/alert-routes/{routeID}": {
-      "put": {
-        "operationId": "updateAlertRoute",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "routeID",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AlertRouteInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertRouteEnvelope"
-                }
-              }
-            },
-            "description": "Updated alert route."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Update an alert notification route.",
-        "tags": [
-          "Observability"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "observe.notifications.update"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/alert-rule-runs": {
       "get": {
         "operationId": "listAlertRuleRuns",
@@ -109097,62 +108118,6 @@
       "post": {
         "description": "Test an alert rule payload without persisting it; ruleID is a legacy compatibility token.",
         "operationId": "testAlertRule",
-        "parameters": [
-          {
-            "description": "Compatibility token retained in the legacy path; preview evaluation does not resolve a persisted rule.",
-            "in": "path",
-            "name": "ruleID",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AlertRuleInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertRuleTestResultEnvelope"
-                }
-              }
-            },
-            "description": "Alert rule evaluation preview."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Observability"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "observe.alert-rules.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/alert-rules/{ruleID}/validate": {
-      "post": {
-        "description": "Compatibility alias for testing an alert rule without persisting it.",
-        "operationId": "validateAlertRule",
         "parameters": [
           {
             "description": "Compatibility token retained in the legacy path; preview evaluation does not resolve a persisted rule.",
@@ -134503,7 +133468,6 @@
     },
     "/copilot/sessions/{sessionID}/native-request": {
       "get": {
-        "deprecated": true,
         "description": "Read the original Native or dsh run by the current user's session and client request ID after a lost creation response. This never creates or resumes a run. A 404 is only absence at the time of the read and does not prove that an in-flight submission cannot commit later.",
         "operationId": "findNativeRequest",
         "parameters": [
@@ -136332,63 +135296,6 @@
         }
       }
     },
-    "/delivery/execution-tasks/{taskID}/cancel": {
-      "post": {
-        "description": "Request durable cancellation. Inspect the original task until the server confirms its terminal state; acceptance does not prove the external operation stopped.",
-        "operationId": "cancelExecutionTask",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/TaskID"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExecutionTaskActionInput"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExecutionTaskEnvelope"
-                }
-              }
-            },
-            "description": "Accepted action with the current task state, not proof of completion."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.execution-tasks.cancel"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/delivery/execution-tasks/{taskID}/control": {
       "post": {
         "description": "Action-specific task control with current permission and application/environment scope authorization and a user-safe task response. Clients requiring these semantics use this endpoint and treat an older server without it as unsupported, without falling back to legacy cancel/retry paths. Acceptance does not prove completion. Uncertain responses must be inspected by the original task ID before deciding another action.",
@@ -136498,63 +135405,6 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.execution-tasks.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/delivery/execution-tasks/{taskID}/retry": {
-      "post": {
-        "description": "Explicitly retry an eligible original task after server authorization and lifecycle checks. Preserve its task ID and inspect the actual queued or running state; clients must not automatically retry an uncertain request.",
-        "operationId": "retryExecutionTask",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/TaskID"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExecutionTaskActionInput"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExecutionTaskEnvelope"
-                }
-              }
-            },
-            "description": "Accepted action with the current task state, not proof of completion."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.execution-tasks.retry"
           ],
           "mode": "all"
         }
@@ -143898,72 +142748,6 @@
         }
       }
     },
-    "/docker/projects/{dockerProjectID}/runtime/logs": {
-      "get": {
-        "operationId": "getDockerProjectRuntimeLogs",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "dockerProjectID",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "serviceName",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tail",
-            "schema": {
-              "maximum": 5000,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DockerProjectRuntimeLogsEnvelope"
-                }
-              }
-            },
-            "description": "Docker project runtime logs."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Fetch runtime logs for a Docker project.",
-        "tags": [
-          "Docker"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.services.logs"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/docker/projects/{dockerProjectID}/runtime/v1/file": {
       "get": {
         "description": "Requires docker.services.files. The server resolves the current registered full CID and immutable Host/Project UIDs, enforces existing module permissions and any installed invocation scope, verifies the Agent response against the original request and rechecks the registry. Legacy projects or Agents are unsupported; no Compose fallback. Unknown query options are rejected. Ordinary REST follows existing Docker module RBAC and credential ceilings; Gateway credentials retain their additional target grants and cannot fall back to this REST family. Reads only declared volume/bind mounts of a compatible running Linux container with private PID and compatible daemon-default user namespaces. Symbolic links, hard-linked files, special files, nested-mount traversal and non-UTF8 data are unsupported; the target process image needs no shell/runtime. A read never mutates business files.",
@@ -144328,93 +143112,6 @@
           "Docker"
         ],
         "x-soha-implementation-status": "planned",
-        "x-soha-permissions": {
-          "keys": [
-            "docker.services.files"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/docker/projects/{dockerProjectID}/runtime/volume-file": {
-      "get": {
-        "description": "Requires docker.services.view. When a project DLP policy is published and enabled, Core additionally requires DockerProject object scope and inspects a complete UTF-8 file up to 262144 bytes before returning content. Block denies matches and incomplete/unsupported scans; audit may allow uninspected content. With no enabled published policy, the existing channel remains uninspected and no transfer DLP event is issued. Terminal/log/direct volume access are outside this channel. No-store; DLP denials return no file content.",
-        "operationId": "readDockerProjectVolumeFile",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/DockerProjectID"
-          },
-          {
-            "in": "query",
-            "name": "serviceName",
-            "required": false,
-            "schema": {
-              "maxLength": 128,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "target",
-            "required": true,
-            "schema": {
-              "maxLength": 4096,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "maxLength": 4096,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limitBytes",
-            "schema": {
-              "format": "int64",
-              "maximum": 1048576,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DockerVolumeFileContentEnvelope"
-                }
-              }
-            },
-            "description": "Authorized result."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Docker"
-        ],
         "x-soha-permissions": {
           "keys": [
             "docker.services.files"
@@ -146839,72 +145536,6 @@
         }
       }
     },
-    "/identity/oidc-clients": {
-      "get": {
-        "deprecated": true,
-        "operationId": "listIdentityOIDCClients",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OIDCClientListEnvelope"
-                }
-              }
-            },
-            "description": "Identity OIDC clients across providers."
-          }
-        },
-        "tags": [
-          "Identity"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "identity.providers.view"
-          ],
-          "mode": "all"
-        }
-      },
-      "post": {
-        "deprecated": true,
-        "operationId": "createIdentityOIDCClient",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OIDCClientInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OIDCClientEnvelope"
-                }
-              }
-            },
-            "description": "Created OIDC client without the one-time client secret."
-          },
-          "400": {
-            "$ref": "#/components/responses/IdentityError"
-          }
-        },
-        "tags": [
-          "Identity"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "identity.providers.create",
-            "identity.providers.update"
-          ],
-          "mode": "any"
-        }
-      }
-    },
     "/identity/oidc-clients/{oidcClientID}": {
       "delete": {
         "operationId": "deleteIdentityOIDCClient",
@@ -147853,70 +146484,9 @@
           ],
           "mode": "all"
         }
-      },
-      "post": {
-        "deprecated": true,
-        "description": "Deprecated: not mounted on the live Soha server. Update per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}.",
-        "operationId": "createIdentityPolicy",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IdentityPolicyInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IdentityPolicyEnvelope"
-                }
-              }
-            },
-            "description": "Created identity policy."
-          },
-          "400": {
-            "$ref": "#/components/responses/IdentityError"
-          }
-        },
-        "tags": [
-          "Identity"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "identity.policies.update"
-          ],
-          "mode": "all"
-        }
       }
     },
     "/identity/policies/{identityPolicyID}": {
-      "delete": {
-        "deprecated": true,
-        "description": "Deprecated: not mounted on the live Soha server. Manage per-application access policies via PUT or PATCH /identity/policies/{identityPolicyID}.",
-        "operationId": "deleteIdentityPolicy",
-        "responses": {
-          "204": {
-            "description": "Identity policy deleted."
-          },
-          "404": {
-            "$ref": "#/components/responses/IdentityError"
-          }
-        },
-        "tags": [
-          "Identity"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "identity.policies.update"
-          ],
-          "mode": "all"
-        }
-      },
       "get": {
         "operationId": "getIdentityPolicy",
         "responses": {
@@ -149328,34 +147898,6 @@
         "tags": [
           "Marketplace"
         ]
-      }
-    },
-    "/mcp/capabilities": {
-      "get": {
-        "deprecated": true,
-        "description": "Deprecated and removed from Soha Core runtime (Task148 B3). Use GET /api/v1/ai-gateway/capabilities instead. Retained in OpenAPI 0.2.x as a deprecated tombstone for SDK baseline compatibility.",
-        "operationId": "listMCPCapabilities",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPCapabilityListEnvelope"
-                }
-              }
-            },
-            "description": "MCP adapter capability list."
-          }
-        },
-        "tags": [
-          "MCP"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "ai.gateway.view"
-          ],
-          "mode": "all"
-        }
       }
     },
     "/menus": {
@@ -158336,56 +156878,6 @@
         }
       }
     },
-    "/network-access/session-commands/{commandID}": {
-      "get": {
-        "deprecated": true,
-        "description": "Deprecated: not mounted on the live Soha server. Inspect network session actions via /network-access/sessions/{sessionID}/actions/{actionId}.",
-        "operationId": "getNetworkSessionCommand",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "commandID",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NetworkSessionCommandEnvelope"
-                }
-              }
-            },
-            "description": "Read command progress only after authorizing its parent session scope. Applied ACK is distinct from verified network effects."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Network Access"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "network_access.sites.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/network-access/sessions": {
       "get": {
         "operationId": "listNetworkSessions",
@@ -164440,155 +162932,6 @@
         }
       }
     },
-    "/oncall/routes": {
-      "get": {
-        "deprecated": true,
-        "operationId": "listOnCallRoutes",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnCallAssignmentRuleListEnvelope"
-                }
-              }
-            },
-            "description": "On-call assignment rules."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "List on-call routes (legacy alias for assignment rules).",
-        "tags": [
-          "Observability"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "observe.oncall.view"
-          ],
-          "mode": "all"
-        }
-      },
-      "post": {
-        "deprecated": true,
-        "operationId": "createOnCallRoute",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OnCallAssignmentRuleInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnCallAssignmentRuleEnvelope"
-                }
-              }
-            },
-            "description": "Created on-call assignment rule."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Create an on-call route (legacy alias for assignment rules).",
-        "tags": [
-          "Observability"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "observe.oncall.create"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/oncall/routes/{routeID}": {
-      "put": {
-        "deprecated": true,
-        "operationId": "updateOnCallRoute",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "routeID",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OnCallAssignmentRuleInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnCallAssignmentRuleEnvelope"
-                }
-              }
-            },
-            "description": "Updated on-call assignment rule."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Update an on-call route (legacy alias for assignment rules).",
-        "tags": [
-          "Observability"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "observe.oncall.update"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/oncall/schedules": {
       "get": {
         "operationId": "listOnCallSchedules",
@@ -165165,7 +163508,7 @@
     },
     "/plugins/{pluginID}/actions": {
       "post": {
-        "description": "Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.manage. Callers must also hold every permission declared by the plugin in permissions.required.",
+        "description": "Invoke a controlled action declared by an installed plugin. Read-only diagnostic actions (plugin.ping, storage.diagnostics, storage.listPrefix) require plugin.view, while active probe or mutating actions (storage.testConnection, storage.probe) require plugin.configure. Callers must also hold every permission declared by the plugin in permissions.required.",
         "operationId": "invokeInstalledPluginAction",
         "parameters": [
           {
@@ -165223,7 +163566,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "plugin.manage"
+            "plugin.configure"
           ],
           "mode": "all"
         }
@@ -173427,50 +171770,6 @@
         }
       }
     },
-    "/virtualization/vms/{vmID}/console/novnc": {
-      "get": {
-        "operationId": "streamVirtualMachineConsoleNoVNC",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "vmID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Short-lived console token.",
-            "in": "query",
-            "name": "token",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "101": {
-            "description": "WebSocket protocol upgraded to the provider noVNC console stream."
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Virtualization"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "virtualization.vms.console"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/virtualization/vms/{vmID}/console/vnc": {
       "get": {
         "operationId": "streamVirtualMachineConsoleVNC",
@@ -173649,68 +171948,6 @@
         "x-soha-permissions": {
           "keys": [
             "virtualization.vms.metrics"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/virtualization/vms/{vmID}/power": {
-      "post": {
-        "operationId": "powerVirtualMachine",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "vmID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VirtualMachinePowerInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VirtualizationOperationEnvelope"
-                }
-              }
-            },
-            "description": "Virtual machine power action accepted."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Virtualization"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "virtualization.vms.power"
           ],
           "mode": "all"
         }
@@ -174872,59 +173109,6 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.application-environments.approve"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/workflows/trigger": {
-      "post": {
-        "description": "Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.",
-        "operationId": "triggerWorkflowRun",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkflowTriggerRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowRunEnvelope"
-                }
-              }
-            },
-            "description": "Authorized operation result; legacy response fields are preserved."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.workflows.trigger"
           ],
           "mode": "all"
         }

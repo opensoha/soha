@@ -215,10 +215,6 @@ func (r *Repository) ListOutposts(ctx context.Context, filter domainprovider.Out
 		builder.WriteString(` AND o.mode = ?`)
 		args = append(args, strings.TrimSpace(filter.Mode))
 	}
-	if strings.TrimSpace(filter.Status) != "" {
-		builder.WriteString(` AND o.status = ?`)
-		args = append(args, strings.TrimSpace(filter.Status))
-	}
 	builder.WriteString(` ORDER BY o.name ASC, o.id ASC`)
 	if filter.Limit > 0 {
 		builder.WriteString(` LIMIT ?`)

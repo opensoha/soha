@@ -51,13 +51,13 @@ func testSlot() domain.Slot {
 	return domain.Slot{ID: "slot", OutpostID: "edge", ExecutorID: "executor", Namespace: "soha", Name: "edge", UID: "uid", TemplateDigest: "sha256:template", MaxReplicas: 3, AllowAdoption: true, PreviousOwnerStopped: true}
 }
 func testPrincipal() identity.Principal {
-	return identity.Principal{UserID: "operator", Roles: []string{"outpost-operator"}, PermissionKeys: []string{"identity.outposts.manage", "identity.outposts.view"}}
+	return identity.Principal{UserID: "operator", Roles: []string{"outpost-operator"}, PermissionKeys: []string{"identity.outposts.create", "identity.outposts.update", "identity.outposts.delete", "identity.outposts.rotate", "identity.outposts.view"}}
 }
 
 type rolePermissions struct{}
 
 func (rolePermissions) ListRolePermissions(context.Context) (map[string][]string, error) {
-	return map[string][]string{"outpost-operator": {"identity.outposts.manage", "identity.outposts.view"}}, nil
+	return map[string][]string{"outpost-operator": {"identity.outposts.create", "identity.outposts.update", "identity.outposts.delete", "identity.outposts.rotate", "identity.outposts.view"}}, nil
 }
 func testPermissions() *access.PermissionResolver {
 	return access.NewPermissionResolver(rolePermissions{})

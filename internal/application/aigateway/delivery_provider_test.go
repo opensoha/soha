@@ -248,7 +248,7 @@ func TestDeliveryPendingBindingsWithholdInputsUntilResolved(t *testing.T) {
 
 func newDeliveryGatewayTestService(repo *memoryGatewayRepository) *Service {
 	return newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-		"admin": {appaccess.PermAIGatewayManage, appaccess.PermAIGatewayInvoke, appaccess.PermAIGatewayView, appaccess.PermDeliveryWorkflowsView, appaccess.PermDeliveryWorkflowsTrigger, appaccess.PermDeliveryApplicationsView, appaccess.PermDeliveryApplicationsUpdate},
+		"admin": testGatewayManagePermissions(appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryWorkflowsView, appaccess.PermDeliveryWorkflowsTrigger, appaccess.PermDeliveryApplicationsView, appaccess.PermDeliveryApplicationsUpdate),
 	}}), nil, repo)
 }
 

@@ -14,11 +14,11 @@ import (
 )
 
 type snapshotTestRepository struct {
-	roleReads, policyReads, grantReads              int
-	permissionReads, environmentReads, bindingReads int
-	permissions                                     map[string][]string
-	grants                                          []domainscopegrant.Record
-	err                                             error
+	policyReads, grantReads          int
+	permissionReads, environmentReads int
+	permissions                      map[string][]string
+	grants                           []domainscopegrant.Record
+	err                              error
 }
 
 func (r *snapshotTestRepository) ListRolePermissions(context.Context) (map[string][]string, error) {
@@ -29,16 +29,6 @@ func (r *snapshotTestRepository) ListRolePermissions(context.Context) (map[strin
 func (r *snapshotTestRepository) ListEnvironments(context.Context) ([]domaincatalog.Environment, error) {
 	r.environmentReads++
 	return nil, r.err
-}
-
-func (r *snapshotTestRepository) ListApplicationEnvironments(context.Context) ([]domaincatalog.ApplicationEnvironment, error) {
-	r.bindingReads++
-	return nil, r.err
-}
-
-func (r *snapshotTestRepository) ListRoleCapabilities(context.Context) (map[string][]domainaccess.Action, error) {
-	r.roleReads++
-	return RoleMatrix(), r.err
 }
 
 func (r *snapshotTestRepository) ListPolicies(context.Context) ([]domainaccess.Policy, error) {
@@ -53,20 +43,28 @@ func (r *snapshotTestRepository) List(context.Context) ([]domainscopegrant.Recor
 
 func snapshotApplicationRequest(id string) domainaccess.Request {
 	return domainaccess.Request{
-		Principal: domainidentity.Principal{UserID: "user-1", Roles: []string{"admin"}},
-		Subject:   domainaccess.SubjectAttributes{UserID: "user-1", Roles: []string{"admin"}},
-		Action:    domainaccess.ActionList,
-		Resource:  domainaccess.ResourceAttributes{Kind: "Application", Name: id},
-		Delivery:  domainaccess.DeliveryAttributes{BusinessLineID: "business-1", ApplicationID: id},
+		PermissionKey: PermDeliveryApplicationsView,
+		Principal:     domainidentity.Principal{UserID: "user-1", Roles: []string{"admin"}},
+		Subject:       domainaccess.SubjectAttributes{UserID: "user-1", Roles: []string{"admin"}},
+		Action:        domainaccess.ActionList,
+		Resource:      domainaccess.ResourceAttributes{Kind: "Application", Name: id},
+		Delivery:      domainaccess.DeliveryAttributes{BusinessLineID: "business-1", ApplicationID: id},
 	}
 }
 
 func TestReadSnapshotEvaluatesEachResourceAndRefreshesNextRead(t *testing.T) {
-	repo := &snapshotTestRepository{grants: []domainscopegrant.Record{
-		{ID: "allow", SubjectType: "user", SubjectID: "user-1", BusinessLineID: "business-1", ApplicationIDs: []string{"allowed"}, Role: "readonly", Effect: "allow", Enabled: true},
-		{ID: "deny", SubjectType: "user", SubjectID: "user-1", BusinessLineID: "business-1", ApplicationIDs: []string{"denied"}, Role: "readonly", Effect: "deny", Enabled: true},
-	}}
+	repo := &snapshotTestRepository{
+		permissions: map[string][]string{
+			"admin":    {PermDeliveryApplicationsView},
+			"readonly": {PermDeliveryApplicationsView},
+		},
+		grants: []domainscopegrant.Record{
+			{ID: "allow", SubjectType: "user", SubjectID: "user-1", BusinessLineID: "business-1", ApplicationIDs: []string{"allowed"}, Role: "readonly", Effect: "allow", Enabled: true},
+			{ID: "deny", SubjectType: "user", SubjectID: "user-1", BusinessLineID: "business-1", ApplicationIDs: []string{"denied"}, Role: "readonly", Effect: "deny", Enabled: true},
+		},
+	}
 	service := New(policy.NewEngine(), repo, repo, nil)
+	service.SetPermissionResolver(NewPermissionResolver(repo))
 	ctx := context.Background()
 	reader := SnapshotForRead(ctx, service)
 	for range 3 {
@@ -77,7 +75,7 @@ func TestReadSnapshotEvaluatesEachResourceAndRefreshesNextRead(t *testing.T) {
 			}
 		}
 	}
-	if repo.roleReads != 1 || repo.policyReads != 1 || repo.grantReads != 1 {
+	if repo.permissionReads != 1 || repo.policyReads != 1 || repo.grantReads != 1 {
 		t.Fatalf("policy data reloaded within one read: %#v", repo)
 	}
 	repo.grants = []domainscopegrant.Record{{ID: "revoked", SubjectType: "user", SubjectID: "user-1", BusinessLineID: "business-1", ApplicationIDs: []string{"allowed"}, Role: "readonly", Effect: "deny", Enabled: true}}
@@ -92,15 +90,17 @@ func TestReadSnapshotFailsClosedOnLoadErrorAndCancellation(t *testing.T) {
 	repo := &snapshotTestRepository{err: want}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	reader := SnapshotForRead(ctx, New(policy.NewEngine(), repo, repo, nil))
+	service := New(policy.NewEngine(), repo, repo, nil)
+	service.SetPermissionResolver(NewPermissionResolver(repo))
+	reader := SnapshotForRead(ctx, service)
 	for range 2 {
 		decision, err := reader.Authorize(ctx, snapshotApplicationRequest("app-1"))
 		if !errors.Is(err, want) || decision.Allowed {
 			t.Fatalf("failed open: decision=%#v err=%v", decision, err)
 		}
 	}
-	if repo.roleReads != 1 {
-		t.Fatalf("failed load retried within same read: %d", repo.roleReads)
+	if repo.permissionReads != 1 {
+		t.Fatalf("failed load retried within same read: %d", repo.permissionReads)
 	}
 	cancel()
 	if _, err := reader.Authorize(ctx, snapshotApplicationRequest("app-1")); !errors.Is(err, context.Canceled) {
@@ -173,7 +173,7 @@ func TestReadSnapshotSharesScopedPermissionInputsAndRefreshesNextRequest(t *test
 		read(reader, "allowed", true)
 		read(reader, "denied", false)
 	}
-	if repo.permissionReads != 1 || repo.policyReads != 1 || repo.grantReads != 1 || repo.environmentReads != 1 || repo.bindingReads != 1 {
+	if repo.permissionReads != 1 || repo.policyReads != 1 || repo.grantReads != 1 {
 		t.Fatalf("authorization inputs reloaded for 30 distinct decisions: %+v", repo)
 	}
 	repo.permissions = map[string][]string{"admin": {PermPlatformDeploymentView}}

@@ -149,21 +149,6 @@ func (s *Service) ResolveEvent(ctx context.Context, principal domainidentity.Pri
 	return updated, err
 }
 
-func (s *Service) HealEvent(ctx context.Context, principal domainidentity.Principal, eventID string, policyID string) (domainalert.HealingRun, error) {
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermObserveHealingManage, "heal")); err != nil {
-		return domainalert.HealingRun{}, err
-	}
-	input, err := s.prepareHealingRun(ctx, principal, eventID, policyID)
-	if err != nil {
-		return domainalert.HealingRun{}, err
-	}
-	created, err := s.healingRuns.CreateHealingRun(ctx, input)
-	if err == nil {
-		s.recordMonitoringMutation(ctx, principal, "HealingRun", created.ID, "observability.healing_run.create", "requested healing run")
-	}
-	return created, err
-}
-
 func (s *Service) GetHealingRun(ctx context.Context, principal domainidentity.Principal, runID string) (domainalert.HealingRun, error) {
 	if err := s.authorize(ctx, principal, appaccess.PermObserveHealingView); err != nil {
 		return domainalert.HealingRun{}, err

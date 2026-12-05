@@ -97,7 +97,7 @@ func (s *Service) authorizeWorkflowRequest(ctx context.Context, principal domain
 	if err != nil {
 		return err
 	}
-	return s.authorize(ctx, principal, domainaccess.ActionTrigger, app, application, binding, "")
+	return s.authorize(ctx, principal, domainaccess.ActionTrigger, app, application, binding, appaccess.PermDeliveryWorkflowsTrigger)
 }
 
 func (s *Service) workflowRequestReceipt(ctx context.Context, principal domainidentity.Principal, request domainworkflow.TriggerRequest) domainworkflow.TriggerReceipt {

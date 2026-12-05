@@ -238,7 +238,7 @@ func unmarshalPlatformScope(item *domainscopegrant.Record, clusterIDs, namespace
 func normalizeScopeType(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value == "" {
-		return domainscopegrant.ScopeTypeLegacy
+		return domainscopegrant.ScopeTypeDelivery
 	}
 	return value
 }

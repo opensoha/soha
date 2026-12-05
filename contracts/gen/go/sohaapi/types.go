@@ -6369,42 +6369,6 @@ func (e IdentityOutpostRuntimeEventType) Valid() bool {
 	}
 }
 
-// Defines values for IdentityOutpostStatus.
-const (
-	IdentityOutpostStatusActive      IdentityOutpostStatus = "active"
-	IdentityOutpostStatusDegraded    IdentityOutpostStatus = "degraded"
-	IdentityOutpostStatusDisabled    IdentityOutpostStatus = "disabled"
-	IdentityOutpostStatusDraft       IdentityOutpostStatus = "draft"
-	IdentityOutpostStatusEnabled     IdentityOutpostStatus = "enabled"
-	IdentityOutpostStatusMaintenance IdentityOutpostStatus = "maintenance"
-	IdentityOutpostStatusOffline     IdentityOutpostStatus = "offline"
-	IdentityOutpostStatusOnline      IdentityOutpostStatus = "online"
-)
-
-// Valid indicates whether the value is a known member of the IdentityOutpostStatus enum.
-func (e IdentityOutpostStatus) Valid() bool {
-	switch e {
-	case IdentityOutpostStatusActive:
-		return true
-	case IdentityOutpostStatusDegraded:
-		return true
-	case IdentityOutpostStatusDisabled:
-		return true
-	case IdentityOutpostStatusDraft:
-		return true
-	case IdentityOutpostStatusEnabled:
-		return true
-	case IdentityOutpostStatusMaintenance:
-		return true
-	case IdentityOutpostStatusOffline:
-		return true
-	case IdentityOutpostStatusOnline:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for IdentityPolicyEffect.
 const (
 	IdentityPolicyEffectAllow IdentityPolicyEffect = "allow"
@@ -7052,7 +7016,6 @@ func (e KubernetesAgentActionCheckScope) Valid() bool {
 
 // Defines values for KubernetesAgentActionProfile.
 const (
-	KubernetesAgentActionProfileLegacy    KubernetesAgentActionProfile = "legacy"
 	KubernetesAgentActionProfileReadOnly  KubernetesAgentActionProfile = "read-only"
 	KubernetesAgentActionProfileWorkbench KubernetesAgentActionProfile = "workbench"
 )
@@ -7060,8 +7023,6 @@ const (
 // Valid indicates whether the value is a known member of the KubernetesAgentActionProfile enum.
 func (e KubernetesAgentActionProfile) Valid() bool {
 	switch e {
-	case KubernetesAgentActionProfileLegacy:
-		return true
 	case KubernetesAgentActionProfileReadOnly:
 		return true
 	case KubernetesAgentActionProfileWorkbench:
@@ -7148,16 +7109,16 @@ func (e KubernetesConditionalWorkloadActionReceiptKind) Valid() bool {
 
 // Defines values for KubernetesConnectionMode.
 const (
-	KubernetesConnectionModeAgent            KubernetesConnectionMode = "agent"
-	KubernetesConnectionModeDirectKubeconfig KubernetesConnectionMode = "direct_kubeconfig"
+	Agent            KubernetesConnectionMode = "agent"
+	DirectKubeconfig KubernetesConnectionMode = "direct_kubeconfig"
 )
 
 // Valid indicates whether the value is a known member of the KubernetesConnectionMode enum.
 func (e KubernetesConnectionMode) Valid() bool {
 	switch e {
-	case KubernetesConnectionModeAgent:
+	case Agent:
 		return true
-	case KubernetesConnectionModeDirectKubeconfig:
+	case DirectKubeconfig:
 		return true
 	default:
 		return false
@@ -11338,8 +11299,6 @@ func (e NetworkProxyEmployeeProjectionSchemaVersion) Valid() bool {
 const (
 	NetworkProxyEngineExternal NetworkProxyEngine = "external"
 	NetworkProxyEngineMihomo   NetworkProxyEngine = "mihomo"
-	NetworkProxyEngineSingBox  NetworkProxyEngine = "sing-box"
-	NetworkProxyEngineV2Ray    NetworkProxyEngine = "v2ray"
 )
 
 // Valid indicates whether the value is a known member of the NetworkProxyEngine enum.
@@ -11348,10 +11307,6 @@ func (e NetworkProxyEngine) Valid() bool {
 	case NetworkProxyEngineExternal:
 		return true
 	case NetworkProxyEngineMihomo:
-		return true
-	case NetworkProxyEngineSingBox:
-		return true
-	case NetworkProxyEngineV2Ray:
 		return true
 	default:
 		return false
@@ -12357,24 +12312,6 @@ func (e OIDCClientClientType) Valid() bool {
 	}
 }
 
-// Defines values for OIDCClientGrantTypes.
-const (
-	OIDCClientGrantTypesAuthorizationCode OIDCClientGrantTypes = "authorization_code"
-	OIDCClientGrantTypesRefreshToken      OIDCClientGrantTypes = "refresh_token"
-)
-
-// Valid indicates whether the value is a known member of the OIDCClientGrantTypes enum.
-func (e OIDCClientGrantTypes) Valid() bool {
-	switch e {
-	case OIDCClientGrantTypesAuthorizationCode:
-		return true
-	case OIDCClientGrantTypesRefreshToken:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for OIDCClientInputAllowedGrantTypes.
 const (
 	OIDCClientInputAllowedGrantTypesAuthorizationCode OIDCClientInputAllowedGrantTypes = "authorization_code"
@@ -12405,24 +12342,6 @@ func (e OIDCClientInputClientType) Valid() bool {
 	case OIDCClientInputClientTypeConfidential:
 		return true
 	case OIDCClientInputClientTypePublic:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for OIDCClientInputGrantTypes.
-const (
-	OIDCClientInputGrantTypesAuthorizationCode OIDCClientInputGrantTypes = "authorization_code"
-	OIDCClientInputGrantTypesRefreshToken      OIDCClientInputGrantTypes = "refresh_token"
-)
-
-// Valid indicates whether the value is a known member of the OIDCClientInputGrantTypes enum.
-func (e OIDCClientInputGrantTypes) Valid() bool {
-	switch e {
-	case OIDCClientInputGrantTypesAuthorizationCode:
-		return true
-	case OIDCClientInputGrantTypesRefreshToken:
 		return true
 	default:
 		return false
@@ -12555,27 +12474,6 @@ func (e ObservabilityDashboardVariableType) Valid() bool {
 	}
 }
 
-// Defines values for ObservabilityDataSourceCredentialKeys.
-const (
-	ObservabilityDataSourceCredentialKeysBearerToken ObservabilityDataSourceCredentialKeys = "bearer_token"
-	ObservabilityDataSourceCredentialKeysPassword    ObservabilityDataSourceCredentialKeys = "password"
-	ObservabilityDataSourceCredentialKeysUsername    ObservabilityDataSourceCredentialKeys = "username"
-)
-
-// Valid indicates whether the value is a known member of the ObservabilityDataSourceCredentialKeys enum.
-func (e ObservabilityDataSourceCredentialKeys) Valid() bool {
-	switch e {
-	case ObservabilityDataSourceCredentialKeysBearerToken:
-		return true
-	case ObservabilityDataSourceCredentialKeysPassword:
-		return true
-	case ObservabilityDataSourceCredentialKeysUsername:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ObservabilityDataSourceBackendType.
 const (
 	ObservabilityDataSourceBackendTypeClickHouse    ObservabilityDataSourceBackendType = "clickhouse"
@@ -12594,27 +12492,6 @@ func (e ObservabilityDataSourceBackendType) Valid() bool {
 	case ObservabilityDataSourceBackendTypeLoki:
 		return true
 	case ObservabilityDataSourceBackendTypeProvider:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ObservabilityDataSourceInputClearCredentialKeys.
-const (
-	ObservabilityDataSourceInputClearCredentialKeysBearerToken ObservabilityDataSourceInputClearCredentialKeys = "bearer_token"
-	ObservabilityDataSourceInputClearCredentialKeysPassword    ObservabilityDataSourceInputClearCredentialKeys = "password"
-	ObservabilityDataSourceInputClearCredentialKeysUsername    ObservabilityDataSourceInputClearCredentialKeys = "username"
-)
-
-// Valid indicates whether the value is a known member of the ObservabilityDataSourceInputClearCredentialKeys enum.
-func (e ObservabilityDataSourceInputClearCredentialKeys) Valid() bool {
-	switch e {
-	case ObservabilityDataSourceInputClearCredentialKeysBearerToken:
-		return true
-	case ObservabilityDataSourceInputClearCredentialKeysPassword:
-		return true
-	case ObservabilityDataSourceInputClearCredentialKeysUsername:
 		return true
 	default:
 		return false
@@ -13119,15 +12996,12 @@ func (e PermissionScopeKind) Valid() bool {
 // Defines values for PermissionStatus.
 const (
 	PermissionStatusActive PermissionStatus = "active"
-	PermissionStatusLegacy PermissionStatus = "legacy"
 )
 
 // Valid indicates whether the value is a known member of the PermissionStatus enum.
 func (e PermissionStatus) Valid() bool {
 	switch e {
 	case PermissionStatusActive:
-		return true
-	case PermissionStatusLegacy:
 		return true
 	default:
 		return false
@@ -14835,7 +14709,6 @@ func (e ScopeGrantSubjectType) Valid() bool {
 // Defines values for ScopeGrantType.
 const (
 	ScopeGrantTypeDelivery ScopeGrantType = "delivery"
-	ScopeGrantTypeLegacy   ScopeGrantType = "legacy"
 	ScopeGrantTypePlatform ScopeGrantType = "platform"
 )
 
@@ -14843,8 +14716,6 @@ const (
 func (e ScopeGrantType) Valid() bool {
 	switch e {
 	case ScopeGrantTypeDelivery:
-		return true
-	case ScopeGrantTypeLegacy:
 		return true
 	case ScopeGrantTypePlatform:
 		return true
@@ -15795,30 +15666,6 @@ func (e VirtualMachineActionInputAction) Valid() bool {
 	}
 }
 
-// Defines values for VirtualMachinePowerInputAction.
-const (
-	VirtualMachinePowerInputActionDelete VirtualMachinePowerInputAction = "delete"
-	VirtualMachinePowerInputActionReboot VirtualMachinePowerInputAction = "reboot"
-	VirtualMachinePowerInputActionStart  VirtualMachinePowerInputAction = "start"
-	VirtualMachinePowerInputActionStop   VirtualMachinePowerInputAction = "stop"
-)
-
-// Valid indicates whether the value is a known member of the VirtualMachinePowerInputAction enum.
-func (e VirtualMachinePowerInputAction) Valid() bool {
-	switch e {
-	case VirtualMachinePowerInputActionDelete:
-		return true
-	case VirtualMachinePowerInputActionReboot:
-		return true
-	case VirtualMachinePowerInputActionStart:
-		return true
-	case VirtualMachinePowerInputActionStop:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for VirtualMachineSSHCommandOutcome.
 const (
 	VirtualMachineSSHCommandOutcomeCanceled  VirtualMachineSSHCommandOutcome = "canceled"
@@ -16181,25 +16028,25 @@ func (e WorkbenchAgentStatusEventProviderKind) Valid() bool {
 
 // Defines values for WorkbenchAgentStatusEventStatus.
 const (
-	WorkbenchAgentStatusEventStatusCancelled WorkbenchAgentStatusEventStatus = "cancelled"
-	WorkbenchAgentStatusEventStatusFailed    WorkbenchAgentStatusEventStatus = "failed"
-	WorkbenchAgentStatusEventStatusQueued    WorkbenchAgentStatusEventStatus = "queued"
-	WorkbenchAgentStatusEventStatusRunning   WorkbenchAgentStatusEventStatus = "running"
-	WorkbenchAgentStatusEventStatusSucceeded WorkbenchAgentStatusEventStatus = "succeeded"
+	Cancelled WorkbenchAgentStatusEventStatus = "cancelled"
+	Failed    WorkbenchAgentStatusEventStatus = "failed"
+	Queued    WorkbenchAgentStatusEventStatus = "queued"
+	Running   WorkbenchAgentStatusEventStatus = "running"
+	Succeeded WorkbenchAgentStatusEventStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentStatusEventStatus enum.
 func (e WorkbenchAgentStatusEventStatus) Valid() bool {
 	switch e {
-	case WorkbenchAgentStatusEventStatusCancelled:
+	case Cancelled:
 		return true
-	case WorkbenchAgentStatusEventStatusFailed:
+	case Failed:
 		return true
-	case WorkbenchAgentStatusEventStatusQueued:
+	case Queued:
 		return true
-	case WorkbenchAgentStatusEventStatusRunning:
+	case Running:
 		return true
-	case WorkbenchAgentStatusEventStatusSucceeded:
+	case Succeeded:
 		return true
 	default:
 		return false
@@ -16670,16 +16517,16 @@ func (e WorkbenchRuntimeAssetStatusKind) Valid() bool {
 
 // Defines values for WorkbenchRuntimeAssetStatusStatus.
 const (
-	WorkbenchRuntimeAssetStatusStatusLoaded      WorkbenchRuntimeAssetStatusStatus = "loaded"
-	WorkbenchRuntimeAssetStatusStatusUnavailable WorkbenchRuntimeAssetStatusStatus = "unavailable"
+	Loaded      WorkbenchRuntimeAssetStatusStatus = "loaded"
+	Unavailable WorkbenchRuntimeAssetStatusStatus = "unavailable"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchRuntimeAssetStatusStatus enum.
 func (e WorkbenchRuntimeAssetStatusStatus) Valid() bool {
 	switch e {
-	case WorkbenchRuntimeAssetStatusStatusLoaded:
+	case Loaded:
 		return true
-	case WorkbenchRuntimeAssetStatusStatusUnavailable:
+	case Unavailable:
 		return true
 	default:
 		return false
@@ -18632,37 +18479,37 @@ func (e ListWorkflowCatalogParamsKind) Valid() bool {
 
 // Defines values for GetOriginalDockerProjectDeploymentParamsAction.
 const (
-	GetOriginalDockerProjectDeploymentParamsActionBuild    GetOriginalDockerProjectDeploymentParamsAction = "build"
-	GetOriginalDockerProjectDeploymentParamsActionDeploy   GetOriginalDockerProjectDeploymentParamsAction = "deploy"
-	GetOriginalDockerProjectDeploymentParamsActionDestroy  GetOriginalDockerProjectDeploymentParamsAction = "destroy"
-	GetOriginalDockerProjectDeploymentParamsActionDown     GetOriginalDockerProjectDeploymentParamsAction = "down"
-	GetOriginalDockerProjectDeploymentParamsActionPull     GetOriginalDockerProjectDeploymentParamsAction = "pull"
-	GetOriginalDockerProjectDeploymentParamsActionRedeploy GetOriginalDockerProjectDeploymentParamsAction = "redeploy"
-	GetOriginalDockerProjectDeploymentParamsActionRestart  GetOriginalDockerProjectDeploymentParamsAction = "restart"
-	GetOriginalDockerProjectDeploymentParamsActionStart    GetOriginalDockerProjectDeploymentParamsAction = "start"
-	GetOriginalDockerProjectDeploymentParamsActionStop     GetOriginalDockerProjectDeploymentParamsAction = "stop"
+	Build    GetOriginalDockerProjectDeploymentParamsAction = "build"
+	Deploy   GetOriginalDockerProjectDeploymentParamsAction = "deploy"
+	Destroy  GetOriginalDockerProjectDeploymentParamsAction = "destroy"
+	Down     GetOriginalDockerProjectDeploymentParamsAction = "down"
+	Pull     GetOriginalDockerProjectDeploymentParamsAction = "pull"
+	Redeploy GetOriginalDockerProjectDeploymentParamsAction = "redeploy"
+	Restart  GetOriginalDockerProjectDeploymentParamsAction = "restart"
+	Start    GetOriginalDockerProjectDeploymentParamsAction = "start"
+	Stop     GetOriginalDockerProjectDeploymentParamsAction = "stop"
 )
 
 // Valid indicates whether the value is a known member of the GetOriginalDockerProjectDeploymentParamsAction enum.
 func (e GetOriginalDockerProjectDeploymentParamsAction) Valid() bool {
 	switch e {
-	case GetOriginalDockerProjectDeploymentParamsActionBuild:
+	case Build:
 		return true
-	case GetOriginalDockerProjectDeploymentParamsActionDeploy:
+	case Deploy:
 		return true
-	case GetOriginalDockerProjectDeploymentParamsActionDestroy:
+	case Destroy:
 		return true
-	case GetOriginalDockerProjectDeploymentParamsActionDown:
+	case Down:
 		return true
-	case GetOriginalDockerProjectDeploymentParamsActionPull:
+	case Pull:
 		return true
-	case GetOriginalDockerProjectDeploymentParamsActionRedeploy:
+	case Redeploy:
 		return true
-	case GetOriginalDockerProjectDeploymentParamsActionRestart:
+	case Restart:
 		return true
-	case GetOriginalDockerProjectDeploymentParamsActionStart:
+	case Start:
 		return true
-	case GetOriginalDockerProjectDeploymentParamsActionStop:
+	case Stop:
 		return true
 	default:
 		return false
@@ -19495,9 +19342,6 @@ type AccessPolicySubjectMatcher struct {
 
 // AccessRole defines model for AccessRole.
 type AccessRole struct {
-	// Capabilities Legacy role-global action aliases retained only for migration.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Capabilities   []string `json:"capabilities"`
 	ID             string   `json:"id"`
 	Name           string   `json:"name"`
 	PermissionKeys []string `json:"permissionKeys"`
@@ -19517,9 +19361,6 @@ type AccessRoleEnvelope struct {
 
 // AccessRoleInput defines model for AccessRoleInput.
 type AccessRoleInput struct {
-	// Capabilities Legacy role-global action aliases; new role editors must send an empty array.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Capabilities   []string `json:"capabilities,omitempty"`
 	ID             string   `json:"id,omitempty"`
 	Name           string   `json:"name"`
 	PermissionKeys []string `json:"permissionKeys"`
@@ -20387,40 +20228,6 @@ type AlertOwnershipInput struct {
 	OwnerTeam string `json:"ownerTeam"`
 }
 
-// AlertRoute defines model for AlertRoute.
-type AlertRoute struct {
-	ChannelIDs []string   `json:"channelIds,omitempty"`
-	CreatedAt  *time.Time `json:"createdAt,omitempty"`
-	Enabled    bool       `json:"enabled"`
-	ID         string     `json:"id"`
-
-	// Matchers Bounded key-value map of typed JSON values.
-	Matchers  *StructuredJSONMap `json:"matchers,omitempty"`
-	Name      string             `json:"name"`
-	UpdatedAt *time.Time         `json:"updatedAt,omitempty"`
-}
-
-// AlertRouteEnvelope defines model for AlertRouteEnvelope.
-type AlertRouteEnvelope struct {
-	Data AlertRoute `json:"data"`
-}
-
-// AlertRouteInput defines model for AlertRouteInput.
-type AlertRouteInput struct {
-	ChannelIDs []string `json:"channelIds,omitempty"`
-	Enabled    bool     `json:"enabled,omitempty"`
-	ID         string   `json:"id,omitempty"`
-
-	// Matchers Bounded key-value map of typed JSON values.
-	Matchers *StructuredJSONMap `json:"matchers,omitempty"`
-	Name     string             `json:"name"`
-}
-
-// AlertRouteListEnvelope defines model for AlertRouteListEnvelope.
-type AlertRouteListEnvelope struct {
-	Items []AlertRoute `json:"items"`
-}
-
 // AlertRule defines model for AlertRule.
 type AlertRule struct {
 	Annotations *AlertRuleStringMap `json:"annotations,omitempty"`
@@ -20992,13 +20799,9 @@ type ApplicationEnvironmentInput struct {
 	WorkflowTemplateVersion int `json:"workflowTemplateVersion,omitempty"`
 }
 
-// ApplicationEnvironmentListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
+// ApplicationEnvironmentListEnvelope Authorized application environments in the canonical data array.
 type ApplicationEnvironmentListEnvelope struct {
 	Data []ApplicationEnvironment `json:"data"`
-
-	// Items Legacy alias of data; both arrays contain the same authorized rows.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []ApplicationEnvironment `json:"items,omitempty"`
 }
 
 // ApplicationEnvironmentNavigation defines model for ApplicationEnvironmentNavigation.
@@ -21064,10 +20867,6 @@ type ApplicationInput struct {
 // ApplicationListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
 type ApplicationListEnvelope struct {
 	Data []Application `json:"data"`
-
-	// Items Legacy alias of data; both arrays contain the same authorized rows.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []Application `json:"items,omitempty"`
 }
 
 // ApplicationRuntimeDetail defines model for ApplicationRuntimeDetail.
@@ -21241,10 +21040,6 @@ type ApplicationServiceInputServiceKind string
 // ApplicationServiceListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
 type ApplicationServiceListEnvelope struct {
 	Data []ApplicationService `json:"data"`
-
-	// Items Legacy alias of data; both arrays contain the same authorized rows.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []ApplicationService `json:"items,omitempty"`
 }
 
 // ApplicationServicePod defines model for ApplicationServicePod.
@@ -24224,10 +24019,6 @@ type DeliveryBlueprintInput struct {
 // DeliveryBlueprintListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
 type DeliveryBlueprintListEnvelope struct {
 	Data []DeliveryBlueprint `json:"data"`
-
-	// Items Legacy alias of data; both arrays contain the same authorized rows.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []DeliveryBlueprint `json:"items,omitempty"`
 }
 
 // DeliveryBuildTemplateDocument defines model for DeliveryBuildTemplateDocument.
@@ -24764,11 +24555,9 @@ type DeliveryEnvironment struct {
 	UpdatedAt        time.Time `json:"updatedAt"`
 }
 
-// DeliveryEnvironmentListEnvelope Canonical data array with the same authorized rows in the deprecated items alias.
+// DeliveryEnvironmentListEnvelope Authorized delivery environments in the canonical data array.
 type DeliveryEnvironmentListEnvelope struct {
 	Data []DeliveryEnvironment `json:"data"`
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []DeliveryEnvironment `json:"items,omitempty"`
 }
 
 // DeliveryExecutionHistoryEntry Exactly one of batch, application or build is populated, matching kind. Nested records retain the original detail API and authorization semantics.
@@ -26491,22 +26280,6 @@ type DockerProjectPageEnvelope struct {
 	Meta ResponseMeta      `json:"meta"`
 }
 
-// DockerProjectRuntimeLogs defines model for DockerProjectRuntimeLogs.
-type DockerProjectRuntimeLogs struct {
-	ContainerID string `json:"containerId,omitempty"`
-	Content     string `json:"content"`
-	ProjectID   string `json:"projectId"`
-	ServiceName string `json:"serviceName,omitempty"`
-	Source      string `json:"source"`
-	TailLines   int    `json:"tailLines"`
-	Truncated   bool   `json:"truncated,omitempty"`
-}
-
-// DockerProjectRuntimeLogsEnvelope defines model for DockerProjectRuntimeLogsEnvelope.
-type DockerProjectRuntimeLogsEnvelope struct {
-	Data DockerProjectRuntimeLogs `json:"data"`
-}
-
 // DockerProjectVolume defines model for DockerProjectVolume.
 type DockerProjectVolume struct {
 	BrowseSupported bool   `json:"browseSupported"`
@@ -26968,11 +26741,6 @@ type DockerVolumeFileContent struct {
 	SizeBytes   int64                    `json:"sizeBytes"`
 	Target      string                   `json:"target"`
 	Truncated   bool                     `json:"truncated"`
-}
-
-// DockerVolumeFileContentEnvelope defines model for DockerVolumeFileContentEnvelope.
-type DockerVolumeFileContentEnvelope struct {
-	Data DockerVolumeFileContent `json:"data"`
 }
 
 // DockerVolumeFileReadInput defines model for DockerVolumeFileReadInput.
@@ -27896,13 +27664,9 @@ type ExecutionArtifact struct {
 	WorkflowRunID            string                         `json:"workflowRunId,omitempty"`
 }
 
-// ExecutionArtifactListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
+// ExecutionArtifactListEnvelope Authorized execution artifacts in the canonical data array.
 type ExecutionArtifactListEnvelope struct {
 	Data []ExecutionArtifact `json:"data"`
-
-	// Items Legacy alias of data; both arrays contain the same authorized rows.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []ExecutionArtifact `json:"items,omitempty"`
 }
 
 // ExecutionCallbackRequest defines model for ExecutionCallbackRequest.
@@ -27963,11 +27727,6 @@ type ExecutionTask struct {
 	AdditionalProperties map[string]any    `json:"-"`
 }
 
-// ExecutionTaskActionInput defines model for ExecutionTaskActionInput.
-type ExecutionTaskActionInput struct {
-	Reason string `json:"reason,omitempty"`
-}
-
 // ExecutionTaskClaimRequest defines model for ExecutionTaskClaimRequest.
 type ExecutionTaskClaimRequest struct {
 	AgentID         string   `json:"agentId"`
@@ -27989,13 +27748,9 @@ type ExecutionTaskEnvelope struct {
 	Data ExecutionTask `json:"data"`
 }
 
-// ExecutionTaskListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
+// ExecutionTaskListEnvelope Authorized execution tasks in the canonical data array.
 type ExecutionTaskListEnvelope struct {
 	Data []ExecutionTask `json:"data"`
-
-	// Items Legacy alias of data; both arrays contain the same authorized rows.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []ExecutionTask `json:"items,omitempty"`
 }
 
 // ExternalPipelineArtifactReport UTF-8 JSON artifact named soha-artifact.json, downloaded by the actual successful job ID. The Server validates all identity fields and verifies the image bytes against the registry digest before accepting completion.
@@ -29202,10 +28957,6 @@ type IdentityOutpost struct {
 	ID              string     `json:"id"`
 	LastHeartbeatAt *time.Time `json:"lastHeartbeatAt,omitempty"`
 
-	// LastSeenAt Legacy last contact time; a configuration poll is not a healthy heartbeat.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
-
 	// Metadata Bounded key-value map of typed JSON values.
 	Metadata        *StructuredJSONMap       `json:"metadata,omitempty"`
 	Mode            IdentityOutpostMode      `json:"mode"`
@@ -29215,17 +28966,10 @@ type IdentityOutpost struct {
 	RuntimeStatus   IdentityCapabilityStatus `json:"runtimeStatus"`
 	RuntimeVersion  string                   `json:"runtimeVersion,omitempty"`
 
-	// Status Legacy Outpost management status; use runtimeStatus for observed health.
-	Status IdentityOutpostStatus `json:"status"`
-
 	// Token Returned once on creation or token rotation; omitted from normal reads.
 	Token     string    `json:"token,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	UpdatedBy string    `json:"updatedBy,omitempty"`
-
-	// Version Legacy node version. Use runtimeVersion and protocolVersion.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Version string `json:"version,omitempty"`
 }
 
 // IdentityOutpostAccessCheck defines model for IdentityOutpostAccessCheck.
@@ -29332,13 +29076,6 @@ type IdentityOutpostInput struct {
 	Metadata *StructuredJSONMap  `json:"metadata,omitempty"`
 	Mode     IdentityOutpostMode `json:"mode"`
 	Name     string              `json:"name"`
-
-	// Status Legacy Outpost management status; use runtimeStatus for observed health.
-	Status IdentityOutpostStatus `json:"status"`
-
-	// Version Compatibility input accepted but ignored.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Version string `json:"version,omitempty"`
 }
 
 // IdentityOutpostListEnvelope defines model for IdentityOutpostListEnvelope.
@@ -29506,9 +29243,6 @@ type IdentityOutpostRuntimeMutationResult struct {
 	Task *CapabilityTaskRef `json:"task,omitempty"`
 }
 
-// IdentityOutpostStatus Legacy Outpost management status; use runtimeStatus for observed health.
-type IdentityOutpostStatus string
-
 // IdentityOutpostTokenRotationEnvelope defines model for IdentityOutpostTokenRotationEnvelope.
 type IdentityOutpostTokenRotationEnvelope struct {
 	Data IdentityOutpostTokenRotationResult `json:"data"`
@@ -29580,14 +29314,10 @@ type IdentityProvider struct {
 	Enabled                 bool                           `json:"enabled"`
 	ID                      string                         `json:"id"`
 	Name                    string                         `json:"name"`
-
-	// SecretRefs Deprecated response field retained for 0.1.x SDK compatibility; current servers omit it.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	SecretRefs map[string]string      `json:"secretRefs,omitempty"`
-	Status     IdentityResourceStatus `json:"status"`
-	Type       IdentityProviderType   `json:"type"`
-	UpdatedAt  time.Time              `json:"updatedAt"`
-	UpdatedBy  string                 `json:"updatedBy,omitempty"`
+	Status                  IdentityResourceStatus         `json:"status"`
+	Type                    IdentityProviderType           `json:"type"`
+	UpdatedAt               time.Time                      `json:"updatedAt"`
+	UpdatedBy               string                         `json:"updatedBy,omitempty"`
 }
 
 // IdentityProviderCapability defines model for IdentityProviderCapability.
@@ -29658,18 +29388,17 @@ type IdentityProviderSetupOutpostRuntimeStatus string
 
 // IdentityProviderSetupEndpoints Absolute URLs derived only from configured server public URL and the selected Outpost. Missing configuration omits the affected endpoint.
 type IdentityProviderSetupEndpoints struct {
-	AuthorizationURL      string `json:"authorizationUrl,omitempty"`
-	DiscoveryURL          string `json:"discoveryUrl,omitempty"`
-	ForwardAuthURL        string `json:"forwardAuthUrl,omitempty"`
-	Issuer                string `json:"issuer,omitempty"`
-	JwksURL               string `json:"jwksUrl,omitempty"`
-	LegacyReverseProxyURL string `json:"legacyReverseProxyUrl,omitempty"`
-	LoginURL              string `json:"loginUrl,omitempty"`
-	LogoutURL             string `json:"logoutUrl,omitempty"`
-	SamlMetadataURL       string `json:"samlMetadataUrl,omitempty"`
-	SamlSSOUrl            string `json:"samlSSOUrl,omitempty"`
-	TokenURL              string `json:"tokenUrl,omitempty"`
-	UserInfoURL           string `json:"userInfoUrl,omitempty"`
+	AuthorizationURL string `json:"authorizationUrl,omitempty"`
+	DiscoveryURL     string `json:"discoveryUrl,omitempty"`
+	ForwardAuthURL   string `json:"forwardAuthUrl,omitempty"`
+	Issuer           string `json:"issuer,omitempty"`
+	JwksURL          string `json:"jwksUrl,omitempty"`
+	LoginURL         string `json:"loginUrl,omitempty"`
+	LogoutURL        string `json:"logoutUrl,omitempty"`
+	SamlMetadataURL  string `json:"samlMetadataUrl,omitempty"`
+	SamlSSOUrl       string `json:"samlSSOUrl,omitempty"`
+	TokenURL         string `json:"tokenUrl,omitempty"`
+	UserInfoURL      string `json:"userInfoUrl,omitempty"`
 }
 
 // IdentityProviderSetupEnvelope defines model for IdentityProviderSetupEnvelope.
@@ -30390,7 +30119,7 @@ type KubernetesAgentActionCheckKubernetesRBAC string
 // KubernetesAgentActionCheckScope defines model for KubernetesAgentActionCheck.Scope.
 type KubernetesAgentActionCheckScope string
 
-// KubernetesAgentActionProfile Installation preset only. Legacy preserves existing permissions; selecting workbench or read-only requires regenerating and reviewing the installation manifest.
+// KubernetesAgentActionProfile Installation preset only. Selecting workbench or read-only requires regenerating and reviewing the installation manifest.
 type KubernetesAgentActionProfile string
 
 // KubernetesAgentCustomResourceRule defines model for KubernetesAgentCustomResourceRule.
@@ -30454,7 +30183,7 @@ type KubernetesCacheResourceDiagnostic struct {
 
 // KubernetesClusterConnectionDetail defines model for KubernetesClusterConnectionDetail.
 type KubernetesClusterConnectionDetail struct {
-	// ActionProfile Installation preset only. Legacy preserves existing permissions; selecting workbench or read-only requires regenerating and reviewing the installation manifest.
+	// ActionProfile Installation preset only. Selecting workbench or read-only requires regenerating and reviewing the installation manifest.
 	ActionProfile       KubernetesAgentActionProfile        `json:"actionProfile,omitempty"`
 	Context             string                              `json:"context,omitempty"`
 	CredentialType      string                              `json:"credentialType"`
@@ -31959,7 +31688,6 @@ type KubernetesNetworkTopology struct {
 	ObservedAt   *time.Time                       `json:"observedAt,omitempty"`
 	Source       string                           `json:"source"`
 	Summary      KubernetesNetworkTopologySummary `json:"summary"`
-	Traces       []KubernetesNetworkTopologyTrace `json:"traces,omitempty"`
 	Truncated    bool                             `json:"truncated,omitempty"`
 	Warnings     []string                         `json:"warnings,omitempty"`
 }
@@ -31967,18 +31695,6 @@ type KubernetesNetworkTopology struct {
 // KubernetesNetworkTopologyEnvelope defines model for KubernetesNetworkTopologyEnvelope.
 type KubernetesNetworkTopologyEnvelope struct {
 	Data KubernetesNetworkTopology `json:"data"`
-}
-
-// KubernetesNetworkTopologyNode defines model for KubernetesNetworkTopologyNode.
-type KubernetesNetworkTopologyNode struct {
-	Badge        string `json:"badge,omitempty"`
-	ID           string `json:"id"`
-	Kind         string `json:"kind"`
-	Name         string `json:"name"`
-	Namespace    string `json:"namespace,omitempty"`
-	ResourceName string `json:"resourceName,omitempty"`
-	State        string `json:"state"`
-	Subtitle     string `json:"subtitle,omitempty"`
 }
 
 // KubernetesNetworkTopologySummary defines model for KubernetesNetworkTopologySummary.
@@ -31989,18 +31705,6 @@ type KubernetesNetworkTopologySummary struct {
 	PendingRouteCount   int `json:"pendingRouteCount"`
 	RouteCount          int `json:"routeCount"`
 	ServiceCount        int `json:"serviceCount"`
-}
-
-// KubernetesNetworkTopologyTrace defines model for KubernetesNetworkTopologyTrace.
-type KubernetesNetworkTopologyTrace struct {
-	BackendPods []KubernetesNetworkTopologyNode `json:"backendPods,omitempty"`
-	Entry       KubernetesNetworkTopologyNode   `json:"entry"`
-	ID          string                          `json:"id"`
-	Note        string                          `json:"note,omitempty"`
-	Route       KubernetesNetworkTopologyNode   `json:"route"`
-	Service     *KubernetesNetworkTopologyNode  `json:"service,omitempty"`
-	SourceType  string                          `json:"sourceType"`
-	State       string                          `json:"state"`
 }
 
 // KubernetesNode defines model for KubernetesNode.
@@ -34681,19 +34385,6 @@ type LoginProviderSettingsInput struct {
 	UserNameField       string   `json:"userNameField,omitempty"`
 }
 
-// MCPCapability defines model for MCPCapability.
-type MCPCapability struct {
-	AdapterID   string   `json:"adapterID"`
-	Description string   `json:"description"`
-	Name        string   `json:"name"`
-	Scopes      []string `json:"scopes"`
-}
-
-// MCPCapabilityListEnvelope defines model for MCPCapabilityListEnvelope.
-type MCPCapabilityListEnvelope struct {
-	Items []MCPCapability `json:"items"`
-}
-
 // MFAAdminResetRequest defines model for MFAAdminResetRequest.
 type MFAAdminResetRequest struct {
 	Reason         string `json:"reason"`
@@ -35125,10 +34816,6 @@ type ManifestBindingInput struct {
 // ManifestBindingListEnvelope defines model for ManifestBindingListEnvelope.
 type ManifestBindingListEnvelope struct {
 	Data []ManifestBinding `json:"data"`
-
-	// Items Legacy alias of data containing the same authorized bindings.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []ManifestBinding `json:"items,omitempty"`
 }
 
 // ManifestBindingUpdateInput defines model for ManifestBindingUpdateInput.
@@ -35704,10 +35391,6 @@ type ManifestRevisionInput struct {
 // ManifestRevisionListEnvelope defines model for ManifestRevisionListEnvelope.
 type ManifestRevisionListEnvelope struct {
 	Data []ManifestRevision `json:"data"`
-
-	// Items Legacy alias of data containing the same authorized revisions.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []ManifestRevision `json:"items,omitempty"`
 }
 
 // ManifestRollbackInput defines model for ManifestRollbackInput.
@@ -37120,13 +36803,6 @@ type NetworkProxyConfigurationHistoryEnvelope struct {
 	Items []NetworkProxyConfigurationRevision `json:"items"`
 }
 
-// NetworkProxyConfigurationInput Retained full-configuration SDK input for existing consumers. New partial updates use NetworkProxyConfigurationPatchInput; the HTTP endpoint still accepts full configurations.
-type NetworkProxyConfigurationInput struct {
-	Content          string `json:"content,omitempty"`
-	Enabled          bool   `json:"enabled"`
-	ExpectedRevision int64  `json:"expectedRevision"`
-}
-
 // NetworkProxyConfigurationPatchInput defines model for NetworkProxyConfigurationPatchInput.
 type NetworkProxyConfigurationPatchInput struct {
 	// Binding Administrative placement only. Does not authenticate proxy users or grant resource access.
@@ -37427,7 +37103,7 @@ type NetworkProxyEndpointRef struct {
 	EndpointID string `json:"endpointId"`
 }
 
-// NetworkProxyEngine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
+// NetworkProxyEngine Managed proxy runtime engine type.
 type NetworkProxyEngine string
 
 // NetworkProxyEngineDescriptor defines model for NetworkProxyEngineDescriptor.
@@ -37509,7 +37185,7 @@ type NetworkProxyInstance struct {
 	DesiredRevision int64                    `json:"desiredRevision"`
 	Enabled         bool                     `json:"enabled"`
 
-	// Engine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
+	// Engine Managed proxy runtime engine type.
 	Engine                NetworkProxyEngine            `json:"engine"`
 	EngineDescriptor      *NetworkProxyEngineDescriptor `json:"engineDescriptor,omitempty"`
 	EngineVersion         string                        `json:"engineVersion,omitempty"`
@@ -37536,9 +37212,9 @@ type NetworkProxyInstanceEnvelope struct {
 	Data NetworkProxyInstance `json:"data"`
 }
 
-// NetworkProxyInstanceInput Create an instance using mihomo or external. The legacy sing-box and v2ray values are rejected on creation. The external engine requires engineDescriptor for adapter selection.
+// NetworkProxyInstanceInput Create an instance using mihomo or external. The external engine requires engineDescriptor for adapter selection.
 type NetworkProxyInstanceInput struct {
-	// Engine sing-box and v2ray identify historical instances and remain valid in read responses and list filters.
+	// Engine Managed proxy runtime engine type.
 	Engine           NetworkProxyEngine            `json:"engine"`
 	EngineDescriptor *NetworkProxyEngineDescriptor `json:"engineDescriptor,omitempty"`
 	Host             string                        `json:"host,omitempty"`
@@ -38943,7 +38619,7 @@ type NotificationTemplateListEnvelope struct {
 // OIDCClient defines model for OIDCClient.
 type OIDCClient struct {
 	AccessTokenTTLSeconds int                           `json:"accessTokenTtlSeconds,omitempty"`
-	AllowedGrantTypes     []OIDCClientAllowedGrantTypes `json:"allowedGrantTypes,omitempty"`
+	AllowedGrantTypes     []OIDCClientAllowedGrantTypes `json:"allowedGrantTypes"`
 	AllowedScopes         []string                      `json:"allowedScopes,omitempty"`
 	ClientID              string                        `json:"clientId"`
 
@@ -38951,12 +38627,8 @@ type OIDCClient struct {
 	ClientSecretAvailable bool                 `json:"clientSecretAvailable,omitempty"`
 	ClientType            OIDCClientClientType `json:"clientType,omitempty"`
 	CreatedAt             time.Time            `json:"createdAt"`
-
-	// GrantTypes Deprecated response alias retained for 0.1.x compatibility; use allowedGrantTypes.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	GrantTypes        []OIDCClientGrantTypes `json:"grantTypes"`
-	ID                string                 `json:"id"`
-	IDTokenTTLSeconds int                    `json:"idTokenTtlSeconds,omitempty"`
+	ID                    string               `json:"id"`
+	IDTokenTTLSeconds     int                  `json:"idTokenTtlSeconds,omitempty"`
 
 	// PostLogoutRedirectUris Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments.
 	PostLogoutRedirectUris []string `json:"postLogoutRedirectUris,omitempty"`
@@ -38978,9 +38650,6 @@ type OIDCClientAllowedGrantTypes string
 
 // OIDCClientClientType defines model for OIDCClient.ClientType.
 type OIDCClientClientType string
-
-// OIDCClientGrantTypes defines model for OIDCClient.GrantTypes.
-type OIDCClientGrantTypes string
 
 // OIDCClientCreated defines model for OIDCClientCreated.
 type OIDCClientCreated struct {
@@ -39007,14 +38676,10 @@ type OIDCClientInput struct {
 	AllowedScopes         []string                           `json:"allowedScopes,omitempty"`
 
 	// ClientID On create, an omitted or blank value is generated by the server. On update, it preserves the current Client ID.
-	ClientID     string                    `json:"clientId,omitempty"`
-	ClientSecret string                    `json:"clientSecret,omitempty"`
-	ClientType   OIDCClientInputClientType `json:"clientType,omitempty"`
-
-	// GrantTypes Deprecated request alias retained for 0.1.x compatibility; use allowedGrantTypes.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	GrantTypes        []OIDCClientInputGrantTypes `json:"grantTypes,omitempty"`
-	IDTokenTTLSeconds int                         `json:"idTokenTtlSeconds,omitempty"`
+	ClientID          string                    `json:"clientId,omitempty"`
+	ClientSecret      string                    `json:"clientSecret,omitempty"`
+	ClientType        OIDCClientInputClientType `json:"clientType,omitempty"`
+	IDTokenTTLSeconds int                       `json:"idTokenTtlSeconds,omitempty"`
 
 	// PostLogoutRedirectUris Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments.
 	PostLogoutRedirectUris []string `json:"postLogoutRedirectUris,omitempty"`
@@ -39035,9 +38700,6 @@ type OIDCClientInputAllowedGrantTypes string
 
 // OIDCClientInputClientType defines model for OIDCClientInput.ClientType.
 type OIDCClientInputClientType string
-
-// OIDCClientInputGrantTypes defines model for OIDCClientInput.GrantTypes.
-type OIDCClientInputGrantTypes string
 
 // OIDCClientListEnvelope defines model for OIDCClientListEnvelope.
 type OIDCClientListEnvelope struct {
@@ -39206,11 +38868,11 @@ type ObservabilityDataSource struct {
 	CreatedAt   time.Time                          `json:"createdAt"`
 
 	// CredentialKeys Names of configured credentials. Credential values are never returned.
-	CredentialKeys  []ObservabilityDataSourceCredentialKeys `json:"credentialKeys"`
-	Enabled         bool                                    `json:"enabled"`
-	ID              string                                  `json:"id"`
-	LastValidatedAt *time.Time                              `json:"lastValidatedAt,omitempty"`
-	Name            string                                  `json:"name"`
+	CredentialKeys  []string   `json:"credentialKeys"`
+	Enabled         bool       `json:"enabled"`
+	ID              string     `json:"id"`
+	LastValidatedAt *time.Time `json:"lastValidatedAt,omitempty"`
+	Name            string     `json:"name"`
 
 	// ProviderKey Present when backendType is provider.
 	ProviderKey       string                                  `json:"providerKey,omitempty"`
@@ -39222,9 +38884,6 @@ type ObservabilityDataSource struct {
 	ValidationStatus  ObservabilityDataSourceValidationStatus `json:"validationStatus"`
 }
 
-// ObservabilityDataSourceCredentialKeys defines model for ObservabilityDataSource.CredentialKeys.
-type ObservabilityDataSourceCredentialKeys string
-
 // ObservabilityDataSourceBackendType defines model for ObservabilityDataSourceBackendType.
 type ObservabilityDataSourceBackendType string
 
@@ -39235,20 +38894,17 @@ type ObservabilityDataSourceEnvelope struct {
 
 // ObservabilityDataSourceInput defines model for ObservabilityDataSourceInput.
 type ObservabilityDataSourceInput struct {
-	BackendType         ObservabilityDataSourceBackendType                `json:"backendType"`
-	ClearCredentialKeys []ObservabilityDataSourceInputClearCredentialKeys `json:"clearCredentialKeys,omitempty"`
-	Config              ObservabilityLogDataSourceConfig                  `json:"config"`
-	Credentials         []SystemIntegrationCredentialInput                `json:"credentials,omitempty"`
-	Enabled             bool                                              `json:"enabled"`
-	Name                string                                            `json:"name"`
-	ProviderKey         string                                            `json:"providerKey,omitempty"`
-	QueryBudget         *ObservabilityLogQueryBudget                      `json:"queryBudget,omitempty"`
-	RedactionPolicy     *ObservabilityLogRedactionPolicy                  `json:"redactionPolicy,omitempty"`
-	Scope               *ObservabilityDataSourceScope                     `json:"scope,omitempty"`
+	BackendType         ObservabilityDataSourceBackendType `json:"backendType"`
+	ClearCredentialKeys []string                           `json:"clearCredentialKeys,omitempty"`
+	Config              ObservabilityLogDataSourceConfig   `json:"config"`
+	Credentials         []SystemIntegrationCredentialInput `json:"credentials,omitempty"`
+	Enabled             bool                               `json:"enabled"`
+	Name                string                             `json:"name"`
+	ProviderKey         string                             `json:"providerKey,omitempty"`
+	QueryBudget         *ObservabilityLogQueryBudget       `json:"queryBudget,omitempty"`
+	RedactionPolicy     *ObservabilityLogRedactionPolicy   `json:"redactionPolicy,omitempty"`
+	Scope               *ObservabilityDataSourceScope      `json:"scope,omitempty"`
 }
-
-// ObservabilityDataSourceInputClearCredentialKeys defines model for ObservabilityDataSourceInput.ClearCredentialKeys.
-type ObservabilityDataSourceInputClearCredentialKeys string
 
 // ObservabilityDataSourceListEnvelope defines model for ObservabilityDataSourceListEnvelope.
 type ObservabilityDataSourceListEnvelope struct {
@@ -40096,15 +39752,10 @@ type PermissionDefinition struct {
 	DisplayName    string                   `json:"displayName"`
 	Domain         string                   `json:"domain"`
 	Key            string                   `json:"key"`
-	LegacyAliases  []string                 `json:"legacyAliases,omitempty"`
-
-	// LegacyCapabilities Migration-only role-global action aliases accepted by this exact permission.
-	LegacyCapabilities []string              `json:"legacyCapabilities,omitempty"`
-	ReplacedBy         []string              `json:"replacedBy,omitempty"`
-	Resource           string                `json:"resource"`
-	RiskLevel          PermissionRiskLevel   `json:"riskLevel"`
-	ScopeKinds         []PermissionScopeKind `json:"scopeKinds"`
-	Status             PermissionStatus      `json:"status"`
+	Resource       string                   `json:"resource"`
+	RiskLevel      PermissionRiskLevel      `json:"riskLevel"`
+	ScopeKinds     []PermissionScopeKind    `json:"scopeKinds"`
+	Status         PermissionStatus         `json:"status"`
 }
 
 // PermissionRiskLevel defines model for PermissionRiskLevel.
@@ -40235,13 +39886,9 @@ type PersonalAssistantArtifact struct {
 	TaskID    string                    `json:"taskId,omitempty"`
 }
 
-// PersonalAssistantArtifactListEnvelope Canonical data array with a legacy items alias for existing Core list clients. When present, items contains the same authorized artifacts as data. New clients prefer data; the alias remains for compatibility.
+// PersonalAssistantArtifactListEnvelope Authorized personal assistant artifacts in the canonical data array.
 type PersonalAssistantArtifactListEnvelope struct {
 	Data []PersonalAssistantArtifact `json:"data"`
-
-	// Items Legacy alias of data; servers preserve it for existing list clients.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Items []PersonalAssistantArtifact `json:"items,omitempty"`
 }
 
 // PersonalAssistantAvatarRequest defines model for PersonalAssistantAvatarRequest.
@@ -42680,7 +42327,7 @@ type SAMLResponseForm struct {
 type ScopeGrant struct {
 	ApplicationIDs []string `json:"applicationIds,omitempty"`
 
-	// BusinessLineID Required for legacy and delivery grants; empty for platform grants.
+	// BusinessLineID Required for delivery grants; empty for platform grants.
 	BusinessLineID    string                `json:"businessLineId"`
 	ClusterIDs        []string              `json:"clusterIds,omitempty"`
 	CreatedAt         time.Time             `json:"createdAt"`
@@ -42711,7 +42358,7 @@ type ScopeGrantEnvelope struct {
 type ScopeGrantInput struct {
 	ApplicationIDs []string `json:"applicationIds,omitempty"`
 
-	// BusinessLineID Required when scopeType is legacy or delivery.
+	// BusinessLineID Required when scopeType is delivery.
 	BusinessLineID string `json:"businessLineId,omitempty"`
 
 	// ClusterIDs Required when scopeType is platform.
@@ -44572,14 +44219,6 @@ type VirtualMachinePage struct {
 type VirtualMachinePageEnvelope struct {
 	Data VirtualMachinePage `json:"data"`
 }
-
-// VirtualMachinePowerInput defines model for VirtualMachinePowerInput.
-type VirtualMachinePowerInput struct {
-	Action VirtualMachinePowerInputAction `json:"action"`
-}
-
-// VirtualMachinePowerInputAction defines model for VirtualMachinePowerInput.Action.
-type VirtualMachinePowerInputAction string
 
 // VirtualMachineSSHCommand defines model for VirtualMachineSSHCommand.
 type VirtualMachineSSHCommand struct {
@@ -47960,11 +47599,6 @@ type StreamAlertEventsParams struct {
 	ClusterID string `form:"clusterId,omitempty" json:"clusterId,omitempty"`
 }
 
-// HealAlertEventRecordParams defines parameters for HealAlertEventRecord.
-type HealAlertEventRecordParams struct {
-	PolicyID string `form:"policyId,omitempty" json:"policyId,omitempty"`
-}
-
 // ListAlertRuleRunsParams defines parameters for ListAlertRuleRuns.
 type ListAlertRuleRunsParams struct {
 	RuleID string `form:"ruleId,omitempty" json:"ruleId,omitempty"`
@@ -49689,12 +49323,6 @@ type GetOriginalDockerProjectDeploymentParams struct {
 // GetOriginalDockerProjectDeploymentParamsAction defines parameters for GetOriginalDockerProjectDeployment.
 type GetOriginalDockerProjectDeploymentParamsAction string
 
-// GetDockerProjectRuntimeLogsParams defines parameters for GetDockerProjectRuntimeLogs.
-type GetDockerProjectRuntimeLogsParams struct {
-	ServiceName string `form:"serviceName,omitempty" json:"serviceName,omitempty"`
-	Tail        int    `form:"tail,omitempty" json:"tail,omitempty"`
-}
-
 // ReadDockerRuntimeFileV1Params defines parameters for ReadDockerRuntimeFileV1.
 type ReadDockerRuntimeFileV1Params struct {
 	ServiceName string `form:"serviceName" json:"serviceName"`
@@ -49722,14 +49350,6 @@ type GetDockerRuntimeLogsV1Params struct {
 // GetDockerRuntimeVolumesV1Params defines parameters for GetDockerRuntimeVolumesV1.
 type GetDockerRuntimeVolumesV1Params struct {
 	ServiceName string `form:"serviceName" json:"serviceName"`
-}
-
-// ReadDockerProjectVolumeFileParams defines parameters for ReadDockerProjectVolumeFile.
-type ReadDockerProjectVolumeFileParams struct {
-	ServiceName string `form:"serviceName,omitempty" json:"serviceName,omitempty"`
-	Target      string `form:"target" json:"target"`
-	Path        string `form:"path" json:"path"`
-	LimitBytes  int64  `form:"limitBytes,omitempty" json:"limitBytes,omitempty"`
 }
 
 // ListDockerProjectRuntimeVolumeFilesParams defines parameters for ListDockerProjectRuntimeVolumeFiles.
@@ -50513,21 +50133,10 @@ type PerformVirtualMachineActionParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
-// StreamVirtualMachineConsoleNoVNCParams defines parameters for StreamVirtualMachineConsoleNoVNC.
-type StreamVirtualMachineConsoleNoVNCParams struct {
-	// Token Short-lived console token.
-	Token string `form:"token,omitempty" json:"token,omitempty"`
-}
-
 // GetVirtualMachineMetricsParams defines parameters for GetVirtualMachineMetrics.
 type GetVirtualMachineMetricsParams struct {
 	RangeMinutes int `form:"rangeMinutes,omitempty" json:"rangeMinutes,omitempty"`
 	StepSeconds  int `form:"stepSeconds,omitempty" json:"stepSeconds,omitempty"`
-}
-
-// PowerVirtualMachineParams defines parameters for PowerVirtualMachine.
-type PowerVirtualMachineParams struct {
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
 // ListVirtualizationWorkerPoolsParams defines parameters for ListVirtualizationWorkerPools.
@@ -50570,12 +50179,6 @@ type CreateAccessRoleJSONRequestBody = AccessRoleInput
 
 // UpdateAccessRoleJSONRequestBody defines body for UpdateAccessRole for application/json ContentType.
 type UpdateAccessRoleJSONRequestBody = AccessRoleInput
-
-// CreateScopeGrantJSONRequestBody defines body for CreateScopeGrant for application/json ContentType.
-type CreateScopeGrantJSONRequestBody = ScopeGrantInput
-
-// UpdateScopeGrantJSONRequestBody defines body for UpdateScopeGrant for application/json ContentType.
-type UpdateScopeGrantJSONRequestBody = ScopeGrantInput
 
 // CreateAccessTeamJSONRequestBody defines body for CreateAccessTeam for application/json ContentType.
 type CreateAccessTeamJSONRequestBody = AccessTeamInput
@@ -50850,12 +50453,6 @@ type TestAlertIntegrationJSONRequestBody = AlertIntegrationTestInput
 // UpdateAlertIntegrationJSONRequestBody defines body for UpdateAlertIntegration for application/json ContentType.
 type UpdateAlertIntegrationJSONRequestBody = AlertIntegrationInput
 
-// CreateAlertRouteJSONRequestBody defines body for CreateAlertRoute for application/json ContentType.
-type CreateAlertRouteJSONRequestBody = AlertRouteInput
-
-// UpdateAlertRouteJSONRequestBody defines body for UpdateAlertRoute for application/json ContentType.
-type UpdateAlertRouteJSONRequestBody = AlertRouteInput
-
 // CreateAlertRuleJSONRequestBody defines body for CreateAlertRule for application/json ContentType.
 type CreateAlertRuleJSONRequestBody = AlertRuleInput
 
@@ -50864,9 +50461,6 @@ type UpdateAlertRuleJSONRequestBody = AlertRuleInput
 
 // TestAlertRuleJSONRequestBody defines body for TestAlertRule for application/json ContentType.
 type TestAlertRuleJSONRequestBody = AlertRuleInput
-
-// ValidateAlertRuleJSONRequestBody defines body for ValidateAlertRule for application/json ContentType.
-type ValidateAlertRuleJSONRequestBody = AlertRuleInput
 
 // CreateAlertSilenceJSONRequestBody defines body for CreateAlertSilence for application/json ContentType.
 type CreateAlertSilenceJSONRequestBody = AlertSilenceInput
@@ -51435,14 +51029,8 @@ type RecordExecutionCallbackJSONRequestBody = ExecutionCallbackRequest
 // ClaimExecutionTaskJSONRequestBody defines body for ClaimExecutionTask for application/json ContentType.
 type ClaimExecutionTaskJSONRequestBody = ExecutionTaskClaimRequest
 
-// CancelExecutionTaskJSONRequestBody defines body for CancelExecutionTask for application/json ContentType.
-type CancelExecutionTaskJSONRequestBody = ExecutionTaskActionInput
-
 // ControlExecutionTaskJSONRequestBody defines body for ControlExecutionTask for application/json ContentType.
 type ControlExecutionTaskJSONRequestBody = ExecutionTaskControlInput
-
-// RetryExecutionTaskJSONRequestBody defines body for RetryExecutionTask for application/json ContentType.
-type RetryExecutionTaskJSONRequestBody = ExecutionTaskActionInput
 
 // ControlExecutionTaskRolloutJSONRequestBody defines body for ControlExecutionTaskRollout for application/json ContentType.
 type ControlExecutionTaskRolloutJSONRequestBody = ProgressiveRolloutControlInput
@@ -51681,9 +51269,6 @@ type BeginWebAuthnAuthenticationJSONRequestBody = MFAWebAuthnAuthenticationReque
 // VerifyWebAuthnChallengeJSONRequestBody defines body for VerifyWebAuthnChallenge for application/json ContentType.
 type VerifyWebAuthnChallengeJSONRequestBody = MFAWebAuthnResponse
 
-// CreateIdentityOIDCClientJSONRequestBody defines body for CreateIdentityOIDCClient for application/json ContentType.
-type CreateIdentityOIDCClientJSONRequestBody = OIDCClientInput
-
 // PatchIdentityOIDCClientJSONRequestBody defines body for PatchIdentityOIDCClient for application/json ContentType.
 type PatchIdentityOIDCClientJSONRequestBody = OIDCClientInput
 
@@ -51722,9 +51307,6 @@ type BindIdentityOutpostRuntimeJSONRequestBody = IdentityOutpostRuntimeBindingIn
 
 // ControlIdentityOutpostRuntimeJSONRequestBody defines body for ControlIdentityOutpostRuntime for application/json ContentType.
 type ControlIdentityOutpostRuntimeJSONRequestBody = IdentityOutpostRuntimeControlInput
-
-// CreateIdentityPolicyJSONRequestBody defines body for CreateIdentityPolicy for application/json ContentType.
-type CreateIdentityPolicyJSONRequestBody = IdentityPolicyInput
 
 // PatchIdentityPolicyJSONRequestBody defines body for PatchIdentityPolicy for application/json ContentType.
 type PatchIdentityPolicyJSONRequestBody = IdentityPolicyInput
@@ -51910,7 +51492,7 @@ type ActivateNetworkProxyBundleJSONRequestBody = NetworkProxyBundleActivateInput
 type CreateNetworkProxyRuntimeCommandJSONRequestBody = NetworkProxyRuntimeCommandInput
 
 // UpdateNetworkProxyConfigurationJSONRequestBody defines body for UpdateNetworkProxyConfiguration for application/json ContentType.
-type UpdateNetworkProxyConfigurationJSONRequestBody = NetworkProxyConfigurationInput
+type UpdateNetworkProxyConfigurationJSONRequestBody = NetworkProxyConfigurationPatchInput
 
 // RestoreNetworkProxyConfigurationJSONRequestBody defines body for RestoreNetworkProxyConfiguration for application/json ContentType.
 type RestoreNetworkProxyConfigurationJSONRequestBody = NetworkProxyRestoreInput
@@ -52091,12 +51673,6 @@ type CreateOnCallRotationJSONRequestBody = OnCallRotationInput
 
 // UpdateOnCallRotationJSONRequestBody defines body for UpdateOnCallRotation for application/json ContentType.
 type UpdateOnCallRotationJSONRequestBody = OnCallRotationInput
-
-// CreateOnCallRouteJSONRequestBody defines body for CreateOnCallRoute for application/json ContentType.
-type CreateOnCallRouteJSONRequestBody = OnCallAssignmentRuleInput
-
-// UpdateOnCallRouteJSONRequestBody defines body for UpdateOnCallRoute for application/json ContentType.
-type UpdateOnCallRouteJSONRequestBody = OnCallAssignmentRuleInput
 
 // CreateOnCallScheduleJSONRequestBody defines body for CreateOnCallSchedule for application/json ContentType.
 type CreateOnCallScheduleJSONRequestBody = OnCallScheduleInput
@@ -52296,9 +51872,6 @@ type UpdateVirtualMachineAccessBindingJSONRequestBody = VirtualMachineAccessBind
 // PerformVirtualMachineActionJSONRequestBody defines body for PerformVirtualMachineAction for application/json ContentType.
 type PerformVirtualMachineActionJSONRequestBody = VirtualMachineActionInput
 
-// PowerVirtualMachineJSONRequestBody defines body for PowerVirtualMachine for application/json ContentType.
-type PowerVirtualMachineJSONRequestBody = VirtualMachinePowerInput
-
 // CreateVirtualMachineSSHCommandJSONRequestBody defines body for CreateVirtualMachineSSHCommand for application/json ContentType.
 type CreateVirtualMachineSSHCommandJSONRequestBody = VirtualMachineSSHCommandInput
 
@@ -52322,9 +51895,6 @@ type UpdateWorkflowTemplateJSONRequestBody = WorkflowTemplateInput
 
 // PublishWorkflowTemplateJSONRequestBody defines body for PublishWorkflowTemplate for application/json ContentType.
 type PublishWorkflowTemplateJSONRequestBody = TemplatePublishInput
-
-// TriggerWorkflowRunJSONRequestBody defines body for TriggerWorkflowRun for application/json ContentType.
-type TriggerWorkflowRunJSONRequestBody = WorkflowTriggerRequest
 
 // ApproveWorkflowRunJSONRequestBody defines body for ApproveWorkflowRun for application/json ContentType.
 type ApproveWorkflowRunJSONRequestBody = OperationCommentInput
@@ -60637,515 +60207,3 @@ func (t *ListVirtualMachines200JSONResponseBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
-
-// Deprecated: use the SAMLAttributeMappingTarget-prefixed constants in new code.
-const (
-	Subject      SAMLAttributeMappingTarget = SAMLAttributeMappingTargetSubject
-	Username     SAMLAttributeMappingTarget = SAMLAttributeMappingTargetUsername
-	Email        SAMLAttributeMappingTarget = SAMLAttributeMappingTargetEmail
-	DisplayName  SAMLAttributeMappingTarget = SAMLAttributeMappingTargetDisplayName
-	Role         SAMLAttributeMappingTarget = SAMLAttributeMappingTargetRole
-	Organization SAMLAttributeMappingTarget = SAMLAttributeMappingTargetOrganization
-	Team         SAMLAttributeMappingTarget = SAMLAttributeMappingTargetTeam
-	Project      SAMLAttributeMappingTarget = SAMLAttributeMappingTargetProject
-)
-
-// Deprecated: use the DockerContainerPortInputProtocol-prefixed constants in new code.
-const (
-	TCP DockerContainerPortInputProtocol = DockerContainerPortInputProtocolTCP
-	UDP DockerContainerPortInputProtocol = DockerContainerPortInputProtocolUDP
-)
-
-// Deprecated: use WorkbenchMessageDeltaEventRoleAssistant in new code.
-const Assistant WorkbenchMessageDeltaEventRole = WorkbenchMessageDeltaEventRoleAssistant
-
-// Deprecated: use the ScopeGrantEffect-prefixed constants in new code.
-const (
-	Allow ScopeGrantEffect = ScopeGrantEffectAllow
-	Deny  ScopeGrantEffect = ScopeGrantEffectDeny
-)
-
-// Deprecated: use the MarketplaceAdvisorySeverity-prefixed constants in new code.
-const (
-	Critical MarketplaceAdvisorySeverity = MarketplaceAdvisorySeverityCritical
-	High     MarketplaceAdvisorySeverity = MarketplaceAdvisorySeverityHigh
-	Medium   MarketplaceAdvisorySeverity = MarketplaceAdvisorySeverityMedium
-	Low      MarketplaceAdvisorySeverity = MarketplaceAdvisorySeverityLow
-)
-
-// Retained for Go SDK source compatibility.
-const OIDC IdentityProviderUserMetadataProtocol = "oidc"
-
-// Retained for Go SDK source compatibility.
-const Proxy IdentityProviderUserMetadataProtocol = "proxy"
-
-// Retained for Go SDK source compatibility.
-const Saml IdentityProviderUserMetadataProtocol = "saml"
-
-// Retained for Go SDK source compatibility.
-const PersonalEnvironmentTemplateModeObserveOnly PersonalEnvironmentTemplateMode = "observe-only"
-
-// Retained for Go SDK source compatibility.
-const PersonalEnvironmentTemplateModeRestrictedWrite PersonalEnvironmentTemplateMode = "restricted-write"
-
-// Retained for Go SDK source compatibility.
-const Wake PersonalEnvironmentActionRequestAction = "wake"
-
-// Retained for Go SDK source compatibility.
-const Sleep PersonalEnvironmentActionRequestAction = "sleep"
-
-// Retained for Go SDK source compatibility.
-const Reconcile PersonalEnvironmentActionRequestAction = "reconcile"
-
-// Retained for Go SDK source compatibility.
-const Browser PersonalGuestRuntimeInputKind = "browser"
-
-// Retained for Go SDK source compatibility.
-const Docker PersonalGuestRuntimeInputKind = "docker"
-
-// Retained for Go SDK source compatibility.
-const Execute PersonalGuestRuntimeInputKind = "execute"
-
-// Retained for Go SDK source compatibility.
-const FileRead PersonalGuestRuntimeInputKind = "file_read"
-
-// Retained for Go SDK source compatibility.
-const FileWrite PersonalGuestRuntimeInputKind = "file_write"
-
-// Retained for Go SDK source compatibility.
-const ExportDeliveryDocumentParamsFormatJSON ExportDeliveryDocumentParamsFormat = "json"
-
-// Retained for Go SDK source compatibility.
-const ExportDeliveryDocumentParamsFormatYaml ExportDeliveryDocumentParamsFormat = "yaml"
-
-// Retained for Go SDK source compatibility.
-const ExternalService DeliveryDraftServiceServiceKind = "external_service"
-
-// Retained for Go SDK source compatibility.
-const HelmRelease DeliveryDraftServiceServiceKind = "helm_release"
-
-// Retained for Go SDK source compatibility.
-const Job DeliveryDraftServiceServiceKind = "job"
-
-// Retained for Go SDK source compatibility.
-const KubernetesWorkload DeliveryDraftServiceServiceKind = "kubernetes_workload"
-
-// Retained for Go SDK source compatibility.
-const Approved PersonalAgentAccessDecisionStatus = "approved"
-
-// Retained for Go SDK source compatibility.
-const Rejected PersonalAgentAccessDecisionStatus = "rejected"
-
-// Retained for Go SDK source compatibility.
-const Revoked PersonalAgentAccessDecisionStatus = "revoked"
-
-// Retained for Go SDK source compatibility.
-const Container PersonalEnvironmentTemplateBackend = "container"
-
-// Retained for Go SDK source compatibility.
-const VM PersonalEnvironmentTemplateBackend = "vm"
-
-// Retained for Go SDK source compatibility.
-const Agent PersonalWorkspaceRuntimeBrowserControlOwner = "agent"
-
-// Retained for Go SDK source compatibility.
-const Released PersonalWorkspaceRuntimeBrowserControlOwner = "released"
-
-// Retained for Go SDK source compatibility.
-const User PersonalWorkspaceRuntimeBrowserControlOwner = "user"
-
-// Retained for Go SDK source compatibility.
-const Approve DecideAIGatewayApprovalRequestParamsAction = "approve"
-
-// Retained for Go SDK source compatibility.
-const Cancel DecideAIGatewayApprovalRequestParamsAction = "cancel"
-
-// Retained for Go SDK source compatibility.
-const Reject DecideAIGatewayApprovalRequestParamsAction = "reject"
-
-// Retained for Go SDK source compatibility.
-const ListAIGatewayRelayUpstreamsParamsStatusActive ListAIGatewayRelayUpstreamsParamsStatus = "active"
-
-// Retained for Go SDK source compatibility.
-const ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
-
-// Retained for Go SDK source compatibility.
-const ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
-
-// Retained for Go SDK source compatibility.
-const Draft DeliveryPlanStatus = "draft"
-
-// Retained for Go SDK source compatibility.
-const WaitingApproval DeliveryPlanStatus = "waiting_approval"
-
-// Retained for Go SDK source compatibility.
-const Confirming DeliveryPlanStatus = "confirming"
-
-// Retained for Go SDK source compatibility.
-const Confirmed DeliveryPlanStatus = "confirmed"
-
-// Retained for Go SDK source compatibility.
-const NetworkNamespace RuntimeNetworkUsageScope = "network_namespace"
-
-// Retained for Go SDK source compatibility.
-const Process RuntimeNetworkUsageScope = "process"
-
-// Retained for Go SDK source compatibility.
-const Unavailable RuntimeNetworkUsageScope = "unavailable"
-
-// Retained for Go SDK source compatibility.
-const Accepted WorkflowRequestReceiptSubmissionStatus = "accepted"
-
-// Retained for Go SDK source compatibility.
-const Unknown WorkflowRequestReceiptSubmissionStatus = "unknown"
-
-// Retained for Go SDK source compatibility.
-const Cancelled WorkbenchAgentStatusEventStatus = "cancelled"
-
-// Retained for Go SDK source compatibility.
-const Failed WorkbenchAgentStatusEventStatus = "failed"
-
-// Retained for Go SDK source compatibility.
-const Queued WorkbenchAgentStatusEventStatus = "queued"
-
-// Retained for Go SDK source compatibility.
-const Running WorkbenchAgentStatusEventStatus = "running"
-
-// Retained for Go SDK source compatibility.
-const Succeeded WorkbenchAgentStatusEventStatus = "succeeded"
-
-// Retained for Go SDK source compatibility.
-const Chat SearchWorkbenchMessagesParamsWorkspace = "chat"
-
-// Retained for Go SDK source compatibility.
-const Heya SearchWorkbenchMessagesParamsWorkspace = "heya"
-
-// Retained for Go SDK source compatibility.
-const WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = "external"
-
-// Retained for Go SDK source compatibility.
-const WorkbenchAgentRunExecutionOwnerNative WorkbenchAgentRunExecutionOwner = "native"
-
-// Retained for Go SDK source compatibility.
-const DaemonSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
-
-// Retained for Go SDK source compatibility.
-const Deployment ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
-
-// Retained for Go SDK source compatibility.
-const StatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
-
-// Retained for Go SDK source compatibility.
-const Restart ExecuteKubernetesWorkloadActionConditionalParamsAction = "restart"
-
-// Retained for Go SDK source compatibility.
-const Rollback ExecuteKubernetesWorkloadActionConditionalParamsAction = "rollback"
-
-// Retained for Go SDK source compatibility.
-const Scale ExecuteKubernetesWorkloadActionConditionalParamsAction = "scale"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayAnthropicMessageParamsXSohaCacheModeBypass CreateAIGatewayAnthropicMessageParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayAnthropicMessageParamsXSohaCacheModeDefault CreateAIGatewayAnthropicMessageParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayAnthropicMessageParamsXSohaCacheModeReadOnly CreateAIGatewayAnthropicMessageParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayAnthropicMessageParamsXSohaCacheModeRefresh CreateAIGatewayAnthropicMessageParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayCohereRerankParamsXSohaCacheModeBypass CreateAIGatewayCohereRerankParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayCohereRerankParamsXSohaCacheModeDefault CreateAIGatewayCohereRerankParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayCohereRerankParamsXSohaCacheModeReadOnly CreateAIGatewayCohereRerankParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayCohereRerankParamsXSohaCacheModeRefresh CreateAIGatewayCohereRerankParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiGenerateContentParamsXSohaCacheModeBypass CreateAIGatewayGeminiGenerateContentParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiGenerateContentParamsXSohaCacheModeDefault CreateAIGatewayGeminiGenerateContentParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiGenerateContentParamsXSohaCacheModeReadOnly CreateAIGatewayGeminiGenerateContentParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiGenerateContentParamsXSohaCacheModeRefresh CreateAIGatewayGeminiGenerateContentParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiInteractionsParamsXSohaCacheModeBypass CreateAIGatewayGeminiInteractionsParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiInteractionsParamsXSohaCacheModeDefault CreateAIGatewayGeminiInteractionsParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiInteractionsParamsXSohaCacheModeReadOnly CreateAIGatewayGeminiInteractionsParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiInteractionsParamsXSohaCacheModeRefresh CreateAIGatewayGeminiInteractionsParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheModeBypass CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheModeDefault CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheModeReadOnly CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheModeRefresh CreateAIGatewayGeminiStreamGenerateContentParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheModeBypass CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheModeDefault CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIAudioSpeechParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheModeBypass CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheModeDefault CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIAudioTranscriptionParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheModeBypass CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheModeDefault CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIAudioTranslationParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheModeBypass CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheModeDefault CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIChatCompletionParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderAudioSpeechParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderAudioTranscriptionParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderAudioTranslationParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderChatCompletionParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderEmbeddingParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderImageEditParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderImageGenerationParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderImageVariationParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheModeBypass CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheModeDefault CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheModeRefresh CreateAIGatewayOpenAICompatibleProviderResponseParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheModeBypass CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheModeDefault CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIEmbeddingParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageEditParamsXSohaCacheModeBypass CreateAIGatewayOpenAIImageEditParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageEditParamsXSohaCacheModeDefault CreateAIGatewayOpenAIImageEditParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageEditParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIImageEditParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageEditParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIImageEditParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheModeBypass CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheModeDefault CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIImageGenerationParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageVariationParamsXSohaCacheModeBypass CreateAIGatewayOpenAIImageVariationParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageVariationParamsXSohaCacheModeDefault CreateAIGatewayOpenAIImageVariationParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageVariationParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIImageVariationParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIImageVariationParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIImageVariationParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIResponseParamsXSohaCacheModeBypass CreateAIGatewayOpenAIResponseParamsXSohaCacheMode = "bypass"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIResponseParamsXSohaCacheModeDefault CreateAIGatewayOpenAIResponseParamsXSohaCacheMode = "default"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIResponseParamsXSohaCacheModeReadOnly CreateAIGatewayOpenAIResponseParamsXSohaCacheMode = "read-only"
-
-// Retained for Go SDK source compatibility.
-const CreateAIGatewayOpenAIResponseParamsXSohaCacheModeRefresh CreateAIGatewayOpenAIResponseParamsXSohaCacheMode = "refresh"
-
-// Retained for Go SDK source compatibility.
-const SohaCacheModeHeaderBypass SohaCacheModeHeader = "bypass"
-
-// Retained for Go SDK source compatibility.
-const SohaCacheModeHeaderDefault SohaCacheModeHeader = "default"
-
-// Retained for Go SDK source compatibility.
-const SohaCacheModeHeaderReadOnly SohaCacheModeHeader = "read-only"
-
-// Retained for Go SDK source compatibility.
-const SohaCacheModeHeaderRefresh SohaCacheModeHeader = "refresh"
-
-// Retained for Go SDK source compatibility.
-const LLMCallLogCacheStatusBypass LLMCallLogCacheStatus = "bypass"
-
-// Retained for Go SDK source compatibility.
-const LLMCallLogCacheStatusHit LLMCallLogCacheStatus = "hit"
-
-// Retained for Go SDK source compatibility.
-const LLMCallLogCacheStatusMiss LLMCallLogCacheStatus = "miss"
-
-// Retained for Go SDK source compatibility.
-const LLMCallLogCacheStatusStaleHit LLMCallLogCacheStatus = "stale_hit"
-
-// Retained for Go SDK source compatibility.
-const LLMCallLogCacheStatusWrite LLMCallLogCacheStatus = "write"
-
-// Retained for Go SDK source compatibility.
-const LLMCallLogCacheStatusWriteSkipped LLMCallLogCacheStatus = "write_skipped"

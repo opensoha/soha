@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +28,7 @@ func (service *artifactsContractService) ListPersonalAssistantArtifacts(_ contex
 	return service.items, service.err
 }
 
-func TestPersonalArtifactsPreserveLegacyAndPublishedEnvelopes(t *testing.T) {
+func TestPersonalArtifactsEmitCanonicalEnvelope(t *testing.T) {
 	for _, name := range []string{"nil", "empty", "saved", "forbidden"} {
 		t.Run(name, func(t *testing.T) {
 			service := &artifactsContractService{}
@@ -65,21 +64,15 @@ func TestPersonalArtifactsPreserveLegacyAndPublishedEnvelopes(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &raw); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(raw["data"], raw["items"]) || string(raw["data"]) == "null" {
-				t.Fatal("canonical and legacy arrays differ or became null")
+			if _, hasLegacy := raw["items"]; hasLegacy || string(raw["data"]) == "null" {
+				t.Fatal("deprecated items alias emitted or canonical data became null")
 			}
 			var published sohaapi.PersonalAssistantArtifactListEnvelope
-			var legacy struct {
-				Items []sohaapi.PersonalAssistantArtifact `json:"items"`
-			}
 			if err := json.Unmarshal(response.Body.Bytes(), &published); err != nil {
 				t.Fatal(err)
 			}
-			if err := json.Unmarshal(response.Body.Bytes(), &legacy); err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(published.Data, legacy.Items) || len(published.Data) != len(service.items) {
-				t.Fatal("published and legacy clients read different artifacts")
+			if len(published.Data) != len(service.items) {
+				t.Fatal("published client read wrong artifact count")
 			}
 		})
 	}

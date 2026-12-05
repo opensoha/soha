@@ -234,7 +234,7 @@ describe('observability step form edit flows', () => {
 
   it('keeps assignment matchers and target after step navigation', async () => {
     await render(<OnCallSettingsPage />, {
-      '/oncall/routes': [
+      '/oncall/assignment-rules': [
         {
           id: 'route-1',
           name: 'Critical',
@@ -258,7 +258,7 @@ describe('observability step form edit flows', () => {
     await click('下一步')
     await click('保存')
     expect(api.put).toHaveBeenCalledWith(
-      '/oncall/routes/route-1',
+      '/oncall/assignment-rules/route-1',
       expect.objectContaining({
         name: 'Critical',
         matchers: { clusterId: 'prod' },

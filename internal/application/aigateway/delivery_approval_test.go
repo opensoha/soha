@@ -76,9 +76,9 @@ func TestDeliveryActionTriggerOnApprovalRequiredEnvironment(t *testing.T) {
 		approverRoles:       []string{"release-approver"},
 	}
 	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
-		"developer":        {appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryBuildsTrigger, appaccess.PermDeliveryReleasesTrigger, appaccess.PermAIGatewayApprovalsManage, appaccess.PermDeliveryApplicationEnvApprove},
-		"gateway-only-adm": {appaccess.PermAIGatewayApprovalsManage},
-		"release-approver": {appaccess.PermAIGatewayApprovalsManage, appaccess.PermDeliveryApplicationEnvApprove},
+		"developer":        testGatewayApprovalsPermissions(appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryBuildsTrigger, appaccess.PermDeliveryReleasesTrigger, appaccess.PermDeliveryApplicationEnvApprove),
+		"gateway-only-adm": testGatewayApprovalsPermissions(),
+		"release-approver": testGatewayApprovalsPermissions(appaccess.PermDeliveryApplicationEnvApprove),
 	}}), nil, repo)
 	service.SetDeliveryServices(&fakeApplicationService{}, delivery)
 	actor := domainidentity.Principal{UserID: "dev-1", UserName: "Dev", Roles: []string{"developer"}}

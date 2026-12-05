@@ -63,7 +63,6 @@ func (s *capturePolicyManager) CreateRole(_ context.Context, input domainaccess.
 		ID:             input.ID,
 		Name:           input.Name,
 		Scope:          input.Scope,
-		Capabilities:   input.Capabilities,
 		PermissionKeys: input.PermissionKeys,
 	}, nil
 }
@@ -73,7 +72,6 @@ func (s *capturePolicyManager) UpdateRole(_ context.Context, _ string, input dom
 		ID:             input.ID,
 		Name:           input.Name,
 		Scope:          input.Scope,
-		Capabilities:   input.Capabilities,
 		PermissionKeys: input.PermissionKeys,
 	}, nil
 }
@@ -106,13 +104,19 @@ func TestManagementCreateRolePersistsNormalizedPermissionKeys(t *testing.T) {
 	policies := &capturePolicyManager{}
 	service := NewManagement(stubUserManager{}, policies, NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"delegated": {PermAccessRolesManage},
+			"delegated": {ManagedActionPermission(PermAccessRolesManage, "create")},
 		},
 	}), nil, nil)
 
 	item, err := service.CreateRole(context.Background(), domainidentity.Principal{Roles: []string{"delegated"}}, domainaccess.RoleInput{
-		Name:           "Custom Role",
-		PermissionKeys: []string{" access.users.view ", PermAccessUsersView, PermAccessScopeGrantsManage},
+		Name: "Custom Role",
+		PermissionKeys: []string{
+			" access.users.view ",
+			PermAccessUsersView,
+			ManagedActionPermission(PermAccessScopeGrantsManage, "create"),
+			ManagedActionPermission(PermAccessScopeGrantsManage, "update"),
+			ManagedActionPermission(PermAccessScopeGrantsManage, "delete"),
+		},
 	})
 	if err != nil {
 		t.Fatalf("CreateRole returned error: %v", err)
@@ -132,7 +136,7 @@ func TestManagementCreateRolePersistsNormalizedPermissionKeys(t *testing.T) {
 
 func TestManagementCreateRoleRejectsUnknownPermissionKey(t *testing.T) {
 	service := NewManagement(stubUserManager{}, &capturePolicyManager{}, NewPermissionResolver(stubRolePermissionReader{
-		matrix: map[string][]string{"delegated": {PermAccessRolesManage}},
+		matrix: map[string][]string{"delegated": {ManagedActionPermission(PermAccessRolesManage, "create")}},
 	}), nil, nil)
 
 	_, err := service.CreateRole(context.Background(), domainidentity.Principal{Roles: []string{"delegated"}}, domainaccess.RoleInput{
@@ -160,7 +164,7 @@ func TestManagementCreateUserGeneratesUUIDWhenIDMissing(t *testing.T) {
 	users := &captureUserManager{}
 	service := NewManagement(users, &capturePolicyManager{}, NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"delegated": {PermAccessUsersManage},
+			"delegated": {ManagedActionPermission(PermAccessUsersManage, "create")},
 		},
 	}), nil, nil)
 
@@ -194,7 +198,7 @@ func TestManagementCreateUserRejectsNonUUIDID(t *testing.T) {
 	users := &captureUserManager{}
 	service := NewManagement(users, &capturePolicyManager{}, NewPermissionResolver(stubRolePermissionReader{
 		matrix: map[string][]string{
-			"delegated": {PermAccessUsersManage},
+			"delegated": {ManagedActionPermission(PermAccessUsersManage, "create")},
 		},
 	}), nil, nil)
 

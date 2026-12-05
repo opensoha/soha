@@ -6,13 +6,13 @@ func TestDefaultRolePermissionsForHighRiskKubernetesResources(t *testing.T) {
 	SetRolePermissionMatrix(nil)
 	permissions := []string{
 		PlatformActionPermission("", "Node", "create"),
-		PermPlatformRBACManage,
+		PlatformActionPermission("access-control", "ClusterRole", "create"),
 		PermPlatformRBACEscalate,
 		PermPlatformRBACBind,
-		PermPlatformNamespacesManage,
-		PermPlatformCRDsManage,
-		PermPlatformAdmissionManage,
-		PermPlatformClusterResourcesManage,
+		ManagedActionPermission(PermPlatformNamespacesManage, "create"),
+		PlatformActionPermission("extensions", "CRD", "create"),
+		PlatformActionPermission("configuration", "MutatingWebhookConfiguration", "create"),
+		PlatformActionPermission("storage", "StorageClass", "create"),
 	}
 	for _, permission := range permissions {
 		if !HasPermission([]string{"admin"}, permission) {

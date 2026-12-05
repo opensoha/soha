@@ -11,7 +11,9 @@ import { DirectorySyncPage } from './page'
 const state = vi.hoisted(() => ({
   snapshot: { permissionKeys: [], visibleMenuIds: [], visibleMenus: [] } as PermissionSnapshot,
   connections: [] as unknown[],
+  runs: [] as unknown[],
   events: [] as unknown[],
+  cancelSync: vi.fn(() => Promise.resolve(undefined)),
   retryEvent: vi.fn(() => Promise.resolve({ id: 'event-1', status: 'queued' })),
   runtimeStatus: undefined as unknown,
 }))
@@ -26,7 +28,7 @@ vi.mock('./api', () => ({
   directorySyncApi: {
     listConnections: vi.fn(() => Promise.resolve(state.connections)),
     listConflicts: vi.fn(() => Promise.resolve([])),
-    listRuns: vi.fn(() => Promise.resolve([])),
+    listRuns: vi.fn(() => Promise.resolve(state.runs)),
     getRuntimeStatus: vi.fn(() => Promise.resolve(state.runtimeStatus)),
     listEvents: vi.fn(() => Promise.resolve(state.events)),
     retryEvent: state.retryEvent,
@@ -35,7 +37,7 @@ vi.mock('./api', () => ({
     validateConnection: vi.fn(),
     preview: vi.fn(),
     startSync: vi.fn(),
-    cancelSync: vi.fn(),
+    cancelSync: state.cancelSync,
     resolveConflict: vi.fn(),
   },
 }))
@@ -88,6 +90,7 @@ describe('directory sync page', () => {
   })
   beforeEach(() => {
     state.connections = []
+    state.runs = []
     state.events = []
     state.runtimeStatus = undefined
     state.snapshot = { permissionKeys: [], visibleMenuIds: [], visibleMenus: [] }
@@ -238,5 +241,68 @@ describe('directory sync page', () => {
     )
     await act(async () => retryItem?.click())
     expect(state.retryEvent).toHaveBeenCalledWith('dir-1', 'event-1')
+  })
+
+  it('cancels the active sync run using both connection id and active run id', async () => {
+    state.snapshot.permissionKeys = ['access.directory.view', 'access.directory.sync']
+    state.connections = [
+      {
+        id: 'dir-1',
+        name: '飞书通讯录',
+        providerType: 'feishu',
+        enabled: true,
+        capabilities: ['organizations'],
+        status: 'healthy',
+        policy: {
+          syncOrganizations: true,
+          syncPeople: false,
+          mode: 'manual',
+          provisionMode: 'review_before_link',
+        },
+      },
+    ]
+    state.runs = [
+      {
+        id: 'run-done',
+        connectionId: 'dir-1',
+        trigger: 'manual',
+        status: 'succeeded',
+      },
+      {
+        id: 'run-active',
+        connectionId: 'dir-1',
+        trigger: 'manual',
+        status: 'running',
+      },
+    ]
+
+    await renderPage()
+    const moreButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="更多操作：飞书通讯录"]',
+    )
+    await act(async () => moreButton?.click())
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    const recordsItem = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent?.trim() === '同步记录',
+    )
+    await act(async () => recordsItem?.click())
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    const runsTab = [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+      (item) => item.textContent?.trim() === '运行历史',
+    )
+    await act(async () => runsTab?.click())
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    const cancelButton = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.replace(/\s/g, '') === '取消当前同步',
+    )
+    expect(cancelButton).toBeDefined()
+    await act(async () => cancelButton?.click())
+    expect(state.cancelSync).toHaveBeenCalledWith('dir-1', 'run-active')
   })
 })

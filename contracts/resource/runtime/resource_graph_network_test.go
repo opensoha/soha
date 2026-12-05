@@ -280,10 +280,9 @@ func TestNetworkGraphPublicTopologyRedactsUnavailableDeclarationIdentities(t *te
 		t.Run(tc.name, func(t *testing.T) {
 			view := fixtureView(tc.sources...)
 			raw, _ := json.Marshal(struct {
-				Nodes  []cr.NetworkTopologyGraphNode
-				Edges  []cr.NetworkTopologyGraphEdge
-				Traces []cr.NetworkTopologyTraceView
-			}{view.Nodes, view.Edges, view.Traces})
+				Nodes []cr.NetworkTopologyGraphNode
+				Edges []cr.NetworkTopologyGraphEdge
+			}{view.Nodes, view.Edges})
 			for _, hidden := range tc.hidden {
 				if strings.Contains(string(raw), hidden) {
 					t.Fatalf("private topology identity escaped (%s): %s", hidden, raw)

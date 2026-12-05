@@ -2,7 +2,6 @@
   "id": "outpost-new",
   "name": "Office edge",
   "mode": "agent",
-  "status": "offline",
   "configurationVersion": 0,
   "runtimeStatus": "unavailable",
   "runtimeReason": "awaiting_registration",
