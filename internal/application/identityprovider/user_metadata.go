@@ -52,7 +52,8 @@ func (s *Service) GetProviderUserMetadata(ctx context.Context, actor domainident
 			return result, fmt.Errorf("%w: select a client belonging to this provider", apperrors.ErrInvalidArgument)
 		}
 		result.ClientID, result.Scopes = client.ID, client.AllowedScopes
-		result.Attributes = previewOIDCAttributes(principal, client.AllowedScopes)
+		user, _ := s.users.GetByID(ctx, principal.UserID)
+		result.Attributes = previewOIDCAttributes(principal, user, client.AllowedScopes)
 	case domainprovider.ProviderTypeSAML:
 		repository, ok := s.repo.(samlProviderRepository)
 		if !ok {
@@ -80,16 +81,27 @@ func (s *Service) GetProviderUserMetadata(ctx context.Context, actor domainident
 	return result, nil
 }
 
-func previewOIDCAttributes(principal domainidentity.Principal, scopes []string) map[string][]string {
+func previewOIDCAttributes(principal domainidentity.Principal, user domainidentity.User, scopes []string) map[string][]string {
 	var claims oidcTokenClaims
-	applyOIDCScopedClaims(&claims, principal, scopes)
+	applyOIDCScopedClaims(&claims, principal, user, scopes)
 	attributes := map[string][]string{"sub": {principal.UserID}}
-	for key, value := range map[string]string{"name": claims.UserName, "email": claims.Email} {
+	for key, value := range map[string]string{
+		"name":               claims.UserName,
+		"preferred_username": claims.PreferredUsername,
+		"email":              claims.Email,
+	} {
 		if value != "" {
 			attributes[key] = []string{value}
 		}
 	}
-	for key, values := range map[string][]string{"roles": claims.Roles, "teams": claims.Teams, "projects": claims.Projects, "tags": claims.Tags} {
+	if claims.EmailVerified != nil {
+		if *claims.EmailVerified {
+			attributes["email_verified"] = []string{"true"}
+		} else {
+			attributes["email_verified"] = []string{"false"}
+		}
+	}
+	for key, values := range map[string][]string{"groups": claims.Groups, "roles": claims.Roles, "teams": claims.Teams, "projects": claims.Projects, "tags": claims.Tags} {
 		if len(values) > 0 {
 			attributes[key] = values
 		}

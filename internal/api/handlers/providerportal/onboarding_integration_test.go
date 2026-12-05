@@ -137,7 +137,8 @@ func onboardingTestInput(kind string) appportal.OnboardingInput {
 	}
 	switch kind {
 	case "oidc":
-		input.OIDCClient = &domainprovider.OIDCClientInput{ClientID: id, ClientType: "confidential", RedirectURIs: []string{"https://app.example.com/callback"}, AllowedScopes: []string{"openid", "profile"}, AllowedGrantTypes: []string{"authorization_code"}, RequirePKCE: true, Status: "enabled"}
+		requirePKCE := true
+		input.OIDCClient = &domainprovider.OIDCClientInput{ClientID: id, ClientType: "confidential", RedirectURIs: []string{"https://app.example.com/callback"}, AllowedScopes: []string{"openid", "profile"}, AllowedGrantTypes: []string{"authorization_code"}, RequirePKCE: &requirePKCE, Status: "enabled"}
 	case "saml":
 		input.Provider.Config = map[string]any{"entityId": "https://app.example.com/saml", "assertionConsumerServiceUrls": []string{"https://app.example.com/acs"}}
 	case "proxy":

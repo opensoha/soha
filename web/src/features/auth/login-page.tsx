@@ -118,7 +118,9 @@ export function LoginPage() {
   const navigation = location.state as
     | { from?: { hash?: string; pathname?: string; search?: string }; skipSessionRestore?: boolean }
     | undefined
-  const skipSessionRestore = navigation?.skipSessionRestore === true
+  const searchParams = new URLSearchParams(location.search)
+  const forceReauth = searchParams.get('reauth') === '1'
+  const skipSessionRestore = navigation?.skipSessionRestore === true || forceReauth
   const [loginError, setLoginError] = useState<Error | null>(null)
   useInlineApiError(loginError)
   const loginFence = useRef(false)
@@ -135,19 +137,19 @@ export function LoginPage() {
 
   const storedBranding = readStoredBrandingSettings()
   const stateReturnTo = normalizeLocalReturnTo(routeLocationPath(navigation?.from))
-  const searchParams = new URLSearchParams(location.search)
   const queryReturnTo = normalizeLocalReturnTo(searchParams.get('return_to'))
   const returnTo = queryReturnTo ?? stateReturnTo
+  const showSessionRestore = (!forceReauth && isAuthenticated) || checkingExistingSession
   const providersQuery = useQuery({
     queryKey: authKeys.providers(),
     queryFn: fetchAuthProviders,
-    enabled: !checkingExistingSession && !isAuthenticated,
+    enabled: !showSessionRestore,
     staleTime: 60_000,
   })
   const loginOptionsQuery = useQuery({
     queryKey: authKeys.loginOptions(),
     queryFn: fetchLoginOptions,
-    enabled: !checkingExistingSession && !isAuthenticated,
+    enabled: !showSessionRestore,
     retry: false,
     staleTime: 60_000,
   })
@@ -207,7 +209,7 @@ export function LoginPage() {
   )
 
   useEffect(() => {
-    if (skipSessionRestore && !accessToken) {
+    if (forceReauth || (skipSessionRestore && !accessToken)) {
       setCheckingExistingSession(false)
       setSessionRestoreUnavailable(false)
       return
@@ -382,7 +384,7 @@ export function LoginPage() {
               <p className="soha-auth-slogan">{branding.slogan || defaultBrandingSettings.slogan}</p>
             </header>
 
-            {isAuthenticated || checkingExistingSession ? (
+            {showSessionRestore ? (
               <div className="soha-auth-session-restore" role="status">
                 <Spin />
                 <Text strong>{isAuthenticated ? '正在进入控制台' : '恢复登录状态'}</Text>

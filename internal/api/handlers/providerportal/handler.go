@@ -2,6 +2,7 @@ package providerportal
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -207,7 +208,10 @@ type outpostContractRuntimeHandler struct{ service OutpostContractRuntimeService
 
 const (
 	proxySessionCookieName    = "soha_proxy_session"
+	oidcReauthCookieName      = "soha_oidc_reauth"
+	hostOIDCReauthCookieName  = "__Host-soha_oidc_reauth"
 	maxSAMLSSORequestBodySize = 2 << 20
+	maxOIDCAuthorizeBodySize  = 64 << 10
 )
 
 func New(services Services) *Handler {
@@ -777,6 +781,7 @@ func (h *oidcHandler) OIDCDiscovery(c *gin.Context) {
 		writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc provider service is not configured")
 		return
 	}
+	setOIDCPublicCacheHeaders(c)
 	c.JSON(http.StatusOK, h.service.Discovery(issuerFromRequest(c, h.accessURL)))
 }
 
@@ -889,24 +894,32 @@ func (h *samlHandler) RotateSAMLProviderCertificate(c *gin.Context) {
 }
 
 func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
+	setOIDCNoStoreHeaders(c, true)
 	if h.service == nil {
 		writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc provider service is not configured")
 		return
 	}
+	params, returnURI, ok := oidcAuthorizeParams(c)
+	if !ok {
+		return
+	}
 	principal := apiMiddleware.PrincipalFromContext(c)
+	accessCtx := apiMiddleware.AccessContextFromContext(c)
+	reauthSatisfied := consumeOIDCReauthSatisfied(c, accessCtx.SessionID)
 	result, err := h.service.Authorize(c.Request.Context(), issuerFromRequest(c, h.accessURL), principal, domainprovider.AuthorizeInput{
-		ResponseType:        c.Query("response_type"),
-		ClientID:            c.Query("client_id"),
-		RedirectURI:         c.Query("redirect_uri"),
-		Scope:               c.Query("scope"),
-		State:               c.Query("state"),
-		Prompt:              c.Query("prompt"),
-		MaxAge:              c.Query("max_age"),
-		ResponseMode:        c.Query("response_mode"),
-		Nonce:               c.Query("nonce"),
-		CodeChallenge:       c.Query("code_challenge"),
-		CodeChallengeMethod: c.Query("code_challenge_method"),
-		PlatformSessionID:   apiMiddleware.AccessContextFromContext(c).SessionID,
+		ResponseType:        params.Get("response_type"),
+		ClientID:            params.Get("client_id"),
+		RedirectURI:         params.Get("redirect_uri"),
+		Scope:               params.Get("scope"),
+		State:               params.Get("state"),
+		Prompt:              params.Get("prompt"),
+		MaxAge:              params.Get("max_age"),
+		ResponseMode:        params.Get("response_mode"),
+		Nonce:               params.Get("nonce"),
+		CodeChallenge:       params.Get("code_challenge"),
+		CodeChallengeMethod: params.Get("code_challenge_method"),
+		PlatformSessionID:   accessCtx.SessionID,
+		ReauthSatisfied:     reauthSatisfied,
 	})
 	if err != nil {
 		var redirectErr *domainprovider.AuthorizeRedirectError
@@ -914,15 +927,24 @@ func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
 			writeOIDCAuthorizeErrorRedirect(c, redirectErr)
 			return
 		}
+		var reauthErr *domainprovider.AuthorizeReauthError
+		if errors.As(err, &reauthErr) {
+			setOIDCReauthCookie(c, accessCtx.SessionID)
+			c.Redirect(http.StatusFound, "/login?reauth=1&return_to="+url.QueryEscape(returnURI))
+			return
+		}
 		if errors.Is(err, apperrors.ErrUnauthorized) {
-			c.Redirect(http.StatusFound, "/login?return_to="+url.QueryEscape(c.Request.URL.RequestURI()))
+			c.Redirect(http.StatusFound, "/login?return_to="+url.QueryEscape(returnURI))
 			return
 		}
 		writeOIDCServiceError(c, apierrors.StatusCode(err), "invalid_request", err)
 		return
 	}
 	if result.ResponseMode == "form_post" {
-		writeOIDCFormPost(c, result)
+		writeOIDCFormPost(c, result.RedirectURI, map[string]string{
+			"code":  result.Code,
+			"state": result.State,
+		})
 		return
 	}
 	target, err := url.Parse(result.RedirectURI)
@@ -939,50 +961,167 @@ func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
 	c.Redirect(http.StatusFound, target.String())
 }
 
-func writeOIDCFormPost(c *gin.Context, result domainprovider.AuthorizeResult) {
-	state := ""
-	if result.State != "" {
-		state = `<input type="hidden" name="state" value="` + html.EscapeString(result.State) + `">`
+func oidcAuthorizeParams(c *gin.Context) (url.Values, string, bool) {
+	if c.Request.Method != http.MethodPost {
+		return c.Request.URL.Query(), c.Request.URL.RequestURI(), true
 	}
-	body := `<!doctype html><html><body><form method="post" action="` + html.EscapeString(result.RedirectURI) + `">` +
-		`<input type="hidden" name="code" value="` + html.EscapeString(result.Code) + `">` + state +
-		`<noscript><button type="submit">Continue</button></noscript></form><script>document.forms[0].submit()</script></body></html>`
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxOIDCAuthorizeBodySize)
+	if err := c.Request.ParseForm(); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeOIDCError(c, http.StatusRequestEntityTooLarge, "invalid_request", "authorization request exceeds size limit")
+			return nil, "", false
+		}
+		writeOIDCError(c, http.StatusBadRequest, "invalid_request", "invalid authorization request form")
+		return nil, "", false
+	}
+	params := c.Request.PostForm
+	returnURI := c.Request.URL.Path
+	if encoded := params.Encode(); encoded != "" {
+		returnURI += "?" + encoded
+	}
+	return params, returnURI, true
+}
+
+func setOIDCReauthCookie(c *gin.Context, sessionID string) {
+	isHTTPS := requestIsHTTPS(c)
+	name, path := oidcReauthCookieName, "/oauth2/authorize"
+	if isHTTPS {
+		name, path = hostOIDCReauthCookieName, "/"
+	}
+	val := strconv.FormatInt(time.Now().UTC().Unix(), 10) + "." + strings.TrimSpace(sessionID)
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     name,
+		Value:    val,
+		Path:     path,
+		MaxAge:   300,
+		Secure:   isHTTPS,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func consumeOIDCReauthSatisfied(c *gin.Context, currentSessionID string) bool {
+	isHTTPS := requestIsHTTPS(c)
+	name, path := oidcReauthCookieName, "/oauth2/authorize"
+	if isHTTPS {
+		name, path = hostOIDCReauthCookieName, "/"
+	}
+	raw, found, err := apiMiddleware.SingleCookieValue(c.Request, name)
+	if err != nil || !found || raw == "" {
+		return false
+	}
+	tsRaw, prevSession, ok := strings.Cut(raw, ".")
+	if !ok {
+		return false
+	}
+	issuedAt, err := strconv.ParseInt(tsRaw, 10, 64)
+	if err != nil || time.Now().UTC().Unix()-issuedAt > 300 {
+		return false
+	}
+	currentSessionID = strings.TrimSpace(currentSessionID)
+	if currentSessionID == "" || currentSessionID == prevSession {
+		return false
+	}
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     name,
+		Value:    "",
+		Path:     path,
+		MaxAge:   -1,
+		Secure:   isHTTPS,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	return true
+}
+
+func setOIDCNoStoreHeaders(c *gin.Context, includeReferrer bool) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("Pragma", "no-cache")
+	if includeReferrer {
+		c.Header("Referrer-Policy", "no-referrer")
+	}
+}
+
+func setOIDCPublicCacheHeaders(c *gin.Context) {
+	c.Header("Cache-Control", "public, max-age=300")
+	if c.Writer.Header().Get("Access-Control-Allow-Origin") == "" {
+		c.Header("Access-Control-Allow-Origin", "*")
+	}
+}
+
+func randomCSPNonce() string {
+	buf := make([]byte, 16)
+	_, _ = rand.Read(buf)
+	return base64.RawURLEncoding.EncodeToString(buf)
+}
+
+func formActionOrigin(rawURL string) string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return "'none'"
+	}
+	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host)
+}
+
+func writeOIDCFormPost(c *gin.Context, action string, fields map[string]string) {
+	nonce := randomCSPNonce()
+	c.Header("X-Frame-Options", "DENY")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+"'; form-action "+formActionOrigin(action)+"; frame-ancestors 'none'")
+	var inputs strings.Builder
+	for _, key := range []string{"code", "error", "error_description", "state"} {
+		if val := fields[key]; val != "" {
+			inputs.WriteString(`<input type="hidden" name="` + html.EscapeString(key) + `" value="` + html.EscapeString(val) + `">`)
+		}
+	}
+	body := `<!doctype html><html><body><form method="post" action="` + html.EscapeString(action) + `">` +
+		inputs.String() +
+		`<noscript><button type="submit">Continue</button></noscript></form><script nonce="` + nonce + `">document.forms[0].submit()</script></body></html>`
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(body))
 }
 
 func (h *oidcHandler) OIDCToken(c *gin.Context) {
+	setOIDCNoStoreHeaders(c, false)
 	if h.service == nil {
 		writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc provider service is not configured")
 		return
 	}
 	clientAuth := oidcClientAuthInputFromRequest(c)
 	result, err := h.service.Token(c.Request.Context(), issuerFromRequest(c, h.accessURL), domainprovider.TokenInput{
-		GrantType:     c.PostForm("grant_type"),
-		Code:          c.PostForm("code"),
-		RedirectURI:   c.PostForm("redirect_uri"),
-		ClientID:      clientAuth.ClientID,
-		ClientSecret:  clientAuth.ClientSecret,
-		CodeVerifier:  c.PostForm("code_verifier"),
-		RefreshToken:  c.PostForm("refresh_token"),
-		Authenticated: strings.TrimSpace(clientAuth.ClientSecret) != "",
+		GrantType:          c.PostForm("grant_type"),
+		Code:               c.PostForm("code"),
+		RedirectURI:        c.PostForm("redirect_uri"),
+		ClientID:           clientAuth.ClientID,
+		ClientSecret:       clientAuth.ClientSecret,
+		CodeVerifier:       c.PostForm("code_verifier"),
+		RefreshToken:       c.PostForm("refresh_token"),
+		Scope:              c.PostForm("scope"),
+		Authenticated:      strings.TrimSpace(clientAuth.ClientSecret) != "",
+		HasBasicAuth:       clientAuth.HasBasicAuth,
+		HasPostSecret:      clientAuth.HasPostSecret,
+		BasicAuthMalformed: clientAuth.BasicAuthMalformed,
 	})
 	if err != nil {
-		status := apierrors.StatusCode(err)
-		if status == http.StatusOK {
-			status = http.StatusBadRequest
-		}
-		writeOIDCServiceError(c, status, oauthErrorCode(err), err)
+		writeOIDCServiceError(c, apierrors.StatusCode(err), oauthErrorCode(err), err)
 		return
 	}
 	c.JSON(http.StatusOK, result)
 }
 
 func (h *oidcHandler) OIDCUserInfo(c *gin.Context) {
+	setOIDCNoStoreHeaders(c, false)
 	if h.service == nil {
 		writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc provider service is not configured")
 		return
 	}
-	item, err := h.service.UserInfo(c.Request.Context(), issuerFromRequest(c, h.accessURL), c.GetHeader("Authorization"))
+	token := strings.TrimSpace(c.GetHeader("Authorization"))
+	if token == "" && c.Request.Method == http.MethodPost {
+		if formToken := strings.TrimSpace(c.PostForm("access_token")); formToken != "" {
+			token = "Bearer " + formToken
+		}
+	}
+	item, err := h.service.UserInfo(c.Request.Context(), issuerFromRequest(c, h.accessURL), token)
 	if err != nil {
 		writeOIDCServiceError(c, apierrors.StatusCode(err), "invalid_token", err)
 		return
@@ -991,6 +1130,7 @@ func (h *oidcHandler) OIDCUserInfo(c *gin.Context) {
 }
 
 func (h *oidcHandler) OIDCIntrospect(c *gin.Context) {
+	setOIDCNoStoreHeaders(c, false)
 	if h.service == nil {
 		writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc provider service is not configured")
 		return
@@ -1004,6 +1144,7 @@ func (h *oidcHandler) OIDCIntrospect(c *gin.Context) {
 }
 
 func (h *oidcHandler) OIDCRevoke(c *gin.Context) {
+	setOIDCNoStoreHeaders(c, false)
 	if h.service == nil {
 		writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc provider service is not configured")
 		return
@@ -1016,18 +1157,27 @@ func (h *oidcHandler) OIDCRevoke(c *gin.Context) {
 }
 
 func (h *oidcHandler) OIDCEndSession(c *gin.Context) {
+	setOIDCNoStoreHeaders(c, true)
 	if h.logout == nil {
 		writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc provider service is not configured")
 		return
 	}
+	principal := apiMiddleware.PrincipalFromContext(c)
+	accessCtx := apiMiddleware.AccessContextFromContext(c)
 	result, err := h.logout.EndSession(c.Request.Context(), issuerFromRequest(c, h.accessURL), domainprovider.EndSessionInput{
 		IDTokenHint:           firstNonEmpty(c.PostForm("id_token_hint"), c.Query("id_token_hint")),
 		PostLogoutRedirectURI: firstNonEmpty(c.PostForm("post_logout_redirect_uri"), c.Query("post_logout_redirect_uri")),
 		State:                 firstNonEmpty(c.PostForm("state"), c.Query("state")),
+		CurrentUserID:         principal.UserID,
+		CurrentSessionID:      accessCtx.SessionID,
 	})
 	if err != nil {
 		writeOIDCServiceError(c, apierrors.StatusCode(err), "invalid_request", err)
 		return
+	}
+	if result.ClearCookies {
+		apiMiddleware.ClearCoreAuthCookies(c)
+		clearProxySessionCookie(c, "")
 	}
 	if result.RedirectURI == "" {
 		c.Status(http.StatusOK)
@@ -1056,6 +1206,7 @@ func (h *oidcHandler) OIDCJWKS(c *gin.Context) {
 		writeOIDCServiceError(c, apierrors.StatusCode(err), "server_error", err)
 		return
 	}
+	setOIDCPublicCacheHeaders(c)
 	c.JSON(http.StatusOK, items)
 }
 
@@ -1225,16 +1376,29 @@ func bearerTokenValue(value string) string {
 }
 
 func oidcClientAuthInputFromRequest(c *gin.Context) domainprovider.ClientAuthInput {
-	basicClientID, basicSecret, basicOK := parseBasicAuth(c.GetHeader("Authorization"))
-	if basicOK {
+	postSecret := c.PostForm("client_secret")
+	hasPostSecret := strings.TrimSpace(postSecret) != ""
+	authHeader := strings.TrimSpace(c.GetHeader("Authorization"))
+	if len(authHeader) >= 6 && strings.EqualFold(authHeader[:6], "Basic ") {
+		basicClientID, basicSecret, ok := parseBasicAuth(authHeader)
+		if !ok {
+			return domainprovider.ClientAuthInput{
+				HasBasicAuth:       true,
+				HasPostSecret:      hasPostSecret,
+				BasicAuthMalformed: true,
+			}
+		}
 		return domainprovider.ClientAuthInput{
-			ClientID:     basicClientID,
-			ClientSecret: basicSecret,
+			ClientID:      basicClientID,
+			ClientSecret:  basicSecret,
+			HasBasicAuth:  true,
+			HasPostSecret: hasPostSecret,
 		}
 	}
 	return domainprovider.ClientAuthInput{
-		ClientID:     c.PostForm("client_id"),
-		ClientSecret: c.PostForm("client_secret"),
+		ClientID:      c.PostForm("client_id"),
+		ClientSecret:  postSecret,
+		HasPostSecret: hasPostSecret,
 	}
 }
 
@@ -1373,8 +1537,17 @@ func parseBasicAuth(header string) (string, string, bool) {
 	if err != nil {
 		return "", "", false
 	}
-	user, password, ok := strings.Cut(string(raw), ":")
+	rawUser, rawPassword, ok := strings.Cut(string(raw), ":")
 	if !ok {
+		return "", "", false
+	}
+	// RFC 6749 §2.3.1: client_id and client_secret are application/x-www-form-urlencoded inside HTTP Basic.
+	user, err := url.QueryUnescape(rawUser)
+	if err != nil {
+		return "", "", false
+	}
+	password, err := url.QueryUnescape(rawPassword)
+	if err != nil {
 		return "", "", false
 	}
 	return user, password, true
@@ -1407,18 +1580,26 @@ func writeOIDCAuthorizeErrorRedirect(c *gin.Context, redirectErr *domainprovider
 		writeOIDCError(c, http.StatusBadRequest, "invalid_request", "redirect_uri is invalid")
 		return
 	}
-	values := target.Query()
 	code := strings.TrimSpace(redirectErr.Code)
 	if code == "" {
 		code = oauthAuthorizeErrorCode(redirectErr)
 	}
 	description := apierrors.Message(redirectErr, apierrors.RequestLanguage(c.Request))
+	if redirectErr.ResponseMode == "form_post" {
+		writeOIDCFormPost(c, redirectErr.RedirectURI, map[string]string{
+			"error":             code,
+			"error_description": description,
+			"state":             redirectErr.State,
+		})
+		return
+	}
+	values := target.Query()
 	values.Set("error", code)
 	if description != "" {
 		values.Set("error_description", description)
 	}
-	if state := strings.TrimSpace(redirectErr.State); state != "" {
-		values.Set("state", state)
+	if redirectErr.State != "" {
+		values.Set("state", redirectErr.State)
 	}
 	target.RawQuery = values.Encode()
 	c.Redirect(http.StatusFound, target.String())
@@ -1447,6 +1628,26 @@ func writeOIDCError(c *gin.Context, status int, code, description string) {
 
 func writeOIDCServiceError(c *gin.Context, status int, code string, err error) {
 	_ = c.Error(err)
+	var oauthErr *domainprovider.OAuthError
+	if errors.As(err, &oauthErr) {
+		if oauthErr.WWWAuthenticate != "" {
+			c.Header("WWW-Authenticate", oauthErr.WWWAuthenticate)
+		}
+		errStatus := oauthErr.HTTPStatus
+		if errStatus <= 0 {
+			errStatus = status
+		}
+		errCode := oauthErr.Code
+		if errCode == "" {
+			errCode = code
+		}
+		desc := oauthErr.Description
+		if desc == "" {
+			desc = apierrors.Message(err, apierrors.RequestLanguage(c.Request))
+		}
+		writeOIDCError(c, errStatus, errCode, desc)
+		return
+	}
 	writeOIDCError(c, status, code, apierrors.Message(err, apierrors.RequestLanguage(c.Request)))
 }
 

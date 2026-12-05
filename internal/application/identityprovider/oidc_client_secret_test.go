@@ -22,7 +22,7 @@ func TestCreateOIDCClientGeneratesRevealableCredentials(t *testing.T) {
 		RedirectURIs:      []string{"https://app.example.com/oauth/callback"},
 		AllowedScopes:     []string{"openid", "profile", "email"},
 		AllowedGrantTypes: []string{"authorization_code"},
-		RequirePKCE:       true,
+		RequirePKCE:       boolPtr(true),
 		Status:            domainprovider.OIDCClientStatusEnabled,
 	})
 	if err != nil {
@@ -61,7 +61,7 @@ func TestUpdateOIDCClientPreservesGeneratedCredentialsWhenBlank(t *testing.T) {
 		RedirectURIs:      []string{"https://app.example.com/oauth/callback"},
 		AllowedScopes:     []string{"openid"},
 		AllowedGrantTypes: []string{"authorization_code"},
-		RequirePKCE:       true,
+		RequirePKCE:       boolPtr(true),
 		Status:            domainprovider.OIDCClientStatusEnabled,
 	})
 	if err != nil {
@@ -78,7 +78,7 @@ func TestUpdateOIDCClientPreservesGeneratedCredentialsWhenBlank(t *testing.T) {
 		RedirectURIs:      []string{"https://app.example.com/oauth/callback"},
 		AllowedScopes:     []string{"openid", "profile"},
 		AllowedGrantTypes: []string{"authorization_code"},
-		RequirePKCE:       true,
+		RequirePKCE:       boolPtr(true),
 		Status:            domainprovider.OIDCClientStatusEnabled,
 	})
 	if err != nil {

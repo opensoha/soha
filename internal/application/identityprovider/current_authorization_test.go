@@ -57,6 +57,8 @@ func (u *authorizationUsers) GetAuthSessionByID(ctx context.Context, id string) 
 	return u.memoryUsers.GetAuthSessionByID(ctx, id)
 }
 
+const testAuthzPKCEVerifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
+
 func authorizationFixture(t *testing.T) (*Service, *authorizationRepo, *authorizationUsers, domainprovider.AuthorizeResult) {
 	t.Helper()
 	r := &authorizationRepo{memoryRepo: newMemoryRepo(t)}
@@ -70,7 +72,7 @@ func authorizationFixture(t *testing.T) (*Service, *authorizationRepo, *authoriz
 	s := New(r, u, nil, nil, "test-encryption-key-32-bytes-long")
 	a, err := s.Authorize(context.Background(), "https://soha.example", u.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid offline_access",
-		CodeChallenge: pkceChallenge("verifier"), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
+		CodeChallenge: pkceChallenge(testAuthzPKCEVerifier), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +88,7 @@ func exchangeAuthorization(t *testing.T, s *Service, a domainprovider.AuthorizeR
 	return tokens
 }
 func authorizationCodeInput(a domainprovider.AuthorizeResult) domainprovider.TokenInput {
-	return domainprovider.TokenInput{GrantType: "authorization_code", Code: a.Code, RedirectURI: "https://app.example/callback", ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: "verifier"}
+	return domainprovider.TokenInput{GrantType: "authorization_code", Code: a.Code, RedirectURI: "https://app.example/callback", ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: testAuthzPKCEVerifier}
 }
 func refreshInput(token string) domainprovider.TokenInput {
 	return domainprovider.TokenInput{GrantType: "refresh_token", RefreshToken: token, ClientID: "client-1", ClientSecret: "secret-1"}
@@ -119,8 +121,14 @@ func TestCurrentAuthorizationRevocationMatrix(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s, r, u, a := authorizationFixture(t)
 			tokens := exchangeAuthorization(t, s, a)
+			// Obtain a browser-bound (non-offline_access) session as well.
+			boundCode, err := s.Authorize(context.Background(), "https://soha.example", u.principal(), domainprovider.AuthorizeInput{ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid", CodeChallenge: pkceChallenge(testAuthzPKCEVerifier), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			boundTokens := exchangeAuthorization(t, s, boundCode)
 			// Obtain a second unconsumed code before changing authorization.
-			a, err := s.Authorize(context.Background(), "https://soha.example", u.principal(), domainprovider.AuthorizeInput{ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid", CodeChallenge: pkceChallenge("verifier"), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1"})
+			a, err = s.Authorize(context.Background(), "https://soha.example", u.principal(), domainprovider.AuthorizeInput{ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid", CodeChallenge: pkceChallenge(testAuthzPKCEVerifier), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -129,6 +137,23 @@ func TestCurrentAuthorizationRevocationMatrix(t *testing.T) {
 				t.Fatal("code exchange allowed revoked authorization")
 			} else if tt.name == "MFA strengthened" && (!errors.Is(err, apperrors.ErrUnauthorized) || !errors.Is(err, apperrors.ErrMFARequired)) {
 				t.Fatalf("code MFA error must retain invalid_grant and MFA cause: %v", err)
+			}
+			if _, err := s.UserInfo(context.Background(), "https://soha.example", boundTokens.AccessToken); err == nil {
+				t.Fatal("userinfo allowed revoked browser-bound authorization")
+			}
+			boundInfo, err := s.Introspect(context.Background(), "https://soha.example", boundTokens.AccessToken, domainprovider.ClientAuthInput{ClientID: "client-1", ClientSecret: "secret-1"})
+			if boundInfo.Active || (err != nil && tt.name != "client disabled") {
+				t.Fatalf("browser-bound introspection active=%v err=%v", boundInfo.Active, err)
+			}
+			// offline_access sessions are intentionally decoupled from browser platform-session expiry/revocation.
+			if tt.name == "platform session revoked" || tt.name == "session query failed" {
+				if _, err := s.UserInfo(context.Background(), "https://soha.example", tokens.AccessToken); err != nil {
+					t.Fatalf("offline_access userinfo should survive browser session revocation: %v", err)
+				}
+				if refreshed, err := s.Token(context.Background(), "https://soha.example", refreshInput(tokens.RefreshToken)); err != nil || refreshed.AccessToken == "" {
+					t.Fatalf("offline_access refresh should survive browser session revocation: %v", err)
+				}
+				return
 			}
 			if _, err := s.UserInfo(context.Background(), "https://soha.example", tokens.AccessToken); err == nil {
 				t.Fatal("userinfo allowed revoked authorization")
@@ -161,7 +186,7 @@ func TestOIDCBackChannelUsesStoredBrowserSource(t *testing.T) {
 	client := domainprovider.ClientAuthInput{ClientID: "client-1", ClientSecret: "secret-1"}
 	authorize := domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: client.ClientID, RedirectURI: "https://app.example/callback", Scope: "openid offline_access",
-		CodeChallenge: pkceChallenge("verifier"), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
+		CodeChallenge: pkceChallenge(testAuthzPKCEVerifier), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
 	}
 	if _, err := s.Authorize(rp, issuer, u.principal(), authorize); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("out-of-range browser = %v", err)
@@ -230,6 +255,8 @@ func TestCurrentAuthorizationRefreshSigningRace(t *testing.T) {
 					}
 					if revoke == "application" {
 						r.app.Status = "disabled"
+					} else if grant == "refresh_token" {
+						u.disabled = true
 					} else {
 						u.revokedSessionID = "platform-1"
 					}

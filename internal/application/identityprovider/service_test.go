@@ -44,7 +44,7 @@ func TestServiceOIDCAuthorizationCodeFlow(t *testing.T) {
 	expectOIDC(t, discovery.IntrospectionEndpoint == "https://soha.example/oauth2/introspect", "introspection endpoint = %q", discovery.IntrospectionEndpoint)
 	expectOIDC(t, discovery.RevocationEndpoint == "https://soha.example/oauth2/revoke", "revocation endpoint = %q", discovery.RevocationEndpoint)
 
-	verifier := "test-verifier-value"
+	verifier := "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
 	challenge := pkceChallenge(verifier)
 	authorize, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType:        "code",
@@ -78,7 +78,7 @@ func TestServiceOIDCAuthorizationCodeFlow(t *testing.T) {
 	expectOIDC(t, err == nil, "JWKS returned error: %v", err)
 	expectOIDC(t, len(jwks.Keys) == 1, "JWKS keys = %#v", jwks.Keys)
 	expectOIDC(t, jwks.Keys[0]["kid"] != "", "JWKS kid is empty")
-	expectOIDC(t, jwks.Keys[0]["alg"] == "ES256", "JWKS alg = %#v", jwks.Keys[0]["alg"])
+	expectOIDC(t, jwks.Keys[0]["alg"] == "RS256", "JWKS alg = %#v", jwks.Keys[0]["alg"])
 
 	userInfo, err := service.UserInfo(ctx, "https://soha.example", "Bearer "+token.AccessToken)
 	expectOIDC(t, err == nil, "UserInfo returned error: %v", err)
@@ -148,12 +148,13 @@ func TestServiceOIDCIntrospectRequiresClientAuthentication(t *testing.T) {
 	users := &memoryUsers{}
 	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
 
+	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
 	authorize, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType:        "code",
 		ClientID:            "client-1",
 		RedirectURI:         "https://app.example/callback",
 		Scope:               "openid",
-		CodeChallenge:       pkceChallenge("verifier"),
+		CodeChallenge:       pkceChallenge(verifier),
 		CodeChallengeMethod: "S256",
 	})
 	if err != nil {
@@ -165,7 +166,7 @@ func TestServiceOIDCIntrospectRequiresClientAuthentication(t *testing.T) {
 		RedirectURI:  "https://app.example/callback",
 		ClientID:     "client-1",
 		ClientSecret: "secret-1",
-		CodeVerifier: "verifier",
+		CodeVerifier: verifier,
 	})
 	if err != nil {
 		t.Fatalf("Token returned error: %v", err)
@@ -199,16 +200,17 @@ func TestServiceOIDCPublicClientRequiresPKCEAndNoSecret(t *testing.T) {
 	}); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("Authorize without PKCE error = %v, want invalid argument", err)
 	}
+	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
 	authorized, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid",
-		CodeChallenge: pkceChallenge("verifier"), CodeChallengeMethod: "S256",
+		CodeChallenge: pkceChallenge(verifier), CodeChallengeMethod: "S256",
 	})
 	if err != nil {
 		t.Fatalf("Authorize returned error: %v", err)
 	}
 	tokens, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType: "authorization_code", Code: authorized.Code, RedirectURI: "https://app.example/callback",
-		ClientID: "client-1", CodeVerifier: "verifier",
+		ClientID: "client-1", CodeVerifier: verifier,
 	})
 	if err != nil || tokens.AccessToken == "" {
 		t.Fatalf("public client Token = %#v, error=%v", tokens, err)
@@ -221,16 +223,17 @@ func TestServiceOIDCConfidentialClientWithoutSecretHashFailsClosed(t *testing.T)
 	repo.client.ClientSecretHash = ""
 	users := &memoryUsers{}
 	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
+	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
 	authorized, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid",
-		CodeChallenge: pkceChallenge("verifier"), CodeChallengeMethod: "S256",
+		CodeChallenge: pkceChallenge(verifier), CodeChallengeMethod: "S256",
 	})
 	if err != nil {
 		t.Fatalf("Authorize returned error: %v", err)
 	}
 	if _, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType: "authorization_code", Code: authorized.Code, RedirectURI: "https://app.example/callback",
-		ClientID: "client-1", CodeVerifier: "verifier",
+		ClientID: "client-1", CodeVerifier: verifier,
 	}); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("Token error = %v, want unauthorized", err)
 	}
@@ -241,21 +244,22 @@ func TestServiceOIDCClaimsFollowGrantedScopes(t *testing.T) {
 	repo := newMemoryRepo(t)
 	users := &memoryUsers{}
 	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
+	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
 	authorized, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid",
-		CodeChallenge: pkceChallenge("verifier"), CodeChallengeMethod: "S256",
+		CodeChallenge: pkceChallenge(verifier), CodeChallengeMethod: "S256",
 	})
 	if err != nil {
 		t.Fatalf("Authorize returned error: %v", err)
 	}
 	tokens, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType: "authorization_code", Code: authorized.Code, RedirectURI: "https://app.example/callback",
-		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: "verifier",
+		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: verifier,
 	})
 	if err != nil {
 		t.Fatalf("Token returned error: %v", err)
 	}
-	claims, err := service.parseOIDCToken(ctx, "https://soha.example", tokens.IDToken, domainprovider.TokenTypeID, true)
+	claims, err := service.parseOIDCToken(ctx, "https://soha.example", tokens.IDToken, domainprovider.TokenTypeID, true, false)
 	if err != nil {
 		t.Fatalf("parse ID token: %v", err)
 	}
@@ -277,12 +281,13 @@ func TestServiceOIDCIntrospectReturnsInactiveForOtherClientToken(t *testing.T) {
 	users := &memoryUsers{}
 	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
 
+	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
 	authorize, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType:        "code",
 		ClientID:            "client-1",
 		RedirectURI:         "https://app.example/callback",
 		Scope:               "openid",
-		CodeChallenge:       pkceChallenge("verifier"),
+		CodeChallenge:       pkceChallenge(verifier),
 		CodeChallengeMethod: "S256",
 	})
 	if err != nil {
@@ -294,7 +299,7 @@ func TestServiceOIDCIntrospectReturnsInactiveForOtherClientToken(t *testing.T) {
 		RedirectURI:  "https://app.example/callback",
 		ClientID:     "client-1",
 		ClientSecret: "secret-1",
-		CodeVerifier: "verifier",
+		CodeVerifier: verifier,
 	})
 	if err != nil {
 		t.Fatalf("Token returned error: %v", err)
@@ -329,9 +334,10 @@ func TestServiceOIDCRefreshTokenRotatesAndRevokesOnReplay(t *testing.T) {
 	users := &memoryUsers{}
 	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
 
+	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
 	authorized, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback",
-		Scope: "openid offline_access", CodeChallenge: pkceChallenge("verifier"), CodeChallengeMethod: "S256",
+		Scope: "openid offline_access", CodeChallenge: pkceChallenge(verifier), CodeChallengeMethod: "S256",
 		PlatformSessionID: "platform-1",
 	})
 	if err != nil {
@@ -339,7 +345,7 @@ func TestServiceOIDCRefreshTokenRotatesAndRevokesOnReplay(t *testing.T) {
 	}
 	initial, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType: "authorization_code", Code: authorized.Code, RedirectURI: "https://app.example/callback",
-		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: "verifier",
+		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: verifier,
 	})
 	if err != nil || initial.RefreshToken == "" {
 		t.Fatalf("initial Token = %#v, error=%v", initial, err)
@@ -366,16 +372,17 @@ func TestServiceOIDCEndSessionRevokesBoundSessions(t *testing.T) {
 	repo := newMemoryRepo(t)
 	users := &memoryUsers{}
 	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
+	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
 	authorized, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid",
-		CodeChallenge: pkceChallenge("verifier"), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
+		CodeChallenge: pkceChallenge(verifier), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
 	})
 	if err != nil {
 		t.Fatalf("Authorize returned error: %v", err)
 	}
 	tokens, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType: "authorization_code", Code: authorized.Code, RedirectURI: "https://app.example/callback",
-		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: "verifier",
+		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: verifier,
 	})
 	if err != nil {
 		t.Fatalf("Token returned error: %v", err)
@@ -390,8 +397,19 @@ func TestServiceOIDCEndSessionRevokesBoundSessions(t *testing.T) {
 	}); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("authorization redirect used for logout error = %v, want invalid argument", err)
 	}
+	// Unauthenticated logout must not remotely revoke another user's active platform session.
+	unauthResult, err := service.EndSession(ctx, "https://soha.example", domainprovider.EndSessionInput{
+		IDTokenHint: tokens.IDToken, PostLogoutRedirectURI: "https://app.example/logout", State: "state-unauth",
+	})
+	if err != nil || unauthResult.RedirectURI != "https://app.example/logout" || !unauthResult.ClearCookies {
+		t.Fatalf("unauthenticated EndSession = %#v, error=%v", unauthResult, err)
+	}
+	if users.revokedSessionID != "" {
+		t.Fatalf("unauthenticated EndSession revoked platform session %q", users.revokedSessionID)
+	}
 	result, err := service.EndSession(ctx, "https://soha.example", domainprovider.EndSessionInput{
 		IDTokenHint: tokens.IDToken, PostLogoutRedirectURI: "https://app.example/logout", State: "state-1",
+		CurrentUserID: "user-1", CurrentSessionID: "platform-1",
 	})
 	if err != nil || result.RedirectURI != "https://app.example/logout" || result.State != "state-1" {
 		t.Fatalf("EndSession = %#v, error=%v", result, err)
@@ -411,12 +429,14 @@ func TestServiceOIDCPKCERejectsInvalidVerifier(t *testing.T) {
 	users := &memoryUsers{}
 	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
 
+	const correctVerifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~CORRECT"
+	const wrongVerifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~WRONG00"
 	authorize, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType:        "code",
 		ClientID:            "client-1",
 		RedirectURI:         "https://app.example/callback",
 		Scope:               "openid",
-		CodeChallenge:       pkceChallenge("correct-verifier"),
+		CodeChallenge:       pkceChallenge(correctVerifier),
 		CodeChallengeMethod: "S256",
 	})
 	if err != nil {
@@ -429,24 +449,21 @@ func TestServiceOIDCPKCERejectsInvalidVerifier(t *testing.T) {
 		RedirectURI:  "https://app.example/callback",
 		ClientID:     "client-1",
 		ClientSecret: "secret-1",
-		CodeVerifier: "wrong-verifier",
+		CodeVerifier: wrongVerifier,
 	}); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("Token error = %v, want unauthorized", err)
 	}
 
-	token, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
+	// Single-use authorization code is consumed on failed PKCE verification to prevent brute-force guessing.
+	if _, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType:    "authorization_code",
 		Code:         authorize.Code,
 		RedirectURI:  "https://app.example/callback",
 		ClientID:     "client-1",
 		ClientSecret: "secret-1",
-		CodeVerifier: "correct-verifier",
-	})
-	if err != nil {
-		t.Fatalf("Token after rejected verifier returned error: %v", err)
-	}
-	if token.AccessToken == "" {
-		t.Fatalf("Token after rejected verifier = %#v", token)
+		CodeVerifier: correctVerifier,
+	}); !errors.Is(err, apperrors.ErrUnauthorized) {
+		t.Fatalf("Token after rejected verifier error = %v, want unauthorized (consumed code)", err)
 	}
 }
 
@@ -456,7 +473,7 @@ func TestServiceOIDCClientSecretRejectsInvalidWithoutConsumingCode(t *testing.T)
 	users := &memoryUsers{}
 	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
 
-	verifier := "correct-verifier"
+	verifier := "0123456789abcdefghijklmnopqrstuvwxyz-._~CORRECT"
 	authorize, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType:        "code",
 		ClientID:            "client-1",
@@ -542,12 +559,14 @@ func TestServiceOIDCAuthorizeValidatesMaxAge(t *testing.T) {
 		CodeChallengeMethod: "S256", PlatformSessionID: "session-1",
 	}
 	for _, test := range []struct {
-		name, maxAge, wantCode string
-		lastSeen               time.Time
-		wantErr                error
+		name, maxAge, prompt, wantCode string
+		lastSeen                       time.Time
+		wantErr                        error
+		wantReauth                     bool
 	}{
 		{name: "fresh session", maxAge: "300", lastSeen: time.Now().UTC().Add(-time.Minute)},
-		{name: "stale session", maxAge: "30", lastSeen: time.Now().UTC().Add(-time.Minute), wantCode: "login_required", wantErr: apperrors.ErrUnauthorized},
+		{name: "stale session interactive reauth", maxAge: "30", lastSeen: time.Now().UTC().Add(-time.Minute), wantErr: apperrors.ErrUnauthorized, wantReauth: true},
+		{name: "stale session prompt none", maxAge: "30", prompt: "none", lastSeen: time.Now().UTC().Add(-time.Minute), wantCode: "login_required", wantErr: apperrors.ErrUnauthorized},
 		{name: "malformed value", maxAge: "soon", wantCode: "invalid_request", wantErr: apperrors.ErrInvalidArgument},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -555,6 +574,7 @@ func TestServiceOIDCAuthorizeValidatesMaxAge(t *testing.T) {
 			service := New(newMemoryRepo(t), users, nil, nil, "test-encryption-key-32-bytes-long")
 			input := baseInput
 			input.MaxAge = test.maxAge
+			input.Prompt = test.prompt
 			_, err := service.Authorize(context.Background(), "https://soha.example", users.principal(), input)
 			if test.wantErr == nil {
 				if err != nil {
@@ -564,6 +584,13 @@ func TestServiceOIDCAuthorizeValidatesMaxAge(t *testing.T) {
 			}
 			if !errors.Is(err, test.wantErr) {
 				t.Fatalf("Authorize error = %v, want %v", err, test.wantErr)
+			}
+			if test.wantReauth {
+				var reauthErr *domainprovider.AuthorizeReauthError
+				if !errors.As(err, &reauthErr) {
+					t.Fatalf("Authorize error = %v, want AuthorizeReauthError", err)
+				}
+				return
 			}
 			var redirectErr *domainprovider.AuthorizeRedirectError
 			if !errors.As(err, &redirectErr) || redirectErr.Code != test.wantCode {
@@ -597,19 +624,19 @@ func TestServiceOIDCAuthorizeReturnsRedirectErrorsAfterRegisteredRedirectURI(t *
 			wantIs:   apperrors.ErrUnauthorized,
 		},
 		{
-			name: "prompt login requires reauthentication",
+			name: "prompt none mixed with login is invalid_request",
 			input: domainprovider.AuthorizeInput{
 				ResponseType:        "code",
 				ClientID:            "client-1",
 				RedirectURI:         "https://app.example/callback",
 				Scope:               "openid",
 				State:               "state-1",
-				Prompt:              "login",
-				CodeChallenge:       pkceChallenge("verifier"),
+				Prompt:              "none login",
+				CodeChallenge:       pkceChallenge("0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"),
 				CodeChallengeMethod: "S256",
 			},
-			wantCode: "login_required",
-			wantIs:   apperrors.ErrUnauthorized,
+			wantCode: "invalid_request",
+			wantIs:   apperrors.ErrInvalidArgument,
 		},
 		{
 			name: "unsupported response type",
@@ -713,7 +740,7 @@ func TestServiceRotateSigningKeyRetainsPreviousJWKSKey(t *testing.T) {
 	ctx := context.Background()
 	repo := newMemoryRepo(t)
 	service := New(repo, &memoryUsers{}, identityProviderTestPermissions(), nil, "test-encryption-key-32-bytes-long")
-	if _, _, err := service.ensureSigningKey(ctx, repo.provider.ID); err != nil {
+	if _, _, err := service.ensureSigningKey(ctx, repo.provider); err != nil {
 		t.Fatalf("ensureSigningKey returned error: %v", err)
 	}
 	firstKid := repo.key.KeyID
@@ -1375,7 +1402,7 @@ func TestServiceUpdateOIDCClientRequiresOIDCProvider(t *testing.T) {
 		RedirectURIs:      []string{"https://app.example/callback"},
 		AllowedScopes:     []string{"openid"},
 		AllowedGrantTypes: []string{"authorization_code"},
-		RequirePKCE:       true,
+		RequirePKCE:       boolPtr(true),
 		Status:            domainprovider.OIDCClientStatusEnabled,
 	})
 	if !errors.Is(err, apperrors.ErrInvalidArgument) {
@@ -1419,7 +1446,7 @@ func TestServiceCreateOIDCClientUsesInputProviderWithoutPathProvider(t *testing.
 		RedirectURIs:      []string{"https://app.example/callback"},
 		AllowedScopes:     []string{"openid"},
 		AllowedGrantTypes: []string{"authorization_code"},
-		RequirePKCE:       true,
+		RequirePKCE:       boolPtr(true),
 		Status:            domainprovider.OIDCClientStatusEnabled,
 	})
 	if err != nil {
@@ -2009,13 +2036,37 @@ func (r *memoryRepo) GetAuthorizationCode(_ context.Context, codeHash string, no
 
 func (r *memoryRepo) ConsumeAuthorizationCode(_ context.Context, codeHash string, now time.Time) (domainprovider.AuthorizationCode, error) {
 	code, ok := r.codes[codeHash]
-	if !ok || code.ConsumedAt != nil || !code.ExpiresAt.After(now) {
+	if !ok {
+		return domainprovider.AuthorizationCode{}, apperrors.ErrUnauthorized
+	}
+	if code.ConsumedAt != nil {
+		_ = r.RevokeOIDCSessionsByAuthorizationCode(context.Background(), code.ID, now)
+		return code, apperrors.ErrConflict
+	}
+	if !code.ExpiresAt.After(now) {
 		return domainprovider.AuthorizationCode{}, apperrors.ErrUnauthorized
 	}
 	consumedAt := now
 	code.ConsumedAt = &consumedAt
 	r.codes[codeHash] = code
 	return code, nil
+}
+
+func (r *memoryRepo) RevokeOIDCSessionsByAuthorizationCode(_ context.Context, codeID string, now time.Time) error {
+	for id, session := range r.sessions {
+		if session.AuthorizationCodeID == codeID {
+			when := now
+			session.RevokedAt = &when
+			r.sessions[id] = session
+			for hash, item := range r.refreshTokens {
+				if item.SessionID == id {
+					item.RevokedAt = &when
+					r.refreshTokens[hash] = item
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func (r *memoryRepo) CreateOIDCSession(_ context.Context, session domainprovider.OIDCSession, refresh *domainprovider.OIDCRefreshToken) error {
@@ -2034,7 +2085,19 @@ func (r *memoryRepo) GetOIDCSession(_ context.Context, sessionID string, now tim
 	return session, nil
 }
 
-func (r *memoryRepo) RotateOIDCRefreshToken(_ context.Context, tokenHash string, next domainprovider.OIDCRefreshToken, now time.Time) (domainprovider.OIDCSession, error) {
+func (r *memoryRepo) GetOIDCRefreshTokenByHash(_ context.Context, tokenHash string, now time.Time) (domainprovider.OIDCRefreshToken, domainprovider.OIDCSession, error) {
+	tok, ok := r.refreshTokens[tokenHash]
+	if !ok || tok.ConsumedAt != nil || tok.RevokedAt != nil || !tok.ExpiresAt.After(now) {
+		return domainprovider.OIDCRefreshToken{}, domainprovider.OIDCSession{}, apperrors.ErrNotFound
+	}
+	session, err := r.GetOIDCSession(context.Background(), tok.SessionID, now)
+	if err != nil {
+		return domainprovider.OIDCRefreshToken{}, domainprovider.OIDCSession{}, err
+	}
+	return tok, session, nil
+}
+
+func (r *memoryRepo) RotateOIDCRefreshToken(_ context.Context, tokenHash, expectedClientID string, next domainprovider.OIDCRefreshToken, now time.Time) (domainprovider.OIDCSession, error) {
 	current, ok := r.refreshTokens[tokenHash]
 	if !ok {
 		return domainprovider.OIDCSession{}, apperrors.ErrUnauthorized
@@ -2056,6 +2119,9 @@ func (r *memoryRepo) RotateOIDCRefreshToken(_ context.Context, tokenHash string,
 	if err != nil || current.RevokedAt != nil || !current.ExpiresAt.After(now) {
 		return domainprovider.OIDCSession{}, apperrors.ErrUnauthorized
 	}
+	if expectedClientID != "" && session.ClientID != expectedClientID {
+		return domainprovider.OIDCSession{}, apperrors.ErrUnauthorized
+	}
 	when := now
 	current.ConsumedAt = &when
 	r.refreshTokens[tokenHash] = current
@@ -2065,6 +2131,8 @@ func (r *memoryRepo) RotateOIDCRefreshToken(_ context.Context, tokenHash string,
 	r.sessions[session.ID] = session
 	return session, nil
 }
+
+func boolPtr(v bool) *bool { return &v }
 
 func (r *memoryRepo) RevokeOIDCSession(_ context.Context, sessionID, clientID string, now time.Time) error {
 	session, ok := r.sessions[sessionID]

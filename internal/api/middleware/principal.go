@@ -240,7 +240,7 @@ func isAIGatewayLLMRelayPath(path string) bool {
 func allowsProtocolAccessCookie(method, path, basePath string) bool {
 	path = strings.TrimSpace(path)
 	switch path {
-	case "/oauth2/authorize":
+	case "/oauth2/authorize", "/oauth2/logout":
 		return method == http.MethodGet || method == http.MethodPost
 	case basePath + "/provider/proxy/start", basePath + "/provider/proxy/callback", basePath + "/app-hosting/auth/start":
 		return method == http.MethodGet

@@ -85,7 +85,14 @@ func (s *Service) validateCurrentOIDCSession(ctx context.Context, sessionID, cli
 	if session.ClientID != clientID || session.UserID != userID {
 		return fmt.Errorf("%w: oidc session is invalid", apperrors.ErrUnauthorized)
 	}
-	_, err = s.currentOIDCAccess(ctx, clientID, session.ProviderID, userID, session.PlatformSessionID, session.AuthorizationSourceIP)
+	platformSessionID := session.PlatformSessionID
+	if session.PlatformSessionBound && strings.TrimSpace(platformSessionID) == "" {
+		return fmt.Errorf("%w: platform session is invalid", apperrors.ErrUnauthorized)
+	}
+	if session.OfflineAccess && !session.PlatformSessionBound {
+		platformSessionID = ""
+	}
+	_, err = s.currentOIDCAccess(ctx, clientID, session.ProviderID, userID, platformSessionID, session.AuthorizationSourceIP)
 	return err
 }
 

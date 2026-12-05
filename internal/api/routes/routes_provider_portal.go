@@ -116,6 +116,7 @@ func registerStandardProviderProtocolRoutes(router *gin.Engine, deps Dependencie
 	}
 	router.GET("/.well-known/openid-configuration", deps.ProviderPortal.OIDCDiscovery)
 	router.GET("/oauth2/authorize", deps.ProviderPortal.OIDCAuthorize)
+	router.POST("/oauth2/authorize", deps.ProviderPortal.OIDCAuthorize)
 	router.POST("/oauth2/token", limits.Middleware("oidc-token", 60, time.Minute, oidcClient), deps.ProviderPortal.OIDCToken)
 	router.GET("/oauth2/userinfo", deps.ProviderPortal.OIDCUserInfo)
 	router.POST("/oauth2/userinfo", deps.ProviderPortal.OIDCUserInfo)
