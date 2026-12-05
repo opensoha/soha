@@ -42,6 +42,8 @@ export const identityProviderKeys = {
     [...identityProviderKeys.detail(providerId), 'user-metadata', userId, clientId] as const,
   oidcClients: (providerId: string) =>
     [...identityProviderKeys.detail(providerId), 'oidc-clients', 'list'] as const,
+  samlCertificates: (providerId: string) =>
+    [...identityProviderKeys.detail(providerId), 'saml-certificates', 'list'] as const,
 }
 
 export const identityProviderMutationKeys = {
@@ -56,5 +58,17 @@ export const identityProviderMutationKeys = {
     'mutation',
     'saml-certificate',
     'rotate',
+  ] as const,
+  stageSAMLCertificate: [
+    ...identityProviderKeys.all,
+    'mutation',
+    'saml-certificate',
+    'stage',
+  ] as const,
+  promoteSAMLCertificate: [
+    ...identityProviderKeys.all,
+    'mutation',
+    'saml-certificate',
+    'promote',
   ] as const,
 }

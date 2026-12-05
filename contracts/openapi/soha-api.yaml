@@ -1481,6 +1481,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StreamTicketEnvelope"
+  /auth/mfa/step-up:
+    post:
+      tags: [ Auth ]
+      operationId: stepUpMFA
+      summary: Complete MFA step-up verification for the current session
+      x-soha-permissions:
+        mode: subject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MFAStepUpRequest"
+      responses:
+        "200":
+          description: Verified MFA step-up result and updated session authentication methods.
+          headers:
+            Cache-Control:
+              schema: { type: string }
+              description: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MFAChallengeResultEnvelope"
+        "400": { $ref: "#/components/responses/IdentityError" }
+        "401": { $ref: "#/components/responses/IdentityError" }
+        "409": { $ref: "#/components/responses/IdentityError" }
   /settings/identity:
     get:
       tags: [ Settings ]
@@ -23671,6 +23698,66 @@ paths:
         mode: all
         keys:
           - identity.providers.view
+  /identity/providers/{identityProviderID}/saml/certificates:
+    parameters:
+      - $ref: "#/components/parameters/IdentityProviderID"
+    get:
+      tags: [ Identity ]
+      operationId: listIdentityProviderSAMLCertificates
+      responses:
+        "200":
+          description: Active, staged, and retiring SAML IdP signing certificates.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SAMLCertificateInfoListEnvelope" }
+        "404": { $ref: "#/components/responses/IdentityError" }
+      x-soha-permissions:
+        mode: all
+        keys:
+          - identity.providers.view
+  /identity/providers/{identityProviderID}/saml/certificate/stage:
+    parameters:
+      - $ref: "#/components/parameters/IdentityProviderID"
+    post:
+      tags: [ Identity ]
+      operationId: stageIdentityProviderSAMLCertificate
+      responses:
+        "201":
+          description: Newly staged SAML IdP signing certificate published alongside the active certificate in metadata.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SAMLCertificateInfoEnvelope" }
+        "400": { $ref: "#/components/responses/IdentityError" }
+        "404": { $ref: "#/components/responses/IdentityError" }
+      x-soha-permissions:
+        mode: any
+        keys:
+          - identity.providers.create
+          - identity.providers.update
+  /identity/providers/{identityProviderID}/saml/certificate/promote:
+    parameters:
+      - $ref: "#/components/parameters/IdentityProviderID"
+    post:
+      tags: [ Identity ]
+      operationId: promoteIdentityProviderSAMLCertificate
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SAMLCertificatePromoteRequest" }
+      responses:
+        "200":
+          description: Promoted active certificate and retiring certificate summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SAMLCertificateRotationEnvelope" }
+        "400": { $ref: "#/components/responses/IdentityError" }
+        "404": { $ref: "#/components/responses/IdentityError" }
+      x-soha-permissions:
+        mode: any
+        keys:
+          - identity.providers.create
+          - identity.providers.update
   /identity/providers/{identityProviderID}/saml/certificate/rotate:
     parameters:
       - $ref: "#/components/parameters/IdentityProviderID"
@@ -35626,6 +35713,41 @@ paths:
         keys:
           - apphosting.admin.manage
           - apphosting.apps.publish
+  /app-hosting/gateway/sessions/revoke:
+    post:
+      tags:
+        - AppHosting
+      operationId: revokeHostedAppGatewaySession
+      summary: Revoke a hosted app gateway visitor session and invalidate its corresponding Soha Core session
+      security:
+        - appHostingGatewayBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HostedAppGatewaySessionRevokeRequest"
+      responses:
+        "204":
+          description: Hosted app gateway session revoked.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+      x-soha-permissions:
+        mode: any
+        keys:
+          - apphosting.admin.manage
+          - apphosting.apps.publish
   /clusters/{clusterID}/configuration/configmaps/{name}/yaml:
     get:
       tags:
@@ -43206,6 +43328,7 @@ components:
           type: array
           items: { $ref: "#/components/schemas/IdentityApplicationAssignment" }
         favorite: { type: boolean }
+        requiresStepUp: { type: boolean }
         lastLaunchedAt: { type: string, format: date-time }
         createdBy: { type: string }
         updatedBy: { type: string }
@@ -44327,6 +44450,43 @@ components:
       properties:
         data: { $ref: "#/components/schemas/SAMLMetadataValidation" }
       additionalProperties: false
+    SAMLCertificateInfo:
+      type: object
+      required: [ id, providerId, certificatePem, fingerprintSha256, stage, active, notBefore, notAfter, createdAt ]
+      properties:
+        id: { type: string }
+        providerId: { type: string }
+        certificatePem: { type: string }
+        fingerprintSha256: { type: string }
+        subject: { type: string }
+        issuer: { type: string }
+        stage: { type: string, enum: [ staged, active, retiring, retired ] }
+        active: { type: boolean }
+        notBefore: { type: string, format: date-time }
+        notAfter: { type: string, format: date-time }
+        retireAfter: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+      additionalProperties: false
+    SAMLCertificateInfoEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/SAMLCertificateInfo" }
+      additionalProperties: false
+    SAMLCertificateInfoListEnvelope:
+      type: object
+      required: [ items ]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SAMLCertificateInfo" }
+      additionalProperties: false
+    SAMLCertificatePromoteRequest:
+      type: object
+      properties:
+        certificateId: { type: string }
+        overlapSeconds: { type: integer, minimum: 0, maximum: 2592000 }
+      additionalProperties: false
     SAMLCertificateRotateRequest:
       type: object
       required: [ overlapSeconds ]
@@ -44466,6 +44626,17 @@ components:
       required: [ response ]
       properties:
         response: { type: string, minLength: 1, maxLength: 4096, writeOnly: true }
+      additionalProperties: false
+    MFAStepUpRequest:
+      type: object
+      required: [ method ]
+      properties:
+        method:
+          type: string
+          enum: [ totp, recovery_code, webauthn ]
+        code: { type: string, maxLength: 128, writeOnly: true }
+        challengeId: { type: string, maxLength: 128 }
+        webauthn: { $ref: "#/components/schemas/MFAWebAuthnResponse" }
       additionalProperties: false
     MFARecoveryChallenge:
       type: object
@@ -49481,6 +49652,8 @@ components:
         iconUrl: { type: string }
         enabled: { type: boolean }
         clientId: { type: string }
+        hasClientSecret: { type: boolean }
+        agentId: { type: string }
         issuer: { type: string }
         authorizeUrl: { type: string }
         tokenUrl: { type: string }
@@ -49494,6 +49667,12 @@ components:
         defaultRoles:
           type: array
           items: { type: string }
+        allowedSyncRoles:
+          type: array
+          items: { type: string }
+        userMatchingMode:
+          type: string
+          enum: [ identifier_only, email_verified_link ]
         userIdField: { type: string }
         userNameField: { type: string }
         emailField: { type: string }
@@ -49506,6 +49685,7 @@ components:
         roleSyncMode: { type: string }
         orgSyncMode: { type: string }
         metadataUrl: { type: string }
+        hasMetadataXml: { type: boolean }
         entityId: { type: string }
       additionalProperties: false
     LoginProviderSettingsInput:
@@ -49522,6 +49702,7 @@ components:
           type: string
           writeOnly: true
           description: Omit or send an empty string to retain the stored secret.
+        agentId: { type: string }
         issuer: { type: string }
         authorizeUrl: { type: string }
         tokenUrl: { type: string }
@@ -49535,6 +49716,12 @@ components:
         defaultRoles:
           type: array
           items: { type: string }
+        allowedSyncRoles:
+          type: array
+          items: { type: string }
+        userMatchingMode:
+          type: string
+          enum: [ identifier_only, email_verified_link ]
         userIdField: { type: string }
         userNameField: { type: string }
         emailField: { type: string }
@@ -49547,6 +49734,10 @@ components:
         roleSyncMode: { type: string }
         orgSyncMode: { type: string }
         metadataUrl: { type: string }
+        metadataXml:
+          type: string
+          writeOnly: true
+          description: Optional raw IdP metadata XML; omit or send empty string to retain stored XML.
         entityId: { type: string }
         certificate:
           type: string
@@ -84506,6 +84697,20 @@ components:
           minLength: 1
           maxLength: 128
         sessionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+    HostedAppGatewaySessionRevokeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - sessionId
+      properties:
+        sessionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        userId:
           type: string
           minLength: 1
           maxLength: 128

@@ -538,6 +538,88 @@ func (s *Service) RequireRecentStepUp(ctx context.Context, userID, sessionID str
 	return s.requireRecentStepUp(ctx, userID, sessionID)
 }
 
+type StepUpRequest struct {
+	Method      string
+	Code        string
+	ChallengeID string
+	WebAuthn    *sohaapi.MFAWebAuthnResponse
+}
+
+func (s *Service) StepUp(ctx context.Context, principal domainidentity.Principal, sessionID string, req StepUpRequest) (sohaapi.MFAChallengeResult, error) {
+	method := strings.ToLower(strings.TrimSpace(req.Method))
+	if method == "" {
+		if req.WebAuthn != nil {
+			method = domainmfa.CredentialTypeWebAuthn
+		} else {
+			method = domainmfa.CredentialTypeTOTP
+		}
+	}
+	switch method {
+	case domainmfa.CredentialTypeWebAuthn:
+		if strings.TrimSpace(req.ChallengeID) == "" || req.WebAuthn == nil {
+			return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: WebAuthn challengeId and response are required", apperrors.ErrInvalidArgument)
+		}
+		return s.VerifyWebAuthnChallenge(ctx, principal, sessionID, req.ChallengeID, *req.WebAuthn)
+	case domainmfa.CredentialTypeTOTP:
+		return s.stepUpTOTP(ctx, principal, sessionID, req.Code)
+	case "recovery_code":
+		return s.stepUpRecoveryCode(ctx, principal, sessionID, req.Code)
+	default:
+		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: unsupported MFA step-up method", apperrors.ErrInvalidArgument)
+	}
+}
+
+func (s *Service) stepUpTOTP(ctx context.Context, principal domainidentity.Principal, sessionID, code string) (sohaapi.MFAChallengeResult, error) {
+	code = strings.TrimSpace(code)
+	if code == "" || len(code) > 128 {
+		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: verification code is required", apperrors.ErrInvalidArgument)
+	}
+	credential, err := s.repository.ActiveCredential(ctx, principal.UserID, domainmfa.CredentialTypeTOTP)
+	if err != nil {
+		return sohaapi.MFAChallengeResult{}, err
+	}
+	secret, err := secretcrypto.DecryptStringWithKeyring(s.keys, credential.SecretCiphertext)
+	if err != nil {
+		return sohaapi.MFAChallengeResult{}, fmt.Errorf("decrypt TOTP credential: %w", err)
+	}
+	now := s.now().UTC()
+	challenge := domainmfa.Challenge{
+		ID: uuid.NewString(), UserID: principal.UserID, SessionID: strings.TrimSpace(sessionID),
+		Type: domainmfa.ChallengeTypeTOTPStepUp, MaxAttempts: 5,
+		ExpiresAt: now.Add(challengeTTL), CreatedAt: now,
+	}
+	if err := s.repository.CreateChallenge(ctx, challenge); err != nil {
+		return sohaapi.MFAChallengeResult{}, err
+	}
+	if !verifyTOTP(secret, code, now) {
+		_ = s.repository.IncrementChallengeAttempt(ctx, challenge.ID, challenge.UserID, challenge.SessionID)
+		s.record(ctx, principal, "identity.mfa.step_up", "deny", challenge.ID, map[string]any{"method": domainmfa.CredentialTypeTOTP})
+		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: invalid MFA response", apperrors.ErrUnauthorized)
+	}
+	if err := s.repository.CompleteChallenge(ctx, challenge, nil, domainmfa.CredentialTypeTOTP, now); err != nil {
+		return sohaapi.MFAChallengeResult{}, err
+	}
+	s.record(ctx, principal, "identity.mfa.step_up", "success", challenge.ID, map[string]any{"method": domainmfa.CredentialTypeTOTP})
+	return challengeResult(now, domainmfa.CredentialTypeTOTP), nil
+}
+
+func (s *Service) stepUpRecoveryCode(ctx context.Context, principal domainidentity.Principal, sessionID, code string) (sohaapi.MFAChallengeResult, error) {
+	code = strings.TrimSpace(code)
+	if code == "" || len(code) > 128 {
+		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: recovery code is required", apperrors.ErrInvalidArgument)
+	}
+	now := s.now().UTC()
+	challenge := domainmfa.Challenge{
+		ID: uuid.NewString(), UserID: principal.UserID, SessionID: strings.TrimSpace(sessionID),
+		Type: domainmfa.ChallengeTypeRecoveryCode, MaxAttempts: 5,
+		ExpiresAt: now.Add(challengeTTL), CreatedAt: now,
+	}
+	if err := s.repository.CreateChallenge(ctx, challenge); err != nil {
+		return sohaapi.MFAChallengeResult{}, err
+	}
+	return s.verifyRecoveryChallenge(ctx, principal, sessionID, challenge, code, now)
+}
+
 func challengeResult(now time.Time, method string) sohaapi.MFAChallengeResult {
 	return sohaapi.MFAChallengeResult{Verified: true, AuthenticatedAt: now, AuthenticationMethods: []string{"mfa", method}}
 }

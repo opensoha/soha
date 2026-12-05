@@ -1,11 +1,26 @@
+import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useI18n } from '@/i18n'
-import { SafetyCertificateOutlined } from '@ant-design/icons'
-import { useQueryClient } from '@tanstack/react-query'
-import { Button, Descriptions, Popconfirm, Select, Space } from 'antd'
+import { readableQueryData } from '@/utils/query-feedback'
+import { formatDateTime } from '@/utils/time'
+import { DownloadOutlined, PlusOutlined, SafetyCertificateOutlined, SwapOutlined } from '@ant-design/icons'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Descriptions, Popconfirm, Select, Space, Table, Typography } from 'antd'
 import { useState } from 'react'
 import { identityProviderMutations } from '../mutations'
-import type { IdentityProvider } from '../types'
+import { identityProviderQueries } from '../queries'
+import type { IdentityProvider, IdentitySAMLCertificateInfo } from '../types'
+
+function downloadPEM(filename: string, pem: string) {
+  const blob = new Blob([pem], { type: 'application/x-pem-file' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 export function SAMLProviderPanel({
   canRotate,
   provider,
@@ -16,6 +31,10 @@ export function SAMLProviderPanel({
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [overlapSeconds, setOverlapSeconds] = useState(604800)
+  const certsQuery = useQuery(identityProviderQueries.samlCertificates(provider.id))
+  const certificates = readableQueryData(certsQuery) ?? []
+  const stagedCert = certificates.find((item) => item.stage === 'staged')
+
   const rotateMutation = useOperationMutation(
     identityProviderMutations.rotateSAMLCertificate(queryClient),
     {
@@ -23,14 +42,31 @@ export function SAMLProviderPanel({
       target: (v) => v.providerId,
     },
   )
-  const operationBlocked = rotateMutation.blocked
+  const stageMutation = useOperationMutation(
+    identityProviderMutations.stageSAMLCertificate(queryClient),
+    {
+      label: ['预发布 SAML 证书', 'Stage SAML certificate'],
+      target: (id) => id,
+    },
+  )
+  const promoteMutation = useOperationMutation(
+    identityProviderMutations.promoteSAMLCertificate(queryClient),
+    {
+      label: ['切换启用预发布证书', 'Promote staged SAML certificate'],
+      target: (v) => v.providerId,
+    },
+  )
+  const operationBlocked =
+    rotateMutation.blocked || stageMutation.blocked || promoteMutation.blocked
   const config = provider.config ?? {}
   const stringValue = (key: string) => (typeof config[key] === 'string' ? config[key] : '-')
   const listValue = (key: string) =>
     Array.isArray(config[key]) ? (config[key] as unknown[]).join(', ') || '-' : '-'
   return (
-    <>
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       {rotateMutation.feedback}
+      {stageMutation.feedback}
+      {promoteMutation.feedback}
       <Descriptions
         bordered
         column={{ xs: 1, md: 2 }}
@@ -70,6 +106,40 @@ export function SAMLProviderPanel({
                   style={{ width: 120 }}
                   value={overlapSeconds}
                 />
+                <Button
+                  disabled={operationBlocked || !canRotate}
+                  icon={<PlusOutlined />}
+                  loading={stageMutation.isPending}
+                  size="small"
+                  onClick={() => stageMutation.mutate(provider.id)}
+                >
+                  预发布新证书
+                </Button>
+                {stagedCert ? (
+                  <Popconfirm
+                    cancelText={t('common.cancel', '取消')}
+                    disabled={operationBlocked || !canRotate}
+                    okText={t('common.confirm', '确认')}
+                    onConfirm={() =>
+                      promoteMutation.mutate({
+                        providerId: provider.id,
+                        certificateId: stagedCert.id,
+                        overlapSeconds,
+                      })
+                    }
+                    title="确认将预发布证书切换为主签名证书？"
+                  >
+                    <Button
+                      disabled={!canRotate}
+                      icon={<SwapOutlined />}
+                      loading={promoteMutation.isPending}
+                      size="small"
+                      type="primary"
+                    >
+                      切换启用预发布证书
+                    </Button>
+                  </Popconfirm>
+                ) : null}
                 <Popconfirm
                   cancelText={t('common.cancel', '取消')}
                   disabled={operationBlocked || !canRotate}
@@ -102,6 +172,56 @@ export function SAMLProviderPanel({
         ]}
         size="small"
       />
-    </>
+      {certificates.length > 0 ? (
+        <Table<IdentitySAMLCertificateInfo>
+          rowKey="id"
+          size="small"
+          pagination={false}
+          dataSource={certificates}
+          columns={[
+            {
+              title: '阶段',
+              dataIndex: 'stage',
+              width: 100,
+              render: (stage: string) => (
+                <StatusTag
+                  value={stage === 'active' ? 'success' : stage === 'staged' ? 'info' : 'warning'}
+                  label={stage === 'active' ? '主证书' : stage === 'staged' ? '预发布' : '过渡期'}
+                />
+              ),
+            },
+            {
+              title: 'SHA-256 指纹',
+              dataIndex: 'fingerprintSha256',
+              render: (fp: string) => (
+                <Typography.Text code copyable={{ text: fp }}>
+                  {fp}
+                </Typography.Text>
+              ),
+            },
+            {
+              title: '有效期至',
+              dataIndex: 'notAfter',
+              width: 180,
+              render: (value: string) => formatDateTime(value),
+            },
+            {
+              title: '操作',
+              key: 'download',
+              width: 110,
+              render: (_: unknown, record: IdentitySAMLCertificateInfo) => (
+                <Button
+                  icon={<DownloadOutlined />}
+                  size="small"
+                  onClick={() => downloadPEM(`soha-saml-${record.id}.pem`, record.certificatePem)}
+                >
+                  下载 PEM
+                </Button>
+              ),
+            },
+          ]}
+        />
+      ) : null}
+    </Space>
   )
 }

@@ -10,4 +10,5 @@ export const providerPortalMFA = {
   verify: providerPortalApi.verifyMFAChallenge,
   beginPasskey: () => providerPortalApi.beginWebAuthnAuthentication({ purpose: 'step_up' }),
   verifyPasskey: providerPortalApi.verifyWebAuthnChallenge,
+  stepUp: providerPortalApi.stepUpMFA,
 }

@@ -10,6 +10,7 @@ import {
   InfoCircleOutlined,
   InboxOutlined,
   LoadingOutlined,
+  LockOutlined,
   MoreOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -123,9 +124,14 @@ function ApplicationCard({
           </Text>
         </span>
       </button>
-      {!isEnabled || application.featured ? (
+      {!isEnabled || application.featured || application.requiresStepUp ? (
         <div className="soha-portal-app-meta">
           {!isEnabled ? <StatusTag value={application.status} label={statusLabel} /> : null}
+          {application.requiresStepUp ? (
+            <Tag color="gold" icon={<LockOutlined />}>
+              {t('providerPortal.home.requiresStepUp', '需要二次验证')}
+            </Tag>
+          ) : null}
           {application.featured ? (
             <Tag color="blue">{t('providerPortal.home.featured', 'Featured')}</Tag>
           ) : null}
@@ -257,6 +263,10 @@ export function SohaProviderPortalPage() {
   }, [])
 
   const launchApplication = (application: IdentityApplication) => {
+    if (application.requiresStepUp) {
+      navigate(`/auth/step-up?return_to=${encodeURIComponent('/portal')}`)
+      return
+    }
     launchMutation.mutate(application, {
       onSuccess: (decision) => {
         if (decision.launchUrl) window.location.assign(decision.launchUrl)

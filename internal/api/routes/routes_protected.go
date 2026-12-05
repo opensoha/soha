@@ -107,6 +107,7 @@ func registerProtectedAuthRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.GET("/auth/sessions", deps.Auth.ListSessions)
 	protected.POST("/auth/sessions/:sessionID/revoke", deps.Auth.RevokeSession)
 	if deps.MFA != nil {
+		protected.POST("/auth/mfa/step-up", deps.MFA.StepUp)
 		protected.GET("/identity/mfa/credentials", deps.MFA.ListCredentials)
 		protected.DELETE("/identity/mfa/credentials/:mfaCredentialID", deps.MFA.RevokeCredential)
 		protected.POST("/identity/mfa/totp/enroll", deps.MFA.BeginTOTPEnrollment)

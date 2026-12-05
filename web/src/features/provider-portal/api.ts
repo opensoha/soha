@@ -31,12 +31,14 @@ async function unwrap<T>(request: Promise<ApiResponse<T>>): Promise<T> {
 }
 
 function applicationView(application: ContractIdentityApplication): IdentityApplication {
+  const requiresStepUp = (application as { requiresStepUp?: boolean }).requiresStepUp
   return {
     ...application,
     assignments: application.assignments ?? [],
     featured: application.featured ?? false,
     portalVisible: application.portalVisible ?? false,
     providerType: application.providerType ?? 'link',
+    requiresStepUp: Boolean(requiresStepUp),
     sortOrder: application.sortOrder ?? 0,
     status:
       application.status === 'active' || application.status === 'enabled'
@@ -151,4 +153,10 @@ export const providerPortalApi = {
     ),
   regenerateRecoveryCodes: () =>
     unwrap(api.post<ApiResponse<MFARecoveryCodeSet>>('/identity/mfa/recovery-codes/regenerate')),
+  stepUpMFA: (payload: {
+    method?: 'totp' | 'recovery_code' | 'webauthn'
+    code?: string
+    challengeId?: string
+    webauthn?: MFAWebAuthnResponse
+  }) => unwrap(api.post<ApiResponse<MFAChallengeResult>>('/auth/mfa/step-up', payload)),
 }

@@ -145,6 +145,7 @@ describe('provider form model', () => {
     expect(
       providerInputFromValues({
         ...defaultProviderValues(),
+        enabled: false,
         type: 'saml',
         samlEntityId: ' https://grafana.example/saml/metadata ',
         samlAcsUrls: [' https://grafana.example/saml/acs '],
@@ -152,9 +153,11 @@ describe('provider form model', () => {
       }),
     ).toMatchObject({
       type: 'saml',
+      enabled: false,
+      status: 'disabled',
       config: {
         entityId: 'https://grafana.example/saml/metadata',
-        acsUrls: ['https://grafana.example/saml/acs'],
+        assertionConsumerServiceUrls: ['https://grafana.example/saml/acs'],
         nameIdFormat: 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
         wantAuthnRequestsSigned: false,
         attributeMappings: [{ source: 'email', target: 'email', required: true }],

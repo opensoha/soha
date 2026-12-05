@@ -41,6 +41,25 @@ export const authRoutes = defineRoutes([
   },
   {
     meta: {
+      id: 'auth-step-up',
+      path: '/auth/step-up',
+      title: '二次安全验证',
+      description: '完成多因素认证以继续访问受保护应用',
+      icon: 'IconLock',
+      group: 'auth',
+      requiresAuth: false,
+      tabbar: false,
+      navVisible: false,
+      scopeMode: 'hidden',
+    },
+    shell: 'public',
+    load: async () => {
+      const module = await import('./step-up-page')
+      return { default: module.StepUpPage }
+    },
+  },
+  {
+    meta: {
       id: 'browser-handoff',
       path: '/auth/browser-handoff/:handoffId',
       title: '浏览器登录确认',

@@ -66,7 +66,11 @@ export function OIDCClientFormModal({
         onFinish={(values) => onSubmit(oidcClientInputFromValues(providerId, values))}
         disabled={blocked}
       >
-        <OIDCClientFields form={form} editing={Boolean(editing)} />
+        <OIDCClientFields
+          form={form}
+          editing={Boolean(editing)}
+          editingClientType={editing?.clientType}
+        />
 
         <div className="soha-identity-provider-form-actions">
           <Button onClick={onCancel} disabled={blocked}>
@@ -83,11 +87,15 @@ export function OIDCClientFormModal({
 export function OIDCClientFields({
   form,
   editing = false,
+  editingClientType,
 }: {
   form: FormInstance<OIDCClientFormValues>
   editing?: boolean
+  editingClientType?: IdentityOIDCClient['clientType']
 }) {
   const clientType = Form.useWatch('clientType', form)
+  const convertingPublicToConfidential =
+    editing && editingClientType === 'public' && clientType === 'confidential'
   return (
     <>
       {!editing && (
@@ -115,15 +123,30 @@ export function OIDCClientFields({
         <Form.Item extra="新建时留空由服务端自动生成" label="Client ID" name="clientId">
           <Input placeholder="留空自动生成" />
         </Form.Item>
-        <Form.Item label="Client Secret" name="clientSecret">
+        <Form.Item
+          label="Client Secret"
+          name="clientSecret"
+          rules={
+            convertingPublicToConfidential
+              ? [{ required: true, whitespace: true, message: '从 Public 转为 Confidential 时必须配置新 Client Secret' }]
+              : undefined
+          }
+          extra={
+            convertingPublicToConfidential
+              ? '当前客户端原为 Public（无 Secret），切换为 Confidential 需填写新 Secret（至少 16 位）。'
+              : undefined
+          }
+        >
           <Input.Password
             disabled={clientType === 'public'}
             placeholder={
               clientType === 'public'
                 ? 'Public client 不使用 secret'
-                : editing
-                  ? '留空表示不轮换'
-                  : '留空自动生成'
+                : convertingPublicToConfidential
+                  ? '请输入新 Client Secret'
+                  : editing
+                    ? '留空表示不轮换'
+                    : '留空自动生成'
             }
           />
         </Form.Item>
@@ -195,7 +218,11 @@ export function OIDCClientFields({
         </Form.List>
       </Form.Item>
 
-      <Form.Item label="Allowed scopes" name="allowedScopes">
+      <Form.Item
+        label="Allowed scopes"
+        name="allowedScopes"
+        extra="内置支持：openid、profile、email、groups、offline_access（启用刷新令牌时需包含 offline_access）。"
+      >
         <Select mode="tags" tokenSeparators={[',']} />
       </Form.Item>
       <Collapse

@@ -64,6 +64,8 @@ export function PortalSecurityPage() {
   const sensitiveGeneration = useRef(0)
   const [totpChallenge, setTOTPChallenge] = useState<MFAEnrollmentChallenge | null>(null)
   const [totpCode, setTOTPCode] = useState('')
+  const [stepUpOpen, setStepUpOpen] = useState(false)
+  const [stepUpCode, setStepUpCode] = useState('')
   const [recoveryChallenge, setRecoveryChallenge] = useState<MFARecoveryChallenge | null>(null)
   const [recoveryCode, setRecoveryCode] = useState('')
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
@@ -130,6 +132,27 @@ export function PortalSecurityPage() {
   const verifyWebAuthnMutation = useOperationMutation(
     { ...providerPortalMutations.verifyWebAuthnChallenge(queryClient), gcTime: 0 },
     { label: ['验证 Passkey 挑战', 'Verify passkey challenge'], target: (v) => v.challengeId },
+  )
+  const stepUpTOTPMutation = useOperationMutation(
+    {
+      mutationKey: ['provider-portal', 'mfa', 'step-up', 'totp'],
+      gcTime: 0,
+      mutationFn: async (code: string) => providerPortalApi.stepUpMFA({ method: 'totp', code }),
+      onSuccess: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: providerPortalQueries.security().queryKey }),
+          queryClient.invalidateQueries({ queryKey: providerPortalQueries.bootstrap().queryKey }),
+        ])
+      },
+    },
+    {
+      label: ['验证已有认证器', 'Verify authenticator'],
+      target: () => '当前会话',
+      receipt: () => ({
+        message: '当前会话已完成认证器二次验证',
+        evidence: '可用于访问要求 MFA 的应用。',
+      }),
+    },
   )
   const recoveryMutation = useOperationMutation(
     {
@@ -409,6 +432,19 @@ export function PortalSecurityPage() {
                           >
                             Add authenticator
                           </Button>
+                          {credentials?.some((item) => item.type === 'totp') ? (
+                            <Button
+                              disabled={blocked || !runtime?.totp?.available}
+                              icon={<SafetyCertificateOutlined />}
+                              loading={stepUpTOTPMutation.isPending}
+                              onClick={() => {
+                                setStepUpCode('')
+                                setStepUpOpen(true)
+                              }}
+                            >
+                              Verify authenticator
+                            </Button>
+                          ) : null}
                           <Button
                             disabled={
                               blocked ||
@@ -590,6 +626,58 @@ export function PortalSecurityPage() {
           </>
         ) : null}
       </div>
+
+      <Modal
+        destroyOnHidden
+        mask={{ closable: false }}
+        open={stepUpOpen}
+        title="验证已有认证器（MFA Step-Up）"
+        styles={operationModalStyles}
+        onCancel={() => {
+          setStepUpOpen(false)
+          setStepUpCode('')
+        }}
+        footer={
+          <Space>
+            <Button
+              onClick={() => {
+                setStepUpOpen(false)
+                setStepUpCode('')
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              type="primary"
+              disabled={!stepUpCode.trim()}
+              loading={stepUpTOTPMutation.isPending}
+              onClick={() =>
+                stepUpTOTPMutation.mutate(stepUpCode.trim(), {
+                  onSuccess: () => {
+                    setStepUpOpen(false)
+                    setStepUpCode('')
+                  },
+                })
+              }
+            >
+              验证
+            </Button>
+          </Space>
+        }
+      >
+        {stepUpTOTPMutation.feedback}
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Text type="secondary">请输入已绑定认证器应用显示的 6 位动态验证码以升级当前会话。</Text>
+          <Input
+            aria-label="认证器 6 位动态码"
+            autoComplete="one-time-code"
+            maxLength={12}
+            placeholder="例如 123456"
+            value={stepUpCode}
+            onChange={(event) => setStepUpCode(event.target.value)}
+          />
+        </Space>
+      </Modal>
 
       <Modal
         styles={operationModalStyles}

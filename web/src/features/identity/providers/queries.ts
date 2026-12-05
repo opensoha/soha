@@ -5,6 +5,7 @@ import {
   getIdentityProviderUserMetadata,
   getIdentityProviderSetup,
   listIdentityOIDCClients,
+  listIdentityProviderSAMLCertificates,
   listIdentityProviders,
 } from './api'
 import { identityProviderKeys, normalizeIdentityProviderFilters } from './keys'
@@ -30,7 +31,6 @@ export const identityProviderQueries = {
       queryKey: identityProviderKeys.setup(providerId),
       queryFn: () => getIdentityProviderSetup(providerId),
       enabled: Boolean(providerId.trim()),
-      refetchInterval: 15_000,
     }),
   list: (filters: IdentityProviderFilters = {}) => {
     const normalized = normalizeIdentityProviderFilters(filters)
@@ -52,6 +52,14 @@ export const identityProviderQueries = {
     return queryOptions({
       queryKey: identityProviderKeys.oidcClients(normalizedId),
       queryFn: () => listIdentityOIDCClients(normalizedId),
+      enabled: enabled && Boolean(normalizedId),
+    })
+  },
+  samlCertificates: (providerId: string, enabled = true) => {
+    const normalizedId = providerId.trim()
+    return queryOptions({
+      queryKey: identityProviderKeys.samlCertificates(normalizedId),
+      queryFn: () => listIdentityProviderSAMLCertificates(normalizedId),
       enabled: enabled && Boolean(normalizedId),
     })
   },

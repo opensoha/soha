@@ -12,7 +12,9 @@ import type {
   IdentityProviderInput,
   IdentityProviderSetup,
   IdentityProviderUserMetadata,
+  IdentitySAMLCertificateInfo,
   IdentitySigningKey,
+  PromoteIdentityProviderSAMLCertificateVariables,
   RotateIdentityProviderSAMLCertificateVariables,
   SAMLCertificateRotation,
   SAMLCertificateRotateRequest,
@@ -158,6 +160,36 @@ export async function rotateIdentityProviderSigningKey(
 ): Promise<IdentitySigningKey> {
   const response = await api.post<ApiResponse<IdentitySigningKey>>(
     `/identity/providers/${encodeURIComponent(providerId.trim())}/signing-keys/rotate`,
+  )
+  return response.data
+}
+
+export async function listIdentityProviderSAMLCertificates(
+  providerId: string,
+): Promise<IdentitySAMLCertificateInfo[]> {
+  const response = await api.get<{ items?: IdentitySAMLCertificateInfo[] }>(
+    `/identity/providers/${encodeURIComponent(providerId.trim())}/saml/certificates`,
+  )
+  return response.items ?? []
+}
+
+export async function stageIdentityProviderSAMLCertificate(
+  providerId: string,
+): Promise<IdentitySAMLCertificateInfo> {
+  const response = await api.post<ApiResponse<IdentitySAMLCertificateInfo>>(
+    `/identity/providers/${encodeURIComponent(providerId.trim())}/saml/certificate/stage`,
+  )
+  return response.data
+}
+
+export async function promoteIdentityProviderSAMLCertificate({
+  providerId,
+  certificateId,
+  overlapSeconds,
+}: PromoteIdentityProviderSAMLCertificateVariables): Promise<SAMLCertificateRotation> {
+  const response = await api.post<ApiResponse<SAMLCertificateRotation>>(
+    `/identity/providers/${encodeURIComponent(providerId.trim())}/saml/certificate/promote`,
+    { certificateId, overlapSeconds },
   )
   return response.data
 }

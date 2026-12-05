@@ -8,7 +8,6 @@ import {
   defaultProviderValues,
   defaultProxyHeaders,
   providerInputFromValues,
-  providerStatusOptions,
   providerTypeOptions,
   providerValuesFor,
   proxyModeOptions,
@@ -164,6 +163,9 @@ function ProxyConfigFields({
         <Form.Item label="User ID header" name="proxyHeaderUserId">
           <Input placeholder={defaultProxyHeaders.userId} />
         </Form.Item>
+        <Form.Item label="Name header" name="proxyHeaderName">
+          <Input placeholder={defaultProxyHeaders.name} />
+        </Form.Item>
         <Form.Item label="Email header" name="proxyHeaderEmail">
           <Input placeholder={defaultProxyHeaders.email} />
         </Form.Item>
@@ -175,6 +177,12 @@ function ProxyConfigFields({
         </Form.Item>
         <Form.Item label="Groups header" name="proxyHeaderGroups">
           <Input placeholder={defaultProxyHeaders.groups} />
+        </Form.Item>
+        <Form.Item label="Projects header" name="proxyHeaderProjects">
+          <Input placeholder={defaultProxyHeaders.projects} />
+        </Form.Item>
+        <Form.Item label="Tags header" name="proxyHeaderTags">
+          <Input placeholder={defaultProxyHeaders.tags} />
         </Form.Item>
       </div>
     </div>
@@ -283,14 +291,25 @@ export function ProviderFormModal({
               }))}
             />
           </Form.Item>
-          <Form.Item label={zh ? '状态' : 'Status'} name="status">
-            <Select options={providerStatusOptions} />
+          <Form.Item label={zh ? '启用认证' : 'Enabled'} name="enabled" valuePropName="checked">
+            <Switch />
           </Form.Item>
         </div>
 
-        <Form.Item label={zh ? '启用认证' : 'Enabled'} name="enabled" valuePropName="checked">
-          <Switch />
-        </Form.Item>
+        {editing?.type === 'proxy' &&
+        typeof editing.config?.mode === 'string' &&
+        editing.config.mode === 'reverse_proxy' ? (
+          <ContextFeedback
+            showIcon
+            type="warning"
+            title={zh ? '历史 reverse_proxy 模式已下线，请迁移' : 'Legacy reverse_proxy mode requires migration'}
+            description={
+              zh
+                ? '保存此表单将迁移到受支持的 Forward Auth（单应用/跨域 或 同父域单点）模式；请同步更新边缘反代配置。'
+                : 'Saving migrates this provider to a supported Forward Auth mode. Update your edge reverse proxy configuration accordingly.'
+            }
+          />
+        ) : null}
 
         <ProviderConfigFields
           providerType={providerType}

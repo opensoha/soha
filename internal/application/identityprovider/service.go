@@ -225,6 +225,12 @@ func (s *Service) Authorize(ctx context.Context, issuer string, principal domain
 	}
 	if err := s.validateProviderAccess(ctx, principal, provider, application, input.PlatformSessionID); err != nil {
 		s.recordAudit(ctx, principal, "oidc.authorize", "deny", provider, client, map[string]any{"reason": err.Error()})
+		if errors.Is(err, apperrors.ErrMFARequired) {
+			if prompts["none"] {
+				return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, "interaction_required", err)
+			}
+			return domainprovider.AuthorizeResult{}, err
+		}
 		return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, authorizeRedirectErrorCode(err), err)
 	}
 	scopes, err := normalizeRequestedScopes(input.Scope, client.AllowedScopes)
@@ -267,6 +273,12 @@ func (s *Service) Authorize(ctx context.Context, issuer string, principal domain
 	}
 	state := input.State
 	if _, err := s.currentOIDCAccess(ctx, client.ClientID, provider.ID, principal.UserID, input.PlatformSessionID, authorizationSourceIP); err != nil {
+		if errors.Is(err, apperrors.ErrMFARequired) {
+			if prompts["none"] {
+				return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, state, responseMode, "interaction_required", err)
+			}
+			return domainprovider.AuthorizeResult{}, err
+		}
 		return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, state, responseMode, authorizeRedirectErrorCode(err), err)
 	}
 	s.recordAudit(ctx, principal, "oidc.authorize", "success", provider, client, map[string]any{

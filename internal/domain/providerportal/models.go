@@ -47,6 +47,7 @@ type Application struct {
 	Metadata       map[string]any          `json:"metadata,omitempty"`
 	Assignments    []ApplicationAssignment `json:"assignments,omitempty"`
 	Favorite       bool                    `json:"favorite,omitempty"`
+	RequiresStepUp bool                    `json:"requiresStepUp,omitempty"`
 	LastLaunchedAt *time.Time              `json:"lastLaunchedAt,omitempty"`
 	CreatedBy      string                  `json:"createdBy,omitempty"`
 	UpdatedBy      string                  `json:"updatedBy,omitempty"`

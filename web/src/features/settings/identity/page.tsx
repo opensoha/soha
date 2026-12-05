@@ -15,7 +15,13 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { identityRuntimeQueries } from '@/features/identity'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { DeleteOutlined, EditOutlined, PlusOutlined, StarOutlined } from '@ant-design/icons'
+import {
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  PlusOutlined,
+  StarOutlined,
+} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -45,7 +51,9 @@ import {
   defaultRedirectPath,
   LOGIN_PROVIDER_TYPE_OPTIONS,
   LOGIN_SYNC_MODE_OPTIONS,
+  LOGIN_USER_MATCHING_MODE_OPTIONS,
   newLoginProviderID,
+  samlMetadataDownloadPath,
 } from './model'
 
 const { Text } = Typography
@@ -347,10 +355,12 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
         'userInfoUrl',
         'profileUrl',
         'metadataUrl',
+        'metadataXml',
         'entityId',
         'certificate',
         'clientId',
         'clientSecret',
+        'agentId',
         'redirectUrl',
         'frontendRedirectUrl',
       ],
@@ -472,11 +482,64 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
                           <Input placeholder="企业微信等需要二次查询用户详情时填写" />
                         </Form.Item>
                       </Col>
+                      {type === 'wecom' ? (
+                        <Col xs={24} md={12}>
+                          <Form.Item
+                            name="agentId"
+                            label="企业微信 Agent ID"
+                            extra="企业微信 OAuth 授权链接所需的自建应用 agentid"
+                          >
+                            <Input placeholder="1000002" />
+                          </Form.Item>
+                        </Col>
+                      ) : null}
                     </Row>
                   ) : (
                     <>
+                      {editingProvider?.id && editingProvider.type === 'saml' ? (
+                        <Form.Item
+                          label="SAML SP 元数据"
+                          extra="将此地址或下载的 XML 导入企业 IdP 完成 SAML 互信配置"
+                        >
+                          <Space wrap>
+                            <Text code copyable>
+                              {samlMetadataDownloadPath(editingProvider.id)}
+                            </Text>
+                            <Button
+                              icon={<DownloadOutlined />}
+                              size="small"
+                              href={samlMetadataDownloadPath(editingProvider.id)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download={`soha-sp-${editingProvider.id}.xml`}
+                            >
+                              下载 SAML SP 元数据
+                            </Button>
+                          </Space>
+                        </Form.Item>
+                      ) : null}
                       <Form.Item name="metadataUrl" label="Metadata URL">
                         <Input placeholder="https://idp.example.com/metadata" />
+                      </Form.Item>
+                      <Form.Item
+                        name="metadataXml"
+                        label={
+                          <Space size={6}>
+                            <span>IdP Metadata XML（可选）</span>
+                            {editingProvider?.hasMetadataXml ? (
+                              <Tag color="green">已保存</Tag>
+                            ) : null}
+                          </Space>
+                        }
+                      >
+                        <Input.TextArea
+                          rows={4}
+                          placeholder={
+                            editingProvider?.hasMetadataXml
+                              ? '已保存 IdP Metadata XML，留空保持不变'
+                              : '无远程 Metadata URL 时可直接粘贴 IdP Metadata XML'
+                          }
+                        />
                       </Form.Item>
                       <Form.Item name="entityId" label="Entity ID">
                         <Input placeholder="https://soha.example.com/saml/sp" />
@@ -497,8 +560,20 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="clientSecret" label="Client Secret">
-                <Input.Password />
+              <Form.Item
+                name="clientSecret"
+                label={
+                  <Space size={6}>
+                    <span>Client Secret</span>
+                    {editingProvider?.hasClientSecret ? <Tag color="green">已保存</Tag> : null}
+                  </Space>
+                }
+              >
+                <Input.Password
+                  placeholder={
+                    editingProvider?.hasClientSecret ? '已保存密钥，留空保持不变' : undefined
+                  }
+                />
               </Form.Item>
             </Col>
           </Row>
@@ -516,6 +591,15 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
       children: (
         <>
           <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="userMatchingMode"
+                label="账号匹配策略"
+                extra="默认仅按外部唯一标识匹配；开启邮箱关联时仍会跳过管理员等特权账号及曾解除绑定的账号。"
+              >
+                <Select options={LOGIN_USER_MATCHING_MODE_OPTIONS} />
+              </Form.Item>
+            </Col>
             <Col xs={24} md={12}>
               <Form.Item name="scopes" label="Scopes">
                 <TagSelect mode="tags" placeholder="openid / profile / email" />
@@ -548,6 +632,19 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
                 <Col xs={24} md={12}>
                   <Form.Item name="roleSyncMode" label="角色模式">
                     <Select options={LOGIN_SYNC_MODE_OPTIONS} />
+                  </Form.Item>
+                </Col>
+                <Col xs={24}>
+                  <Form.Item
+                    name="allowedSyncRoles"
+                    label="允许同步角色白名单"
+                    extra="留空时会自动拦截特权角色；配置后仅允许同步白名单内的角色。"
+                  >
+                    <TagSelect
+                      mode="tags"
+                      options={roleOptions}
+                      placeholder="选择或输入允许外部登录源同步的角色"
+                    />
                   </Form.Item>
                 </Col>
               </>

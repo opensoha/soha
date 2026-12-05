@@ -610,6 +610,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/mfa/step-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete MFA step-up verification for the current session */
+        post: operations["stepUpMFA"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/identity": {
         parameters: {
             query?: never;
@@ -12355,6 +12372,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/identity/providers/{identityProviderID}/saml/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityProviderID: components["parameters"]["IdentityProviderID"];
+            };
+            cookie?: never;
+        };
+        get: operations["listIdentityProviderSAMLCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/providers/{identityProviderID}/saml/certificate/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityProviderID: components["parameters"]["IdentityProviderID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stageIdentityProviderSAMLCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/providers/{identityProviderID}/saml/certificate/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityProviderID: components["parameters"]["IdentityProviderID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["promoteIdentityProviderSAMLCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/identity/providers/{identityProviderID}/saml/certificate/rotate": {
         parameters: {
             query?: never;
@@ -17273,6 +17344,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-hosting/gateway/sessions/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a hosted app gateway visitor session and invalidate its corresponding Soha Core session */
+        post: operations["revokeHostedAppGatewaySession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clusters/{clusterID}/configuration/configmaps/{name}/yaml": {
         parameters: {
             query?: never;
@@ -19938,6 +20026,7 @@ export interface components {
             };
             assignments?: components["schemas"]["IdentityApplicationAssignment"][];
             favorite?: boolean;
+            requiresStepUp?: boolean;
             /** Format: date-time */
             lastLaunchedAt?: string;
             createdBy?: string;
@@ -20740,6 +20829,35 @@ export interface components {
         SAMLMetadataValidationEnvelope: {
             data: components["schemas"]["SAMLMetadataValidation"];
         };
+        SAMLCertificateInfo: {
+            id: string;
+            providerId: string;
+            certificatePem: string;
+            fingerprintSha256: string;
+            subject?: string;
+            issuer?: string;
+            /** @enum {string} */
+            stage: "staged" | "active" | "retiring" | "retired";
+            active: boolean;
+            /** Format: date-time */
+            notBefore: string;
+            /** Format: date-time */
+            notAfter: string;
+            /** Format: date-time */
+            retireAfter?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SAMLCertificateInfoEnvelope: {
+            data: components["schemas"]["SAMLCertificateInfo"];
+        };
+        SAMLCertificateInfoListEnvelope: {
+            items: components["schemas"]["SAMLCertificateInfo"][];
+        };
+        SAMLCertificatePromoteRequest: {
+            certificateId?: string;
+            overlapSeconds?: number;
+        };
         SAMLCertificateRotateRequest: {
             overlapSeconds: number;
         };
@@ -20834,6 +20952,13 @@ export interface components {
         };
         MFAChallengeVerifyRequest: {
             response: string;
+        };
+        MFAStepUpRequest: {
+            /** @enum {string} */
+            method: "totp" | "recovery_code" | "webauthn";
+            code?: string;
+            challengeId?: string;
+            webauthn?: components["schemas"]["MFAWebAuthnResponse"];
         };
         MFARecoveryChallenge: {
             challengeId: string;
@@ -23688,6 +23813,8 @@ export interface components {
             iconUrl?: string;
             enabled: boolean;
             clientId?: string;
+            hasClientSecret?: boolean;
+            agentId?: string;
             issuer?: string;
             authorizeUrl?: string;
             tokenUrl?: string;
@@ -23697,6 +23824,9 @@ export interface components {
             frontendRedirectUrl?: string;
             scopes?: string[];
             defaultRoles?: string[];
+            allowedSyncRoles?: string[];
+            /** @enum {string} */
+            userMatchingMode?: "identifier_only" | "email_verified_link";
             userIdField?: string;
             userNameField?: string;
             emailField?: string;
@@ -23709,6 +23839,7 @@ export interface components {
             roleSyncMode?: string;
             orgSyncMode?: string;
             metadataUrl?: string;
+            hasMetadataXml?: boolean;
             entityId?: string;
         };
         LoginProviderSettingsInput: {
@@ -23720,6 +23851,7 @@ export interface components {
             clientId?: string;
             /** @description Omit or send an empty string to retain the stored secret. */
             clientSecret?: string;
+            agentId?: string;
             issuer?: string;
             authorizeUrl?: string;
             tokenUrl?: string;
@@ -23729,6 +23861,9 @@ export interface components {
             frontendRedirectUrl?: string;
             scopes?: string[];
             defaultRoles?: string[];
+            allowedSyncRoles?: string[];
+            /** @enum {string} */
+            userMatchingMode?: "identifier_only" | "email_verified_link";
             userIdField?: string;
             userNameField?: string;
             emailField?: string;
@@ -23741,6 +23876,8 @@ export interface components {
             roleSyncMode?: string;
             orgSyncMode?: string;
             metadataUrl?: string;
+            /** @description Optional raw IdP metadata XML; omit or send empty string to retain stored XML. */
+            metadataXml?: string;
             entityId?: string;
             /** @description Omit or send an empty string to retain the stored certificate. */
             certificate?: string;
@@ -41419,6 +41556,10 @@ export interface components {
             userId?: string;
             sessionId?: string;
         };
+        HostedAppGatewaySessionRevokeRequest: {
+            sessionId: string;
+            userId?: string;
+        };
         /** @enum {string} */
         HostedAppAccessDecisionKind: "allow" | "unauthenticated" | "forbidden" | "offline" | "not_found";
         HostedAppGatewayAccessDecision: {
@@ -43169,6 +43310,10 @@ export type SAMLMetadataInput = components['schemas']['SAMLMetadataInput'];
 export type SAMLMetadataImportRequest = components['schemas']['SAMLMetadataImportRequest'];
 export type SAMLMetadataValidation = components['schemas']['SAMLMetadataValidation'];
 export type SAMLMetadataValidationEnvelope = components['schemas']['SAMLMetadataValidationEnvelope'];
+export type SAMLCertificateInfo = components['schemas']['SAMLCertificateInfo'];
+export type SAMLCertificateInfoEnvelope = components['schemas']['SAMLCertificateInfoEnvelope'];
+export type SAMLCertificateInfoListEnvelope = components['schemas']['SAMLCertificateInfoListEnvelope'];
+export type SAMLCertificatePromoteRequest = components['schemas']['SAMLCertificatePromoteRequest'];
 export type SAMLCertificateRotateRequest = components['schemas']['SAMLCertificateRotateRequest'];
 export type SAMLCertificateRotation = components['schemas']['SAMLCertificateRotation'];
 export type SAMLCertificateRotationEnvelope = components['schemas']['SAMLCertificateRotationEnvelope'];
@@ -43186,6 +43331,7 @@ export type MFAWebAuthnRequestOptions = components['schemas']['MFAWebAuthnReques
 export type MFAWebAuthnRequestOptionsEnvelope = components['schemas']['MFAWebAuthnRequestOptionsEnvelope'];
 export type MFAWebAuthnResponse = components['schemas']['MFAWebAuthnResponse'];
 export type MFAChallengeVerifyRequest = components['schemas']['MFAChallengeVerifyRequest'];
+export type MFAStepUpRequest = components['schemas']['MFAStepUpRequest'];
 export type MFARecoveryChallenge = components['schemas']['MFARecoveryChallenge'];
 export type MFARecoveryChallengeEnvelope = components['schemas']['MFARecoveryChallengeEnvelope'];
 export type MFAChallengeResult = components['schemas']['MFAChallengeResult'];
@@ -45620,6 +45766,7 @@ export type HostedAppTicketExchangeRequest = components['schemas']['HostedAppTic
 export type HostedAppTicketExchangeResult = components['schemas']['HostedAppTicketExchangeResult'];
 export type HostedAppTicketExchangeResponse = components['schemas']['HostedAppTicketExchangeResponse'];
 export type HostedAppGatewayAccessCheckRequest = components['schemas']['HostedAppGatewayAccessCheckRequest'];
+export type HostedAppGatewaySessionRevokeRequest = components['schemas']['HostedAppGatewaySessionRevokeRequest'];
 export type HostedAppAccessDecisionKind = components['schemas']['HostedAppAccessDecisionKind'];
 export type HostedAppGatewayAccessDecision = components['schemas']['HostedAppGatewayAccessDecision'];
 export type AppHostingGatewayAccessDecision = components['schemas']['AppHostingGatewayAccessDecision'];
@@ -47252,6 +47399,35 @@ export interface operations {
                     "application/json": components["schemas"]["StreamTicketEnvelope"];
                 };
             };
+        };
+    };
+    stepUpMFA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MFAStepUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Verified MFA step-up result and updated session authentication methods. */
+            200: {
+                headers: {
+                    /** @description no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MFAChallengeResultEnvelope"];
+                };
+            };
+            400: components["responses"]["IdentityError"];
+            401: components["responses"]["IdentityError"];
+            409: components["responses"]["IdentityError"];
         };
     };
     getIdentitySettings: {
@@ -71519,6 +71695,81 @@ export interface operations {
             404: components["responses"]["IdentityError"];
         };
     };
+    listIdentityProviderSAMLCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityProviderID: components["parameters"]["IdentityProviderID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active, staged, and retiring SAML IdP signing certificates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SAMLCertificateInfoListEnvelope"];
+                };
+            };
+            404: components["responses"]["IdentityError"];
+        };
+    };
+    stageIdentityProviderSAMLCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityProviderID: components["parameters"]["IdentityProviderID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newly staged SAML IdP signing certificate published alongside the active certificate in metadata. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SAMLCertificateInfoEnvelope"];
+                };
+            };
+            400: components["responses"]["IdentityError"];
+            404: components["responses"]["IdentityError"];
+        };
+    };
+    promoteIdentityProviderSAMLCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityProviderID: components["parameters"]["IdentityProviderID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SAMLCertificatePromoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Promoted active certificate and retiring certificate summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SAMLCertificateRotationEnvelope"];
+                };
+            };
+            400: components["responses"]["IdentityError"];
+            404: components["responses"]["IdentityError"];
+        };
+    };
     rotateIdentityProviderSAMLCertificate: {
         parameters: {
             query?: never;
@@ -83090,6 +83341,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HostedAppGatewayAccessCheckResponse"];
                 };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revokeHostedAppGatewaySession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostedAppGatewaySessionRevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Hosted app gateway session revoked. */
+            204: {
+                headers: {
+                    /** @description no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];

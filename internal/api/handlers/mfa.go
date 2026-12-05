@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
+	appmfa "github.com/opensoha/soha/internal/application/mfa"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -113,6 +116,49 @@ func (h *MFAHandler) VerifyWebAuthnChallenge(c *gin.Context) {
 		return
 	}
 	item, err := h.service.VerifyWebAuthnChallenge(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), sessionID(c), c.Param("mfaChallengeID"), request)
+	if err != nil {
+		writeMFAError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, item)
+}
+
+type MFAStepUpService interface {
+	StepUp(context.Context, domainidentity.Principal, string, appmfa.StepUpRequest) (sohaapi.MFAChallengeResult, error)
+}
+
+type mfaStepUpPayload struct {
+	Method      string                      `json:"method"`
+	Code        string                      `json:"code"`
+	ChallengeID string                      `json:"challengeId"`
+	WebAuthn    *sohaapi.MFAWebAuthnResponse `json:"webauthn"`
+}
+
+func (h *MFAHandler) StepUp(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	stepUpSvc, ok := h.service.(MFAStepUpService)
+	if !ok || stepUpSvc == nil {
+		apiresponse.Error(c, http.StatusServiceUnavailable, "service_unavailable", "MFA step-up is not configured")
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10)
+	dec := json.NewDecoder(c.Request.Body)
+	dec.DisallowUnknownFields()
+	var payload mfaStepUpPayload
+	if err := dec.Decode(&payload); err != nil || !errors.Is(dec.Decode(&struct{}{}), io.EOF) {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid MFA step-up payload")
+		return
+	}
+	if payload.WebAuthn != nil && !validWebAuthnResponse(*payload.WebAuthn) {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid WebAuthn response")
+		return
+	}
+	item, err := stepUpSvc.StepUp(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), sessionID(c), appmfa.StepUpRequest{
+		Method:      payload.Method,
+		Code:        payload.Code,
+		ChallengeID: payload.ChallengeID,
+		WebAuthn:    payload.WebAuthn,
+	})
 	if err != nil {
 		writeMFAError(c, err)
 		return
