@@ -8,11 +8,6 @@ const { Text } = Typography
 
 type MountKind = 'server' | 'switch' | 'network_device'
 
-/**
- * Visual interactive rack U-slot elevation panel used inside Machine Room draw mode.
- * Admins click any empty U slot to mount a server/switch/network device directly,
- * or click a mounted asset to inspect / delete it while watching the 3D rack update live.
- */
 export function RackElevationPanel({
   rack,
   allPlacements,
@@ -37,7 +32,6 @@ export function RackElevationPanel({
   const [unitHeight, setUnitHeight] = useState<number>(2)
   const [labelInput, setLabelInput] = useState('')
 
-  // Map each U (1..totalUnits) to occupying placement
   const slotMap = new Map<number, SpaceMapPlacementInput>()
   for (const item of mounted) {
     const start = item.startUnit ?? 1

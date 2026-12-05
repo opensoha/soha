@@ -61,7 +61,6 @@ function getRackTelemetryTexture(
   ctx.strokeStyle = statusHex
   ctx.stroke()
 
-  // Status dot + Rack name
   ctx.beginPath()
   ctx.arc(28, 34, 8, 0, Math.PI * 2)
   ctx.fillStyle = statusHex
@@ -72,7 +71,6 @@ function getRackTelemetryTexture(
   ctx.textBaseline = 'middle'
   ctx.fillText(summary.rackLabel, 46, 35)
 
-  // Right U-capacity chip
   const uText = `${summary.usedUnits}/${summary.totalUnits}U`
   ctx.font = '600 18px ui-monospace, SFMono-Regular, monospace'
   ctx.fillStyle = isDark ? '#94a3b8' : '#475569'
@@ -80,7 +78,6 @@ function getRackTelemetryTexture(
   ctx.fillText(uText, w - 20, 35)
   ctx.textAlign = 'left'
 
-  // Live Prometheus / SNMP telemetry readout line
   const line2 =
     overlayMode === 'network'
       ? `SNMP ${summary.portsUp}/${summary.portsTotal} UP · ${(summary.rxGbps + summary.txGbps).toFixed(1)} Gbps`
@@ -92,7 +89,6 @@ function getRackTelemetryTexture(
   ctx.fillStyle = isDark ? '#cbd5e1' : '#334155'
   ctx.fillText(line2, 22, 76)
 
-  // Mini fill bar at bottom
   const fillPct =
     overlayMode === 'network'
       ? Math.min(100, Math.round(((summary.rxGbps + summary.txGbps) / 30) * 100))
@@ -111,7 +107,6 @@ function getRackTelemetryTexture(
   return tex
 }
 
-/** Corner-bracket architectural selection pad replacing debug Box3Helper */
 export function SelectionFootprint({
   width,
   depth,
@@ -177,7 +172,6 @@ export function SelectionFootprint({
   )
 }
 
-/** Subtle animated floor aura for recently active seats/racks */
 function ActivePulseRing({
   color,
   radius,
@@ -275,7 +269,6 @@ export function OfficeSeatModel({
         onPointerDown(item.id, e)
       }}
     >
-      {/* Architectural selection/hover pad */}
       {!ghost && (
         <SelectionFootprint
           width={1.16}
@@ -287,12 +280,10 @@ export function OfficeSeatModel({
         />
       )}
 
-      {/* Active foreground breathing aura (suppressed on dense 60+ seat HQ floors for crispness & 60fps) */}
       {!ghost && active && !compactMode && (
         <ActivePulseRing color={theme.success} radius={0.62} motion={motion} />
       )}
 
-      {/* Desk top with chamfered corners */}
       <RoundedBox
         args={[1.16, 0.055, 0.62]}
         radius={0.022}
@@ -312,7 +303,6 @@ export function OfficeSeatModel({
         />
       </RoundedBox>
 
-      {/* Subtle accent trim strip along front desk edge */}
       {occupied && !ghost && (
         <mesh position={[0, 0.73, 0.132]}>
           <boxGeometry args={[1.08, 0.018, 0.008]} />
@@ -325,7 +315,6 @@ export function OfficeSeatModel({
         </mesh>
       )}
 
-      {/* Tapered metallic desk legs + side rails */}
       {([-0.5, 0.5] as const).map((lx) => (
         <group key={lx} position={[lx, 0, -0.18]}>
           <mesh position={[0, 0.355, -0.23]} castShadow={!ghost}>
@@ -361,7 +350,6 @@ export function OfficeSeatModel({
         </group>
       ))}
 
-      {/* Desk mat & slim keyboard */}
       {!ghost && (
         <>
           <RoundedBox args={[0.56, 0.006, 0.24]} radius={0.003} position={[0, 0.761, -0.05]}>
@@ -376,9 +364,7 @@ export function OfficeSeatModel({
         </>
       )}
 
-      {/* Sleek widescreen monitor + stand */}
       <group position={[0, 0.76, -0.34]}>
-        {/* Base plate & neck */}
         <RoundedBox args={[0.18, 0.012, 0.13]} radius={0.005} position={[0, 0.006, 0]}>
           <meshStandardMaterial
             color={theme.deskLeg}
@@ -398,7 +384,6 @@ export function OfficeSeatModel({
             opacity={ghost ? 0.5 : 1}
           />
         </mesh>
-        {/* Display housing */}
         <RoundedBox
           args={[0.56, 0.31, 0.024]}
           radius={0.01}
@@ -414,7 +399,6 @@ export function OfficeSeatModel({
             opacity={ghost ? 0.5 : 1}
           />
         </RoundedBox>
-        {/* Illuminated display panel */}
         {!ghost && (
           <mesh position={[0, 0.25, 0.014]}>
             <planeGeometry args={[0.535, 0.285]} />
@@ -431,9 +415,7 @@ export function OfficeSeatModel({
         )}
       </group>
 
-      {/* Ergonomic task chair (positioned with comfortable knee & backrest clearance for seated avatars) */}
       <group position={[0, 0, 0.38]}>
-        {/* Five-star caster hub */}
         <mesh position={[0, 0.06, 0]}>
           <cylinderGeometry args={[0.045, 0.045, 0.04, 16]} />
           <meshStandardMaterial color={theme.chairFrame} roughness={0.4} metalness={0.6} />
@@ -457,7 +439,6 @@ export function OfficeSeatModel({
             </mesh>
           )
         })}
-        {/* Pneumatic column */}
         <mesh position={[0, 0.24, 0]}>
           <cylinderGeometry args={[0.026, 0.03, 0.34, 14]} />
           <meshStandardMaterial
@@ -468,7 +449,6 @@ export function OfficeSeatModel({
             opacity={ghost ? 0.45 : 1}
           />
         </mesh>
-        {/* Rounded seat cushion */}
         <RoundedBox
           args={[0.44, 0.075, 0.42]}
           radius={0.032}
@@ -486,7 +466,6 @@ export function OfficeSeatModel({
             opacity={ghost ? 0.5 : 1}
           />
         </RoundedBox>
-        {/* Contoured backrest */}
         <RoundedBox
           args={[0.4, occupied ? 0.42 : 0.34, 0.065]}
           radius={0.028}
@@ -507,7 +486,6 @@ export function OfficeSeatModel({
         </RoundedBox>
       </group>
 
-      {/* Crisp floating label pill */}
       {!ghost && showLabel && (
         <Html
           position={[0, 1.32, -0.1]}
@@ -538,13 +516,6 @@ export function OfficeSeatModel({
   )
 }
 
-/**
- * High-performance GPU Instanced renderer for dense 20–100+ seat HQ floors.
- * - Automatically detects side-by-side seat rows and joins adjacent desks into continuous
- *   connected workstation benches (连排工位) with frosted acoustic front privacy dividers (隔板)!
- * - Renders crisp, backlit desktop IDE/Dashboard screens (emissiveMap), keyboards, monitor stands,
- *   per-seat online status LEDs, and ergonomic chairs in minimal GPU draw calls.
- */
 export function InstancedOfficeSeats({
   seats,
   theme,
@@ -581,7 +552,6 @@ export function InstancedOfficeSeats({
   const count = seats.length
   const legCount = count * 2
 
-  // Precompute bench connectivity (adjacent desks in same row join seamlessly into connected benches)
   const seatMeta = useMemo(() => {
     const activeIndices: number[] = []
     const idleIndices: number[] = []
@@ -646,7 +616,6 @@ export function InstancedOfficeSeats({
         deskTopRef.current.setColorAt(i, occupied ? colDesktopOcc : colDesktop)
       }
 
-      // Acoustic frosted desk privacy screen along connected bench rows
       if (dividerRef.current) {
         if (span.hasDivider) {
           dummy.position.set(x + span.offsetX, 0.96, z - 0.49)
@@ -700,7 +669,6 @@ export function InstancedOfficeSeats({
         monitorRef.current.setMatrixAt(i, dummy.matrix)
       }
 
-      // Per-seat desk-corner live activity indicator beacon
       if (statusLedRef.current) {
         dummy.position.set(x + 0.38, 0.774, z - 0.28)
         dummy.scale.set(0.075, 0.022, 0.075)
@@ -742,7 +710,6 @@ export function InstancedOfficeSeats({
       }
     })
 
-    // Populate backlit crisp active & standby display panels (un-tinted so UI graphics stay razor-sharp!)
     if (activeScreenRef.current) {
       seatMeta.activeIndices.forEach((seatIdx, instIdx) => {
         const seat = seats[seatIdx]
@@ -831,7 +798,6 @@ export function InstancedOfficeSeats({
         <meshStandardMaterial roughness={0.44} metalness={0.06} />
       </instancedMesh>
 
-      {/* Acoustic privacy dividers along connected workstation benches */}
       <instancedMesh ref={dividerRef} args={[undefined, undefined, count]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial
@@ -868,7 +834,6 @@ export function InstancedOfficeSeats({
         <meshStandardMaterial color={theme.monitorBody} roughness={0.42} metalness={0.28} />
       </instancedMesh>
 
-      {/* Crisp backlit active workstation screens (IDE + live telemetry UI) */}
       {seatMeta.activeIndices.length > 0 && (
         <instancedMesh
           ref={activeScreenRef}
@@ -887,7 +852,6 @@ export function InstancedOfficeSeats({
         </instancedMesh>
       )}
 
-      {/* Standby / idle workstation screens */}
       {seatMeta.idleIndices.length > 0 && (
         <instancedMesh
           ref={idleScreenRef}
@@ -906,7 +870,6 @@ export function InstancedOfficeSeats({
         </instancedMesh>
       )}
 
-      {/* Per-seat live online status LED beacon */}
       <instancedMesh ref={statusLedRef} args={[undefined, undefined, count]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial />
@@ -1072,7 +1035,6 @@ export function RackCabinetModel({
         />
       )}
 
-      {/* Heavy steel plinth base */}
       <mesh position={[0, RACK_BASE / 2, 0]} castShadow={!ghost} receiveShadow={!ghost}>
         <boxGeometry args={[RACK_WIDTH, RACK_BASE, RACK_DEPTH]} />
         <meshStandardMaterial
@@ -1086,7 +1048,6 @@ export function RackCabinetModel({
         />
       </mesh>
 
-      {/* Top crown with cable pass-through & illuminated status strip */}
       <mesh position={[0, height + 0.05, 0]} castShadow={!ghost}>
         <boxGeometry args={[RACK_WIDTH, 0.1, RACK_DEPTH]} />
         <meshStandardMaterial
@@ -1111,7 +1072,6 @@ export function RackCabinetModel({
         </mesh>
       )}
 
-      {/* 4 vertical corner posts */}
       {([-halfW, halfW] as const).map((px) =>
         ([-halfD, halfD] as const).map((pz) => (
           <mesh key={`${px}:${pz}`} position={[px, height / 2, pz]} castShadow={!ghost}>
@@ -1127,7 +1087,6 @@ export function RackCabinetModel({
         )),
       )}
 
-      {/* Front-left live Prometheus / SNMP vertical telemetry bar */}
       {!ghost && telemetry && (
         <group position={[-halfW, RACK_BASE + 0.06, RACK_DEPTH / 2 + 0.008]}>
           <mesh position={[0, (height - RACK_BASE - 0.12) / 2, 0]}>
@@ -1146,7 +1105,6 @@ export function RackCabinetModel({
         </group>
       )}
 
-      {/* Back solid steel enclosure + recessed side panels */}
       <mesh position={[0, (height + RACK_BASE) / 2, -halfD]} castShadow={!ghost}>
         <boxGeometry args={[RACK_WIDTH - 0.08, height - RACK_BASE, 0.04]} />
         <meshStandardMaterial
@@ -1170,7 +1128,6 @@ export function RackCabinetModel({
         </mesh>
       ))}
 
-      {/* Subtle perforated front cabinet door (lightweight standard material) */}
       {!ghost && (
         <mesh position={[0, (height + RACK_BASE) / 2, RACK_DEPTH / 2 - 0.012]}>
           <planeGeometry args={[RACK_WIDTH - 0.12, height - RACK_BASE - 0.04]} />
@@ -1186,7 +1143,6 @@ export function RackCabinetModel({
         </mesh>
       )}
 
-      {/* 5U precision rail markers */}
       {!ghost &&
         Array.from({ length: Math.floor(units / 5) }, (_, idx) => {
           const u = (idx + 1) * 5
@@ -1201,7 +1157,6 @@ export function RackCabinetModel({
           )
         })}
 
-      {/* GPU Sprite Top-of-Rack Telemetry Board (Prometheus CPU/Temp/Power + SNMP ports) */}
       {!ghost && headerTexture && (
         <sprite position={[0, height + 0.44, 0.05]} scale={[1.56, 0.455, 1]} renderOrder={14}>
           <spriteMaterial map={headerTexture} transparent depthTest={false} depthWrite={false} />
@@ -1333,7 +1288,6 @@ export function EquipmentAssetModel({
         onPointerDown(item.id, e)
       }}
     >
-      {/* Standalone floor footprint & rubber feet */}
       {!mounted && !ghost && (
         <SelectionFootprint
           width={breadth}
@@ -1345,7 +1299,6 @@ export function EquipmentAssetModel({
         />
       )}
 
-      {/* Metallic chassis body */}
       <mesh
         position={[0, height / 2, mounted ? 0.04 : 0]}
         castShadow={!ghost && !mounted}
@@ -1363,7 +1316,6 @@ export function EquipmentAssetModel({
         />
       </mesh>
 
-      {/* High-detail procedural front bezel */}
       {!ghost && (
         <mesh position={[0, height / 2, (mounted ? 0.04 : 0) + depth / 2 + 0.004]}>
           <planeGeometry args={[breadth - 0.016, height - 0.008]} />
@@ -1377,7 +1329,6 @@ export function EquipmentAssetModel({
         </mesh>
       )}
 
-      {/* Live front telemetry LED strip per mounted/standalone asset */}
       {!ghost && telemetry && (
         <mesh position={[breadth / 2 - 0.045, height / 2, (mounted ? 0.04 : 0) + depth / 2 + 0.009]}>
           <boxGeometry args={[0.04, Math.max(0.022, height * 0.58), 0.01]} />
@@ -1390,7 +1341,6 @@ export function EquipmentAssetModel({
         </mesh>
       )}
 
-      {/* Highlight frame when rack-mounted item is selected */}
       {mounted && (selected || hovered) && !ghost && (
         <mesh position={[0, height / 2, RACK_DEPTH / 2 + 0.012]}>
           <boxGeometry args={[breadth + 0.05, height + 0.022, 0.016]} />
@@ -1428,9 +1378,6 @@ export function EquipmentAssetModel({
   )
 }
 
-/**
- * Overhead Fiber Ladder & Animated SNMP Uplink Arcs between racks and core network gear.
- */
 export function MachineRoomFiberLinks3D({
   placements,
   overlayMode,
@@ -1502,7 +1449,6 @@ export function MachineRoomFiberLinks3D({
   )
 }
 
-/** Architectural floor slab with subtle glass/steel perimeter curb and crisp grid */
 export function ArchitecturalFloor({
   width,
   depth,
@@ -1556,7 +1502,6 @@ export function ArchitecturalFloor({
   const step = Math.max(1, 10 ** Math.max(0, Math.ceil(Math.log10(Math.max(width, depth) / 40))))
   const majorEvery = isMachine ? 2 : 5
 
-  // Build crisp dual-weight architectural floor grid
   const { majorPositions, minorPositions } = useMemo(() => {
     if (hasCustomPerimeter) {
       return { majorPositions: new Float32Array(0), minorPositions: new Float32Array(0) }
@@ -1598,7 +1543,6 @@ export function ArchitecturalFloor({
   if (hasCustomPerimeter && polygonShape) {
     return (
       <group>
-        {/* Sculpted polygonal extruded architectural plinth slab matching CAD silhouette */}
         <mesh position={[0, -0.26, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <extrudeGeometry
             args={[
@@ -1615,7 +1559,6 @@ export function ArchitecturalFloor({
           <meshStandardMaterial color={edgeColor} roughness={0.55} metalness={0.18} />
         </mesh>
 
-        {/* Main walkable sculpted floor deck */}
         <mesh
           position={[0, 0.001, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
@@ -1643,7 +1586,6 @@ export function ArchitecturalFloor({
           <meshStandardMaterial color={topColor} roughness={0.72} metalness={0.04} />
         </mesh>
 
-        {/* Crisp perimeter architectural hairline outline */}
         {perimeterOutline && (
           <Line
             points={perimeterOutline}
@@ -1659,7 +1601,6 @@ export function ArchitecturalFloor({
 
   return (
     <group>
-      {/* Plinth architectural base slab */}
       <RoundedBox
         args={[width + 0.24, 0.22, depth + 0.24]}
         radius={0.04}
@@ -1670,7 +1611,6 @@ export function ArchitecturalFloor({
         <meshStandardMaterial color={edgeColor} roughness={0.55} metalness={isMachine ? 0.4 : 0.15} />
       </RoundedBox>
 
-      {/* Main walkable floor surface */}
       <mesh
         position={[width / 2, -0.006, depth / 2]}
         receiveShadow
@@ -1701,7 +1641,6 @@ export function ArchitecturalFloor({
         />
       </mesh>
 
-      {/* Perimeter architectural curb frame */}
       <mesh position={[width / 2, curbHeight / 2, -curbThick / 2]} receiveShadow>
         <boxGeometry args={[width + curbThick * 2, curbHeight, curbThick]} />
         <meshStandardMaterial color={curbColor} roughness={0.4} metalness={isMachine ? 0.5 : 0.18} />
@@ -1719,7 +1658,6 @@ export function ArchitecturalFloor({
         <meshStandardMaterial color={curbColor} roughness={0.4} metalness={isMachine ? 0.5 : 0.18} />
       </mesh>
 
-      {/* Subtle translucent architectural glass back-wall accent (gives unmistakable room depth!) */}
       <mesh position={[width / 2, curbHeight + 0.28, -curbThick / 2]}>
         <boxGeometry args={[width, 0.52, 0.025]} />
         <meshPhysicalMaterial
@@ -1733,7 +1671,6 @@ export function ArchitecturalFloor({
         />
       </mesh>
 
-      {/* Subtle accent rail along top of glass back-wall */}
       <mesh position={[width / 2, curbHeight + 0.545, -curbThick / 2]}>
         <boxGeometry args={[width, 0.016, 0.032]} />
         <meshStandardMaterial
@@ -1745,7 +1682,6 @@ export function ArchitecturalFloor({
         />
       </mesh>
 
-      {/* Dual-weight floor grid lines */}
       {minorPositions.length > 0 && (
         <lineSegments>
           <bufferGeometry>

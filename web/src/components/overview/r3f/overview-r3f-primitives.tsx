@@ -46,7 +46,6 @@ export function resolveTelemetryNode(
   return { id, label: fallbackTitle, title: fallbackTitle, status: fallbackStatus }
 }
 
-/** Crisp offline studio lighting tuned for frosted architectural glass & hairline edges */
 export function OverviewStudioRig({ palette }: { palette: OverviewR3FPalette }) {
   return (
     <>
@@ -96,11 +95,6 @@ export function OverviewStudioRig({ palette }: { palette: OverviewR3FPalette }) 
   )
 }
 
-/**
- * Architectural CAD / Precision Drafting Floor:
- * Concentric hairline circles, calibrated degree tick marks, subtle crosshair axes,
- * and rotating outer scanner sweep — zero bulky opaque floor discs.
- */
 export function ArchitecturalGridFloor({
   radius = 3.9,
   y = -1.45,
@@ -165,7 +159,6 @@ export function ArchitecturalGridFloor({
 
   return (
     <group position={[0, y, 0]}>
-      {/* Concentric hairline rings */}
       {[1, 0.72, 0.44].map((ratio, idx) => (
         <mesh key={ratio} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]}>
           <ringGeometry args={[radius * ratio - 0.011, radius * ratio, 96]} />
@@ -178,7 +171,6 @@ export function ArchitecturalGridFloor({
         </mesh>
       ))}
 
-      {/* Calibrated radial degree ticks */}
       <instancedMesh ref={ticksRef} args={[undefined, undefined, tickCount]}>
         <boxGeometry args={[1, 0.004, 0.012]} />
         <meshBasicMaterial
@@ -188,7 +180,6 @@ export function ArchitecturalGridFloor({
         />
       </instancedMesh>
 
-      {/* Subtle rotating scanner hairline arc */}
       <mesh ref={sweepRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]}>
         <ringGeometry args={[radius - 0.025, radius + 0.012, 64, 1, 0, Math.PI * 0.42]} />
         <meshBasicMaterial
@@ -199,7 +190,6 @@ export function ArchitecturalGridFloor({
         />
       </mesh>
 
-      {/* Technical crosshair & 45° guide hairlines */}
       <Line points={axisPoints.x} color={palette.hairline} lineWidth={0.8} transparent opacity={lineOpacity} />
       <Line points={axisPoints.z} color={palette.hairline} lineWidth={0.8} transparent opacity={lineOpacity} />
       <Line
@@ -226,7 +216,6 @@ export function ArchitecturalGridFloor({
   )
 }
 
-/** Subtle ambient spatial telemetry motes for effortless 3D depth on parallax/orbit */
 export function KineticParticlesField({
   palette,
   motion,
@@ -284,10 +273,6 @@ export function KineticParticlesField({
   )
 }
 
-/**
- * Razor-thin architectural optical conduit with directional glowing light-streak packets.
- * Brightens and accelerates smoothly when connected to the focused/hovered node!
- */
 export function LaserConduit({
   from,
   to,
@@ -373,14 +358,6 @@ export function LaserConduit({
   )
 }
 
-/**
- * Interactive Architectural Telemetry Anchor:
- * - Spring lift + scale on hover/focus
- * - Focus isolation dimming when another node is active
- * - Crisp vertical laser drop-line anchoring to the drafting floor (`floorY`)
- * - Animated expanding shockwave ripple + calibration reticle when hovered/focused
- * - Clean minimal floating label pill (never obscures geometry)
- */
 export function TelemetryAnchor({
   node,
   position,
@@ -463,7 +440,6 @@ export function TelemetryAnchor({
 
   return (
     <group position={position}>
-      {/* Crisp vertical technical drop-line down to the floor reticle */}
       <Line
         points={dropPoints}
         color={focused ? color : palette.hairline}
@@ -475,7 +451,6 @@ export function TelemetryAnchor({
         opacity={focused ? 0.85 : dimmed ? 0.15 : 0.38}
       />
 
-      {/* Floor anchor reticle + hover shockwave ripple */}
       <group position={[0, -dropHeight + 0.004, 0]}>
         <mesh ref={reticleRef} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.22, 0.25, 24, 1, 0, Math.PI * 1.55]} />
@@ -502,7 +477,6 @@ export function TelemetryAnchor({
         </mesh>
       </group>
 
-      {/* Interactive animated 3D architectural module */}
       <group
         ref={liftRef}
         onClick={handleClick}
@@ -543,7 +517,6 @@ export function TelemetryAnchor({
   )
 }
 
-/** Helper to render a crisp frosted glass volume with razor-sharp <Edges> outline */
 export function ArchitecturalGlassMesh({
   color,
   edgeColor,

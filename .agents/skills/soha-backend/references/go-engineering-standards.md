@@ -29,7 +29,7 @@ Apply this reference to production Go changes in the `soha` repository. Reposito
 
 ## Idiomatic Construction
 
-- Run `gofmt`; use clear package and identifier names, early returns, field-named composite literals, and comments that explain decisions rather than syntax.
+- Run `gofmt`; use clear package and identifier names, early returns, and field-named composite literals. Keep comments strictly to machine directives (`// #nosec`, `//nolint:<linter> // <reason>`, `//go:build`, `//go:embed`, `// Code generated`), `shortcut:` debt markers, and single-line `why` invariants (lock order, security fences, protocol boundaries, disposal order) that code and types cannot express; omit restating doc comments, ASCII dividers, and compromise excuses.
 - Put `context.Context` first and propagate request cancellation. Bound external calls, retries, queues, reads, response sizes, and goroutine lifetimes.
 - Wrap errors with operation context and `%w`; inspect with `errors.Is` or `errors.As`. Return stable public error codes/messages and log only redacted internal causes.
 - Acquire resources and immediately arrange cleanup. Report close/flush errors when durability matters.
@@ -47,8 +47,8 @@ Apply this reference to production Go changes in the `soha` repository. Reposito
 
 ## Complexity and Duplication
 
-- Production cyclomatic complexity must remain at or below 20. Split complex functions into named business steps, not anonymous indirection.
-- Run `make complexity-check` for every production Go change. Use `make complexity-report` to inspect `cyclop`, `dupl`, `funlen`, and `maintidx` findings.
+- Production cyclomatic complexity must remain at or below 20 with zero exemptions in `Makefile` (`complexity-check`). Split complex functions into named business steps, not anonymous indirection.
+- Run `make complexity-check` for every production Go change. Use `make complexity-report` to inspect `cyclop`, `dupl`, `funlen`, and `maintidx` findings; eliminate root causes instead of adding `//nolint:dupl` or `//nolint:funlen` suppressions in production code.
 - Treat duplicated direct/agent branches as a design defect. Route once through typed capabilities and keep connection-specific adapters behind the port.
 - Review each remaining duplication finding semantically. Typed wrappers, metric families, and adapter cache patterns may be clearer when explicit.
 
@@ -60,7 +60,7 @@ Run focused package and boundary tests during development. For a local lint repr
 - Do not accept a `go mod tidy` diff accidentally. Review dependency and checksum changes before keeping them. CI must run tidy on a clean checkout and fail if it produces a diff.
 - Keep the existing incremental lint baseline: changed code must introduce zero new issues. Resolve the baseline from the actual PR base or configured upstream; do not assume `origin/main` exists or is current.
 - Use table-driven named subtests for behavior matrices. Test observable contracts, failure paths, boundary rejection, cancellation, terminal states, retry, stale callbacks, and typed-nil construction where relevant.
-- Existing Go test discovery runs recursive import checks in `internal/application/dependency_boundary_test.go` and `internal/domain/dependency_boundary_test.go`. The application check freezes pre-existing SDK imports and selected connector HTTP symbols at exact file/dependency pairs; each has an owner and must disappear when its source dependency does. These are migration debt, not permission for new imports or directory-wide exceptions.
+- Existing Go boundary gates (`scripts/check-go-boundaries` and `internal/{api,application,domain}/dependency_boundary_test.go`) enforce zero legacy exceptions for application imports, API-to-infrastructure imports, unbounded HTTP clients, and repository dynamic `fmt.Sprintf` SQL. Never re-add historical allowlist entries or relax budgets; keep SQL static via closed switches or lookup maps and inject infrastructure through narrow ports.
 - Gateway/console transport and VM Handler checks cover their named production families. Handler capability checks follow the actual consumer fields and embedded interfaces. These static checks do not prove authorization, transaction, replay, startup or protocol behavior; run the affected owner's semantic tests and report uncovered paths rather than claiming a universal architecture gate.
 - Run `go test -race` for all concurrency, cache, stream, runner, lease, and lifecycle changes even when the focused package test passes.
 - Stage the built `web/dist` artifact before the `embedassets` build. For release or image changes, use the real multi-stage Docker build rather than treating an unstaged backend-only build as equivalent.

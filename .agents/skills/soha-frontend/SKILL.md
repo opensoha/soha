@@ -63,6 +63,10 @@ from Root with its shared lockfile, or invoke scripts with `--workspace web`.
 - Navigation may already identify a collection: avoid repeating its large title/copy/icon in
   content, while preserving a semantic accessible heading. A useful resource identity/action
   region remains valid. Follow soha-design for the distinction and real branding.
+- Keep code comments to machine directives (`@vitest-environment`, `@ts-expect-error` in tests),
+  `shortcut:` debt markers, and single-line non-obvious `why` invariants (e.g. WebGL/R3F disposal
+  order or coordinate quirks); avoid decorative ASCII banners, restating JSX/component comments,
+  `eslint-disable`, or `@ts-ignore`.
 
 ## Table task contract
 

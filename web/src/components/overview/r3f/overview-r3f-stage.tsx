@@ -133,7 +133,6 @@ function VariantScene({
   useFrame(({ pointer }, delta) => {
     if (!rootRef.current) return
     const k = sceneProps.motion ? Math.min(1, delta * 4.5) : 1
-    // Crisp, tactile pointer parallax tilt when moving across the dedicated R3F canvas
     const targetRotY = sceneProps.motion ? pointer.x * 0.14 : 0
     const targetRotX = sceneProps.motion ? -pointer.y * 0.07 : 0
     rootRef.current.rotation.y = MathUtils.lerp(rootRef.current.rotation.y, targetRotY, k)

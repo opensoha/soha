@@ -85,6 +85,7 @@ import (
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	dbinfra "github.com/opensoha/soha/internal/infrastructure/db"
 	feishudirectory "github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu"
+	directoryproviders "github.com/opensoha/soha/internal/infrastructure/directoryconnector/providers"
 	"github.com/opensoha/soha/internal/infrastructure/endpointcredentials"
 	executionbackendinfra "github.com/opensoha/soha/internal/infrastructure/executionbackend"
 	gitlabinfra "github.com/opensoha/soha/internal/infrastructure/gitlab"
@@ -290,7 +291,7 @@ type coreServices struct {
 	applicationOnboardingService   *appproviderportal.OnboardingService
 	directorySyncService           *appdirectorysync.Service
 	directoryConnections           *appdirectorysync.ConnectionService
-	directorySyncConnectors        *directorysynchandler.Registry
+	directorySyncConnectors        *directoryproviders.Registry
 	pluginExtensions               *appplugin.ExtensionRegistry
 }
 
@@ -566,7 +567,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	))
 	samlLoginRuntime := samlinfra.NewLoginRuntime()
 	settingsService.SetSAMLMetadataPinner(samlLoginRuntime)
-	directorySyncConnectors := directorysynchandler.NewRegistry(directorysynchandler.TokenResolver(
+	directorySyncConnectors := directoryproviders.NewRegistry(directoryproviders.TokenResolver(
 		feishudirectory.NewTenantTokenResolver(settingsService, nil, ""),
 	), settingsService, repos.directorySyncRepository)
 

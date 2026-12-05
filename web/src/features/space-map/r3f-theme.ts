@@ -5,10 +5,8 @@ import { usePreferencesStore } from '@/stores/preferences-store'
 export interface SpaceThemePalette {
   isDark: boolean
   modeKey: string
-  // Backdrop & atmospheric tones
   backdrop: string
   fogColor: string
-  // Floor & architectural framing
   officeFloorTop: string
   officeFloorEdge: string
   officeWallCurb: string
@@ -20,7 +18,6 @@ export interface SpaceThemePalette {
   machineGridMajor: string
   machineGridMinor: string
   machineAisleTint: string
-  // Office furniture materials
   deskTop: string
   deskOccupiedTop: string
   deskEdge: string
@@ -32,7 +29,6 @@ export interface SpaceThemePalette {
   chairFrame: string
   chairFabric: string
   chairOccupiedFabric: string
-  // Machine room & hardware materials
   rackOuter: string
   rackInner: string
   rackRail: string
@@ -41,7 +37,6 @@ export interface SpaceThemePalette {
   serverChassis: string
   switchChassis: string
   deviceChassis: string
-  // Semantic accents (follow active Soha theme & gradient stops)
   primary: string
   primaryHover: string
   accentSecondary: string
@@ -49,12 +44,10 @@ export interface SpaceThemePalette {
   success: string
   warning: string
   danger: string
-  // Interaction & drafting states
   selectionColor: string
   hoverColor: string
   ghostValid: string
   ghostInvalid: string
-  // Assistant 3D graph specific
   graphFloor: string
   graphGrid: string
   graphNodeIdle: string
@@ -64,7 +57,6 @@ export interface SpaceThemePalette {
   graphEdgeMuted: string
   graphEdgeActive: string
   graphPulse: string
-  // Studio lighting tuning
   ambientIntensity: number
   keyLightIntensity: number
   fillLightIntensity: number
@@ -121,7 +113,6 @@ function computePalette(
   const darkSlate = new Color(isDark ? '#182234' : '#1e2633')
   const pureWhite = new Color('#ffffff')
 
-  // Build harmonised light & dark PBR palettes that follow Soha's dynamic accent & canvas
   const officeFloorTop = isDark
     ? mixHex(surfaceElevated, primary, 0.08)
     : mixHex(surface, canvas, 0.14)
@@ -218,11 +209,6 @@ function computePalette(
   }
 }
 
-/**
- * Reactively tracks Soha's dynamic theme store (light/dark mode, accent preset,
- * light/dark canvas color, gradient stops) and root CSS custom properties so all
- * 3D scenes immediately harmonize with live system theme changes.
- */
 export function useSpaceTheme(): SpaceThemePalette {
   const themeMode = usePreferencesStore((s) => s.themeMode)
   const accentColor = usePreferencesStore((s) => s.accentColor)

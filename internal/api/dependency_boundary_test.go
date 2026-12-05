@@ -14,19 +14,7 @@ import (
 func TestAPIPackagesDoNotImportPersistenceOrVendorAdapters(t *testing.T) {
 	t.Parallel()
 
-	legacy := map[string]map[string]string{
-		"handlers/directorysync/connectors.go": {
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/dingtalk": "Directory sync connector registry factory",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu":   "Directory sync connector registry factory",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/ldap":     "Directory sync connector registry factory",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/wecom":    "Directory sync connector registry factory",
-		},
-		"handlers/directorysync/handler.go": {
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/dingtalk": "Directory sync webhook verification",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu":   "Directory sync webhook verification",
-			"github.com/opensoha/soha/internal/infrastructure/directoryconnector/wecom":    "Directory sync webhook verification",
-		},
-	}
+	legacy := map[string]map[string]string{}
 
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {

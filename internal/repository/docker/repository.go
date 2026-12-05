@@ -1314,12 +1314,39 @@ func (r *Repository) getServiceByProjectName(ctx context.Context, projectID, nam
 	return scanServiceRow(row)
 }
 
+var (
+	dockerDeleteQueries = map[string]string{
+		"docker_hosts":         `DELETE FROM docker_hosts WHERE id = ?`,
+		"docker_projects":      `DELETE FROM docker_projects WHERE id = ?`,
+		"docker_services":      `DELETE FROM docker_services WHERE id = ?`,
+		"docker_port_mappings": `DELETE FROM docker_port_mappings WHERE id = ?`,
+		"docker_templates":     `DELETE FROM docker_templates WHERE id = ?`,
+		"docker_operations":    `DELETE FROM docker_operations WHERE id = ?`,
+	}
+	dockerCountQueries = map[string]string{
+		"docker_hosts":         `SELECT COUNT(*) FROM docker_hosts`,
+		"docker_projects":      `SELECT COUNT(*) FROM docker_projects`,
+		"docker_services":      `SELECT COUNT(*) FROM docker_services`,
+		"docker_port_mappings": `SELECT COUNT(*) FROM docker_port_mappings`,
+		"docker_templates":     `SELECT COUNT(*) FROM docker_templates`,
+		"docker_operations":    `SELECT COUNT(*) FROM docker_operations`,
+	}
+	dockerCreatedAtQueries = map[string]string{
+		"docker_hosts":         `SELECT created_at FROM docker_hosts WHERE id = ?`,
+		"docker_projects":      `SELECT created_at FROM docker_projects WHERE id = ?`,
+		"docker_services":      `SELECT created_at FROM docker_services WHERE id = ?`,
+		"docker_port_mappings": `SELECT created_at FROM docker_port_mappings WHERE id = ?`,
+		"docker_templates":     `SELECT created_at FROM docker_templates WHERE id = ?`,
+		"docker_operations":    `SELECT created_at FROM docker_operations WHERE id = ?`,
+	}
+)
+
 func (r *Repository) deleteByID(ctx context.Context, tableName, id, label string) error {
 	tableName, err := safeTableName(tableName)
 	if err != nil {
 		return fmt.Errorf("%s: %w", label, err)
 	}
-	result := dbtx.DB(ctx, r.db).Exec(fmt.Sprintf("DELETE FROM %s WHERE id = ?", tableName), strings.TrimSpace(id))
+	result := dbtx.DB(ctx, r.db).Exec(dockerDeleteQueries[tableName], strings.TrimSpace(id))
 	if result.Error != nil {
 		return fmt.Errorf("%s: %w", label, normalizeDLPDeletionError(result.Error))
 	}
@@ -1334,8 +1361,7 @@ func (r *Repository) count(ctx context.Context, tableName string, clauses []stri
 	if err != nil {
 		return 0, err
 	}
-	query := fmt.Sprintf("SELECT COUNT(*) FROM %s", tableName)
-	query = appendWhere(query, clauses)
+	query := appendWhere(dockerCountQueries[tableName], clauses)
 	var total int
 	if err := dbtx.DB(ctx, r.db).Raw(query, args...).Row().Scan(&total); err != nil {
 		return 0, fmt.Errorf("count %s: %w", tableName, err)
@@ -1552,7 +1578,7 @@ func fetchCreatedAt(ctx context.Context, db *gorm.DB, tableName, id string) time
 		return time.Now().UTC()
 	}
 	var createdAt time.Time
-	if err := dbtx.DB(ctx, db).Raw(fmt.Sprintf("SELECT created_at FROM %s WHERE id = ?", tableName), strings.TrimSpace(id)).Row().Scan(&createdAt); err != nil {
+	if err := dbtx.DB(ctx, db).Raw(dockerCreatedAtQueries[tableName], strings.TrimSpace(id)).Row().Scan(&createdAt); err != nil {
 		return time.Now().UTC()
 	}
 	return createdAt

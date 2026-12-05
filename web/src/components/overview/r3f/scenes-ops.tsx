@@ -14,10 +14,6 @@ import {
 } from './overview-r3f-primitives'
 import { statusColorHex } from './overview-r3f-theme'
 
-/* -------------------------------------------------------------------------- */
-/* 5. Monitoring & Observability Telemetry Stage (monitoring)                 */
-/*    Precision 3D Harmonic Signal Needles + Calibrated Radar Sweep           */
-/* -------------------------------------------------------------------------- */
 export function MonitoringTelemetryR3FScene({
   palette,
   nodesMap,
@@ -70,7 +66,6 @@ export function MonitoringTelemetryR3FScene({
       <ArchitecturalGridFloor radius={4.0} y={-1.45} palette={palette} motion={motion} />
       <KineticParticlesField palette={palette} motion={motion} count={30} />
 
-      {/* Sweeping radar sector wedge */}
       <mesh ref={radarBeamRef} position={[0, -1.43, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.15, 2.75, 48, 1, 0, Math.PI * 0.34]} />
         <meshBasicMaterial
@@ -81,7 +76,6 @@ export function MonitoringTelemetryR3FScene({
         />
       </mesh>
 
-      {/* Ultra-slim architectural 8x4 harmonic signal needle matrix */}
       <group ref={waveGroupRef}>
         {Array.from({ length: 32 }, (_, idx) => {
           const col = idx % 8
@@ -106,7 +100,6 @@ export function MonitoringTelemetryR3FScene({
         })}
       </group>
 
-      {/* Telemetry Beacons + Laser Links */}
       {beacons.map(({ node, pos, tall }, idx) => {
         const c = statusColorHex(node.status ?? 'primary', palette)
         const focused = activeId === node.id
@@ -170,10 +163,6 @@ export function MonitoringTelemetryR3FScene({
   )
 }
 
-/* -------------------------------------------------------------------------- */
-/* 6. Identity & Zero-Trust Security Perimeter (identity / security)          */
-/*    3-Layer Concentric Hexagonal Glass Shield + Cryptographic Rings         */
-/* -------------------------------------------------------------------------- */
 export function IdentityZeroTrustR3FScene({
   palette,
   nodesMap,
@@ -221,7 +210,6 @@ export function IdentityZeroTrustR3FScene({
       <ArchitecturalGridFloor radius={3.9} y={-1.45} palette={palette} motion={motion} />
       <KineticParticlesField palette={palette} motion={motion} count={30} />
 
-      {/* Central Concentric Layered Hexagonal Glass Vault Shield */}
       <TelemetryAnchor
         node={trustCore}
         position={[0, 0.2, 0]}
@@ -251,7 +239,6 @@ export function IdentityZeroTrustR3FScene({
           ))}
         </group>
 
-        {/* Dual calibrated cryptographic lock rings */}
         <mesh ref={lockRingARef}>
           <ringGeometry args={[1.05, 1.075, 48, 1, 0, Math.PI * 1.45]} />
           <meshBasicMaterial
@@ -272,7 +259,6 @@ export function IdentityZeroTrustR3FScene({
         </mesh>
       </TelemetryAnchor>
 
-      {/* Slim Key-Monolith Satellites + Verification Laser Conduits */}
       {satellites.map(({ node, pos }) => {
         const c = statusColorHex(node.status ?? 'primary', palette)
         const focused = activeId === node.id
@@ -323,10 +309,6 @@ export function IdentityZeroTrustR3FScene({
   )
 }
 
-/* -------------------------------------------------------------------------- */
-/* 7. Settings & Governance Chronometer Stage (governance)                    */
-/*    Precision 3-Axis Architectural Astrolabe + Floating Glass Ledgers       */
-/* -------------------------------------------------------------------------- */
 export function GovernanceChronometerR3FScene({
   palette,
   nodesMap,
@@ -367,7 +349,6 @@ export function GovernanceChronometerR3FScene({
       <ArchitecturalGridFloor radius={3.95} y={-1.45} palette={palette} motion={motion} />
       <KineticParticlesField palette={palette} motion={motion} count={32} />
 
-      {/* Central Precision 3-Axis Meridian Astrolabe */}
       <TelemetryAnchor
         node={trustCore}
         position={[0, 0.22, 0]}
@@ -392,7 +373,6 @@ export function GovernanceChronometerR3FScene({
           <Edges threshold={1} scale={1.005} color={coreColor} />
         </mesh>
 
-        {/* Ultra-thin precision meridian gimbal rings */}
         <mesh ref={ring1Ref} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.92, 0.012, 8, 72]} />
           <meshBasicMaterial color={palette.edge} transparent opacity={coreDimmed ? 0.2 : 0.68} />
@@ -407,7 +387,6 @@ export function GovernanceChronometerR3FScene({
         </mesh>
       </TelemetryAnchor>
 
-      {/* RBAC Guard Slim Glass Monolith */}
       <LaserConduit
         from={[0, 0.22, 0]}
         to={[-2.3, -0.05, 0.8]}
@@ -451,7 +430,6 @@ export function GovernanceChronometerR3FScene({
         </group>
       </TelemetryAnchor>
 
-      {/* Immutable Stacked Wafer Glass Audit Ledger */}
       <LaserConduit
         from={[0, 0.22, 0]}
         to={[2.3, -0.05, 0.78]}
@@ -487,7 +465,6 @@ export function GovernanceChronometerR3FScene({
         ))}
       </TelemetryAnchor>
 
-      {/* Organization & Teams Triangular Node Cluster */}
       <LaserConduit
         from={[0, 0.22, 0]}
         to={[0, 0.05, -2.05]}

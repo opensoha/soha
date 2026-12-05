@@ -138,12 +138,10 @@ function WallMesh({
   if (seg.glass) {
     return (
       <group position={[cx, 0, cz]} rotation={[0, rotY, 0]}>
-        {/* Lower aluminum kickboard */}
         <mesh position={[0, 0.12, 0]}>
           <boxGeometry args={[len, 0.24, thickness + 0.02]} />
           <meshStandardMaterial color={theme.officeWallCurb} roughness={0.4} metalness={0.55} />
         </mesh>
-        {/* Translucent architectural glass pane */}
         <mesh position={[0, seg.height / 2 + 0.06, 0]}>
           <boxGeometry args={[len, seg.height - 0.34, thickness * 0.55]} />
           <meshStandardMaterial
@@ -154,7 +152,6 @@ function WallMesh({
             opacity={theme.isDark ? 0.24 : 0.28}
           />
         </mesh>
-        {/* Top aluminum mullion rail */}
         <mesh position={[0, seg.height - 0.04, 0]}>
           <boxGeometry args={[len, 0.08, thickness + 0.03]} />
           <meshStandardMaterial color={theme.officeWallCurb} roughness={0.35} metalness={0.62} />
@@ -197,7 +194,6 @@ function FurnitureItem3D({
     case 'elevator_core':
       return (
         <group position={[item.x, 0, item.z]}>
-          {/* Solid central elevator core housing */}
           <mesh position={[0, 1.375, 0]}>
             <boxGeometry args={[item.w, 2.75, item.d]} />
             <meshStandardMaterial
@@ -206,7 +202,6 @@ function FurnitureItem3D({
               metalness={0.52}
             />
           </mesh>
-          {/* 4 Stainless Steel Elevator Doors (2 facing South, 2 facing North) */}
           {([-1.05, 1.05] as const).map((dx) =>
             ([-1, 1] as const).map((dir) => (
               <group key={`${dx}-${dir}`} position={[dx, 1.05, dir * (item.d / 2 + 0.02)]}>
@@ -218,12 +213,10 @@ function FurnitureItem3D({
                     metalness={0.78}
                   />
                 </mesh>
-                {/* Center door seam */}
                 <mesh position={[0, 0, dir * 0.024]}>
                   <boxGeometry args={[0.025, 2.0, 0.01]} />
                   <meshBasicMaterial color="#0f172a" />
                 </mesh>
-                {/* Illuminated floor indicator strip */}
                 <mesh position={[0, 1.16, dir * 0.026]}>
                   <boxGeometry args={[0.42, 0.11, 0.015]} />
                   <meshStandardMaterial
@@ -257,7 +250,6 @@ function FurnitureItem3D({
               emissiveIntensity={0.85}
             />
           </mesh>
-          {/* Branded backdrop wall behind reception */}
           <mesh position={[0, 1.1, -1.35]}>
             <boxGeometry args={[item.w * 1.15, 2.2, 0.16]} />
             <meshStandardMaterial
@@ -292,7 +284,6 @@ function FurnitureItem3D({
             <boxGeometry args={[0.14, 0.72, item.d * 0.65]} />
             <meshStandardMaterial color={metal} roughness={0.4} metalness={0.6} />
           </mesh>
-          {/* Conference chairs along north & south sides */}
           {(() => {
             const count = Math.max(2, Math.floor(item.w / 0.95))
             return Array.from({ length: count }, (_, i) => {
@@ -317,7 +308,6 @@ function FurnitureItem3D({
     case 'boss_desk':
       return (
         <group position={[item.x, 0, item.z]} rotation={[0, item.rotY ?? 0, 0]}>
-          {/* Luxury walnut executive credenza & display bookcase */}
           <mesh position={[0, 0.825, 0]}>
             <boxGeometry args={[item.w, 1.65, item.d]} />
             <meshStandardMaterial color={darkWood} roughness={0.42} metalness={0.14} />
@@ -332,7 +322,6 @@ function FurnitureItem3D({
     case 'sofa_set':
       return (
         <group position={[item.x, 0, item.z]} rotation={[0, item.rotY ?? 0, 0]}>
-          {/* Main 3-seat sofa */}
           <mesh position={[0, 0.22, -item.d * 0.24]}>
             <boxGeometry args={[item.w * 0.88, 0.42, 0.72]} />
             <meshStandardMaterial color={theme.isDark ? '#475569' : '#64748b'} roughness={0.82} />
@@ -341,7 +330,6 @@ function FurnitureItem3D({
             <boxGeometry args={[item.w * 0.88, 0.46, 0.16]} />
             <meshStandardMaterial color={theme.isDark ? '#334155' : '#475569'} roughness={0.82} />
           </mesh>
-          {/* Low coffee table */}
           <mesh position={[0, 0.36, item.d * 0.24]}>
             <boxGeometry args={[item.w * 0.56, 0.06, 0.62]} />
             <meshStandardMaterial color={wood} roughness={0.4} metalness={0.12} />
@@ -372,14 +360,12 @@ function FurnitureItem3D({
     case 'warehouse_shelf':
       return (
         <group position={[item.x, 0, item.z]}>
-          {/* Steel shelf tiers */}
           {[0.35, 1.0, 1.65].map((y) => (
             <group key={y} position={[0, y, 0]}>
               <mesh>
                 <boxGeometry args={[item.w, 0.05, item.d]} />
                 <meshStandardMaterial color={metal} roughness={0.48} metalness={0.55} />
               </mesh>
-              {/* Cardboard cargo boxes on shelf */}
               <mesh position={[-item.w * 0.26, 0.24, 0]}>
                 <boxGeometry args={[item.w * 0.34, 0.42, item.d * 0.76]} />
                 <meshStandardMaterial color="#d4a373" roughness={0.85} />
@@ -404,7 +390,6 @@ function FurnitureItem3D({
             <boxGeometry args={[item.w + 0.08, 0.06, item.d + 0.1]} />
             <meshStandardMaterial color="#f8fafc" roughness={0.3} />
           </mesh>
-          {/* Espresso machine silhouette */}
           <mesh position={[-item.w * 0.25, 1.2, 0]}>
             <boxGeometry args={[0.55, 0.38, 0.42]} />
             <meshStandardMaterial color="#334155" roughness={0.3} metalness={0.7} />
@@ -431,7 +416,6 @@ function FurnitureItem3D({
       const accent = item.kind === 'wc_block_male' ? '#3b82f6' : '#ec4899'
       return (
         <group position={[item.x, 0, item.z]}>
-          {/* 3 privacy cubicles along north wall */}
           {([-0.82, 0, 0.82] as const).map((cx) => (
             <group key={cx} position={[cx, 0, -0.45]}>
               <mesh position={[0, 0.95, 0]}>
@@ -447,7 +431,6 @@ function FurnitureItem3D({
               </mesh>
             </group>
           ))}
-          {/* Ceramic vanity sink counter */}
           <mesh position={[0, 0.39, 0.82]}>
             <boxGeometry args={[item.w * 0.86, 0.78, 0.48]} />
             <meshStandardMaterial color="#f8fafc" roughness={0.28} />
@@ -501,7 +484,6 @@ export function OfficeBuildingArchitecture3D({
 
   return (
     <group>
-      {/* Color-coded architectural department & room floor zones */}
       {blueprint.zones.map((zone) => (
         <group key={zone.id} position={[zone.x + zone.w / 2, 0.008, zone.z + zone.d / 2]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
@@ -526,17 +508,14 @@ export function OfficeBuildingArchitecture3D({
         </group>
       ))}
 
-      {/* Sculpted Exterior Architectural Glass Curtain Wall (when polygonal CAD perimeter is provided) */}
       {perimeterSegments.map((seg, idx) => (
         <WallMesh key={`perim-${idx}`} seg={seg} theme={theme} />
       ))}
 
-      {/* Solid & Glass Interior Partition Walls (with doorways!) */}
       {blueprint.walls.map((seg, idx) => (
         <WallMesh key={idx} seg={seg} theme={theme} />
       ))}
 
-      {/* Structural Concrete Columns (立柱: rectangular or CAD cylindrical) */}
       {blueprint.pillars.map((pillar, idx) => (
         <group key={idx} position={[pillar.x, 0, pillar.z]}>
           {pillar.circular ? (
@@ -577,7 +556,6 @@ export function OfficeBuildingArchitecture3D({
         </group>
       ))}
 
-      {/* Architectural Room Fixtures & Core Furniture */}
       {blueprint.furniture.map((item) => (
         <FurnitureItem3D key={item.id} item={item} theme={theme} />
       ))}

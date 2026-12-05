@@ -58,10 +58,7 @@ func (s *Service) runCapabilityTick(parent context.Context, run domainworkflow.R
 			return
 		}
 	}
-	principal, err := s.deliveryPrincipals.CurrentExecutionPrincipal(ctx, intent.ActorID, intent.ActorTokenID)
-	if err == nil && intent.PermissionCeiling != nil {
-		principal, err = appaccess.RuntimePrincipalWithin(ctx, s.permissions, principal, intent.PermissionCeiling)
-	}
+	principal, err := s.resolveCapabilityExecutionPrincipal(ctx, intent)
 	if err != nil {
 		// No roles cached in a task may authorize a resumed operation.
 		run.Status = "blocked"
@@ -77,23 +74,37 @@ func (s *Service) runCapabilityTick(parent context.Context, run domainworkflow.R
 		}
 		return
 	}
-	if intent.NativeParent == nil && wasWaitingApproval && !hasWaitingApprovalCapabilityNode(run) && run.StopReason == "" {
-		timeout := intent.Input.Plan.TimeoutSeconds
-		if timeout <= 0 {
-			timeout = 3600
-		}
-		refreshed := time.Now().UTC().Add(time.Duration(timeout) * time.Second)
-		if refreshed.After(intent.Deadline) {
-			intent.Deadline = refreshed
-			if run.Metadata == nil {
-				run.Metadata = map[string]any{}
-			}
-			run.Metadata["capabilityIntent"] = intent
-		}
-	}
+	refreshCapabilityDeadlineAfterApproval(&run, intent, wasWaitingApproval)
 	run.Status = capabilityRunStatus(run, intent.Input.Plan)
 	run.Metadata["capabilityNextPollAt"] = time.Now().UTC().Add(2 * time.Second).Format(time.RFC3339Nano)
 	_, _ = repo.SaveManagedRun(ctx, run, true)
+}
+
+func (s *Service) resolveCapabilityExecutionPrincipal(ctx context.Context, intent domainworkflow.CapabilityIntent) (domainidentity.Principal, error) {
+	principal, err := s.deliveryPrincipals.CurrentExecutionPrincipal(ctx, intent.ActorID, intent.ActorTokenID)
+	if err != nil || intent.PermissionCeiling == nil {
+		return principal, err
+	}
+	return appaccess.RuntimePrincipalWithin(ctx, s.permissions, principal, intent.PermissionCeiling)
+}
+
+func refreshCapabilityDeadlineAfterApproval(run *domainworkflow.Run, intent domainworkflow.CapabilityIntent, wasWaitingApproval bool) {
+	if intent.NativeParent != nil || !wasWaitingApproval || hasWaitingApprovalCapabilityNode(*run) || run.StopReason != "" {
+		return
+	}
+	timeout := intent.Input.Plan.TimeoutSeconds
+	if timeout <= 0 {
+		timeout = 3600
+	}
+	refreshed := time.Now().UTC().Add(time.Duration(timeout) * time.Second)
+	if !refreshed.After(intent.Deadline) {
+		return
+	}
+	intent.Deadline = refreshed
+	if run.Metadata == nil {
+		run.Metadata = map[string]any{}
+	}
+	run.Metadata["capabilityIntent"] = intent
 }
 
 func hasWaitingApprovalCapabilityNode(run domainworkflow.Run) bool {

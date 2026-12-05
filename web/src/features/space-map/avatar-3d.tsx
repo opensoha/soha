@@ -6,7 +6,7 @@ import { BoxGeometry, CanvasTexture, NearestFilter, PlaneGeometry, SRGBColorSpac
 import type { Group } from 'three'
 import type { AvatarExpression, AvatarStyle, SpaceAvatarSpec } from './avatar-spec'
 
-// Shared singleton geometries across all avatars -> ZERO geometry allocation on floor switch!
+// Module-level singletons avoid re-allocating geometry per avatar on floor switches.
 const SHARED_AVATAR_GEOS = {
   thigh: new BoxGeometry(0.092, 0.136, 0.098),
   shin: new BoxGeometry(0.086, 0.11, 0.09),
@@ -20,7 +20,7 @@ const SHARED_AVATAR_GEOS = {
   face: new PlaneGeometry(0.32, 0.32),
 }
 
-// Module-level cached face textures -> eliminates 72x synchronous canvas draws & GPU uploads on floor switch!
+// Module-level cache avoids redrawing and re-uploading face textures on floor switches.
 const FACE_TEXTURE_CACHE = new Map<string, CanvasTexture>()
 
 function buildPixelFaceTexture(
@@ -34,11 +34,9 @@ function buildPixelFaceTexture(
   canvas.height = 16
   const ctx = canvas.getContext('2d')!
 
-  // Skin base
   ctx.fillStyle = skinColor
   ctx.fillRect(0, 0, 16, 16)
 
-  // Pixel hair fringe across forehead
   ctx.fillStyle = hairColor
   ctx.fillRect(0, 0, 16, 4)
   ctx.fillRect(0, 4, 2, 3)
@@ -46,16 +44,13 @@ function buildPixelFaceTexture(
   ctx.fillRect(4, 4, 3, 1)
   ctx.fillRect(10, 4, 2, 1)
 
-  // Cute pixel blush cheeks
   ctx.fillStyle = '#f48fb1'
   ctx.globalAlpha = 0.55
   ctx.fillRect(2, 10, 2, 1)
   ctx.fillRect(12, 10, 2, 1)
   ctx.globalAlpha = 1
 
-  // Eyes
   if (expression === 'cool') {
-    // Sleek dark pixel shades
     ctx.fillStyle = '#0f172a'
     ctx.fillRect(2, 6, 5, 3)
     ctx.fillRect(9, 6, 5, 3)
@@ -68,7 +63,6 @@ function buildPixelFaceTexture(
     ctx.fillRect(3, 8, 3, 1)
     ctx.fillRect(10, 8, 3, 1)
   } else {
-    // Left eye
     ctx.fillStyle = '#18181b'
     ctx.fillRect(3, 6, 3, 3)
     ctx.fillStyle = accentColor
@@ -76,7 +70,6 @@ function buildPixelFaceTexture(
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(3, 6, 1, 1)
 
-    // Right eye (wink or open)
     if (expression === 'wink') {
       ctx.fillStyle = '#18181b'
       ctx.fillRect(10, 7, 3, 1)
@@ -91,7 +84,6 @@ function buildPixelFaceTexture(
     }
   }
 
-  // Mouth
   ctx.fillStyle = expression === 'happy' || expression === 'wink' ? '#be5a6b' : '#52525b'
   if (expression === 'happy') {
     ctx.fillRect(6, 11, 4, 2)
@@ -127,7 +119,6 @@ function buildAnimeFaceTexture(
   const ctx = canvas.getContext('2d')!
   ctx.scale(0.5, 0.5)
 
-  // Soft anime skin base with gentle shading
   ctx.fillStyle = skinColor
   ctx.fillRect(0, 0, 256, 256)
   const shade = ctx.createLinearGradient(0, 0, 0, 256)
@@ -137,7 +128,6 @@ function buildAnimeFaceTexture(
   ctx.fillStyle = shade
   ctx.fillRect(0, 0, 256, 256)
 
-  // Soft blush ovals
   ctx.fillStyle = 'rgba(244, 114, 152, 0.34)'
   ctx.beginPath()
   ctx.ellipse(58, 168, 22, 11, 0, 0, Math.PI * 2)
@@ -145,7 +135,6 @@ function buildAnimeFaceTexture(
   ctx.fill()
 
   const drawAnimeEye = (cx: number, cy: number) => {
-    // Upper lash
     ctx.strokeStyle = '#18181b'
     ctx.lineWidth = 8
     ctx.lineCap = 'round'
@@ -153,13 +142,11 @@ function buildAnimeFaceTexture(
     ctx.arc(cx, cy + 8, 26, Math.PI * 1.15, Math.PI * 1.85)
     ctx.stroke()
 
-    // Sclera
     ctx.fillStyle = '#ffffff'
     ctx.beginPath()
     ctx.ellipse(cx, cy + 4, 24, 27, 0, 0, Math.PI * 2)
     ctx.fill()
 
-    // Gradient anime iris
     const irisGrad = ctx.createLinearGradient(cx, cy - 18, cx, cy + 28)
     irisGrad.addColorStop(0, '#18181b')
     irisGrad.addColorStop(0.55, accentColor)
@@ -169,13 +156,11 @@ function buildAnimeFaceTexture(
     ctx.ellipse(cx, cy + 6, 17, 22, 0, 0, Math.PI * 2)
     ctx.fill()
 
-    // Dark pupil
     ctx.fillStyle = '#0f172a'
     ctx.beginPath()
     ctx.ellipse(cx, cy + 5, 9, 11, 0, 0, Math.PI * 2)
     ctx.fill()
 
-    // Dual sparkling anime eye highlights
     ctx.fillStyle = '#ffffff'
     ctx.beginPath()
     ctx.arc(cx - 7, cy - 6, 6.5, 0, Math.PI * 2)
@@ -219,7 +204,6 @@ function buildAnimeFaceTexture(
     }
   }
 
-  // Eyebrows
   ctx.strokeStyle = hairColor
   ctx.lineWidth = 5
   ctx.lineCap = 'round'
@@ -237,7 +221,6 @@ function buildAnimeFaceTexture(
   }
   ctx.stroke()
 
-  // Cute anime mouth
   ctx.strokeStyle = '#9f3f53'
   ctx.lineWidth = 6
   ctx.lineCap = 'round'
@@ -298,24 +281,20 @@ function HairGeometry({
 
   return (
     <group>
-      {/* Top crown cap */}
       <mesh position={[0, 0.14, -0.01]}>
         <boxGeometry args={[0.375, 0.14, 0.375]} />
         <meshStandardMaterial color={hairColor} roughness={roughness} />
       </mesh>
-      {/* Back hair block */}
       <mesh position={[0, hairStyle === 'long' ? -0.08 : 0.01, -0.155]}>
         <boxGeometry args={[0.37, hairStyle === 'long' ? 0.48 : 0.34, 0.12]} />
         <meshStandardMaterial color={hairColor} roughness={roughness} />
       </mesh>
-      {/* Side bangs */}
       {([-0.175, 0.175] as const).map((sx) => (
         <mesh key={sx} position={[sx, hairStyle === 'long' ? -0.04 : 0.03, -0.03]}>
           <boxGeometry args={[0.06, hairStyle === 'long' ? 0.38 : 0.24, 0.26]} />
           <meshStandardMaterial color={hairColor} roughness={roughness} />
         </mesh>
       ))}
-      {/* Sculpted front bangs for anime */}
       {!isPixel && (
         <>
           <mesh position={[0, 0.135, 0.165]}>
@@ -333,7 +312,6 @@ function HairGeometry({
         </>
       )}
 
-      {/* Style-specific silhouettes */}
       {hairStyle === 'ponytail' && (
         <group position={[0, 0.08, -0.23]}>
           <mesh position={[0, 0.02, 0]}>
@@ -500,7 +478,6 @@ function AccessoryGeometry({
     )
   }
 
-  // halo
   return (
     <mesh position={[0, 0.34, 0]} rotation={[Math.PI / 2, 0, 0]}>
       <torusGeometry args={[0.17, 0.018, 12, 32]} />
@@ -568,7 +545,7 @@ export function SpaceCharacter3D({
     const dt = Math.min(rawDelta, 0.06)
     const targetSeated = resolvedPose === 'seated' ? 1 : 0
 
-    // Fast path on 60+ person HQ floors: skip per-frame breathing on settled seated non-self colleagues!
+    // Skip per-frame idle animation for settled seated colleagues on dense floors.
     if (
       lightweight &&
       resolvedPose === 'seated' &&
@@ -682,7 +659,6 @@ export function SpaceCharacter3D({
       )}
 
       <group ref={bodyRef}>
-        {/* Articulated Hip + Knee Legs using shared singleton geometries */}
         <group ref={leftHipRef} position={[-0.076, 0.26, 0]}>
           <mesh geometry={SHARED_AVATAR_GEOS.thigh} position={[0, -0.068, 0]}>
             <meshStandardMaterial color={spec.pantsColor} roughness={0.6} />
@@ -711,7 +687,6 @@ export function SpaceCharacter3D({
           </group>
         </group>
 
-        {/* Torso hoodie / outfit */}
         <mesh geometry={SHARED_AVATAR_GEOS.torso} position={[0, 0.415, 0]}>
           <meshStandardMaterial color={spec.outfitColor} roughness={0.5} />
         </mesh>
@@ -722,7 +697,6 @@ export function SpaceCharacter3D({
           <meshStandardMaterial color={spec.accentColor} transparent opacity={0.85} roughness={0.4} />
         </mesh>
 
-        {/* Shoulder-pivoted articulated arms with hands */}
         <group ref={leftArmRef} position={[-0.19, 0.51, 0]}>
           <mesh geometry={SHARED_AVATAR_GEOS.arm} position={[0, -0.105, 0]}>
             <meshStandardMaterial color={spec.outfitColor} roughness={0.5} />
@@ -740,7 +714,6 @@ export function SpaceCharacter3D({
           </mesh>
         </group>
 
-        {/* Chibi Head + Face + Hair + Accessories */}
         <group ref={headRef} position={[0, 0.755, 0]}>
           <mesh geometry={SHARED_AVATAR_GEOS.head}>
             <meshStandardMaterial color={spec.skinColor} roughness={0.55} />
@@ -762,7 +735,6 @@ export function SpaceCharacter3D({
         </group>
       </group>
 
-      {/* Optional cute floating emote/name speech bubble */}
       {showBubble && (label || spec.statusText) && (
         <Html
           position={[0, resolvedPose === 'seated' ? 1.44 : 1.24, 0]}

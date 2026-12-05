@@ -2,9 +2,6 @@ package directorysync
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -24,9 +21,6 @@ import (
 	domain "github.com/opensoha/soha/internal/domain/directorysync"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainoperation "github.com/opensoha/soha/internal/domain/operation"
-	dingtalkdirectory "github.com/opensoha/soha/internal/infrastructure/directoryconnector/dingtalk"
-	feishudirectory "github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu"
-	wecomdirectory "github.com/opensoha/soha/internal/infrastructure/directoryconnector/wecom"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/operationentry"
 	"github.com/opensoha/soha/internal/platform/requestctx"
@@ -80,6 +74,7 @@ type Handler struct {
 	service            Service
 	connections        ConnectionService
 	connectors         ConnectorFactory
+	webhooks           appdirectorysync.WebhookVerifier
 	now                func() time.Time
 	audit              interface {
 		Record(context.Context, domainaudit.Entry) error
@@ -97,8 +92,16 @@ func (h *Handler) SetRecorders(audit interface {
 	h.audit, h.operations = audit, operations
 }
 
+func (h *Handler) SetWebhookVerifier(verifier appdirectorysync.WebhookVerifier) {
+	h.webhooks = verifier
+}
+
 func New(repository Repository, service Service, connectors ConnectorFactory, connections ConnectionService) *Handler {
-	return &Handler{repository: repository, service: service, connectors: connectors, connections: connections, now: time.Now}
+	h := &Handler{repository: repository, service: service, connectors: connectors, connections: connections, now: time.Now}
+	if verifier, ok := connectors.(appdirectorysync.WebhookVerifier); ok {
+		h.webhooks = verifier
+	}
+	return h
 }
 
 type connectionRequest struct {
@@ -409,17 +412,31 @@ func (h *Handler) IngestEvent(c *gin.Context) {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid directory event payload")
 		return
 	}
-	providerEventID, eventType, occurredAt, payload, err := h.normalizeEvent(c, connection, credential, body)
+	if h.webhooks == nil {
+		apiresponse.Error(c, http.StatusNotFound, "not_found", "directory event endpoint is unavailable")
+		return
+	}
+	verified, err := h.webhooks.VerifyEvent(connection.ProviderType, credential, appdirectorysync.WebhookRequest{
+		Headers: c.Request.Header,
+		Query:   c.Request.URL.Query(),
+		Body:    body,
+		Now:     h.now().UTC(),
+	})
 	if err != nil {
 		apiresponse.Error(c, http.StatusUnauthorized, "unauthorized", "invalid directory event")
 		return
 	}
-	if providerEventID == "" {
+	if verified.Challenge != "" {
+		c.JSON(http.StatusOK, gin.H{"challenge": verified.Challenge})
+		_ = h.repository.MarkEventReceived(c.Request.Context(), connection.ID, h.now().UTC())
+		return
+	}
+	if verified.ProviderEventID == "" {
 		_ = h.repository.MarkEventReceived(c.Request.Context(), connection.ID, h.now().UTC())
 		return
 	}
 	now := h.now().UTC()
-	queued, err := h.repository.EnqueueEvent(c.Request.Context(), domain.EventEnvelope{ID: uuid.NewString(), ConnectionID: connection.ID, ProviderEventID: providerEventID, EventType: eventType, OccurredAt: occurredAt, ReceivedAt: now, Status: "queued", Payload: payload})
+	queued, err := h.repository.EnqueueEvent(c.Request.Context(), domain.EventEnvelope{ID: uuid.NewString(), ConnectionID: connection.ID, ProviderEventID: verified.ProviderEventID, EventType: verified.EventType, OccurredAt: verified.OccurredAt, ReceivedAt: now, Status: "queued", Payload: verified.Payload})
 	if err != nil {
 		writeError(c, err)
 		return
@@ -430,7 +447,7 @@ func (h *Handler) IngestEvent(c *gin.Context) {
 
 func (h *Handler) VerifyEventEndpoint(c *gin.Context) {
 	connection, policy, err := h.repository.GetConnection(c.Request.Context(), c.Param("connectionID"))
-	if err != nil || !connection.Enabled || connection.ProviderType != domain.ProviderWeCom || policy.Mode != domain.PolicyScheduledAndRealtime {
+	if err != nil || !connection.Enabled || connection.ProviderType != domain.ProviderWeCom || policy.Mode != domain.PolicyScheduledAndRealtime || h.webhooks == nil {
 		apiresponse.Error(c, http.StatusNotFound, "not_found", "directory event endpoint is unavailable")
 		return
 	}
@@ -439,82 +456,16 @@ func (h *Handler) VerifyEventEndpoint(c *gin.Context) {
 		apiresponse.Error(c, http.StatusUnauthorized, "unauthorized", "directory event credential is not configured")
 		return
 	}
-	encrypted := c.Query("echostr")
-	if err := wecomdirectory.VerifyEventSignature(credential.VerificationToken, c.Query("timestamp"), c.Query("nonce"), encrypted, c.Query("msg_signature")); err != nil {
-		apiresponse.Error(c, http.StatusUnauthorized, "unauthorized", "invalid directory event signature")
-		return
-	}
-	plain, err := wecomdirectory.DecryptEvent(credential.EncryptKey, encrypted)
+	plain, err := h.webhooks.VerifyEndpointChallenge(connection.ProviderType, credential, appdirectorysync.WebhookRequest{
+		Headers: c.Request.Header,
+		Query:   c.Request.URL.Query(),
+		Now:     h.now().UTC(),
+	})
 	if err != nil {
 		apiresponse.Error(c, http.StatusUnauthorized, "unauthorized", "invalid directory event")
 		return
 	}
 	c.Data(http.StatusOK, "text/plain; charset=utf-8", plain)
-}
-
-func (h *Handler) normalizeEvent(c *gin.Context, connection domain.Connection, credential domain.WebhookCredential, body []byte) (string, string, time.Time, json.RawMessage, error) {
-	now := h.now().UTC()
-	switch connection.ProviderType {
-	case domain.ProviderFeishu:
-		if credential.EncryptKey != "" {
-			if err := feishudirectory.VerifySignature(c.GetHeader("X-Lark-Request-Timestamp"), c.GetHeader("X-Lark-Request-Nonce"), credential.EncryptKey, body, c.GetHeader("X-Lark-Signature"), now, 5*time.Minute); err != nil {
-				return "", "", time.Time{}, nil, err
-			}
-		}
-		event, challenge, err := feishudirectory.ParseEvent(body, credential.VerificationToken)
-		if err != nil {
-			return "", "", time.Time{}, nil, err
-		}
-		if challenge != nil {
-			c.JSON(http.StatusOK, gin.H{"challenge": challenge.Challenge})
-			return "", "", now, nil, nil
-		}
-		return event.ID, event.Type, event.OccurredAt, event.Object, nil
-	case domain.ProviderWeCom:
-		encrypted, err := wecomdirectory.ParseEncryptedXML(body)
-		if err != nil {
-			return "", "", time.Time{}, nil, err
-		}
-		signature := firstNonEmptyString(c.Query("msg_signature"), c.GetHeader("X-WeCom-Signature"))
-		timestamp := firstNonEmptyString(c.Query("timestamp"), c.GetHeader("X-WeCom-Timestamp"))
-		nonce := firstNonEmptyString(c.Query("nonce"), c.GetHeader("X-WeCom-Nonce"))
-		if err := wecomdirectory.VerifyEventSignature(credential.VerificationToken, timestamp, nonce, encrypted, signature); err != nil {
-			return "", "", time.Time{}, nil, err
-		}
-		plain, err := wecomdirectory.DecryptEvent(credential.EncryptKey, encrypted)
-		if err != nil {
-			return "", "", time.Time{}, nil, err
-		}
-		event, err := wecomdirectory.ParseEvent(plain)
-		if err != nil {
-			return "", "", time.Time{}, nil, err
-		}
-		eventType := strings.Trim(strings.Join([]string{event.Event, event.ChangeType}, ":"), ":")
-		return digestEventID(encrypted), eventType, time.Unix(event.CreateTime, 0), json.RawMessage(`{}`), nil
-	case domain.ProviderDingTalk:
-		timestamp := c.GetHeader("X-DingTalk-Timestamp")
-		if err := dingtalkdirectory.VerifyEventSignature(timestamp, credential.VerificationToken, c.GetHeader("X-DingTalk-Signature"), now, 5*time.Minute); err != nil {
-			return "", "", time.Time{}, nil, err
-		}
-		var envelope struct {
-			EventID   string `json:"eventId"`
-			EventType string `json:"eventType"`
-			Timestamp int64  `json:"timestamp"`
-		}
-		if err := json.Unmarshal(body, &envelope); err != nil {
-			return "", "", time.Time{}, nil, err
-		}
-		if envelope.EventID == "" {
-			envelope.EventID = digestEventID(string(body))
-		}
-		occurred := now
-		if envelope.Timestamp > 0 {
-			occurred = time.UnixMilli(envelope.Timestamp)
-		}
-		return envelope.EventID, envelope.EventType, occurred, json.RawMessage(`{}`), nil
-	default:
-		return "", "", time.Time{}, nil, fmt.Errorf("unsupported event provider")
-	}
 }
 
 func (h *Handler) RuntimeStatus(c *gin.Context) {
@@ -604,19 +555,6 @@ func runSummary(run domain.Run) gin.H {
 		data["errorSummary"] = run.ErrorSummary
 	}
 	return data
-}
-
-func digestEventID(value string) string {
-	sum := sha256.Sum256([]byte(value))
-	return hex.EncodeToString(sum[:])
-}
-func firstNonEmptyString(values ...string) string {
-	for _, value := range values {
-		if strings.TrimSpace(value) != "" {
-			return strings.TrimSpace(value)
-		}
-	}
-	return ""
 }
 
 func (h *Handler) unsupported(c *gin.Context, operation string) {

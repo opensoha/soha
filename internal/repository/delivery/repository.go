@@ -2125,9 +2125,19 @@ func nullableTime(value *time.Time) any {
 	return value.UTC()
 }
 
+var deliveryCreatedAtQueries = map[string]string{
+	"delivery_blueprints": `SELECT created_at FROM delivery_blueprints WHERE id = ?`,
+	"delivery_drafts":     `SELECT created_at FROM delivery_drafts WHERE id = ?`,
+	"delivery_plans":      `SELECT created_at FROM delivery_plans WHERE id = ?`,
+}
+
 func fetchCreatedAt(ctx context.Context, db *gorm.DB, tableName, id string) time.Time {
+	query, ok := deliveryCreatedAtQueries[tableName]
+	if !ok {
+		return time.Time{}
+	}
 	var createdAt time.Time
-	if err := dbtx.DB(ctx, db).Raw(fmt.Sprintf(`SELECT created_at FROM %s WHERE id = ?`, tableName), id).Row().Scan(&createdAt); err != nil {
+	if err := dbtx.DB(ctx, db).Raw(query, id).Row().Scan(&createdAt); err != nil {
 		return time.Time{}
 	}
 	return createdAt

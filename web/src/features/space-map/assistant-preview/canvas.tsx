@@ -104,7 +104,6 @@ function buildCommunicationLayout(
       totalVisits,
     }
   } else {
-    // Multi-initiator 3-column communication switching layout: TX (left) -> HUB (center) -> RX (right)
     const leftIds: string[] = []
     const midIds: string[] = []
     const rightIds: string[] = []
@@ -117,7 +116,6 @@ function buildCommunicationLayout(
       else midIds.push(n.id)
     }
 
-    // Balance layout if everything landed in midIds
     if (leftIds.length === 0 && rightIds.length === 0 && midIds.length >= 2) {
       const half = Math.ceil(midIds.length / 2)
       leftIds.push(...midIds.splice(0, half))
@@ -172,7 +170,6 @@ function buildCommunicationLayout(
       labelX = x0 + 52
       labelY = src.y
     } else if (exchangeBus && Math.abs(src.x - dst.x) > 300) {
-      // Single-sender flow routed cleanly through the central signal exchange bus
       const goingRight = dst.x > src.x
       const sx = goingRight ? src.x + src.w / 2 : src.x - src.w / 2
       const tx = goingRight ? dst.x - dst.w / 2 : dst.x + dst.w / 2
@@ -423,7 +420,6 @@ export function AssistantCanvas({
             <g
               transform={`translate(${VIEW_W / 2 + pan.x}, ${VIEW_H / 2 + pan.y}) scale(${zoom}) translate(${-VIEW_W / 2}, ${-VIEW_H / 2})`}
             >
-              {/* Communication Signal Lines */}
               <g className="soha-comm-edges">
                 {layout.edges.map((edge) => {
                   const isHighlighted = !activeEdgeKeys || activeEdgeKeys.has(edge.key)
@@ -455,7 +451,6 @@ export function AssistantCanvas({
                         stroke="transparent"
                         strokeWidth={14}
                       />
-                      {/* Base static communication channel */}
                       <path
                         d={edge.path}
                         fill="none"
@@ -465,14 +460,12 @@ export function AssistantCanvas({
                           isFocused ? 'url(#soha-comm-arrow-active)' : 'url(#soha-comm-arrow)'
                         }
                       />
-                      {/* Animated dashed signal carrier */}
                       <path
                         d={edge.path}
                         fill="none"
                         className="soha-comm-edge__pulse"
                         strokeWidth={Math.max(1.6, weight - 0.3)}
                       />
-                      {/* Animated packet dot gliding along the exact path */}
                       {isHighlighted && (
                         <circle r={isFocused ? 3.8 : 2.8} className="soha-comm-edge__packet">
                           <animateMotion
@@ -482,7 +475,6 @@ export function AssistantCanvas({
                           />
                         </circle>
                       )}
-                      {/* Call-count pill on the trace */}
                       <g transform={`translate(${edge.labelX}, ${edge.labelY})`}>
                         <rect
                           x={-pillW / 2}
@@ -505,7 +497,6 @@ export function AssistantCanvas({
                 })}
               </g>
 
-              {/* Central Signal Exchange Hub (shown in single-initiator flow mode) */}
               {layout.exchangeBus && (
                 <g
                   className="soha-comm-bus"
@@ -545,7 +536,6 @@ export function AssistantCanvas({
                 </g>
               )}
 
-              {/* Communication Endpoint Nodes */}
               <g className="soha-comm-nodes">
                 {layout.nodes.map((node) => {
                   const label = name(node.id)
@@ -600,11 +590,9 @@ export function AssistantCanvas({
                         rx={10}
                         className="soha-comm-node__card"
                       />
-                      {/* Left RX terminal socket */}
                       {(node.role === 'rx' || node.role === 'hub') && (
                         <circle cx={0} cy={node.h / 2} r={4.2} className="soha-comm-node__port" />
                       )}
-                      {/* Right TX terminal socket */}
                       {(node.role === 'tx' || node.role === 'hub') && (
                         <circle
                           cx={node.w}
@@ -613,13 +601,10 @@ export function AssistantCanvas({
                           className="soha-comm-node__port is-tx"
                         />
                       )}
-                      {/* Active indicator dot */}
                       <circle cx={15} cy={18} r={3.5} className="soha-comm-node__dot" />
-                      {/* Node title */}
                       <text x={25} y={22} className="soha-comm-node__name">
                         {shortLabel}
                       </text>
-                      {/* Role chip + count */}
                       <text x={14} y={41} className="soha-comm-node__role">
                         {roleTag}
                       </text>
@@ -640,7 +625,6 @@ export function AssistantCanvas({
           </svg>
         </div>
 
-        {/* Floating glass HUD toolbar matching /space/office */}
         <div className="soha-assistant-hud" role="toolbar" aria-label={text('画布缩放控制', 'Canvas zoom controls')}>
           <button
             type="button"

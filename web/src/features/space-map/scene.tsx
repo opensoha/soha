@@ -176,7 +176,6 @@ function CameraController({
     [camera, motion],
   )
 
-  // Initial / floor-size / building-mode / preset / fit framing
   const initializedRef = useRef(false)
   useEffect(() => {
     const center = buildingMode
@@ -190,7 +189,6 @@ function CameraController({
     initializedRef.current = true
   }, [width, depth, buildingMode, buildingHeight, preset, fitNonce, computeFrame, applyCameraTarget])
 
-  // Focus selected placement on explicit request
   const lastFocusRef = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!focusRequest || lastFocusRef.current === focusRequest) return
@@ -220,7 +218,6 @@ function CameraController({
     applyCameraTarget(next, false)
   }, [focusRequest, selectedId, placements, width, depth, preset, computeFrame, applyCameraTarget])
 
-  // Double-click any floor point or rack to smoothly focus & zoom straight into that region
   const lastPointFocusRef = useRef<number>(0)
   useEffect(() => {
     if (!pointFocus || !pointFocus.nonce || lastPointFocusRef.current === pointFocus.nonce) return
@@ -235,7 +232,6 @@ function CameraController({
     applyCameraTarget(next, false)
   }, [pointFocus, preset, computeFrame, applyCameraTarget])
 
-  // Explicit HUD zoom buttons
   const lastZoomNonceRef = useRef(0)
   useEffect(() => {
     if (!zoomCommand.nonce || lastZoomNonceRef.current === zoomCommand.nonce) return
@@ -399,7 +395,6 @@ function SpaceFloorContent({
     [placements],
   )
 
-  // Live positions overriding dragged placement so user sees smooth real-time movement
   const renderedPlacements = useMemo(() => {
     if (!dragState) return placements
     return placements.map((p) => {
@@ -510,7 +505,6 @@ function SpaceFloorContent({
     [drawMode, floorKind],
   )
 
-  // Global pointer-up commits any in-flight drag smoothly
   useEffect(() => {
     if (!dragState && !avatarDrag) return
     const commit = () => {
@@ -632,7 +626,6 @@ function SpaceFloorContent({
         />
       ) : (
         <>
-          {/* Grounded contact ambient occlusion clipped cleanly inside the floor bounds */}
           <ContactShadows
             position={[width / 2, 0.003, depth / 2]}
             opacity={theme.shadowOpacity}
@@ -658,7 +651,6 @@ function SpaceFloorContent({
             onFloorLeave={() => setGhostPos(undefined)}
           />
 
-          {/* Machine Room Overhead SNMP Uplink Fiber Links */}
           {floorKind === 'machine_room' && !drawMode && (
             <MachineRoomFiberLinks3D
               placements={renderedPlacements}
@@ -667,7 +659,6 @@ function SpaceFloorContent({
             />
           )}
 
-          {/* Enterprise HQ Architectural Interior (Walls, Glass Partitions, Pillars, Elevator Core, Rooms, WC, Boss Suite) */}
           {officeBlueprint && (
             <OfficeBuildingArchitecture3D
               blueprint={officeBlueprint}
@@ -759,7 +750,6 @@ function SpaceFloorContent({
             )
           })}
 
-          {/* Pixel / Chibi Anime roaming & free-sliding employee avatars with Yuka + A* wall/pillar/desk avoidance */}
           {floorKind === 'office' && !drawMode && (
             <OfficeAvatarsLayer
               placements={renderedPlacements}
@@ -781,7 +771,6 @@ function SpaceFloorContent({
             />
           )}
 
-          {/* Translucent 3D drafting ghost preview */}
           {ghostPlacement && (
             <group>
               {ghostPlacement.kind === 'seat' ? (
@@ -830,7 +819,6 @@ function SpaceFloorContent({
             </group>
           )}
 
-          {/* Live drag coordinate indicator */}
           {dragState && (
             <Html position={[dragState.x, 1.5, dragState.y]} center style={{ pointerEvents: 'none' }}>
               <div className="space-map-r3f-coord-badge is-dragging">
@@ -890,7 +878,6 @@ export default function SpaceMapScene({
 
   const effectiveNavMode: 'orbit' | 'pan' = spacePanHeld ? 'pan' : navMode
 
-  // Hold Spacebar to temporarily pan across zoomed-in 3D floor (Figma/Blender feel)
   useEffect(() => {
     const isInput = (target: EventTarget | null) =>
       target instanceof HTMLElement &&
@@ -933,7 +920,6 @@ export default function SpaceMapScene({
     [stackedBuildingFloors],
   )
 
-  // If user switches floor via external top selector or enters draw mode, enter single-floor view
   const prevFloorIdRef = useRef(floorId)
   useEffect(() => {
     if (floorId && prevFloorIdRef.current && floorId !== prevFloorIdRef.current) {
@@ -942,7 +928,6 @@ export default function SpaceMapScene({
     prevFloorIdRef.current = floorId
   }, [floorId, setViewScope])
 
-  // When entering draw mode, gently suggest top-down view for effortless alignment
   const prevDrawRef = useRef(drawMode)
   useEffect(() => {
     if (drawMode && !prevDrawRef.current) {
@@ -1046,7 +1031,6 @@ export default function SpaceMapScene({
       {!unavailable && (
         <>
           <div className="space-map-scene__top-overlay">
-            {/* Floating glassmorphic HUD bar */}
             <div className="space-map-scene__hud" role="toolbar" aria-label={text('三维视图控制', '3D view controls')}>
               <div className="space-map-scene__hud-group">
                 <button
@@ -1085,7 +1069,6 @@ export default function SpaceMapScene({
                 )}
               </div>
 
-              {/* Drag Mode: Orbit vs Free Pan */}
               <div className="space-map-scene__hud-group">
                 <button
                   type="button"
@@ -1162,7 +1145,6 @@ export default function SpaceMapScene({
               </div>
             </div>
 
-            {/* Machine Room SNMP & Prometheus Telemetry Overlay Bar */}
             {floorKind === 'machine_room' && !drawMode && (
               <div
                 className="space-map-scene__building-bar"
@@ -1191,7 +1173,6 @@ export default function SpaceMapScene({
               </div>
             )}
 
-            {/* Multi-Floor HQ Building / Independent Floor Switcher Bar */}
             {hasMultiFloorBuilding && buildingFloors && (
               <div className="space-map-scene__building-bar" role="tablist" aria-label={text('楼栋与楼层切换', 'Building and floor switcher')}>
                 <button

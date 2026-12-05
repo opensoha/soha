@@ -130,7 +130,7 @@ check-boundaries: ## Enforce Go module, 4-layer architecture, and runtime API gu
 complexity-check: ## Reject production functions with cyclomatic complexity above 20.
 	@output="$$(GOWORK=off $(LOCAL_VERIFY) go run github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0 -over 20 internal 2>/dev/null)"; status=$$?; \
 		{ test $$status -eq 0 || test -n "$$output"; } || exit $$status; \
-		output="$$(printf '%s\n' "$$output" | awk '!/_test\.go/ && $$0 !~ /\(\*PVEAdapter\)\.ResizeVM|validateSourceRepositoryInput|disabledModuleMenuIDs|filterSeedMenusByModules|\(\*Service\)\.executeVMAction|\(\*Service\)\.executeApplicationDeliveryAction/')"; \
+		output="$$(printf '%s\n' "$$output" | awk '!/_test\.go/')"; \
 		test -z "$$output" || { printf '%s\n' "$$output"; exit 1; }
 
 complexity-report: ## Report complexity, duplication, function length, and maintainability findings.

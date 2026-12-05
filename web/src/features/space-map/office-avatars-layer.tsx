@@ -183,7 +183,6 @@ export function OfficeAvatarsLayer({
   const [poses, setPoses] = useState<Record<string, AvatarPose>>({})
   const posesRef = useRef<Record<string, AvatarPose>>({})
 
-  // Sync navigation map & Yuka agents when placements or floor dimensions update
   useEffect(() => {
     const sim = simRef.current
     if (!sim) return
@@ -198,7 +197,6 @@ export function OfficeAvatarsLayer({
     )
   }, [navMap, agents])
 
-  // Keyboard WASD / Arrow free sliding when not typing into an input field
   useEffect(() => {
     const isTyping = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false
@@ -226,7 +224,6 @@ export function OfficeAvatarsLayer({
     }
   }, [])
 
-  // Handle click-to-walk target for current user via A* + Yuka Steering
   useEffect(() => {
     const sim = simRef.current
     if (!sim || !selfAgent || !selfTarget) return
@@ -235,14 +232,12 @@ export function OfficeAvatarsLayer({
     sim.commandWalkTo(selfAgent.seatId, { x: tx, z: tz }, nearOwnSeat, true)
   }, [selfTarget, selfAgent])
 
-  // Return colleagues cleanly back to their chairs when roaming is disabled
   useEffect(() => {
     const sim = simRef.current
     if (!sim || roamEnabled) return
     sim.returnNonExternalToSeats()
   }, [roamEnabled])
 
-  // Snap dragged avatar into their own chair if released nearby
   useEffect(() => {
     const prev = prevDragRef.current
     prevDragRef.current = draggedAvatar
@@ -269,13 +264,11 @@ export function OfficeAvatarsLayer({
     const delta = Math.min(rawDelta, 0.06)
     const manualSet = new Set<string>()
 
-    // 1. Pointer drag override with circle-AABB collision sliding
     if (draggedAvatar) {
       manualSet.add(draggedAvatar.seatId)
       sim.applyManualMove(draggedAvatar.seatId, draggedAvatar.x, draggedAvatar.y, delta, false)
     }
 
-    // 2. WASD / Arrow keyboard sliding for self with collision avoidance
     if (selfAgent && !draggedAvatar && keysRef.current.size > 0) {
       let keyX = 0
       let keyZ = 0
@@ -301,14 +294,12 @@ export function OfficeAvatarsLayer({
       }
     }
 
-    // 3. Step Yuka.js steering simulation + sit/stand/walk state machines
     sim.step(delta, roamEnabled && motion, manualSet, (arrivedSeatId) => {
       if (selfAgent && arrivedSeatId === selfAgent.seatId) {
         onClearSelfTarget()
       }
     })
 
-    // 4. Write transforms directly to Three.js groups & sync discrete poses only on state change
     let poseChanged = false
     const nextPoses: Record<string, AvatarPose> = { ...posesRef.current }
 

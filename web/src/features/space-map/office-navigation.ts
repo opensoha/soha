@@ -25,11 +25,9 @@ export interface ObstacleAABB {
 
 export interface SeatNavAnchors {
   seatId: string
-  /** Seated hip/cushion center facing -Z monitor */
   seatX: number
   seatZ: number
   seatYaw: number
-  /** Clear walkable aisle point used to stand up from / sit down into the chair */
   entryX: number
   entryZ: number
 }
@@ -61,7 +59,7 @@ function lerpAngle(current: number, target: number, alpha: number) {
   return current + diff * alpha
 }
 
-/** Exact desk + ergonomic task chair collision footprint matching `OfficeSeatModel` */
+// Must stay synced with OfficeSeatModel desk+chair bounds in scene-models.tsx.
 export function buildSeatObstacle(seat: ScenePlacement): ObstacleAABB {
   return {
     id: seat.id,
@@ -72,7 +70,6 @@ export function buildSeatObstacle(seat: ScenePlacement): ObstacleAABB {
   }
 }
 
-/** Exact circle-vs-AABB intersection check matching `resolveAvatarCollision` */
 export function pointHitsObstacle(
   x: number,
   z: number,
@@ -95,7 +92,6 @@ export function pointHitsObstacle(
   return false
 }
 
-/** Hard circle-vs-AABB slide solver guaranteeing characters never clip into desks/chairs */
 export function resolveAvatarCollision(
   x: number,
   z: number,
@@ -127,7 +123,6 @@ export function resolveAvatarCollision(
           rx += (dx / dist) * push
           rz += (dz / dist) * push
         } else {
-          // Point is strictly inside AABB: push out via minimum penetration face
           const penLeft = Math.abs(rx - (o.minX - radius))
           const penRight = Math.abs(o.maxX + radius - rx)
           const penTop = Math.abs(rz - (o.minZ - radius))
@@ -203,7 +198,6 @@ function segmentClearOfObstacles(
   return true
 }
 
-/** Build dynamic occupancy grid & seat anchors from live office placements + architectural obstacles */
 export function buildOfficeNavMap(
   placements: ScenePlacement[],
   floorWidth: number,
@@ -241,7 +235,6 @@ export function buildOfficeNavMap(
     const seatX = seat.x
     const seatZ = seat.y + 0.34
 
-    // Candidate clear aisle entry spots around this seat (prefer directly behind the chair)
     const candidates: Point2D[] = [
       { x: seat.x, z: seat.y + 0.96 },
       { x: seat.x - 0.96, z: seat.y + 0.38 },
@@ -361,7 +354,6 @@ const DIRS_8: ReadonlyArray<[number, number, number]> = [
   [-1, -1, Math.SQRT2],
 ]
 
-/** 8-directional A* pathfinder with no-corner-cutting + line-of-sight string-pulling */
 export function findOfficePath(nav: OfficeNavMap, start: Point2D, goal: Point2D): Point2D[] {
   const safeStart = findNearestWalkablePoint(nav, start.x, start.z)
   const safeGoal = findNearestWalkablePoint(nav, goal.x, goal.z)
@@ -474,7 +466,6 @@ export function findOfficePath(nav: OfficeNavMap, start: Point2D, goal: Point2D)
     rawPoints.push(safeGoal)
   }
 
-  // Line-of-sight string-pulling to smooth out stair-stepped grid points
   const smoothed: Point2D[] = []
   let anchor = safeStart
   let idx = 0
@@ -571,12 +562,6 @@ interface InternalSimAgent {
   nextRoamAt: number
 }
 
-/**
- * Yuka.js Steering + Dynamic 2D Grid A* Office Simulation:
- * - Drives all employees with Yuka `Vehicle` + `FollowPathBehavior` + `ArriveBehavior` + `SeparationBehavior`
- * - Routes cleanly around every desk/chair obstacle via 8-way A* + string-pulling
- * - Orchestrates smooth `seated ↔ standing_up ↔ walking ↔ sitting_down` posture lifecycles
- */
 export class OfficeYukaSimulation {
   private readonly entityManager = new EntityManager()
   private readonly agents = new Map<string, InternalSimAgent>()
@@ -589,7 +574,6 @@ export class OfficeYukaSimulation {
 
   setNavMap(nav: OfficeNavMap) {
     this.nav = nav
-    // Keep seated agents aligned if seat moved in editor, and ensure walkers stay collision-free
     for (const agent of this.agents.values()) {
       const anchor = nav.seatAnchors.get(agent.seatId)
       if (!anchor) continue
@@ -684,14 +668,12 @@ export class OfficeYukaSimulation {
         pendingGoal: null,
         pendingSitAtHome: false,
         hasExternalTarget: false,
-        // Stagger roaming so employees naturally stay seated working, then take turns strolling
         nextRoamAt: this.elapsedSec + 3.5 + ((idx * 2.3) % 8.5),
       }
       this.agents.set(init.seatId, agent)
     })
   }
 
-  /** Command an agent to walk cleanly around desks to a world point (or sit back at home seat) */
   commandWalkTo(seatId: string, goal: Point2D, sitAtHome = false, isExternal = false) {
     const agent = this.agents.get(seatId)
     if (!agent) return
@@ -705,7 +687,6 @@ export class OfficeYukaSimulation {
     agent.pendingSitAtHome = sitAtHome
 
     if (agent.state === 'seated' || agent.state === 'sitting_down') {
-      // Already seated at home and asked to sit at home: no-op
       if (sitAtHome && agent.state === 'seated') {
         agent.pendingGoal = null
         agent.hasExternalTarget = false
@@ -728,7 +709,6 @@ export class OfficeYukaSimulation {
     this.beginYukaWalk(agent, targetPoint)
   }
 
-  /** Command all roaming agents back to their seats when roaming is paused */
   returnNonExternalToSeats() {
     for (const agent of this.agents.values()) {
       if (agent.hasExternalTarget) continue
@@ -740,7 +720,6 @@ export class OfficeYukaSimulation {
     }
   }
 
-  /** Direct collision-safe manual movement for WASD or pointer drag */
   applyManualMove(
     seatId: string,
     targetX: number,
@@ -752,7 +731,6 @@ export class OfficeYukaSimulation {
     if (!agent) return false
     const anchor = this.nav.seatAnchors.get(seatId)
 
-    // Check if dragged/released directly onto own seat -> snap smoothly into chair
     if (
       snapToSeatIfNear &&
       anchor &&
@@ -769,7 +747,6 @@ export class OfficeYukaSimulation {
       return false
     }
 
-    // If seated and user presses WASD / starts dragging, smoothly pop to entry aisle first
     if (agent.state === 'seated' && anchor) {
       agent.x = anchor.entryX
       agent.z = anchor.entryZ
@@ -803,7 +780,6 @@ export class OfficeYukaSimulation {
     return dist > 0.01
   }
 
-  /** Step Yuka EntityManager + seat/stand/walk state machines for one frame */
   step(
     deltaRaw: number,
     roamEnabled: boolean,
@@ -813,7 +789,6 @@ export class OfficeYukaSimulation {
     const delta = Math.min(deltaRaw, 0.06)
     this.elapsedSec += delta
 
-    // 1. Pre-step: schedule transitions & roaming decisions
     for (const agent of this.agents.values()) {
       if (manualControlledIds.has(agent.seatId)) {
         agent.vehicle.active = false
@@ -881,14 +856,12 @@ export class OfficeYukaSimulation {
         continue
       }
 
-      // Seated or Standing idle
       agent.vehicle.active = false
       if (roamEnabled && !agent.hasExternalTarget && this.elapsedSec >= agent.nextRoamAt) {
         if (agent.state === 'standing' && anchor && Math.random() < 0.65) {
-          // Walk back to own chair and sit down!
           this.commandWalkTo(agent.seatId, { x: anchor.entryX, z: anchor.entryZ }, true, false)
         } else {
-          // Cap simultaneous autonomous walkers for 60fps smoothness on 60-72 person HQ floors
+          // Cap concurrent autonomous walkers to keep 60fps on dense HQ floors.
           let activeWalkers = 0
           for (const other of this.agents.values()) {
             if (other.state === 'walking' || other.state === 'standing_up') activeWalkers += 1
@@ -907,10 +880,8 @@ export class OfficeYukaSimulation {
       }
     }
 
-    // 2. Step Yuka steering simulation for all active walking vehicles!
     this.entityManager.update(delta)
 
-    // 3. Post-step: enforce hard AABB collision boundary, update facing yaw, and detect arrivals
     for (const agent of this.agents.values()) {
       if (agent.state !== 'walking' || manualControlledIds.has(agent.seatId)) continue
 

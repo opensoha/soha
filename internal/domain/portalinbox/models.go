@@ -1,11 +1,7 @@
-// Package portalinbox defines the persistence-neutral models used by the
-// unified provider portal inbox. It depends on the Go standard library only so
-// that application services and transport adapters can share it freely.
 package portalinbox
 
 import "time"
 
-// Category identifies the owning module of an inbox item.
 type Category string
 
 const (
@@ -16,7 +12,6 @@ const (
 	CategoryAIGateway     Category = "ai_gateway"
 )
 
-// Valid reports whether the category is one of the supported inbox sources.
 func (c Category) Valid() bool {
 	switch c {
 	case CategoryDelivery, CategoryAppHosting, CategoryNetworkAccess, CategoryHeya, CategoryAIGateway:
@@ -26,7 +21,6 @@ func (c Category) Valid() bool {
 	}
 }
 
-// View selects which slice of the inbox a caller wants to read.
 type View string
 
 const (
@@ -35,7 +29,6 @@ const (
 	ViewAll        View = "all"
 )
 
-// Valid reports whether the view is supported.
 func (v View) Valid() bool {
 	switch v {
 	case ViewActionable, ViewSubmitted, ViewAll:
@@ -45,7 +38,6 @@ func (v View) Valid() bool {
 	}
 }
 
-// Priority controls the deterministic inbox ordering.
 type Priority string
 
 const (
@@ -54,7 +46,6 @@ const (
 	PriorityNormal Priority = "normal"
 )
 
-// Valid reports whether the priority is supported.
 func (p Priority) Valid() bool {
 	switch p {
 	case PriorityUrgent, PriorityHigh, PriorityNormal:
@@ -64,7 +55,6 @@ func (p Priority) Valid() bool {
 	}
 }
 
-// RiskLevel mirrors the public risk classification of an inbox item.
 type RiskLevel string
 
 const (
@@ -74,7 +64,6 @@ const (
 	RiskCritical RiskLevel = "critical"
 )
 
-// Valid reports whether the risk level is supported.
 func (r RiskLevel) Valid() bool {
 	switch r {
 	case RiskLow, RiskMedium, RiskHigh, RiskCritical:
@@ -84,7 +73,6 @@ func (r RiskLevel) Valid() bool {
 	}
 }
 
-// Status is the lifecycle state of an inbox item.
 type Status string
 
 const (
@@ -96,7 +84,6 @@ const (
 	StatusInvalidated Status = "invalidated"
 )
 
-// Valid reports whether the status is supported.
 func (s Status) Valid() bool {
 	switch s {
 	case StatusPending, StatusApproved, StatusRejected, StatusReplied, StatusExpired, StatusInvalidated:
@@ -106,7 +93,6 @@ func (s Status) Valid() bool {
 	}
 }
 
-// Decision is the action a reviewer applies to an inbox item.
 type Decision string
 
 const (
@@ -115,7 +101,6 @@ const (
 	DecisionReply   Decision = "reply"
 )
 
-// Valid reports whether the decision is supported.
 func (d Decision) Valid() bool {
 	switch d {
 	case DecisionApprove, DecisionReject, DecisionReply:
@@ -125,14 +110,12 @@ func (d Decision) Valid() bool {
 	}
 }
 
-// MetadataEntry is a labelled key/value pair rendered next to an inbox item.
 type MetadataEntry struct {
 	Key   string
 	Label string
 	Value string
 }
 
-// Item is one normalized, cross-module pending approval or task.
 type Item struct {
 	ID                     string
 	Category               Category
@@ -159,22 +142,15 @@ type Item struct {
 	Metadata               []MetadataEntry
 }
 
-// Actionable reports whether the item currently exposes a decision to the
-// caller. Items owned by the caller but awaiting someone else are not
-// actionable.
 func (i Item) Actionable() bool {
 	return i.CanApprove || i.CanReject || i.CanReply
 }
 
-// SubmittedBy reports whether the item was submitted by userID and is still
-// awaiting a decision from someone else.
 func (i Item) SubmittedBy(userID string) bool {
 	return userID != "" && i.RequesterUserID == userID && !i.Actionable()
 }
 
-// Counts holds tab badge and summary counters. Category counters only include
-// actionable items; submittedPending counts the caller's own pending
-// submissions that are not actionable for them.
+// Category counters include only actionable items; SubmittedPending excludes actionable ones.
 type Counts struct {
 	TotalActionable  int
 	SubmittedPending int
@@ -185,21 +161,18 @@ type Counts struct {
 	AIGateway        int
 }
 
-// DegradedSource records a module that could not contribute to the inbox.
 type DegradedSource struct {
 	Category Category
 	Reason   string
 }
 
-// ListResult is the normalized result of aggregating every inbox source.
 type ListResult struct {
 	Items           []Item
 	Counts          Counts
 	DegradedSources []DegradedSource
 }
 
-// Filter narrows the items returned to the caller. Counts are always computed
-// before this filter is applied.
+// Counts are always computed before Filter is applied.
 type Filter struct {
 	Category Category
 	View     View
@@ -207,7 +180,6 @@ type Filter struct {
 	Limit    int
 }
 
-// DecisionInput is the caller-supplied decision payload.
 type DecisionInput struct {
 	Decision       Decision
 	Reason         string
@@ -215,7 +187,6 @@ type DecisionInput struct {
 	ExpectedDigest string
 }
 
-// DecisionResult is the outcome of applying a decision to an inbox item.
 type DecisionResult struct {
 	ID        string
 	Category  Category

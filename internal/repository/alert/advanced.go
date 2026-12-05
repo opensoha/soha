@@ -939,9 +939,26 @@ func (r *Repository) UpdateOnCallAssignmentRule(ctx context.Context, ruleID stri
 	return item, nil
 }
 
+var alertCreatedAtQueries = map[string]string{
+	"alert_rules":                `SELECT created_at FROM alert_rules WHERE id = ?`,
+	"alert_events":               `SELECT created_at FROM alert_events WHERE id = ?`,
+	"notification_policies":      `SELECT created_at FROM notification_policies WHERE id = ?`,
+	"notification_templates":     `SELECT created_at FROM notification_templates WHERE id = ?`,
+	"healing_policies":           `SELECT created_at FROM healing_policies WHERE id = ?`,
+	"healing_runs":               `SELECT created_at FROM healing_runs WHERE id = ?`,
+	"oncall_schedules":           `SELECT created_at FROM oncall_schedules WHERE id = ?`,
+	"oncall_rotations":           `SELECT created_at FROM oncall_rotations WHERE id = ?`,
+	"oncall_escalation_policies": `SELECT created_at FROM oncall_escalation_policies WHERE id = ?`,
+	"oncall_assignment_rules":    `SELECT created_at FROM oncall_assignment_rules WHERE id = ?`,
+}
+
 func fetchTableCreatedAt(ctx context.Context, db *gorm.DB, table string, id string) time.Time {
+	query, ok := alertCreatedAtQueries[table]
+	if !ok {
+		return time.Time{}
+	}
 	var createdAt time.Time
-	if err := db.WithContext(ctx).Raw(fmt.Sprintf(`SELECT created_at FROM %s WHERE id = ?`, table), id).Row().Scan(&createdAt); err != nil {
+	if err := db.WithContext(ctx).Raw(query, id).Row().Scan(&createdAt); err != nil {
 		return time.Time{}
 	}
 	return createdAt

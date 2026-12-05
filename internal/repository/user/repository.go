@@ -774,15 +774,30 @@ func (r *Repository) ListUsers(ctx context.Context) ([]domainaccess.UserRecord, 
 		return nil, err
 	}
 
-	roleMap, err := r.loadStringBindings(ctx, "user_role_bindings", "user_id", "role_id", userIDs)
+	roleMap, err := r.loadStringBindings(ctx, `
+		SELECT user_id, role_id
+		FROM user_role_bindings
+		WHERE user_id IN ?
+		ORDER BY user_id ASC, role_id ASC
+	`, userIDs)
 	if err != nil {
 		return nil, err
 	}
-	teamMap, err := r.loadStringBindings(ctx, "user_team_bindings", "user_id", "team_id", userIDs)
+	teamMap, err := r.loadStringBindings(ctx, `
+		SELECT user_id, team_id
+		FROM user_team_bindings
+		WHERE user_id IN ?
+		ORDER BY user_id ASC, team_id ASC
+	`, userIDs)
 	if err != nil {
 		return nil, err
 	}
-	projectMap, err := r.loadStringBindings(ctx, "user_project_bindings", "user_id", "project_id", userIDs)
+	projectMap, err := r.loadStringBindings(ctx, `
+		SELECT user_id, project_id
+		FROM user_project_bindings
+		WHERE user_id IN ?
+		ORDER BY user_id ASC, project_id ASC
+	`, userIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -1388,7 +1403,7 @@ func scanEphemeralToken(row *sql.Row) (EphemeralToken, error) {
 	return item, nil
 }
 
-func (r *Repository) loadStringBindings(ctx context.Context, tableName, ownerColumn, valueColumn string, ownerIDs []string) (map[string][]string, error) {
+func (r *Repository) loadStringBindings(ctx context.Context, query string, ownerIDs []string) (map[string][]string, error) {
 	items := make(map[string][]string, len(ownerIDs))
 	for _, ownerID := range ownerIDs {
 		items[ownerID] = []string{}
@@ -1396,12 +1411,6 @@ func (r *Repository) loadStringBindings(ctx context.Context, tableName, ownerCol
 	if len(ownerIDs) == 0 {
 		return items, nil
 	}
-	query := fmt.Sprintf(`
-		SELECT %s, %s
-		FROM %s
-		WHERE %s IN ?
-		ORDER BY %s ASC, %s ASC
-	`, ownerColumn, valueColumn, tableName, ownerColumn, ownerColumn, valueColumn)
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, ownerIDs).Rows()
 	if err != nil {
 		return nil, err

@@ -13,38 +13,24 @@ import (
 )
 
 const (
-	// FloorKindOffice is a general office floor.
-	FloorKindOffice FloorKind = "office"
-	// FloorKindMachineRoom is a restricted infrastructure room.
+	FloorKindOffice      FloorKind = "office"
 	FloorKindMachineRoom FloorKind = "machine_room"
 
-	// PlacementKindSeat is an assignable person seat.
-	PlacementKindSeat PlacementKind = "seat"
-	// PlacementKindRack is a measurable equipment rack.
-	PlacementKindRack PlacementKind = "rack"
-	// PlacementKindServer is a server asset.
-	PlacementKindServer PlacementKind = "server"
-	// PlacementKindSwitch is a network switch asset.
-	PlacementKindSwitch PlacementKind = "switch"
-	// PlacementKindNetworkDevice is another network asset.
+	PlacementKindSeat          PlacementKind = "seat"
+	PlacementKindRack          PlacementKind = "rack"
+	PlacementKindServer        PlacementKind = "server"
+	PlacementKindSwitch        PlacementKind = "switch"
 	PlacementKindNetworkDevice PlacementKind = "network_device"
 
-	// ResourceKindDockerHost links an existing Docker host.
 	ResourceKindDockerHost ResourceKind = "docker_host"
-	// ResourceKindNASBinding links an existing network NAS binding.
 	ResourceKindNASBinding ResourceKind = "nas_binding"
 
-	// ActivityActive means a foreground signal inside the five-minute window.
-	ActivityActive ActivityState = "active"
-	// ActivityInactive means no recent foreground signal.
+	ActivityActive   ActivityState = "active"
 	ActivityInactive ActivityState = "inactive"
-	// ActivityUnknown means activity evidence was unavailable.
-	ActivityUnknown ActivityState = "unknown"
+	ActivityUnknown  ActivityState = "unknown"
 
-	// ShowcaseSourceAssistantMesh identifies published Heya assets.
 	ShowcaseSourceAssistantMesh ShowcaseSource = "assistant_mesh"
-	// ShowcaseSourceAppHosting identifies portal-visible hosted apps.
-	ShowcaseSourceAppHosting ShowcaseSource = "app_hosting"
+	ShowcaseSourceAppHosting    ShowcaseSource = "app_hosting"
 
 	MaxPlacements     = 500
 	MaxRackUnits      = 60
@@ -55,23 +41,13 @@ const (
 
 var identifierPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
-// FloorKind is the immutable physical floor category.
 type FloorKind string
-
-// PlacementKind is the category of a floor placement.
 type PlacementKind string
-
-// ResourceKind is an existing resource type that may be linked from a placement.
 type ResourceKind string
-
-// ActivityState is the activity evidence for an assigned person.
 type ActivityState string
-
-// ShowcaseSource is a source whose existing visibility rules populate a seat showcase.
 type ShowcaseSource string
 
-// Placement is one map element. ResourceStatus and ResourceHref are derived for
-// the caller and are never persisted.
+// ResourceStatus and ResourceHref are derived per caller and never persisted.
 type Placement struct {
 	ID             string        `json:"id"`
 	Label          string        `json:"label"`
@@ -89,7 +65,6 @@ type Placement struct {
 	ResourceHref   string        `json:"-"`
 }
 
-// Person is a bounded active employee projection.
 type Person struct {
 	UserID      string        `json:"userId"`
 	DisplayName string        `json:"displayName"`
@@ -97,7 +72,6 @@ type Person struct {
 	Activity    ActivityState `json:"activity"`
 }
 
-// Floor is the editable floor aggregate.
 type Floor struct {
 	ID         string      `json:"id"`
 	Name       string      `json:"name"`
@@ -109,7 +83,6 @@ type Floor struct {
 	People     []Person    `json:"people"`
 }
 
-// FloorSummary is the list projection.
 type FloorSummary struct {
 	ID      string    `json:"id"`
 	Name    string    `json:"name"`
@@ -117,21 +90,18 @@ type FloorSummary struct {
 	Version int       `json:"version"`
 }
 
-// KnowledgeItem is a published skill or experience card.
 type KnowledgeItem struct {
 	ID      string
 	Title   string
 	Summary string
 }
 
-// Demo is a portal-visible hosted app entry.
 type Demo struct {
 	ID        string
 	Title     string
 	AccessURL string
 }
 
-// Showcase is the seat occupant's published output.
 type Showcase struct {
 	Skills             []KnowledgeItem
 	ExperienceCards    []KnowledgeItem
@@ -139,13 +109,11 @@ type Showcase struct {
 	UnavailableSources []ShowcaseSource
 }
 
-// ResourceLocation identifies where a mapped resource is placed.
 type ResourceLocation struct {
 	FloorID     string
 	PlacementID string
 }
 
-// ValidateFloorID checks the URL-safe path identifier.
 func ValidateFloorID(id string) error {
 	if !identifierPattern.MatchString(strings.TrimSpace(id)) {
 		return fmt.Errorf("%w: floor id is not URL-safe", apperrors.ErrInvalidArgument)
@@ -164,7 +132,6 @@ func validateNewFloorID(id string, kind FloorKind) error {
 	return nil
 }
 
-// ValidatePlacementID checks the URL-safe placement identifier.
 func ValidatePlacementID(id string) error {
 	if !identifierPattern.MatchString(strings.TrimSpace(id)) {
 		return fmt.Errorf("%w: placement id is not URL-safe", apperrors.ErrInvalidArgument)
@@ -172,7 +139,6 @@ func ValidatePlacementID(id string) error {
 	return nil
 }
 
-// NormalizeFloor validates and normalizes a floor input.
 func NormalizeFloor(floor Floor) (Floor, error) {
 	floor.ID = strings.TrimSpace(floor.ID)
 	floor.Name = strings.TrimSpace(floor.Name)

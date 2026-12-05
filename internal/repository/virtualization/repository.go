@@ -904,16 +904,42 @@ func (r *Repository) MarkFlavorsStale(ctx context.Context, provider, connectionI
 	return r.markAssetsStale(ctx, "virtualization_flavors", provider, connectionID, seenBefore)
 }
 
+var (
+	virtualizationMarkStaleQueries = map[string]string{
+		"virtualization_vms": `
+		UPDATE virtualization_vms
+		SET status = 'stale', updated_at = ?
+		WHERE provider = ? AND connection_id = ? AND last_seen_at < ? AND status <> 'deleted'
+	`,
+		"virtualization_images": `
+		UPDATE virtualization_images
+		SET status = 'stale', updated_at = ?
+		WHERE provider = ? AND connection_id = ? AND last_seen_at < ? AND status <> 'deleted'
+	`,
+		"virtualization_flavors": `
+		UPDATE virtualization_flavors
+		SET status = 'stale', updated_at = ?
+		WHERE provider = ? AND connection_id = ? AND last_seen_at < ? AND status <> 'deleted'
+	`,
+	}
+	virtualizationCountQueries = map[string]string{
+		"virtualization_connections": `SELECT COUNT(*) FROM virtualization_connections`,
+		"virtualization_vms":         `SELECT COUNT(*) FROM virtualization_vms`,
+		"virtualization_images":      `SELECT COUNT(*) FROM virtualization_images`,
+		"virtualization_flavors":     `SELECT COUNT(*) FROM virtualization_flavors`,
+		"virtualization_tasks":       `SELECT COUNT(*) FROM virtualization_tasks`,
+	}
+)
+
 func (r *Repository) markAssetsStale(ctx context.Context, tableName, provider, connectionID string, seenBefore time.Time) error {
 	tableName, err := safeTableName(tableName)
 	if err != nil {
 		return err
 	}
-	query := fmt.Sprintf(`
-		UPDATE %s
-		SET status = 'stale', updated_at = ?
-		WHERE provider = ? AND connection_id = ? AND last_seen_at < ? AND status <> 'deleted'
-	`, tableName)
+	query, ok := virtualizationMarkStaleQueries[tableName]
+	if !ok {
+		return fmt.Errorf("unsupported virtualization stale table %q", tableName)
+	}
 	if err := dbtx.DB(ctx, r.db).Exec(query, time.Now().UTC(), strings.TrimSpace(provider), strings.TrimSpace(connectionID), seenBefore).Error; err != nil {
 		return fmt.Errorf("mark %s stale: %w", tableName, err)
 	}
@@ -1428,7 +1454,7 @@ func (r *Repository) count(ctx context.Context, tableName string, clauses []stri
 	if err != nil {
 		return 0, err
 	}
-	query := fmt.Sprintf("SELECT COUNT(*) FROM %s", tableName)
+	query := virtualizationCountQueries[tableName]
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}

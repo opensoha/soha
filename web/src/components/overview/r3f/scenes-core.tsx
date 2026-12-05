@@ -14,10 +14,6 @@ import {
 } from './overview-r3f-primitives'
 import { statusColorHex } from './overview-r3f-theme'
 
-/* -------------------------------------------------------------------------- */
-/* 1. Kubernetes Platform Control Plane (platform)                            */
-/*    Architectural Hex-Wafer Tower + Counter-Rotating Wireframe Halos        */
-/* -------------------------------------------------------------------------- */
 export function PlatformK8sR3FScene({
   palette,
   nodesMap,
@@ -67,7 +63,6 @@ export function PlatformK8sR3FScene({
       <ArchitecturalGridFloor radius={3.9} y={-1.45} palette={palette} motion={motion} />
       <KineticParticlesField palette={palette} motion={motion} count={32} />
 
-      {/* Central Hexagonal Glass Control Tower */}
       <TelemetryAnchor
         node={apiCore}
         position={[0, -0.2, 0]}
@@ -78,7 +73,6 @@ export function PlatformK8sR3FScene({
         onHover={onHoverNode}
         onSelect={onSelectNode}
       >
-        {/* 3 thin translucent hexagonal strata wafers */}
         {[-0.36, -0.1, 0.16].map((y, idx) => (
           <group key={idx} position={[0, y, 0]}>
             <ArchitecturalGlassMesh
@@ -94,7 +88,6 @@ export function PlatformK8sR3FScene({
           </group>
         ))}
 
-        {/* Crisp floating central wireframe crystal */}
         <mesh ref={crystalRef} position={[0, 0.56, 0]}>
           <octahedronGeometry args={[0.34, 0]} />
           <meshPhysicalMaterial
@@ -109,7 +102,6 @@ export function PlatformK8sR3FScene({
           <Edges threshold={10} scale={1.01} color={coreColor} />
         </mesh>
 
-        {/* Dual razor-thin orbital rings */}
         <mesh ref={outerRingRef} position={[0, 0.22, 0]} rotation={[Math.PI / 2.2, 0.14, 0]}>
           <torusGeometry args={[1.18, 0.011, 8, 72]} />
           <meshBasicMaterial
@@ -128,7 +120,6 @@ export function PlatformK8sR3FScene({
         </mesh>
       </TelemetryAnchor>
 
-      {/* Wafer-Thin Satellite Node Stacks + Precision Optical Conduits */}
       {satellites.map(({ node, pos, layers }) => {
         const c = statusColorHex(node.status ?? 'primary', palette)
         const focused = activeId === node.id
@@ -171,7 +162,6 @@ export function PlatformK8sR3FScene({
                   </ArchitecturalGlassMesh>
                 </group>
               ))}
-              {/* Micro status beacon crystal */}
               <mesh position={[0, layers * 0.15 + 0.12, 0]}>
                 <octahedronGeometry args={[0.075, 0]} />
                 <meshBasicMaterial color={c} transparent opacity={dimmed ? 0.3 : 1} />
@@ -184,10 +174,6 @@ export function PlatformK8sR3FScene({
   )
 }
 
-/* -------------------------------------------------------------------------- */
-/* 2. Compute & GPU Fabric Workbench (compute)                                */
-/*    Ultra-Slim Blade Array with Live Harmonic LED Wave & Fiber Bus          */
-/* -------------------------------------------------------------------------- */
 export function ComputeRackR3FScene({
   palette,
   nodesMap,
@@ -234,7 +220,6 @@ export function ComputeRackR3FScene({
       <ArchitecturalGridFloor radius={4.0} y={-1.45} palette={palette} motion={motion} />
       <KineticParticlesField palette={palette} motion={motion} count={28} />
 
-      {/* Central Precision Blade Tower (Left Spine: VM Fleet) */}
       <TelemetryAnchor
         node={vmFleet}
         position={[-0.68, -0.15, 0]}
@@ -245,7 +230,6 @@ export function ComputeRackR3FScene({
         onHover={onHoverNode}
         onSelect={onSelectNode}
       >
-        {/* Outer minimalist wireframe chassis frame */}
         <ArchitecturalGlassMesh
           color={palette.glass}
           edgeColor={activeId === vmFleet.id ? fleetColor : palette.edge}
@@ -257,7 +241,6 @@ export function ComputeRackR3FScene({
           <boxGeometry args={[1.02, 1.95, 0.86]} />
         </ArchitecturalGlassMesh>
 
-        {/* Animated wafer-thin compute blades inside chassis */}
         <group ref={bladesRef}>
           {[-0.68, -0.41, -0.14, 0.13, 0.4, 0.67].map((y, idx) => (
             <group key={idx} position={[0, y, 0]}>
@@ -271,7 +254,6 @@ export function ComputeRackR3FScene({
               >
                 <boxGeometry args={[0.88, 0.05, 0.74]} />
               </ArchitecturalGlassMesh>
-              {/* Glowing front telemetry hairline */}
               <mesh position={[0, 0, 0.375]}>
                 <boxGeometry args={[0.66, 0.016, 0.01]} />
                 <meshBasicMaterial color={idx === 5 ? palette.healthy : fleetColor} />
@@ -281,7 +263,6 @@ export function ComputeRackR3FScene({
         </group>
       </TelemetryAnchor>
 
-      {/* Right Twin Spine: Accelerator / GPU Array */}
       <TelemetryAnchor
         node={vmAlert}
         position={[0.72, -0.15, -0.15]}
@@ -318,7 +299,6 @@ export function ComputeRackR3FScene({
         ))}
       </TelemetryAnchor>
 
-      {/* Cross-spine high-speed fabric bridge */}
       <LaserConduit
         from={[-0.18, 0.35, 0]}
         to={[0.24, 0.35, -0.15]}
@@ -332,7 +312,6 @@ export function ComputeRackR3FScene({
         packetCount={2}
       />
 
-      {/* Satellite Compute Nodes */}
       {satellites.map(({ node, pos, width }) => {
         const c = statusColorHex(node.status ?? 'primary', palette)
         const focused = activeId === node.id
@@ -390,10 +369,6 @@ export function ComputeRackR3FScene({
   )
 }
 
-/* -------------------------------------------------------------------------- */
-/* 3. AI & Agent Orchestration Hub (ai)                                       */
-/*    Nested Geodesic Wireframe Core + Synaptic Light-Streak Filaments        */
-/* -------------------------------------------------------------------------- */
 export function AINeuralR3FScene({
   palette,
   nodesMap,
@@ -448,7 +423,6 @@ export function AINeuralR3FScene({
       <ArchitecturalGridFloor radius={3.9} y={-1.45} palette={palette} motion={motion} />
       <KineticParticlesField palette={palette} motion={motion} count={40} />
 
-      {/* Central Nested Geodesic Crystal Wireframe Core */}
       <TelemetryAnchor
         node={heyaCore}
         position={[0, 0.2, 0]}
@@ -459,7 +433,6 @@ export function AINeuralR3FScene({
         onHover={onHoverNode}
         onSelect={onSelectNode}
       >
-        {/* Outer translucent geodesic faceted glass shell with crisp wireframe edges */}
         <mesh ref={outerGeoRef}>
           <icosahedronGeometry args={[0.84, 1]} />
           <meshPhysicalMaterial
@@ -474,7 +447,6 @@ export function AINeuralR3FScene({
           <Edges threshold={1} scale={1.003} color={coreColor} />
         </mesh>
 
-        {/* Inner counter-rotating sharp wireframe crystal */}
         <mesh ref={innerGeoRef}>
           <octahedronGeometry args={[0.42, 0]} />
           <meshPhysicalMaterial
@@ -488,7 +460,6 @@ export function AINeuralR3FScene({
           <Edges threshold={1} scale={1.01} color={palette.secondary} />
         </mesh>
 
-        {/* Dual razor-thin orbital precision arcs */}
         <mesh ref={orbitARef} rotation={[Math.PI / 2.6, 0.38, 0]}>
           <torusGeometry args={[1.22, 0.01, 8, 80]} />
           <meshBasicMaterial color={palette.secondary} transparent opacity={coreDimmed ? 0.18 : 0.72} />
@@ -499,7 +470,6 @@ export function AINeuralR3FScene({
         </mesh>
       </TelemetryAnchor>
 
-      {/* Synaptic Conduit Arcs + Precision Prism Satellites */}
       {satellites.map(({ node, pos, kind }) => {
         const c = statusColorHex(node.status ?? 'primary', palette)
         const focused = activeId === node.id
@@ -560,10 +530,6 @@ export function AINeuralR3FScene({
   )
 }
 
-/* -------------------------------------------------------------------------- */
-/* 4. Delivery CI/CD Pipeline Stage (delivery)                                */
-/*    Linear Kinetic Light-Rail + 4 Chamfered Glass Aperture Gates            */
-/* -------------------------------------------------------------------------- */
 export function DeliveryPipelineR3FScene({
   palette,
   nodesMap,
@@ -623,11 +589,9 @@ export function DeliveryPipelineR3FScene({
       <ArchitecturalGridFloor radius={4.1} y={-1.45} palette={palette} motion={motion} />
       <KineticParticlesField palette={palette} motion={motion} count={28} />
 
-      {/* Dual precision guide rail hairlines */}
       <Line points={railPointsA} color={palette.hairline} lineWidth={1} transparent opacity={0.42} />
       <Line points={railPointsB} color={palette.hairline} lineWidth={1} transparent opacity={0.42} />
 
-      {/* 4 Architectural Glass Aperture Gates + Sequential Laser Conduits */}
       {stages.map((stage, idx) => {
         const c = statusColorHex(stage.node.status ?? 'primary', palette)
         const focused = activeId === stage.node.id
@@ -663,7 +627,6 @@ export function DeliveryPipelineR3FScene({
               onHover={onHoverNode}
               onSelect={onSelectNode}
             >
-              {/* Slim translucent architectural glass gate slab */}
               <ArchitecturalGlassMesh
                 color={c}
                 edgeColor={c}
@@ -675,7 +638,6 @@ export function DeliveryPipelineR3FScene({
                 <boxGeometry args={[0.14, 1.24, 1.08]} />
               </ArchitecturalGlassMesh>
 
-              {/* Rotating crisp hexagonal aperture ring centered in the gate */}
               <mesh
                 ref={(el) => {
                   apertureRefs.current[idx] = el
@@ -692,7 +654,6 @@ export function DeliveryPipelineR3FScene({
                 />
               </mesh>
 
-              {/* Crisp center laser node pip */}
               <mesh position={[0, 0.08, 0]}>
                 <octahedronGeometry args={[0.09, 0]} />
                 <meshBasicMaterial color={c} transparent opacity={dimmed ? 0.28 : 0.95} />
