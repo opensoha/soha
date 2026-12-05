@@ -384,7 +384,7 @@ func TestStreamVMConsoleReturnsServiceUnavailableWhenConsoleNotReady(t *testing.
 
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodGet, "/virtualization/vms/vm-1/console/novnc", nil)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/virtualization/vms/vm-1/console/vnc", nil)
 	ctx.Params = gin.Params{{Key: "id", Value: "vm-1"}}
 	ctx.Set("principal", domainidentity.Principal{UserID: "user-1"})
 

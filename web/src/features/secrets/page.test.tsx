@@ -12,7 +12,19 @@ const apiGet = vi.hoisted(() => vi.fn())
 
 vi.mock('@/features/auth', () => ({
   hasPermission: () => true,
-  usePermissionSnapshot: () => ({ data: { data: { permissionKeys: ['secret.manage'] } } }),
+  usePermissionSnapshot: () => ({
+    data: {
+      data: {
+        permissionKeys: [
+          'secret.view',
+          'secret.create',
+          'secret.update',
+          'secret.rotate',
+          'secret.revoke',
+        ],
+      },
+    },
+  }),
 }))
 
 vi.mock('@/services/api-client', () => ({

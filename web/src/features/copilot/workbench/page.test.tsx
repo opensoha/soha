@@ -31,7 +31,6 @@ type MessageScenario =
   | 'plain'
   | 'default'
   | 'tool-artifact'
-  | 'legacy-platform'
   | 'metadata-sources'
   | 'final-agent-run-metadata'
   | 'historical-system-runtime'
@@ -502,25 +501,6 @@ const apiGetMock = vi.hoisted(() =>
           },
         },
       ]
-      if (testState.messageScenario === 'legacy-platform') {
-        baseMessages.push(
-          {
-            id: 'msg-hi',
-            sessionId: 'session-1',
-            role: 'user',
-            content: 'hi',
-            createdAt: '2026-05-12T10:03:00Z',
-          },
-          {
-            id: 'msg-legacy-platform',
-            sessionId: 'session-1',
-            role: 'assistant',
-            content: '当前平台上下文：平台可见 1 个集群，其中 0 个处于异常状态。',
-            createdAt: '2026-05-12T10:03:01Z',
-            metadata: { source: 'platform-context' },
-          },
-        )
-      }
       if (testState.messageScenario === 'tool-artifact') {
         baseMessages.push({
           id: 'msg-tool',

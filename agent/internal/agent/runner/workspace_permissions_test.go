@@ -19,7 +19,7 @@ func fixtureMode(t *testing.T, path string) os.FileMode {
 	return info.Mode().Perm()
 }
 
-func TestWorkspacePermissionsProtectNewDirectoriesAndKeepExistingState(t *testing.T) {
+func TestWorkspacePermissionsProtectNewAndTightenExistingDirectories(t *testing.T) {
 	root := t.TempDir()
 	r := &Runner{cfg: cfgpkg.ControlPlaneConfig{WorkspaceRoot: root}}
 	workspace, _, _, _, err := r.prepareWorkspace(t.Context(), ExecutionTask{ID: "new", Payload: map[string]any{"workspace": map[string]any{"path": "nested/new"}}})
@@ -32,7 +32,7 @@ func TestWorkspacePermissionsProtectNewDirectoriesAndKeepExistingState(t *testin
 		}
 	}
 	existing := filepath.Join(root, "existing")
-	// #nosec G301 -- Deliberately broad legacy fixture verifies there is no implicit chmod/migration.
+	// #nosec G301 -- Deliberately broad fixture verifies existing workspace modes are tightened to 0700.
 	if err := os.Mkdir(existing, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -45,8 +45,8 @@ func TestWorkspacePermissionsProtectNewDirectoriesAndKeepExistingState(t *testin
 	}
 	// #nosec G304 -- Fixed sentinel under this test's private temporary workspace.
 	data, err := os.ReadFile(marker)
-	if err != nil || string(data) != "retained" || fixtureMode(t, existing) != 0o755 {
-		t.Fatalf("existing workspace changed: data=%q err=%v", data, err)
+	if err != nil || string(data) != "retained" || fixtureMode(t, existing) != 0o700 {
+		t.Fatalf("existing workspace state/mode: data=%q mode=%04o err=%v", data, fixtureMode(t, existing), err)
 	}
 }
 
@@ -66,7 +66,13 @@ func TestGitBuildKeepsReadableRepositoryInsidePrivateOperationRoot(t *testing.T)
 	cancel()
 	r := &Runner{}
 	op := DockerOperation{ID: "operation", Payload: map[string]any{"image": "fixture:latest", "gitBuild": map[string]any{"repositoryUrl": "https://example.invalid/fixture.git"}}}
-	_, root, err := r.executeGitDockerfileBuild(ctx, t.TempDir(), op)
+	composeDir := t.TempDir()
+	preexisting := filepath.Join(composeDir, ".soha-build", "operation")
+	// #nosec G301 -- Deliberately broad fixture verifies existing operation roots are tightened to 0700.
+	if err := os.MkdirAll(preexisting, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, root, err := r.executeGitDockerfileBuild(ctx, composeDir, op)
 	if err == nil || root == "" {
 		t.Fatalf("cancelled build must stop before any Git operation: root=%q err=%v", root, err)
 	}

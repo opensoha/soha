@@ -36,9 +36,11 @@ func (r *Runner) executeGitDockerfileBuild(ctx context.Context, composeDir strin
 	if err != nil {
 		return nil, "", fmt.Errorf("resolve git build workspace: %w", err)
 	}
-	// shortcut: Existing operation-root modes stay unchanged, tighten them during an owner-approved permissions migration.
 	if err := os.MkdirAll(buildRoot, 0o700); err != nil {
 		return nil, buildRoot, fmt.Errorf("create private git build root: %w", err)
+	}
+	if err := os.Chmod(buildRoot, 0o700); err != nil {
+		return nil, buildRoot, fmt.Errorf("tighten private git build root: %w", err)
 	}
 	repositoryDir := filepath.Join(buildRoot, "repository")
 	// #nosec G301 -- New operation roots above are 0700; repository modes stay readable for build contexts, with existing roots owner-managed.
