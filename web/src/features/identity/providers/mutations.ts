@@ -3,8 +3,10 @@ import {
   createIdentityProvider,
   deleteIdentityOIDCClient,
   deleteIdentityProvider,
+  promoteIdentityProviderSAMLCertificate,
   rotateIdentityProviderSAMLCertificate,
   rotateIdentityProviderSigningKey,
+  stageIdentityProviderSAMLCertificate,
   updateIdentityOIDCClient,
   updateIdentityProvider,
 } from './api'
@@ -74,6 +76,35 @@ export const identityProviderMutations = {
       mutationKey: identityProviderMutationKeys.rotateSAMLCertificate,
       mutationFn: rotateIdentityProviderSAMLCertificate,
       onSuccess: (_rotation, variables) =>
-        invalidateProvider(queryClient, variables.providerId, true),
+        Promise.all([
+          invalidateProvider(queryClient, variables.providerId, true),
+          queryClient.invalidateQueries({
+            queryKey: identityProviderKeys.samlCertificates(variables.providerId),
+          }),
+        ]),
+    }),
+  stageSAMLCertificate: (queryClient: QueryClient) =>
+    mutationOptions({
+      mutationKey: identityProviderMutationKeys.stageSAMLCertificate,
+      mutationFn: stageIdentityProviderSAMLCertificate,
+      onSuccess: (_cert, providerId) =>
+        Promise.all([
+          invalidateProvider(queryClient, providerId, false),
+          queryClient.invalidateQueries({
+            queryKey: identityProviderKeys.samlCertificates(providerId),
+          }),
+        ]),
+    }),
+  promoteSAMLCertificate: (queryClient: QueryClient) =>
+    mutationOptions({
+      mutationKey: identityProviderMutationKeys.promoteSAMLCertificate,
+      mutationFn: promoteIdentityProviderSAMLCertificate,
+      onSuccess: (_rotation, variables) =>
+        Promise.all([
+          invalidateProvider(queryClient, variables.providerId, true),
+          queryClient.invalidateQueries({
+            queryKey: identityProviderKeys.samlCertificates(variables.providerId),
+          }),
+        ]),
     }),
 }

@@ -24,7 +24,6 @@ import '../shared/application-access.css'
 import type { IdentityApplication } from '../shared/types'
 import { ProviderDetailContent } from './components/provider-detail-content'
 import { ProviderFormModal } from './components/provider-form-modal'
-import { ProviderConfigurationStatus } from './components/provider-setup-panel'
 import { identityProviderMutations } from './mutations'
 import { identityProviderQueries } from './queries'
 import './styles.css'
@@ -95,14 +94,25 @@ export function IdentityProvidersPage() {
     applications.forEach((application) => result.set(application.id, application))
     return result
   }, [applications])
-  const applicationOptions = useMemo(
-    () =>
-      applications.map((application) => ({
+  const applicationOptions = useMemo(() => {
+    const boundAppIds = new Set(
+      (visibleProvidersQueryData ?? [])
+        .filter((item) => item.id !== editing?.id)
+        .map((item) => item.applicationId),
+    )
+    return applications
+      .filter((application) => {
+        if (application.id === editing?.applicationId) return true
+        if (application.providerType === 'link') return false
+        if (application.status === 'disabled') return false
+        if (boundAppIds.has(application.id)) return false
+        return true
+      })
+      .map((application) => ({
         label: `${application.name} (${application.slug})`,
         value: application.id,
-      })),
-    [applications],
-  )
+      }))
+  }, [applications, editing?.applicationId, editing?.id, visibleProvidersQueryData])
   const outpostOptions = useMemo(
     () =>
       (canViewOutposts ? (visibleOutpostsQueryData ?? []) : []).map((outpost) => ({
@@ -330,7 +340,6 @@ export function IdentityProvidersPage() {
                               : t('identity.providers.disabled', '已停用')
                           }
                         />
-                        <ProviderConfigurationStatus providerId={provider.id} />
                       </span>
                     </>
                   )}

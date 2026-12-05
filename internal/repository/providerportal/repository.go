@@ -61,17 +61,34 @@ func (r *Repository) ListApplications(ctx context.Context, filter domainportal.A
 
 func (r *Repository) ListPortalApplications(ctx context.Context) ([]domainportal.Application, error) {
 	items, err := r.scanApplications(ctx, `
-		SELECT id, slug, name, description, icon_url, category, tags, launch_url, provider_id,
-		       provider_type, portal_visible, featured, sort_order, status, metadata,
-		       created_by, updated_by, created_at, updated_at
-		FROM identity_applications
-		WHERE portal_visible = TRUE AND status = ?
-		ORDER BY featured DESC, sort_order ASC, name ASC, id ASC
+		SELECT a.id, a.slug, a.name, a.description, a.icon_url, a.category, a.tags, a.launch_url, a.provider_id,
+		       a.provider_type, a.portal_visible, a.featured, a.sort_order, a.status, a.metadata,
+		       a.created_by, a.updated_by, a.created_at, a.updated_at
+		FROM identity_applications a
+		LEFT JOIN identity_providers p ON p.id = a.provider_id
+		WHERE a.portal_visible = TRUE
+		  AND a.status = ?
+		  AND (a.provider_id IS NULL OR a.provider_id = '' OR (p.id IS NOT NULL AND p.enabled = TRUE AND p.status = 'enabled'))
+		ORDER BY a.featured DESC, a.sort_order ASC, a.name ASC, a.id ASC
 	`, domainportal.ApplicationStatusEnabled)
 	if err != nil {
 		return nil, err
 	}
 	return r.withAssignments(ctx, items)
+}
+
+func (r *Repository) IsProviderEnabled(ctx context.Context, providerID string) (bool, error) {
+	providerID = strings.TrimSpace(providerID)
+	if providerID == "" {
+		return true, nil
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT COUNT(*)
+		FROM identity_providers
+		WHERE id = ? AND enabled = TRUE AND status = 'enabled'
+	`, providerID).Scan(&count).Error
+	return count > 0, err
 }
 
 func (r *Repository) GetApplication(ctx context.Context, applicationID string) (domainportal.Application, error) {

@@ -1356,6 +1356,10 @@ func (s *Service) HandleProviderCallback(ctx context.Context, providerID, state,
 }
 
 func (s *Service) issueAuthResult(ctx context.Context, principal domainidentity.Principal, providerType string) (domainidentity.AuthResult, error) {
+	return s.issueAuthResultWithMetadata(ctx, principal, providerType, nil)
+}
+
+func (s *Service) issueAuthResultWithMetadata(ctx context.Context, principal domainidentity.Principal, providerType string, extraMetadata map[string]any) (domainidentity.AuthResult, error) {
 	meta := requestctx.FromContext(ctx)
 	authzState, err := s.requireActiveAuthzState(ctx, principal.UserID)
 	if err != nil {
@@ -1376,6 +1380,15 @@ func (s *Service) issueAuthResult(ctx context.Context, principal domainidentity.
 		return domainidentity.AuthResult{}, err
 	}
 	now := time.Now().UTC()
+	sessionMeta := map[string]any{
+		"roles":     principal.Roles,
+		"source":    meta.Source,
+		"sourceIp":  meta.SourceIP,
+		"userAgent": meta.UserAgent,
+	}
+	for k, v := range extraMetadata {
+		sessionMeta[k] = v
+	}
 	session := domainidentity.Session{
 		ID:              sessionID,
 		UserID:          principal.UserID,
@@ -1386,12 +1399,7 @@ func (s *Service) issueAuthResult(ctx context.Context, principal domainidentity.
 		AuthenticatedAt: now,
 		LastSeenAt:      now,
 		AuthzVersion:    authzState.AuthzVersion,
-		Metadata: map[string]any{
-			"roles":     principal.Roles,
-			"source":    meta.Source,
-			"sourceIp":  meta.SourceIP,
-			"userAgent": meta.UserAgent,
-		},
+		Metadata:        sessionMeta,
 	}
 	if err := s.sessions.CreateSession(ctx, session); err != nil {
 		return domainidentity.AuthResult{}, fmt.Errorf("create session: %w", err)

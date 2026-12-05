@@ -367,10 +367,11 @@ export function defaultProviderValues(): ProviderFormValues {
 export function providerValuesFor(item: IdentityProvider): ProviderFormValues {
   const config = item.config ?? {}
   const headerMappings = configStringMap(config, 'headerMappings', 'header_mappings')
+  const isEnabled = Boolean(item.enabled && item.status !== 'disabled')
   return {
     applicationId: item.applicationId,
     configJson: item.type === 'proxy' ? jsonText(stripKnownProxyConfig(config)) : jsonText(config),
-    enabled: item.enabled,
+    enabled: isEnabled,
     name: item.name,
     proxyCookieDomain: configString(config, 'cookieDomain', 'cookie_domain'),
     proxyExternalHosts: configStringArray(
@@ -409,18 +410,24 @@ export function providerValuesFor(item: IdentityProvider): ProviderFormValues {
     proxySkipAuthPaths: configStringArray(config, 'skipAuthPaths', 'skip_auth_paths'),
     proxyUpstreamUrl: configString(config, 'upstreamUrl', 'upstreamURL', 'upstream_url'),
     proxyWebsocketEnabled: configBoolean(config, 'websocketEnabled', 'websocket_enabled'),
-    samlAcsUrls: configStringArray(config, 'acsUrls', 'acs_urls'),
+    samlAcsUrls: configStringArray(config, 'assertionConsumerServiceUrls', 'acsUrls', 'acs_urls'),
     samlAttributeMappingsJson: JSON.stringify(config.attributeMappings ?? [], null, 2),
     samlEntityId: configString(config, 'entityId', 'entity_id'),
     samlNameIdFormat: normalizeSAMLNameIdFormat(configString(config, 'nameIdFormat', 'name_id_format')),
-    samlSpCertificatePem: configString(config, 'spCertificatePem', 'sp_certificate_pem'),
+    samlSpCertificatePem: configString(
+      config,
+      'spCertificatePem',
+      'signingCertificatePem',
+      'signing_certificate_pem',
+      'sp_certificate_pem',
+    ),
     samlWantAuthnRequestsSigned: configBoolean(
       config,
       'wantAuthnRequestsSigned',
       'want_authn_requests_signed',
     ),
     secretRefsJson: '',
-    status: item.status,
+    status: isEnabled ? 'enabled' : 'disabled',
     type: item.type,
   }
 }
@@ -442,25 +449,34 @@ export function providerInputFromValues(values: ProviderFormValues): IdentityPro
   } else if (values.type === 'saml') {
     const mappings = JSON.parse(values.samlAttributeMappingsJson || '[]') as unknown
     if (!Array.isArray(mappings)) throw new Error('Attribute mappings 必须是 JSON array')
+    const cleanedSamlConfig = { ...advancedConfig }
+    delete cleanedSamlConfig.digestAlgorithm
+    delete cleanedSamlConfig.signatureAlgorithm
+    delete cleanedSamlConfig.acsUrls
+    delete cleanedSamlConfig.acs_urls
+    delete cleanedSamlConfig.signing_certificate_pem
+    delete cleanedSamlConfig.sp_certificate_pem
+    const acsUrls = compactStrings(values.samlAcsUrls)
     config = {
-      ...advancedConfig,
+      ...cleanedSamlConfig,
       entityId: values.samlEntityId.trim(),
-      acsUrls: compactStrings(values.samlAcsUrls),
+      assertionConsumerServiceUrls: acsUrls,
       nameIdFormat: normalizeSAMLNameIdFormat(values.samlNameIdFormat),
       spCertificatePem: values.samlSpCertificatePem.trim() || undefined,
       wantAuthnRequestsSigned: Boolean(values.samlWantAuthnRequestsSigned),
       attributeMappings: mappings,
     }
   }
+  const enabled = Boolean(values.enabled)
   return {
     applicationId: values.applicationId.trim(),
     config: config as StructuredJSONMap,
-    enabled: Boolean(values.enabled),
+    enabled,
     name: values.name.trim(),
     secretRefs: String(values.secretRefsJson ?? '').trim()
       ? parseSecretRefs(values.secretRefsJson)
       : undefined,
-    status: values.status || 'disabled',
+    status: enabled ? 'enabled' : 'disabled',
     type: values.type || 'oidc',
   }
 }

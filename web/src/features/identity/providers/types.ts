@@ -119,6 +119,27 @@ export interface DeleteIdentityOIDCClientVariables {
   clientId: string
 }
 
+export interface IdentitySAMLCertificateInfo {
+  id: string
+  providerId: string
+  certificatePem: string
+  fingerprintSha256: string
+  subject?: string
+  issuer?: string
+  stage: string
+  active: boolean
+  notBefore: string
+  notAfter: string
+  retireAfter?: string
+  createdAt: string
+}
+
+export interface PromoteIdentityProviderSAMLCertificateVariables {
+  providerId: string
+  certificateId?: string
+  overlapSeconds?: number
+}
+
 export interface RotateIdentityProviderSAMLCertificateVariables {
   providerId: string
   input: SAMLCertificateRotateRequest

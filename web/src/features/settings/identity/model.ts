@@ -15,6 +15,11 @@ export const LOGIN_SYNC_MODE_OPTIONS = [
   { value: 'replace_external', label: '替换该登录源绑定' },
 ]
 
+export const LOGIN_USER_MATCHING_MODE_OPTIONS = [
+  { value: 'identifier_only', label: '仅外部唯一标识匹配（默认）' },
+  { value: 'email_verified_link', label: '允许已验证邮箱关联现有账号' },
+]
+
 export function normalizeLoginProvider(
   item?: Partial<LoginProviderSettings> | null,
 ): LoginProviderSettings {
@@ -26,6 +31,8 @@ export function normalizeLoginProvider(
     enabled: Boolean(item?.enabled),
     clientId: String(item?.clientId || ''),
     clientSecret: String(item?.clientSecret || ''),
+    hasClientSecret: Boolean(item?.hasClientSecret),
+    agentId: String(item?.agentId || ''),
     issuer: String(item?.issuer || ''),
     authorizeUrl: String(item?.authorizeUrl || ''),
     tokenUrl: String(item?.tokenUrl || ''),
@@ -35,6 +42,13 @@ export function normalizeLoginProvider(
     frontendRedirectUrl: String(item?.frontendRedirectUrl || ''),
     scopes: Array.isArray(item?.scopes) ? item.scopes.map(String) : [],
     defaultRoles: Array.isArray(item?.defaultRoles) ? item.defaultRoles.map(String) : [],
+    allowedSyncRoles: Array.isArray(item?.allowedSyncRoles)
+      ? item.allowedSyncRoles.map(String)
+      : [],
+    userMatchingMode:
+      item?.userMatchingMode === 'email_verified_link'
+        ? 'email_verified_link'
+        : 'identifier_only',
     userIdField: String(item?.userIdField || ''),
     userNameField: String(item?.userNameField || ''),
     emailField: String(item?.emailField || ''),
@@ -47,6 +61,8 @@ export function normalizeLoginProvider(
     roleSyncMode: String(item?.roleSyncMode || 'append'),
     orgSyncMode: String(item?.orgSyncMode || 'append'),
     metadataUrl: String(item?.metadataUrl || ''),
+    metadataXml: String(item?.metadataXml || ''),
+    hasMetadataXml: Boolean(item?.hasMetadataXml),
     entityId: String(item?.entityId || ''),
     certificate: String(item?.certificate || ''),
   }
@@ -55,6 +71,10 @@ export function normalizeLoginProvider(
 export function defaultRedirectPath(providerId: string, providerType?: string) {
   const suffix = providerType === 'saml' ? 'acs' : 'callback'
   return `${window.location.origin}/api/v1/auth/login/${providerId || 'provider'}/${suffix}`
+}
+
+export function samlMetadataDownloadPath(providerId: string) {
+  return `${window.location.origin}/api/v1/auth/saml/${encodeURIComponent(providerId || 'provider')}/metadata`
 }
 
 export function defaultFrontendRedirectPath() {

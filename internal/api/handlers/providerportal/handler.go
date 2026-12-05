@@ -284,43 +284,69 @@ func (h *portalHandler) GetPortalApplication(c *gin.Context) {
 	apiresponse.Item(c, http.StatusOK, item)
 }
 
+type twoPhasePortalLauncher interface {
+	AuthorizeLaunch(context.Context, domainidentity.Principal, string) (domainportal.LaunchDecision, error)
+	CompleteLaunch(context.Context, domainidentity.Principal, domainportal.LaunchDecision)
+	RecordDeniedLaunch(context.Context, domainidentity.Principal, domainportal.Application, string)
+}
+
 func (h *portalHandler) LaunchPortalApplication(c *gin.Context) {
 	surface, ok := portalLaunchSurface(c)
 	if !ok {
 		return
 	}
 	principal := apiMiddleware.PrincipalFromContext(c)
-	var access domainidentity.AccessContext
-	var audience string
-	if surface == string(sohaapi.Desktop) {
-		if h.browserHandoffs == nil {
-			writeError(c, fmt.Errorf("%w: browser handoff is not enabled", apperrors.ErrUnsupportedOperation))
-			return
-		}
-		access = apiMiddleware.AccessContextFromContext(c)
-		allowed, retryAfter := h.handoffLimits.Allow("browser-handoff-create|"+principal.UserID+"|"+access.SessionID, 20, time.Minute)
-		if !allowed {
-			c.Header("Retry-After", strconv.Itoa(retryAfter))
-			h.browserHandoffs.AuditBrowserHandoffFailure(c.Request.Context(), principal, c.Param("applicationID"), "rate_limited")
-			apiresponse.Error(c, http.StatusTooManyRequests, "rate_limited", "too many requests")
-			return
-		}
-		audience = issuerFromRequest(c, h.accessURL)
-	}
-	item, err := h.interactor.Launch(portalAccessContext(c), principal, c.Param("applicationID"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	if surface == string(sohaapi.Desktop) {
-		handoff, err := h.browserHandoffs.CreateBrowserHandoff(c.Request.Context(), principal, access, item.Application, audience)
+	ctx := portalAccessContext(c)
+	if surface != string(sohaapi.Desktop) {
+		item, err := h.interactor.Launch(ctx, principal, c.Param("applicationID"))
 		if err != nil {
 			writeError(c, err)
 			return
 		}
-		item.LaunchURL = "/auth/browser-handoff/" + url.PathEscape(handoff.ID)
-		item.Application.LaunchURL = item.LaunchURL
-		item.HandoffExpiresAt = &handoff.ExpiresAt
+		apiresponse.Item(c, http.StatusOK, item)
+		return
+	}
+	if h.browserHandoffs == nil {
+		writeError(c, fmt.Errorf("%w: browser handoff is not enabled", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	access := apiMiddleware.AccessContextFromContext(c)
+	allowed, retryAfter := h.handoffLimits.Allow("browser-handoff-create|"+principal.UserID+"|"+access.SessionID, 20, time.Minute)
+	if !allowed {
+		c.Header("Retry-After", strconv.Itoa(retryAfter))
+		h.browserHandoffs.AuditBrowserHandoffFailure(c.Request.Context(), principal, c.Param("applicationID"), "rate_limited")
+		apiresponse.Error(c, http.StatusTooManyRequests, "rate_limited", "too many requests")
+		return
+	}
+	audience := issuerFromRequest(c, h.accessURL)
+
+	// Authorize launch BEFORE creating handoff, and record "allow" launch + audit
+	// ONLY AFTER desktop handoff creation succeeds.
+	twoPhase, hasTwoPhase := h.interactor.(twoPhasePortalLauncher)
+	var item domainportal.LaunchDecision
+	var err error
+	if hasTwoPhase {
+		item, err = twoPhase.AuthorizeLaunch(ctx, principal, c.Param("applicationID"))
+	} else {
+		item, err = h.interactor.Launch(ctx, principal, c.Param("applicationID"))
+	}
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	handoff, err := h.browserHandoffs.CreateBrowserHandoff(c.Request.Context(), principal, access, item.Application, audience)
+	if err != nil {
+		if hasTwoPhase {
+			twoPhase.RecordDeniedLaunch(ctx, principal, item.Application, "desktop_handoff_failed")
+		}
+		writeError(c, err)
+		return
+	}
+	item.LaunchURL = "/auth/browser-handoff/" + url.PathEscape(handoff.ID)
+	item.Application.LaunchURL = item.LaunchURL
+	item.HandoffExpiresAt = &handoff.ExpiresAt
+	if hasTwoPhase {
+		twoPhase.CompleteLaunch(ctx, principal, item)
 	}
 	apiresponse.Item(c, http.StatusOK, item)
 }
@@ -373,7 +399,7 @@ func (h *portalHandler) DeleteFavorite(c *gin.Context) {
 
 func (h *portalHandler) ListRecent(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	items, err := h.interactor.ListRecent(c.Request.Context(), principal, parseLimit(c.Query("limit"), 10))
+	items, err := h.interactor.ListRecent(portalAccessContext(c), principal, parseLimit(c.Query("limit"), 10))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -852,6 +878,10 @@ func (h *samlHandler) SAMLSSO(c *gin.Context) {
 			h.redirectSAMLForceAuthn(c, issuer, providerID, accessCtx.SessionID, input)
 			return
 		}
+		if errors.Is(err, apperrors.ErrMFARequired) {
+			h.redirectSAMLStepUp(c, issuer, providerID, input)
+			return
+		}
 		writeError(c, err)
 		return
 	}
@@ -905,7 +935,21 @@ func (h *samlHandler) redirectSAMLForceAuthn(c *gin.Context, issuer, providerID,
 	}
 	setReauthCookie(c, samlReauthCookieName, hostSamlReauthCookieName, "/saml2/idp", sessionID)
 	returnTo := "/saml2/idp/" + url.PathEscape(providerID) + "/sso?resume=" + url.QueryEscape(prepared.ResumeToken)
-	c.Redirect(http.StatusFound, "/login?reauth=1&return_to="+url.QueryEscape(returnTo))
+	c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/login")+"?reauth=1&return_to="+url.QueryEscape(returnTo))
+}
+
+func (h *samlHandler) redirectSAMLStepUp(c *gin.Context, issuer, providerID string, input appidentityprovider.SAMLRequestInput) {
+	prepared, err := h.prepareSAMLWithTxCookie(c, issuer, providerID, input)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	if prepared.PassiveResult != nil {
+		writeSAMLPostHTMLResponse(c, *prepared.PassiveResult)
+		return
+	}
+	returnTo := "/saml2/idp/" + url.PathEscape(providerID) + "/sso?resume=" + url.QueryEscape(prepared.ResumeToken)
+	c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/auth/step-up")+"?return_to="+url.QueryEscape(returnTo))
 }
 
 func (h *samlHandler) prepareSAMLWithTxCookie(c *gin.Context, issuer, providerID string, input appidentityprovider.SAMLRequestInput) (appidentityprovider.SAMLPrepareResult, error) {
@@ -1122,11 +1166,15 @@ func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
 		var reauthErr *domainprovider.AuthorizeReauthError
 		if errors.As(err, &reauthErr) {
 			setOIDCReauthCookie(c, accessCtx.SessionID)
-			c.Redirect(http.StatusFound, "/login?reauth=1&return_to="+url.QueryEscape(returnURI))
+			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/login")+"?reauth=1&return_to="+url.QueryEscape(returnURI))
+			return
+		}
+		if errors.Is(err, apperrors.ErrMFARequired) {
+			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/auth/step-up")+"?return_to="+url.QueryEscape(returnURI))
 			return
 		}
 		if errors.Is(err, apperrors.ErrUnauthorized) {
-			c.Redirect(http.StatusFound, "/login?return_to="+url.QueryEscape(returnURI))
+			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/login")+"?return_to="+url.QueryEscape(returnURI))
 			return
 		}
 		writeOIDCServiceError(c, apierrors.StatusCode(err), "invalid_request", err)
@@ -1451,6 +1499,10 @@ func (h *proxyHandler) ProxyStart(c *gin.Context) {
 		return
 	}
 	if result.Decision == domainprovider.ProxyDecisionDeny {
+		if result.Reason == "mfa_required" {
+			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/auth/step-up")+"?return_to="+url.QueryEscape(c.Request.URL.RequestURI()))
+			return
+		}
 		writeProxyAuthResult(c, result)
 		return
 	}
@@ -1500,6 +1552,10 @@ func (h *proxyHandler) ProxyCallback(c *gin.Context) {
 		return
 	}
 	if result.Decision != domainprovider.ProxyDecisionAllow {
+		if result.Decision == domainprovider.ProxyDecisionDeny && result.Reason == "mfa_required" {
+			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/auth/step-up")+"?return_to="+url.QueryEscape(c.Request.URL.RequestURI()))
+			return
+		}
 		writeProxyAuthResult(c, result)
 		return
 	}
@@ -1581,6 +1637,28 @@ func proxyAuthInputForReturnTo(c *gin.Context, target string) domainprovider.Pro
 	}
 }
 
+func appRoutePath(accessURL interface{ AccessURL() string }, routePath string) string {
+	if accessURL == nil {
+		return routePath
+	}
+	raw := strings.TrimSpace(accessURL.AccessURL())
+	if raw == "" {
+		return routePath
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return routePath
+	}
+	basePath := strings.TrimRight(strings.TrimSpace(parsed.Path), "/")
+	if basePath == "" || basePath == "/" {
+		return routePath
+	}
+	if !strings.HasPrefix(basePath, "/") {
+		basePath = "/" + basePath
+	}
+	return basePath + routePath
+}
+
 func accessContextMFA(accessCtx domainidentity.AccessContext) bool {
 	if value, ok := accessCtx.Metadata["mfa"].(bool); ok && value {
 		return true
@@ -1588,9 +1666,16 @@ func accessContextMFA(accessCtx domainidentity.AccessContext) bool {
 	if value, ok := accessCtx.Metadata["mfaAuthenticated"].(bool); ok && value {
 		return true
 	}
-	if values, ok := accessCtx.Metadata["amr"].([]string); ok {
+	switch values := accessCtx.Metadata["amr"].(type) {
+	case []string:
 		for _, value := range values {
 			if strings.EqualFold(value, "mfa") {
+				return true
+			}
+		}
+	case []any:
+		for _, item := range values {
+			if value, ok := item.(string); ok && strings.EqualFold(value, "mfa") {
 				return true
 			}
 		}

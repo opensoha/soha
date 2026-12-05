@@ -345,6 +345,9 @@ func (r *memoryRepository) ListRecoveryCodes(context.Context, string) ([]domainm
 }
 
 func (r *memoryRepository) ConsumeRecoveryCodeAndStepUp(context.Context, string, string, string, string, time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.recentStepUp = true
 	return nil
 }
 

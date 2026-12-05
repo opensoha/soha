@@ -44,6 +44,7 @@ export interface IdentityApplication {
   metadata?: StructuredJSONMap
   assignments?: IdentityApplicationAssignment[]
   favorite?: boolean
+  requiresStepUp?: boolean
   lastLaunchedAt?: string
   createdBy?: string
   updatedBy?: string

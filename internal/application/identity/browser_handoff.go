@@ -30,6 +30,7 @@ type browserHandoffPayload struct {
 	SourceSessionID    string `json:"sourceSessionId"`
 	Audience           string `json:"audience"`
 	DestinationURL     string `json:"destinationUrl"`
+	RequireMFA         bool   `json:"requireMfa,omitempty"`
 }
 
 func (s *Service) CreateBrowserHandoff(ctx context.Context, principal domainidentity.Principal, access domainidentity.AccessContext, application domainportal.Application, audience string) (domainportal.BrowserHandoff, error) {
@@ -42,7 +43,7 @@ func (s *Service) CreateBrowserHandoff(ctx context.Context, principal domainiden
 		s.auditBrowserHandoff(ctx, principal, application.ID, "deny", "audience_invalid")
 		return domainportal.BrowserHandoff{}, err
 	}
-	if err := s.validateBrowserHandoffSource(ctx, principal.UserID, access.SessionID); err != nil {
+	if _, err := s.validateBrowserHandoffSource(ctx, principal.UserID, access.SessionID); err != nil {
 		s.auditBrowserHandoff(ctx, principal, application.ID, "deny", "source_session_inactive")
 		return domainportal.BrowserHandoff{}, err
 	}
@@ -58,10 +59,11 @@ func (s *Service) CreateBrowserHandoff(ctx context.Context, principal domainiden
 
 	id := uuid.NewString()
 	expiresAt := time.Now().UTC().Add(browserHandoffTTL)
+	requireMFA := domainportal.ApplicationPolicyConditionsFromMetadata(application.Metadata).RequireMFA
 	payload := browserHandoffPayload{
 		ApplicationID: application.ID, ApplicationName: application.Name, ApplicationIconURL: application.IconURL,
 		UserID: principal.UserID, AccountName: accountName, SourceSessionID: access.SessionID,
-		Audience: audience, DestinationURL: destination,
+		Audience: audience, DestinationURL: destination, RequireMFA: requireMFA,
 	}
 	payloadMap, err := browserHandoffPayloadMap(payload)
 	if err != nil {
@@ -130,7 +132,8 @@ func (s *Service) CompleteBrowserHandoff(ctx context.Context, handoffID, origin,
 		s.auditBrowserHandoff(ctx, actor, payload.ApplicationID, "deny", "audience_mismatch")
 		return domainportal.BrowserHandoffCompletion{}, domainidentity.AuthResult{}, browserHandoffExpired()
 	}
-	if err := s.validateBrowserHandoffSource(ctx, payload.UserID, payload.SourceSessionID); err != nil {
+	sourceSession, err := s.validateBrowserHandoffSource(ctx, payload.UserID, payload.SourceSessionID)
+	if err != nil {
 		s.auditBrowserHandoff(ctx, actor, payload.ApplicationID, "deny", "source_session_inactive")
 		return domainportal.BrowserHandoffCompletion{}, domainidentity.AuthResult{}, err
 	}
@@ -139,13 +142,18 @@ func (s *Service) CompleteBrowserHandoff(ctx context.Context, handoffID, origin,
 		s.auditBrowserHandoff(ctx, actor, payload.ApplicationID, "deny", "user_inactive")
 		return domainportal.BrowserHandoffCompletion{}, domainidentity.AuthResult{}, err
 	}
-	result, err := s.issueAuthResult(ctx, principal, "desktop-handoff")
+	mfaMeta, hasMFA := extractSessionMFAMetadata(sourceSession.Metadata)
+	result, err := s.issueAuthResultWithMetadata(ctx, principal, "desktop-handoff", mfaMeta)
 	if err != nil {
 		s.auditBrowserHandoff(ctx, actor, payload.ApplicationID, "deny", "session_issue_failed")
 		return domainportal.BrowserHandoffCompletion{}, domainidentity.AuthResult{}, err
 	}
+	destination := payload.DestinationURL
+	if payload.RequireMFA && !hasMFA {
+		destination = "/auth/step-up?return_to=" + url.QueryEscape(destination)
+	}
 	s.auditBrowserHandoff(ctx, principal, payload.ApplicationID, "success", "completed")
-	return domainportal.BrowserHandoffCompletion{Status: "completed", DestinationURL: payload.DestinationURL}, result, nil
+	return domainportal.BrowserHandoffCompletion{Status: "completed", DestinationURL: destination}, result, nil
 }
 
 func (s *Service) loadBrowserHandoff(ctx context.Context, handoffID string) (string, domainidentity.EphemeralToken, browserHandoffPayload, error) {
@@ -186,12 +194,30 @@ func (s *Service) currentBrowserUserID(ctx context.Context, accessToken, refresh
 	return accessUserID, nil
 }
 
-func (s *Service) validateBrowserHandoffSource(ctx context.Context, userID, sessionID string) error {
+func (s *Service) validateBrowserHandoffSource(ctx context.Context, userID, sessionID string) (domainidentity.Session, error) {
 	session, err := s.sessions.GetAuthSessionByID(ctx, sessionID)
 	if err != nil || session.UserID != userID || session.Status != "active" || session.ExpiresAt.Before(time.Now().UTC()) {
-		return browserHandoffExpired()
+		return domainidentity.Session{}, browserHandoffExpired()
 	}
-	return nil
+	return session, nil
+}
+
+func extractSessionMFAMetadata(metadata map[string]any) (map[string]any, bool) {
+	if len(metadata) == 0 {
+		return nil, false
+	}
+	mfa, _ := metadata["mfa"].(bool)
+	if !mfa {
+		return nil, false
+	}
+	out := map[string]any{"mfa": true}
+	if amr, ok := metadata["amr"]; ok && amr != nil {
+		out["amr"] = amr
+	}
+	if authAt, ok := metadata["mfaAuthenticatedAt"]; ok && authAt != nil {
+		out["mfaAuthenticatedAt"] = authAt
+	}
+	return out, true
 }
 
 func decodeBrowserHandoffPayload(token domainidentity.EphemeralToken) (browserHandoffPayload, error) {

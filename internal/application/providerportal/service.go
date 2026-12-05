@@ -103,6 +103,22 @@ func (s *Service) PortalBootstrap(ctx context.Context, principal domainidentity.
 	}, nil
 }
 
+type providerEnabledChecker interface {
+	IsProviderEnabled(context.Context, string) (bool, error)
+}
+
+func (s *Service) isBoundProviderEnabled(ctx context.Context, item domainportal.Application) (bool, error) {
+	providerID := strings.TrimSpace(item.ProviderID)
+	if providerID == "" {
+		return true, nil
+	}
+	checker, ok := s.repo.(providerEnabledChecker)
+	if !ok || checker == nil {
+		return true, nil
+	}
+	return checker.IsProviderEnabled(ctx, providerID)
+}
+
 func (s *Service) ListPortalApplications(ctx context.Context, principal domainidentity.Principal) ([]domainportal.Application, error) {
 	if err := requireAuthenticated(principal); err != nil {
 		return nil, err
@@ -111,7 +127,17 @@ func (s *Service) ListPortalApplications(ctx context.Context, principal domainid
 	if err != nil {
 		return nil, err
 	}
-	items = filterApplicationsByAccess(principal, items, accessPolicyContext(ctx))
+	enabledItems := make([]domainportal.Application, 0, len(items))
+	for _, item := range items {
+		enabled, checkErr := s.isBoundProviderEnabled(ctx, item)
+		if checkErr != nil {
+			return nil, checkErr
+		}
+		if enabled {
+			enabledItems = append(enabledItems, item)
+		}
+	}
+	items = filterPortalApplicationsWithStepUp(principal, enabledItems, accessPolicyContext(ctx))
 	return s.enrichPortalApplications(ctx, principal.UserID, items)
 }
 
@@ -123,9 +149,21 @@ func (s *Service) GetPortalApplication(ctx context.Context, principal domainiden
 	if err != nil {
 		return domainportal.Application{}, err
 	}
-	if item.Status != domainportal.ApplicationStatusEnabled || !item.PortalVisible || !domainportal.CanAccessApplicationWithContext(principal, item, accessPolicyContext(ctx)) {
+	if item.Status != domainportal.ApplicationStatusEnabled || !item.PortalVisible {
 		return domainportal.Application{}, fmt.Errorf("%w: application is not available", apperrors.ErrAccessDenied)
 	}
+	enabled, err := s.isBoundProviderEnabled(ctx, item)
+	if err != nil {
+		return domainportal.Application{}, err
+	}
+	if !enabled {
+		return domainportal.Application{}, fmt.Errorf("%w: bound identity provider is disabled", apperrors.ErrAccessDenied)
+	}
+	allowed, requiresStepUp := evaluatePortalApplicationAccess(principal, item, accessPolicyContext(ctx))
+	if !allowed {
+		return domainportal.Application{}, fmt.Errorf("%w: application is not available", apperrors.ErrAccessDenied)
+	}
+	item.RequiresStepUp = requiresStepUp
 	items, err := s.enrichPortalApplications(ctx, principal.UserID, []domainportal.Application{item})
 	if err != nil {
 		return domainportal.Application{}, err
@@ -133,31 +171,64 @@ func (s *Service) GetPortalApplication(ctx context.Context, principal domainiden
 	return items[0], nil
 }
 
-func (s *Service) Launch(ctx context.Context, principal domainidentity.Principal, applicationID string) (domainportal.LaunchDecision, error) {
+// AuthorizeLaunch validates portal access, bound provider availability, MFA step-up,
+// and safe launch URL WITHOUT recording an "allow" launch audit yet so callers like
+// Desktop Browser Handoff can create the handoff ticket before finalizing the allow audit.
+func (s *Service) AuthorizeLaunch(ctx context.Context, principal domainidentity.Principal, applicationID string) (domainportal.LaunchDecision, error) {
 	if err := requireAuthenticated(principal); err != nil {
 		return domainportal.LaunchDecision{}, err
 	}
 	item, err := s.GetPortalApplication(ctx, principal, applicationID)
 	if err != nil {
-		s.recordLaunch(ctx, principal, domainportal.Application{ID: applicationID}, "denied", err.Error(), "")
+		s.RecordDeniedLaunch(ctx, principal, domainportal.Application{ID: applicationID}, err.Error())
 		return domainportal.LaunchDecision{}, err
 	}
+	if item.RequiresStepUp {
+		reason := "MFA step-up verification is required"
+		s.RecordDeniedLaunch(ctx, principal, item, reason)
+		return domainportal.LaunchDecision{}, apperrors.NewBusiness(apperrors.ErrMFARequired, "mfa_required", reason, "访问该应用需要先完成二次安全验证")
+	}
 	launchURL := strings.TrimSpace(item.LaunchURL)
-	if strings.TrimSpace(launchURL) == "" {
+	if launchURL == "" {
 		reason := "launch URL is not configured"
-		s.recordLaunch(ctx, principal, item, "denied", reason, "")
+		s.RecordDeniedLaunch(ctx, principal, item, reason)
 		return domainportal.LaunchDecision{}, fmt.Errorf("%w: %s", apperrors.ErrInvalidArgument, reason)
 	}
-	s.recordLaunch(ctx, principal, item, "allow", "portal launch allowed", launchURL)
-	s.recordAudit(ctx, principal, "portal.launch", "success", item, "launched identity application", map[string]any{
-		"providerType": item.ProviderType,
-	})
+	if !isSafeLaunchURL(launchURL) {
+		reason := "launch URL is not allowed"
+		s.RecordDeniedLaunch(ctx, principal, item, reason)
+		return domainportal.LaunchDecision{}, fmt.Errorf("%w: %s", apperrors.ErrInvalidArgument, reason)
+	}
 	return domainportal.LaunchDecision{
 		Application:  item,
 		LaunchURL:    launchURL,
 		ProviderType: item.ProviderType,
 		Decision:     "allow",
 	}, nil
+}
+
+func (s *Service) CompleteLaunch(ctx context.Context, principal domainidentity.Principal, decision domainportal.LaunchDecision) {
+	s.recordLaunch(ctx, principal, decision.Application, "allow", "portal launch allowed", decision.LaunchURL)
+	s.recordAudit(ctx, principal, "portal.launch", "success", decision.Application, "launched identity application", map[string]any{
+		"providerType": decision.ProviderType,
+	})
+}
+
+func (s *Service) RecordDeniedLaunch(ctx context.Context, principal domainidentity.Principal, item domainportal.Application, reason string) {
+	s.recordLaunch(ctx, principal, item, "denied", reason, "")
+	s.recordAudit(ctx, principal, "portal.launch", "deny", item, "denied identity application launch", map[string]any{
+		"providerType": item.ProviderType,
+		"reason":       reason,
+	})
+}
+
+func (s *Service) Launch(ctx context.Context, principal domainidentity.Principal, applicationID string) (domainportal.LaunchDecision, error) {
+	decision, err := s.AuthorizeLaunch(ctx, principal, applicationID)
+	if err != nil {
+		return domainportal.LaunchDecision{}, err
+	}
+	s.CompleteLaunch(ctx, principal, decision)
+	return decision, nil
 }
 
 func (s *Service) SetFavorite(ctx context.Context, principal domainidentity.Principal, applicationID string) (domainportal.Application, error) {
@@ -187,7 +258,36 @@ func (s *Service) ListRecent(ctx context.Context, principal domainidentity.Princ
 	if err := requireAuthenticated(principal); err != nil {
 		return nil, err
 	}
-	return s.repo.ListRecentLaunches(ctx, principal.UserID, limit)
+	fetchLimit := limit
+	if fetchLimit > 0 && fetchLimit < 50 {
+		fetchLimit *= 3
+	}
+	launches, err := s.repo.ListRecentLaunches(ctx, principal.UserID, fetchLimit)
+	if err != nil {
+		return nil, err
+	}
+	if len(launches) == 0 {
+		return launches, nil
+	}
+	accessible, err := s.ListPortalApplications(ctx, principal)
+	if err != nil {
+		return nil, err
+	}
+	allowedIDs := make(map[string]bool, len(accessible))
+	for _, app := range accessible {
+		allowedIDs[app.ID] = true
+	}
+	filtered := make([]domainportal.ApplicationLaunch, 0, len(launches))
+	for _, launch := range launches {
+		if !allowedIDs[launch.ApplicationID] {
+			continue
+		}
+		filtered = append(filtered, launch)
+		if limit > 0 && len(filtered) >= limit {
+			break
+		}
+	}
+	return filtered, nil
 }
 
 func (s *Service) SecuritySummary(ctx context.Context, principal domainidentity.Principal) domainportal.PortalSecuritySummary {
@@ -484,6 +584,10 @@ func applicationFromInput(applicationID string, input domainportal.ApplicationIn
 	if launchURL != "" && !isSafeLaunchURL(launchURL) {
 		return domainportal.Application{}, nil, fmt.Errorf("%w: launch URL must be http(s) or an absolute internal path", apperrors.ErrInvalidArgument)
 	}
+	iconURL := strings.TrimSpace(input.IconURL)
+	if iconURL != "" && !isSafeIconURL(iconURL) {
+		return domainportal.Application{}, nil, fmt.Errorf("%w: icon URL must be http(s) or an absolute internal path", apperrors.ErrInvalidArgument)
+	}
 	if applicationID == "" {
 		applicationID = uuid.NewString()
 	}
@@ -667,12 +771,30 @@ func policyForApplication(item domainportal.Application) domainportal.Applicatio
 	}
 }
 
-func filterApplicationsByAccess(principal domainidentity.Principal, items []domainportal.Application, access domainportal.AccessPolicyContext) []domainportal.Application {
+func evaluatePortalApplicationAccess(principal domainidentity.Principal, item domainportal.Application, access domainportal.AccessPolicyContext) (allowed bool, requiresStepUp bool) {
+	if domainportal.CanAccessApplicationWithContext(principal, item, access) {
+		return true, false
+	}
+	conditions := domainportal.ApplicationPolicyConditionsFromMetadata(item.Metadata)
+	if conditions.RequireMFA && !access.MFAAuthenticated {
+		withMFA := access
+		withMFA.MFAAuthenticated = true
+		if domainportal.CanAccessApplicationWithContext(principal, item, withMFA) {
+			return true, true
+		}
+	}
+	return false, false
+}
+
+func filterPortalApplicationsWithStepUp(principal domainidentity.Principal, items []domainportal.Application, access domainportal.AccessPolicyContext) []domainportal.Application {
 	out := make([]domainportal.Application, 0, len(items))
 	for _, item := range items {
-		if domainportal.CanAccessApplicationWithContext(principal, item, access) {
-			out = append(out, item)
+		allowed, requiresStepUp := evaluatePortalApplicationAccess(principal, item, access)
+		if !allowed {
+			continue
 		}
+		item.RequiresStepUp = requiresStepUp
+		out = append(out, item)
 	}
 	return out
 }
@@ -704,14 +826,30 @@ func normalizeSlug(value string) string {
 }
 
 func isSafeLaunchURL(value string) bool {
+	if value == "" || len(value) > 2048 || strings.Contains(value, "\\") || hasControlRune(value) {
+		return false
+	}
 	parsed, err := url.Parse(value)
-	if err != nil {
+	if err != nil || parsed.User != nil || parsed.Opaque != "" {
 		return false
 	}
 	if parsed.IsAbs() {
-		return parsed.Scheme == "http" || parsed.Scheme == "https"
+		return (parsed.Scheme == "http" || parsed.Scheme == "https") && strings.TrimSpace(parsed.Hostname()) != ""
 	}
-	return strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//")
+	return parsed.Scheme == "" && parsed.Host == "" && strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") && !strings.HasPrefix(value, `/\`)
+}
+
+func isSafeIconURL(value string) bool {
+	return isSafeLaunchURL(value)
+}
+
+func hasControlRune(value string) bool {
+	for _, r := range value {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
+	}
+	return false
 }
 
 func principalForProfile(principal domainidentity.Principal, profile domainidentity.UserProfile) domainidentity.Principal {

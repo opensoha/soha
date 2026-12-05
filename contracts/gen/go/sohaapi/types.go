@@ -9144,18 +9144,54 @@ func (e LogSourceMode) Valid() bool {
 	}
 }
 
+// Defines values for LoginProviderSettingsUserMatchingMode.
+const (
+	LoginProviderSettingsUserMatchingModeEmailVerifiedLink LoginProviderSettingsUserMatchingMode = "email_verified_link"
+	LoginProviderSettingsUserMatchingModeIdentifierOnly    LoginProviderSettingsUserMatchingMode = "identifier_only"
+)
+
+// Valid indicates whether the value is a known member of the LoginProviderSettingsUserMatchingMode enum.
+func (e LoginProviderSettingsUserMatchingMode) Valid() bool {
+	switch e {
+	case LoginProviderSettingsUserMatchingModeEmailVerifiedLink:
+		return true
+	case LoginProviderSettingsUserMatchingModeIdentifierOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoginProviderSettingsInputUserMatchingMode.
+const (
+	LoginProviderSettingsInputUserMatchingModeEmailVerifiedLink LoginProviderSettingsInputUserMatchingMode = "email_verified_link"
+	LoginProviderSettingsInputUserMatchingModeIdentifierOnly    LoginProviderSettingsInputUserMatchingMode = "identifier_only"
+)
+
+// Valid indicates whether the value is a known member of the LoginProviderSettingsInputUserMatchingMode enum.
+func (e LoginProviderSettingsInputUserMatchingMode) Valid() bool {
+	switch e {
+	case LoginProviderSettingsInputUserMatchingModeEmailVerifiedLink:
+		return true
+	case LoginProviderSettingsInputUserMatchingModeIdentifierOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MFACredentialType.
 const (
-	Totp     MFACredentialType = "totp"
-	Webauthn MFACredentialType = "webauthn"
+	MFACredentialTypeTotp     MFACredentialType = "totp"
+	MFACredentialTypeWebauthn MFACredentialType = "webauthn"
 )
 
 // Valid indicates whether the value is a known member of the MFACredentialType enum.
 func (e MFACredentialType) Valid() bool {
 	switch e {
-	case Totp:
+	case MFACredentialTypeTotp:
 		return true
-	case Webauthn:
+	case MFACredentialTypeWebauthn:
 		return true
 	default:
 		return false
@@ -9171,6 +9207,27 @@ const (
 func (e MFAEnrollmentChallengeType) Valid() bool {
 	switch e {
 	case TotpEnrollment:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MFAStepUpRequestMethod.
+const (
+	MFAStepUpRequestMethodRecoveryCode MFAStepUpRequestMethod = "recovery_code"
+	MFAStepUpRequestMethodTotp         MFAStepUpRequestMethod = "totp"
+	MFAStepUpRequestMethodWebauthn     MFAStepUpRequestMethod = "webauthn"
+)
+
+// Valid indicates whether the value is a known member of the MFAStepUpRequestMethod enum.
+func (e MFAStepUpRequestMethod) Valid() bool {
+	switch e {
+	case MFAStepUpRequestMethodRecoveryCode:
+		return true
+	case MFAStepUpRequestMethodTotp:
+		return true
+	case MFAStepUpRequestMethodWebauthn:
 		return true
 	default:
 		return false
@@ -14700,6 +14757,30 @@ func (e SAMLAttributeMappingTarget) Valid() bool {
 	}
 }
 
+// Defines values for SAMLCertificateInfoStage.
+const (
+	SAMLCertificateInfoStageActive   SAMLCertificateInfoStage = "active"
+	SAMLCertificateInfoStageRetired  SAMLCertificateInfoStage = "retired"
+	SAMLCertificateInfoStageRetiring SAMLCertificateInfoStage = "retiring"
+	SAMLCertificateInfoStageStaged   SAMLCertificateInfoStage = "staged"
+)
+
+// Valid indicates whether the value is a known member of the SAMLCertificateInfoStage enum.
+func (e SAMLCertificateInfoStage) Valid() bool {
+	switch e {
+	case SAMLCertificateInfoStageActive:
+		return true
+	case SAMLCertificateInfoStageRetired:
+		return true
+	case SAMLCertificateInfoStageRetiring:
+		return true
+	case SAMLCertificateInfoStageStaged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SAMLMetadataInputSource.
 const (
 	URL SAMLMetadataInputSource = "url"
@@ -18101,19 +18182,19 @@ func (e ListAIGatewayRelayUpstreamsParamsProviderKind) Valid() bool {
 
 // Defines values for ListAIGatewayRelayUpstreamsParamsStatus.
 const (
-	Active   ListAIGatewayRelayUpstreamsParamsStatus = "active"
-	Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
-	Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+	ListAIGatewayRelayUpstreamsParamsStatusActive   ListAIGatewayRelayUpstreamsParamsStatus = "active"
+	ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+	ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 )
 
 // Valid indicates whether the value is a known member of the ListAIGatewayRelayUpstreamsParamsStatus enum.
 func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 	switch e {
-	case Active:
+	case ListAIGatewayRelayUpstreamsParamsStatusActive:
 		return true
-	case Degraded:
+	case ListAIGatewayRelayUpstreamsParamsStatusDegraded:
 		return true
-	case Disabled:
+	case ListAIGatewayRelayUpstreamsParamsStatusDisabled:
 		return true
 	default:
 		return false
@@ -28530,6 +28611,12 @@ type HostedAppGatewayAccessDecision struct {
 	User                 *HostedAppVisitorIdentity `json:"user,omitempty"`
 }
 
+// HostedAppGatewaySessionRevokeRequest defines model for HostedAppGatewaySessionRevokeRequest.
+type HostedAppGatewaySessionRevokeRequest struct {
+	SessionID string `json:"sessionId"`
+	UserID    string `json:"userId,omitempty"`
+}
+
 // HostedAppKind defines model for HostedAppKind.
 type HostedAppKind string
 
@@ -28860,6 +28947,7 @@ type IdentityApplication struct {
 	PortalVisible  bool                            `json:"portalVisible,omitempty"`
 	ProviderID     string                          `json:"providerId,omitempty"`
 	ProviderType   IdentityApplicationProviderType `json:"providerType,omitempty"`
+	RequiresStepUp bool                            `json:"requiresStepUp,omitempty"`
 	Slug           string                          `json:"slug"`
 	SortOrder      int                             `json:"sortOrder,omitempty"`
 	Status         IdentityResourceStatus          `json:"status"`
@@ -34466,40 +34554,50 @@ type LoginOptionsEnvelope struct {
 
 // LoginProviderSettings defines model for LoginProviderSettings.
 type LoginProviderSettings struct {
-	AuthorizeURL        string   `json:"authorizeUrl,omitempty"`
-	AvatarField         string   `json:"avatarField,omitempty"`
-	ClientID            string   `json:"clientId,omitempty"`
-	DefaultRoles        []string `json:"defaultRoles,omitempty"`
-	EmailField          string   `json:"emailField,omitempty"`
-	Enabled             bool     `json:"enabled"`
-	EntityID            string   `json:"entityId,omitempty"`
-	FrontendRedirectURL string   `json:"frontendRedirectUrl,omitempty"`
-	IconURL             string   `json:"iconUrl,omitempty"`
-	ID                  string   `json:"id"`
-	Issuer              string   `json:"issuer,omitempty"`
-	MetadataURL         string   `json:"metadataUrl,omitempty"`
-	Name                string   `json:"name"`
-	OrgSyncMode         string   `json:"orgSyncMode,omitempty"`
-	OrganizationField   string   `json:"organizationField,omitempty"`
-	PhoneField          string   `json:"phoneField,omitempty"`
-	ProfileURL          string   `json:"profileUrl,omitempty"`
-	RedirectURL         string   `json:"redirectUrl,omitempty"`
-	RoleField           string   `json:"roleField,omitempty"`
-	RoleSyncMode        string   `json:"roleSyncMode,omitempty"`
-	Scopes              []string `json:"scopes,omitempty"`
-	SyncOrgsOnLogin     bool     `json:"syncOrgsOnLogin,omitempty"`
-	SyncRolesOnLogin    bool     `json:"syncRolesOnLogin,omitempty"`
-	TokenURL            string   `json:"tokenUrl,omitempty"`
-	Type                string   `json:"type"`
-	UserIDField         string   `json:"userIdField,omitempty"`
-	UserInfoURL         string   `json:"userInfoUrl,omitempty"`
-	UserNameField       string   `json:"userNameField,omitempty"`
+	AgentID             string                                `json:"agentId,omitempty"`
+	AllowedSyncRoles    []string                              `json:"allowedSyncRoles,omitempty"`
+	AuthorizeURL        string                                `json:"authorizeUrl,omitempty"`
+	AvatarField         string                                `json:"avatarField,omitempty"`
+	ClientID            string                                `json:"clientId,omitempty"`
+	DefaultRoles        []string                              `json:"defaultRoles,omitempty"`
+	EmailField          string                                `json:"emailField,omitempty"`
+	Enabled             bool                                  `json:"enabled"`
+	EntityID            string                                `json:"entityId,omitempty"`
+	FrontendRedirectURL string                                `json:"frontendRedirectUrl,omitempty"`
+	HasClientSecret     bool                                  `json:"hasClientSecret,omitempty"`
+	HasMetadataXML      bool                                  `json:"hasMetadataXml,omitempty"`
+	IconURL             string                                `json:"iconUrl,omitempty"`
+	ID                  string                                `json:"id"`
+	Issuer              string                                `json:"issuer,omitempty"`
+	MetadataURL         string                                `json:"metadataUrl,omitempty"`
+	Name                string                                `json:"name"`
+	OrgSyncMode         string                                `json:"orgSyncMode,omitempty"`
+	OrganizationField   string                                `json:"organizationField,omitempty"`
+	PhoneField          string                                `json:"phoneField,omitempty"`
+	ProfileURL          string                                `json:"profileUrl,omitempty"`
+	RedirectURL         string                                `json:"redirectUrl,omitempty"`
+	RoleField           string                                `json:"roleField,omitempty"`
+	RoleSyncMode        string                                `json:"roleSyncMode,omitempty"`
+	Scopes              []string                              `json:"scopes,omitempty"`
+	SyncOrgsOnLogin     bool                                  `json:"syncOrgsOnLogin,omitempty"`
+	SyncRolesOnLogin    bool                                  `json:"syncRolesOnLogin,omitempty"`
+	TokenURL            string                                `json:"tokenUrl,omitempty"`
+	Type                string                                `json:"type"`
+	UserIDField         string                                `json:"userIdField,omitempty"`
+	UserInfoURL         string                                `json:"userInfoUrl,omitempty"`
+	UserMatchingMode    LoginProviderSettingsUserMatchingMode `json:"userMatchingMode,omitempty"`
+	UserNameField       string                                `json:"userNameField,omitempty"`
 }
+
+// LoginProviderSettingsUserMatchingMode defines model for LoginProviderSettings.UserMatchingMode.
+type LoginProviderSettingsUserMatchingMode string
 
 // LoginProviderSettingsInput defines model for LoginProviderSettingsInput.
 type LoginProviderSettingsInput struct {
-	AuthorizeURL string `json:"authorizeUrl,omitempty"`
-	AvatarField  string `json:"avatarField,omitempty"`
+	AgentID          string   `json:"agentId,omitempty"`
+	AllowedSyncRoles []string `json:"allowedSyncRoles,omitempty"`
+	AuthorizeURL     string   `json:"authorizeUrl,omitempty"`
+	AvatarField      string   `json:"avatarField,omitempty"`
 
 	// Certificate Omit or send an empty string to retain the stored certificate.
 	Certificate string `json:"certificate,omitempty"`
@@ -34516,23 +34614,30 @@ type LoginProviderSettingsInput struct {
 	ID                  string   `json:"id"`
 	Issuer              string   `json:"issuer,omitempty"`
 	MetadataURL         string   `json:"metadataUrl,omitempty"`
-	Name                string   `json:"name"`
-	OrgSyncMode         string   `json:"orgSyncMode,omitempty"`
-	OrganizationField   string   `json:"organizationField,omitempty"`
-	PhoneField          string   `json:"phoneField,omitempty"`
-	ProfileURL          string   `json:"profileUrl,omitempty"`
-	RedirectURL         string   `json:"redirectUrl,omitempty"`
-	RoleField           string   `json:"roleField,omitempty"`
-	RoleSyncMode        string   `json:"roleSyncMode,omitempty"`
-	Scopes              []string `json:"scopes,omitempty"`
-	SyncOrgsOnLogin     bool     `json:"syncOrgsOnLogin,omitempty"`
-	SyncRolesOnLogin    bool     `json:"syncRolesOnLogin,omitempty"`
-	TokenURL            string   `json:"tokenUrl,omitempty"`
-	Type                string   `json:"type"`
-	UserIDField         string   `json:"userIdField,omitempty"`
-	UserInfoURL         string   `json:"userInfoUrl,omitempty"`
-	UserNameField       string   `json:"userNameField,omitempty"`
+
+	// MetadataXML Optional raw IdP metadata XML; omit or send empty string to retain stored XML.
+	MetadataXML       string                                     `json:"metadataXml,omitempty"`
+	Name              string                                     `json:"name"`
+	OrgSyncMode       string                                     `json:"orgSyncMode,omitempty"`
+	OrganizationField string                                     `json:"organizationField,omitempty"`
+	PhoneField        string                                     `json:"phoneField,omitempty"`
+	ProfileURL        string                                     `json:"profileUrl,omitempty"`
+	RedirectURL       string                                     `json:"redirectUrl,omitempty"`
+	RoleField         string                                     `json:"roleField,omitempty"`
+	RoleSyncMode      string                                     `json:"roleSyncMode,omitempty"`
+	Scopes            []string                                   `json:"scopes,omitempty"`
+	SyncOrgsOnLogin   bool                                       `json:"syncOrgsOnLogin,omitempty"`
+	SyncRolesOnLogin  bool                                       `json:"syncRolesOnLogin,omitempty"`
+	TokenURL          string                                     `json:"tokenUrl,omitempty"`
+	Type              string                                     `json:"type"`
+	UserIDField       string                                     `json:"userIdField,omitempty"`
+	UserInfoURL       string                                     `json:"userInfoUrl,omitempty"`
+	UserMatchingMode  LoginProviderSettingsInputUserMatchingMode `json:"userMatchingMode,omitempty"`
+	UserNameField     string                                     `json:"userNameField,omitempty"`
 }
+
+// LoginProviderSettingsInputUserMatchingMode defines model for LoginProviderSettingsInput.UserMatchingMode.
+type LoginProviderSettingsInputUserMatchingMode string
 
 // MFAAdminResetRequest defines model for MFAAdminResetRequest.
 type MFAAdminResetRequest struct {
@@ -34628,6 +34733,17 @@ type MFARecoveryCodeSet struct {
 type MFARecoveryCodeSetEnvelope struct {
 	Data MFARecoveryCodeSet `json:"data"`
 }
+
+// MFAStepUpRequest defines model for MFAStepUpRequest.
+type MFAStepUpRequest struct {
+	ChallengeID string                 `json:"challengeId,omitempty"`
+	Code        string                 `json:"code,omitempty"`
+	Method      MFAStepUpRequestMethod `json:"method"`
+	Webauthn    *MFAWebAuthnResponse   `json:"webauthn,omitempty"`
+}
+
+// MFAStepUpRequestMethod defines model for MFAStepUpRequest.Method.
+type MFAStepUpRequestMethod string
 
 // MFAWebAuthnAuthenticationRequest defines model for MFAWebAuthnAuthenticationRequest.
 type MFAWebAuthnAuthenticationRequest struct {
@@ -42372,6 +42488,41 @@ type SAMLAttributeMapping struct {
 
 // SAMLAttributeMappingTarget defines model for SAMLAttributeMapping.Target.
 type SAMLAttributeMappingTarget string
+
+// SAMLCertificateInfo defines model for SAMLCertificateInfo.
+type SAMLCertificateInfo struct {
+	Active            bool                     `json:"active"`
+	CertificatePem    string                   `json:"certificatePem"`
+	CreatedAt         time.Time                `json:"createdAt"`
+	FingerprintSha256 string                   `json:"fingerprintSha256"`
+	ID                string                   `json:"id"`
+	Issuer            string                   `json:"issuer,omitempty"`
+	NotAfter          time.Time                `json:"notAfter"`
+	NotBefore         time.Time                `json:"notBefore"`
+	ProviderID        string                   `json:"providerId"`
+	RetireAfter       *time.Time               `json:"retireAfter,omitempty"`
+	Stage             SAMLCertificateInfoStage `json:"stage"`
+	Subject           string                   `json:"subject,omitempty"`
+}
+
+// SAMLCertificateInfoStage defines model for SAMLCertificateInfo.Stage.
+type SAMLCertificateInfoStage string
+
+// SAMLCertificateInfoEnvelope defines model for SAMLCertificateInfoEnvelope.
+type SAMLCertificateInfoEnvelope struct {
+	Data SAMLCertificateInfo `json:"data"`
+}
+
+// SAMLCertificateInfoListEnvelope defines model for SAMLCertificateInfoListEnvelope.
+type SAMLCertificateInfoListEnvelope struct {
+	Items []SAMLCertificateInfo `json:"items"`
+}
+
+// SAMLCertificatePromoteRequest defines model for SAMLCertificatePromoteRequest.
+type SAMLCertificatePromoteRequest struct {
+	CertificateID  string `json:"certificateId,omitempty"`
+	OverlapSeconds int    `json:"overlapSeconds,omitempty"`
+}
 
 // SAMLCertificateRotateRequest defines model for SAMLCertificateRotateRequest.
 type SAMLCertificateRotateRequest struct {
@@ -50724,6 +50875,9 @@ type DecideHostedAppVisitorAttributesJSONRequestBody = DecideHostedAppVisitorAtt
 // CheckHostedAppGatewayAccessJSONRequestBody defines body for CheckHostedAppGatewayAccess for application/json ContentType.
 type CheckHostedAppGatewayAccessJSONRequestBody = HostedAppGatewayAccessCheckRequest
 
+// RevokeHostedAppGatewaySessionJSONRequestBody defines body for RevokeHostedAppGatewaySession for application/json ContentType.
+type RevokeHostedAppGatewaySessionJSONRequestBody = HostedAppGatewaySessionRevokeRequest
+
 // ExchangeHostedAppGatewayTicketJSONRequestBody defines body for ExchangeHostedAppGatewayTicket for application/json ContentType.
 type ExchangeHostedAppGatewayTicketJSONRequestBody = HostedAppTicketExchangeRequest
 
@@ -50837,6 +50991,9 @@ type ConsumeSAMLLoginResponseFormdataRequestBody = SAMLResponseForm
 
 // LogoutAuthSessionJSONRequestBody defines body for LogoutAuthSession for application/json ContentType.
 type LogoutAuthSessionJSONRequestBody = RefreshRequest
+
+// StepUpMFAJSONRequestBody defines body for StepUpMFA for application/json ContentType.
+type StepUpMFAJSONRequestBody = MFAStepUpRequest
 
 // ExchangeOIDCCodeJSONRequestBody defines body for ExchangeOIDCCode for application/json ContentType.
 type ExchangeOIDCCodeJSONRequestBody = OIDCExchangeRequest
@@ -51518,6 +51675,9 @@ type UpdateIdentityProviderJSONRequestBody = IdentityProviderInput
 
 // CreateIdentityProviderOIDCClientJSONRequestBody defines body for CreateIdentityProviderOIDCClient for application/json ContentType.
 type CreateIdentityProviderOIDCClientJSONRequestBody = OIDCClientInput
+
+// PromoteIdentityProviderSAMLCertificateJSONRequestBody defines body for PromoteIdentityProviderSAMLCertificate for application/json ContentType.
+type PromoteIdentityProviderSAMLCertificateJSONRequestBody = SAMLCertificatePromoteRequest
 
 // RotateIdentityProviderSAMLCertificateJSONRequestBody defines body for RotateIdentityProviderSAMLCertificate for application/json ContentType.
 type RotateIdentityProviderSAMLCertificateJSONRequestBody = SAMLCertificateRotateRequest

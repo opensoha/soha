@@ -33276,6 +33276,25 @@
         ],
         "type": "object"
       },
+      "HostedAppGatewaySessionRevokeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
       "HostedAppKind": {
         "enum": [
           "static",
@@ -34437,6 +34456,9 @@
           },
           "providerType": {
             "$ref": "#/components/schemas/IdentityApplicationProviderType"
+          },
+          "requiresStepUp": {
+            "type": "boolean"
           },
           "slug": {
             "type": "string"
@@ -53271,6 +53293,15 @@
       "LoginProviderSettings": {
         "additionalProperties": false,
         "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "allowedSyncRoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "authorizeUrl": {
             "type": "string"
           },
@@ -53297,6 +53328,12 @@
           },
           "frontendRedirectUrl": {
             "type": "string"
+          },
+          "hasClientSecret": {
+            "type": "boolean"
+          },
+          "hasMetadataXml": {
+            "type": "boolean"
           },
           "iconUrl": {
             "type": "string"
@@ -53361,6 +53398,13 @@
           "userInfoUrl": {
             "type": "string"
           },
+          "userMatchingMode": {
+            "enum": [
+              "identifier_only",
+              "email_verified_link"
+            ],
+            "type": "string"
+          },
           "userNameField": {
             "type": "string"
           }
@@ -53376,6 +53420,15 @@
       "LoginProviderSettingsInput": {
         "additionalProperties": false,
         "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "allowedSyncRoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "authorizeUrl": {
             "type": "string"
           },
@@ -53426,6 +53479,11 @@
           "metadataUrl": {
             "type": "string"
           },
+          "metadataXml": {
+            "description": "Optional raw IdP metadata XML; omit or send empty string to retain stored XML.",
+            "type": "string",
+            "writeOnly": true
+          },
           "name": {
             "minLength": 1,
             "type": "string"
@@ -53474,6 +53532,13 @@
             "type": "string"
           },
           "userInfoUrl": {
+            "type": "string"
+          },
+          "userMatchingMode": {
+            "enum": [
+              "identifier_only",
+              "email_verified_link"
+            ],
             "type": "string"
           },
           "userNameField": {
@@ -58189,6 +58254,35 @@
         },
         "required": [
           "data"
+        ],
+        "type": "object"
+      },
+      "MFAStepUpRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 128,
+            "type": "string",
+            "writeOnly": true
+          },
+          "method": {
+            "enum": [
+              "totp",
+              "recovery_code",
+              "webauthn"
+            ],
+            "type": "string"
+          },
+          "webauthn": {
+            "$ref": "#/components/schemas/MFAWebAuthnResponse"
+          }
+        },
+        "required": [
+          "method"
         ],
         "type": "object"
       },
@@ -82828,6 +82922,110 @@
           "source",
           "target"
         ],
+        "type": "object"
+      },
+      "SAMLCertificateInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "certificatePem": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fingerprintSha256": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "notAfter": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "notBefore": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "retireAfter": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "staged",
+              "active",
+              "retiring",
+              "retired"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "providerId",
+          "certificatePem",
+          "fingerprintSha256",
+          "stage",
+          "active",
+          "notBefore",
+          "notAfter",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "SAMLCertificateInfoEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SAMLCertificateInfo"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "SAMLCertificateInfoListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SAMLCertificateInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SAMLCertificatePromoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "certificateId": {
+            "type": "string"
+          },
+          "overlapSeconds": {
+            "maximum": 2592000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "SAMLCertificateRotateRequest": {
@@ -111453,6 +111651,62 @@
         }
       }
     },
+    "/app-hosting/gateway/sessions/revoke": {
+      "post": {
+        "operationId": "revokeHostedAppGatewaySession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostedAppGatewaySessionRevokeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Hosted app gateway session revoked.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "appHostingGatewayBearerAuth": []
+          }
+        ],
+        "summary": "Revoke a hosted app gateway visitor session and invalidate its corresponding Soha Core session",
+        "tags": [
+          "AppHosting"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "apphosting.admin.manage",
+            "apphosting.apps.publish"
+          ],
+          "mode": "any"
+        }
+      }
+    },
     "/app-hosting/gateway/tickets/exchange": {
       "post": {
         "operationId": "exchangeHostedAppGatewayTicket",
@@ -115712,6 +115966,57 @@
         ],
         "x-soha-permissions": {
           "mode": "authenticated"
+        }
+      }
+    },
+    "/auth/mfa/step-up": {
+      "post": {
+        "operationId": "stepUpMFA",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MFAStepUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MFAChallengeResultEnvelope"
+                }
+              }
+            },
+            "description": "Verified MFA step-up result and updated session authentication methods.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "summary": "Complete MFA step-up verification for the current session",
+        "tags": [
+          "Auth"
+        ],
+        "x-soha-permissions": {
+          "mode": "subject"
         }
       }
     },
@@ -147302,6 +147607,54 @@
         }
       }
     },
+    "/identity/providers/{identityProviderID}/saml/certificate/promote": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdentityProviderID"
+        }
+      ],
+      "post": {
+        "operationId": "promoteIdentityProviderSAMLCertificate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SAMLCertificatePromoteRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SAMLCertificateRotationEnvelope"
+                }
+              }
+            },
+            "description": "Promoted active certificate and retiring certificate summary."
+          },
+          "400": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.create",
+            "identity.providers.update"
+          ],
+          "mode": "any"
+        }
+      }
+    },
     "/identity/providers/{identityProviderID}/saml/certificate/rotate": {
       "parameters": [
         {
@@ -147349,6 +147702,78 @@
           "mode": "any"
         }
       }
+    },
+    "/identity/providers/{identityProviderID}/saml/certificate/stage": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdentityProviderID"
+        }
+      ],
+      "post": {
+        "operationId": "stageIdentityProviderSAMLCertificate",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SAMLCertificateInfoEnvelope"
+                }
+              }
+            },
+            "description": "Newly staged SAML IdP signing certificate published alongside the active certificate in metadata."
+          },
+          "400": {
+            "$ref": "#/components/responses/IdentityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.create",
+            "identity.providers.update"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/identity/providers/{identityProviderID}/saml/certificates": {
+      "get": {
+        "operationId": "listIdentityProviderSAMLCertificates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SAMLCertificateInfoListEnvelope"
+                }
+              }
+            },
+            "description": "Active, staged, and retiring SAML IdP signing certificates."
+          },
+          "404": {
+            "$ref": "#/components/responses/IdentityError"
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.providers.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdentityProviderID"
+        }
+      ]
     },
     "/identity/providers/{identityProviderID}/setup": {
       "get": {

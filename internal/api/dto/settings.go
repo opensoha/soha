@@ -38,6 +38,7 @@ type LoginProviderSettings struct {
 	RoleSyncMode        string   `json:"roleSyncMode"`
 	OrgSyncMode         string   `json:"orgSyncMode"`
 	MetadataURL         string   `json:"metadataUrl"`
+	MetadataXML         string   `json:"metadataXml"`
 	EntityID            string   `json:"entityId"`
 	Certificate         string   `json:"certificate"`
 }

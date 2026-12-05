@@ -32,6 +32,8 @@ export interface LoginProviderSettings {
   enabled: boolean
   clientId: string
   clientSecret: string
+  hasClientSecret?: boolean
+  agentId: string
   issuer: string
   authorizeUrl: string
   tokenUrl: string
@@ -41,6 +43,8 @@ export interface LoginProviderSettings {
   frontendRedirectUrl: string
   scopes: string[]
   defaultRoles: string[]
+  allowedSyncRoles: string[]
+  userMatchingMode: 'identifier_only' | 'email_verified_link'
   userIdField: string
   userNameField: string
   emailField: string
@@ -53,6 +57,8 @@ export interface LoginProviderSettings {
   roleSyncMode: string
   orgSyncMode: string
   metadataUrl: string
+  metadataXml: string
+  hasMetadataXml?: boolean
   entityId: string
   certificate: string
 }

@@ -238,6 +238,7 @@ func mapLoginProviders(items []dto.LoginProviderSettings) []domainsettings.Login
 			RoleSyncMode:        item.RoleSyncMode,
 			OrgSyncMode:         item.OrgSyncMode,
 			MetadataURL:         item.MetadataURL,
+			MetadataXML:         item.MetadataXML,
 			EntityID:            item.EntityID,
 			Certificate:         item.Certificate,
 		})
