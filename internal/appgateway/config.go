@@ -11,7 +11,9 @@ import (
 	"strings"
 	"time"
 
+	domainapphosting "github.com/opensoha/soha/internal/domain/apphosting"
 	"github.com/opensoha/soha/internal/platform/s3endpoint"
+	"github.com/opensoha/soha/internal/platform/siteisolation"
 )
 
 const (
@@ -27,8 +29,10 @@ const (
 	EnvPublicCoreURL            = "SOHA_APP_GATEWAY_PUBLIC_CORE_URL"
 	EnvTokenFile                = "SOHA_APP_GATEWAY_TOKEN_FILE"         //nolint:gosec // G101: environment variable name, not a credential
 	EnvToken                    = "SOHA_APP_GATEWAY_TOKEN"              //nolint:gosec // G101: environment variable name, not a credential
-	EnvCookieSecretFile         = "SOHA_APP_GATEWAY_COOKIE_SECRET_FILE" //nolint:gosec // G101: environment variable name, not a credential
-	EnvCookieSecret             = "SOHA_APP_GATEWAY_COOKIE_SECRET"      //nolint:gosec // G101: environment variable name, not a credential
+	EnvCookieSecretFile         = "SOHA_APP_GATEWAY_COOKIE_SECRET_FILE"          //nolint:gosec // G101: environment variable name, not a credential
+	EnvCookieSecret             = "SOHA_APP_GATEWAY_COOKIE_SECRET"               //nolint:gosec // G101: environment variable name, not a credential
+	EnvPreviousCookieSecretFile = "SOHA_APP_GATEWAY_PREVIOUS_COOKIE_SECRET_FILE" //nolint:gosec // G101: environment variable name, not a credential
+	EnvPreviousCookieSecret     = "SOHA_APP_GATEWAY_PREVIOUS_COOKIE_SECRET"      //nolint:gosec // G101: environment variable name, not a credential
 	EnvS3Endpoint               = "SOHA_APP_GATEWAY_S3_ENDPOINT"
 	EnvS3Bucket                 = "SOHA_APP_GATEWAY_S3_BUCKET"
 	EnvS3Region                 = "SOHA_APP_GATEWAY_S3_REGION"
@@ -52,6 +56,7 @@ const (
 	DefaultPublicScheme     = "https"
 	DefaultS3Region         = "us-east-1"
 	DefaultDecisionCacheTTL = time.Duration(0)
+	MaxDecisionCacheTTL     = 15 * time.Second
 	MinCookieSecretBytes    = 32
 
 	SecureSessionCookieName    = "__Host-soha_app_session"
@@ -87,10 +92,12 @@ type Config struct {
 	CoreURL          string
 	PublicCoreURL    string
 
-	TokenFile        string
-	Token            string
-	CookieSecretFile string
-	CookieSecret     string
+	TokenFile                string
+	Token                    string
+	CookieSecretFile         string
+	CookieSecret             string
+	PreviousCookieSecretFile string
+	PreviousCookieSecret     string
 
 	S3Endpoint        string
 	S3Bucket          string
@@ -153,8 +160,10 @@ func LoadConfigFromLookup(lookup func(string) (string, bool)) (Config, error) {
 		PublicCoreURL:        get(EnvPublicCoreURL),
 		TokenFile:            get(EnvTokenFile),
 		Token:                get(EnvToken),
-		CookieSecretFile:     get(EnvCookieSecretFile),
-		CookieSecret:         get(EnvCookieSecret),
+		CookieSecretFile:         get(EnvCookieSecretFile),
+		CookieSecret:             get(EnvCookieSecret),
+		PreviousCookieSecretFile: get(EnvPreviousCookieSecretFile),
+		PreviousCookieSecret:     get(EnvPreviousCookieSecret),
 		S3Endpoint:           get(EnvS3Endpoint),
 		S3Bucket:             get(EnvS3Bucket),
 		S3Region:             defaultString(get(EnvS3Region), DefaultS3Region),
@@ -193,7 +202,13 @@ func (c *Config) NormalizeAndValidate(requireS3 bool) error {
 		return err
 	}
 	c.AppsDomain = domain
+	if err := domainapphosting.ValidatePublicSchemeForDomain(c.PublicScheme, c.AppsDomain); err != nil {
+		return err
+	}
 	if err := c.validateURLsAndListeners(); err != nil {
+		return err
+	}
+	if err := siteisolation.ValidateAppsDomainIsolatedFromCore(c.AppsDomain, c.PublicCoreURL); err != nil {
 		return err
 	}
 	prefixes, err := parseTrustedProxies(c.TrustedProxies)
@@ -203,6 +218,9 @@ func (c *Config) NormalizeAndValidate(requireS3 bool) error {
 	c.trustedProxyPrefixes = prefixes
 	if c.DecisionCacheTTL < 0 {
 		return errors.New("decision cache TTL must not be negative")
+	}
+	if c.DecisionCacheTTL > MaxDecisionCacheTTL {
+		return fmt.Errorf("decision cache TTL must not exceed %s", MaxDecisionCacheTTL)
 	}
 	runtimeNamespace, err := validateRuntimeNamespace(c.RuntimeNamespace)
 	if err != nil {

@@ -137,7 +137,7 @@ func TestAppHostingHTTPHandlerFullRoundTrip(t *testing.T) {
 
 	if _, err := adminClient.UpdateAppHostingSettings(ctx, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                  true,
-		AppsDomain:               "apps.local",
+		AppsDomain:               "apps.test",
 		PublicScheme:             "http",
 		StorageIntegrationID:     "int_s3",
 		MaxAppsPerOwner:          1,
@@ -372,7 +372,7 @@ func assertAuthedPostStatus(t *testing.T, ctx context.Context, targetURL, bearer
 func verifyHandlerGatewayAuthFlow(t *testing.T, ctx context.Context, baseURL string, adminClient *sohaapi.Client, dnsLabel, gwToken string) {
 	t.Helper()
 	noRedirectClient := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	authStartURL := baseURL + "/api/v1/app-hosting/auth/start?host=" + url.QueryEscape(dnsLabel+".apps.local:18090") + "&returnPath=%2Fitems%3Fp%3D2&gatewayState=st1"
+	authStartURL := baseURL + "/api/v1/app-hosting/auth/start?host=" + url.QueryEscape(dnsLabel+".apps.test:18090") + "&returnPath=%2Fitems%3Fp%3D2&gatewayState=st1"
 
 	unauthRes, err := noRedirectClient.Get(authStartURL)
 	if err != nil {
@@ -409,12 +409,12 @@ func verifyHandlerGatewayAuthFlow(t *testing.T, ctx context.Context, baseURL str
 	_ = authedRes.Body.Close()
 	loc := authedRes.Header.Get("Location")
 	parsedLoc, err := url.Parse(loc)
-	if authedRes.StatusCode != http.StatusFound || err != nil || parsedLoc.Host != dnsLabel+".apps.local:18090" {
+	if authedRes.StatusCode != http.StatusFound || err != nil || parsedLoc.Host != dnsLabel+".apps.test:18090" {
 		t.Fatalf("authenticated auth/start = %d %q (%v)", authedRes.StatusCode, loc, err)
 	}
 
 	exchanged, err := adminClient.ExchangeHostedAppGatewayTicket(ctx, sohaapi.HostedAppTicketExchangeRequest{
-		Host:         dnsLabel + ".apps.local:18090",
+		Host:         dnsLabel + ".apps.test:18090",
 		Ticket:       parsedLoc.Query().Get("ticket"),
 		GatewayState: "st1",
 	}, gwToken)
@@ -422,7 +422,7 @@ func verifyHandlerGatewayAuthFlow(t *testing.T, ctx context.Context, baseURL str
 		t.Fatalf("ExchangeHostedAppGatewayTicket = %#v, %v", exchanged, err)
 	}
 	decision, err := adminClient.CheckHostedAppGatewayAccess(ctx, sohaapi.HostedAppGatewayAccessCheckRequest{
-		Host:      dnsLabel + ".apps.local:18090",
+		Host:      dnsLabel + ".apps.test:18090",
 		UserID:    "usr_alice",
 		SessionID: exchanged.SessionID,
 	}, gwToken)
@@ -440,7 +440,7 @@ func TestAppHostingHTTPHandlerB2RoundTrip(t *testing.T) {
 
 	if _, err := adminClient.UpdateAppHostingSettings(ctx, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                      true,
-		AppsDomain:                   "apps.local",
+		AppsDomain:                   "apps.test",
 		PublicScheme:                 "http",
 		StorageIntegrationID:         "int_s3",
 		MaxAppsPerOwner:              5,

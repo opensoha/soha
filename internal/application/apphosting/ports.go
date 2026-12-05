@@ -6,6 +6,7 @@ import (
 	"io"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
@@ -14,6 +15,7 @@ import (
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/platform/keyring"
 	"github.com/opensoha/soha/internal/platform/requestctx"
 )
 
@@ -99,6 +101,10 @@ type SessionValidator interface {
 	ValidateBrowserSession(ctx context.Context, sessionID, expectedUserID string) (BrowserSessionState, error)
 }
 
+type SessionRevoker interface {
+	RevokeBrowserSession(ctx context.Context, sessionID, expectedUserID string) error
+}
+
 type ObjectStore interface {
 	PutObject(ctx context.Context, integrationID, key, contentType string, content io.Reader) (size int64, sha256Hex string, etag string, err error)
 	DeleteKeys(ctx context.Context, integrationID string, keys []string) error
@@ -159,6 +165,18 @@ func WithVisitorIDSecret(secret string) Option {
 	}
 }
 
+func WithCredentialEncryptionKeys(ring keyring.Ring) Option {
+	return func(s *Service) {
+		s.credentialKeys = ring
+	}
+}
+
+func WithCoreAccessURL(fn func() string) Option {
+	return func(s *Service) {
+		s.coreAccessURL = fn
+	}
+}
+
 func WithWorkspaceBundleSource(source WorkspaceBundleSource) Option {
 	return func(s *Service) {
 		s.workspaceSource = nilIfTypedNil(source)
@@ -175,6 +193,9 @@ type Service struct {
 	workspaceSource            WorkspaceBundleSource
 	dynamic                    DynamicBackend
 	runtimeConfigKey           []byte
+	credentialKeys             keyring.Ring
+	coreAccessURL              func() string
+	visitorSecretMu            sync.Mutex
 	visitorIDSecret            []byte
 	fallbackGatewayTokenSHA256 string
 	now                        func() time.Time

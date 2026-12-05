@@ -61,13 +61,16 @@ func loadSettingsRow(ctx context.Context, db *gorm.DB) (domainapphosting.Setting
 	settings := domainapphosting.DefaultSettings()
 	var orgPolicyStr string
 	var governanceRaw []byte
-	var rotatedAt, updatedAt sql.NullTime
+	var rotatedAt, prevExpiresAt, updatedAt sql.NullTime
 	err := db.WithContext(ctx).Raw(`
 		SELECT enabled, apps_domain, public_scheme, storage_integration_id, storage_prefix,
 		       allow_organization_visibility, organization_visibility_policy, policy_version,
 		       max_bundle_compressed_bytes, max_bundle_uncompressed_bytes,
 		       max_bundle_file_count, max_apps_per_owner, retained_revisions_per_app,
-		       gateway_token_sha256, gateway_token_rotated_at, updated_by, updated_at, governance
+		       gateway_token_sha256, gateway_token_rotated_at,
+		       previous_gateway_token_sha256, previous_gateway_token_expires_at,
+		       visitor_id_secret_encrypted,
+		       updated_by, updated_at, governance
 		FROM public.app_hosting_settings
 		WHERE scope_key = 'default'
 		LIMIT 1
@@ -87,6 +90,9 @@ func loadSettingsRow(ctx context.Context, db *gorm.DB) (domainapphosting.Setting
 		&settings.RetainedRevisionsPerApp,
 		&settings.GatewayTokenSHA256,
 		&rotatedAt,
+		&settings.PreviousGatewayTokenSHA256,
+		&prevExpiresAt,
+		&settings.VisitorIDSecretEncrypted,
 		&settings.UpdatedBy,
 		&updatedAt, &governanceRaw,
 	)
@@ -105,6 +111,10 @@ func loadSettingsRow(ctx context.Context, db *gorm.DB) (domainapphosting.Setting
 	if rotatedAt.Valid {
 		t := rotatedAt.Time.UTC()
 		settings.GatewayTokenRotatedAt = &t
+	}
+	if prevExpiresAt.Valid {
+		t := prevExpiresAt.Time.UTC()
+		settings.PreviousGatewayTokenExpiresAt = &t
 	}
 	if updatedAt.Valid {
 		t := updatedAt.Time.UTC()
@@ -165,8 +175,11 @@ func upsertPostgresSettingsRow(tx *gorm.DB, next domainapphosting.Settings) erro
 			allow_organization_visibility, organization_visibility_policy, policy_version,
 			max_bundle_compressed_bytes, max_bundle_uncompressed_bytes,
 			max_bundle_file_count, max_apps_per_owner, retained_revisions_per_app,
-			gateway_token_sha256, gateway_token_rotated_at, updated_by, updated_at, governance
-		) VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?::jsonb, 'null'::jsonb))
+			gateway_token_sha256, gateway_token_rotated_at,
+			previous_gateway_token_sha256, previous_gateway_token_expires_at,
+			visitor_id_secret_encrypted,
+			updated_by, updated_at, governance
+		) VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?::jsonb, 'null'::jsonb))
 		ON CONFLICT (scope_key) DO UPDATE SET
 			enabled = EXCLUDED.enabled,
 			apps_domain = EXCLUDED.apps_domain,
@@ -183,6 +196,9 @@ func upsertPostgresSettingsRow(tx *gorm.DB, next domainapphosting.Settings) erro
 			retained_revisions_per_app = EXCLUDED.retained_revisions_per_app,
 			gateway_token_sha256 = EXCLUDED.gateway_token_sha256,
 			gateway_token_rotated_at = EXCLUDED.gateway_token_rotated_at,
+			previous_gateway_token_sha256 = EXCLUDED.previous_gateway_token_sha256,
+			previous_gateway_token_expires_at = EXCLUDED.previous_gateway_token_expires_at,
+			visitor_id_secret_encrypted = EXCLUDED.visitor_id_secret_encrypted,
 			updated_by = EXCLUDED.updated_by,
 			updated_at = EXCLUDED.updated_at,
 			governance = EXCLUDED.governance
@@ -191,7 +207,10 @@ func upsertPostgresSettingsRow(tx *gorm.DB, next domainapphosting.Settings) erro
 		next.AllowOrganizationVisibility, string(next.OrganizationVisibilityPolicy), next.PolicyVersion,
 		next.MaxBundleCompressedBytes, next.MaxBundleUncompressedBytes,
 		next.MaxBundleFileCount, next.MaxAppsPerOwner, next.RetainedRevisionsPerApp,
-		next.GatewayTokenSHA256, nullableTime(next.GatewayTokenRotatedAt), next.UpdatedBy, nullableTime(next.UpdatedAt), string(governanceJSON),
+		next.GatewayTokenSHA256, nullableTime(next.GatewayTokenRotatedAt),
+		next.PreviousGatewayTokenSHA256, nullableTime(next.PreviousGatewayTokenExpiresAt),
+		next.VisitorIDSecretEncrypted,
+		next.UpdatedBy, nullableTime(next.UpdatedAt), string(governanceJSON),
 	).Error
 	if err != nil {
 		return fmt.Errorf("upsert app hosting settings: %w", err)

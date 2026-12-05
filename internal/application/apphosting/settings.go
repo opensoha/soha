@@ -8,13 +8,18 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainapphosting "github.com/opensoha/soha/internal/domain/apphosting"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/platform/secretcrypto"
+	"github.com/opensoha/soha/internal/platform/siteisolation"
 )
+
+const gatewayTokenOverlapWindow = 24 * time.Hour
 
 func (s *Service) GetSettings(ctx context.Context, principal domainidentity.Principal) (sohaapi.AppHostingSettings, error) {
 	if err := s.authorizeAny(ctx, principal, appaccess.PermAppHostingAdminView, appaccess.PermAppHostingAdminManage); err != nil {
@@ -47,6 +52,11 @@ func (s *Service) UpdateSettings(ctx context.Context, principal domainidentity.P
 		next.UpdatedAt = &now
 		if err := next.Validate(); err != nil {
 			return domainapphosting.Settings{}, err
+		}
+		if s.coreAccessURL != nil {
+			if err := siteisolation.ValidateAppsDomainIsolatedFromCore(next.AppsDomain, s.coreAccessURL()); err != nil {
+				return domainapphosting.Settings{}, err
+			}
 		}
 		return next, nil
 	})
@@ -84,6 +94,11 @@ func (s *Service) RotateGatewayToken(ctx context.Context, principal domainidenti
 
 	_, err = s.repo.SaveSettings(ctx, func(current domainapphosting.Settings) (domainapphosting.Settings, error) {
 		next := current.WithDefaults()
+		if current.GatewayTokenSHA256 != "" && current.GatewayTokenSHA256 != tokenHash {
+			overlapEnd := now.Add(gatewayTokenOverlapWindow).UTC()
+			next.PreviousGatewayTokenSHA256 = current.GatewayTokenSHA256
+			next.PreviousGatewayTokenExpiresAt = &overlapEnd
+		}
 		next.GatewayTokenSHA256 = tokenHash
 		next.GatewayTokenRotatedAt = &now
 		next.UpdatedBy = actor
@@ -116,10 +131,90 @@ func (s *Service) verifyGatewayToken(ctx context.Context, rawBearerToken string)
 	if constantTimeHexEqual(candidateHash, settings.GatewayTokenSHA256) {
 		return settings, nil
 	}
+	if settings.PreviousGatewayTokenSHA256 != "" &&
+		settings.PreviousGatewayTokenExpiresAt != nil &&
+		s.now().Before(*settings.PreviousGatewayTokenExpiresAt) &&
+		constantTimeHexEqual(candidateHash, settings.PreviousGatewayTokenSHA256) {
+		return settings, nil
+	}
 	if settings.GatewayTokenSHA256 == "" && constantTimeHexEqual(candidateHash, s.fallbackGatewayTokenSHA256) {
 		return settings, nil
 	}
 	return domainapphosting.Settings{}, apperrors.ErrUnauthorized
+}
+
+func (s *Service) resolveVisitorIDSecret(ctx context.Context) ([]byte, error) {
+	s.visitorSecretMu.Lock()
+	if len(s.visitorIDSecret) > 0 {
+		out := append([]byte(nil), s.visitorIDSecret...)
+		s.visitorSecretMu.Unlock()
+		return out, nil
+	}
+	s.visitorSecretMu.Unlock()
+
+	settings, err := s.repo.GetSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if raw, ok, decErr := s.decryptVisitorIDSecret(settings.VisitorIDSecretEncrypted); decErr != nil {
+		return nil, decErr
+	} else if ok {
+		s.cacheVisitorIDSecret(raw)
+		return raw, nil
+	}
+
+	generated, err := generateOpaqueToken("ahvs_", 32)
+	if err != nil {
+		return nil, err
+	}
+	storedValue := generated
+	if s.credentialKeys.Active().ID() != "" {
+		encrypted, encErr := secretcrypto.EncryptStringWithKeyring(s.credentialKeys, generated)
+		if encErr != nil {
+			return nil, fmt.Errorf("encrypt visitor ID secret: %w", encErr)
+		}
+		storedValue = encrypted
+	}
+	saved, saveErr := s.repo.SaveSettings(ctx, func(current domainapphosting.Settings) (domainapphosting.Settings, error) {
+		next := current.WithDefaults()
+		if strings.TrimSpace(next.VisitorIDSecretEncrypted) == "" {
+			next.VisitorIDSecretEncrypted = storedValue
+		}
+		return next, nil
+	})
+	if saveErr != nil {
+		return nil, fmt.Errorf("persist visitor ID secret: %w", saveErr)
+	}
+	finalSecret, ok, decErr := s.decryptVisitorIDSecret(saved.VisitorIDSecretEncrypted)
+	if decErr != nil || !ok {
+		return nil, apperrors.NewBusiness(apperrors.ErrServiceUnavailable, "visitor_id_secret_unconfigured", "pairwise visitor ID secret is unavailable", "访客标识密钥不可用")
+	}
+	s.cacheVisitorIDSecret(finalSecret)
+	return finalSecret, nil
+}
+
+func (s *Service) decryptVisitorIDSecret(stored string) ([]byte, bool, error) {
+	stored = strings.TrimSpace(stored)
+	if stored == "" {
+		return nil, false, nil
+	}
+	if secretcrypto.Encrypted(stored) {
+		if s.credentialKeys.Active().ID() == "" {
+			return nil, false, apperrors.NewBusiness(apperrors.ErrServiceUnavailable, "visitor_id_secret_locked", "credential encryption keys required to decrypt visitor ID secret", "缺少凭据加密密钥，无法解密访客标识密钥")
+		}
+		plain, err := secretcrypto.DecryptStringWithKeyring(s.credentialKeys, stored)
+		if err != nil || strings.TrimSpace(plain) == "" {
+			return nil, false, fmt.Errorf("decrypt visitor ID secret: %w", err)
+		}
+		return []byte(strings.TrimSpace(plain)), true, nil
+	}
+	return []byte(stored), true, nil
+}
+
+func (s *Service) cacheVisitorIDSecret(secret []byte) {
+	s.visitorSecretMu.Lock()
+	s.visitorIDSecret = append([]byte(nil), secret...)
+	s.visitorSecretMu.Unlock()
 }
 
 func mergeSettingsUpdate(base domainapphosting.Settings, req sohaapi.AppHostingSettingsUpdateRequest) (domainapphosting.Settings, error) {

@@ -76,8 +76,8 @@ const POLICY_OPTIONS: Array<{
 ]
 
 const SCHEME_OPTIONS = [
-  { label: 'HTTPS（推荐）', value: 'https' },
-  { label: 'HTTP（仅内网联调）', value: 'http' },
+  { label: 'HTTPS（生产必选）', value: 'https' },
+  { label: 'HTTP（仅 .localhost / .test 本地开发）', value: 'http' },
 ]
 
 function buildDraftFromSettings(settings: AppHostingSettings): SettingsFormDraft {
@@ -342,18 +342,24 @@ export function GovernanceSettingsPanel({
               </div>
 
               <div className="soha-identity-app-hosting-form-grid">
-                <Form.Item label={<label htmlFor="soha-app-hosting-apps-domain">泛域名后缀</label>}>
+                <Form.Item
+                  label={<label htmlFor="soha-app-hosting-apps-domain">泛域名后缀</label>}
+                  extra="生产环境必须使用与 Soha Core 独立的一级站点域名（不同 eTLD+1，例如 soha-apps.example.net），防止托管应用与控制面共享 Cookie 作用域。"
+                >
                   <Input
                     id="soha-app-hosting-apps-domain"
                     aria-label="泛域名后缀"
                     disabled={!canManage || operationBlocked}
-                    placeholder="apps.corp.example.com"
+                    placeholder="soha-apps.example.net"
                     value={draft.appsDomain}
                     onChange={(event) => updateField('appsDomain', event.target.value)}
                   />
                 </Form.Item>
 
-                <Form.Item label="公开访问协议">
+                <Form.Item
+                  label="公开访问协议"
+                  extra="非 .localhost / .test 域名强制使用 HTTPS；轮换网关令牌后旧令牌保留 24 小时平滑过渡窗口。"
+                >
                   <Select
                     aria-label="公开访问协议"
                     disabled={!canManage || operationBlocked}
@@ -636,8 +642,8 @@ export function GovernanceSettingsPanel({
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
           <ContextFeedback
             type="warning"
-            title="轮换后旧网关令牌将立即失效"
-            description="生成新令牌后，请立即更新 Kubernetes app-gateway Secret 并滚动网关实例；新令牌明文仅在生成成功后的弹窗中单次展示。"
+            title="轮换后旧网关令牌将保留 24 小时平滑过渡窗口"
+            description="生成新令牌后，请在 24 小时内更新 Kubernetes app-gateway Secret 并滚动网关实例；窗口期满后旧令牌自动失效。新令牌明文仅在生成成功后的弹窗中单次展示。"
           />
           <Form layout="vertical">
             <Form.Item

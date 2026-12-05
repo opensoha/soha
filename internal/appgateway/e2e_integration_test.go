@@ -231,7 +231,7 @@ func setupE2ERuntimeEnv(t *testing.T, backend appapphosting.DynamicBackend, rela
 	gwCfg := appgateway.Config{
 		ListenAddr:    ":8090",
 		HealthAddr:    ":8091",
-		AppsDomain:    "apps.local",
+		AppsDomain:    "apps.test",
 		PublicScheme:  "http",
 		CoreURL:       coreServer.URL + "/api/v1",
 		PublicCoreURL: coreServer.URL,
@@ -359,7 +359,7 @@ func configureE2ESettingsAndToken(t *testing.T, adminClient *sohaapi.Client) str
 	allowOrg := true
 	_, err := adminClient.UpdateAppHostingSettings(ctx, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                     true,
-		AppsDomain:                  "apps.local",
+		AppsDomain:                  "apps.test",
 		PublicScheme:                "http",
 		StorageIntegrationID:        "minio-primary",
 		StoragePrefix:               "hosted-apps",
@@ -399,7 +399,7 @@ func (e *e2eEnv) newBrowserClientForGateway(t *testing.T, jar http.CookieJar, ta
 		},
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			cloned := req.Clone(req.Context())
-			if strings.HasSuffix(strings.ToLower(req.URL.Host), ".apps.local:"+e.gwPort) {
+			if strings.HasSuffix(strings.ToLower(req.URL.Host), ".apps.test:"+e.gwPort) {
 				cloned.Host = req.URL.Host
 				cloned.URL.Host = targetGW.Host
 				cloned.URL.Scheme = "http"
@@ -427,7 +427,7 @@ func TestB1WorkspaceAppHostingEndToEndFlow(t *testing.T) {
 	ctx := context.Background()
 
 	createdApp, v1RevID := publishAppAndVerifyDLPAndIdempotency(t, ctx, env)
-	appHost := createdApp.DNSLabel + ".apps.local:" + env.gwPort
+	appHost := createdApp.DNSLabel + ".apps.test:" + env.gwPort
 
 	bobHTTP, authStartLoc := verifyBobCleanBrowserSSOAndDeepLink(t, env, appHost)
 	etag := verifyBobStaticAssetsAndVisitorIdentity(t, bobHTTP, appHost)
@@ -733,8 +733,8 @@ func assertAdminForceSuspensionLifecycle(t *testing.T, ctx context.Context, env 
 	if _, err := env.adminClient.SuspendHostedApp(ctx, appID, sohaapi.HostedAppSuspendRequest{Reason: "compliance check"}); err != nil {
 		t.Fatalf("SuspendHostedApp: %v", err)
 	}
-	if page := followAllRedirects(t, aliceHTTP, "http://"+appHost+"/"); page.status != http.StatusServiceUnavailable {
-		t.Fatalf("suspended app status for author = %d, want 503", page.status)
+	if page := followAllRedirects(t, aliceHTTP, "http://"+appHost+"/"); page.status != http.StatusForbidden {
+		t.Fatalf("suspended app status for author = %d, want 403", page.status)
 	}
 	if _, err := env.aliceClient.BringHostedAppOnline(ctx, appID, &sohaapi.HostedAppLifecycleActionRequest{Reason: "try bypass"}); err == nil {
 		t.Fatal("author must not bypass admin suspension via BringHostedAppOnline")

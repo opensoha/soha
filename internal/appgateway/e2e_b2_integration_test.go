@@ -93,7 +93,7 @@ func verifyOrdinaryPublisherAdminBoundary(t *testing.T, ctx context.Context, pub
 	allow := true
 	if _, err := pubClient.UpdateAppHostingSettings(ctx, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                     true,
-		AppsDomain:                  "apps.local",
+		AppsDomain:                  "apps.test",
 		PublicScheme:                "http",
 		StorageIntegrationID:        "minio-primary",
 		StoragePrefix:               "hosted-apps",
@@ -164,7 +164,7 @@ func verifyWorkspaceAndArtifactDirectDeploy(
 
 	// Author accesses private workspace app via gateway SSO.
 	pubHTTP := newLoggedInGatewayBrowser(t, env, "tok-pub", env.gwURL)
-	page := followAllRedirects(t, pubHTTP, "http://"+first.App.DNSLabel+".apps.local:"+env.gwPort+"/")
+	page := followAllRedirects(t, pubHTTP, "http://"+first.App.DNSLabel+".apps.test:"+env.gwPort+"/")
 	if page.status != http.StatusOK || !strings.Contains(page.body, "Heya Workspace Schedule Tool") {
 		t.Fatalf("author gateway visit to workspace app = (%d, %q)", page.status, page.body)
 	}
@@ -216,7 +216,7 @@ func verifyPortalCatalogAudienceMatrix(
 
 	// Narrow teamApp back to private -> immediately vanishes from Dave's portal AND revokes gateway access!
 	daveHTTP := newLoggedInGatewayBrowser(t, env, "tok-dave", env.gwURL)
-	teamHost := teamApp.DNSLabel + ".apps.local:" + env.gwPort
+	teamHost := teamApp.DNSLabel + ".apps.test:" + env.gwPort
 	if got := followAllRedirects(t, daveHTTP, "http://"+teamHost+"/"); got.status != http.StatusOK {
 		t.Fatalf("dave initial teamApp gateway visit = %d, want 200", got.status)
 	}
@@ -253,7 +253,7 @@ func verifyCollaboratorOwnershipTransferAndDelete(
 
 	// Collaborator does NOT gain visitor access to private app on gateway!
 	collabHTTP := newLoggedInGatewayBrowser(t, env, "tok-collab", env.gwURL)
-	wsHost := wsApp.DNSLabel + ".apps.local:" + env.gwPort
+	wsHost := wsApp.DNSLabel + ".apps.test:" + env.gwPort
 	if got := followAllRedirects(t, collabHTTP, "http://"+wsHost+"/"); got.status != http.StatusForbidden {
 		t.Fatalf("collaborator gateway visit to private app = %d, want 403", got.status)
 	}
@@ -311,7 +311,7 @@ func verifyCollaboratorOwnershipTransferAndDelete(
 	_ = bobClient
 
 	// Confirmed deletion on deletableApp: wrong name rejected, exact name purges app + S3 objects!
-	delHost := deletableApp.DNSLabel + ".apps.local:" + env.gwPort
+	delHost := deletableApp.DNSLabel + ".apps.test:" + env.gwPort
 	if _, err := pubClient.DeleteHostedApp(ctx, deletableApp.ID, sohaapi.DeleteHostedAppRequest{
 		ConfirmationName: "错误名称",
 	}); err == nil {
@@ -344,7 +344,7 @@ func enableRequireApprovalAndVerifyAntiSelfApproval(t *testing.T, ctx context.Co
 	policy := sohaapi.AppHostingOrganizationVisibilityPolicyRequireApproval
 	if _, err := env.adminClient.UpdateAppHostingSettings(ctx, sohaapi.AppHostingSettingsUpdateRequest{
 		Enabled:                      true,
-		AppsDomain:                   "apps.local",
+		AppsDomain:                   "apps.test",
 		PublicScheme:                 "http",
 		StorageIntegrationID:         "minio-primary",
 		StoragePrefix:                "hosted-apps",
@@ -379,7 +379,7 @@ func verifyApprovalInvalidationWithdrawAndApprove(
 	cand := deployQuickStaticApp(t, ctx, pubClient, "全公司报销助手", "b2-apr-flow", sohaapi.HostedAppVisibilityInput{
 		Mode: sohaapi.HostedAppVisibilityModePrivate,
 	})
-	candHost := cand.DNSLabel + ".apps.local:" + env.gwPort
+	candHost := cand.DNSLabel + ".apps.test:" + env.gwPort
 	eveHTTP := newLoggedInGatewayBrowser(t, env, "tok-eve", env.gwURL)
 
 	req1, err := pubClient.UpdateHostedAppVisibility(ctx, cand.ID, sohaapi.UpdateHostedAppVisibilityRequest{

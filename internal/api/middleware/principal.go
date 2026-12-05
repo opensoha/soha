@@ -291,6 +291,7 @@ func isSAMLIDPSSOPath(path string) bool {
 var externalBearerTokenSuffixes = [...]string{
 	"/app-hosting/gateway/tickets/exchange",
 	"/app-hosting/gateway/access-check",
+	"/app-hosting/gateway/sessions/revoke",
 	"/network/radius-deployment-executor/claim",
 	"/network/radius-deployment-executor/status",
 	"/network/radius-deployment-executor/callback",

@@ -127,6 +127,7 @@
         "GET /api/v1/provider/proxy/start",
         "HEAD /api/v1/provider/proxy/auth",
         "OPTIONS /api/v1/provider/proxy/auth",
+        "POST /api/v1/app-hosting/gateway/sessions/revoke",
         "POST /api/v1/identity/providers/:param/saml/certificate/promote",
         "POST /api/v1/identity/providers/:param/saml/certificate/stage",
         "POST /api/v1/provider/proxy/app/logout",

@@ -710,7 +710,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	}})
 
 	deliveryCore.providerPortal.SetMFACredentialReader(identityMFAService)
-	contentSecurity, err := newContentSecurityServices(ctx, cfg.Database, infra, repos, accessService, permissionResolver, systemIntegrationService, secretService, auditService, identityMFAService, cfg.Security.CredentialEncryptionKeys.Active().Secret())
+	contentSecurity, err := newContentSecurityServices(ctx, cfg.Database, infra, repos, accessService, permissionResolver, systemIntegrationService, secretService, auditService, identityMFAService, cfg.Security.CredentialEncryptionKeys, runtimeConfigService.AccessURL)
 	if err != nil {
 		infra.cancel()
 		return nil, err
@@ -1768,7 +1768,11 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 		core.pluginService, core.pluginService, core.pluginService, core.pluginService,
 	)
 	dependencies.Software = apiHandlers.NewSoftwareHandler(core.softwareService)
-	dependencies.AppHosting = apphostinghandler.New(core.appHostingService, apphostinghandler.WithAccessTokenParser(core.identityService))
+	dependencies.AppHosting = apphostinghandler.New(
+		core.appHostingService,
+		apphostinghandler.WithAccessTokenParser(core.identityService),
+		apphostinghandler.WithAccessURL(core.runtimeConfigService.AccessURL),
+	)
 	dependencies.ManagedContentDestinations = apiHandlers.NewManagedContentDestinationsHandler(core.managedContent)
 	dependencies.ManagedContentTransfers = apiHandlers.NewManagedContentTransfersHandler(core.managedContent)
 	dependencies.ManagedContentWorkflow = apiHandlers.NewManagedContentWorkflowHandler(core.managedContent)

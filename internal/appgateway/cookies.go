@@ -64,17 +64,29 @@ func sealSessionCookie(secret []byte, host string, claims sessionClaims, secure 
 }
 
 func openSessionCookie(secret []byte, host, rawValue string, now time.Time) (sessionClaims, error) {
-	var claims sessionClaims
-	if err := openAEAD(secret, sessionCookieAAD+host, rawValue, &claims); err != nil {
-		return sessionClaims{}, err
+	return openSessionCookieWithSecrets([][]byte{secret}, host, rawValue, now)
+}
+
+func openSessionCookieWithSecrets(secrets [][]byte, host, rawValue string, now time.Time) (sessionClaims, error) {
+	var lastErr error
+	for _, secret := range secrets {
+		var claims sessionClaims
+		if err := openAEAD(secret, sessionCookieAAD+host, rawValue, &claims); err != nil {
+			lastErr = err
+			continue
+		}
+		if claims.Host != host || claims.SessionID == "" || claims.UserID == "" {
+			return sessionClaims{}, errors.New("session cookie claims mismatch")
+		}
+		if !now.Before(claims.ExpiresAt) {
+			return sessionClaims{}, errors.New("session cookie expired")
+		}
+		return claims, nil
 	}
-	if claims.Host != host || claims.SessionID == "" || claims.UserID == "" {
-		return sessionClaims{}, errors.New("session cookie claims mismatch")
+	if lastErr == nil {
+		lastErr = errors.New("cookie secret is required")
 	}
-	if !now.Before(claims.ExpiresAt) {
-		return sessionClaims{}, errors.New("session cookie expired")
-	}
-	return claims, nil
+	return sessionClaims{}, lastErr
 }
 
 func mintOAuthStateCookie(secret []byte, host, returnPath string, secure bool, now time.Time) (*http.Cookie, string, error) {
@@ -107,20 +119,32 @@ func mintOAuthStateCookie(secret []byte, host, returnPath string, secure bool, n
 }
 
 func verifyOAuthState(secret []byte, host, cookieValue, stateParam string, now time.Time) (oauthStateClaims, error) {
+	return verifyOAuthStateWithSecrets([][]byte{secret}, host, cookieValue, stateParam, now)
+}
+
+func verifyOAuthStateWithSecrets(secrets [][]byte, host, cookieValue, stateParam string, now time.Time) (oauthStateClaims, error) {
 	if cookieValue == "" || stateParam == "" {
 		return oauthStateClaims{}, errors.New("missing oauth state")
 	}
 	if subtle.ConstantTimeCompare([]byte(cookieValue), []byte(stateParam)) != 1 {
 		return oauthStateClaims{}, errors.New("oauth state parameter mismatch")
 	}
-	var claims oauthStateClaims
-	if err := openAEAD(secret, oauthStateAAD+host, cookieValue, &claims); err != nil {
-		return oauthStateClaims{}, err
+	var lastErr error
+	for _, secret := range secrets {
+		var claims oauthStateClaims
+		if err := openAEAD(secret, oauthStateAAD+host, cookieValue, &claims); err != nil {
+			lastErr = err
+			continue
+		}
+		if claims.Host != host || claims.Nonce == "" || !now.Before(claims.ExpiresAt) {
+			return oauthStateClaims{}, errors.New("oauth state expired or host mismatch")
+		}
+		return claims, nil
 	}
-	if claims.Host != host || claims.Nonce == "" || !now.Before(claims.ExpiresAt) {
-		return oauthStateClaims{}, errors.New("oauth state expired or host mismatch")
+	if lastErr == nil {
+		lastErr = errors.New("cookie secret is required")
 	}
-	return claims, nil
+	return oauthStateClaims{}, lastErr
 }
 
 func clearHostOnlyCookie(name string, secure bool) *http.Cookie {

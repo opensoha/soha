@@ -16,6 +16,7 @@ import (
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	storage "github.com/opensoha/soha/internal/infrastructure/softwareobjectstore"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/platform/keyring"
 	apphostingrepo "github.com/opensoha/soha/internal/repository/apphosting"
 )
 
@@ -64,12 +65,38 @@ func (v appHostingSessionValidator) ValidateBrowserSession(ctx context.Context, 
 	}, nil
 }
 
+func (v appHostingSessionValidator) RevokeBrowserSession(ctx context.Context, sessionID, expectedUserID string) error {
+	trimmedSession := strings.TrimSpace(sessionID)
+	trimmedUser := strings.TrimSpace(expectedUserID)
+	if trimmedSession == "" || trimmedUser == "" || v.sessions == nil {
+		return nil
+	}
+	sess, err := v.sessions.GetAuthSessionByID(ctx, trimmedSession)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if sess.UserID != trimmedUser {
+		return nil
+	}
+	revoker, ok := v.sessions.(interface {
+		RevokeSessionByID(context.Context, string) error
+	})
+	if !ok || revoker == nil {
+		return nil
+	}
+	return revoker.RevokeSessionByID(ctx, trimmedSession)
+}
+
 func newAppHostingService(
 	ctx context.Context,
 	coreDB cfgpkg.DatabaseConfig,
 	infra *infrastructure,
 	sessions identitySessionReader,
-	visitorSecret string,
+	credentialKeys keyring.Ring,
+	accessURL func() string,
 	permissions *appaccess.PermissionResolver,
 	connections *appintegration.Service,
 	audit *appaudit.Service,
@@ -81,7 +108,8 @@ func newAppHostingService(
 		return nil, fmt.Errorf("configure dynamic app hosting: %w", err)
 	}
 	opts := []appapphosting.Option{
-		appapphosting.WithVisitorIDSecret(visitorSecret),
+		appapphosting.WithCredentialEncryptionKeys(credentialKeys),
+		appapphosting.WithCoreAccessURL(accessURL),
 		appapphosting.WithDynamicBackend(dynamic),
 	}
 	if dynamic != nil {
