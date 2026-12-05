@@ -346,7 +346,6 @@ func (h *aiGatewayPersonalTokenHandler) CreatePersonalAccessToken(c *gin.Context
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid personal access token payload")
 		return
 	}
-	req.GovernedOnly = strings.Contains(c.FullPath(), "/ai-gateway/governed-credentials/")
 	principal := apiMiddleware.PrincipalFromContext(c)
 	item, err := h.service.CreatePersonalAccessToken(c.Request.Context(), principal, req)
 	if err != nil {
@@ -371,7 +370,6 @@ func (h *aiGatewayPersonalTokenHandler) RotatePersonalAccessToken(c *gin.Context
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid personal access token rotation payload")
 		return
 	}
-	req.GovernedOnly = strings.Contains(c.FullPath(), "/ai-gateway/governed-credentials/")
 	principal := apiMiddleware.PrincipalFromContext(c)
 	item, err := h.service.RotatePersonalAccessToken(c.Request.Context(), principal, c.Param("tokenID"), req)
 	if err != nil {
@@ -422,7 +420,6 @@ func (h *aiGatewayServiceAccountHandler) CreateServiceAccountToken(c *gin.Contex
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid service account token payload")
 		return
 	}
-	req.GovernedOnly = strings.Contains(c.FullPath(), "/ai-gateway/governed-credentials/")
 	principal := apiMiddleware.PrincipalFromContext(c)
 	item, err := h.service.CreateServiceAccountToken(c.Request.Context(), principal, c.Param("serviceAccountID"), req)
 	if err != nil {
@@ -447,7 +444,6 @@ func (h *aiGatewayServiceAccountHandler) RotateServiceAccountToken(c *gin.Contex
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid service account token rotation payload")
 		return
 	}
-	req.GovernedOnly = strings.Contains(c.FullPath(), "/ai-gateway/governed-credentials/")
 	principal := apiMiddleware.PrincipalFromContext(c)
 	item, err := h.service.RotateServiceAccountToken(c.Request.Context(), principal, c.Param("tokenID"), req)
 	if err != nil {

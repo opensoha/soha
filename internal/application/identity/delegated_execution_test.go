@@ -21,13 +21,13 @@ func (r *delegatedRolePermissions) ListRolePermissions(context.Context) (map[str
 
 func delegatedExecutionFixture(t *testing.T, serviceAccount bool) (*Service, *executionTokenStore, *delegatedRolePermissions, domainidentity.Principal) {
 	t.Helper()
-	metadata := map[string]any{"governedAI": map[string]any{"mode": "gateway_only", "aiClientId": "codex", "skillId": "k8s-pod-executor"}}
+	binding := &domainidentity.GovernedAIBinding{Mode: domainidentity.CredentialAccessModeGatewayOnly, AIClientID: "codex", SkillID: "k8s-pod-executor"}
 	store := &executionTokenStore{loginMappingUserRepo: newLoginMappingUserRepo(),
 		account: domainai.ServiceAccount{ID: "automation", Name: "Automation", Status: "active", RoleIDs: []string{"operator"}},
-		token: domainai.ServiceAccountToken{ID: "token", ServiceAccountID: "automation", TokenPrefix: domainai.GovernedServiceAccountTokenPrefix,
-			PermissionKeys: []string{appaccess.PermPlatformPodsExec}, Metadata: metadata},
-		personal: domainai.PersonalAccessToken{ID: "personal", UserID: "user", TokenPrefix: domainai.GovernedPersonalAccessTokenPrefix,
-			PermissionKeys: []string{appaccess.PermPlatformPodsExec}, Metadata: metadata},
+		token: domainai.ServiceAccountToken{ID: "token", ServiceAccountID: "automation", TokenPrefix: domainai.ServiceAccountTokenPrefix,
+			PermissionKeys: []string{appaccess.PermPlatformPodsExec}, AccessMode: domainidentity.CredentialAccessModeGatewayOnly, GovernedAI: domainidentity.CloneGovernedAIBinding(binding)},
+		personal: domainai.PersonalAccessToken{ID: "personal", UserID: "user", TokenPrefix: domainai.PersonalAccessTokenPrefix,
+			PermissionKeys: []string{appaccess.PermPlatformPodsExec}, AccessMode: domainidentity.CredentialAccessModeGatewayOnly, GovernedAI: domainidentity.CloneGovernedAIBinding(binding)},
 	}
 	store.usersByID["user"] = domainidentity.User{ID: "user", Status: "active"}
 	if err := store.ReplaceRoleBindings(t.Context(), "user", []string{"operator"}); err != nil {
@@ -91,8 +91,8 @@ func TestDelegatedExecutionRejectsChangedOrMissingCredential(t *testing.T) {
 					store.account.Status = "disabled"
 					store.usersByID["user"] = domainidentity.User{ID: "user", Status: "disabled"}
 				case "changed-governed-class":
-					store.token.TokenPrefix, store.personal.TokenPrefix = "soha_sat_ordinary", "soha_pat_ordinary"
-					store.token.Metadata, store.personal.Metadata = nil, nil
+					store.token.AccessMode, store.personal.AccessMode = domainidentity.CredentialAccessModeStandard, domainidentity.CredentialAccessModeStandard
+					store.token.GovernedAI, store.personal.GovernedAI = nil, nil
 				}
 				if _, err := service.CurrentDelegatedExecutionPrincipal(t.Context(), original); err == nil {
 					t.Fatal("changed or inactive credential remained authorized")
@@ -107,7 +107,8 @@ func TestDelegatedExecutionReturnsCurrentPartialCeilingAndBinding(t *testing.T) 
 	store.personal.PermissionKeys = slices.Clone(roles.keys)
 	original.PermissionKeys = slices.Clone(roles.keys)
 	roles.keys = []string{appaccess.PermAIGatewayInvoke}
-	store.personal.Metadata = map[string]any{"governedAI": map[string]any{"mode": "gateway_only", "aiClientId": "changed-client", "skillId": "changed-skill"}}
+	store.personal.AccessMode = domainidentity.CredentialAccessModeGatewayOnly
+	store.personal.GovernedAI = &domainidentity.GovernedAIBinding{Mode: domainidentity.CredentialAccessModeGatewayOnly, AIClientID: "changed-client", SkillID: "changed-skill"}
 	current, err := service.CurrentDelegatedExecutionPrincipal(t.Context(), original)
 	if err != nil || !slices.Equal(current.PermissionKeys, roles.keys) || current.GovernedAI == nil || current.GovernedAI.AIClientID != "changed-client" || current.GovernedAI.SkillID != "changed-skill" {
 		t.Fatal("current smaller ceiling or stored binding was replaced with an old snapshot")

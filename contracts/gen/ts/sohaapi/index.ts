@@ -9333,74 +9333,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai-gateway/governed-credentials/personal-access-tokens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Requires metadata.governedAI with gateway_only binding. Requires CLIAuthOptions.supportsGovernedAI=true. This distinct route fails closed on older servers. Clients must not fall back to the ordinary credential route. The response uses the governed credential prefix and preserves the binding. */
-        post: operations["createGovernedPersonalAccessToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai-gateway/governed-credentials/personal-access-tokens/{tokenID}/rotate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Requires the existing credential to have a valid gateway_only binding. Requires CLIAuthOptions.supportsGovernedAI=true. This distinct route fails closed on older servers. Clients must not fall back to the ordinary credential route. The response uses the governed credential prefix and preserves the binding. */
-        post: operations["rotateGovernedPersonalAccessToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai-gateway/governed-credentials/service-accounts/{serviceAccountID}/tokens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Requires metadata.governedAI with gateway_only binding. Requires CLIAuthOptions.supportsGovernedAI=true. This distinct route fails closed on older servers. Clients must not fall back to the ordinary credential route. The response uses the governed credential prefix and preserves the binding. */
-        post: operations["createGovernedServiceAccountToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai-gateway/governed-credentials/service-account-tokens/{tokenID}/rotate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Requires the existing credential to have a valid gateway_only binding. Requires CLIAuthOptions.supportsGovernedAI=true. This distinct route fails closed on older servers. Clients must not fall back to the ordinary credential route. The response uses the governed credential prefix and preserves the binding. */
-        post: operations["rotateGovernedServiceAccountToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/ai-gateway/service-accounts": {
         parameters: {
             query?: never;
@@ -19782,7 +19714,7 @@ export interface components {
         CLIAuthOptions: {
             enabled: boolean;
             /**
-             * @description Software support for gateway_only PAT and service-account token bindings with fail-closed opaque token prefixes. An absent or false value means unsupported. Clients must require true before creating or rotating a bound credential.
+             * @description Software support for typed accessMode=gateway_only PAT/SAT credentials and governed AI CLI device sessions. An absent or false value means unsupported. Clients must require true before creating, rotating, or starting a gateway_only credential or session.
              * @default false
              */
             supportsGovernedAI?: boolean;
@@ -19812,6 +19744,8 @@ export interface components {
             /** @enum {string} */
             codeChallengeMethod: "S256";
             permissionKeys?: string[];
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
         };
         CLIDeviceAuthorization: {
             /** Format: uuid */
@@ -19845,6 +19779,8 @@ export interface components {
             confirmationExpiresAt: string;
             /** Format: int32 */
             sessionAbsoluteExpiresIn: number;
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
         };
         CLIDeviceDecisionRequest: {
             verificationHandle: string;
@@ -19882,6 +19818,7 @@ export interface components {
             refreshToken: string;
         };
         CLIAuthContext: {
+            accessMode?: components["schemas"]["CredentialAccessMode"];
             governedAI?: components["schemas"]["GovernedAITokenBinding"];
             /** @enum {string} */
             credentialKind: "session" | "personal_access_token" | "service_account_token";
@@ -19917,6 +19854,8 @@ export interface components {
             /** @enum {string} */
             status: "active" | "revoked" | "expired";
             current: boolean;
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
         };
         CLISessionPage: {
             items: components["schemas"]["CLISession"][];
@@ -37655,7 +37594,12 @@ export interface components {
         InstalledPluginListEnvelope: {
             items: components["schemas"]["InstalledPlugin"][];
         };
-        /** @description Optional server-persisted PAT or service-account token binding stored at metadata.governedAI. It restricts the credential to governed Gateway endpoints and pins an active registered AI client and a known skill. The skill's declared capabilities form an additional ceiling. Bound PATs use soha_gpat_ and bound service-account tokens use soha_gsat_ so older servers reject them. Clients require CLIAuthOptions.supportsGovernedAI and use the distinct governed-credentials creation and rotation routes without fallback, including during mixed-version deployments. Ordinary credentials without this binding retain their existing behavior and prefixes. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing. */
+        /**
+         * @description Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+         * @enum {string}
+         */
+        CredentialAccessMode: "standard" | "gateway_only";
+        /** @description Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing. */
         GovernedAITokenBinding: {
             /** @enum {string} */
             mode: "gateway_only";
@@ -37669,7 +37613,9 @@ export interface components {
             tokenPrefix: string;
             scopes: string[];
             permissionKeys: string[];
-            /** @description Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible. */
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
+            /** @description Optional non-governance metadata such as LLM relay constraints. Governed AI bindings use the typed accessMode and governedAI fields instead of metadata. */
             metadata?: {
                 [key: string]: unknown;
             };
@@ -37689,7 +37635,9 @@ export interface components {
             name: string;
             scopes: string[];
             permissionKeys: string[];
-            /** @description Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible. */
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
+            /** @description Optional non-governance metadata such as LLM relay constraints. Governed AI bindings must use the typed accessMode and governedAI fields. */
             metadata?: {
                 [key: string]: unknown;
             };
@@ -37750,7 +37698,9 @@ export interface components {
             tokenPrefix: string;
             scopes: string[];
             permissionKeys: string[];
-            /** @description Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible. */
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
+            /** @description Optional non-governance metadata such as LLM relay constraints. Governed AI bindings use the typed accessMode and governedAI fields instead of metadata. */
             metadata?: {
                 [key: string]: unknown;
             };
@@ -37770,7 +37720,9 @@ export interface components {
             name: string;
             scopes: string[];
             permissionKeys: string[];
-            /** @description Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible. */
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
+            /** @description Optional non-governance metadata such as LLM relay constraints. Governed AI bindings must use the typed accessMode and governedAI fields. */
             metadata?: {
                 [key: string]: unknown;
             };
@@ -45638,6 +45590,7 @@ export type MarketplacePluginListMeta = components['schemas']['MarketplacePlugin
 export type MarketplaceSourceStatus = components['schemas']['MarketplaceSourceStatus'];
 export type InstalledPluginEnvelope = components['schemas']['InstalledPluginEnvelope'];
 export type InstalledPluginListEnvelope = components['schemas']['InstalledPluginListEnvelope'];
+export type CredentialAccessMode = components['schemas']['CredentialAccessMode'];
 export type GovernedAITokenBinding = components['schemas']['GovernedAITokenBinding'];
 export type PersonalAccessToken = components['schemas']['PersonalAccessToken'];
 export type PersonalAccessTokenInput = components['schemas']['PersonalAccessTokenInput'];
@@ -65532,108 +65485,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatedPersonalAccessTokenEnvelope"];
-                };
-            };
-        };
-    };
-    createGovernedPersonalAccessToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PersonalAccessTokenInput"];
-            };
-        };
-        responses: {
-            /** @description Newly created personal access token and one-time secret value. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreatedPersonalAccessTokenEnvelope"];
-                };
-            };
-        };
-    };
-    rotateGovernedPersonalAccessToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tokenID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["TokenRotationInput"];
-            };
-        };
-        responses: {
-            /** @description Rotated personal access token and one-time secret value. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreatedPersonalAccessTokenEnvelope"];
-                };
-            };
-        };
-    };
-    createGovernedServiceAccountToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                serviceAccountID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ServiceAccountTokenInput"];
-            };
-        };
-        responses: {
-            /** @description Newly created service account token and one-time secret value. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreatedServiceAccountTokenEnvelope"];
-                };
-            };
-        };
-    };
-    rotateGovernedServiceAccountToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tokenID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["TokenRotationInput"];
-            };
-        };
-        responses: {
-            /** @description Rotated service account token and one-time secret value. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreatedServiceAccountTokenEnvelope"];
                 };
             };
         };

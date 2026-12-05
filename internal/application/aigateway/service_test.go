@@ -4213,7 +4213,7 @@ func TestDeliveryWorkflowToolApprovalBoundaries(t *testing.T) {
 		{name: "delivery.drafts.create", risk: domainaigateway.RiskLevelMutate},
 		{name: "delivery.drafts.confirm", requiresApproval: true, risk: domainaigateway.RiskLevelMutate},
 		{name: "delivery.plans.create", risk: domainaigateway.RiskLevelMutate},
-		{name: "delivery.plans.confirm", requiresApproval: true, risk: domainaigateway.RiskLevelExecute},
+		{name: "delivery.plans.confirm", requiresApproval: false, risk: domainaigateway.RiskLevelExecute},
 	} {
 		tool, ok := registry.ToolByName(item.name)
 		if !ok {

@@ -270,7 +270,12 @@ func (s *Service) cliSessionPrincipal(ctx context.Context, session domainidentit
 	if err != nil {
 		return p, err
 	}
+	_, binding, err := domainidentity.NormalizeCredentialAccessBinding(session.AccessMode, session.GovernedAI)
+	if err != nil {
+		return domainidentity.Principal{}, apperrors.ErrUnauthorized
+	}
 	p.AccessTokenID = cliSessionTokenPrefix + session.ID
+	p.GovernedAI = binding
 	return p, nil
 }
 

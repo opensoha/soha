@@ -30,9 +30,18 @@ func (s *Service) CLIAuthOptions(ctx context.Context) domainidentity.CLIAuthOpti
 	return domainidentity.CLIAuthOptions{Enabled: s.cfg.CLI.Enabled, SupportsGovernedAI: true, ProtocolVersion: 2, SupportedMethods: methods, VerificationOrigin: s.cfg.CLI.PublicURL, DeviceCodeExpiresIn: int(s.cfg.CLI.DeviceTTL / time.Second), Interval: int(s.cfg.CLI.PollInterval / time.Second), SessionIdleExpiresIn: int(s.cfg.CLI.IdleTTL / time.Second), SessionAbsoluteExpiresIn: int(s.cfg.CLI.AbsoluteTTL / time.Second)}
 }
 
-func (s *Service) issueCLISession(ctx context.Context, userID string, ceiling []string, deviceName, clientVersion string) (domainidentity.AuthResult, error) {
+func (s *Service) issueCLISession(ctx context.Context, userID string, ceiling []string, deviceName, clientVersion, accessMode string, governedAI *domainidentity.GovernedAIBinding) (domainidentity.AuthResult, error) {
 	if err := s.cliAvailable(true); err != nil {
 		return domainidentity.AuthResult{}, err
+	}
+	normalizedMode, normalizedBinding, err := domainidentity.NormalizeCredentialAccessBinding(accessMode, governedAI)
+	if err != nil {
+		return domainidentity.AuthResult{}, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+	}
+	if normalizedBinding != nil {
+		if err := s.validateCLIGovernedAI(ctx, normalizedBinding); err != nil {
+			return domainidentity.AuthResult{}, err
+		}
 	}
 	principal, err := s.CurrentPrincipal(ctx, userID)
 	if err != nil {
@@ -42,6 +51,7 @@ func (s *Service) issueCLISession(ctx context.Context, userID string, ceiling []
 	if err != nil {
 		return domainidentity.AuthResult{}, err
 	}
+	principal.GovernedAI = domainidentity.CloneGovernedAIBinding(normalizedBinding)
 	state, err := s.requireActiveAuthzState(ctx, userID)
 	if err != nil {
 		return domainidentity.AuthResult{}, err
@@ -54,7 +64,7 @@ func (s *Service) issueCLISession(ctx context.Context, userID string, ceiling []
 	if err != nil {
 		return domainidentity.AuthResult{}, err
 	}
-	session := domainidentity.Session{ID: id, UserID: userID, RefreshTokenID: uuid.NewString(), ProviderType: "cli_v2", Status: "active", ExpiresAt: idle, LastSeenAt: now, AuthzVersion: state.AuthzVersion, Metadata: map[string]any{"cliProtocolVersion": 2, "cliAbsoluteExpiresAt": absolute.Format(time.RFC3339Nano), "cliPermissionKeys": slices.Clone(principal.PermissionKeys), "deviceName": deviceName, "clientVersion": clientVersion}}
+	session := domainidentity.Session{ID: id, UserID: userID, RefreshTokenID: uuid.NewString(), ProviderType: "cli_v2", Status: "active", ExpiresAt: idle, LastSeenAt: now, AccessMode: normalizedMode, GovernedAI: domainidentity.CloneGovernedAIBinding(normalizedBinding), AuthzVersion: state.AuthzVersion, Metadata: map[string]any{"cliProtocolVersion": 2, "cliAbsoluteExpiresAt": absolute.Format(time.RFC3339Nano), "cliPermissionKeys": slices.Clone(principal.PermissionKeys), "deviceName": deviceName, "clientVersion": clientVersion}}
 	if err := s.sessions.CreateSession(ctx, session); err != nil {
 		return domainidentity.AuthResult{}, err
 	}
@@ -102,7 +112,7 @@ func (s *Service) LoginCLIWithPassword(ctx context.Context, login, password, sou
 	var result domainidentity.AuthResult
 	err = s.cliState.WithinCLITransaction(ctx, func(ctx context.Context) error {
 		var e error
-		result, e = s.issueCLISession(ctx, principal.UserID, permissions, "Password login", "unknown")
+		result, e = s.issueCLISession(ctx, principal.UserID, permissions, "Password login", "unknown", domainidentity.CredentialAccessModeStandard, nil)
 		return e
 	})
 	if err == nil {
@@ -308,8 +318,11 @@ func (s *Service) GetAuthContext(ctx context.Context, principal domainidentity.P
 	if kind == "session_access" {
 		kind = "session"
 	}
-	result := domainidentity.CLIAuthContext{CredentialKind: kind, SubjectType: access.SubjectType, SubjectID: access.SubjectID, DisplayName: principal.UserName, TokenID: access.TokenID, SessionID: access.SessionID, PermissionKeys: permissions, Scopes: slices.Clone(access.Scopes)}
-	result.GovernedAI = principal.GovernedAI
+	result := domainidentity.CLIAuthContext{AccessMode: domainidentity.CredentialAccessModeStandard, CredentialKind: kind, SubjectType: access.SubjectType, SubjectID: access.SubjectID, DisplayName: principal.UserName, TokenID: access.TokenID, SessionID: access.SessionID, PermissionKeys: permissions, Scopes: slices.Clone(access.Scopes)}
+	if principal.GovernedAI != nil {
+		result.AccessMode = domainidentity.CredentialAccessModeGatewayOnly
+		result.GovernedAI = domainidentity.CloneGovernedAIBinding(principal.GovernedAI)
+	}
 	if result.DisplayName == "" {
 		result.DisplayName = access.SubjectID
 	}
@@ -374,7 +387,11 @@ func (s *Service) ListCLISessions(ctx context.Context, principal domainidentity.
 		}
 		device, _ := r.Metadata["deviceName"].(string)
 		version, _ := r.Metadata["clientVersion"].(string)
-		result.Items = append(result.Items, domainidentity.CLISession{ID: r.ID, DeviceName: device, ClientVersion: version, CreatedAt: r.CreatedAt, LastSeenAt: r.LastSeenAt, ExpiresAt: r.ExpiresAt, AbsoluteExpiresAt: absolute, Status: status, Current: r.ID == access.SessionID})
+		accessMode := r.AccessMode
+		if accessMode == "" {
+			accessMode = domainidentity.CredentialAccessModeStandard
+		}
+		result.Items = append(result.Items, domainidentity.CLISession{ID: r.ID, DeviceName: device, ClientVersion: version, CreatedAt: r.CreatedAt, LastSeenAt: r.LastSeenAt, ExpiresAt: r.ExpiresAt, AbsoluteExpiresAt: absolute, Status: status, Current: r.ID == access.SessionID, AccessMode: accessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(r.GovernedAI)})
 	}
 	return result, nil
 }

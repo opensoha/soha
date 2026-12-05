@@ -73,11 +73,19 @@ func (s *Service) createCapabilityTask(ctx context.Context, principal domainiden
 	if timeout == 0 {
 		timeout = 3600
 	}
-	intent := domainworkflow.CapabilityIntent{Input: input, ActorID: principal.UserID, ActorTokenID: principal.AccessTokenID, PermissionCeiling: permissionKeys, Digest: validation.Digest, PlanVersion: 1, Deadline: now.Add(time.Duration(timeout) * time.Second)}
+	execDeadline := now.Add(time.Duration(timeout) * time.Second)
+	approvalWaitDeadline := now.Add(domainworkflow.DefaultCapabilityApprovalWaitTimeout)
+	if execDeadline.After(approvalWaitDeadline) {
+		approvalWaitDeadline = execDeadline
+	}
+	intent := domainworkflow.CapabilityIntent{Input: input, ActorID: principal.UserID, ActorTokenID: principal.AccessTokenID, PermissionCeiling: permissionKeys, Digest: validation.Digest, PlanVersion: 1, Deadline: execDeadline, ApprovalWaitDeadline: approvalWaitDeadline}
 	if parent != nil {
 		intent.NativeParent, intent.ActorSessionID = parent, parent.SessionID
 		if parent.Deadline.Before(intent.Deadline) {
 			intent.Deadline = parent.Deadline
+		}
+		if parent.Deadline.Before(intent.ApprovalWaitDeadline) {
+			intent.ApprovalWaitDeadline = parent.Deadline
 		}
 	}
 	run := domainworkflow.Run{ID: uuid.NewString(), Scope: domainworkflow.ScopeCapabilityTask, WorkflowName: input.Plan.Goal, Status: "queued", Metadata: map[string]any{"capabilityIntent": intent}, Steps: []domainworkflow.Step{}, CreatedAt: now.Format(time.RFC3339), UpdatedAt: now.Format(time.RFC3339)}

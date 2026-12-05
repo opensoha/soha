@@ -12,8 +12,22 @@ import (
 
 func authorizeGovernedAI(principal domainidentity.Principal, clientID, skillID string) error {
 	binding := principal.GovernedAI
-	if binding != nil && (binding.Mode != "gateway_only" || binding.AIClientID != clientID || binding.SkillID != skillID) {
+	if binding != nil && (binding.Mode != domainidentity.CredentialAccessModeGatewayOnly || binding.AIClientID != clientID || binding.SkillID != skillID) {
 		return fmt.Errorf("%w: credential requires its bound AI client and skill", apperrors.ErrAccessDenied)
+	}
+	return nil
+}
+
+func (s *Service) ValidateGovernedAIBinding(ctx context.Context, binding *domainidentity.GovernedAIBinding) error {
+	if binding == nil {
+		return nil
+	}
+	_, clean, err := domainidentity.NormalizeCredentialAccessBinding(domainidentity.CredentialAccessModeGatewayOnly, binding)
+	if err != nil {
+		return fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+	}
+	if err := s.validateGovernedAIReferences(ctx, clean); err != nil {
+		return fmt.Errorf("%w: governed AI binding must reference an active registered client and known skill", apperrors.ErrInvalidArgument)
 	}
 	return nil
 }
@@ -62,22 +76,15 @@ func (s *Service) authorizeGovernedAITool(principal domainidentity.Principal, to
 	return nil
 }
 
-func gatewayCredentialPrefix(metadata map[string]any, serviceAccount, governedOnly bool) (string, error) {
-	binding, err := domainidentity.ParseGovernedAIBinding(metadata)
+func (s *Service) normalizeCredentialAccessForToken(ctx context.Context, accessMode string, binding *domainidentity.GovernedAIBinding) (string, *domainidentity.GovernedAIBinding, error) {
+	mode, clean, err := domainidentity.NormalizeCredentialAccessBinding(accessMode, binding)
 	if err != nil {
-		return "", fmt.Errorf("%w: invalid governed AI binding", apperrors.ErrInvalidArgument)
+		return "", nil, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
 	}
-	if governedOnly && binding == nil {
-		return "", fmt.Errorf("%w: governed credential route requires a binding", apperrors.ErrInvalidArgument)
-	}
-	if serviceAccount {
-		if binding != nil {
-			return domainaigateway.GovernedServiceAccountTokenPrefix, nil
+	if clean != nil {
+		if err := s.validateGovernedAIReferences(ctx, clean); err != nil {
+			return "", nil, fmt.Errorf("%w: governed AI binding must reference an active registered client and known skill", apperrors.ErrInvalidArgument)
 		}
-		return domainaigateway.ServiceAccountTokenPrefix, nil
 	}
-	if binding != nil {
-		return domainaigateway.GovernedPersonalAccessTokenPrefix, nil
-	}
-	return domainaigateway.PersonalAccessTokenPrefix, nil
+	return mode, clean, nil
 }

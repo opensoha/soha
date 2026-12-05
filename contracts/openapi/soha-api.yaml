@@ -17337,108 +17337,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreatedPersonalAccessTokenEnvelope"
-  /ai-gateway/governed-credentials/personal-access-tokens:
-    post:
-      tags: [ AI Gateway ]
-      operationId: createGovernedPersonalAccessToken
-      x-soha-permissions:
-        mode: all
-        keys: [ ai.gateway.invoke ]
-      description: Requires metadata.governedAI with gateway_only binding. Requires CLIAuthOptions.supportsGovernedAI=true. This distinct route fails closed on older servers. Clients must not fall back to the ordinary credential route. The response uses the governed credential prefix and preserves the binding.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PersonalAccessTokenInput"
-      responses:
-        "201":
-          description: Newly created personal access token and one-time secret value.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CreatedPersonalAccessTokenEnvelope"
-  /ai-gateway/governed-credentials/personal-access-tokens/{tokenID}/rotate:
-    post:
-      tags: [ AI Gateway ]
-      operationId: rotateGovernedPersonalAccessToken
-      x-soha-permissions:
-        mode: all
-        keys: [ ai.gateway.invoke ]
-      description: Requires the existing credential to have a valid gateway_only binding. Requires CLIAuthOptions.supportsGovernedAI=true. This distinct route fails closed on older servers. Clients must not fall back to the ordinary credential route. The response uses the governed credential prefix and preserves the binding.
-      parameters:
-        - name: tokenID
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TokenRotationInput"
-      responses:
-        "201":
-          description: Rotated personal access token and one-time secret value.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CreatedPersonalAccessTokenEnvelope"
-  /ai-gateway/governed-credentials/service-accounts/{serviceAccountID}/tokens:
-    post:
-      tags: [ AI Gateway ]
-      operationId: createGovernedServiceAccountToken
-      x-soha-permissions:
-        mode: all
-        keys: [ ai.gateway.tokens.create ]
-      description: Requires metadata.governedAI with gateway_only binding. Requires CLIAuthOptions.supportsGovernedAI=true. This distinct route fails closed on older servers. Clients must not fall back to the ordinary credential route. The response uses the governed credential prefix and preserves the binding.
-      parameters:
-        - name: serviceAccountID
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ServiceAccountTokenInput"
-      responses:
-        "201":
-          description: Newly created service account token and one-time secret value.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CreatedServiceAccountTokenEnvelope"
-  /ai-gateway/governed-credentials/service-account-tokens/{tokenID}/rotate:
-    post:
-      tags: [ AI Gateway ]
-      operationId: rotateGovernedServiceAccountToken
-      x-soha-permissions:
-        mode: all
-        keys: [ ai.gateway.tokens.rotate ]
-      description: Requires the existing credential to have a valid gateway_only binding. Requires CLIAuthOptions.supportsGovernedAI=true. This distinct route fails closed on older servers. Clients must not fall back to the ordinary credential route. The response uses the governed credential prefix and preserves the binding.
-      parameters:
-        - name: tokenID
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TokenRotationInput"
-      responses:
-        "201":
-          description: Rotated service account token and one-time secret value.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CreatedServiceAccountTokenEnvelope"
   /ai-gateway/service-accounts:
     get:
       tags: [ AI Gateway ]
@@ -42096,7 +41994,7 @@ components:
         supportsGovernedAI:
           type: boolean
           default: false
-          description: Software support for gateway_only PAT and service-account token bindings with fail-closed opaque token prefixes. An absent or false value means unsupported. Clients must require true before creating or rotating a bound credential.
+          description: Software support for typed accessMode=gateway_only PAT/SAT credentials and governed AI CLI device sessions. An absent or false value means unsupported. Clients must require true before creating, rotating, or starting a gateway_only credential or session.
         protocolVersion:
           type: integer
           format: int32
@@ -42176,6 +42074,10 @@ components:
             maxLength: 128
           uniqueItems: true
           maxItems: 256
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
       additionalProperties: false
     CLIDeviceAuthorization:
       type: object
@@ -42282,6 +42184,10 @@ components:
           type: integer
           format: int32
           minimum: 0
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
       additionalProperties: false
     CLIDeviceDecisionRequest:
       type: object
@@ -42420,6 +42326,8 @@ components:
         - permissionKeys
         - scopes
       properties:
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
         governedAI:
           $ref: "#/components/schemas/GovernedAITokenBinding"
         credentialKind:
@@ -42529,6 +42437,10 @@ components:
             - CLISessionStatusExpired
         current:
           type: boolean
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
       additionalProperties: false
     CLISessionPage:
       type: object
@@ -74333,9 +74245,18 @@ components:
           items:
             $ref: "#/components/schemas/InstalledPlugin"
       additionalProperties: false
+    CredentialAccessMode:
+      type: string
+      description: Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+      enum:
+        - standard
+        - gateway_only
+      x-enum-varnames:
+        - CredentialAccessModeStandard
+        - CredentialAccessModeGatewayOnly
     GovernedAITokenBinding:
       type: object
-      description: Optional server-persisted PAT or service-account token binding stored at metadata.governedAI. It restricts the credential to governed Gateway endpoints and pins an active registered AI client and a known skill. The skill's declared capabilities form an additional ceiling. Bound PATs use soha_gpat_ and bound service-account tokens use soha_gsat_ so older servers reject them. Clients require CLIAuthOptions.supportsGovernedAI and use the distinct governed-credentials creation and rotation routes without fallback, including during mixed-version deployments. Ordinary credentials without this binding retain their existing behavior and prefixes. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+      description: Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
       required: [ mode, aiClientId, skillId ]
       properties:
         mode:
@@ -74372,9 +74293,13 @@ components:
           type: array
           items:
             type: string
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
         metadata:
           type: object
-          description: Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible.
+          description: Optional non-governance metadata such as LLM relay constraints. Governed AI bindings use the typed accessMode and governedAI fields instead of metadata.
           additionalProperties: true
         expiresAt:
           type: string
@@ -74408,9 +74333,13 @@ components:
           type: array
           items:
             type: string
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
         metadata:
           type: object
-          description: Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible.
+          description: Optional non-governance metadata such as LLM relay constraints. Governed AI bindings must use the typed accessMode and governedAI fields.
           additionalProperties: true
         expiresAt:
           type: string
@@ -74545,9 +74474,13 @@ components:
           type: array
           items:
             type: string
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
         metadata:
           type: object
-          description: Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible.
+          description: Optional non-governance metadata such as LLM relay constraints. Governed AI bindings use the typed accessMode and governedAI fields instead of metadata.
           additionalProperties: true
         expiresAt:
           type: string
@@ -74581,9 +74514,13 @@ components:
           type: array
           items:
             type: string
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
         metadata:
           type: object
-          description: Optional governedAI entry follows GovernedAITokenBinding. The server validates and persists this binding; a bound credential cannot use native domain REST endpoints or override its AI client and skill through caller input. Other metadata and unbound credentials remain compatible.
+          description: Optional non-governance metadata such as LLM relay constraints. Governed AI bindings must use the typed accessMode and governedAI fields.
           additionalProperties: true
         expiresAt:
           type: string

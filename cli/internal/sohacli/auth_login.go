@@ -25,8 +25,8 @@ import (
 )
 
 type loginOptions struct {
-	server, profile, method, login, password, store, deviceName, aiClientID, aiClientName, source string
-	passwordStdin, withToken, deviceCode, noBrowser, allowHTTP, json, restart                     bool
+	server, profile, method, login, password, store, deviceName, aiClientID, aiClientName, skillID, permissionKeys, source string
+	passwordStdin, withToken, deviceCode, noBrowser, allowHTTP, json, restart, governedAI                                  bool
 }
 
 func runLogin(ctx context.Context, args []string, rt Runtime) error {
@@ -89,7 +89,15 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 			if o.aiClientID != "" && o.aiClientID != identity.GovernedAI.AIClientID {
 				return fmt.Errorf("governed_ai_identity_mismatch: --ai-client-id differs from this Key's server binding")
 			}
+			if o.skillID != "" && o.skillID != identity.GovernedAI.SkillID {
+				return fmt.Errorf("governed_ai_identity_mismatch: --skill-id differs from this Key's server binding")
+			}
+			p.AccessMode = string(sohaapi.CredentialAccessModeGatewayOnly)
 			p.AIClientID, p.SkillID = identity.GovernedAI.AIClientID, identity.GovernedAI.SkillID
+		} else if identity.AccessMode != "" {
+			p.AccessMode = string(identity.AccessMode)
+		} else {
+			p.AccessMode = string(sohaapi.CredentialAccessModeStandard)
 		}
 		kind := string(identity.CredentialKind)
 		if kind != "personal_access_token" && kind != "service_account_token" {
@@ -140,6 +148,13 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 		if err != nil {
 			return err
 		}
+		if o.method == "device" && o.governedAI {
+			p.AccessMode = string(sohaapi.CredentialAccessModeGatewayOnly)
+			p.AIClientID = strings.TrimSpace(o.aiClientID)
+			p.SkillID = strings.TrimSpace(o.skillID)
+		} else {
+			p.AccessMode = string(sohaapi.CredentialAccessModeStandard)
+		}
 		value = envelopeFromAuth(p, result)
 		display = result.Data.User.UserName
 	default:
@@ -180,6 +195,12 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 	saved := store.mode != "ephemeral"
 	if o.json {
 		result := map[string]any{"authenticated": saved, "verified": true, "server": server, "profile": o.profile, "credentialKind": value.Kind, "credentialSource": store.mode, "displayName": display, "persisted": saved}
+		if p.AccessMode != "" {
+			result["accessMode"] = p.AccessMode
+		}
+		if p.AccessMode == string(sohaapi.CredentialAccessModeGatewayOnly) && p.AIClientID != "" && p.SkillID != "" {
+			result["governedAI"] = sohaapi.GovernedAITokenBinding{Mode: "gateway_only", AIClientID: p.AIClientID, SkillID: p.SkillID}
+		}
 		if temporarySessionRevoked {
 			result["temporarySessionRevoked"] = true
 		}
@@ -191,6 +212,10 @@ func runLogin(ctx context.Context, args []string, rt Runtime) error {
 			return err
 		}
 		_, err = fmt.Fprintf(rt.Out, "Authentication verified as %s; ephemeral credentials were not saved. Use SOHA_SERVER and SOHA_TOKEN for subsequent invocations.\n", terminalLabel(display))
+		return err
+	}
+	if p.AccessMode == string(sohaapi.CredentialAccessModeGatewayOnly) && p.AIClientID != "" && p.SkillID != "" {
+		_, err = fmt.Fprintf(rt.Out, "Logged in to %s as %s (profile %s; credential store %s; mode gateway_only · %s/%s)\n", server, terminalLabel(display), terminalLabel(o.profile), store.mode, terminalLabel(p.AIClientID), terminalLabel(p.SkillID))
 		return err
 	}
 	_, err = fmt.Fprintf(rt.Out, "Logged in to %s as %s (profile %s; credential store %s)\n", server, terminalLabel(display), terminalLabel(o.profile), store.mode)
@@ -222,8 +247,11 @@ func parseLoginOptions(args []string, rt Runtime) (loginOptions, error) {
 	fs.BoolVar(&o.allowHTTP, "allow-insecure-http", false, "allow an explicitly trusted non-loopback HTTP server")
 	fs.BoolVar(&o.restart, "restart", false, "cancel a recoverable pending device request before starting again")
 	fs.BoolVar(&o.json, "json", false, "print only the final authentication result as JSON")
+	fs.BoolVar(&o.governedAI, "governed-ai", false, "bind this CLI device session to gateway_only governed AI mode (requires --ai-client-id and --skill-id)")
 	fs.StringVar(&o.aiClientID, "ai-client-id", env("SOHA_AI_CLIENT_ID"), "AI client ID")
 	fs.StringVar(&o.aiClientName, "ai-client", env("SOHA_AI_CLIENT"), "AI client display name")
+	fs.StringVar(&o.skillID, "skill-id", env("SOHA_SKILL_ID"), "governed AI skill ID")
+	fs.StringVar(&o.permissionKeys, "permission-keys", "", "optional comma-separated permission ceiling for device login")
 	fs.StringVar(&o.source, "source", "soha", "request source label")
 	if err := fs.Parse(args); err != nil {
 		return o, err
@@ -247,6 +275,17 @@ func parseLoginOptions(args []string, rt Runtime) (loginOptions, error) {
 	}
 	if o.withToken && o.method != "key" || o.deviceCode && o.method != "device" || o.noBrowser && o.method != "device" || passwordSelected && (o.method == "device" || o.method == "key") {
 		return o, fmt.Errorf("device, password and Key login options are mutually exclusive")
+	}
+	if o.governedAI {
+		if o.method != "device" {
+			return o, fmt.Errorf("--governed-ai is only supported with device login; for static keys, mint a gateway_only PAT/SAT and import with --with-token")
+		}
+		if strings.TrimSpace(o.aiClientID) == "" || strings.TrimSpace(o.skillID) == "" {
+			return o, fmt.Errorf("--governed-ai requires --ai-client-id and --skill-id")
+		}
+	}
+	if o.permissionKeys != "" && o.method != "device" {
+		return o, fmt.Errorf("--permission-keys is only supported with device login")
 	}
 	if o.passwordStdin && o.password != "" {
 		return o, fmt.Errorf("--password-stdin cannot be combined with --password or SOHA_PASSWORD")

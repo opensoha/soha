@@ -293,29 +293,42 @@ func (s *Service) activeToolGrants(ctx context.Context, principal domainidentity
 func (s *Service) authorizeAccessPolicy(ctx context.Context, principal domainidentity.Principal, aiClientID, skillID string, tool *domainaigateway.ToolCapability, invocationScope map[string]string, toolInput map[string]any) (gatewayRiskDecision, map[string]any, gatewayRedactionAuditSummary, error) {
 	decision := gatewayRiskDecisionForTool(*tool)
 	var redactionSummary gatewayRedactionAuditSummary
+	nextInput := toolInput
 	policies, err := s.activeAccessPolicies(ctx, principal, aiClientID)
 	if err != nil {
 		return decision, toolInput, redactionSummary, err
 	}
-	if len(policies) == 0 {
-		return decision, toolInput, redactionSummary, nil
-	}
-	policyDecision, err := s.evaluateCapabilityScopePolicies(ctx, *tool, policies, skillID, invocationScope)
-	if err != nil {
-		return decision, toolInput, redactionSummary, err
-	}
-	nextInput, redactionSummary, err := s.enforceAccessPolicyConditions(ctx, principal, aiClientID, skillID, *tool, invocationScope, policies, toolInput)
-	if err != nil {
-		return decision, toolInput, redactionSummary, err
-	}
-	if policyDecision.Strategy != "" {
-		decision = policyDecision
+	if len(policies) > 0 {
+		policyDecision, err := s.evaluateCapabilityScopePolicies(ctx, *tool, policies, skillID, invocationScope)
+		if err != nil {
+			return decision, toolInput, redactionSummary, err
+		}
+		nextInput, redactionSummary, err = s.enforceAccessPolicyConditions(ctx, principal, aiClientID, skillID, *tool, invocationScope, policies, toolInput)
+		if err != nil {
+			return decision, toolInput, redactionSummary, err
+		}
+		if policyDecision.Strategy != "" {
+			decision = policyDecision
+		}
 	}
 	// Arbitrary Pod argv is an independently approved capability. An allow
 	// policy may narrow its scope, but cannot waive the execution approval.
 	if tool.Name == protectedPodExecTool && gatewayRiskStrictness(decision.Strategy) < gatewayRiskStrictness(gatewayRiskRequireApproval) {
 		decision.Strategy = gatewayRiskRequireApproval
 		decision.Reason = "Pod execution requires independent approval"
+	}
+	// Approval-required delivery environments cannot be waived by an allow
+	// or human-confirm policy; they require independent delivery approver sign-off.
+	envApprovalRequired, err := s.deliveryActionRequiresApproval(ctx, principal, tool.Name, nextInput)
+	if err != nil {
+		return decision, nextInput, redactionSummary, err
+	}
+	if envApprovalRequired {
+		decision.DeliveryEnvironmentApprovalRequired = true
+		if gatewayRiskStrictness(decision.Strategy) < gatewayRiskStrictness(gatewayRiskRequireApproval) {
+			decision.Strategy = gatewayRiskRequireApproval
+			decision.Reason = "Delivery environment requires independent approval"
+		}
 	}
 	if decision.requiresApproval() {
 		tool.RequiresApproval = true

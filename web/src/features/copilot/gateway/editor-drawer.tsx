@@ -202,13 +202,13 @@ function drawerTitle(drawer: DrawerState | null) {
     case 'relay-route':
       return drawer.record ? '编辑模型路由' : '新增模型路由'
     case 'personal-token':
-      return '创建 personal access token'
+      return '创建个人密钥 (PAT)'
     case 'service-account':
       return '新增服务账号'
     case 'service-token':
-      return '创建服务账号 token'
+      return '创建服务账号密钥 (SAT)'
     case 'service-token-revoke':
-      return '吊销服务账号 token'
+      return '吊销服务账号密钥 (SAT)'
     case 'tool-grant':
       return '新增 MCP tool grant'
     case 'access-policy':
@@ -218,6 +218,54 @@ function drawerTitle(drawer: DrawerState | null) {
     default:
       return ''
   }
+}
+
+function TokenAccessModeFields({
+  clientOptions,
+  skillOptions,
+}: {
+  clientOptions: Array<{ label: string; value: string }>
+  skillOptions: Array<{ label: string; value: string }>
+}) {
+  return (
+    <>
+      <Divider plain>访问模式</Divider>
+      <Form.Item name="accessMode" label="访问边界" rules={[{ required: true }]}>
+        <Select
+          options={[
+            { label: '标准（平台 API / CLI / LLM 中继）', value: 'standard' },
+            { label: '受控 AI / MCP（仅限 AI 网关）', value: 'gateway_only' },
+          ]}
+        />
+      </Form.Item>
+      <Form.Item noStyle shouldUpdate={(prev, next) => prev.accessMode !== next.accessMode}>
+        {({ getFieldValue }) =>
+          getFieldValue('accessMode') === 'gateway_only' ? (
+            <>
+              <Form.Item
+                name="governedAIClientId"
+                label="绑定 AI Client"
+                rules={[{ required: true, message: '请选择已注册的 AI Client' }]}
+              >
+                <Select
+                  showSearch
+                  options={clientOptions}
+                  placeholder="例如 codex / claude-code"
+                />
+              </Form.Item>
+              <Form.Item
+                name="governedSkillId"
+                label="绑定 Skill"
+                rules={[{ required: true, message: '请选择绑定的 Skill' }]}
+              >
+                <Select showSearch options={skillOptions} placeholder="例如 soha / k8s-sre" />
+              </Form.Item>
+            </>
+          ) : null
+        }
+      </Form.Item>
+    </>
+  )
 }
 
 function TokenRelayMetadataFields({
@@ -441,6 +489,7 @@ function renderDrawerFields(
           <Form.Item name="name" label="名称" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
+          <TokenAccessModeFields clientOptions={clientOptions} skillOptions={skillOptions} />
           <Form.Item name="permissionKeys" label="权限 keys">
             <Select mode="tags" tokenSeparators={[',', ' ']} />
           </Form.Item>
@@ -491,6 +540,7 @@ function renderDrawerFields(
           <Form.Item name="name" label="名称" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
+          <TokenAccessModeFields clientOptions={clientOptions} skillOptions={skillOptions} />
           <Form.Item name="permissionKeys" label="权限 keys">
             <Select mode="tags" tokenSeparators={[',', ' ']} />
           </Form.Item>

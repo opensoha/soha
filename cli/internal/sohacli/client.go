@@ -26,11 +26,18 @@ type APIClient struct {
 	ServerURL      string
 	Token          string
 	RefreshToken   string
+	AccessMode     string
 	Client         *http.Client
 	Timeout        time.Duration
 	authState      *apiClientAuthState
 	onRefresh      func(refreshResponse) error
 	refreshSession func(context.Context, string) (refreshResponse, error)
+}
+
+func (c APIClient) isGovernedOnly() bool {
+	return c.AccessMode == string(sohaapi.CredentialAccessModeGatewayOnly) ||
+		strings.HasPrefix(c.Token, "soha_gpat_") ||
+		strings.HasPrefix(c.Token, "soha_gsat_")
 }
 
 type apiClientAuthState struct {
@@ -560,20 +567,18 @@ func (c APIClient) ListPersonalAccessTokens(ctx context.Context, headers map[str
 }
 
 func (c APIClient) CreatePersonalAccessToken(ctx context.Context, input map[string]any, headers map[string]string) (CreatedPersonalAccessToken, error) {
-	metadata, _ := input["metadata"].(map[string]any)
-	binding, err := governedBinding(metadata)
+	_, binding, err := credentialAccessBindingFromPayload(input)
 	if err != nil {
 		return CreatedPersonalAccessToken{}, err
 	}
-	path, err := c.governedCredentialPath(ctx, "/api/v1/ai-gateway/personal-access-tokens", binding)
-	if err != nil {
+	if err := c.requireGovernedAICapability(ctx, binding); err != nil {
 		return CreatedPersonalAccessToken{}, err
 	}
 	var out itemResponse[CreatedPersonalAccessToken]
-	if err := c.doJSON(ctx, http.MethodPost, path, c.Token, headers, input, &out); err != nil {
+	if err := c.doJSON(ctx, http.MethodPost, "/api/v1/ai-gateway/personal-access-tokens", c.Token, headers, input, &out); err != nil {
 		return CreatedPersonalAccessToken{}, err
 	}
-	if err := c.verifyGovernedCredential(ctx, out.Data.Token.ID, out.Data.Value, out.Data.Token.TokenPrefix, out.Data.Token.Metadata, binding, false); err != nil {
+	if err := c.verifyGovernedCredential(ctx, out.Data.Token.ID, out.Data.Value, out.Data.Token.TokenPrefix, out.Data.Token.AccessMode, out.Data.Token.GovernedAI, binding, false); err != nil {
 		return CreatedPersonalAccessToken{}, err
 	}
 	return out.Data, nil
@@ -609,20 +614,19 @@ func (c APIClient) CreateServiceAccount(ctx context.Context, input map[string]an
 }
 
 func (c APIClient) CreateServiceAccountToken(ctx context.Context, serviceAccountID string, input map[string]any, headers map[string]string) (CreatedServiceAccountToken, error) {
-	metadata, _ := input["metadata"].(map[string]any)
-	binding, err := governedBinding(metadata)
+	_, binding, err := credentialAccessBindingFromPayload(input)
 	if err != nil {
 		return CreatedServiceAccountToken{}, err
 	}
-	path, err := c.governedCredentialPath(ctx, "/api/v1/ai-gateway/service-accounts/"+url.PathEscape(serviceAccountID)+"/tokens", binding)
-	if err != nil {
+	if err := c.requireGovernedAICapability(ctx, binding); err != nil {
 		return CreatedServiceAccountToken{}, err
 	}
+	path := "/api/v1/ai-gateway/service-accounts/" + url.PathEscape(serviceAccountID) + "/tokens"
 	var out itemResponse[CreatedServiceAccountToken]
 	if err := c.doJSON(ctx, http.MethodPost, path, c.Token, headers, input, &out); err != nil {
 		return CreatedServiceAccountToken{}, err
 	}
-	if err := c.verifyGovernedCredential(ctx, out.Data.Token.ID, out.Data.Value, out.Data.Token.TokenPrefix, out.Data.Token.Metadata, binding, true); err != nil {
+	if err := c.verifyGovernedCredential(ctx, out.Data.Token.ID, out.Data.Value, out.Data.Token.TokenPrefix, out.Data.Token.AccessMode, out.Data.Token.GovernedAI, binding, true); err != nil {
 		return CreatedServiceAccountToken{}, err
 	}
 	return out.Data, nil

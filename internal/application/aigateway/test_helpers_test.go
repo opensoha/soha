@@ -613,7 +613,7 @@ func assertExpectedHighRiskFindings(t *testing.T, policies, grants map[string]do
 	t.Helper()
 	policy, policyOK := policies["policy-risk-open"]
 	grant, grantOK := grants["grant-risk-open"]
-	if !policyOK || policy.RiskLevel != domainaigateway.RiskLevelMutate || !grantOK || grant.RiskLevel != domainaigateway.RiskLevelMutate {
+	if !policyOK || policy.RiskLevel != domainaigateway.RiskLevelExecute || !grantOK || grant.RiskLevel != domainaigateway.RiskLevelExecute {
 		t.Fatalf("missing unguarded findings: policies=%#v grants=%#v", policies, grants)
 	}
 	for _, id := range []string{"policy-risk-safe", "policy-catalog-guarded", "policy-disabled"} {

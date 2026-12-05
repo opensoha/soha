@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 )
 
 const mcpBackendErrorCode int64 = -32000
@@ -40,6 +41,7 @@ func runMCPStart(ctx context.Context, args []string, rt Runtime) error {
 	aiClientID := fs.String("ai-client-id", "", "override AI client id")
 	aiClientName := fs.String("ai-client", "", "override AI client display name")
 	skillID := fs.String("skill-id", "", "override skill id")
+	requireGoverned := fs.Bool("require-governed", false, "require a gateway_only governed AI session or PAT/SAT before starting MCP")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -47,9 +49,33 @@ func runMCPStart(ctx context.Context, args []string, rt Runtime) error {
 	if err != nil {
 		return err
 	}
+	client := gatewayClient(rt, profile)
+	if *requireGoverned {
+		identity, err := client.AuthContext(ctx)
+		if err != nil {
+			return authRequestFailure(err)
+		}
+		if err := validateAuthContext(identity); err != nil {
+			return err
+		}
+		if identity.AccessMode != sohaapi.CredentialAccessModeGatewayOnly || identity.GovernedAI == nil {
+			return fmt.Errorf("governed_ai_required: --require-governed requires a gateway_only CLI session or PAT/SAT; run `soha login --governed-ai --ai-client-id <id> --skill-id <id>` or import a gateway_only PAT/SAT")
+		}
+		if strings.TrimSpace(*aiClientID) != "" && strings.TrimSpace(*aiClientID) != identity.GovernedAI.AIClientID {
+			return fmt.Errorf("governed_ai_identity_mismatch: --ai-client-id differs from this credential's server binding")
+		}
+		if strings.TrimSpace(*skillID) != "" && strings.TrimSpace(*skillID) != identity.GovernedAI.SkillID {
+			return fmt.Errorf("governed_ai_identity_mismatch: --skill-id differs from this credential's server binding")
+		}
+		profile.AccessMode = string(sohaapi.CredentialAccessModeGatewayOnly)
+		profile.AIClientID = identity.GovernedAI.AIClientID
+		profile.SkillID = identity.GovernedAI.SkillID
+	} else if profile.AccessMode != string(sohaapi.CredentialAccessModeGatewayOnly) && rt.Err != nil {
+		_, _ = fmt.Fprintln(rt.Err, "soha mcp: running with a standard credential; for gateway-only AI isolation, log in with `soha login --governed-ai --ai-client-id <id> --skill-id <id>` or pass --require-governed.")
+	}
 	headers := gatewayHeaders(profile, *aiClientID, *aiClientName, *skillID, "soha-mcp")
 	server := mcpServer{
-		client:  gatewayClient(rt, profile),
+		client:  client,
 		headers: headers,
 		in:      rt.In,
 		out:     rt.Out,
@@ -93,6 +119,7 @@ func runMCPInstall(args []string, rt Runtime) error {
 	aiClientID := fs.String("ai-client-id", "", "AI client id to include in generated args")
 	aiClientName := fs.String("ai-client", "", "AI client display name to include in generated args")
 	skillID := fs.String("skill-id", "", "skill id to include in generated args")
+	requireGoverned := fs.Bool("require-governed", false, "include --require-governed in generated MCP args")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -127,6 +154,7 @@ func runMCPInstall(args []string, rt Runtime) error {
 					*aiClientID,
 					*aiClientName,
 					*skillID,
+					*requireGoverned,
 				),
 			},
 		},
@@ -134,7 +162,7 @@ func runMCPInstall(args []string, rt Runtime) error {
 	return writePrettyJSON(rt.Out, config)
 }
 
-func mcpInstallArgs(profileNameValue, baseURL, aiClientID, aiClientName, skillID string) []string {
+func mcpInstallArgs(profileNameValue, baseURL, aiClientID, aiClientName, skillID string, requireGoverned ...bool) []string {
 	args := []string{"mcp", "--profile", profileNameValue}
 	if strings.TrimSpace(baseURL) != "" {
 		args = append(args, "--base-url", normalizeServerURL(baseURL))
@@ -147,6 +175,9 @@ func mcpInstallArgs(profileNameValue, baseURL, aiClientID, aiClientName, skillID
 	}
 	if strings.TrimSpace(skillID) != "" {
 		args = append(args, "--skill-id", strings.TrimSpace(skillID))
+	}
+	if len(requireGoverned) > 0 && requireGoverned[0] {
+		args = append(args, "--require-governed")
 	}
 	return args
 }

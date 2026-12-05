@@ -1448,6 +1448,7 @@ func newGatewayServices(ctx context.Context, cfg cfgpkg.Config, repos *repositor
 	delivery.dockerService.SetGatewayExecutionAuthorizer(core.identityService.CurrentExecutionPrincipal, aiGatewayService.CheckExecutionAuthorization)
 	delivery.workflowService.SetGatewayExecutionAuthorizer(cfg.Security.CredentialEncryptionKeys, aiGatewayService.CheckExecutionAuthorization)
 	delivery.workflowService.SetCapabilityRuntime(aiGatewayService, core.identityService)
+	core.identityService.SetGovernedAIBindingValidator(aiGatewayService.ValidateGovernedAIBinding)
 	aiGatewayService.SetDeliveryServices(core.applicationService, delivery.deliveryService)
 	aiGatewayService.SetOperationsServices(delivery.virtualizationService, delivery.dockerService)
 	aiGatewayService.SetComputeService(delivery.computeService)

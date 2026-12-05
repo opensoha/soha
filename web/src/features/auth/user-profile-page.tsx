@@ -68,8 +68,10 @@ type AvatarFit = 'cover' | 'contain' | 'fill'
 type AvatarCrop = { x: number; y: number; zoom: number }
 
 interface GatewayTokenFormValues {
-  purpose?: 'llm' | 'cli'
+  purpose?: 'governed' | 'llm' | 'cli'
   name: string
+  aiClientId?: string
+  skillId?: string
   permissionKeys?: string[]
   scopes?: string[]
   expiresIn?: GatewayTokenExpiration
@@ -299,6 +301,9 @@ export function UserProfilePage() {
     title: string
     value: string
     prefix?: string
+    accessMode?: string
+    aiClientId?: string
+    skillId?: string
   } | null>(null)
   const [avatarCrop, setAvatarCrop] = useState<AvatarCrop>(defaultAvatarCrop)
   const avatarFileInputRef = useRef<HTMLInputElement | null>(null)
@@ -412,13 +417,19 @@ export function UserProfilePage() {
     if (!denied && !linkIdentity.blocked) linkIdentity.mutate(providerId)
   }
 
-  const openCreateToken = (purpose: 'llm' | 'cli' = 'llm') => {
+  const openCreateToken = (purpose: 'governed' | 'llm' | 'cli' = 'llm') => {
     if (tokenBlocked || tokenDenied) return
     createTokenMutation.reset()
     tokenForm.setFieldsValue({
       purpose,
       name:
-        purpose === 'cli' ? `${profile?.username || 'user'}-cli` : defaultGatewayTokenName(profile),
+        purpose === 'cli'
+          ? `${profile?.username || 'user'}-cli`
+          : purpose === 'governed'
+            ? `${profile?.username || 'user'}-ai-mcp`
+            : defaultGatewayTokenName(profile),
+      aiClientId: undefined,
+      skillId: undefined,
       permissionKeys: purpose === 'cli' ? [] : ['ai.gateway.invoke'],
       scopes: [],
       expiresIn: '90d',
@@ -533,8 +544,17 @@ export function UserProfilePage() {
       mutationFn: async (values: GatewayTokenFormValues) => {
         const generation = secretGeneration.current
         const owner = useAuthStore.getState().user?.userId
+        const governed = values.purpose === 'governed'
         const res = await authProfileApi.createGatewayToken({
           name: values.name,
+          accessMode: governed ? 'gateway_only' : 'standard',
+          governedAI: governed
+            ? {
+                mode: 'gateway_only',
+                aiClientId: compact(values.aiClientId),
+                skillId: compact(values.skillId),
+              }
+            : undefined,
           permissionKeys: values.permissionKeys ?? [],
           scopes: values.scopes ?? [],
           expiresAt: gatewayTokenExpiresAt(values),
@@ -546,9 +566,17 @@ export function UserProfilePage() {
           res.data?.value
         ) {
           setOneTimeToken({
-            title: values.purpose === 'cli' ? 'CLI 个人访问凭据已生成' : 'LLM Gateway Key 已生成',
+            title:
+              values.purpose === 'governed'
+                ? '受控 AI 个人密钥 (PAT) 已生成'
+                : values.purpose === 'cli'
+                  ? 'CLI 个人密钥 (PAT) 已生成'
+                  : 'LLM 个人密钥 (PAT) 已生成',
             value: res.data.value,
             prefix: res.data.token?.tokenPrefix,
+            accessMode: res.data.token?.accessMode,
+            aiClientId: res.data.token?.governedAI?.aiClientId,
+            skillId: res.data.token?.governedAI?.skillId,
           })
         }
         return res.data?.token
@@ -748,6 +776,22 @@ export function UserProfilePage() {
             </Text>
           </Space>
         ),
+      },
+      {
+        title: '访问模式',
+        key: 'accessMode',
+        width: 155,
+        render: (_: unknown, record) =>
+          record.accessMode === 'gateway_only' && record.governedAI ? (
+            <Space orientation="vertical" size={0}>
+              <Tag color="blue">仅 AI 网关</Tag>
+              <Text type="secondary">
+                {record.governedAI.aiClientId} / {record.governedAI.skillId}
+              </Text>
+            </Space>
+          ) : (
+            <Tag>标准</Tag>
+          ),
       },
       {
         title: '权限',
@@ -1023,7 +1067,7 @@ export function UserProfilePage() {
                 <strong>{profile.sessions?.length ?? 0}</strong>
               </div>
               <div className="soha-profile-kpi-tile">
-                <Text type="secondary">Gateway keys</Text>
+                <Text type="secondary">个人密钥 (PAT)</Text>
                 <strong>{gatewayKeysSummary}</strong>
               </div>
             </div>
@@ -1140,6 +1184,13 @@ export function UserProfilePage() {
             }
             extra={
               <Space wrap>
+                <Button
+                  size="small"
+                  disabled={!canIssueGatewayKeys || tokenBlocked || tokenDenied}
+                  onClick={() => openCreateToken('governed')}
+                >
+                  生成受控 AI PAT
+                </Button>
                 <Button
                   size="small"
                   disabled={!canIssueGatewayKeys || tokenBlocked || tokenDenied}
@@ -1468,7 +1519,13 @@ export function UserProfilePage() {
       </Modal>
 
       <Modal
-        title={tokenPurpose === 'cli' ? '生成 CLI 个人访问凭据' : '生成 LLM Gateway Key'}
+        title={
+          tokenPurpose === 'governed'
+            ? '生成受控 AI 个人密钥 (PAT)'
+            : tokenPurpose === 'cli'
+              ? '生成 CLI 个人访问凭据 (PAT)'
+              : '生成 LLM 个人密钥 (PAT)'
+        }
         open={createTokenOpen && !tokenDenied}
         closable={!createTokenMutation.blocked}
         keyboard={!createTokenMutation.blocked}
@@ -1501,12 +1558,18 @@ export function UserProfilePage() {
             showIcon
             type="info"
             title={
-              tokenPurpose === 'cli' ? '选择这个终端实际需要的权限' : '仅用于 LLM Gateway 调用'
+              tokenPurpose === 'governed'
+                ? '受控 AI / MCP 模式（仅限 AI 网关）'
+                : tokenPurpose === 'cli'
+                  ? '选择这个终端实际需要的权限'
+                  : '仅用于 LLM 模型中继调用'
             }
             description={
-              tokenPurpose === 'cli'
-                ? '创建后通过 soha login --with-token 从标准输入导入。新 Key 默认 90 天有效；不会继承你的全部权限。'
-                : '默认仅授予 ai.gateway.invoke，不自动获得平台管理权限。'
+              tokenPurpose === 'governed'
+                ? '此 PAT 固定绑定到指定 AI Client 与 Skill，仅允许调用 AI 网关能力，无法访问普通平台 REST 接口。'
+                : tokenPurpose === 'cli'
+                  ? '创建后通过 soha login --with-token 从标准输入导入。新 Key 默认 90 天有效；不会继承你的全部权限。'
+                  : '默认仅授予 ai.gateway.invoke，不自动获得平台管理权限。'
             }
           />
           <Form.Item
@@ -1516,6 +1579,24 @@ export function UserProfilePage() {
           >
             <Input placeholder="例如 codex-local" />
           </Form.Item>
+          {tokenPurpose === 'governed' ? (
+            <>
+              <Form.Item
+                name="aiClientId"
+                label="绑定 AI Client ID"
+                rules={[{ required: true, message: '请输入已注册的 AI Client ID' }]}
+              >
+                <Input placeholder="例如 codex / claude-code" />
+              </Form.Item>
+              <Form.Item
+                name="skillId"
+                label="绑定 Skill ID"
+                rules={[{ required: true, message: '请输入绑定的 Skill ID' }]}
+              >
+                <Input placeholder="例如 soha / k8s-sre / delivery-developer" />
+              </Form.Item>
+            </>
+          ) : null}
           <Form.Item
             name="permissionKeys"
             label="权限 keys"
@@ -1525,7 +1606,7 @@ export function UserProfilePage() {
               mode="multiple"
               maxCount={256}
               options={
-                tokenPurpose === 'cli'
+                tokenPurpose === 'cli' || tokenPurpose === 'governed'
                   ? (snapshot?.permissionKeys ?? [])
                       .filter((key) => key !== '*')
                       .map((value) => ({
@@ -1583,7 +1664,14 @@ export function UserProfilePage() {
             description="关闭后无法再次查看完整 key；如果丢失，需要轮换或重新生成。"
           />
           {oneTimeToken?.prefix ? (
-            <Text type="secondary">Prefix: {oneTimeToken.prefix}</Text>
+            <Space wrap>
+              <Text type="secondary">Prefix: {oneTimeToken.prefix}</Text>
+              {oneTimeToken.accessMode === 'gateway_only' && oneTimeToken.aiClientId ? (
+                <Tag color="blue">
+                  仅 AI 网关 · {oneTimeToken.aiClientId} / {oneTimeToken.skillId}
+                </Tag>
+              ) : null}
+            </Space>
           ) : null}
           <Input.TextArea
             className="soha-profile-secret-value"
@@ -1597,6 +1685,12 @@ export function UserProfilePage() {
           >
             复制完整 key
           </Paragraph>
+          {oneTimeToken?.accessMode === 'gateway_only' ? (
+            <Text type="secondary">
+              导入到 CLI：<code>soha login --with-token --credential-store file</code>，随后运行{' '}
+              <code>soha mcp --require-governed</code>。
+            </Text>
+          ) : null}
         </Space>
       </Modal>
     </div>

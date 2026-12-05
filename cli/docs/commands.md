@@ -84,7 +84,7 @@ Structured results are written to stdout. Diagnostics and prompts are written to
 | `portal onboarding set` | `soha portal onboarding set --input FILE\|-\|--input-json JSON [--yes] [--profile NAME] [--output json\|yaml]` | Update personal portal onboarding state. |  |
 | `tui` | `soha tui [--profile NAME] [--cluster-id ID] [--namespace NAME]` | Browse workbenches, chat and review explicit task or approval actions in an interactive terminal. | `soha tui --profile local --cluster-id cluster-1 --namespace default` |
 | `version` | `soha version [--json]` | Print build version information. | `soha version`<br>`soha version --json` |
-| `login` | `soha login [options]` | Authenticate and store a local profile. | `soha login --server https://soha.example.com`<br>`soha login --device-code --no-browser --credential-store file`<br>`soha login --method password --login ada --password-stdin`<br>`soha login --with-token --credential-store file` |
+| `login` | `soha login [options]` | Authenticate and store a local profile. | `soha login --server https://soha.example.com`<br>`soha login --profile codex --governed-ai --ai-client-id codex --skill-id soha --device-code --no-browser --credential-store file`<br>`soha login --device-code --no-browser --credential-store file`<br>`soha login --method password --login ada --password-stdin`<br>`soha login --with-token --credential-store file` |
 | `auth` | `soha auth <status\|sessions\|revoke-session\|mfa> [options]` | Inspect authentication and manage your CLI sessions. |  |
 | `auth mfa` | `soha auth mfa <status\|totp\|verify> [options]` | Complete recent MFA in the current CLI session; Keys cannot borrow another session. |  |
 | `auth mfa status` | `soha auth mfa status [--profile NAME]` | Read your MFA credential metadata. |  |
@@ -279,9 +279,9 @@ Structured results are written to stdout. Diagnostics and prompts are written to
 | `context` | `soha context <show\|set> [options]` | Show or update AI client context headers and marketplace defaults. |  |
 | `context show` | `soha context show [options]` | Show AI client context headers and marketplace defaults. | `soha context show` |
 | `context set` | `soha context set [options]` | Update AI client context headers and marketplace defaults. | `soha context set --skill-id k8s-sre --source codex`<br>`soha context set --marketplace https://marketplace.opensoha.com --marketplace-source-id opensoha-official` |
-| `mcp` | `soha mcp [options] \| soha mcp <start\|install> [options]` | Run the Soha MCP stdio server or print client configuration. | `soha mcp`<br>`soha mcp --skill-id k8s-sre`<br>`soha mcp --base-url https://soha.example.com` |
-| `mcp start` | `soha mcp start [options]` | Compatibility form of soha mcp. | `soha mcp start --profile default` |
-| `mcp install` | `soha mcp install [options]` | Print MCP client configuration. | `soha mcp install --command /usr/local/bin/soha`<br>`soha mcp install --base-url https://soha.example.com` |
+| `mcp` | `soha mcp [options] \| soha mcp <start\|install> [options]` | Run the Soha MCP stdio server or print client configuration. | `soha mcp`<br>`soha mcp --require-governed --profile codex`<br>`soha mcp --skill-id k8s-sre`<br>`soha mcp --base-url https://soha.example.com` |
+| `mcp start` | `soha mcp start [options]` | Compatibility form of soha mcp. | `soha mcp start --profile default`<br>`soha mcp start --profile codex --require-governed` |
+| `mcp install` | `soha mcp install [options]` | Print MCP client configuration. | `soha mcp install --command /usr/local/bin/soha`<br>`soha mcp install --base-url https://soha.example.com`<br>`soha mcp install --profile codex --require-governed` |
 | `skill` | `soha skill <list\|install\|status\|update\|remove\|rollback> [options]` | Install and manage verified Soha AI Gateway skills. |  |
 | `skill list` | `soha skill list [options]` | List skills from a local or verified release source. | `soha skill list` |
 | `skill install` | `soha skill install [options] [skill-id...]` | Install skills from a local or verified release source. | `soha skill install --dest ~/.soha/skills k8s-sre` |

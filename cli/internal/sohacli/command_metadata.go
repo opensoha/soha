@@ -38,7 +38,13 @@ var topLevelCommandSpecs = []commandSpec{
 		Name:     "login",
 		Usage:    "soha login [options]",
 		Summary:  "Authenticate and store a local profile",
-		Examples: []string{"soha login --server https://soha.example.com", "soha login --device-code --no-browser --credential-store file", "soha login --method password --login ada --password-stdin", "soha login --with-token --credential-store file"},
+		Examples: []string{
+			"soha login --server https://soha.example.com",
+			"soha login --profile codex --governed-ai --ai-client-id codex --skill-id soha --device-code --no-browser --credential-store file",
+			"soha login --device-code --no-browser --credential-store file",
+			"soha login --method password --login ada --password-stdin",
+			"soha login --with-token --credential-store file",
+		},
 		Handler:  runLogin,
 	},
 	{Name: "auth", Usage: "soha auth <status|sessions|revoke-session|mfa> [options]", Summary: "Inspect authentication and manage your CLI sessions", Subcommands: []commandSpec{
@@ -391,10 +397,10 @@ var topLevelCommandSpecs = []commandSpec{
 		Usage:   "soha mcp [options] | soha mcp <start|install> [options]",
 		Summary: "Run the Soha MCP stdio server or print client configuration",
 		Subcommands: []commandSpec{
-			{Name: "start", Usage: "soha mcp start [options]", Summary: "Compatibility form of soha mcp", Examples: []string{"soha mcp start --profile default"}},
-			{Name: "install", Usage: "soha mcp install [options]", Summary: "Print MCP client configuration", Examples: []string{"soha mcp install --command /usr/local/bin/soha", "soha mcp install --base-url https://soha.example.com"}},
+			{Name: "start", Usage: "soha mcp start [options]", Summary: "Compatibility form of soha mcp", Examples: []string{"soha mcp start --profile default", "soha mcp start --profile codex --require-governed"}},
+			{Name: "install", Usage: "soha mcp install [options]", Summary: "Print MCP client configuration", Examples: []string{"soha mcp install --command /usr/local/bin/soha", "soha mcp install --base-url https://soha.example.com", "soha mcp install --profile codex --require-governed"}},
 		},
-		Examples: []string{"soha mcp", "soha mcp --skill-id k8s-sre", "soha mcp --base-url https://soha.example.com"},
+		Examples: []string{"soha mcp", "soha mcp --require-governed --profile codex", "soha mcp --skill-id k8s-sre", "soha mcp --base-url https://soha.example.com"},
 		Handler:  runMCP,
 	},
 	{

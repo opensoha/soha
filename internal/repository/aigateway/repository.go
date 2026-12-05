@@ -9,6 +9,7 @@ import (
 	"time"
 
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
+	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/dbtx"
 	"gorm.io/gorm"
@@ -47,7 +48,7 @@ func New(db *gorm.DB) *Repository {
 
 func (r *Repository) ListPersonalAccessTokens(ctx context.Context, userID string) ([]domainaigateway.PersonalAccessToken, error) {
 	rows, err := r.db.WithContext(ctx).Raw(`
-		SELECT id, user_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
+		SELECT id, user_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
 		FROM personal_access_tokens
 		WHERE user_id = ?
 		ORDER BY created_at DESC, id ASC
@@ -61,7 +62,7 @@ func (r *Repository) ListPersonalAccessTokens(ctx context.Context, userID string
 
 func (r *Repository) ListAllPersonalAccessTokens(ctx context.Context) ([]domainaigateway.PersonalAccessToken, error) {
 	rows, err := r.db.WithContext(ctx).Raw(`
-		SELECT id, user_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
+		SELECT id, user_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
 		FROM personal_access_tokens
 		ORDER BY created_at DESC, id ASC
 	`).Rows()
@@ -77,11 +78,21 @@ func (r *Repository) CreatePersonalAccessToken(ctx context.Context, item domaina
 	if err != nil {
 		return domainaigateway.PersonalAccessToken{}, err
 	}
+	accessMode, governedClientID, governedSkillID, err := domainidentity.CredentialAccessColumns(item.AccessMode, item.GovernedAI)
+	if err != nil {
+		return domainaigateway.PersonalAccessToken{}, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+	}
+	item.AccessMode = accessMode
+	if accessMode == domainidentity.CredentialAccessModeGatewayOnly {
+		item.GovernedAI = &domainidentity.GovernedAIBinding{Mode: accessMode, AIClientID: governedClientID, SkillID: governedSkillID}
+	} else {
+		item.GovernedAI = nil
+	}
 	setCreateTimestamps(&item.CreatedAt, &item.UpdatedAt)
 	if err := dbtx.DB(ctx, r.db).Exec(`
-		INSERT INTO personal_access_tokens (id, user_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, item.ID, item.UserID, item.Name, item.TokenHash, item.TokenPrefix, scopes, permissionKeys, metadata, item.ExpiresAt, item.LastUsedAt, item.RevokedAt, item.CreatedBy, item.CreatedAt, item.UpdatedAt).Error; err != nil {
+		INSERT INTO personal_access_tokens (id, user_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, item.ID, item.UserID, item.Name, item.TokenHash, item.TokenPrefix, scopes, permissionKeys, accessMode, governedClientID, governedSkillID, metadata, item.ExpiresAt, item.LastUsedAt, item.RevokedAt, item.CreatedBy, item.CreatedAt, item.UpdatedAt).Error; err != nil {
 		return domainaigateway.PersonalAccessToken{}, err
 	}
 	return item, nil
@@ -89,7 +100,7 @@ func (r *Repository) CreatePersonalAccessToken(ctx context.Context, item domaina
 
 func (r *Repository) GetPersonalAccessTokenByHash(ctx context.Context, tokenHash string) (domainaigateway.PersonalAccessToken, error) {
 	row := r.db.WithContext(ctx).Raw(`
-		SELECT id, user_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
+		SELECT id, user_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
 		FROM personal_access_tokens
 		WHERE token_hash = ?
 		LIMIT 1
@@ -107,7 +118,7 @@ func (r *Repository) TouchPersonalAccessToken(ctx context.Context, tokenID strin
 
 func (r *Repository) GetPersonalAccessTokenByID(ctx context.Context, tokenID string) (domainaigateway.PersonalAccessToken, error) {
 	row := r.db.WithContext(ctx).Raw(`
-		SELECT id, user_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
+		SELECT id, user_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
 		FROM personal_access_tokens WHERE id = ? LIMIT 1
 	`, tokenID).Row()
 	return scanPersonalAccessToken(row)
@@ -181,6 +192,16 @@ func (r *Repository) CreateServiceAccountToken(ctx context.Context, item domaina
 	if err != nil {
 		return domainaigateway.ServiceAccountToken{}, err
 	}
+	accessMode, governedClientID, governedSkillID, err := domainidentity.CredentialAccessColumns(item.AccessMode, item.GovernedAI)
+	if err != nil {
+		return domainaigateway.ServiceAccountToken{}, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+	}
+	item.AccessMode = accessMode
+	if accessMode == domainidentity.CredentialAccessModeGatewayOnly {
+		item.GovernedAI = &domainidentity.GovernedAIBinding{Mode: accessMode, AIClientID: governedClientID, SkillID: governedSkillID}
+	} else {
+		item.GovernedAI = nil
+	}
 	now := time.Now().UTC()
 	if item.CreatedAt.IsZero() {
 		item.CreatedAt = now
@@ -189,9 +210,9 @@ func (r *Repository) CreateServiceAccountToken(ctx context.Context, item domaina
 		item.UpdatedAt = now
 	}
 	if err := dbtx.DB(ctx, r.db).Exec(`
-		INSERT INTO service_account_tokens (id, service_account_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, item.ID, item.ServiceAccountID, item.Name, item.TokenHash, item.TokenPrefix, scopes, permissionKeys, metadata, item.ExpiresAt, item.LastUsedAt, item.RevokedAt, item.CreatedBy, item.CreatedAt, item.UpdatedAt).Error; err != nil {
+		INSERT INTO service_account_tokens (id, service_account_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, item.ID, item.ServiceAccountID, item.Name, item.TokenHash, item.TokenPrefix, scopes, permissionKeys, accessMode, governedClientID, governedSkillID, metadata, item.ExpiresAt, item.LastUsedAt, item.RevokedAt, item.CreatedBy, item.CreatedAt, item.UpdatedAt).Error; err != nil {
 		return domainaigateway.ServiceAccountToken{}, err
 	}
 	return item, nil
@@ -199,7 +220,7 @@ func (r *Repository) CreateServiceAccountToken(ctx context.Context, item domaina
 
 func (r *Repository) ListAllServiceAccountTokens(ctx context.Context) ([]domainaigateway.ServiceAccountToken, error) {
 	rows, err := r.db.WithContext(ctx).Raw(`
-		SELECT id, service_account_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
+		SELECT id, service_account_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
 		FROM service_account_tokens
 		ORDER BY created_at DESC, id ASC
 	`).Rows()
@@ -212,7 +233,7 @@ func (r *Repository) ListAllServiceAccountTokens(ctx context.Context) ([]domaina
 
 func (r *Repository) GetServiceAccountTokenByHash(ctx context.Context, tokenHash string) (domainaigateway.ServiceAccountToken, error) {
 	row := r.db.WithContext(ctx).Raw(`
-		SELECT id, service_account_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
+		SELECT id, service_account_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
 		FROM service_account_tokens
 		WHERE token_hash = ?
 		LIMIT 1
@@ -230,7 +251,7 @@ func (r *Repository) TouchServiceAccountToken(ctx context.Context, tokenID strin
 
 func (r *Repository) GetServiceAccountTokenByID(ctx context.Context, tokenID string) (domainaigateway.ServiceAccountToken, error) {
 	row := r.db.WithContext(ctx).Raw(`
-		SELECT id, service_account_id, name, token_hash, token_prefix, scopes, permission_keys, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
+		SELECT id, service_account_id, name, token_hash, token_prefix, scopes, permission_keys, access_mode, governed_ai_client_id, governed_skill_id, metadata, expires_at, last_used_at, revoked_at, created_by, created_at, updated_at
 		FROM service_account_tokens WHERE id = ? LIMIT 1
 	`, tokenID).Row()
 	return scanServiceAccountToken(row)
@@ -1306,10 +1327,17 @@ func scanPersonalAccessTokenScanner(scanner interface {
 }) (domainaigateway.PersonalAccessToken, error) {
 	var item domainaigateway.PersonalAccessToken
 	var scopes, permissionKeys, metadata []byte
+	var accessMode, governedClientID, governedSkillID string
 	var expiresAt, lastUsedAt, revokedAt sql.NullTime
-	if err := scanner.Scan(&item.ID, &item.UserID, &item.Name, &item.TokenHash, &item.TokenPrefix, &scopes, &permissionKeys, &metadata, &expiresAt, &lastUsedAt, &revokedAt, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	if err := scanner.Scan(&item.ID, &item.UserID, &item.Name, &item.TokenHash, &item.TokenPrefix, &scopes, &permissionKeys, &accessMode, &governedClientID, &governedSkillID, &metadata, &expiresAt, &lastUsedAt, &revokedAt, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt); err != nil {
 		return domainaigateway.PersonalAccessToken{}, err
 	}
+	mode, binding, err := domainidentity.StoredCredentialAccessBinding(accessMode, governedClientID, governedSkillID)
+	if err != nil {
+		return domainaigateway.PersonalAccessToken{}, err
+	}
+	item.AccessMode = mode
+	item.GovernedAI = binding
 	decodeGatewayTokenFields(scopes, permissionKeys, metadata, expiresAt, lastUsedAt, revokedAt, &item.Scopes, &item.PermissionKeys, &item.Metadata, &item.ExpiresAt, &item.LastUsedAt, &item.RevokedAt)
 	return item, nil
 }
@@ -1389,10 +1417,17 @@ func scanServiceAccountTokenScanner(scanner interface {
 }) (domainaigateway.ServiceAccountToken, error) {
 	var item domainaigateway.ServiceAccountToken
 	var scopes, permissionKeys, metadata []byte
+	var accessMode, governedClientID, governedSkillID string
 	var expiresAt, lastUsedAt, revokedAt sql.NullTime
-	if err := scanner.Scan(&item.ID, &item.ServiceAccountID, &item.Name, &item.TokenHash, &item.TokenPrefix, &scopes, &permissionKeys, &metadata, &expiresAt, &lastUsedAt, &revokedAt, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	if err := scanner.Scan(&item.ID, &item.ServiceAccountID, &item.Name, &item.TokenHash, &item.TokenPrefix, &scopes, &permissionKeys, &accessMode, &governedClientID, &governedSkillID, &metadata, &expiresAt, &lastUsedAt, &revokedAt, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt); err != nil {
 		return domainaigateway.ServiceAccountToken{}, err
 	}
+	mode, binding, err := domainidentity.StoredCredentialAccessBinding(accessMode, governedClientID, governedSkillID)
+	if err != nil {
+		return domainaigateway.ServiceAccountToken{}, err
+	}
+	item.AccessMode = mode
+	item.GovernedAI = binding
 	decodeGatewayTokenFields(scopes, permissionKeys, metadata, expiresAt, lastUsedAt, revokedAt, &item.Scopes, &item.PermissionKeys, &item.Metadata, &item.ExpiresAt, &item.LastUsedAt, &item.RevokedAt)
 	return item, nil
 }

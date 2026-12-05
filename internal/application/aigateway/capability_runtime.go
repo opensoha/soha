@@ -189,6 +189,9 @@ func (s *Service) capabilityNodeResult(node domainworkflow.NodeRun, result domai
 	case result.Result != "success":
 		node.Status, node.Summary = "blocked", "Gateway policy held this step"
 	case result.Task != nil && !result.Task.Terminal:
+		if node.Status == "waiting_approval" {
+			node.StartedAt = time.Now().UTC().Format(time.RFC3339)
+		}
 		node.Status, node.Summary = "waiting_execution", "waiting for the owning domain task"
 	case result.Task != nil && result.Task.Outcome != "succeeded":
 		node.Status, node.Summary = "failed", "owning domain task did not succeed"

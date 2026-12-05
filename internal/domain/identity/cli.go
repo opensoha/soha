@@ -16,6 +16,8 @@ type CLIGrant struct {
 	DeviceName            string
 	RequestedPermissions  []string
 	GrantedPermissions    []string
+	AccessMode            string
+	GovernedAI            *GovernedAIBinding
 	State                 string
 	Attempts              int
 	PollInterval          int
@@ -62,8 +64,10 @@ type CLIDeviceCreate struct {
 	ClientVersion       string   `json:"clientVersion,omitempty"`
 	DeviceName          string   `json:"deviceName,omitempty"`
 	CodeChallenge       string   `json:"codeChallenge"`
-	CodeChallengeMethod string   `json:"codeChallengeMethod"`
-	PermissionKeys      []string `json:"permissionKeys,omitempty"`
+	CodeChallengeMethod string             `json:"codeChallengeMethod"`
+	PermissionKeys      []string           `json:"permissionKeys,omitempty"`
+	AccessMode          string             `json:"accessMode,omitempty"`
+	GovernedAI          *GovernedAIBinding `json:"governedAI,omitempty"`
 }
 
 type CLIDeviceAuthorization struct {
@@ -96,8 +100,10 @@ type CLIDeviceConfirmation struct {
 	User                     Principal `json:"user"`
 	PermissionKeys           []string  `json:"permissionKeys"`
 	ExpiresAt                time.Time `json:"expiresAt"`
-	ConfirmationExpiresAt    time.Time `json:"confirmationExpiresAt"`
-	SessionAbsoluteExpiresIn int       `json:"sessionAbsoluteExpiresIn"`
+	ConfirmationExpiresAt    time.Time          `json:"confirmationExpiresAt"`
+	SessionAbsoluteExpiresIn int                `json:"sessionAbsoluteExpiresIn"`
+	AccessMode               string             `json:"accessMode,omitempty"`
+	GovernedAI               *GovernedAIBinding `json:"governedAI,omitempty"`
 }
 
 type CLIDeviceStatus struct {
@@ -124,6 +130,7 @@ type CLIRefreshRequest struct {
 }
 
 type CLIAuthContext struct {
+	AccessMode               string             `json:"accessMode,omitempty"`
 	GovernedAI               *GovernedAIBinding `json:"governedAI,omitempty"`
 	CredentialKind           string             `json:"credentialKind"`
 	SubjectType              string             `json:"subjectType"`
@@ -146,8 +153,10 @@ type CLISession struct {
 	LastSeenAt        time.Time `json:"lastSeenAt"`
 	ExpiresAt         time.Time `json:"expiresAt"`
 	AbsoluteExpiresAt time.Time `json:"absoluteExpiresAt"`
-	Status            string    `json:"status"`
-	Current           bool      `json:"current"`
+	Status            string             `json:"status"`
+	Current           bool               `json:"current"`
+	AccessMode        string             `json:"accessMode,omitempty"`
+	GovernedAI        *GovernedAIBinding `json:"governedAI,omitempty"`
 }
 
 type CLISessionPage struct {

@@ -747,7 +747,7 @@ func tokenExpiresAt(expiresAt time.Time, expiresIn int64, now time.Time) time.Ti
 }
 
 func gatewayClient(rt Runtime, profile ProfileConfig) APIClient {
-	client := APIClient{ServerURL: profile.ServerURL, Token: profile.AccessToken, RefreshToken: profile.RefreshToken, Client: rt.HTTPClient, Timeout: rt.HTTPTimeout}
+	client := APIClient{ServerURL: profile.ServerURL, Token: profile.AccessToken, RefreshToken: profile.RefreshToken, AccessMode: profile.AccessMode, Client: rt.HTTPClient, Timeout: rt.HTTPTimeout}
 	if !profile.refreshEnabled {
 		return client
 	}

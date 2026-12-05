@@ -10,11 +10,8 @@ import (
 )
 
 const (
-	PersonalAccessTokenPrefix         = "soha_pat_"
-	ServiceAccountTokenPrefix         = "soha_sat_"
-	GovernedPersonalAccessTokenPrefix = "soha_gpat_"
-	// #nosec G101 -- public token type discriminator; the actual secret suffix is generated separately.
-	GovernedServiceAccountTokenPrefix = "soha_gsat_"
+	PersonalAccessTokenPrefix = "soha_pat_"
+	ServiceAccountTokenPrefix = "soha_sat_"
 )
 
 type RiskLevel string
@@ -731,20 +728,22 @@ type SkillBindingInput struct {
 }
 
 type PersonalAccessToken struct {
-	ID             string         `json:"id"`
-	UserID         string         `json:"userId"`
-	Name           string         `json:"name"`
-	TokenHash      string         `json:"-"`
-	TokenPrefix    string         `json:"tokenPrefix"`
-	Scopes         []string       `json:"scopes"`
-	PermissionKeys []string       `json:"permissionKeys"`
-	Metadata       map[string]any `json:"metadata,omitempty"`
-	ExpiresAt      *time.Time     `json:"expiresAt,omitempty"`
-	LastUsedAt     *time.Time     `json:"lastUsedAt,omitempty"`
-	RevokedAt      *time.Time     `json:"revokedAt,omitempty"`
-	CreatedBy      string         `json:"createdBy"`
-	CreatedAt      time.Time      `json:"createdAt"`
-	UpdatedAt      time.Time      `json:"updatedAt"`
+	ID             string                            `json:"id"`
+	UserID         string                            `json:"userId"`
+	Name           string                            `json:"name"`
+	TokenHash      string                            `json:"-"`
+	TokenPrefix    string                            `json:"tokenPrefix"`
+	Scopes         []string                          `json:"scopes"`
+	PermissionKeys []string                          `json:"permissionKeys"`
+	AccessMode     string                            `json:"accessMode,omitempty"`
+	GovernedAI     *domainidentity.GovernedAIBinding `json:"governedAI,omitempty"`
+	Metadata       map[string]any                    `json:"metadata,omitempty"`
+	ExpiresAt      *time.Time                        `json:"expiresAt,omitempty"`
+	LastUsedAt     *time.Time                        `json:"lastUsedAt,omitempty"`
+	RevokedAt      *time.Time                        `json:"revokedAt,omitempty"`
+	CreatedBy      string                            `json:"createdBy"`
+	CreatedAt      time.Time                         `json:"createdAt"`
+	UpdatedAt      time.Time                         `json:"updatedAt"`
 }
 
 type PersonalAccessTokenListRequest struct {
@@ -753,12 +752,13 @@ type PersonalAccessTokenListRequest struct {
 }
 
 type PersonalAccessTokenInput struct {
-	GovernedOnly   bool           `json:"-"`
-	Name           string         `json:"name"`
-	Scopes         []string       `json:"scopes"`
-	PermissionKeys []string       `json:"permissionKeys"`
-	Metadata       map[string]any `json:"metadata,omitempty"`
-	ExpiresAt      *time.Time     `json:"expiresAt,omitempty"`
+	Name           string                            `json:"name"`
+	Scopes         []string                          `json:"scopes"`
+	PermissionKeys []string                          `json:"permissionKeys"`
+	AccessMode     string                            `json:"accessMode,omitempty"`
+	GovernedAI     *domainidentity.GovernedAIBinding `json:"governedAI,omitempty"`
+	Metadata       map[string]any                    `json:"metadata,omitempty"`
+	ExpiresAt      *time.Time                        `json:"expiresAt,omitempty"`
 }
 
 type CreatedPersonalAccessToken struct {
@@ -794,29 +794,32 @@ type ServiceAccountInput struct {
 }
 
 type ServiceAccountToken struct {
-	ID               string         `json:"id"`
-	ServiceAccountID string         `json:"serviceAccountId"`
-	Name             string         `json:"name"`
-	TokenHash        string         `json:"-"`
-	TokenPrefix      string         `json:"tokenPrefix"`
-	Scopes           []string       `json:"scopes"`
-	PermissionKeys   []string       `json:"permissionKeys"`
-	Metadata         map[string]any `json:"metadata,omitempty"`
-	ExpiresAt        *time.Time     `json:"expiresAt,omitempty"`
-	LastUsedAt       *time.Time     `json:"lastUsedAt,omitempty"`
-	RevokedAt        *time.Time     `json:"revokedAt,omitempty"`
-	CreatedBy        string         `json:"createdBy"`
-	CreatedAt        time.Time      `json:"createdAt"`
-	UpdatedAt        time.Time      `json:"updatedAt"`
+	ID               string                            `json:"id"`
+	ServiceAccountID string                            `json:"serviceAccountId"`
+	Name             string                            `json:"name"`
+	TokenHash        string                            `json:"-"`
+	TokenPrefix      string                            `json:"tokenPrefix"`
+	Scopes           []string                          `json:"scopes"`
+	PermissionKeys   []string                          `json:"permissionKeys"`
+	AccessMode       string                            `json:"accessMode,omitempty"`
+	GovernedAI       *domainidentity.GovernedAIBinding `json:"governedAI,omitempty"`
+	Metadata         map[string]any                    `json:"metadata,omitempty"`
+	ExpiresAt        *time.Time                        `json:"expiresAt,omitempty"`
+	LastUsedAt       *time.Time                        `json:"lastUsedAt,omitempty"`
+	RevokedAt        *time.Time                        `json:"revokedAt,omitempty"`
+	CreatedBy        string                            `json:"createdBy"`
+	CreatedAt        time.Time                         `json:"createdAt"`
+	UpdatedAt        time.Time                         `json:"updatedAt"`
 }
 
 type ServiceAccountTokenInput struct {
-	GovernedOnly   bool           `json:"-"`
-	Name           string         `json:"name"`
-	Scopes         []string       `json:"scopes"`
-	PermissionKeys []string       `json:"permissionKeys"`
-	Metadata       map[string]any `json:"metadata,omitempty"`
-	ExpiresAt      *time.Time     `json:"expiresAt,omitempty"`
+	Name           string                            `json:"name"`
+	Scopes         []string                          `json:"scopes"`
+	PermissionKeys []string                          `json:"permissionKeys"`
+	AccessMode     string                            `json:"accessMode,omitempty"`
+	GovernedAI     *domainidentity.GovernedAIBinding `json:"governedAI,omitempty"`
+	Metadata       map[string]any                    `json:"metadata,omitempty"`
+	ExpiresAt      *time.Time                        `json:"expiresAt,omitempty"`
 }
 
 type CreatedServiceAccountToken struct {
@@ -825,7 +828,6 @@ type CreatedServiceAccountToken struct {
 }
 
 type TokenRotationInput struct {
-	GovernedOnly      bool       `json:"-"`
 	RotationRequestID string     `json:"rotationRequestId,omitempty"`
 	ExpiresAt         *time.Time `json:"expiresAt,omitempty"`
 }

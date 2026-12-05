@@ -6,7 +6,7 @@ import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
 import type { CLISession } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Empty, Popconfirm, Space, Typography } from 'antd'
+import { Button, Empty, Popconfirm, Space, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
@@ -48,6 +48,21 @@ export function CLISessionsPanel() {
           <Typography.Text type="secondary">{row.clientVersion}</Typography.Text>
         </Space>
       ),
+    },
+    {
+      title: '访问模式',
+      key: 'accessMode',
+      render: (_, row) =>
+        row.accessMode === 'gateway_only' && row.governedAI ? (
+          <Space orientation="vertical" size={0}>
+            <Tag color="blue">仅 AI 网关</Tag>
+            <Typography.Text type="secondary">
+              {row.governedAI.aiClientId} / {row.governedAI.skillId}
+            </Typography.Text>
+          </Space>
+        ) : (
+          <Tag>个人终端</Tag>
+        ),
     },
     {
       title: '状态',

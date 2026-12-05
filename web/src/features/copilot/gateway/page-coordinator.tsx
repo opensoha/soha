@@ -25,7 +25,7 @@ import {
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { App, Button, Descriptions, Form, Input, Modal, Space, Typography } from 'antd'
+import { App, Button, Descriptions, Form, Input, Modal, Space, Tag, Typography } from 'antd'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import '../copilot-pages.css'
@@ -379,6 +379,23 @@ function tokenPurposeLabel(value: string) {
 function tokenPurposeSummary(record: { metadata?: Record<string, unknown>; scopes?: string[] }) {
   const purpose = gatewayTokenPurposeFromRecord(record)
   return <MetadataTag label={tokenPurposeLabel(purpose)} />
+}
+
+function tokenAccessModeSummary(record: {
+  accessMode?: string
+  governedAI?: { aiClientId?: string; skillId?: string }
+}) {
+  if (record.accessMode === 'gateway_only' && record.governedAI) {
+    return (
+      <Space orientation="vertical" size={0}>
+        <Tag color="blue">仅 AI 网关</Tag>
+        <Text type="secondary">
+          {record.governedAI.aiClientId} / {record.governedAI.skillId}
+        </Text>
+      </Space>
+    )
+  }
+  return <Tag>标准</Tag>
 }
 
 function tokenRelayLimitsSummary(metadata?: Record<string, unknown>) {
@@ -1583,6 +1600,12 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       render: (value) => <MetadataTag label={value} />,
     },
     {
+      title: '访问模式',
+      key: 'accessMode',
+      width: 170,
+      render: (_, record) => tokenAccessModeSummary(record),
+    },
+    {
       title: '用途',
       key: 'purpose',
       width: 120,
@@ -1621,8 +1644,8 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
                 disabled: blocked || !canRotate || !!record.revokedAt,
                 onClick: () =>
                   modal.confirm({
-                    title: '轮换 personal login key？',
-                    content: '旧 key 会被吊销，新明文只展示一次。只有 owner 本人可以轮换。',
+                    title: '轮换个人密钥 (PAT)？',
+                    content: '旧密钥会立即吊销，新明文只展示一次。只有 owner 本人可以轮换。',
                     okText: '轮换',
                     cancelText: '取消',
                     onOk: () =>
@@ -1638,8 +1661,8 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
                 disabled: blocked || !canRevoke || !!record.revokedAt,
                 onClick: () =>
                   modal.confirm({
-                    title: '吊销 personal login key？',
-                    content: '吊销后该 key 将不能再登录或调用 AI Gateway，审计记录会保留。',
+                    title: '吊销个人密钥 (PAT)？',
+                    content: '吊销后该密钥将不能再访问平台或 AI Gateway，审计记录会保留。',
                     okText: '吊销',
                     cancelText: '取消',
                     okButtonProps: { danger: true },
@@ -1713,6 +1736,12 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       render: (value) => <MetadataTag label={value} />,
     },
     {
+      title: '访问模式',
+      key: 'accessMode',
+      width: 170,
+      render: (_, record) => tokenAccessModeSummary(record),
+    },
+    {
       title: '用途',
       key: 'purpose',
       width: 120,
@@ -1748,8 +1777,8 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
               disabled: blocked || !canRotateTokens || !!record.revokedAt,
               onClick: () =>
                 modal.confirm({
-                  title: '轮换服务账号 token？',
-                  content: '系统会生成新明文并吊销旧 token，新明文只展示一次。',
+                  title: '轮换服务账号密钥 (SAT)？',
+                  content: '系统会生成新明文并吊销旧密钥，新明文只展示一次。',
                   okText: '轮换',
                   cancelText: '取消',
                   onOk: () =>
@@ -2980,11 +3009,11 @@ function defaultFormValues(kind: DrawerKind) {
         enabled: 'true',
       }
     case 'personal-token':
-      return { purpose: 'mcp-tools' }
+      return { accessMode: 'standard', purpose: 'mcp-tools' }
     case 'service-account':
       return { status: 'active' }
     case 'service-token':
-      return { purpose: 'mcp-tools' }
+      return { accessMode: 'standard', purpose: 'mcp-tools' }
     case 'tool-grant':
       return { subjectType: 'role', effect: 'allow', riskLevel: 'read', requiresApproval: 'false' }
     case 'access-policy':

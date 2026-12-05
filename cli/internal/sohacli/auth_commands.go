@@ -21,9 +21,11 @@ type authStatusView struct {
 	Verification             string           `json:"verification"`
 	Server                   string           `json:"server"`
 	Profile                  string           `json:"profile"`
-	CredentialSource         string           `json:"credentialSource"`
-	CredentialKind           string           `json:"credentialKind"`
-	SubjectType              string           `json:"subjectType"`
+	CredentialSource         string                          `json:"credentialSource"`
+	CredentialKind           string                          `json:"credentialKind"`
+	AccessMode               string                          `json:"accessMode,omitempty"`
+	GovernedAI               *sohaapi.GovernedAITokenBinding `json:"governedAI,omitempty"`
+	SubjectType              string                          `json:"subjectType"`
 	SubjectID                string           `json:"subjectId"`
 	DisplayName              string           `json:"displayName"`
 	ExpiresAt                *time.Time       `json:"expiresAt"`
@@ -103,6 +105,10 @@ func runWhoami(ctx context.Context, args []string, rt Runtime) error {
 	if *jsonOutput {
 		return writePrettyJSON(rt.Out, identity)
 	}
+	if identity.GovernedAI != nil {
+		_, err = fmt.Fprintf(rt.Out, "%s (%s:%s) · %s · gateway_only (%s/%s)\n", terminalLabel(identity.DisplayName), identity.SubjectType, terminalLabel(identity.SubjectID), identity.CredentialKind, terminalLabel(identity.GovernedAI.AIClientID), terminalLabel(identity.GovernedAI.SkillID))
+		return err
+	}
 	_, err = fmt.Fprintf(rt.Out, "%s (%s:%s) · %s\n", terminalLabel(identity.DisplayName), identity.SubjectType, terminalLabel(identity.SubjectID), identity.CredentialKind)
 	return err
 }
@@ -170,7 +176,10 @@ func runAuthStatus(ctx context.Context, args []string, rt Runtime) error {
 		return err
 	}
 	resolved, p, err := statusMetadata(rt, *name)
-	view := authStatusView{Verification: "cached", Profile: resolved, Server: p.ServerURL, CredentialSource: p.CredentialStore, CredentialKind: p.CredentialKind, SubjectType: "unknown", SubjectID: p.UserID, DisplayName: p.UserName, PermissionSummary: []string{}}
+	view := authStatusView{Verification: "cached", Profile: resolved, Server: p.ServerURL, CredentialSource: p.CredentialStore, CredentialKind: p.CredentialKind, AccessMode: p.AccessMode, SubjectType: "unknown", SubjectID: p.UserID, DisplayName: p.UserName, PermissionSummary: []string{}}
+	if p.AccessMode == string(sohaapi.CredentialAccessModeGatewayOnly) && p.AIClientID != "" && p.SkillID != "" {
+		view.GovernedAI = &sohaapi.GovernedAITokenBinding{Mode: "gateway_only", AIClientID: p.AIClientID, SkillID: p.SkillID}
+	}
 	if !p.ExpiresAt.IsZero() {
 		view.ExpiresAt = &p.ExpiresAt
 	}
@@ -187,6 +196,14 @@ func runAuthStatus(ctx context.Context, args []string, rt Runtime) error {
 				yes := true
 				view.Authenticated = &yes
 				view.CredentialKind = string(identity.CredentialKind)
+				if identity.AccessMode != "" {
+					view.AccessMode = string(identity.AccessMode)
+				} else if identity.GovernedAI != nil {
+					view.AccessMode = string(sohaapi.CredentialAccessModeGatewayOnly)
+				} else {
+					view.AccessMode = string(sohaapi.CredentialAccessModeStandard)
+				}
+				view.GovernedAI = identity.GovernedAI
 				view.SubjectType = string(identity.SubjectType)
 				view.SubjectID = identity.SubjectID
 				view.DisplayName = identity.DisplayName
@@ -226,7 +243,11 @@ func runAuthStatus(ctx context.Context, args []string, rt Runtime) error {
 				state = "rejected"
 			}
 		}
-		if _, e := fmt.Fprintf(rt.Out, "%s · %s · profile %s · %s/%s\n", state, view.Server, view.Profile, view.CredentialSource, view.CredentialKind); e != nil {
+		if view.GovernedAI != nil {
+			if _, e := fmt.Fprintf(rt.Out, "%s · %s · profile %s · %s/%s · gateway_only (%s/%s)\n", state, view.Server, view.Profile, view.CredentialSource, view.CredentialKind, terminalLabel(view.GovernedAI.AIClientID), terminalLabel(view.GovernedAI.SkillID)); e != nil {
+				return e
+			}
+		} else if _, e := fmt.Fprintf(rt.Out, "%s · %s · profile %s · %s/%s\n", state, view.Server, view.Profile, view.CredentialSource, view.CredentialKind); e != nil {
 			return e
 		}
 		if view.Error != nil {
@@ -341,6 +362,7 @@ func clearLocalAuthentication(ctx context.Context, rt Runtime, name string, expe
 	p.CredentialRef = ""
 	p.CredentialStore = ""
 	p.CredentialKind = ""
+	p.AccessMode = ""
 	p.ProtocolVersion = 0
 	p.ExpiresAt = time.Time{}
 	p.UserID = ""
