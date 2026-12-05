@@ -157,7 +157,7 @@ func verifyOIDCClientFlow(t *testing.T, f *ssoProtocolFixture, callbackURL strin
 	authorize := func(session string) string {
 		t.Helper()
 		req, _ := http.NewRequest("GET", discovery.AuthorizationEndpoint+"?"+values.Encode(), nil)
-		req.AddCookie(&http.Cookie{Name: "test-platform-session", Value: f.login(t, session)}) // #nosec G124 -- Request cookie only; browser response flags are tested separately.
+		req.AddCookie(f.protocolCookie(t, session)) // #nosec G124 -- Request cookie only; browser response flags are tested separately.
 		_, headers := ssoHTTP(t, f.client, req, http.StatusFound)
 		target, err := url.Parse(headers.Get("Location"))
 		ssoCheck(t, err == nil && strings.HasPrefix(target.String(), callbackURL+"/callback?") && target.Query().Get("error") == "", "authorization callback rejected: %v", err)
@@ -218,7 +218,7 @@ func verifyOIDCClientFlow(t *testing.T, f *ssoProtocolFixture, callbackURL strin
 	challenge := values.Get("code_challenge")
 	values.Del("code_challenge")
 	badRequest, _ = http.NewRequest("GET", discovery.AuthorizationEndpoint+"?"+values.Encode(), nil)
-	badRequest.AddCookie(&http.Cookie{Name: "test-platform-session", Value: f.login(t, kind+"-pkce")}) // #nosec G124 -- Request cookie only; browser response flags are tested separately.
+	badRequest.AddCookie(f.protocolCookie(t, kind+"-pkce")) // #nosec G124 -- Request cookie only; browser response flags are tested separately.
 	_, missingPKCEHeaders := ssoHTTP(t, f.client, badRequest, http.StatusFound)
 	missingPKCE, err := url.Parse(missingPKCEHeaders.Get("Location"))
 	ssoCheck(t, err == nil && missingPKCE.Query().Get("error") == "invalid_request" && missingPKCE.Query().Get("code") == "", "missing PKCE did not return a registered error callback: %v", err)
@@ -242,7 +242,7 @@ func verifyOIDCClientFlow(t *testing.T, f *ssoProtocolFixture, callbackURL strin
 	ssoHTTP(t, f.client, logoutRequest, http.StatusBadRequest)
 	logout.Set("post_logout_redirect_uri", callbackURL+"/logout")
 	logoutRequest, _ = http.NewRequest("GET", discovery.EndSessionEndpoint+"?"+logout.Encode(), nil)
-	logoutRequest.AddCookie(&http.Cookie{Name: "test-platform-session", Value: logoutSessionID}) // #nosec G124 -- Request cookie only.
+	logoutRequest.AddCookie(f.protocolCookie(t, kind+"-logout")) // #nosec G124 -- Request cookie only.
 	_, headers := ssoHTTP(t, f.client, logoutRequest, http.StatusFound)
 	ssoCheck(t, headers.Get("Location") == callbackURL+"/logout?state=logout-state", "logout did not preserve registered callback/state")
 	session, err := f.users.GetAuthSessionByID(context.Background(), logoutSessionID)

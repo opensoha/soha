@@ -12,6 +12,7 @@ import {
   providerTypeOptions,
   providerValuesFor,
   proxyModeOptions,
+  SAML_NAME_ID_FORMAT_OPTIONS,
   type ProviderFormValues,
   type ProxyMode,
 } from '../provider-form-model'
@@ -51,12 +52,7 @@ function SAMLConfigFields() {
           <Input placeholder="https://grafana.example/saml/metadata" />
         </Form.Item>
         <Form.Item label="NameID format" name="samlNameIdFormat">
-          <Select
-            options={['persistent', 'transient', 'emailAddress', 'unspecified'].map((value) => ({
-              label: value,
-              value,
-            }))}
-          />
+          <Select options={SAML_NAME_ID_FORMAT_OPTIONS} />
         </Form.Item>
         <Form.Item label="ACS URLs" name="samlAcsUrls" rules={[{ required: true }]}>
           <Select mode="tags" placeholder="http://grafana.internal/saml/acs" />

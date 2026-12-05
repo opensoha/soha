@@ -63,8 +63,9 @@ func (s *Service) GetProviderUserMetadata(ctx context.Context, actor domainident
 		if err != nil {
 			return result, err
 		}
+		user, _ := s.users.GetByID(ctx, principal.UserID)
 		result.Subject = samlNameID(principal, serviceProvider.NameIDFormat)
-		result.Attributes = samlAttributes(principal, serviceProvider.AttributeMappings)
+		result.Attributes = samlAttributesWithUser(principal, user, serviceProvider.AttributeMappings)
 		for key, values := range result.Attributes {
 			if values == nil {
 				result.Attributes[key] = []string{}

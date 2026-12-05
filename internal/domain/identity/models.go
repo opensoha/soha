@@ -190,3 +190,9 @@ type SessionRecord struct {
 	GovernedAI     *GovernedAIBinding `json:"governedAI,omitempty"`
 	Metadata       map[string]any     `json:"metadata,omitempty"`
 }
+
+type SAMLPostLoginForm struct {
+	ActionURL      string
+	EncodedRequest string
+	RelayState     string
+}

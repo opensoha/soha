@@ -3,7 +3,9 @@ package providerportal
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -84,6 +86,17 @@ type SAMLService interface {
 	SAMLSSO(context.Context, string, string, string, domainidentity.Principal, appidentityprovider.SAMLRequestInput) (appidentityprovider.SAMLSSOResult, error)
 	RotateSAMLCertificate(context.Context, domainidentity.Principal, string, sohaapi.SAMLCertificateRotateRequest) (sohaapi.SAMLCertificateRotation, error)
 	RotateSAMLProviderCertificate(context.Context, domainidentity.Principal, string, sohaapi.SAMLCertificateRotateRequest) (sohaapi.SAMLCertificateRotation, error)
+}
+
+type samlBoundFlowService interface {
+	PrepareSAMLSSOLoginBound(context.Context, string, string, string, appidentityprovider.SAMLRequestInput) (appidentityprovider.SAMLPrepareResult, error)
+	ResumeSAMLSSOBound(context.Context, string, string, string) (appidentityprovider.SAMLRequestInput, error)
+}
+
+type samlCertificateAdminService interface {
+	ListSAMLProviderCertificates(context.Context, domainidentity.Principal, string) ([]domainprovider.SAMLCertificateInfo, error)
+	StageSAMLProviderCertificate(context.Context, domainidentity.Principal, string) (domainprovider.SAMLCertificateInfo, error)
+	PromoteSAMLProviderCertificate(context.Context, domainidentity.Principal, string, string, sohaapi.SAMLCertificateRotateRequest) (sohaapi.SAMLCertificateRotation, error)
 }
 
 type ProxyService interface {
@@ -210,6 +223,10 @@ const (
 	proxySessionCookieName    = "soha_proxy_session"
 	oidcReauthCookieName      = "soha_oidc_reauth"
 	hostOIDCReauthCookieName  = "__Host-soha_oidc_reauth"
+	samlTxCookieName          = "soha_saml_tx"
+	hostSamlTxCookieName      = "__Host-soha_saml_tx"
+	samlReauthCookieName      = "soha_saml_reauth"
+	hostSamlReauthCookieName  = "__Host-soha_saml_reauth"
 	maxSAMLSSORequestBodySize = 2 << 20
 	maxOIDCAuthorizeBodySize  = 64 << 10
 )
@@ -795,6 +812,7 @@ func (h *samlHandler) SAMLMetadata(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
+	c.Header("Cache-Control", "public, max-age=300")
 	c.Data(http.StatusOK, "application/samlmetadata+xml; charset=utf-8", metadata)
 }
 
@@ -803,6 +821,43 @@ func (h *samlHandler) SAMLSSO(c *gin.Context) {
 		writeError(c, fmt.Errorf("%w: SAML provider service is not configured", apperrors.ErrUnsupportedOperation))
 		return
 	}
+	setOIDCNoStoreHeaders(c, true)
+	input, ok := parseSAMLSSORequestInput(c)
+	if !ok {
+		return
+	}
+	providerID := c.Param("providerID")
+	issuer := issuerFromRequest(c, h.accessURL)
+	principal := apiMiddleware.PrincipalFromContext(c)
+	resumeToken := c.Query("resume")
+	if principal.UserID == "" {
+		h.handleUnauthenticatedSAMLSSO(c, issuer, providerID, resumeToken, input)
+		return
+	}
+	if resumeToken != "" {
+		var err error
+		input, err = h.resumeSAMLSSOInput(c, providerID, resumeToken)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+	}
+	accessCtx := apiMiddleware.AccessContextFromContext(c)
+	input.ReauthSatisfied = consumeReauthCookie(c, samlReauthCookieName, hostSamlReauthCookieName, "/saml2/idp", accessCtx.SessionID)
+	result, err := h.service.SAMLSSO(portalAccessContext(c), issuer, providerID, accessCtx.SessionID, principal, input)
+	if err != nil {
+		var forceAuthnErr *domainprovider.SAMLForceAuthnError
+		if errors.As(err, &forceAuthnErr) {
+			h.redirectSAMLForceAuthn(c, issuer, providerID, accessCtx.SessionID, input)
+			return
+		}
+		writeError(c, err)
+		return
+	}
+	writeSAMLPostHTMLResponse(c, result)
+}
+
+func parseSAMLSSORequestInput(c *gin.Context) (appidentityprovider.SAMLRequestInput, bool) {
 	encoded := c.Query("SAMLRequest")
 	relayState := c.Query("RelayState")
 	if c.Request.Method == http.MethodPost {
@@ -811,50 +866,186 @@ func (h *samlHandler) SAMLSSO(c *gin.Context) {
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
 				apiresponse.Error(c, http.StatusRequestEntityTooLarge, "payload_too_large", "SAML request exceeds the request limit")
-				return
+				return appidentityprovider.SAMLRequestInput{}, false
 			}
 			apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid SAML request form")
-			return
+			return appidentityprovider.SAMLRequestInput{}, false
 		}
 		encoded, relayState = c.PostForm("SAMLRequest"), c.PostForm("RelayState")
 	}
-	input := appidentityprovider.SAMLRequestInput{
+	return appidentityprovider.SAMLRequestInput{
 		Method: c.Request.Method, Encoded: encoded, RelayState: relayState,
 		RawQuery: c.Request.URL.RawQuery,
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	resumeToken := c.Query("resume")
-	if principal.UserID == "" {
-		if resumeToken == "" {
-			var err error
-			resumeToken, err = h.service.PrepareSAMLSSOLogin(c.Request.Context(), issuerFromRequest(c, h.accessURL), c.Param("providerID"), input)
-			if err != nil {
-				writeError(c, err)
-				return
-			}
-		}
-		returnTo := "/saml2/idp/" + url.PathEscape(c.Param("providerID")) + "/sso?resume=" + url.QueryEscape(resumeToken)
-		c.Redirect(http.StatusFound, "/login?return_to="+url.QueryEscape(returnTo))
-		return
-	}
-	if resumeToken != "" {
-		var err error
-		input, err = h.service.ResumeSAMLSSO(c.Request.Context(), c.Param("providerID"), resumeToken)
+	}, true
+}
+
+func (h *samlHandler) handleUnauthenticatedSAMLSSO(c *gin.Context, issuer, providerID, resumeToken string, input appidentityprovider.SAMLRequestInput) {
+	if resumeToken == "" {
+		prepared, err := h.prepareSAMLWithTxCookie(c, issuer, providerID, input)
 		if err != nil {
 			writeError(c, err)
 			return
 		}
+		if prepared.PassiveResult != nil {
+			writeSAMLPostHTMLResponse(c, *prepared.PassiveResult)
+			return
+		}
+		resumeToken = prepared.ResumeToken
 	}
-	result, err := h.service.SAMLSSO(
-		portalAccessContext(c), issuerFromRequest(c, h.accessURL), c.Param("providerID"),
-		apiMiddleware.AccessContextFromContext(c).SessionID, principal,
-		input,
-	)
+	returnTo := "/saml2/idp/" + url.PathEscape(providerID) + "/sso?resume=" + url.QueryEscape(resumeToken)
+	c.Redirect(http.StatusFound, "/login?return_to="+url.QueryEscape(returnTo))
+}
+
+func (h *samlHandler) redirectSAMLForceAuthn(c *gin.Context, issuer, providerID, sessionID string, input appidentityprovider.SAMLRequestInput) {
+	prepared, err := h.prepareSAMLWithTxCookie(c, issuer, providerID, input)
 	if err != nil {
 		writeError(c, err)
 		return
 	}
+	setReauthCookie(c, samlReauthCookieName, hostSamlReauthCookieName, "/saml2/idp", sessionID)
+	returnTo := "/saml2/idp/" + url.PathEscape(providerID) + "/sso?resume=" + url.QueryEscape(prepared.ResumeToken)
+	c.Redirect(http.StatusFound, "/login?reauth=1&return_to="+url.QueryEscape(returnTo))
+}
+
+func (h *samlHandler) prepareSAMLWithTxCookie(c *gin.Context, issuer, providerID string, input appidentityprovider.SAMLRequestInput) (appidentityprovider.SAMLPrepareResult, error) {
+	if bound, ok := h.service.(samlBoundFlowService); ok {
+		txBytes := make([]byte, 32)
+		if _, err := rand.Read(txBytes); err != nil {
+			return appidentityprovider.SAMLPrepareResult{}, fmt.Errorf("generate SAML transaction cookie: %w", err)
+		}
+		txToken := base64.RawURLEncoding.EncodeToString(txBytes)
+		txSum := sha256.Sum256([]byte(txToken))
+		prepared, err := bound.PrepareSAMLSSOLoginBound(c.Request.Context(), issuer, providerID, hex.EncodeToString(txSum[:]), input)
+		if err != nil {
+			return appidentityprovider.SAMLPrepareResult{}, err
+		}
+		if prepared.PassiveResult == nil {
+			setSAMLTxCookie(c, txToken)
+		}
+		return prepared, nil
+	}
+	token, err := h.service.PrepareSAMLSSOLogin(c.Request.Context(), issuer, providerID, input)
+	return appidentityprovider.SAMLPrepareResult{ResumeToken: token}, err
+}
+
+func (h *samlHandler) resumeSAMLSSOInput(c *gin.Context, providerID, resumeToken string) (appidentityprovider.SAMLRequestInput, error) {
+	if bound, ok := h.service.(samlBoundFlowService); ok {
+		txToken := consumeSAMLTxCookie(c)
+		txHash := ""
+		if txToken != "" {
+			sum := sha256.Sum256([]byte(txToken))
+			txHash = hex.EncodeToString(sum[:])
+		}
+		return bound.ResumeSAMLSSOBound(c.Request.Context(), providerID, resumeToken, txHash)
+	}
+	return h.service.ResumeSAMLSSO(c.Request.Context(), providerID, resumeToken)
+}
+
+func setSAMLTxCookie(c *gin.Context, value string) {
+	isHTTPS := requestIsHTTPS(c)
+	name, path := samlTxCookieName, "/saml2/idp"
+	if isHTTPS {
+		name, path = hostSamlTxCookieName, "/"
+	}
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     path,
+		MaxAge:   600,
+		Secure:   isHTTPS,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func consumeSAMLTxCookie(c *gin.Context) string {
+	isHTTPS := requestIsHTTPS(c)
+	name, path := samlTxCookieName, "/saml2/idp"
+	if isHTTPS {
+		name, path = hostSamlTxCookieName, "/"
+	}
+	val, found, err := apiMiddleware.SingleCookieValue(c.Request, name)
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     name,
+		Value:    "",
+		Path:     path,
+		MaxAge:   -1,
+		Secure:   isHTTPS,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	if err != nil || !found {
+		return ""
+	}
+	return val
+}
+
+func writeSAMLPostHTMLResponse(c *gin.Context, result appidentityprovider.SAMLSSOResult) {
+	c.Header("Cache-Control", "no-cache, no-store")
+	c.Header("Pragma", "no-cache")
+	c.Header("Referrer-Policy", "no-referrer")
+	c.Header("X-Frame-Options", "DENY")
+	c.Header("X-Content-Type-Options", "nosniff")
+	if result.CSPNonce != "" {
+		formAction := "'self'"
+		if result.ACSOrigin != "" {
+			formAction = result.ACSOrigin
+		}
+		c.Header("Content-Security-Policy", fmt.Sprintf("default-src 'none'; script-src 'nonce-%s'; form-action %s; frame-ancestors 'none'", result.CSPNonce, formAction))
+	}
 	c.Data(http.StatusOK, "text/html; charset=utf-8", result.HTML)
+}
+
+func (h *samlHandler) ListSAMLProviderCertificates(c *gin.Context) {
+	admin, ok := h.service.(samlCertificateAdminService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: SAML certificate listing is not configured", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	items, err := admin.ListSAMLProviderCertificates(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("providerID"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Items(c, http.StatusOK, items)
+}
+
+func (h *samlHandler) StageSAMLProviderCertificate(c *gin.Context) {
+	admin, ok := h.service.(samlCertificateAdminService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: SAML certificate staging is not configured", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	item, err := admin.StageSAMLProviderCertificate(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("providerID"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusCreated, item)
+}
+
+func (h *samlHandler) PromoteSAMLProviderCertificate(c *gin.Context) {
+	admin, ok := h.service.(samlCertificateAdminService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: SAML certificate promotion is not configured", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	var payload struct {
+		CertificateID  string `json:"certificateId"`
+		OverlapSeconds int    `json:"overlapSeconds"`
+	}
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&payload); err != nil {
+			apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid SAML certificate promotion payload")
+			return
+		}
+	}
+	item, err := admin.PromoteSAMLProviderCertificate(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("providerID"), payload.CertificateID, sohaapi.SAMLCertificateRotateRequest{OverlapSeconds: payload.OverlapSeconds})
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, item)
 }
 
 func (h *samlHandler) RotateSAMLCertificate(c *gin.Context) {
@@ -984,10 +1175,18 @@ func oidcAuthorizeParams(c *gin.Context) (url.Values, string, bool) {
 }
 
 func setOIDCReauthCookie(c *gin.Context, sessionID string) {
+	setReauthCookie(c, oidcReauthCookieName, hostOIDCReauthCookieName, "/oauth2/authorize", sessionID)
+}
+
+func consumeOIDCReauthSatisfied(c *gin.Context, currentSessionID string) bool {
+	return consumeReauthCookie(c, oidcReauthCookieName, hostOIDCReauthCookieName, "/oauth2/authorize", currentSessionID)
+}
+
+func setReauthCookie(c *gin.Context, plainName, hostName, plainPath, sessionID string) {
 	isHTTPS := requestIsHTTPS(c)
-	name, path := oidcReauthCookieName, "/oauth2/authorize"
+	name, path := plainName, plainPath
 	if isHTTPS {
-		name, path = hostOIDCReauthCookieName, "/"
+		name, path = hostName, "/"
 	}
 	val := strconv.FormatInt(time.Now().UTC().Unix(), 10) + "." + strings.TrimSpace(sessionID)
 	http.SetCookie(c.Writer, &http.Cookie{
@@ -1001,11 +1200,11 @@ func setOIDCReauthCookie(c *gin.Context, sessionID string) {
 	})
 }
 
-func consumeOIDCReauthSatisfied(c *gin.Context, currentSessionID string) bool {
+func consumeReauthCookie(c *gin.Context, plainName, hostName, plainPath, currentSessionID string) bool {
 	isHTTPS := requestIsHTTPS(c)
-	name, path := oidcReauthCookieName, "/oauth2/authorize"
+	name, path := plainName, plainPath
 	if isHTTPS {
-		name, path = hostOIDCReauthCookieName, "/"
+		name, path = hostName, "/"
 	}
 	raw, found, err := apiMiddleware.SingleCookieValue(c.Request, name)
 	if err != nil || !found || raw == "" {

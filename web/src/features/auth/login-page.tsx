@@ -337,8 +337,8 @@ export function LoginPage() {
   }) => {
     if (loading || providerLoadingKey) return
     const loginPath = providerLoginPath(provider)
-    if (provider.type === 'saml' || !loginPath) {
-      message.warning('当前 SAML 登录配置已保存，但服务端回调链路尚未启用。')
+    if (!loginPath) {
+      message.warning('当前第三方登录源配置不完整，无法发起登录。')
       return
     }
     const loginURL = new URL(loginPath, window.location.origin)

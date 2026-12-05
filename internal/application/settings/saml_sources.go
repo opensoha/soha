@@ -112,7 +112,7 @@ func (s *Service) ImportSAMLLoginSourceMetadata(ctx context.Context, principal d
 		ID: uuid.NewString(), Name: strings.TrimSpace(request.Name), Type: "saml",
 		Enabled:     false,
 		MetadataURL: request.Metadata.URL, MetadataXML: raw,
-		FrontendRedirectURL: "/auth/callback",
+		FrontendRedirectURL: "/login/callback",
 	}
 	applySAMLAttributeMappings(&provider, request.AttributeMappings)
 	settings, err := s.GetIdentitySettings(ctx, principal)
@@ -141,9 +141,11 @@ func (s *Service) saveSAMLLoginSource(ctx context.Context, principal domainident
 	found := id == ""
 	for index := range settings.Providers {
 		if settings.Providers[index].ID == id && settings.Providers[index].Type == "saml" {
-			if settings.Providers[index].MetadataURL == provider.MetadataURL {
-				provider.MetadataXML = settings.Providers[index].MetadataXML
+			existing := settings.Providers[index]
+			if existing.MetadataURL == provider.MetadataURL {
+				provider.MetadataXML = existing.MetadataXML
 			}
+			preserveSAMLNonContractFields(&provider, existing)
 			settings.Providers[index] = provider
 			found = true
 			break
@@ -171,10 +173,24 @@ func samlProviderFromContract(id string, input sohaapi.SAMLLoginSourceInput) dom
 	provider := domainsettings.LoginProviderSettings{
 		ID: id, Name: input.Name, Type: "saml", Enabled: input.Status == sohaapi.IdentityResourceStatusActive,
 		MetadataURL: input.IdpMetadataURL, EntityID: input.EntityID, RedirectURL: input.AcsURL,
-		FrontendRedirectURL: "/auth/callback",
+		FrontendRedirectURL: "/login/callback",
 	}
 	applySAMLAttributeMappings(&provider, input.AttributeMappings)
 	return provider
+}
+
+func preserveSAMLNonContractFields(dst *domainsettings.LoginProviderSettings, existing domainsettings.LoginProviderSettings) {
+	dst.IconURL = existing.IconURL
+	if strings.TrimSpace(existing.FrontendRedirectURL) != "" && existing.FrontendRedirectURL != "/auth/callback" {
+		dst.FrontendRedirectURL = existing.FrontendRedirectURL
+	}
+	dst.DefaultRoles = existing.DefaultRoles
+	dst.PhoneField = existing.PhoneField
+	dst.AvatarField = existing.AvatarField
+	dst.SyncRolesOnLogin = existing.SyncRolesOnLogin
+	dst.SyncOrgsOnLogin = existing.SyncOrgsOnLogin
+	dst.RoleSyncMode = existing.RoleSyncMode
+	dst.OrgSyncMode = existing.OrgSyncMode
 }
 
 func applySAMLAttributeMappings(provider *domainsettings.LoginProviderSettings, mappings []sohaapi.SAMLAttributeMapping) {

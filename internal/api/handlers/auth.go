@@ -2,9 +2,12 @@ package handlers
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -48,6 +51,10 @@ type IdentityFederationService interface {
 type IdentitySAMLService interface {
 	HandleSAMLResponse(context.Context, string, string, string) (string, error)
 	SAMLMetadata(context.Context, string) ([]byte, error)
+}
+
+type identitySAMLPostFormService interface {
+	ConsumeSAMLPostLoginForm(context.Context, string, string) (domainidentity.SAMLPostLoginForm, error)
 }
 
 type IdentityDesktopAuthService interface {
@@ -550,12 +557,60 @@ func authRequestOrigin(c *gin.Context) (string, error) {
 }
 
 func (h *AuthHandler) ProviderLogin(c *gin.Context) {
+	if postToken := strings.TrimSpace(c.Query("post_token")); postToken != "" {
+		h.renderSAMLPostBindingForm(c, c.Param("providerID"), postToken)
+		return
+	}
 	loginURL, err := h.federation.BeginProviderLogin(c.Request.Context(), c.Param("providerID"), c.Query("return_to"))
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	c.Redirect(http.StatusTemporaryRedirect, loginURL)
+}
+
+func (h *AuthHandler) renderSAMLPostBindingForm(c *gin.Context, providerID, postToken string) {
+	postSvc, ok := h.federation.(identitySAMLPostFormService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: saml post binding runtime is not enabled", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	form, err := postSvc.ConsumeSAMLPostLoginForm(c.Request.Context(), providerID, postToken)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	nonceBytes := make([]byte, 16)
+	if _, err := rand.Read(nonceBytes); err != nil {
+		writeError(c, fmt.Errorf("generate CSP nonce: %w", err))
+		return
+	}
+	nonce := base64.RawURLEncoding.EncodeToString(nonceBytes)
+	actionOrigin := "'self'"
+	if parsed, parseErr := url.Parse(form.ActionURL); parseErr == nil && parsed.Scheme != "" && parsed.Host != "" {
+		actionOrigin = parsed.Scheme + "://" + parsed.Host
+	}
+	var b strings.Builder
+	b.WriteString(`<!doctype html><html><head><meta charset="utf-8"><title>Redirecting to Identity Provider...</title></head><body><form method="post" action="`)
+	b.WriteString(html.EscapeString(form.ActionURL))
+	b.WriteString(`"><input type="hidden" name="SAMLRequest" value="`)
+	b.WriteString(html.EscapeString(form.EncodedRequest))
+	b.WriteString(`">`)
+	if form.RelayState != "" {
+		b.WriteString(`<input type="hidden" name="RelayState" value="`)
+		b.WriteString(html.EscapeString(form.RelayState))
+		b.WriteString(`">`)
+	}
+	b.WriteString(`<noscript><button type="submit">Continue</button></noscript></form><script nonce="`)
+	b.WriteString(html.EscapeString(nonce))
+	b.WriteString(`">document.forms[0].submit();</script></body></html>`)
+	c.Header("Cache-Control", "no-cache, no-store")
+	c.Header("Pragma", "no-cache")
+	c.Header("Referrer-Policy", "no-referrer")
+	c.Header("X-Frame-Options", "DENY")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Content-Security-Policy", fmt.Sprintf("default-src 'none'; script-src 'nonce-%s'; form-action %s; frame-ancestors 'none'", nonce, actionOrigin))
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
 }
 
 func (h *AuthHandler) ProviderLink(c *gin.Context) {

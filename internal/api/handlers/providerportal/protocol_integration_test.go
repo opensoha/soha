@@ -64,24 +64,20 @@ func newSSOProtocolFixture(t *testing.T) *ssoProtocolFixture {
 	f := &ssoProtocolFixture{providers: providers, applications: applications, onboarding: appportal.NewOnboarding(repo, applications, providers), repo: repo, users: users, principal: principal}
 	h := New(Services{OIDC: providers, OIDCLogout: providers, SAML: providers, Proxy: providers, OutpostContractRuntime: providers})
 	router := gin.New()
-	// Exercise the production bearer boundary; only platform login remains a fixture.
-	router.Use(apiMiddleware.BuildPrincipalMiddleware(config.AuthConfig{}, ssoPlatformTokenParser{}))
-	router.Use(func(c *gin.Context) {
-		if cookie, err := c.Request.Cookie("test-platform-session"); err == nil {
-			if session, err := users.GetAuthSessionByID(c.Request.Context(), cookie.Value); err == nil && session.Status == "active" {
-				c.Set("principal", principal)
-				c.Set("access_context", domainidentity.AccessContext{TokenKind: "session_access", SessionID: session.ID})
-			}
-		}
-	})
+	// Exercise the production protocol-cookie & bearer boundary end-to-end.
+	router.Use(apiMiddleware.TrustedRequestTLS(nil))
+	router.Use(apiMiddleware.BuildPrincipalMiddleware(config.AuthConfig{}, ssoPlatformTokenParser{users: users, principal: principal}))
 	router.GET("/.well-known/openid-configuration", h.OIDCDiscovery)
 	router.GET("/oauth2/authorize", h.OIDCAuthorize)
+	router.POST("/oauth2/authorize", h.OIDCAuthorize)
 	router.POST("/oauth2/token", h.OIDCToken)
 	router.GET("/oauth2/userinfo", h.OIDCUserInfo)
+	router.POST("/oauth2/userinfo", h.OIDCUserInfo)
 	router.GET("/oauth2/jwks", h.OIDCJWKS)
 	router.POST("/oauth2/introspect", h.OIDCIntrospect)
 	router.POST("/oauth2/revoke", h.OIDCRevoke)
 	router.GET("/oauth2/logout", h.OIDCEndSession)
+	router.POST("/oauth2/logout", h.OIDCEndSession)
 	router.GET("/saml2/idp/:providerID/metadata", h.SAMLMetadata)
 	router.GET("/saml2/idp/:providerID/sso", h.SAMLSSO)
 	router.POST("/saml2/idp/:providerID/sso", h.SAMLSSO)
@@ -98,10 +94,25 @@ func newSSOProtocolFixture(t *testing.T) *ssoProtocolFixture {
 	return f
 }
 
-type ssoPlatformTokenParser struct{}
+type ssoPlatformTokenParser struct {
+	users     *userrepo.Repository
+	principal domainidentity.Principal
+}
 
-func (ssoPlatformTokenParser) ParseAccessToken(context.Context, string) (domainidentity.Principal, domainidentity.AccessContext, error) {
-	return domainidentity.Principal{}, domainidentity.AccessContext{}, apperrors.ErrUnauthorized
+func (p ssoPlatformTokenParser) ParseAccessToken(ctx context.Context, rawToken string) (domainidentity.Principal, domainidentity.AccessContext, error) {
+	if p.users == nil || rawToken == "" {
+		return domainidentity.Principal{}, domainidentity.AccessContext{}, apperrors.ErrUnauthorized
+	}
+	session, err := p.users.GetAuthSessionByID(ctx, rawToken)
+	if err != nil || session.Status != "active" || !session.ExpiresAt.After(time.Now().UTC()) {
+		return domainidentity.Principal{}, domainidentity.AccessContext{}, apperrors.ErrUnauthorized
+	}
+	return p.principal, domainidentity.AccessContext{TokenKind: "session_access", SessionID: session.ID}, nil
+}
+
+func (f *ssoProtocolFixture) protocolCookie(t *testing.T, name string) *http.Cookie {
+	t.Helper()
+	return &http.Cookie{Name: apiMiddleware.ProtocolAccessCookieName, Value: f.login(t, name)}
 }
 
 func (f *ssoProtocolFixture) onboard(t *testing.T, input appportal.OnboardingInput) appportal.OnboardingResult {
@@ -133,7 +144,8 @@ func (f *ssoProtocolFixture) login(t *testing.T, name string) string {
 	if _, err := f.users.GetAuthSessionByID(context.Background(), id); err == nil {
 		return id
 	}
-	if err := f.users.CreateSession(context.Background(), domainidentity.Session{ID: id, UserID: f.principal.UserID, RefreshTokenID: uuid.NewString(), ProviderType: "local", Status: "active", ExpiresAt: time.Now().Add(time.Hour), LastSeenAt: time.Now(), AuthzVersion: 1, Metadata: map[string]any{}}); err != nil {
+	now := time.Now().UTC()
+	if err := f.users.CreateSession(context.Background(), domainidentity.Session{ID: id, UserID: f.principal.UserID, RefreshTokenID: uuid.NewString(), ProviderType: "local", Status: "active", ExpiresAt: now.Add(time.Hour), AuthenticatedAt: now, LastSeenAt: now, AuthzVersion: 1, Metadata: map[string]any{}}); err != nil {
 		t.Fatal(err)
 	}
 	return id

@@ -128,7 +128,8 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
   const providerInitialValues = applyProviderPreset(providerInitialType, {
     ...editingProvider,
     id: providerInitialID,
-    redirectUrl: editingProvider?.redirectUrl || defaultRedirectPath(providerInitialID),
+    redirectUrl:
+      editingProvider?.redirectUrl || defaultRedirectPath(providerInitialID, providerInitialType),
     frontendRedirectUrl: editingProvider?.frontendRedirectUrl || defaultFrontendRedirectPath(),
   })
 
@@ -378,10 +379,22 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
                   loading={runtimeQuery.isLoading}
                   options={providerTypeOptions}
                   onChange={(value) => {
+                    const nextType = String(value)
                     const current = providerForm.getFieldsValue()
+                    const sourceID = String(current.id || editingProvider?.id || newProviderId).trim()
+                    const prevDefaultOAuth = defaultRedirectPath(sourceID, 'oidc')
+                    const prevDefaultSAML = defaultRedirectPath(sourceID, 'saml')
+                    const currentRedirect = String(current.redirectUrl || '').trim()
+                    const nextRedirect =
+                      !currentRedirect ||
+                      currentRedirect === prevDefaultOAuth ||
+                      currentRedirect === prevDefaultSAML
+                        ? defaultRedirectPath(sourceID, nextType)
+                        : currentRedirect
                     providerForm.setFieldsValue(
-                      applyProviderPreset(String(value), {
+                      applyProviderPreset(nextType, {
                         ...current,
+                        redirectUrl: nextRedirect,
                         scopes: [],
                         authorizeUrl: '',
                         tokenUrl: '',
@@ -695,7 +708,7 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
           const nextProvider = applyProviderPreset(sourceType, {
             ...values,
             id: sourceID,
-            redirectUrl: String(values.redirectUrl || defaultRedirectPath(sourceID)),
+            redirectUrl: String(values.redirectUrl || defaultRedirectPath(sourceID, sourceType)),
             frontendRedirectUrl: String(
               values.frontendRedirectUrl || defaultFrontendRedirectPath(),
             ),

@@ -457,7 +457,7 @@ func TestHandleSAMLResponseRejectsAssertionReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := store.CreateEphemeralToken(context.Background(), userrepo.EphemeralToken{
-		Token: "assertion-1", Kind: samlAssertionKind, ExpiresAt: now.Add(time.Hour),
+		Token: "saml_assertion:" + provider.ID + ":assertion-1", Kind: samlAssertionKind, ExpiresAt: now.Add(time.Hour),
 	}); err != nil {
 		t.Fatal(err)
 	}

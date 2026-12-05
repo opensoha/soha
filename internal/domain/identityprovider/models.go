@@ -218,6 +218,12 @@ type SigningKey struct {
 	RotatedAt           *time.Time     `json:"rotatedAt,omitempty"`
 }
 
+const (
+	SAMLSigningKeyStageActive   = "active"
+	SAMLSigningKeyStageStaged   = "staged"
+	SAMLSigningKeyStageRetiring = "retiring"
+)
+
 type SAMLServiceProvider struct {
 	ProviderID                   string
 	EntityID                     string
@@ -227,6 +233,7 @@ type SAMLServiceProvider struct {
 	WantAssertionsSigned         bool
 	SigningCertificatePEM        string
 	AttributeMappings            map[string]string
+	AttributeNameFormats         map[string]string
 	CreatedAt                    time.Time
 	UpdatedAt                    time.Time
 }
@@ -238,22 +245,63 @@ type SAMLSigningKey struct {
 	CertificatePEM      string
 	FingerprintSHA256   string
 	Active              bool
+	Stage               string
 	NotBefore           time.Time
 	NotAfter            time.Time
 	RetireAfter         *time.Time
 	CreatedAt           time.Time
 }
 
-type SAMLPendingRequest struct {
-	Token      string
-	ProviderID string
-	Method     string
-	Encoded    string
-	RelayState string
-	RawQuery   string
-	ExpiresAt  time.Time
-	CreatedAt  time.Time
+type SAMLCertificateInfo struct {
+	ID                string     `json:"id"`
+	ProviderID        string     `json:"providerId"`
+	CertificatePEM    string     `json:"certificatePem"`
+	FingerprintSHA256 string     `json:"fingerprintSha256"`
+	Subject           string     `json:"subject,omitempty"`
+	Issuer            string     `json:"issuer,omitempty"`
+	Stage             string     `json:"stage"`
+	Active            bool       `json:"active"`
+	NotBefore         time.Time  `json:"notBefore"`
+	NotAfter          time.Time  `json:"notAfter"`
+	RetireAfter       *time.Time `json:"retireAfter,omitempty"`
+	CreatedAt         time.Time  `json:"createdAt"`
 }
+
+type SAMLPendingRequest struct {
+	Token              string
+	ProviderID         string
+	Method             string
+	Encoded            string
+	RelayState         string
+	RawQuery           string
+	BrowserBindingHash string
+	RequestID          string
+	SPEntityID         string
+	ACSURL             string
+	ForceAuthn         bool
+	IsPassive          bool
+	NameIDPolicy       string
+	ValidatedAt        *time.Time
+	ExpiresAt          time.Time
+	CreatedAt          time.Time
+}
+
+type SAMLForceAuthnError struct {
+	Reason string
+	Err    error
+}
+
+func (e *SAMLForceAuthnError) Error() string {
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return "SAML ForceAuthn requires fresh authentication"
+}
+
+func (e *SAMLForceAuthnError) Unwrap() error { return e.Err }
 
 type AuthorizationCode struct {
 	ID                  string         `json:"id"`
