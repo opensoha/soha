@@ -152,8 +152,8 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "compute-workbench-tasks-operations", ParentID: "compute-workbench", Path: "/compute/tasks/operations", LabelZH: "任务中心", LabelEN: "Task Center", IconKey: "history", SortOrder: 82, Enabled: true},
 	{ID: "builds", Path: "/applications", LabelZH: "应用中心", LabelEN: "Application Center", IconKey: "blocks", Section: "delivery", SortOrder: 10, Enabled: true},
 	{ID: "delivery-overview", Path: "/delivery/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", Section: "delivery", SortOrder: 15, Enabled: true},
-	{ID: "delivery-onboarding", Path: "/delivery/onboarding", LabelZH: "应用接入", LabelEN: "Application Onboarding", IconKey: "code", Section: "delivery", SortOrder: 20, Enabled: true},
-	{ID: "delivery-manifest-library", Path: "/delivery/manifests", LabelZH: "应用清单库", LabelEN: "Manifest Library", IconKey: "code", Section: "delivery", SortOrder: 25, Enabled: true},
+	{ID: "delivery-onboarding", Path: "/delivery/onboarding", LabelZH: "应用接入", LabelEN: "Application Onboarding", IconKey: "code", Section: "delivery", SortOrder: 20, Enabled: false},
+	{ID: "delivery-manifest-library", Path: "/delivery/manifests", LabelZH: "应用清单库", LabelEN: "Manifest Library", IconKey: "code", Section: "delivery", SortOrder: 25, Enabled: false},
 	{ID: "release-board", Path: "/release-board", LabelZH: "工作流中心", LabelEN: "Workflow Center", IconKey: "activity", Section: "delivery", SortOrder: 30, Enabled: true},
 	{ID: "delivery-testing", Path: "/delivery/testing", LabelZH: "测试验证", LabelEN: "Testing & Verification", IconKey: "shield", Section: "delivery", SortOrder: 40, Enabled: true},
 	{ID: "delivery-analysis", Path: "/delivery/analysis", LabelZH: "问题分析", LabelEN: "Issue Analysis", IconKey: "inspect", Section: "delivery", SortOrder: 50, Enabled: true},
@@ -815,6 +815,7 @@ func disabledModuleMenuIDs(items []menuSeed, modules cfgpkg.ModulesConfig) []str
 
 func isDeliveryMenuSeed(item menuSeed) bool {
 	return strings.HasPrefix(item.Path, "/applications") ||
+		strings.HasPrefix(item.Path, "/delivery/overview") ||
 		strings.HasPrefix(item.Path, "/delivery/workflows") ||
 		strings.HasPrefix(item.Path, "/delivery/batches") ||
 		strings.HasPrefix(item.Path, "/application-environments") ||
@@ -836,7 +837,9 @@ func isDeliveryMenuSeed(item menuSeed) bool {
 
 func isSecurityMenuSeed(item menuSeed) bool {
 	return item.ID == "identity" || item.ParentID == "identity" ||
-		strings.HasPrefix(item.Path, "/identity")
+		strings.HasPrefix(item.Path, "/identity") ||
+		strings.HasPrefix(item.Path, "/internal-workbench") ||
+		strings.HasPrefix(item.Path, "/network-access")
 }
 
 func isMonitoringMenuSeed(item menuSeed) bool {

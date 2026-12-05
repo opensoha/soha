@@ -26,6 +26,13 @@ func bindKubernetesGatewayCapabilities(resources *appresource.Service, identity 
 	if err := gateway.AddCapabilityProviders(conditional); err != nil {
 		return fmt.Errorf("register conditional Kubernetes resource capabilities: %w", err)
 	}
+	k8sOps, err := appaigateway.NewK8sOpsCapabilityProvider(k8sOpsGatewayAdapter{resources: resources})
+	if err != nil {
+		return fmt.Errorf("build Kubernetes ops capabilities: %w", err)
+	}
+	if err := gateway.AddCapabilityProviders(k8sOps); err != nil {
+		return fmt.Errorf("register Kubernetes ops capabilities: %w", err)
+	}
 	return bindGatewayPodExecutions(resources.Workloads(), identity, gateway)
 }
 

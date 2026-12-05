@@ -54,7 +54,7 @@ func (s *Service) GetTokenRotation(ctx context.Context, principal domainidentity
 	if err != nil {
 		return empty, err
 	}
-	permission := "ai.gateway.tokens.view"
+	permission := appaccess.PermAIGatewayTokensView
 	if record.TokenKind == "personal_access_token" && record.OwnerID == principal.UserID {
 		permission = appaccess.PermAIGatewayInvoke
 	} else if record.TokenKind == "service_account_token" && record.ActorID == principal.UserID {

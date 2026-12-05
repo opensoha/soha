@@ -41,7 +41,7 @@ func (s *Service) ListPersonalAccessTokens(ctx context.Context, principal domain
 	scope := strings.ToLower(strings.TrimSpace(req.Scope))
 	userID := strings.TrimSpace(req.UserID)
 	if scope == "all" || userID != "" {
-		if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.tokens.view"); err != nil {
+		if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayTokensView); err != nil {
 			return nil, err
 		}
 		items, err := repo.ListAllPersonalAccessTokens(ctx)
@@ -251,7 +251,7 @@ func (s *Service) RotatePersonalAccessToken(ctx context.Context, principal domai
 	return domainaigateway.CreatedPersonalAccessToken{Token: created, Value: value}, nil
 }
 func (s *Service) ListServiceAccounts(ctx context.Context, principal domainidentity.Principal) ([]domainaigateway.ServiceAccount, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.tokens.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayTokensView); err != nil {
 		return nil, err
 	}
 	repo := s.serviceAccountRepository()
@@ -303,7 +303,7 @@ func (s *Service) CreateServiceAccount(ctx context.Context, principal domainiden
 	return created, nil
 }
 func (s *Service) ListServiceAccountTokens(ctx context.Context, principal domainidentity.Principal) ([]domainaigateway.ServiceAccountToken, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.tokens.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayTokensView); err != nil {
 		return nil, err
 	}
 	repo := s.serviceAccountRepository()

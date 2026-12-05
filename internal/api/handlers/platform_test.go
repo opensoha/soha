@@ -18,7 +18,6 @@ import (
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domainevent "github.com/opensoha/soha/internal/domain/event"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
-	domainmcp "github.com/opensoha/soha/internal/domain/mcp"
 	domainoperation "github.com/opensoha/soha/internal/domain/operation"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -112,7 +111,6 @@ func newTestPlatformHandler(
 	audit AuditService,
 	events EventService,
 	operations OperationService,
-	integration IntegrationService,
 ) *PlatformHandler {
 	base := newStubPlatformResourceService()
 	if resources != nil {
@@ -131,16 +129,12 @@ func newTestPlatformHandler(
 	if operations == nil {
 		operations = &stubPlatformOperationService{}
 	}
-	if integration == nil {
-		integration = stubPlatformIntegrationService{}
-	}
 	handler, err := NewPlatformHandlerWithResources(PlatformDependencies{
-		Clusters:    clusters,
-		Resources:   resourceServices,
-		Audit:       audit,
-		Events:      events,
-		Operations:  operations,
-		Integration: integration,
+		Clusters:   clusters,
+		Resources:  resourceServices,
+		Audit:      audit,
+		Events:     events,
+		Operations: operations,
 	})
 	if err != nil {
 		panic(err)
@@ -186,12 +180,6 @@ type stubPlatformOperationService struct {
 	filter        domainoperation.Filter
 	summaryCalled bool
 	exportCalled  bool
-}
-
-type stubPlatformIntegrationService struct{}
-
-func (stubPlatformIntegrationService) ListCapabilities(context.Context) ([]domainmcp.Capability, error) {
-	return nil, nil
 }
 
 func (s *stubPlatformClusterService) List(context.Context) ([]domaincluster.Summary, error) {
@@ -431,7 +419,7 @@ func newPlatformTestContext(method, target, body string, params gin.Params) (*gi
 
 func TestPlatformListPodsPassesScopeAndPrincipal(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/pods?namespace=team-a", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}})
 
 	handler.ListPods(ctx)
@@ -462,7 +450,7 @@ func TestPlatformListPodsPassesScopeAndPrincipal(t *testing.T) {
 
 func TestPlatformSearchResourcesBindsQuery(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(
 		http.MethodGet,
 		"/api/v1/clusters/cluster-a/resources/search?q=api&namespace=team-a&kinds=Pod,Service&limit=5",
@@ -498,7 +486,7 @@ func TestPlatformSearchResourcesBindsQuery(t *testing.T) {
 
 func TestPlatformPlanResourceUpdateBindsPayload(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(
 		http.MethodPost,
 		"/api/v1/clusters/cluster-a/resources/update-plan",
@@ -524,7 +512,7 @@ func TestPlatformPlanResourceUpdateBindsPayload(t *testing.T) {
 
 func TestPlatformGetStatefulSetMetricsBindsQuery(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/statefulsets/web/metrics?namespace=team-a&rangeMinutes=30&stepSeconds=15", "", gin.Params{
 		{Key: "clusterID", Value: "cluster-a"},
 		{Key: "statefulSetName", Value: "web"},
@@ -541,7 +529,7 @@ func TestPlatformGetStatefulSetMetricsBindsQuery(t *testing.T) {
 
 func TestPlatformGetStatefulSetMetricsBoundsQueryWindow(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/statefulsets/web/metrics?namespace=team-a&rangeMinutes=999999&stepSeconds=1", "", gin.Params{
 		{Key: "clusterID", Value: "cluster-a"},
 		{Key: "statefulSetName", Value: "web"},
@@ -558,7 +546,7 @@ func TestPlatformGetStatefulSetMetricsBoundsQueryWindow(t *testing.T) {
 
 func TestPlatformGetDaemonSetMetricsBindsQuery(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/daemonsets/node-agent/metrics?namespace=team-a&rangeMinutes=30&stepSeconds=15", "", gin.Params{
 		{Key: "clusterID", Value: "cluster-a"},
 		{Key: "daemonSetName", Value: "node-agent"},
@@ -598,7 +586,7 @@ func assertPlatformMetricsCall(t *testing.T, recorder *httptest.ResponseRecorder
 
 func TestPlatformClusterCapabilityMatrixReturnsItems(t *testing.T) {
 	clusters := &stubPlatformClusterService{}
-	handler := newTestPlatformHandler(clusters, nil, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(clusters, nil, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/capabilities", "", nil)
 
 	handler.ClusterCapabilityMatrix(ctx)
@@ -628,7 +616,7 @@ func TestPlatformClusterCapabilityMatrixReturnsItems(t *testing.T) {
 
 func TestPlatformListAuditLogsBindsExpandedFilter(t *testing.T) {
 	audit := &stubPlatformAuditService{}
-	handler := newTestPlatformHandler(nil, nil, audit, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, nil, audit, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/audit/logs?actorId=user-1&actorName=Operator&clusterId=cluster-a&namespace=prod&resourceKind=Deployment&resourceName=api&action=platform.deployment.restart&actionPrefixes=identity.,proxy.&result=success&requestID=req-1&requestPath=/api/v1/restart&method=post&sourceIP=127.0.0.1&approvalRequestId=approval-1&agentRunId=agent-run-1&rootCauseRunId=root-cause-1&metadataKey=usageSnapshot.templateId&metadataValue=tpl-1&from=2026-06-12T08:00:00Z&to=2026-06-12T09:00:00Z&limit=25", "", nil)
 
 	handler.ListAuditLogs(ctx)
@@ -642,7 +630,7 @@ func TestPlatformListAuditLogsBindsExpandedFilter(t *testing.T) {
 
 func TestPlatformAuditSummaryBindsFilter(t *testing.T) {
 	audit := &stubPlatformAuditService{}
-	handler := newTestPlatformHandler(nil, nil, audit, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, nil, audit, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/audit/summary?actorId=user-1&result=success&limit=25", "", nil)
 
 	handler.AuditSummary(ctx)
@@ -660,7 +648,7 @@ func TestPlatformAuditSummaryBindsFilter(t *testing.T) {
 
 func TestPlatformExportAuditLogsReturnsCSV(t *testing.T) {
 	audit := &stubPlatformAuditService{}
-	handler := newTestPlatformHandler(nil, nil, audit, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, nil, audit, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/audit/logs/export?actorId=user-1&limit=25", "", nil)
 
 	handler.ExportAuditLogs(ctx)
@@ -674,7 +662,7 @@ func TestPlatformExportAuditLogsReturnsCSV(t *testing.T) {
 
 func TestPlatformListOperationLogsBindsExpandedFilter(t *testing.T) {
 	operations := &stubPlatformOperationService{}
-	handler := newTestPlatformHandler(nil, nil, nil, nil, operations, nil)
+	handler := newTestPlatformHandler(nil, nil, nil, nil, operations)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/operations/logs?type=ai_gateway.tool.invoke&actor=user-1&clusterId=cluster-a&namespace=prod&resourceKind=Pod&resourceName=api-0&result=failure&requestId=req-1&requestPath=/api/v1/invoke&requestMethod=POST&sourceIp=127.0.0.1&approvalRequestId=approval-1&agentRunId=agent-run-1&rootCauseRunId=root-cause-1&metadataKey=usageSnapshot.riskLevel&metadataValue=high&createdAtFrom=2026-06-12T08:00:00Z&createdAtTo=2026-06-12T09:00:00Z&limit=25", "", nil)
 
 	handler.ListOperationLogs(ctx)
@@ -688,7 +676,7 @@ func TestPlatformListOperationLogsBindsExpandedFilter(t *testing.T) {
 
 func TestPlatformOperationSummaryBindsFilter(t *testing.T) {
 	operations := &stubPlatformOperationService{}
-	handler := newTestPlatformHandler(nil, nil, nil, nil, operations, nil)
+	handler := newTestPlatformHandler(nil, nil, nil, nil, operations)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/operations/summary?type=ai_gateway.tool.invoke&actor=user-1&result=failure&limit=25", "", nil)
 
 	handler.OperationSummary(ctx)
@@ -706,7 +694,7 @@ func TestPlatformOperationSummaryBindsFilter(t *testing.T) {
 
 func TestPlatformExportOperationLogsReturnsCSV(t *testing.T) {
 	operations := &stubPlatformOperationService{}
-	handler := newTestPlatformHandler(nil, nil, nil, nil, operations, nil)
+	handler := newTestPlatformHandler(nil, nil, nil, nil, operations)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/operations/logs/export?actor=user-1&limit=25", "", nil)
 
 	handler.ExportOperationLogs(ctx)
@@ -811,7 +799,7 @@ func assertCSVExport(t *testing.T, recorder *httptest.ResponseRecorder, expected
 
 func TestPlatformGetPodLogsBindsDefaultsAndQuery(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/pods/api-0/logs?tailLines=50&sinceSeconds=300&previous=true&container=api", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}, {Key: "podName", Value: "api-0"}})
 
 	handler.GetPodLogs(ctx)
@@ -829,7 +817,7 @@ func TestPlatformGetPodLogsBindsDefaultsAndQuery(t *testing.T) {
 
 func TestPlatformQueryClusterLogsBindsPayload(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	body := `{"sourceMode":"runtime","selector":{"namespace":"team-a","podNames":["api-0"]},"tail":50,"text":"error"}`
 	ctx, recorder := newPlatformTestContext(http.MethodPost, "/api/v1/clusters/cluster-a/logs/query", body, gin.Params{{Key: "clusterID", Value: "cluster-a"}})
 
@@ -848,7 +836,7 @@ func TestPlatformQueryClusterLogsBindsPayload(t *testing.T) {
 
 func TestPlatformIssueClusterLogStreamTicketPassesAccessContext(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodPost, "/api/v1/clusters/cluster-a/logs/stream-ticket", `{"selector":{"namespace":"team-a"}}`, gin.Params{{Key: "clusterID", Value: "cluster-a"}})
 	ctx.Set("access_context", domainidentity.AccessContext{TokenKind: "session", SubjectID: "u-1"})
 
@@ -864,7 +852,7 @@ func TestPlatformIssueClusterLogStreamTicketPassesAccessContext(t *testing.T) {
 
 func TestPlatformApplyPodYAMLRejectsInvalidPayload(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodPut, "/api/v1/clusters/cluster-a/workloads/pods/api-0/yaml", "{", gin.Params{{Key: "clusterID", Value: "cluster-a"}, {Key: "podName", Value: "api-0"}})
 
 	handler.ApplyPodYAML(ctx)
@@ -879,7 +867,7 @@ func TestPlatformApplyPodYAMLRejectsInvalidPayload(t *testing.T) {
 
 func TestPlatformCreateCRDResourcePrefersBodyNamespace(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	body := `{"namespace":"team-b","content":"apiVersion: example.io/v1\nkind: Widget\nmetadata:\n  name: sample\n"}`
 	ctx, recorder := newPlatformTestContext(http.MethodPost, "/api/v1/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a", body, gin.Params{{Key: "clusterID", Value: "cluster-a"}, {Key: "crdName", Value: "widgets.example.io"}})
 
@@ -898,7 +886,7 @@ func TestPlatformCreateCRDResourcePrefersBodyNamespace(t *testing.T) {
 
 func TestPlatformInstallHelmChartBindsPayload(t *testing.T) {
 	resources := newStubPlatformResourceService()
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	body := `{"packageId":"pkg-1","name":"nginx","version":"1.2.3","namespace":"apps","releaseName":"edge","values":"replicaCount: 2\n"}`
 	ctx, recorder := newPlatformTestContext(http.MethodPost, "/api/v1/clusters/cluster-a/helm/charts/install", body, gin.Params{{Key: "clusterID", Value: "cluster-a"}})
 
@@ -915,7 +903,7 @@ func TestPlatformInstallHelmChartBindsPayload(t *testing.T) {
 func TestPlatformHandlerMapsApplicationErrors(t *testing.T) {
 	resources := newStubPlatformResourceService()
 	resources.serviceListErr = fmt.Errorf("%w: no access", apperrors.ErrAccessDenied)
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/network/services", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}})
 
 	handler.ListServices(ctx)
@@ -925,7 +913,7 @@ func TestPlatformHandlerMapsApplicationErrors(t *testing.T) {
 func TestPlatformHandlerMapsUnsupportedOperations(t *testing.T) {
 	resources := newStubPlatformResourceService()
 	resources.serviceListErr = fmt.Errorf("%w: streaming pod logs are not supported for agent-connected clusters yet", apperrors.ErrUnsupportedOperation)
-	handler := newTestPlatformHandler(nil, resources, nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/network/services", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}})
 
 	handler.ListServices(ctx)
@@ -952,7 +940,7 @@ func assertPlatformErrorResponse(t *testing.T, recorder *httptest.ResponseRecord
 
 func TestPlatformIngestConnectorEventsAcceptsStaticBearerToken(t *testing.T) {
 	events := &stubPlatformEventService{}
-	recorder := postConnectorEventSinkRequest(newTestPlatformHandler(nil, nil, nil, events, nil, nil), `{
+	recorder := postConnectorEventSinkRequest(newTestPlatformHandler(nil, nil, nil, events, nil), `{
 		"connectorId":"feishu",
 		"events":[{"id":"event-1","type":"im.message.receive_v1","source":"feishu","occurredAt":"2026-06-11T08:00:00Z","payload":{}}]
 	}`, map[string]string{"Authorization": "Bearer sink-token"}, nil)
@@ -986,7 +974,7 @@ func TestPlatformIngestConnectorEventsAcceptsStaticBearerToken(t *testing.T) {
 
 func TestPlatformIngestConnectorEventsAcceptsServiceAccountWithGatewayInvoke(t *testing.T) {
 	events := &stubPlatformEventService{validateErr: fmt.Errorf("%w: static token should not be used", apperrors.ErrUnauthorized)}
-	recorder := postConnectorEventSinkRequest(newTestPlatformHandler(nil, nil, nil, events, nil, nil), `{
+	recorder := postConnectorEventSinkRequest(newTestPlatformHandler(nil, nil, nil, events, nil), `{
 		"connectorId":"feishu",
 		"events":[{"id":"event-1","type":"im.message.receive_v1","source":"feishu","occurredAt":"2026-06-11T08:00:00Z","payload":{}}]
 	}`, nil, func(c *gin.Context) {
@@ -1020,7 +1008,7 @@ func TestPlatformIngestConnectorEventsAcceptsServiceAccountWithGatewayInvoke(t *
 
 func TestPlatformIngestConnectorEventsRejectsUnauthenticatedRequest(t *testing.T) {
 	events := &stubPlatformEventService{validateErr: fmt.Errorf("%w: invalid connector event sink token", apperrors.ErrUnauthorized)}
-	recorder := postConnectorEventSinkRequest(newTestPlatformHandler(nil, nil, nil, events, nil, nil), `{
+	recorder := postConnectorEventSinkRequest(newTestPlatformHandler(nil, nil, nil, events, nil), `{
 		"connectorId":"feishu",
 		"events":[{"id":"event-1","type":"im.message.receive_v1","source":"feishu","occurredAt":"2026-06-11T08:00:00Z","payload":{}}]
 	}`, nil, nil)
@@ -1057,7 +1045,7 @@ func (s *stubPlatformResourceService) GetJobMetrics(_ context.Context, _ domaini
 	return domainresource.ResourceMetricsView{ResourceKind: "Job", ResourceName: name, Namespace: namespace, RangeMinutes: rangeMinutes, StepSeconds: stepSeconds}, nil
 }
 func TestPlatformGetJobMetricsBoundsAndScopesQuery(t *testing.T) {
-	handler := newTestPlatformHandler(nil, newStubPlatformResourceService(), nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, newStubPlatformResourceService(), nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/jobs/job-a/metrics?namespace=team-a&rangeMinutes=999999&stepSeconds=1", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}, {Key: "jobName", Value: "job-a"}})
 	handler.GetJobMetrics(ctx)
 	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"namespace":"team-a"`) || !strings.Contains(recorder.Body.String(), `"resourceName":"job-a"`) || !strings.Contains(recorder.Body.String(), `"rangeMinutes":1440`) || !strings.Contains(recorder.Body.String(), `"stepSeconds":61`) {
@@ -1069,7 +1057,7 @@ func (s *stubPlatformResourceService) GetReplicaSetMetrics(_ context.Context, _ 
 	return domainresource.ResourceMetricsView{ResourceKind: "ReplicaSet", ResourceName: name, Namespace: namespace, RangeMinutes: rangeMinutes, StepSeconds: stepSeconds}, nil
 }
 func TestPlatformGetReplicaSetMetricsBoundsAndScopesQuery(t *testing.T) {
-	handler := newTestPlatformHandler(nil, newStubPlatformResourceService(), nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, newStubPlatformResourceService(), nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/replicasets/rs-a/metrics?namespace=team-a&rangeMinutes=999999&stepSeconds=1", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}, {Key: "replicaSetName", Value: "rs-a"}})
 	handler.GetReplicaSetMetrics(ctx)
 	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"namespace":"team-a"`) || !strings.Contains(recorder.Body.String(), `"resourceName":"rs-a"`) || !strings.Contains(recorder.Body.String(), `"rangeMinutes":1440`) || !strings.Contains(recorder.Body.String(), `"stepSeconds":61`) {
@@ -1081,7 +1069,7 @@ func (s *stubPlatformResourceService) GetReplicationControllerMetrics(_ context.
 	return domainresource.ResourceMetricsView{ResourceKind: "ReplicationController", ResourceName: name, Namespace: namespace, RangeMinutes: rangeMinutes, StepSeconds: stepSeconds}, nil
 }
 func TestPlatformGetReplicationControllerMetricsBoundsAndScopesQuery(t *testing.T) {
-	handler := newTestPlatformHandler(nil, newStubPlatformResourceService(), nil, nil, nil, nil)
+	handler := newTestPlatformHandler(nil, newStubPlatformResourceService(), nil, nil, nil)
 	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/replicationcontrollers/rs-a/metrics?namespace=team-a&rangeMinutes=999999&stepSeconds=1", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}, {Key: "name", Value: "rs-a"}})
 	handler.GetReplicationControllerMetrics(ctx)
 	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"namespace":"team-a"`) || !strings.Contains(recorder.Body.String(), `"resourceName":"rs-a"`) || !strings.Contains(recorder.Body.String(), `"rangeMinutes":1440`) || !strings.Contains(recorder.Body.String(), `"stepSeconds":61`) {

@@ -36,7 +36,7 @@ func TestConnectorSinkFeishuMeshUsesPrivateDurableReceiver(t *testing.T) {
 		}
 		return nil
 	})
-	handler := newTestPlatformHandler(nil, nil, nil, service, nil, nil)
+	handler := newTestPlatformHandler(nil, nil, nil, service, nil)
 	const body = `{"connectorId":"feishu","events":[{"id":"provider-event","type":"im.message.receive_v1","source":"feishu","occurredAt":"2026-06-11T08:00:00Z","payload":{"appId":"cli_managed","tenantKey":"tenant_a","event":{"message":{"content":"private question"}}}}]}`
 	for _, tc := range []struct {
 		token    string

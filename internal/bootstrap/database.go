@@ -86,52 +86,58 @@ func seedDefaults(ctx context.Context, store *dbinfra.Store, cfg cfgpkg.Config) 
 			return err
 		}
 		if storedVersion == bootstrapSeedVersion || storedVersion == networkNavigationSeedVersion {
-			if err := cleanupDeprecatedMenus(ctx, tx, obsoleteMenuIDsForCleanup()); err != nil {
-				return err
-			}
-			if cfg.Modules.Security.Enabled {
-				if err := upgradeNetworkAccessNavigationSeeds(ctx, tx); err != nil {
-					return err
-				}
-			}
-			if storedVersion == networkNavigationSeedVersion {
-				if err := writeSeedVersion(ctx, tx, bootstrapSeedVersionKey, bootstrapSeedVersion); err != nil {
-					return err
-				}
-			}
-			return upgradeKubernetesWorkbenchSeeds(ctx, tx)
+			return upgradeExistingSeeds(ctx, tx, storedVersion, cfg.Modules)
 		}
-		if err := seedRoles(ctx, tx); err != nil {
+		return seedInitialDefaults(ctx, tx, cfg.Modules)
+	})
+}
+
+func upgradeExistingSeeds(ctx context.Context, tx *gorm.DB, storedVersion string, modules cfgpkg.ModulesConfig) error {
+	if err := cleanupDeprecatedMenus(ctx, tx, obsoleteMenuIDsForCleanup()); err != nil {
+		return err
+	}
+	if modules.Security.Enabled {
+		if err := upgradeNetworkAccessNavigationSeeds(ctx, tx); err != nil {
 			return err
 		}
-		if err := seedMenus(ctx, tx, cfg.Modules); err != nil {
-			return err
-		}
-		if err := syncBuiltinMenuSeedUpgrades(ctx, tx); err != nil {
-			return err
-		}
-		if err := seedPolicies(ctx, tx); err != nil {
-			return err
-		}
-		if err := seedDeliveryCatalog(ctx, tx); err != nil {
-			return err
-		}
-		if err := seedDeploymentTemplates(ctx, tx); err != nil {
-			return err
-		}
-		if err := seedWorkflowTemplates(ctx, tx); err != nil {
-			return err
-		}
+	}
+	if storedVersion == networkNavigationSeedVersion {
 		if err := writeSeedVersion(ctx, tx, bootstrapSeedVersionKey, bootstrapSeedVersion); err != nil {
 			return err
 		}
-		if cfg.Modules.Security.Enabled {
-			if err := upgradeNetworkAccessNavigationSeeds(ctx, tx); err != nil {
-				return err
-			}
+	}
+	if err := upgradeKubernetesWorkbenchSeeds(ctx, tx); err != nil {
+		return err
+	}
+	return upgradeAlignmentSeeds(ctx, tx, modules)
+}
+
+func seedInitialDefaults(ctx context.Context, tx *gorm.DB, modules cfgpkg.ModulesConfig) error {
+	for _, fn := range []func(context.Context, *gorm.DB) error{
+		seedRoles,
+		func(ctx context.Context, db *gorm.DB) error { return seedMenus(ctx, db, modules) },
+		syncBuiltinMenuSeedUpgrades,
+		seedPolicies,
+		seedDeliveryCatalog,
+		seedDeploymentTemplates,
+		seedWorkflowTemplates,
+	} {
+		if err := fn(ctx, tx); err != nil {
+			return err
 		}
-		return upgradeKubernetesWorkbenchSeeds(ctx, tx)
-	})
+	}
+	if err := writeSeedVersion(ctx, tx, bootstrapSeedVersionKey, bootstrapSeedVersion); err != nil {
+		return err
+	}
+	if modules.Security.Enabled {
+		if err := upgradeNetworkAccessNavigationSeeds(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if err := upgradeKubernetesWorkbenchSeeds(ctx, tx); err != nil {
+		return err
+	}
+	return upgradeAlignmentSeeds(ctx, tx, modules)
 }
 
 func syncDisabledModuleMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) error {

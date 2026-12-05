@@ -6,8 +6,8 @@ by local validation.
 
 ## Compatibility Matrix
 
-- Skills package version: `0.1.4`
-- Gateway capability catalog version: `0.1.1`
+- Skills package version: `0.1.5`
+- Gateway capability catalog version: `0.1.2`
 - Platform capability catalog version: `0.1.0`
 - Supported `soha-core`: `>=0.1.0 <0.2.0`
 - Supported `soha-cli`: `>=0.1.0 <0.3.0`
@@ -144,3 +144,14 @@ the original UID absent; finalizers, unknown outcomes and generic 404 are not
 success, and a replacement is left untouched. Pod assess proves known zero-exit
 process completion only. Runtime fixtures, source review and package validation
 are separate evidence; this catalog is not a publication or deployment claim.
+
+The 2026-12-04 Task148 B3 update advances the package metadata to `0.1.5` and
+the Gateway capability catalog snapshot to `0.1.2`. It removes all 75 retired
+`baseline-approved` planned tool entries (and their 6 planned resources and 4
+planned prompts) so the active catalog tracks only verified `stable-runtime`
+tools and `reserved` namespace markers, and adds role-based MCP presets and
+agent profiles (`network-access-readonly`, `platform-readonly-governance`,
+`platform-ops`, `delivery-engineer`, `ai-knowledge-ops`, plus the
+`local-environment-provisioner` profile) so all 28 official skills are
+orchestrated while keeping existing read-only presets unchanged. No package has
+been published or tagged by this local source change.

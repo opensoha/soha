@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
+	appaigateway "github.com/opensoha/soha/internal/application/aigateway"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"go.uber.org/zap"
 )
@@ -89,6 +90,10 @@ func New(ctx context.Context) (*App, error) {
 	}
 	handlers.deps.PersonalGuestPreparation = apiHandlers.NewPersonalGuestPreparationHandler(guestPreparation)
 	backupService := newControlPlaneBackup(cfg, infra.databaseStore.DB(), core)
+	if err := registerBackupGatewayCapability(gateway, backupService); err != nil {
+		infra.cancel()
+		return nil, err
+	}
 	wireControlPlaneBackup(&handlers.deps, backupService)
 	httpServer := newHTTPServer(cfg, infra.logger, handlers)
 	startPrivateExecutionMonitors(infra.lifecycleCtx, cfg.Runtime, core.executionService)
@@ -137,4 +142,15 @@ func New(ctx context.Context) (*App, error) {
 		app.StorageDrivers = storageDrivers
 	}
 	return app, nil
+}
+
+func registerBackupGatewayCapability(gateway *gatewayServices, backupService appaigateway.BackupCapabilityService) error {
+	if gateway == nil || gateway.aiGatewayService == nil {
+		return nil
+	}
+	backupProvider, err := appaigateway.NewBackupCapabilityProvider(backupService)
+	if err != nil {
+		return err
+	}
+	return gateway.aiGatewayService.AddCapabilityProviders(backupProvider)
 }

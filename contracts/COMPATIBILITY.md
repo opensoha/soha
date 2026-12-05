@@ -693,3 +693,20 @@ Pod detail does not imply support for these routes.
 Core fails closed if the Agent lacks the bound route. It never retries a
 UID-bound operation through a legacy route, including during rollback or a mixed
 Agent rollout. Requests without a UID continue to use the existing routes.
+
+## Assistant Mesh MCP policy delegation and legacy `/mcp/capabilities` retirement (Task148 B3)
+
+`AssistantMeshAssetInput.toolName` and `AssistantMeshActionResult.invocation` are
+optional additive fields for policy-delegated read-only Assistant Mesh MCP
+invocations. Proposals that omit `toolName` continue to bind the default
+`docker.projects.get` capability with identical digest and `project` result
+semantics. Non-allowlisted, mutating, or approval-requiring capabilities are
+rejected fail-closed.
+
+The legacy static `GET /api/v1/mcp/capabilities` endpoint has been removed from
+Soha Core runtime in favor of permission-filtered discovery at
+`GET /api/v1/ai-gateway/capabilities` (while Copilot datasource adapters remain
+served through Copilot control-plane endpoints). The OpenAPI operation and
+`MCPCapabilityListEnvelope` schema remain marked `deprecated: true` during
+`0.2.x` to preserve SDK and snapshot compatibility until the next breaking
+contract baseline.

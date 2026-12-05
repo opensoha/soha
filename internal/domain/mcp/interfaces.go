@@ -1,14 +1,5 @@
 package mcp
 
-import "context"
-
-type Capability struct {
-	AdapterID   string   `json:"adapterID"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Scopes      []string `json:"scopes"`
-}
-
 type Tool struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -28,8 +19,4 @@ type Adapter struct {
 	Tools                   []Tool            `json:"tools,omitempty"`
 	DefaultBudget           map[string]any    `json:"defaultBudget,omitempty"`
 	ToolSchemaSummary       map[string]string `json:"toolSchemaSummary,omitempty"`
-}
-
-type Service interface {
-	ListCapabilities(context.Context) ([]Capability, error)
 }

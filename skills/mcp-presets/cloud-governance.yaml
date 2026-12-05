@@ -122,6 +122,54 @@ tools:
       - cluster
       - namespace
       - timeRange
+  - name: plugins.installed.list
+    description: List installed plugins, capability slots, versions, and verification state.
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: plugins.installed.get
+    description: Inspect one installed plugin's metadata and signature status.
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: plugins.marketplace.search
+    description: Search verified marketplace plugin entries.
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: plugins.updates.list
+    description: Check installed plugins for signed updates.
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: plugins.install
+    description: Install a verified signed plugin under approval governance.
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: plugins.lifecycle
+    description: Enable or disable an installed plugin under approval governance.
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: plugins.upgrade
+    description: Upgrade an installed plugin to a verified release under approval governance.
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: plugins.rollback
+    description: Roll back a repository-distributed plugin under approval governance.
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
 resources:
   - name: soha://governance/context
     description: Governed cloud operation context for application, environment, cluster, and namespace.

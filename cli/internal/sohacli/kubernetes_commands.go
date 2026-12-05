@@ -21,8 +21,17 @@ func runKubernetes(ctx context.Context, args []string, rt Runtime) error {
 		}
 		return runKubernetesPodExecution(ctx, args[1:], rt)
 	}
+	if len(args) > 0 && args[0] == "overview" {
+		return runKubernetesOverview(ctx, args[1:], rt)
+	}
+	if len(args) > 0 && args[0] == "tls-certs" {
+		return runKubernetesTLSCerts(ctx, args[1:], rt)
+	}
+	if len(args) > 0 && args[0] == "finops" {
+		return runKubernetesFinOps(ctx, args[1:], rt)
+	}
 	if len(args) < 2 {
-		return usageError{message: "k8s requires clusters, namespaces, resources, workloads, rollout, events, logs, or create and an action"}
+		return usageError{message: "k8s requires clusters, namespaces, pods, overview, tls-certs, finops, resources, workloads, rollout, events, logs, or create and an action"}
 	}
 	if args[0] == "logs" {
 		if args[1] != "query" && args[1] != "tail" {

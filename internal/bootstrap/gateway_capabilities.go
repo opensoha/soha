@@ -45,7 +45,24 @@ func bindGatewayCapabilities(aiGatewayService *appaigateway.Service, core *coreS
 	if err != nil {
 		return fmt.Errorf("build app hosting capabilities: %w", err)
 	}
-	if err := aiGatewayService.AddCapabilityProviders(deliveryCapabilities, observabilityCapabilities, professionalCapabilities, dockerProjectCapabilities, appHostingCapabilities,
+	appHostingGovernanceCapabilities, err := appaigateway.NewAppHostingGovernanceCapabilityProvider(core.appHostingService)
+	if err != nil {
+		return fmt.Errorf("build app hosting governance capabilities: %w", err)
+	}
+	pluginCapabilities, err := appaigateway.NewPluginCapabilityProvider(core.pluginService)
+	if err != nil {
+		return fmt.Errorf("build plugin capabilities: %w", err)
+	}
+	networkOpsCapabilities, err := appaigateway.NewNetworkOpsCapabilityProvider(networkOpsGatewayAdapter{
+		vpn:        core.networkVPNService,
+		onboarding: core.networkEndpointOnboarding,
+		response:   core.networkEndpointResponseService,
+		proxy:      core.networkProxyManagement,
+	})
+	if err != nil {
+		return fmt.Errorf("build network ops capabilities: %w", err)
+	}
+	if err := aiGatewayService.AddCapabilityProviders(deliveryCapabilities, observabilityCapabilities, professionalCapabilities, dockerProjectCapabilities, appHostingCapabilities, appHostingGovernanceCapabilities, pluginCapabilities, networkOpsCapabilities,
 		appaigateway.NewKnowledgeCapabilityProvider(delivery.knowledgeService), appaigateway.NewPersonalEnvironmentCapabilityProvider(delivery.copilotService)); err != nil {
 		return fmt.Errorf("register application Gateway capabilities: %w", err)
 	}

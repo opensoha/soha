@@ -6,10 +6,30 @@ category: delivery
 description: Publish static web applications or dynamic Node/Python services to workspace App Hosting with audience approval awareness, collaborator controls, workspace publishing, preflight checks, and rollback.
 capabilityRefs:
   - gateway.manifest.read
+  - apphosting.audience.search
+  - apphosting.apps.list
+  - apphosting.apps.create
+  - apphosting.apps.get
+  - apphosting.apps.visibility.set
+  - apphosting.apps.maintainers
+  - apphosting.apps.offline
+  - apphosting.apps.online
+  - apphosting.apps.preflight
+  - apphosting.apps.revisions.list
+  - apphosting.apps.rollback
+  - apphosting.workspace.publish
+  - apphosting.approvals.list
+  - apphosting.approvals.decide
+  - apphosting.apps.suspend
+  - apphosting.apps.unsuspend
+  - apphosting.revisions.logs.read
+  - apphosting.runtime_usage.read
 permissionKeys:
   - ai.gateway.invoke
   - apphosting.apps.view
   - apphosting.apps.publish
+  - apphosting.admin.view
+  - apphosting.admin.manage
 requiredScopes:
   - aiClient
   - skill

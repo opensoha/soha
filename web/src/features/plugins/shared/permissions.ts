@@ -6,7 +6,13 @@ export function canInstallPlugin(snapshot?: PermissionSnapshot) {
 }
 
 export function canTrustPluginPublisher(snapshot?: PermissionSnapshot) {
-  return canInstallPlugin(snapshot) && hasPermission(snapshot, 'plugin.manage')
+  return (
+    canInstallPlugin(snapshot) &&
+    canConfigurePlugins(snapshot) &&
+    canChangePluginLifecycle(snapshot) &&
+    canRemovePlugins(snapshot) &&
+    canUpgradePlugins(snapshot)
+  )
 }
 
 export function canConfigurePlugins(snapshot?: PermissionSnapshot) {

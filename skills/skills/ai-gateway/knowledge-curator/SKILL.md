@@ -9,7 +9,10 @@ capabilityRefs:
   - knowledge.search
 permissionKeys:
   - ai.knowledge.view
-  - ai.knowledge.manage
+  - ai.knowledge.create
+  - ai.knowledge.update
+  - ai.knowledge.ingestion.operate
+  - ai.knowledge.rebuild
 requiredScopes:
   - aiClient
   - skill
@@ -47,7 +50,7 @@ Check why the `platform-handbook-git` source is stale and synchronize it if its 
 
 ## Permission Boundaries
 
-- Read operations require `ai.knowledge.view`; mutations and synchronization require `ai.knowledge.manage`.
+- Read operations require `ai.knowledge.view`; mutations and synchronization require `ai.knowledge.create`, `ai.knowledge.update`, `ai.knowledge.ingestion.operate`, or `ai.knowledge.rebuild`.
 - Preserve the server-enforced tenant, workspace, user, role, team, and project scope.
 - Keep every token, password, private key, credential, environment variable, and resolved secret value out of output.
 

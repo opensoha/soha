@@ -11,7 +11,10 @@ import (
 
 func runObserve(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) == 0 {
-		return usageError{message: "observe requires summary, metrics, traces, alerts, events or healing-runs"}
+		return usageError{message: "observe requires summary, metrics, traces, alerts, events, healing-runs, or oncall"}
+	}
+	if args[0] == "oncall" {
+		return runObserveOnCall(ctx, args[1:], rt)
 	}
 	resource, action, rest := args[0], "get", args[1:]
 	if resource != "summary" {
@@ -78,13 +81,6 @@ func observeRequest(resource, action string, ids []string, opt catalogOptions) (
 		req.body = &sohaapi.AlertOwnershipInput{}
 	case "alerts/acknowledge", "events/acknowledge", "events/resolve", "healing-runs/retry":
 		req.path += "/" + action
-	case "events/heal":
-		_, err := catalogID(opt.policy)
-		if err != nil {
-			return req, usageError{message: "heal requires --policy-id"}
-		}
-		req.path += "/heal?" + url.Values{"policyId": {opt.policy}}.Encode()
-		req.allowed = []string{"policy-id"}
 	case "healing-runs/approve", "healing-runs/reject":
 		req.path += "/" + action
 		req.body = &sohaapi.OperationCommentInput{}

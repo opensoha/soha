@@ -25,7 +25,7 @@ func dockerCommandSpec() commandSpec {
 
 func runDocker(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) < 2 {
-		return usageError{message: "docker requires hosts, projects, services, tasks or logs and an action"}
+		return usageError{message: "docker requires hosts, projects, services, tasks, logs, volumes, files, or configuration-requests and an action"}
 	}
 	resource, action, rest := args[0], args[1], args[2:]
 	if resource == "projects" && (action == "terminal" || action == "terminal-session" || action == "terminal-close") {

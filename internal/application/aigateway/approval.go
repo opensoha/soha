@@ -21,8 +21,8 @@ import (
 )
 
 func (s *Service) holdToolInvocation(ctx context.Context, principal domainidentity.Principal, input domainaigateway.ToolInvocationRequest, tool domainaigateway.ToolCapability, decision gatewayRiskDecision, redactionSummary gatewayRedactionAuditSummary) (domainaigateway.ToolInvocationResult, error) {
-	if assistantMeshProjectGrantRequired(ctx) {
-		_ = s.recordToolAuditWithRedaction(ctx, principal, input, tool, "deny", "shared project read requires immediate authorization", nil, redactionSummary)
+	if assistantMeshRestrictedInvocation(ctx) {
+		_ = s.recordToolAuditWithRedaction(ctx, principal, input, tool, "deny", "shared Assistant Mesh tool read requires immediate read-only authorization", nil, redactionSummary)
 		return domainaigateway.ToolInvocationResult{}, apperrors.ErrAccessDenied
 	}
 	if nativeUnownedApproval(ctx) {
@@ -262,7 +262,7 @@ func (s *Service) createAIClientRegistrationApprovalRequest(ctx context.Context,
 	return created, nil
 }
 func (s *Service) ListApprovalRequests(ctx context.Context, principal domainidentity.Principal, filter domainaigateway.ApprovalRequestFilter) ([]domainaigateway.ApprovalRequest, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.approvals.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayApprovalsView); err != nil {
 		return nil, err
 	}
 	repo := s.approvalRepository()
@@ -307,7 +307,7 @@ func (s *Service) ListApprovalRequests(ctx context.Context, principal domainiden
 	return enrichApprovalRequests(items), nil
 }
 func (s *Service) GetApprovalTimeline(ctx context.Context, principal domainidentity.Principal, requestID string) (domainaigateway.ApprovalTimeline, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.approvals.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayApprovalsView); err != nil {
 		return domainaigateway.ApprovalTimeline{}, err
 	}
 	repo := s.approvalRepository()

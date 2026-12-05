@@ -18,7 +18,14 @@ const apiGetMock = vi.hoisted(() => vi.fn())
 const apiPostMock = vi.hoisted(() => vi.fn())
 const updatesMock = vi.hoisted(() => vi.fn())
 const permissionSnapshotMock = vi.hoisted(() => ({
-  permissionKeys: ['plugin.view', 'plugin.install', 'plugin.manage'],
+  permissionKeys: [
+    'plugin.view',
+    'plugin.install',
+    'plugin.configure',
+    'plugin.lifecycle',
+    'plugin.remove',
+    'plugin.upgrade',
+  ],
 }))
 const sandboxPropsMock = vi.hoisted(() => vi.fn())
 
@@ -170,7 +177,14 @@ beforeEach(() => {
   apiGetMock.mockReset()
   apiPostMock.mockReset()
   updatesMock.mockReset().mockResolvedValue({ items: [] })
-  permissionSnapshotMock.permissionKeys = ['plugin.view', 'plugin.install', 'plugin.manage']
+  permissionSnapshotMock.permissionKeys = [
+    'plugin.view',
+    'plugin.install',
+    'plugin.configure',
+    'plugin.lifecycle',
+    'plugin.remove',
+    'plugin.upgrade',
+  ]
   sandboxPropsMock.mockReset()
 })
 afterEach(async () => {
@@ -563,6 +577,7 @@ describe('plugin list page data boundaries', () => {
   })
 
   it('loads non-catalog installs from the Installed deep link and keeps detail actions gated', async () => {
+    permissionSnapshotMock.permissionKeys = ['plugin.view', 'plugin.install']
     apiGetMock.mockImplementation(async (path: string) => {
       if (path === '/plugins/installed') return { data: [repositoryInstall, localInstall] }
       if (path === '/plugins/plugin.repository') return { data: repositoryInstall }
@@ -618,8 +633,10 @@ describe('plugin list page data boundaries', () => {
     permissionSnapshotMock.permissionKeys = [
       'plugin.view',
       'plugin.install',
+      'plugin.configure',
+      'plugin.lifecycle',
+      'plugin.remove',
       'plugin.upgrade',
-      'plugin.manage',
     ]
     const plugin: InstalledPlugin = {
       ...repositoryInstallWithSource,
@@ -655,6 +672,7 @@ describe('plugin list page data boundaries', () => {
 
   it('filters Installed records locally and preserves independent Market filters and navigation', async () => {
     const marketOnly = { ...repositoryInstall, name: 'Catalog Plugin', installed: false }
+    permissionSnapshotMock.permissionKeys = ['plugin.view', 'plugin.install']
     apiGetMock.mockImplementation(async (path: string) => {
       if (path === '/plugins/installed') return { data: [repositoryInstall, localInstall] }
       if (path.startsWith('/plugins/marketplace')) return { data: [marketOnly] }
@@ -1244,8 +1262,10 @@ describe('plugin list page data boundaries', () => {
     permissionSnapshotMock.permissionKeys = [
       'plugin.view',
       'plugin.install',
+      'plugin.configure',
+      'plugin.lifecycle',
+      'plugin.remove',
       'plugin.upgrade',
-      'plugin.manage',
     ]
     const preview = {
       manifest: {

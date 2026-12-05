@@ -1,3 +1,4 @@
+import type { StructuredJSONMap } from '@opensoha/contracts/gen/ts/sohaapi'
 import type {
   IdentityApplication,
   IdentityApplicationInput,
@@ -213,8 +214,8 @@ export function identityApplicationFormValuesFor(
 function metadataFromFormValues(
   values: IdentityApplicationFormValues,
   current?: IdentityApplication | null,
-) {
-  const metadata: Record<string, unknown> = { ...(current?.metadata ?? {}) }
+): StructuredJSONMap {
+  const metadata: StructuredJSONMap = { ...(current?.metadata ?? {}) }
   delete metadata.oidcClientId
   delete metadata.oidcRedirectUri
   delete metadata.oidcScopes
@@ -232,7 +233,7 @@ function metadataFromFormValues(
     accessPolicy.startTimeUtc ||
     accessPolicy.endTimeUtc
   ) {
-    metadata.accessPolicy = accessPolicy
+    metadata.accessPolicy = { ...accessPolicy }
   } else {
     delete metadata.accessPolicy
   }

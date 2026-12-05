@@ -1,0 +1,62 @@
+schemaVersion: opensoha.dev/mcp-preset/v1
+id: network-access-readonly
+name: Network Access Readonly
+version: 0.1.0
+description: Read-only AI Gateway tools for VPN dashboard, profiles, selection policies, endpoint onboarding, linkage events, and proxy instances.
+riskLevel: read
+skillRefs:
+  - network-access-operator
+platformCapabilityRefs:
+  - cluster.inventory
+  - network.inventory
+requiredScopes:
+  - cluster
+  - namespace
+tools:
+  - name: network_access.vpn.dashboard.read
+    description: Read VPN Dashboard
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: network_access.vpn.profiles.list
+    description: List VPN Profiles
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: network_access.vpn.selection_policies.list
+    description: List VPN Selection Policies
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: network_access.endpoint_onboarding.requests.list
+    description: List Endpoint Onboarding Requests
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: network_access.endpoint_response.events.list
+    description: List Endpoint Response Events
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: network_access.proxy_instances.list
+    description: List Proxy Instances
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: network_access.proxy_connections.list
+    description: List Proxy Connections
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+guardrails:
+  - read_only
+  - no_secret_output
+  - no_vpn_key_exposure
+  - discover_live_capabilities

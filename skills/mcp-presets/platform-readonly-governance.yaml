@@ -1,0 +1,75 @@
+schemaVersion: opensoha.dev/mcp-preset/v1
+id: platform-readonly-governance
+name: Platform Readonly Governance
+version: 0.1.0
+description: Read-only AI Gateway tools for unified compute inventory/tasks and AI Gateway governance/audit inspection.
+riskLevel: read
+skillRefs:
+  - compute-sre
+  - gateway-governance
+platformCapabilityRefs:
+  - cluster.inventory
+  - configuration.inventory
+  - rbac.inventory
+requiredScopes:
+  - cluster
+  - namespace
+tools:
+  - name: compute.overview.read
+    description: Read Compute Overview
+    riskLevel: read
+    requiredScopes:
+      - computeDomain
+  - name: compute.resources.read
+    description: Read Compute Resource
+    riskLevel: read
+    requiredScopes:
+      - computeDomain
+      - computeResource
+  - name: compute.resource_relations.list
+    description: List Compute Resource Relations
+    riskLevel: read
+    requiredScopes:
+      - computeDomain
+      - computeResource
+  - name: compute.tasks.list
+    description: List Compute Tasks
+    riskLevel: read
+    requiredScopes:
+      - computeDomain
+      - computeTask
+  - name: compute.tasks.get
+    description: Read Compute Task
+    riskLevel: read
+    requiredScopes:
+      - computeDomain
+      - computeTask
+  - name: compute.task_logs.list
+    description: List Compute Task Logs
+    riskLevel: read
+    requiredScopes:
+      - computeDomain
+      - computeTask
+  - name: gateway.manifest.read
+    description: Read Gateway Manifest
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: gateway.governance.status
+    description: Read Gateway Governance Status
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - policy
+      - tool
+  - name: gateway.audit_logs.list
+    description: List Gateway Audit Logs
+    riskLevel: read
+    requiredScopes:
+      - audit
+guardrails:
+  - read_only
+  - no_direct_provider_access
+  - no_secret_output
+  - scoped_governance_evidence

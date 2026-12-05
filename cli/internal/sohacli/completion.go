@@ -122,7 +122,7 @@ func buildBashCompletionScript() string {
 			continue
 		}
 		fmt.Fprintf(&buf, "    %s)\n", spec.Name)
-		writeCompletionSubcommands(&buf, spec)
+		writeCompletionSubcommands(&buf, spec, 2, nil)
 		fmt.Fprintf(&buf, "      COMPREPLY=($(compgen -W %q -- \"$cur\"))\n", joinWords(words))
 		fmt.Fprintln(&buf, "      return 0")
 		fmt.Fprintln(&buf, "      ;;")
@@ -134,16 +134,18 @@ func buildBashCompletionScript() string {
 	return buf.String()
 }
 
-func writeCompletionSubcommands(buf *bytes.Buffer, spec commandSpec) {
+func writeCompletionSubcommands(buf *bytes.Buffer, spec commandSpec, depth int, conditions []string) {
 	if len(spec.Subcommands) == 0 {
 		return
 	}
 	for _, subcommand := range spec.Subcommands {
+		nextConditions := append(append([]string(nil), conditions...), fmt.Sprintf("\"${COMP_WORDS[%d]}\" == %q", depth, subcommand.Name))
+		writeCompletionSubcommands(buf, subcommand, depth+1, nextConditions)
 		words := subcommand.completionWords()
 		if len(words) == 0 {
 			continue
 		}
-		fmt.Fprintf(buf, "      if [[ $COMP_CWORD -ge 3 && \"${COMP_WORDS[2]}\" == %q ]]; then\n", subcommand.Name)
+		fmt.Fprintf(buf, "      if [[ $COMP_CWORD -ge %d && %s ]]; then\n", depth+1, strings.Join(nextConditions, " && "))
 		fmt.Fprintf(buf, "        COMPREPLY=($(compgen -W %q -- \"$cur\"))\n", joinWords(words))
 		fmt.Fprintln(buf, "        return 0")
 		fmt.Fprintln(buf, "      fi")

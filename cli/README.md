@@ -96,7 +96,7 @@ create another sibling workspace or silently fall back to a published SDK.
 ## Contracts Compatibility
 
 `soha-cli` treats `github.com/opensoha/soha/contracts` as its public API source.
-CLI `0.2.2` pins SDK `v0.2.2` in `go.mod` and uses Root `contracts/` for
+This module pins SDK `v0.2.5` in `go.mod` and uses Root `contracts/` for
 internal source validation. Independent distribution is qualified with the
 declared public module and `GOWORK=off`. Contract upgrades use the same compatibility matrix.
 
@@ -231,10 +231,13 @@ endpoint. Run `soha mcp --profile <name> --base-url <profile-server>`, or use
 configuration. Authentication still comes from the selected profile or the
 one-command `SOHA_TOKEN` override.
 
-### Kubernetes Workbench Through MCP
+### Kubernetes Workbench Through CLI And MCP
 
-Kubernetes support uses the same manifest-driven MCP server; there is no
-separate kubeconfig or `soha k8s` execution path. Install the verified
+Kubernetes operations are available both through direct `soha k8s` CLI commands
+(`clusters`, `namespaces`, `pods`, `overview`, `tls-certs`, `finops`, `resources`,
+`workloads`, `rollout`, `events`, `logs`, `create`) and through the manifest-driven
+MCP server (`soha mcp`). Both paths enforce Soha server permissions and registered
+cluster connections rather than requiring a local kubeconfig. Install the verified
 `k8s-sre` runtime skill and bind the generated MCP client configuration to it:
 
 ```sh
@@ -413,9 +416,10 @@ Cancellation may remain `canceling` until running tasks acknowledge it; complete
 deployments remain recorded. JSON and YAML output retain the API envelope and
 permission-filtered batch status, counts, and `partialView` marker.
 The server resumes batch-owned plans after approval. Standalone plan creation and
-confirmation use the public DeliveryPlan API or the Gateway tools
-`delivery.plans.create` and `delivery.plans.confirm` via `soha tool call`.
-The `delivery plans` command group supports `get`, `approve`, and `reject`.
+confirmation are available both directly via `soha delivery plans create|confirm`
+and via the Gateway tools `delivery.plans.create` and `delivery.plans.confirm`
+through `soha tool call`. The `delivery plans` command group supports `create`,
+`get`, `confirm`, `approve`, and `reject`.
 
 ## Command Matrix
 
@@ -427,12 +431,23 @@ For the generated command reference, run `soha docs --format markdown` or read
 | `version` | Print build version information. | `soha version`, `soha version --json` |
 | `login` | Authenticate through browser/device code, Key or explicit password. | `soha login --server http://localhost:8080 --profile local` |
 | `auth status`, `whoami`, `logout` | Check authentication, inspect the confirmed identity or revoke/clear credentials. | `soha auth status --profile local`, `soha whoami --profile local --json`, `soha logout --profile local` |
-| `auth sessions`, `auth revoke-session` | List or revoke your CLI sessions. | `soha auth sessions --profile local`, `soha auth revoke-session --id SESSION_ID --profile local` |
+| `auth sessions`, `auth revoke-session`, `auth mfa` | List/revoke CLI sessions and manage CLI MFA step-up. | `soha auth sessions --profile local`, `soha auth mfa status --profile local` |
+| `tui` | Launch the interactive terminal workbench. | `soha tui --profile local --cluster-id cluster-1 --namespace default` |
+| `observe` | Query telemetry and operate alerts, alert events, and healing runs. | `soha observe summary --profile local`, `soha observe alerts list --profile local` |
+| `directory` | Preview and operate directory synchronization, runs, runtime state, and events. | `soha directory sync preview --connection-id dir-1 --profile local` |
+| `network-access` | Inspect and operate sessions, enrollments, access grants, VPN, endpoint onboarding/response, and proxy instances. | `soha network-access vpn dashboard --profile local`, `soha network-access proxy-instances list --profile local` |
+| `backup` | Configure, create, inspect, restore, and delete encrypted control-plane backups. | `soha backup list --profile local`, `soha backup create --note "pre-upgrade" --profile local` |
+| `portal` | Inspect and act on the personal portal inbox and onboarding checklist. | `soha portal inbox list --profile local`, `soha portal onboarding get --profile local` |
+| `k8s` | Operate Kubernetes clusters, pods, workload overview, TLS certificates, FinOps, resources, rollouts, events, and logs. | `soha k8s overview --cluster-id cluster-1 --profile local`, `soha k8s tls-certs list --cluster-id cluster-1 --profile local` |
+| `docker` | Operate Docker hosts, Compose projects, services, tasks, logs, volumes, and files. | `soha docker projects list --profile local`, `soha docker projects plan project-1 --profile local` |
+| `host` | Deploy and govern workspace hosted apps, settings, visibility approvals, logs, and runtime usage. | `soha host list --profile local`, `soha host approvals list --profile local` |
+| `knowledge` | Manage knowledge bases, sources, documents, search, connectors, sync jobs, and rebuilds. | `soha knowledge search --base-ids runbooks --query "rollback"` |
+| `ai` | Operate chat, personal assistants, Heya assistant mesh, runs, capability tasks, inspections, evaluations, and memory. | `soha ai chat sessions list --profile local`, `soha ai mesh inquiries list --profile local` |
 | `capabilities` | Print the AI Gateway manifest. | `soha capabilities --output names`, `soha capabilities --output inputs` |
 | `logs query`, `logs tail` | Query or follow cluster, Docker project, and delivery environment logs. | `soha logs query --source cluster --cluster-id local --namespace default`, `soha logs tail --source docker --project-id project-1` |
 | `operation get`, `operation wait`, `operation cancel` | Inspect and control asynchronous compute operations. | `soha operation wait virtualization task-1`, `soha operation cancel container_runtime task-2 --yes` |
 | `compute` | Inspect compute capabilities, providers, resources, relations, and tasks through the unified Compute API. | `soha compute overview`, `soha compute resources relations virtualization vm vm-1`, `soha compute tasks list --status failed` |
-| `delivery` | Save release workflows, run or cancel batches, and inspect or decide final deployment plans. | `soha delivery batches list --profile local`, `soha delivery plans get plan-1 --profile local` |
+| `delivery` | Manage applications, services, environments, runtime summaries, pods, template updates, workflows, batches, and plans. | `soha delivery applications runtime-summary app-1 --application-environment-id env-1 --profile local`, `soha delivery template-updates targets --profile local` |
 | `tool call` | Invoke an AI Gateway tool with protected-call confirmation and redacted preview. | `soha tool call k8s.pods.list --input-json '{"clusterId":"local"}'`, `soha tool call delivery.actions.trigger --preview` |
 | `project plan`, `project apply` | Plan and apply dependency-ordered `.soha/project.yaml` environments through live Gateway capabilities. | `soha project plan`, `soha project apply --yes` |
 | `resource read` | Read an AI Gateway MCP resource. | `soha resource read soha://k8s/runtime --context-json '{"clusterId":"local"}'` |
@@ -491,12 +506,16 @@ codes are `0` for success/help, `1` for validation, execution, API, or terminal
 operation failures, `2` for a missing/unknown top-level command or malformed
 flag, and `130` for interrupted execution.
 
+For AI chat recovery, use `soha ai chat request SESSION --request-id ID` to inspect the original request. `native-request` remains a compatible alias. If a stream outcome is unknown, retain the original identifiers and inspect the request, run events, and session messages; do not resend automatically. Recovery decisions and historical Native reconciliation remain server-authoritative.
+
+### Explicit Non-CLI Scope
+
+Interactive 3D visualization features — specifically the **3D Space Map** (`/space` interactive office canvas, avatar customizer, and spatial movement) — are Web-only visual experiences and are explicitly out of scope for `soha-cli` and MCP tools.
+
 ## License
 
 This repository is licensed under the Apache License 2.0. See
 [LICENSE](./LICENSE) for the full license text.
-
-For AI chat recovery, use `soha ai chat request SESSION --request-id ID` to inspect the original request. `native-request` remains a compatible alias. If a stream outcome is unknown, retain the original identifiers and inspect the request, run events, and session messages; do not resend automatically. Recovery decisions and historical Native reconciliation remain server-authoritative.
 
 ## Qualify an already published npm release
 

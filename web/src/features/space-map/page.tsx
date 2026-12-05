@@ -126,6 +126,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
   const permissionQuery = usePermissionSnapshot()
   const permission = readableQueryData(permissionQuery)?.data
   const canReadMachineRoom = hasPermission(permission, 'space_map.machine_room.view')
+  const canUseAI = hasPermission(permission, 'observe.ai.chat')
   const canRead =
     hasPermission(permission, 'identity.portal.view') &&
     (scenario !== 'machine_room' || canReadMachineRoom)
@@ -454,7 +455,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
       />
       {canManage ? (
         <>
-          {scenario !== 'machine_room' && !draw.active ? (
+          {scenario !== 'machine_room' && canUseAI && !draw.active ? (
             <Button
               icon={<RobotOutlined />}
               type="primary"
@@ -601,13 +602,15 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                 {canManage ? (
                   <Space wrap>
                     {scenario !== 'machine_room' ? (
-                      <Button
-                        icon={<RobotOutlined />}
-                        type="primary"
-                        onClick={() => setImportModalOpen(true)}
-                      >
-                        {text('AI 导入座位图', 'AI Import Seat Map')}
-                      </Button>
+                      canUseAI ? (
+                        <Button
+                          icon={<RobotOutlined />}
+                          type="primary"
+                          onClick={() => setImportModalOpen(true)}
+                        >
+                          {text('AI 导入座位图', 'AI Import Seat Map')}
+                        </Button>
+                      ) : null
                     ) : (
                       <Button
                         icon={<BuildOutlined />}
@@ -638,13 +641,15 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                 {canManage ? (
                   <Space wrap>
                     {scenario !== 'machine_room' ? (
-                      <Button
-                        icon={<RobotOutlined />}
-                        type="primary"
-                        onClick={() => setImportModalOpen(true)}
-                      >
-                        {text('AI 导入座位图', 'AI Import Seat Map')}
-                      </Button>
+                      canUseAI ? (
+                        <Button
+                          icon={<RobotOutlined />}
+                          type="primary"
+                          onClick={() => setImportModalOpen(true)}
+                        >
+                          {text('AI 导入座位图', 'AI Import Seat Map')}
+                        </Button>
+                      ) : null
                     ) : (
                       <Button
                         icon={<BuildOutlined />}
@@ -1079,6 +1084,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
           open={avatarModalOpen}
           userId={userId}
           displayName={peopleById.get(userId)?.displayName}
+          canUseAI={canUseAI}
           onClose={() => setAvatarModalOpen(false)}
         />
       ) : null}

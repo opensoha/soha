@@ -22,10 +22,10 @@ import (
 )
 
 const (
-	PermissionView    = "docker.dlp-policy.view"
-	PermissionUpdate  = "docker.dlp-policy.update"
-	PermissionPublish = "docker.dlp-policy.publish"
-	PermissionEvents  = "docker.dlp-events.view"
+	PermissionView    = appaccess.PermDockerDLPPolicyView
+	PermissionUpdate  = appaccess.PermDockerDLPPolicyUpdate
+	PermissionPublish = appaccess.PermDockerDLPPolicyPublish
+	PermissionEvents  = appaccess.PermDockerDLPEventsView
 )
 
 type Store interface {

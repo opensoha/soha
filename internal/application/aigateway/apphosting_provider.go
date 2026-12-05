@@ -166,7 +166,38 @@ func schemaWithAppID(componentName string, appIDProp map[string]any, required []
 func (p *appHostingCapabilityProvider) Tools() []domainaigateway.ToolCapability       { return p.tools }
 func (*appHostingCapabilityProvider) Resources() []domainaigateway.ResourceCapability { return nil }
 func (*appHostingCapabilityProvider) Prompts() []domainaigateway.PromptCapability     { return nil }
-func (*appHostingCapabilityProvider) Skills() []domainaigateway.SkillCapability       { return nil }
+func (*appHostingCapabilityProvider) Skills() []domainaigateway.SkillCapability {
+	return []domainaigateway.SkillCapability{
+		{
+			ID:          "app-hosting-publisher",
+			Name:        "App Hosting Publisher",
+			Category:    "delivery",
+			Description: "Publish, configure visibility, maintain, govern approvals, inspect logs/runtime usage, and roll back workspace hosted applications.",
+			CapabilityRefs: []string{
+				"apphosting.audience.search",
+				"apphosting.apps.list",
+				"apphosting.apps.create",
+				"apphosting.apps.get",
+				"apphosting.apps.visibility.set",
+				"apphosting.apps.maintainers",
+				"apphosting.apps.offline",
+				"apphosting.apps.online",
+				"apphosting.apps.preflight",
+				"apphosting.apps.revisions.list",
+				"apphosting.apps.rollback",
+				"apphosting.workspace.publish",
+				"apphosting.approvals.list",
+				"apphosting.approvals.decide",
+				"apphosting.apps.suspend",
+				"apphosting.apps.unsuspend",
+				"apphosting.revisions.logs.read",
+				"apphosting.runtime_usage.read",
+			},
+			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAppHostingAppsView},
+			RequiredScopes: []string{"aiClient", "skill"},
+		},
+	}
+}
 
 func (p *appHostingCapabilityProvider) InvokeTool(ctx context.Context, principal domainidentity.Principal, tool domainaigateway.ToolCapability, input map[string]any) (any, map[string]any, error) {
 	if p == nil || p.service == nil {

@@ -17,7 +17,7 @@ func TestReleaseWorkflowVerifiesPublishedAssets(t *testing.T) {
 		"environment: release-agent",
 		"release-control.py verify --component agent",
 		"--mode declared --consumer agent",
-		"REQUESTED_CONTRACTS_REF: v0.2.0",
+		"REQUESTED_CONTRACTS_REF: " + declaredAgentContractsVersion(t) + "\n",
 		"publish-release-assets.py --component agent",
 		"ghcr.io/opensoha/soha-agent:v${{ needs.verify.outputs.version }}",
 		"ghcr.io/opensoha/soha-buildpacks-agent:daemonless-v${{ needs.verify.outputs.version }}",
@@ -44,6 +44,29 @@ func TestReleaseWorkflowVerifiesPublishedAssets(t *testing.T) {
 			t.Fatalf("Root Agent release retains forbidden source or tag route %q", forbidden)
 		}
 	}
+}
+
+func declaredAgentContractsVersion(t *testing.T) string {
+	t.Helper()
+
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot resolve test file path")
+	}
+	agentRoot := filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
+	content, err := os.ReadFile(filepath.Join(agentRoot, "go.mod"))
+	if err != nil {
+		t.Fatalf("read Agent go.mod: %v", err)
+	}
+	for line := range strings.SplitSeq(string(content), "\n") {
+		requirement := strings.TrimPrefix(strings.TrimSpace(line), "require ")
+		fields := strings.Fields(requirement)
+		if len(fields) >= 2 && fields[0] == "github.com/opensoha/soha/contracts" && strings.HasPrefix(fields[1], "v") {
+			return fields[1]
+		}
+	}
+	t.Fatal("Agent go.mod does not declare a Contracts module version")
+	return ""
 }
 
 func readReleaseWorkflow(t *testing.T) string {

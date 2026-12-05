@@ -82,6 +82,7 @@ import {
 import { getNormalizedBranding, useBrandingSettings } from '@/features/settings'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
+import { getAccessibleCommandShortcuts } from './workbench-shortcuts'
 import {
   ACCENT_PRESETS,
   CORNER_RADIUS_PRESETS,
@@ -687,6 +688,12 @@ export function AppLayout() {
         path: '/portal/profile',
       },
       {
+        id: '/account/endpoint-devices',
+        label: t('route.account-endpoint-devices.title', localeCode === 'en_US' ? 'My Devices' : '我的设备'),
+        icon: resolveMenuIcon('desktop'),
+        path: '/account/endpoint-devices',
+      },
+      {
         id: '/about',
         label: t('layout.about', '关于'),
         icon: resolveMenuIcon('info'),
@@ -944,7 +951,12 @@ export function AppLayout() {
     if (
       currentMeta.id === 'provider-portal-security' ||
       currentMeta.id === 'provider-portal-profile' ||
-      currentMeta.id === 'provider-portal-application-detail'
+      currentMeta.id === 'provider-portal-application-detail' ||
+      currentMeta.id === 'provider-portal-inbox' ||
+      currentMeta.id === 'provider-portal-colleague-works' ||
+      currentMeta.id === 'provider-portal-my-apps' ||
+      currentMeta.id === 'provider-portal-colleague-author' ||
+      currentMeta.id === 'provider-portal-space-map'
     ) {
       routes.push({
         name: currentWorkbenchOption?.label ?? t('route.provider-portal.title', '门户首页'),
@@ -1149,6 +1161,19 @@ export function AppLayout() {
       })
     }
     visitNav(primaryNav)
+
+    const seenPaths = new Set(entries.map((entry) => entry.meta))
+    getAccessibleCommandShortcuts(snapshot).forEach((shortcut) => {
+      if (seenPaths.has(shortcut.path)) return
+      entries.push({
+        group: navGroup,
+        icon: resolveMenuIcon(shortcut.iconKey) ?? <SearchOutlined />,
+        id: `shortcut-${shortcut.id}`,
+        label: localeCode === 'en_US' ? shortcut.commandLabelEn : shortcut.commandLabelZh,
+        meta: shortcut.path,
+        onRun: () => navigate(shortcut.path),
+      })
+    })
 
     const wbGroup = localeCode === 'zh_CN' ? '切换工作台' : 'Switch Workbench'
     workbenchOptions.forEach((wb) => {

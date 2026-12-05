@@ -59,7 +59,7 @@ test('Task136 B8 reviews signed releases and rolls back with storage references 
     if (path === '/access/permission-snapshot') {
       const snapshot = permissions(true, true)
       snapshot.data.permissionKeys.push(
-        'plugin.manage',
+        'plugin.configure',
         'plugin.lifecycle',
         'plugin.remove',
         'settings.system-integrations.view',
@@ -814,7 +814,7 @@ test('Task136 B9 isolates and live-syncs the real plugin sandbox iframe, then su
     const path = url.pathname.replace(/^\/api\/v1/, '')
     if (path === '/access/permission-snapshot') {
       const snapshot = permissions(true, true)
-      snapshot.data.permissionKeys.push('plugin.manage')
+      snapshot.data.permissionKeys.push('plugin.configure', 'plugin.lifecycle', 'plugin.remove')
       return { body: snapshot }
     }
     if (path === '/plugins/installed' && method === 'GET') return { body: { data: [] } }

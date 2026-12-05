@@ -87,6 +87,25 @@ tools:
     riskLevel: read
     requiredScopes:
       - cluster
+      - namespace
+  - name: k8s.tls_certificates.list
+    description: List cluster TLS certificate bindings and issuance state across authorized namespaces.
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.secrets.certificate.read
+    description: Read parsed public X.509 certificate metadata from a TLS Secret without exposing Secret data.
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.workloads.finops.read
+    description: Read 14-day workload FinOps utilization recommendations and right-sizing signals.
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
   - name: k8s.pods.list
     description: List pods in the scoped namespace.
     riskLevel: read

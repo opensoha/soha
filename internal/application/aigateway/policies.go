@@ -69,9 +69,8 @@ func (s *Service) authorizeToolGrant(ctx context.Context, principal domainidenti
 	if err != nil {
 		return false, err
 	}
-	meshProject := assistantMeshProjectGrantRequired(ctx)
-	if meshProject && (tool.Name != "docker.projects.get" || len(grants) == 0) {
-		return false, apperrors.ErrAccessDenied
+	if err := validateAssistantMeshToolGrantContext(ctx, tool, grants); err != nil {
+		return false, err
 	}
 	if len(grants) == 0 {
 		return false, nil
@@ -82,8 +81,8 @@ func (s *Service) authorizeToolGrant(ctx context.Context, principal domainidenti
 	}
 	requiresApproval := false
 	for _, scope := range capabilityInvocationScopes(ctx, tool.Name, invocationScope) {
-		if meshProject && !hasAssistantMeshProjectGrant(tool, grants, permissionKeys, scope) {
-			return false, apperrors.ErrAccessDenied
+		if err := validateAssistantMeshToolGrantScope(ctx, tool, grants, permissionKeys, scope); err != nil {
+			return false, err
 		}
 		allowed, approval, reason := toolAllowedByGrantsForInvocation(tool, grants, permissionKeys, scope)
 		if !allowed {
@@ -94,10 +93,43 @@ func (s *Service) authorizeToolGrant(ctx context.Context, principal domainidenti
 	return requiresApproval, nil
 }
 
+func validateAssistantMeshToolGrantContext(ctx context.Context, tool domainaigateway.ToolCapability, grants []domainaigateway.ToolGrant) error {
+	meshProject := assistantMeshProjectGrantRequired(ctx)
+	meshTool, meshToolRequired := assistantMeshToolGrantName(ctx)
+	if !meshProject && !meshToolRequired {
+		return nil
+	}
+	if tool.RiskLevel != domainaigateway.RiskLevelRead || tool.RequiresApproval || len(grants) == 0 {
+		return apperrors.ErrAccessDenied
+	}
+	if meshProject && tool.Name != "docker.projects.get" {
+		return apperrors.ErrAccessDenied
+	}
+	if meshToolRequired && tool.Name != meshTool {
+		return apperrors.ErrAccessDenied
+	}
+	return nil
+}
+
+func validateAssistantMeshToolGrantScope(ctx context.Context, tool domainaigateway.ToolCapability, grants []domainaigateway.ToolGrant, permissions []string, scope map[string]string) error {
+	if assistantMeshProjectGrantRequired(ctx) && !hasAssistantMeshProjectGrant(tool, grants, permissions, scope) {
+		return apperrors.ErrAccessDenied
+	}
+	if _, ok := assistantMeshToolGrantName(ctx); ok && !hasAssistantMeshToolGrant(tool, grants, permissions, scope) {
+		return apperrors.ErrAccessDenied
+	}
+	return nil
+}
+
 type assistantMeshProjectGrantKey struct{}
+type assistantMeshToolGrantKey struct{}
 
 func WithAssistantMeshProjectGrant(ctx context.Context) context.Context {
 	return context.WithValue(ctx, assistantMeshProjectGrantKey{}, true)
+}
+
+func WithAssistantMeshToolGrant(ctx context.Context, toolName string) context.Context {
+	return context.WithValue(ctx, assistantMeshToolGrantKey{}, strings.TrimSpace(toolName))
 }
 
 func assistantMeshProjectGrantRequired(ctx context.Context) bool {
@@ -105,16 +137,80 @@ func assistantMeshProjectGrantRequired(ctx context.Context) bool {
 	return required
 }
 
+func assistantMeshToolGrantName(ctx context.Context) (string, bool) {
+	toolName, ok := ctx.Value(assistantMeshToolGrantKey{}).(string)
+	if !ok {
+		return "", false
+	}
+	return toolName, true
+}
+
+func assistantMeshRestrictedInvocation(ctx context.Context) bool {
+	if assistantMeshProjectGrantRequired(ctx) {
+		return true
+	}
+	_, ok := assistantMeshToolGrantName(ctx)
+	return ok
+}
+
 func hasAssistantMeshProjectGrant(tool domainaigateway.ToolCapability, grants []domainaigateway.ToolGrant, permissions []string, scope map[string]string) bool {
-	project := scope["projectId"]
-	if project == "" {
+	project := strings.TrimSpace(scope["projectId"])
+	if project == "" || project == "*" {
 		return false
 	}
 	return slices.ContainsFunc(grants, func(grant domainaigateway.ToolGrant) bool {
-		return grantEffect(grant.Effect) == "allow" && grantMatchesTool(grant.ToolName, tool.Name) &&
+		return grantEffect(grant.Effect) == "allow" && strings.TrimSpace(grant.ToolName) == tool.Name &&
 			hasAllPermissions(permissions, grant.PermissionKeys) && gatewayResourceScopeMatches(grant.ResourceScopes, scope) &&
 			slices.Contains(gatewayResourceScopeValues(grant.ResourceScopes, "projectId", "dockerProject"), project)
 	})
+}
+
+func hasAssistantMeshToolGrant(tool domainaigateway.ToolCapability, grants []domainaigateway.ToolGrant, permissions []string, scope map[string]string) bool {
+	if tool.Name == "docker.projects.get" {
+		return hasAssistantMeshProjectGrant(tool, grants, permissions, scope)
+	}
+	return slices.ContainsFunc(grants, func(grant domainaigateway.ToolGrant) bool {
+		if grantEffect(grant.Effect) != "allow" || strings.TrimSpace(grant.ToolName) != tool.Name {
+			return false
+		}
+		if !hasAllPermissions(permissions, grant.PermissionKeys) || !gatewayResourceScopeMatches(grant.ResourceScopes, scope) {
+			return false
+		}
+		return assistantMeshExplicitScopeMatch(grant.ResourceScopes, scope)
+	})
+}
+
+func assistantMeshExplicitScopeMatch(resourceScopes map[string]any, scope map[string]string) bool {
+	for _, value := range scope {
+		if strings.TrimSpace(value) == "*" {
+			return false
+		}
+	}
+	pinnedKeys := []struct {
+		scopeKey string
+		aliases  []string
+		required bool
+	}{
+		{"projectId", []string{"projectId", "dockerProject"}, true},
+		{"clusterId", []string{"clusterId", "cluster"}, true},
+		{"applicationId", []string{"applicationId", "application"}, true},
+		{"namespace", []string{"namespace"}, false},
+		{"applicationEnvironmentId", []string{"applicationEnvironmentId", "environmentId", "environment"}, false},
+	}
+	for _, pinned := range pinnedKeys {
+		requested := strings.TrimSpace(scope[pinned.scopeKey])
+		if requested == "" {
+			continue
+		}
+		allowed := gatewayResourceScopeValues(resourceScopes, pinned.aliases...)
+		if !pinned.required && len(allowed) == 0 {
+			continue
+		}
+		if slices.Contains(allowed, "*") || !slices.Contains(allowed, requested) {
+			return false
+		}
+	}
+	return true
 }
 func (s *Service) filterToolsByGrants(ctx context.Context, principal domainidentity.Principal, aiClientID string, tools []domainaigateway.ToolCapability, permissionKeys []string) ([]domainaigateway.ToolCapability, int, error) {
 	grants, err := s.activeToolGrants(ctx, principal, aiClientID)
@@ -457,7 +553,7 @@ func activeItemsForPrincipal[T any](principal domainidentity.Principal, aiClient
 	return out, nil
 }
 func (s *Service) ListAIClients(ctx context.Context, principal domainidentity.Principal) ([]domainaigateway.AIClient, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.clients.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayClientsView); err != nil {
 		return nil, err
 	}
 	repo := s.clientRepository()
@@ -535,7 +631,7 @@ func (s *Service) UpdateAIClient(ctx context.Context, principal domainidentity.P
 	return updated, nil
 }
 func (s *Service) ListToolGrants(ctx context.Context, principal domainidentity.Principal, filter domainaigateway.ToolGrantFilter) ([]domainaigateway.ToolGrant, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.grants.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayGrantsView); err != nil {
 		return nil, err
 	}
 	repo := s.toolGrantRepository()
@@ -594,7 +690,7 @@ func (s *Service) DeleteToolGrant(ctx context.Context, principal domainidentity.
 	return nil
 }
 func (s *Service) ListAccessPolicies(ctx context.Context, principal domainidentity.Principal, filter domainaigateway.AccessPolicyFilter) ([]domainaigateway.AccessPolicy, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.policies.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayPoliciesView); err != nil {
 		return nil, err
 	}
 	repo := s.accessPolicyRepository()
@@ -685,7 +781,7 @@ func (s *Service) DeleteAccessPolicy(ctx context.Context, principal domainidenti
 	return nil
 }
 func (s *Service) ListSkillBindings(ctx context.Context, principal domainidentity.Principal, filter domainaigateway.SkillBindingFilter) ([]domainaigateway.SkillBinding, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, "ai.gateway.skills.view"); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewaySkillsView); err != nil {
 		return nil, err
 	}
 	repo := s.skillBindingRepository()

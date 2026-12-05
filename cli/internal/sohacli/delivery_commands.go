@@ -13,6 +13,15 @@ import (
 )
 
 func runDelivery(ctx context.Context, args []string, rt Runtime) error {
+	if len(args) >= 2 && args[0] == "applications" && isDeliveryApplicationOpsAction(args[1]) {
+		return runDeliveryApplicationOps(ctx, args[1], args[2:], rt)
+	}
+	if len(args) > 0 && args[0] == "template-updates" {
+		return runDeliveryTemplateUpdates(ctx, args[1:], rt)
+	}
+	if len(args) > 0 && (args[0] == "build-templates" || args[0] == "deployment-templates") {
+		return runDeliveryTemplateResource(ctx, args[0], args[1:], rt)
+	}
 	if len(args) >= 2 && isDeliveryWorkbench(args[0], args[1]) {
 		return runDeliveryWorkbench(ctx, args[0], args[1], args[2:], rt)
 	}

@@ -1,0 +1,133 @@
+schemaVersion: opensoha.dev/mcp-preset/v1
+id: platform-ops
+name: Platform Operations Change and Backup
+version: 0.1.0
+description: Approval-bound AI Gateway tools for conditional Kubernetes mutations, Pod exec receipts/assessment, and encrypted platform backups.
+riskLevel: high
+skillRefs:
+  - k8s-operator
+  - k8s-pod-executor
+  - platform-backup-operator
+platformCapabilityRefs:
+  - cluster.inventory
+  - workload.mutations
+  - resource.yaml.apply
+  - pod.exec
+  - configuration.inventory
+requiredScopes:
+  - cluster
+  - namespace
+  - pod
+tools:
+  - name: k8s.resources.identity.read
+    description: Read Kubernetes Resource Identity
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.resources.conditional.preflight
+    description: Preflight Conditional Resource Update
+    riskLevel: analyze
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.resources.conditional.update
+    description: Update Reviewed Kubernetes Resource
+    riskLevel: high
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.resources.conditional.delete
+    description: Request Reviewed Resource Deletion
+    riskLevel: high
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.resources.conditional.assess
+    description: Verify Original Conditional Resource Effect
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.workloads.conditional.preflight
+    description: Preflight Reviewed Workload Action
+    riskLevel: analyze
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.workloads.conditional.action
+    description: Perform Reviewed Workload Action
+    riskLevel: high
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.workloads.scale
+    description: Request Reviewed Workload Scale
+    riskLevel: high
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.workloads.scale.assess
+    description: Verify Original Scale and Current Desired Replicas
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+  - name: k8s.deployments.rollout_status
+    description: Read Deployment Rollout Status
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+      - deployment
+  - name: k8s.pods.exec
+    description: Execute Reviewed Pod Arguments
+    riskLevel: high
+    requiredScopes:
+      - cluster
+      - namespace
+      - pod
+  - name: k8s.pods.exec.receipt
+    description: Read Original Pod Execution Receipt
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+      - pod
+  - name: k8s.pods.exec.assess
+    description: Assess Original Pod Process Completion
+    riskLevel: read
+    requiredScopes:
+      - cluster
+      - namespace
+      - pod
+  - name: backup.config.read
+    description: Read Backup Configuration
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: backup.records.list
+    description: List Control-Plane Backups
+    riskLevel: read
+    requiredScopes:
+      - aiClient
+      - skill
+  - name: backup.create
+    description: Create Control-Plane Backup
+    riskLevel: mutate
+    requiredScopes:
+      - aiClient
+      - skill
+resources:
+  - name: "soha://k8s/runtime"
+    description: Scoped Kubernetes runtime context for conditional mutations and Pod execution.
+    requiredScopes:
+      - cluster
+      - namespace
+guardrails:
+  - discover_live_capabilities
+  - plan_before_execute
+  - approval_required_for_execute
+  - original_uid_and_receipt_verification
+  - no_secret_output

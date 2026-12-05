@@ -33,6 +33,7 @@ func registerProtectedRoutes(protected *gin.RouterGroup, cfg cfgpkg.Config, deps
 	if deps.AIProduction != nil {
 		apiHandlers.RegisterAIProductionRoutes(aiRoutes, deps.AIProduction)
 	}
+	registerAssistantMeshRoutes(aiRoutes, deps)
 	registerOperationalAuditRoutes(protected, deps)
 	registerNetworkAccessRoutes(protected, deps)
 	registerAccessRoutes(protected, deps)
@@ -45,7 +46,6 @@ func registerProtectedRoutes(protected *gin.RouterGroup, cfg cfgpkg.Config, deps
 	registerProtectedAppHostingRoutes(protected, deps)
 	registerCompanionRoutes(protected, deps)
 	registerSettingsRoutes(protected, deps)
-	registerAssistantMeshRoutes(protected, deps)
 	registerSystemIntegrationRoutes(protected, deps)
 	registerSecretRoutes(protected, deps)
 }

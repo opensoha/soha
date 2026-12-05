@@ -16,6 +16,7 @@ export const networkAccessRoutes = defineRoutes([
       tabbar: false,
       navVisible: false,
       permissionKeysAny: [
+        'software.package.view',
         'network_access.endpoint_devices.view',
         'network_access.content_transfers.view',
         'network_access.content_destinations.view',
@@ -25,6 +26,7 @@ export const networkAccessRoutes = defineRoutes([
         'network_access.resources.view',
         'network_access.gateways.view',
         'network_access.mihomo_profiles.view',
+        'network_access.proxy_instances.view',
         'network_access.telemetry.view',
         'network_access.enrollments.view',
         'network_access.nas_bindings.view',
@@ -403,6 +405,10 @@ export const networkAccessRoutes = defineRoutes([
       navVisible: true,
       menuId: 'network-access-proxy-connections',
       permissionKey: 'network_access.proxy_instances.view',
+      permissionKeysAll: [
+        'network_access.proxy_instances.view',
+        'network_access.proxy_connections.view',
+      ],
     },
     shell: 'app',
     inheritMetaFrom: 'network-access',

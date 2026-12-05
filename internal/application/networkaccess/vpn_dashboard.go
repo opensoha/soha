@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	identity "github.com/opensoha/soha/internal/domain/identity"
 	domain "github.com/opensoha/soha/internal/domain/networkaccess"
 	ingest "github.com/opensoha/soha/internal/domain/networkingest"
@@ -26,7 +27,7 @@ type VPNMetricsReader interface {
 func (s *VPNService) SetVPNMetricsReader(reader VPNMetricsReader) { s.metrics = reader }
 
 func (s *VPNService) dashboardScopes(ctx context.Context, p identity.Principal, filter domain.VPNDashboardFilter) (VPNDashboardStore, []domain.VPNScope, error) {
-	if err := s.base.authorize(ctx, p, "network_access.vpn_dashboard.view"); err != nil {
+	if err := s.base.authorize(ctx, p, appaccess.PermNetworkAccessVPNDashboardView); err != nil {
 		return nil, nil, err
 	}
 	store, ok := s.profiles.(VPNDashboardStore)
@@ -42,7 +43,7 @@ func (s *VPNService) dashboardScopes(ctx context.Context, p identity.Principal, 
 	}
 	allowed := make([]domain.VPNScope, 0, len(scopes))
 	for _, scope := range scopes {
-		err := s.authorize(ctx, p, "network_access.vpn_dashboard.view", "NetworkVPNProfile", scope.ProfileID, scope.SiteID, scope.NetworkSpaceID)
+		err := s.authorize(ctx, p, appaccess.PermNetworkAccessVPNDashboardView, "NetworkVPNProfile", scope.ProfileID, scope.SiteID, scope.NetworkSpaceID)
 		if errors.Is(err, apperrors.ErrAccessDenied) {
 			continue
 		}
@@ -134,7 +135,7 @@ func (s *VPNService) dashboardGateways(ctx context.Context, p identity.Principal
 				continue
 			}
 			item := &domain.VPNGatewayMetrics{GatewayID: g.ID, Name: g.Name, Region: g.Region, ProviderCode: g.ProviderCode, ProviderName: g.ProviderName}
-			if err := s.authorize(ctx, p, "network_access.gateways.view", "NetworkGateway", g.ID, g.SiteID, ""); err == nil {
+			if err := s.authorize(ctx, p, appaccess.PermNetworkAccessGatewaysView, "NetworkGateway", g.ID, g.SiteID, ""); err == nil {
 				healthy := views[i].Available
 				item.Healthy, item.AcceptNewConnections, item.MaxSessions = &healthy, &g.AcceptNewConnections, &g.MaxSessions
 			} else if !errors.Is(err, apperrors.ErrAccessDenied) {

@@ -239,7 +239,8 @@ export function NetworkAccessPage() {
   )
   const gateways = useQuery(networkAccessQueries.gateways(LIST_FILTER, canViewGateways))
   const visibleGatewaysData = gateways.isEnabled === false ? undefined : readableQueryData(gateways)
-  const canViewNasBindings = can('network_access.nas_bindings.view')
+  const canViewNasBindings =
+    can('network_access.sites.view') || can('network_access.nas_bindings.view')
   const bindingSiteLookup = useQuery(
     networkAccessQueries.nasBinding(requestedBindingId, !settingsSiteId && canViewNasBindings),
   )

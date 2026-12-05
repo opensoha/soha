@@ -1,3 +1,4 @@
+import type { StructuredJSONMap } from '@opensoha/contracts/gen/ts/sohaapi'
 import type {
   IdentityOIDCClient,
   IdentityOIDCClientInput,
@@ -403,7 +404,7 @@ export function providerInputFromValues(values: ProviderFormValues): IdentityPro
   }
   return {
     applicationId: values.applicationId.trim(),
-    config,
+    config: config as StructuredJSONMap,
     enabled: Boolean(values.enabled),
     name: values.name.trim(),
     secretRefs: String(values.secretRefsJson ?? '').trim()

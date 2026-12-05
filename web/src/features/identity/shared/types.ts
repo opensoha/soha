@@ -1,3 +1,5 @@
+import type { StructuredJSONMap } from '@opensoha/contracts/gen/ts/sohaapi'
+
 export type IdentityProviderType = 'link' | 'oidc' | 'proxy' | 'saml'
 export type IdentityApplicationStatus = 'draft' | 'enabled' | 'disabled' | 'maintenance'
 export type IdentityAssignmentSubjectType = 'user' | 'role' | 'team' | 'tag'
@@ -39,7 +41,7 @@ export interface IdentityApplication {
   featured: boolean
   sortOrder: number
   status: IdentityApplicationStatus
-  metadata?: Record<string, unknown>
+  metadata?: StructuredJSONMap
   assignments?: IdentityApplicationAssignment[]
   favorite?: boolean
   lastLaunchedAt?: string
@@ -62,7 +64,7 @@ export interface IdentityApplicationInput {
   featured: boolean
   sortOrder: number
   status: IdentityApplicationStatus
-  metadata: Record<string, unknown>
+  metadata: StructuredJSONMap
   assignments: IdentityApplicationAssignment[]
 }
 

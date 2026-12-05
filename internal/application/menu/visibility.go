@@ -133,6 +133,7 @@ func observabilityAIMenuRule(id string) (visibilityRule, bool) {
 	case "monitoring-workbench":
 		return visibilityRule{permissions: []string{
 			appaccess.PermObserveMonitoringView,
+			appaccess.PermObserveAlertIntegrationsView,
 			appaccess.PermObserveAlertRulesView,
 			appaccess.PermObserveAlertsView,
 			appaccess.PermObserveNotificationsView,
@@ -182,10 +183,16 @@ func aiWorkbenchCapabilityMenuRule(id string) (visibilityRule, bool) {
 			appaccess.PermObserveAIView,
 			appaccess.PermObserveAIChatUse,
 			appaccess.PermAIKnowledgeView,
+			appaccess.PermAIKnowledgeConnectorsView,
+			appaccess.PermAIKnowledgeIngestionOperate,
 			appaccess.PermAIContextInspect,
 			appaccess.PermAIDataSourcesView,
 			appaccess.PermAIEvaluationsView,
 			appaccess.PermAIAgentProvidersView,
+			appaccess.PermAIAgentFleetView,
+			appaccess.PermAIEnvironmentsView,
+			appaccess.PermAIMemoryView,
+			appaccess.PermAIOperationsView,
 			appaccess.PermSettingsAIView,
 			appaccess.PermAIGatewayView,
 			appaccess.PermAIGatewayInvoke,
@@ -338,167 +345,166 @@ func computeMenuRule(id string) (visibilityRule, bool) {
 	}
 }
 
+var networkAccessMenuRules = map[string]visibilityRule{
+	// Structural containers are included only through their visible descendants.
+	"network-access-infrastructure": {},
+	"network-access-controls":       {},
+	"network-access-vpn":            {},
+	"network-access-monitoring":     {},
+	"network-access": {permissions: []string{
+		appaccess.PermSoftwarePackageView,
+		appaccess.PermNetworkAccessEndpointDevicesView,
+		appaccess.PermNetworkAccessContentTransfersView,
+		appaccess.PermNetworkAccessContentDestinationsView,
+		appaccess.PermNetworkAccessContentTransferEventsView,
+		appaccess.PermNetworkAccessSitesView,
+		appaccess.PermNetworkAccessSpacesView,
+		appaccess.PermNetworkAccessResourcesView,
+		appaccess.PermNetworkAccessGatewaysView,
+		appaccess.PermNetworkAccessMihomoProfilesView,
+		appaccess.PermNetworkAccessProxyInstancesView,
+		appaccess.PermNetworkAccessTelemetryView,
+		appaccess.PermNetworkAccessEnrollmentsView,
+		appaccess.PermNetworkAccessNASBindingsView,
+		appaccess.PermNetworkAccessAccessGrantsView,
+		appaccess.PermNetworkAccessPolicyView,
+		appaccess.PermNetworkAccessEndpointResponsePoliciesView, appaccess.PermNetworkAccessEndpointResponseEventsView, appaccess.PermNetworkAccessEndpointResponseEventsMaintenance,
+		appaccess.PermNetworkAccessVPNProfilesView, appaccess.PermNetworkAccessVPNSelectionPoliciesView, appaccess.PermNetworkAccessVPNDashboardView,
+	}},
+	"network-access-vpn-profiles":           {permissions: []string{appaccess.PermNetworkAccessVPNProfilesView}},
+	"network-access-vpn-selection-policies": {permissions: []string{appaccess.PermNetworkAccessVPNSelectionPoliciesView}},
+	"network-access-vpn-dashboard":          {permissions: []string{appaccess.PermNetworkAccessVPNDashboardView}},
+	"network-access-devices":                {permissions: []string{appaccess.PermNetworkAccessEndpointDevicesView}},
+	"network-access-user-admission":         {permissions: []string{appaccess.PermNetworkAccessSitesView}},
+	"network-access-sites":                  {permissions: []string{appaccess.PermNetworkAccessSitesView}},
+	"network-access-ssids":                  {permissions: []string{appaccess.PermNetworkAccessSitesView}},
+	"network-access-wifi":                   {permissions: []string{appaccess.PermNetworkAccessSitesView}},
+	"network-access-wired":                  {permissions: []string{appaccess.PermNetworkAccessSitesView}},
+	"network-access-nas-bindings":           {permissions: []string{appaccess.PermNetworkAccessSitesView}},
+	"network-access-site-profile-bindings":  {permissions: []string{appaccess.PermNetworkAccessSitesView}},
+	"network-access-sessions":               {permissions: []string{appaccess.PermNetworkAccessSitesView}},
+	"network-access-content-transfers":      {permissions: []string{appaccess.PermNetworkAccessContentTransfersView, appaccess.PermNetworkAccessContentDestinationsView, appaccess.PermNetworkAccessContentTransferEventsView}},
+	"network-access-endpoint-response":      {permissions: []string{appaccess.PermNetworkAccessEndpointResponsePoliciesView, appaccess.PermNetworkAccessEndpointResponseEventsView, appaccess.PermNetworkAccessEndpointResponseEventsMaintenance}},
+	"network-access-spaces":                 {permissions: []string{appaccess.PermNetworkAccessSpacesView}},
+	"network-access-resources":              {permissions: []string{appaccess.PermNetworkAccessResourcesView}},
+	"network-access-gateways":               {permissions: []string{appaccess.PermNetworkAccessGatewaysView}},
+	"network-access-mihomo-profiles":        {permissions: []string{appaccess.PermNetworkAccessMihomoProfilesView}},
+	"network-access-telemetry":              {permissions: []string{appaccess.PermNetworkAccessTelemetryView}},
+	"network-access-proxy-instances":        {permissions: []string{appaccess.PermNetworkAccessProxyInstancesView}},
+	"network-access-proxy-overview":         {permissions: []string{appaccess.PermNetworkAccessProxyInstancesView}},
+	"network-access-proxy-connections": {
+		permissions:         []string{appaccess.PermNetworkAccessProxyInstancesView},
+		requiredPermissions: []string{appaccess.PermNetworkAccessProxyConnectionsView},
+	},
+	"network-access-enrollments":   {permissions: []string{appaccess.PermNetworkAccessEnrollmentsView}},
+	"network-access-access-grants": {permissions: []string{appaccess.PermNetworkAccessAccessGrantsView}},
+	"network-access-policy":        {permissions: []string{appaccess.PermNetworkAccessPolicyView}},
+}
+
 func networkAccessMenuRule(id string) (visibilityRule, bool) {
-	switch id {
-	case "network-access-infrastructure", "network-access-controls", "network-access-vpn", "network-access-monitoring":
-		// Structural containers are included only through their visible descendants.
-		return visibilityRule{}, true
-	case "network-access":
-		return visibilityRule{permissions: []string{
-			appaccess.PermNetworkAccessEndpointDevicesView,
-			"network_access.content_transfers.view",
-			"network_access.content_destinations.view",
-			"network_access.content_transfer_events.view",
-			appaccess.PermNetworkAccessSitesView,
-			appaccess.PermNetworkAccessSpacesView,
-			appaccess.PermNetworkAccessResourcesView,
-			appaccess.PermNetworkAccessGatewaysView,
-			appaccess.PermNetworkAccessMihomoProfilesView,
-			appaccess.PermNetworkAccessTelemetryView,
-			appaccess.PermNetworkAccessEnrollmentsView,
-			"network_access.nas_bindings.view",
-			appaccess.PermNetworkAccessAccessGrantsView,
-			appaccess.PermNetworkAccessPolicyView,
-			"network_access.endpoint_response_policies.view", "network_access.endpoint_response_events.view",
-			"network_access.vpn_profiles.view", "network_access.vpn_selection_policies.view", "network_access.vpn_dashboard.view",
-		}}, true
-	case "network-access-vpn-profiles":
-		return visibilityRule{permissions: []string{"network_access.vpn_profiles.view"}}, true
-	case "network-access-vpn-selection-policies":
-		return visibilityRule{permissions: []string{"network_access.vpn_selection_policies.view"}}, true
-	case "network-access-vpn-dashboard":
-		return visibilityRule{permissions: []string{"network_access.vpn_dashboard.view"}}, true
-	case "network-access-devices":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessEndpointDevicesView}}, true
-	case "network-access-user-admission", "network-access-sites", "network-access-ssids", "network-access-wifi", "network-access-wired", "network-access-nas-bindings", "network-access-site-profile-bindings", "network-access-sessions":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessSitesView}}, true
-	case "network-access-settings", "network-access-radius-services", "network-access-endpoint-onboarding":
+	if id == "network-access-settings" || id == "network-access-radius-services" || id == "network-access-endpoint-onboarding" {
 		return networkAccessAdmissionMenuRule(id), true
-	case "network-access-content-transfers":
-		return visibilityRule{permissions: []string{"network_access.content_transfers.view", "network_access.content_destinations.view", "network_access.content_transfer_events.view"}}, true
-	case "network-access-endpoint-response":
-		return visibilityRule{permissions: []string{"network_access.endpoint_response_policies.view", "network_access.endpoint_response_events.view", "network_access.endpoint_response_events.maintenance"}}, true
-	case "network-access-spaces":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessSpacesView}}, true
-	case "network-access-resources":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessResourcesView}}, true
-	case "network-access-gateways":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessGatewaysView}}, true
-	case "network-access-mihomo-profiles":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessMihomoProfilesView}}, true
-	case "network-access-telemetry":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessTelemetryView}}, true
-	case "network-access-proxy-instances", "network-access-proxy-overview", "network-access-proxy-connections":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessProxyInstancesView}}, true
-	case "network-access-enrollments":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessEnrollmentsView}}, true
-	case "network-access-access-grants":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessAccessGrantsView}}, true
-	case "network-access-policy":
-		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessPolicyView}}, true
-	default:
-		return visibilityRule{}, false
 	}
+	rule, ok := networkAccessMenuRules[id]
+	return rule, ok
 }
 
 func networkAccessAdmissionMenuRule(id string) visibilityRule {
 	if id == "network-access-endpoint-onboarding" {
 		return visibilityRule{permissions: []string{appaccess.PermNetworkAccessEnrollmentsView, appaccess.PermSoftwarePackageView}}
 	}
-	permissions := []string{appaccess.PermNetworkAccessEnrollmentsView, "network_access.nas_bindings.view"}
+	permissions := []string{appaccess.PermNetworkAccessEnrollmentsView, appaccess.PermNetworkAccessNASBindingsView}
 	if id == "network-access-settings" {
 		permissions = append(permissions, appaccess.PermNetworkAccessSitesView)
 	}
 	return visibilityRule{permissions: permissions}
 }
 
+var identityOverviewMenuRule = visibilityRule{permissions: []string{
+	appaccess.PermSoftwarePackageView,
+	appaccess.PermAppHostingAdminView,
+	appaccess.PermAppHostingAdminManage,
+	appaccess.PermIdentityApplicationsView,
+	appaccess.PermIdentityProvidersView,
+	appaccess.PermIdentityOutpostsView,
+	appaccess.PermIdentityPoliciesView,
+	appaccess.PermIdentityAuditView,
+	appaccess.PermSystemAuditView,
+	appaccess.PermNetworkAccessEndpointDevicesView,
+	appaccess.PermNetworkAccessSitesView,
+	appaccess.PermNetworkAccessSpacesView,
+	appaccess.PermNetworkAccessResourcesView,
+	appaccess.PermNetworkAccessGatewaysView,
+	appaccess.PermNetworkAccessMihomoProfilesView,
+	appaccess.PermNetworkAccessProxyInstancesView,
+	appaccess.PermNetworkAccessTelemetryView,
+	appaccess.PermNetworkAccessEnrollmentsView,
+	appaccess.PermNetworkAccessNASBindingsView,
+	appaccess.PermNetworkAccessAccessGrantsView,
+	appaccess.PermNetworkAccessPolicyView,
+	appaccess.PermNetworkAccessContentTransfersView, appaccess.PermNetworkAccessContentDestinationsView, appaccess.PermNetworkAccessContentTransferEventsView,
+	appaccess.PermNetworkAccessEndpointResponsePoliciesView, appaccess.PermNetworkAccessEndpointResponseEventsView, appaccess.PermNetworkAccessEndpointResponseEventsMaintenance,
+	appaccess.PermNetworkAccessVPNProfilesView, appaccess.PermNetworkAccessVPNSelectionPoliciesView, appaccess.PermNetworkAccessVPNDashboardView,
+}}
+
+var settingsOverviewMenuRule = visibilityRule{permissions: []string{
+	appaccess.PermAccessUsersView,
+	appaccess.PermAccessRolesView,
+	appaccess.PermAccessGroupsView,
+	appaccess.PermAccessPoliciesView,
+	appaccess.PermAccessDirectoryView,
+	appaccess.PermSettingsIdentityView,
+	appaccess.PermSettingsAIView,
+	appaccess.PermSettingsBrandingView,
+	appaccess.PermSettingsSystemIntegrationsView,
+	appaccess.PermSettingsRuntimeConfigView,
+	appaccess.PermSettingsBackupView,
+	appaccess.PermSystemAnnouncementsView,
+	appaccess.PermSystemMenusView,
+	appaccess.PermSystemOnlineUsersView,
+	appaccess.PermSystemAuditView,
+	appaccess.PermSystemOperationsView,
+	appaccess.PermSecretView,
+}}
+
+var identitySystemMenuRules = map[string]visibilityRule{
+	"system": {permissions: []string{
+		appaccess.PermSystemOnlineUsersView,
+		appaccess.PermSystemAnnouncementsView,
+		appaccess.PermSystemMenusView,
+		appaccess.PermSystemAuditView,
+		appaccess.PermSystemOperationsView,
+	}},
+	"identity":                       identityOverviewMenuRule,
+	"identity-overview":              identityOverviewMenuRule,
+	"identity-software":              {permissions: []string{appaccess.PermSoftwarePackageView}},
+	"identity-app-hosting":           {permissions: []string{appaccess.PermAppHostingAdminView, appaccess.PermAppHostingAdminManage}},
+	"identity-applications":          {permissions: []string{appaccess.PermIdentityApplicationsView}},
+	"identity-providers":             {permissions: []string{appaccess.PermIdentityProvidersView}},
+	"identity-outposts":              {permissions: []string{appaccess.PermIdentityOutpostsView}},
+	"identity-policies":              {permissions: []string{appaccess.PermIdentityPoliciesView}},
+	"identity-login-records":         {permissions: []string{appaccess.PermIdentityAuditView, appaccess.PermSystemAuditView}},
+	"system-online-users":            {permissions: []string{appaccess.PermSystemOnlineUsersView}},
+	"announcements":                  {permissions: []string{appaccess.PermSystemAnnouncementsView}},
+	"menus":                          {permissions: []string{appaccess.PermSystemMenusView}},
+	"audit":                          {permissions: []string{appaccess.PermSystemAuditView}},
+	"operations":                     {permissions: []string{appaccess.PermSystemOperationsView}},
+	"settings":                       settingsOverviewMenuRule,
+	"settings-overview":              settingsOverviewMenuRule,
+	"settings-login":                 {permissions: []string{appaccess.PermSettingsIdentityView}},
+	"settings-branding":              {permissions: []string{appaccess.PermSettingsBrandingView}},
+	"settings-source-control":        {permissions: []string{appaccess.PermSettingsSystemIntegrationsView}},
+	"settings-secrets":               {permissions: []string{appaccess.PermSecretView}},
+	"settings-backup":                {permissions: []string{appaccess.PermSettingsBackupView}},
+	"settings-runtime-configuration": {permissions: []string{appaccess.PermSettingsRuntimeConfigView}},
+}
+
 func identitySystemMenuRule(id string) (visibilityRule, bool) {
 	if rule, ok := networkAccessMenuRule(id); ok {
 		return rule, true
 	}
-	switch id {
-	case "system":
-		return visibilityRule{permissions: []string{
-			appaccess.PermSystemOnlineUsersView,
-			appaccess.PermSystemAnnouncementsView,
-			appaccess.PermSystemMenusView,
-			appaccess.PermSystemAuditView,
-			appaccess.PermSystemOperationsView,
-		}}, true
-	case "identity", "identity-overview":
-		return visibilityRule{permissions: []string{
-			appaccess.PermSoftwarePackageView,
-			appaccess.PermAppHostingAdminView,
-			appaccess.PermAppHostingAdminManage,
-			appaccess.PermIdentityApplicationsView,
-			appaccess.PermIdentityProvidersView,
-			appaccess.PermIdentityOutpostsView,
-			appaccess.PermIdentityPoliciesView,
-			appaccess.PermIdentityAuditView,
-			appaccess.PermSystemAuditView,
-			appaccess.PermNetworkAccessEndpointDevicesView,
-			appaccess.PermNetworkAccessSitesView,
-			appaccess.PermNetworkAccessSpacesView,
-			appaccess.PermNetworkAccessResourcesView,
-			appaccess.PermNetworkAccessGatewaysView,
-			appaccess.PermNetworkAccessMihomoProfilesView,
-			appaccess.PermNetworkAccessTelemetryView,
-			appaccess.PermNetworkAccessEnrollmentsView,
-			appaccess.PermNetworkAccessAccessGrantsView,
-			appaccess.PermNetworkAccessPolicyView,
-			"network_access.endpoint_response_policies.view", "network_access.endpoint_response_events.view",
-		}}, true
-	case "identity-software":
-		return visibilityRule{permissions: []string{appaccess.PermSoftwarePackageView}}, true
-	case "identity-app-hosting":
-		return visibilityRule{permissions: []string{appaccess.PermAppHostingAdminView, appaccess.PermAppHostingAdminManage}}, true
-	case "identity-applications", "identity-providers", "identity-outposts", "identity-policies":
-		return visibilityRule{permissions: []string{"identity." + strings.TrimPrefix(id, "identity-") + ".view"}}, true
-	case "identity-login-records":
-		return visibilityRule{permissions: []string{appaccess.PermIdentityAuditView, appaccess.PermSystemAuditView}}, true
-	case "system-online-users":
-		return visibilityRule{permissions: []string{appaccess.PermSystemOnlineUsersView}}, true
-	case "announcements":
-		return visibilityRule{permissions: []string{appaccess.PermSystemAnnouncementsView}}, true
-	case "menus":
-		return visibilityRule{permissions: []string{appaccess.PermSystemMenusView}}, true
-	case "audit":
-		return visibilityRule{permissions: []string{appaccess.PermSystemAuditView}}, true
-	case "operations":
-		return visibilityRule{permissions: []string{appaccess.PermSystemOperationsView}}, true
-	case "settings", "settings-overview":
-		return visibilityRule{permissions: []string{
-			appaccess.PermAccessUsersView,
-			appaccess.PermAccessRolesView,
-			appaccess.PermAccessGroupsView,
-			appaccess.PermAccessPoliciesView,
-			appaccess.PermSettingsIdentityView,
-			appaccess.PermSettingsAIView,
-			appaccess.PermSettingsBrandingView,
-			appaccess.PermSettingsSystemIntegrationsView,
-			appaccess.PermSettingsRuntimeConfigView,
-			appaccess.PermSettingsBackupView,
-			appaccess.PermSystemMenusView,
-			appaccess.PermSystemOnlineUsersView,
-			appaccess.PermSystemAuditView,
-			appaccess.PermSystemOperationsView,
-			appaccess.PermSecretView,
-		}}, true
-	case "settings-login":
-		return visibilityRule{permissions: []string{appaccess.PermSettingsIdentityView}}, true
-	case "settings-branding":
-		return visibilityRule{permissions: []string{appaccess.PermSettingsBrandingView}}, true
-	case "settings-source-control":
-		return visibilityRule{permissions: []string{appaccess.PermSettingsSystemIntegrationsView}}, true
-	case "settings-secrets":
-		return visibilityRule{permissions: []string{appaccess.PermSecretView}}, true
-	case "settings-backup":
-		return visibilityRule{permissions: []string{appaccess.PermSettingsBackupView}}, true
-	case "settings-runtime-configuration":
-		return visibilityRule{permissions: []string{appaccess.PermSettingsRuntimeConfigView}}, true
-	default:
-		return visibilityRule{}, false
-	}
+	rule, ok := identitySystemMenuRules[id]
+	return rule, ok
 }
 
 var platformResourceMenus = map[string]struct {
@@ -546,6 +552,14 @@ var platformResourceMenus = map[string]struct {
 	"platform-access-control-rolebindings":          {group: "access-control", kind: "RoleBinding"},
 }
 
+var resourceMonitoringMenuPermissions = map[string]string{
+	"overview":  appaccess.PermPlatformResourceMonitoringOverviewView,
+	"cpu":       appaccess.PermPlatformResourceMonitoringCPUView,
+	"memory":    appaccess.PermPlatformResourceMonitoringMemoryView,
+	"conntrack": appaccess.PermPlatformResourceMonitoringConntrackView,
+	"pods":      appaccess.PermPlatformResourceMonitoringPodsView,
+}
+
 func platformFamilyMenuRule(id string) (visibilityRule, bool) {
 	if resource, ok := platformResourceMenus[id]; ok {
 		return visibilityRule{permissions: []string{appaccess.PlatformActionPermission(resource.group, resource.kind, "view")}}, true
@@ -562,17 +576,16 @@ func platformFamilyMenuRule(id string) (visibilityRule, bool) {
 	case id == "network-topology":
 		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkTopologyView}}, true
 	case id == "network-tls-certificates":
-		return visibilityRule{permissions: []string{"platform.network.ingresses.view", "platform.network.gateways.view"}}, true
+		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkIngressesView, appaccess.PermPlatformNetworkGatewaysView}}, true
 	case id == "network-routing":
-		return visibilityRule{permissions: []string{"platform.network.ingresses.view", "platform.network.ingress-classes.view", "platform.network.gateway-classes.view", "platform.network.gateways.view", "platform.network.http-routes.view", "platform.network.grpc-routes.view", "platform.network.backend-tls-policies.view", "platform.network.reference-grants.view"}}, true
+		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkIngressesView, appaccess.PermPlatformNetworkIngressClassesView, appaccess.PermPlatformNetworkGatewayClassesView, appaccess.PermPlatformNetworkGatewaysView, appaccess.PermPlatformNetworkHTTPRoutesView, appaccess.PermPlatformNetworkGRPCRoutesView, appaccess.PermPlatformNetworkBackendTLSPoliciesView, appaccess.PermPlatformNetworkReferenceGrantsView}}, true
 	case id == "network-backends":
-		return visibilityRule{permissions: []string{"platform.network.services.view", "platform.network.endpoint-slices.view"}}, true
+		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkServicesView, appaccess.PermPlatformNetworkEndpointSlicesView}}, true
 	case id == "resource-monitoring":
-		return visibilityRule{requiredPermissions: []string{appaccess.PermPlatformNodesView}, permissions: []string{"platform.resource-monitoring.overview.view", "platform.resource-monitoring.cpu.view", "platform.resource-monitoring.memory.view", "platform.resource-monitoring.conntrack.view", "platform.resource-monitoring.pods.view"}}, true
+		return visibilityRule{requiredPermissions: []string{appaccess.PermPlatformNodesView}, permissions: []string{appaccess.PermPlatformResourceMonitoringOverviewView, appaccess.PermPlatformResourceMonitoringCPUView, appaccess.PermPlatformResourceMonitoringMemoryView, appaccess.PermPlatformResourceMonitoringConntrackView, appaccess.PermPlatformResourceMonitoringPodsView}}, true
 	case strings.HasPrefix(id, "resource-monitoring-"):
-		view := strings.TrimPrefix(id, "resource-monitoring-")
-		if slices.Contains([]string{"overview", "cpu", "memory", "conntrack", "pods"}, view) {
-			return visibilityRule{requiredPermissions: []string{appaccess.PermPlatformNodesView}, permissions: []string{"platform.resource-monitoring." + view + ".view"}}, true
+		if permissionKey, ok := resourceMonitoringMenuPermissions[strings.TrimPrefix(id, "resource-monitoring-")]; ok {
+			return visibilityRule{requiredPermissions: []string{appaccess.PermPlatformNodesView}, permissions: []string{permissionKey}}, true
 		}
 		return visibilityRule{}, false
 	case id == "network":
@@ -621,4 +634,15 @@ func isVisibleByPermissions(item domainmenu.Record, permissionKeys []string) boo
 		}
 	}
 	return false
+}
+
+// PermissionRuleKeys exposes the configured visibility permission keys for one
+// built-in menu so bootstrap and parity guard tests can verify coverage and
+// active-permission alignment without duplicating visibility rules.
+func PermissionRuleKeys(item domainmenu.Record) (permissions []string, required []string, mapped bool) {
+	rule, ok := permissionRuleForMenu(item)
+	if !ok {
+		return nil, nil, false
+	}
+	return append([]string(nil), rule.permissions...), append([]string(nil), rule.requiredPermissions...), true
 }

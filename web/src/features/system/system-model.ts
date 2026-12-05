@@ -276,9 +276,32 @@ const WORKBENCH_ROOT_MENU_IDS = new Set([
   'monitoring-workbench',
   'identity',
   'settings',
+  'settings-extensions',
   'system',
   'access',
 ])
+
+const STRUCTURAL_CONTAINER_CHILD_MENU_IDS: Record<string, readonly string[]> = {
+  'network-access-infrastructure': [
+    'network-access-sites',
+    'network-access-spaces',
+    'network-access-gateways',
+  ],
+  'network-access-controls': [
+    'network-access-policy',
+    'network-access-access-grants',
+    'network-access-site-profile-bindings',
+  ],
+  'network-access-vpn': [
+    'network-access-vpn-profiles',
+    'network-access-vpn-selection-policies',
+  ],
+  'network-access-monitoring': [
+    'network-access-sessions',
+    'network-access-telemetry',
+    'network-access-vpn-dashboard',
+  ],
+}
 
 export function resolveMenuWorkbenchKey(item: Pick<MenuItem, 'id' | 'path'>): MenuWorkbenchSurface {
   const workbenchId = getMenuWorkbenchId(item)
@@ -572,6 +595,18 @@ export function getMenuDerivedPermissionKeys(
       ? route.permissionKeysAny
       : [resolveRoutePermission(route)].filter((value): value is string => Boolean(value))
     return [...(route.permissionKeysAll ?? []), ...viewKeys]
+  }
+
+  const containerChildIds = STRUCTURAL_CONTAINER_CHILD_MENU_IDS[item.id]
+  if (containerChildIds?.length) {
+    return compactUniqueStrings(
+      routeMeta
+        .filter((route) => {
+          const routeMenuId = resolveRouteMenuId(route)
+          return Boolean(routeMenuId && containerChildIds.includes(routeMenuId))
+        })
+        .flatMap(permissionKeysForRoute),
+    )
   }
 
   return compactUniqueStrings(

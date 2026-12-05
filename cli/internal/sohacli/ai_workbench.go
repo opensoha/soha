@@ -51,7 +51,7 @@ func runAIAssistant(ctx context.Context, args []string, rt Runtime) error {
 		return runAIWorkbench(ctx, "assistant", "ensure", args[1:], rt)
 	}
 	if len(args) < 2 {
-		return usageError{message: "ai assistant requires ensure, access <get|request>, sessions <list|create>, tasks list, or artifacts list"}
+		return usageError{message: "ai assistant requires environment, runtime, feed, ensure, access <get|request>, sessions <list|create>, tasks list, or artifacts list"}
 	}
 	return runAIWorkbench(ctx, "assistant-"+args[0], args[1], args[2:], rt)
 }

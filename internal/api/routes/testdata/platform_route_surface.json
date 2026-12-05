@@ -109,7 +109,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/access-control/rolebindings/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -139,7 +139,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/access-control/roles/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -169,7 +169,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/access-control/serviceaccounts/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -224,7 +224,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/configuration/configmaps/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -454,7 +454,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/configuration/secrets/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -869,7 +869,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/network/ingresses/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -964,7 +964,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/network/services/:serviceName/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -1104,7 +1104,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/storage/persistentvolumeclaims/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -1134,7 +1134,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/storage/persistentvolumes/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",
@@ -1164,7 +1164,7 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/storage/storageclasses/:name/yaml",
-      "classification": "internal"
+      "classification": "public"
     },
     {
       "method": "PUT",

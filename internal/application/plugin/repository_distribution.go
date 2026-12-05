@@ -128,7 +128,7 @@ func (s *Service) authorizePublisherAcknowledgement(ctx context.Context, actor d
 	if fingerprint == "" {
 		return nil
 	}
-	if err := s.authorizeRepository(ctx, actor, appaccess.PermPluginManage); err != nil {
+	if err := s.authorizeRepositoryManage(ctx, actor); err != nil {
 		return err
 	}
 	if !publisherFingerprintPattern.MatchString(fingerprint) {
@@ -295,6 +295,30 @@ func (s *Service) checkRepositoryMarketplaceBinding(ctx context.Context, claims 
 func (s *Service) authorizeRepository(ctx context.Context, actor domainidentity.Principal, permission string) error {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, actor, permission); err != nil {
 		return err
+	}
+	if actor.UserID == "" {
+		return apperrors.ErrUnauthorized
+	}
+	if s.repositories == nil {
+		return apperrors.ErrUnsupportedOperation
+	}
+	return nil
+}
+
+func (s *Service) authorizeRepositoryManage(ctx context.Context, actor domainidentity.Principal) error {
+	keys, err := appaccess.RuntimePermissionKeys(ctx, s.permissions, actor)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(keys, appaccess.PermPluginManage) {
+		// Seeded roles expand legacy plugin.manage into its canonical active grants.
+		required, err := appaccess.CanonicalAssignablePermissionKeys([]string{appaccess.PermPluginManage})
+		if err != nil {
+			return err
+		}
+		if len(required) == 0 || slices.ContainsFunc(required, func(key string) bool { return !slices.Contains(keys, key) }) {
+			return apperrors.ErrAccessDenied
+		}
 	}
 	if actor.UserID == "" {
 		return apperrors.ErrUnauthorized

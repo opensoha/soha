@@ -18,8 +18,8 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-const vmConnectPermission = "virtualization.vms.connect"
-const vmAccessPermission = "virtualization.vm_access.update"
+const vmConnectPermission = appaccess.PermVirtualizationVMsConnect
+const vmAccessPermission = appaccess.PermVirtualizationVMAccessUpdate
 
 func bindingDTO(binding domain.VMAccessBinding) sohaapi.VirtualMachineAccessBinding {
 	var result sohaapi.VirtualMachineAccessBinding
@@ -193,7 +193,7 @@ func (s *Service) ListCredentialReferences(ctx context.Context, principal domain
 			if _, err = s.GetOperation(ctx, principal, usage.TargetID); err != nil {
 				continue
 			}
-		} else if _, _, err = s.accessVM(ctx, principal, usage.VMID, "virtualization.vms.view"); err != nil {
+		} else if _, _, err = s.accessVM(ctx, principal, usage.VMID, appaccess.PermVirtualizationVMsView); err != nil {
 			continue
 		}
 		result = append(result, sohaapi.SecretReferenceUsage{TargetID: usage.TargetID, VMID: usage.VMID, Usage: usage.Usage, Version: usage.Version, BindingRevision: usage.BindingRevision, Status: usage.Status})

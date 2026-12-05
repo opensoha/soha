@@ -115,32 +115,62 @@ func (s *Service) moduleAvailable(item domainmenu.Record) bool {
 		return true
 	}
 	id, menuPath := strings.TrimSpace(item.ID), strings.TrimSpace(item.Path)
+	if id == "ai-workbench" || id == "ai-workbench-overview" {
+		return s.modules.ModuleEnabled("ai") || s.modules.ModuleEnabled("aiGateway")
+	}
+	if mod := moduleForMenu(id, menuPath); mod != "" {
+		return s.modules.ModuleEnabled(mod)
+	}
+	return true
+}
+
+func moduleForMenu(id, menuPath string) string {
 	switch {
 	case id == "home-workbench" || menuPath == "/portal":
-		return s.modules.ModuleEnabled("home")
+		return "home"
 	case strings.HasPrefix(menuPath, "/monitoring-workbench"):
-		return s.modules.ModuleEnabled("monitoring")
+		return "monitoring"
 	case strings.HasPrefix(menuPath, "/ai-gateway"):
-		return s.modules.ModuleEnabled("aiGateway")
-	case id == "ai-workbench" || id == "ai-workbench-overview":
-		return s.modules.ModuleEnabled("ai") || s.modules.ModuleEnabled("aiGateway")
+		return "aiGateway"
 	case strings.HasPrefix(menuPath, "/ai-workbench"):
-		return s.modules.ModuleEnabled("ai")
-	case strings.HasPrefix(menuPath, "/compute/virtualization") || strings.HasPrefix(id, "virtualization-workbench") || strings.HasPrefix(menuPath, "/virtualization"):
-		return s.modules.ModuleEnabled("virtualization")
-	case strings.HasPrefix(menuPath, "/compute/docker") || strings.HasPrefix(id, "docker-workbench") || strings.HasPrefix(menuPath, "/docker"):
-		return s.modules.ModuleEnabled("docker")
+		return "ai"
+	case isVirtualizationMenu(id, menuPath):
+		return "virtualization"
+	case isDockerMenu(id, menuPath):
+		return "docker"
 	case id == "compute-workbench" || strings.HasPrefix(id, "compute-workbench-"):
-		return s.modules.ModuleEnabled("compute")
+		return "compute"
+	case isSecurityMenu(id, menuPath):
+		return "security"
 	case isDeliveryMenuPath(menuPath):
-		return s.modules.ModuleEnabled("delivery")
+		return "delivery"
 	default:
-		return true
+		return ""
 	}
 }
 
+func isVirtualizationMenu(id, menuPath string) bool {
+	return strings.HasPrefix(menuPath, "/compute/virtualization") ||
+		strings.HasPrefix(id, "virtualization-workbench") ||
+		strings.HasPrefix(menuPath, "/virtualization")
+}
+
+func isDockerMenu(id, menuPath string) bool {
+	return strings.HasPrefix(menuPath, "/compute/docker") ||
+		strings.HasPrefix(menuPath, "/compute/runtimes") ||
+		strings.HasPrefix(id, "docker-workbench") ||
+		strings.HasPrefix(menuPath, "/docker")
+}
+
+func isSecurityMenu(id, menuPath string) bool {
+	return id == "identity" ||
+		strings.HasPrefix(menuPath, "/internal-workbench") ||
+		strings.HasPrefix(menuPath, "/network-access") ||
+		(strings.HasPrefix(menuPath, "/identity") && !strings.HasPrefix(menuPath, "/identity/audit"))
+}
+
 func isDeliveryMenuPath(menuPath string) bool {
-	for _, prefix := range []string{"/applications", "/application-environments", "/build-templates", "/deployment-templates", "/delivery", "/workflow-templates", "/release-board", "/workflows", "/releases", "/registries"} {
+	for _, prefix := range []string{"/applications", "/application-environments", "/build-templates", "/deployment-templates", "/delivery", "/workflow-templates", "/release-board", "/execution-history", "/workflows", "/releases", "/registries"} {
 		if strings.HasPrefix(menuPath, prefix) {
 			return true
 		}

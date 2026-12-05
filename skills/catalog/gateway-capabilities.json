@@ -1,15 +1,13 @@
 {
   "$schema": "../schemas/gateway-capability-catalog.schema.json",
   "schemaVersion": "opensoha.dev/gateway-capability-catalog/v1",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "source": {
     "repository": "github.com/opensoha/soha",
     "path": "internal/application/aigateway/catalog.go",
-    "syncStrategy": "stable-runtime entries are validated against the Soha Gateway defaultTools catalog before publishing; baseline-approved and reserved entries record the governed release matrix until runtime providers land."
+    "syncStrategy": "stable-runtime entries are validated against the Soha Gateway defaultTools catalog before publishing; reserved entries mark governed namespace boundaries without advertising unimplemented runtime tools."
   },
-  "plannedSkills": [
-    "gateway-governance"
-  ],
+  "plannedSkills": [],
   "tools": [
     {
       "name": "network_access.mihomo_profiles.list",
@@ -1723,7 +1721,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.workloads.view"
+        "platform.pods.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -1765,7 +1763,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.workloads.view"
+        "platform.pods.logs"
       ],
       "requiredScopes": [
         "cluster",
@@ -1811,7 +1809,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.workloads.view"
+        "platform.pods.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -1853,7 +1851,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.workloads.view"
+        "platform.deployment.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -1894,7 +1892,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.workloads.view"
+        "platform.deployment.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -1981,7 +1979,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.network.view"
+        "platform.network.services.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -2023,8 +2021,9 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.network.view",
-        "platform.workloads.view"
+        "platform.network.services.view",
+        "platform.pods.view",
+        "platform.network.ingresses.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -2067,7 +2066,13 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.network.view"
+        "platform.network.ingresses.view",
+        "platform.network.gateway-classes.view",
+        "platform.network.gateways.view",
+        "platform.network.http-routes.view",
+        "platform.network.backend-tls-policies.view",
+        "platform.network.grpc-routes.view",
+        "platform.network.reference-grants.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -2110,7 +2115,9 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.storage.view"
+        "platform.storage.persistent-volume-claims.view",
+        "platform.storage.persistent-volumes.view",
+        "platform.storage.storage-classes.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -2398,190 +2405,6 @@
       ]
     },
     {
-      "name": "delivery.build_templates.list",
-      "title": "List Build Templates",
-      "domain": "delivery",
-      "owningWorkbench": "delivery",
-      "owningService": "internal/application/build.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "delivery.build-templates.view"
-      ],
-      "requiredScopes": [
-        "application",
-        "environment"
-      ],
-      "mcpAdapterId": "delivery.v1",
-      "mcpToolName": "delivery.build_templates.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "delivery-developer"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "delivery",
-      "routeEvidence": [
-        "registerDeliveryRoutes"
-      ]
-    },
-    {
-      "name": "delivery.release_board.list",
-      "title": "List Release Board",
-      "domain": "delivery",
-      "owningWorkbench": "delivery",
-      "owningService": "internal/application/release.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "delivery.release-board.view"
-      ],
-      "requiredScopes": [
-        "application",
-        "environment"
-      ],
-      "mcpAdapterId": "delivery.v1",
-      "mcpToolName": "delivery.release_board.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "delivery-tester",
-        "incident-handoff"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "delivery",
-      "routeEvidence": [
-        "registerDeliveryRoutes"
-      ]
-    },
-    {
-      "name": "delivery.artifacts.list",
-      "title": "List Delivery Artifacts",
-      "domain": "delivery",
-      "owningWorkbench": "delivery",
-      "owningService": "internal/application/delivery.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "delivery.execution-tasks.view"
-      ],
-      "requiredScopes": [
-        "application",
-        "environment",
-        "executionTask"
-      ],
-      "mcpAdapterId": "delivery.v1",
-      "mcpToolName": "delivery.artifacts.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "delivery-tester",
-        "incident-handoff"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "delivery",
-      "routeEvidence": [
-        "registerDeliveryRoutes"
-      ]
-    },
-    {
-      "name": "delivery.runtime.application.detail",
-      "title": "Read Application Runtime Detail",
-      "domain": "delivery",
-      "owningWorkbench": "delivery",
-      "owningService": "internal/application/app.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "delivery.applications.view"
-      ],
-      "requiredScopes": [
-        "application",
-        "environment"
-      ],
-      "mcpAdapterId": "delivery.v1",
-      "mcpToolName": "delivery.runtime.application.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "delivery-developer",
-        "observability"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "delivery",
-      "routeEvidence": [
-        "registerDeliveryRoutes"
-      ]
-    },
-    {
-      "name": "delivery.runtime.workload.detail",
-      "title": "Read Delivery Workload Runtime Detail",
-      "domain": "delivery",
-      "owningWorkbench": "delivery",
-      "owningService": "internal/application/resource.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "delivery.applications.view",
-        "workspace.resource.view"
-      ],
-      "requiredScopes": [
-        "application",
-        "environment",
-        "cluster",
-        "namespace"
-      ],
-      "mcpAdapterId": "delivery.v1",
-      "mcpToolName": "delivery.runtime.workload.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "delivery-tester",
-        "k8s-sre",
-        "observability"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "delivery",
-      "routeEvidence": [
-        "registerDeliveryRoutes"
-      ]
-    },
-    {
       "name": "delivery.plans.confirm",
       "title": "Confirm Delivery Plan",
       "domain": "delivery",
@@ -2622,41 +2445,6 @@
       "routeEvidence": [
         "registerDeliveryRoutes",
         "registerAIGatewayRoutes"
-      ]
-    },
-    {
-      "name": "k8s.clusters.list",
-      "title": "List Clusters",
-      "domain": "k8s",
-      "owningWorkbench": "platform",
-      "owningService": "internal/application/cluster.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "platform.clusters.view"
-      ],
-      "requiredScopes": [
-        "cluster"
-      ],
-      "mcpAdapterId": "platform-native.v1",
-      "mcpToolName": "k8s.clusters.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "k8s-sre",
-        "cloud-local-presets"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "platform",
-      "routeEvidence": [
-        "registerPlatformRoutes"
       ]
     },
     {
@@ -2706,7 +2494,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.workloads.view"
+        "platform.workloads.overview.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -2743,7 +2531,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.configuration.view"
+        "platform.configuration.config-maps.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -2781,7 +2569,7 @@
       "permissionKeys": [
         "ai.gateway.invoke",
         "workspace.resource.view",
-        "platform.configuration.view"
+        "platform.configuration.secrets.view"
       ],
       "requiredScopes": [
         "cluster",
@@ -2810,42 +2598,6 @@
       ]
     },
     {
-      "name": "k8s.gateway_api.context",
-      "title": "Read Gateway API Context",
-      "domain": "k8s",
-      "owningWorkbench": "platform",
-      "owningService": "internal/application/resource.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "platform.network.view"
-      ],
-      "requiredScopes": [
-        "cluster",
-        "namespace"
-      ],
-      "mcpAdapterId": "platform-native.v1",
-      "mcpToolName": "k8s.gateway_api.context",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "k8s-sre",
-        "observability"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "platform",
-      "routeEvidence": [
-        "registerPlatformRoutes"
-      ]
-    },
-    {
       "name": "k8s.helm.releases.list",
       "title": "List Helm Releases",
       "domain": "k8s",
@@ -2859,7 +2611,8 @@
         "platform.helm.view"
       ],
       "requiredScopes": [
-        "cluster"
+        "cluster",
+        "namespace"
       ],
       "mcpAdapterId": "platform-native.v1",
       "mcpToolName": "k8s.helm.releases.list",
@@ -2879,1088 +2632,6 @@
       "moduleId": "platform",
       "routeEvidence": [
         "registerPlatformRoutes"
-      ]
-    },
-    {
-      "name": "k8s.resources.yaml.get",
-      "title": "Read Kubernetes Resource YAML",
-      "domain": "k8s",
-      "owningWorkbench": "platform",
-      "owningService": "internal/application/resource.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "workspace.resource.view"
-      ],
-      "requiredScopes": [
-        "cluster",
-        "namespace",
-        "resource"
-      ],
-      "mcpAdapterId": "platform-native.v1",
-      "mcpToolName": "k8s.resources.yaml.get",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "k8s-sre",
-        "security-change"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "credentials",
-        "secretRefs",
-        "tokens"
-      ],
-      "moduleId": "platform",
-      "routeEvidence": [
-        "registerPlatformRoutes"
-      ]
-    },
-    {
-      "name": "k8s.deployments.action.plan",
-      "title": "Plan Deployment Action",
-      "domain": "k8s",
-      "owningWorkbench": "platform",
-      "owningService": "internal/application/resource.Service",
-      "action": "plan",
-      "riskLevel": "analyze",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "platform.workloads.view"
-      ],
-      "requiredScopes": [
-        "cluster",
-        "namespace",
-        "deployment"
-      ],
-      "mcpAdapterId": "platform-native.v1",
-      "mcpToolName": "k8s.deployments.action.plan",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "k8s-sre",
-        "security-change"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "platform",
-      "routeEvidence": [
-        "registerPlatformRoutes"
-      ]
-    },
-    {
-      "name": "observability.summary.read",
-      "title": "Read Observability Summary",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.monitoring.view"
-      ],
-      "requiredScopes": [
-        "environment",
-        "cluster"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.summary.read",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.alerts.list",
-      "title": "List Alerts",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.alerts.view"
-      ],
-      "requiredScopes": [
-        "environment",
-        "cluster",
-        "namespace"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.alerts.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.alerts.detail",
-      "title": "Read Alert Detail",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.alerts.view"
-      ],
-      "requiredScopes": [
-        "alert"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.alerts.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.alert_events.list",
-      "title": "List Alert Events",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.events.view"
-      ],
-      "requiredScopes": [
-        "environment",
-        "cluster",
-        "namespace"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.alert_events.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.alert_events.detail",
-      "title": "Read Alert Event Detail",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.events.view"
-      ],
-      "requiredScopes": [
-        "alertEvent"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.alert_events.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.oncall.current",
-      "title": "Read Current On-call",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.oncall.view"
-      ],
-      "requiredScopes": [
-        "team",
-        "service",
-        "environment"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.oncall.current",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.oncall.route_resolve",
-      "title": "Resolve On-call Route",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "resolve",
-      "riskLevel": "analyze",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.oncall.view"
-      ],
-      "requiredScopes": [
-        "alert",
-        "team",
-        "service",
-        "environment"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.oncall.route_resolve",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.healing_runs.list",
-      "title": "List Healing Runs",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.healing.view"
-      ],
-      "requiredScopes": [
-        "environment",
-        "alert"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.healing_runs.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.metrics.context",
-      "title": "Build Metrics Context",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "context",
-      "riskLevel": "analyze",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.monitoring.view"
-      ],
-      "requiredScopes": [
-        "cluster",
-        "namespace",
-        "workload"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.metrics.context",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "k8s-sre"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.traces.hotspots",
-      "title": "Summarize Trace Hotspots",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "analyze",
-      "riskLevel": "analyze",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.monitoring.view"
-      ],
-      "requiredScopes": [
-        "service",
-        "environment"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.traces.hotspots",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.logs.query",
-      "title": "Query Logs",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "query",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.monitoring.view"
-      ],
-      "requiredScopes": [
-        "cluster",
-        "namespace",
-        "workload"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.logs.query",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "k8s-sre",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "logs"
-      ],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "observability.incident.context",
-      "title": "Build Incident Context",
-      "domain": "observability",
-      "owningWorkbench": "monitoring",
-      "owningService": "internal/application/monitoring.Service",
-      "action": "context",
-      "riskLevel": "analyze",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.alerts.view",
-        "observe.events.view",
-        "delivery.execution-tasks.view",
-        "workspace.resource.view"
-      ],
-      "requiredScopes": [
-        "alert",
-        "application",
-        "environment",
-        "cluster",
-        "namespace"
-      ],
-      "mcpAdapterId": "observability.v1",
-      "mcpToolName": "observability.incident.context",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "incident-handoff",
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "logs"
-      ],
-      "moduleId": "monitoring",
-      "routeEvidence": [
-        "registerMonitoringRoutes"
-      ]
-    },
-    {
-      "name": "docker.overview.read",
-      "title": "Read Docker Overview",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.overview.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "environment"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.overview.read",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator",
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.hosts.list",
-      "title": "List Docker Hosts",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.hosts.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "environment"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.hosts.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.hosts.detail",
-      "title": "Read Docker Host Detail",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.hosts.view"
-      ],
-      "requiredScopes": [
-        "dockerHost"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.hosts.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.projects.list",
-      "title": "List Docker Projects",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.projects.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "dockerProject",
-        "environment"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.projects.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.projects.detail",
-      "title": "Read Docker Project Detail",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.projects.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "dockerProject"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.projects.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.projects.runtime.logs",
-      "title": "Read Docker Project Runtime Logs",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "logs",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.projects.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "dockerProject",
-        "dockerService"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.projects.runtime.logs",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator",
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "logs"
-      ],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.services.list",
-      "title": "List Docker Services",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.services.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "dockerProject"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.services.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator",
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.services.detail",
-      "title": "Read Docker Service Detail",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.services.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "dockerService"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.services.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator",
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.ports.list",
-      "title": "List Docker Ports",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.ports.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "dockerProject"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.ports.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.templates.list",
-      "title": "List Docker Templates",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.templates.view"
-      ],
-      "requiredScopes": [
-        "dockerTemplate"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.templates.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.operations.list",
-      "title": "List Docker Operations",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.operations.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "dockerOperation"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.operations.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.operations.detail",
-      "title": "Read Docker Operation Detail",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.operations.view"
-      ],
-      "requiredScopes": [
-        "dockerOperation"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.operations.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
-      ]
-    },
-    {
-      "name": "docker.operations.logs",
-      "title": "Read Docker Operation Logs",
-      "domain": "docker",
-      "owningWorkbench": "docker",
-      "owningService": "internal/application/docker.Service",
-      "action": "logs",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.operations.view"
-      ],
-      "requiredScopes": [
-        "dockerOperation"
-      ],
-      "mcpAdapterId": "docker.v1",
-      "mcpToolName": "docker.operations.logs",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "logs"
-      ],
-      "moduleId": "docker",
-      "routeEvidence": [
-        "registerDockerRoutes"
       ]
     },
     {
@@ -3987,12 +2658,8 @@
       "skillRefs": [
         "docker-runtime-operator"
       ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -4147,478 +2814,6 @@
       ]
     },
     {
-      "name": "virtualization.overview.read",
-      "title": "Read Virtualization Overview",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.overview.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.overview.read",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator",
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.connections.list",
-      "title": "List Virtualization Connections",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.clusters.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.connections.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.connections.detail",
-      "title": "Read Virtualization Connection Detail",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.clusters.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.connections.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "credentials"
-      ],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.vms.list",
-      "title": "List Virtual Machines",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.vms.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection",
-        "namespace",
-        "vm"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.vms.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator",
-        "docker-runtime-operator"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.vms.detail",
-      "title": "Read Virtual Machine Detail",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.vms.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection",
-        "vm"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.vms.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator",
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.vms.metrics",
-      "title": "Read Virtual Machine Metrics",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.vms.metrics"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection",
-        "vm"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.vms.metrics",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator",
-        "observability"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.vms.console.metadata",
-      "title": "Read VM Console Metadata",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.vms.console"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection",
-        "vm"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.vms.console.metadata",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "tokens"
-      ],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.images.list",
-      "title": "List Virtualization Images",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.images.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection",
-        "image"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.images.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.flavors.list",
-      "title": "List Virtualization Flavors",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.flavors.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection",
-        "flavor"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.flavors.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator",
-        "docker-runtime-operator"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.operations.list",
-      "title": "List Virtualization Operations",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.operations.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection",
-        "virtualizationOperation"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.operations.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.operations.detail",
-      "title": "Read Virtualization Operation Detail",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.operations.view"
-      ],
-      "requiredScopes": [
-        "virtualizationOperation"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.operations.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "virtualization.operations.logs",
-      "title": "Read Virtualization Operation Logs",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "logs",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.operations.view"
-      ],
-      "requiredScopes": [
-        "virtualizationOperation"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.operations.logs",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "logs"
-      ],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
       "name": "virtualization.vms.create.plan",
       "title": "Plan Virtual Machine Create",
       "domain": "virtualization",
@@ -4644,12 +2839,8 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -4731,391 +2922,6 @@
       ]
     },
     {
-      "name": "virtualization.sync.trigger",
-      "title": "Trigger Virtualization Sync",
-      "domain": "virtualization",
-      "owningWorkbench": "virtualization",
-      "owningService": "internal/application/virtualization.Service",
-      "action": "execute",
-      "riskLevel": "execute",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.sync.sync"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection"
-      ],
-      "mcpAdapterId": "virtualization.v1",
-      "mcpToolName": "virtualization.sync.trigger",
-      "requiresApproval": true,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "virtualization",
-      "routeEvidence": [
-        "registerVirtualizationRoutes"
-      ]
-    },
-    {
-      "name": "ai.sessions.list",
-      "title": "List AI Sessions",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.view"
-      ],
-      "requiredScopes": [
-        "session"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.sessions.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "agent-runtime"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.sessions.detail",
-      "title": "Read AI Session Detail",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.view"
-      ],
-      "requiredScopes": [
-        "session"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.sessions.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "agent-runtime"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.messages.list",
-      "title": "List AI Messages",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.view"
-      ],
-      "requiredScopes": [
-        "session"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.messages.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "agent-runtime"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.analysis_runs.list",
-      "title": "List AI Analysis Runs",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.view"
-      ],
-      "requiredScopes": [
-        "session",
-        "analysisRun"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.analysis_runs.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "agent-runtime",
-        "observability"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.analysis_runs.detail",
-      "title": "Read AI Analysis Run Detail",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.view"
-      ],
-      "requiredScopes": [
-        "analysisRun"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.analysis_runs.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "agent-runtime",
-        "incident-handoff"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.inspection_tasks.list",
-      "title": "List AI Inspection Tasks",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.inspection.run"
-      ],
-      "requiredScopes": [
-        "inspectionTask"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.inspection_tasks.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "agent-runtime",
-        "observability"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.agent_providers.list",
-      "title": "List Agent Providers",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.view"
-      ],
-      "requiredScopes": [
-        "agentProvider"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.agent_providers.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "agent-runtime"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.agent_runs.list",
-      "title": "List Agent Runs",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.view"
-      ],
-      "requiredScopes": [
-        "agentRun"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.agent_runs.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "agent-runtime",
-        "incident-handoff"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.agent_runs.cancel",
-      "title": "Cancel Agent Run",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "execute",
-      "riskLevel": "execute",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.inspection.cancel"
-      ],
-      "requiredScopes": [
-        "agentRun"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.agent_runs.cancel",
-      "requiresApproval": true,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "agent-runtime"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
-      "name": "ai.toolsets.context",
-      "title": "Read AI Toolset Context",
-      "domain": "ai",
-      "owningWorkbench": "ai",
-      "owningService": "internal/application/copilot.Service",
-      "action": "context",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.ai.view"
-      ],
-      "requiredScopes": [
-        "session",
-        "dataSource"
-      ],
-      "mcpAdapterId": "ai-workbench.v1",
-      "mcpToolName": "ai.toolsets.context",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "agent-runtime",
-        "observability"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "secretRefs"
-      ],
-      "moduleId": "ai",
-      "routeEvidence": [
-        "registerCopilotRoutes"
-      ]
-    },
-    {
       "name": "knowledge.search",
       "title": "Search Knowledge",
       "domain": "knowledge",
@@ -5182,12 +2988,8 @@
         "knowledge-curator",
         "ai-evaluation-engineer"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5220,12 +3022,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5258,12 +3056,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5298,12 +3092,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5338,12 +3128,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5378,12 +3164,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5417,12 +3199,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5456,12 +3234,8 @@
         "gateway-governance",
         "security-change"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5494,12 +3268,8 @@
         "gateway-governance",
         "security-change"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5533,12 +3303,8 @@
         "gateway-governance",
         "security-change"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5576,12 +3342,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5614,12 +3376,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5654,12 +3412,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5693,12 +3447,8 @@
         "gateway-governance",
         "observability"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5731,12 +3481,8 @@
       "skillRefs": [
         "gateway-governance"
       ],
-      "resourceRefs": [
-        "soha://gateway/governance"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -5751,7 +3497,7 @@
       "name": "plugins.marketplace.search",
       "title": "Search Plugin Marketplace",
       "domain": "plugins",
-      "owningWorkbench": "plugins",
+      "owningWorkbench": "settings",
       "owningService": "internal/application/plugin.Service",
       "action": "search",
       "riskLevel": "read",
@@ -5760,70 +3506,34 @@
         "plugin.view"
       ],
       "requiredScopes": [
-        "plugin"
+        "aiClient",
+        "skill"
       ],
       "mcpAdapterId": "plugins.v1",
       "mcpToolName": "plugins.marketplace.search",
       "requiresApproval": false,
-      "status": "baseline-approved",
+      "status": "stable-runtime",
       "skillRefs": [
         "plugin-administration"
       ],
-      "resourceRefs": [
-        "soha://plugins/catalog"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
       },
       "redaction": [],
-      "moduleId": "plugins",
+      "moduleId": "settings",
       "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.marketplace.detail",
-      "title": "Read Marketplace Plugin Detail",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.view"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.marketplace.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration"
-      ],
-      "resourceRefs": [
-        "soha://plugins/catalog"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
+        "registerPluginRoutes",
+        "registerAIGatewayRoutes"
       ]
     },
     {
       "name": "plugins.installed.list",
       "title": "List Installed Plugins",
       "domain": "plugins",
-      "owningWorkbench": "plugins",
+      "owningWorkbench": "settings",
       "owningService": "internal/application/plugin.Service",
       "action": "list",
       "riskLevel": "read",
@@ -5832,198 +3542,13 @@
         "plugin.view"
       ],
       "requiredScopes": [
-        "plugin"
+        "aiClient",
+        "skill"
       ],
       "mcpAdapterId": "plugins.v1",
       "mcpToolName": "plugins.installed.list",
       "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration",
-        "gateway-governance"
-      ],
-      "resourceRefs": [
-        "soha://plugins/catalog"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.installed.detail",
-      "title": "Read Installed Plugin Detail",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.view"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.installed.detail",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration"
-      ],
-      "resourceRefs": [
-        "soha://plugins/catalog"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.manifest.read",
-      "title": "Read Plugin Manifest",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.view"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.manifest.read",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration",
-        "gateway-governance"
-      ],
-      "resourceRefs": [
-        "soha://plugins/catalog"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "secretRefs"
-      ],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.install.plan",
-      "title": "Plan Plugin Install",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "plan",
-      "riskLevel": "analyze",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.view"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.install.plan",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration",
-        "security-change"
-      ],
-      "resourceRefs": [
-        "soha://plugins/catalog"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.upgrade.plan",
-      "title": "Plan Plugin Upgrade",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "plan",
-      "riskLevel": "analyze",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.view"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.upgrade.plan",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration",
-        "security-change"
-      ],
-      "resourceRefs": [
-        "soha://plugins/catalog"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.install.execute",
-      "title": "Execute Plugin Install",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "execute",
-      "riskLevel": "execute",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.install"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.install.execute",
-      "requiresApproval": true,
-      "status": "baseline-approved",
+      "status": "stable-runtime",
       "skillRefs": [
         "plugin-administration"
       ],
@@ -6034,444 +3559,10 @@
         "relatedIds": []
       },
       "redaction": [],
-      "moduleId": "plugins",
+      "moduleId": "settings",
       "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.upgrade.execute",
-      "title": "Execute Plugin Upgrade",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "execute",
-      "riskLevel": "execute",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.install",
-        "plugin.upgrade"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.upgrade.execute",
-      "requiresApproval": true,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.enable.execute",
-      "title": "Enable Plugin",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "execute",
-      "riskLevel": "execute",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.lifecycle"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.enable.execute",
-      "requiresApproval": true,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.disable.execute",
-      "title": "Disable Plugin",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "execute",
-      "riskLevel": "execute",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.lifecycle"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.disable.execute",
-      "requiresApproval": true,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "plugins.remove.execute",
-      "title": "Remove Plugin",
-      "domain": "plugins",
-      "owningWorkbench": "plugins",
-      "owningService": "internal/application/plugin.Service",
-      "action": "execute",
-      "riskLevel": "execute",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.remove"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "mcpAdapterId": "plugins.v1",
-      "mcpToolName": "plugins.remove.execute",
-      "requiresApproval": true,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "plugins",
-      "routeEvidence": [
-        "registerPluginRoutes"
-      ]
-    },
-    {
-      "name": "system.modules.list",
-      "title": "List System Modules",
-      "domain": "system",
-      "owningWorkbench": "system",
-      "owningService": "internal/application/module.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "system.menus.view"
-      ],
-      "requiredScopes": [
-        "module"
-      ],
-      "mcpAdapterId": "system-governance.v1",
-      "mcpToolName": "system.modules.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance"
-      ],
-      "resourceRefs": [
-        "soha://system/governance"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "system",
-      "routeEvidence": [
-        "registerSystemRoutes"
-      ]
-    },
-    {
-      "name": "system.menus.visible",
-      "title": "Read Visible Menus",
-      "domain": "system",
-      "owningWorkbench": "system",
-      "owningService": "internal/application/menu.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "system.menus.view"
-      ],
-      "requiredScopes": [
-        "module",
-        "menu"
-      ],
-      "mcpAdapterId": "system-governance.v1",
-      "mcpToolName": "system.menus.visible",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance"
-      ],
-      "resourceRefs": [
-        "soha://system/governance"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "system",
-      "routeEvidence": [
-        "registerSystemRoutes"
-      ]
-    },
-    {
-      "name": "system.announcements.list",
-      "title": "List Announcements",
-      "domain": "system",
-      "owningWorkbench": "system",
-      "owningService": "internal/application/announcement.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "system.announcements.view"
-      ],
-      "requiredScopes": [
-        "announcement"
-      ],
-      "mcpAdapterId": "system-governance.v1",
-      "mcpToolName": "system.announcements.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance"
-      ],
-      "resourceRefs": [
-        "soha://system/governance"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "system",
-      "routeEvidence": [
-        "registerSystemRoutes"
-      ]
-    },
-    {
-      "name": "system.audit_logs.list",
-      "title": "List System Audit Logs",
-      "domain": "system",
-      "owningWorkbench": "system",
-      "owningService": "internal/application/audit.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "system.audit.view"
-      ],
-      "requiredScopes": [
-        "audit"
-      ],
-      "mcpAdapterId": "system-governance.v1",
-      "mcpToolName": "system.audit_logs.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance",
-        "security-change"
-      ],
-      "resourceRefs": [
-        "soha://system/governance"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [
-        "credentials",
-        "tokens"
-      ],
-      "moduleId": "system",
-      "routeEvidence": [
-        "registerSystemRoutes"
-      ]
-    },
-    {
-      "name": "system.operation_logs.list",
-      "title": "List Operation Logs",
-      "domain": "system",
-      "owningWorkbench": "system",
-      "owningService": "internal/application/operation.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "system.operations.view"
-      ],
-      "requiredScopes": [
-        "operation"
-      ],
-      "mcpAdapterId": "system-governance.v1",
-      "mcpToolName": "system.operation_logs.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://system/governance"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "system",
-      "routeEvidence": [
-        "registerSystemRoutes"
-      ]
-    },
-    {
-      "name": "system.events.list",
-      "title": "List System Events",
-      "domain": "system",
-      "owningWorkbench": "system",
-      "owningService": "internal/application/event.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "system.operations.view"
-      ],
-      "requiredScopes": [
-        "event"
-      ],
-      "mcpAdapterId": "system-governance.v1",
-      "mcpToolName": "system.events.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "resourceRefs": [
-        "soha://system/governance"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "system",
-      "routeEvidence": [
-        "registerSystemRoutes"
-      ]
-    },
-    {
-      "name": "access.permission_snapshot.read",
-      "title": "Read Access Permission Snapshot",
-      "domain": "access",
-      "owningWorkbench": "access",
-      "owningService": "internal/application/access.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "access.roles.view"
-      ],
-      "requiredScopes": [
-        "subject"
-      ],
-      "mcpAdapterId": "system-governance.v1",
-      "mcpToolName": "access.permission_snapshot.read",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance",
-        "security-change"
-      ],
-      "resourceRefs": [
-        "soha://system/governance"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "access",
-      "routeEvidence": [
-        "registerAccessRoutes"
-      ]
-    },
-    {
-      "name": "access.scope_grants.list",
-      "title": "List Scope Grants",
-      "domain": "access",
-      "owningWorkbench": "access",
-      "owningService": "internal/application/scopegrant.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "access.scope-grants.view"
-      ],
-      "requiredScopes": [
-        "subject",
-        "scopeGrant"
-      ],
-      "mcpAdapterId": "system-governance.v1",
-      "mcpToolName": "access.scope_grants.list",
-      "requiresApproval": false,
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance",
-        "security-change"
-      ],
-      "resourceRefs": [
-        "soha://system/governance"
-      ],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": []
-      },
-      "redaction": [],
-      "moduleId": "access",
-      "routeEvidence": [
-        "registerAccessRoutes"
+        "registerPluginRoutes",
+        "registerAIGatewayRoutes"
       ]
     },
     {
@@ -7347,12 +4438,8 @@
         "observability",
         "delivery-developer"
       ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ],
+      "resourceRefs": [],
+      "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
         "relatedIds": []
@@ -7389,9 +4476,7 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
@@ -7429,9 +4514,7 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
@@ -7472,9 +4555,7 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
@@ -7515,9 +4596,7 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
@@ -7559,9 +4638,7 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
@@ -7604,9 +4681,7 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
@@ -7652,9 +4727,7 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
@@ -7700,9 +4773,7 @@
       "skillRefs": [
         "virtualization-operator"
       ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ],
+      "resourceRefs": [],
       "promptRefs": [],
       "audit": {
         "resourceKind": "AIGatewayTool",
@@ -8288,6 +5359,2328 @@
         "gateway_conditional_dispatch.go",
         "gateway_scale_assessment.go"
       ]
+    },
+    {
+      "name": "apphosting.audience.search",
+      "title": "Search App Hosting Audience Candidates",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "search",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.audience.search",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.list",
+      "title": "List Hosted Applications",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.create",
+      "title": "Create Hosted Application",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "create",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.create",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.get",
+      "title": "Get Hosted Application",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "get",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.get",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.visibility.set",
+      "title": "Set Hosted Application Visibility",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "update",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.visibility.set",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.maintainers",
+      "title": "Update Hosted Application Maintainers",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "update",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.maintainers",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.offline",
+      "title": "Take Hosted Application Offline",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "offline",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.offline",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.online",
+      "title": "Bring Hosted Application Online",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "online",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.online",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.preflight",
+      "title": "Preflight Hosted Application Bundle",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "preflight",
+      "riskLevel": "analyze",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.preflight",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.revisions.list",
+      "title": "List Hosted Application Revisions",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.revisions.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.rollback",
+      "title": "Rollback Hosted Application Revision",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "rollback",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.rollback",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.workspace.publish",
+      "title": "Publish Hosted Application From Assistant Workspace",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "publish",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.publish",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.workspace.publish",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.approvals.list",
+      "title": "List App Hosting Visibility Approvals",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.admin.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.approvals.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.approvals.decide",
+      "title": "Decide App Hosting Visibility Approval",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "decide",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.admin.manage"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.approvals.decide",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "approvalId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.suspend",
+      "title": "Suspend Hosted Application",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "suspend",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.admin.manage"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.suspend",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.apps.unsuspend",
+      "title": "Unsuspend Hosted Application",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "unsuspend",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.admin.manage"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.apps.unsuspend",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.revisions.logs.read",
+      "title": "Read Hosted App Revision Logs",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "read",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.revisions.logs.read",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId",
+          "revisionId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "apphosting.runtime_usage.read",
+      "title": "Read Hosted App Runtime Usage",
+      "domain": "apphosting",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/apphosting.Service",
+      "action": "read",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "apphosting.apps.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "apphosting.v1",
+      "mcpToolName": "apphosting.runtime_usage.read",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "app-hosting-publisher"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "appId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProtectedAppHostingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "plugins.installed.get",
+      "title": "Get Installed Plugin",
+      "domain": "plugins",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/plugin.Service",
+      "action": "get",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "plugin.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "plugins.v1",
+      "mcpToolName": "plugins.installed.get",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "plugin-administration"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "pluginId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerPluginRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "plugins.updates.list",
+      "title": "Check Plugin Updates",
+      "domain": "plugins",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/plugin.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "plugin.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "plugins.v1",
+      "mcpToolName": "plugins.updates.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "plugin-administration"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "pluginId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerPluginRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "plugins.install",
+      "title": "Install Plugin",
+      "domain": "plugins",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/plugin.Service",
+      "action": "install",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "plugin.install"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "plugins.v1",
+      "mcpToolName": "plugins.install",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "plugin-administration"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "pluginId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerPluginRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "plugins.lifecycle",
+      "title": "Enable Or Disable Plugin",
+      "domain": "plugins",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/plugin.Service",
+      "action": "lifecycle",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "plugin.lifecycle"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "plugins.v1",
+      "mcpToolName": "plugins.lifecycle",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "plugin-administration"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "pluginId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerPluginRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "plugins.upgrade",
+      "title": "Upgrade Installed Plugin",
+      "domain": "plugins",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/plugin.Service",
+      "action": "upgrade",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "plugin.upgrade"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "plugins.v1",
+      "mcpToolName": "plugins.upgrade",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "plugin-administration"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "pluginId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerPluginRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "plugins.rollback",
+      "title": "Rollback Installed Plugin",
+      "domain": "plugins",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/plugin.Service",
+      "action": "rollback",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "plugin.upgrade"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "plugins.v1",
+      "mcpToolName": "plugins.rollback",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "plugin-administration"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "pluginId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerPluginRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "k8s.tls_certificates.list",
+      "title": "List Cluster TLS Certificates",
+      "domain": "k8s",
+      "owningWorkbench": "platform",
+      "owningService": "internal/application/resource.Network",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "workspace.resource.view"
+      ],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
+      "mcpAdapterId": "k8s.v1",
+      "mcpToolName": "k8s.tls_certificates.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "k8s-sre"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "clusterId",
+          "namespace"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "platform",
+      "routeEvidence": [
+        "registerPlatformNetworkStorageRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "k8s.secrets.certificate.read",
+      "title": "Read Secret Public Certificate Metadata",
+      "domain": "k8s",
+      "owningWorkbench": "platform",
+      "owningService": "internal/application/resource.Configuration",
+      "action": "read",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "platform.configuration.secrets.view"
+      ],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
+      "mcpAdapterId": "k8s.v1",
+      "mcpToolName": "k8s.secrets.certificate.read",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "k8s-sre"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "clusterId",
+          "namespace"
+        ]
+      },
+      "redaction": [
+        "privateKey",
+        "secretData"
+      ],
+      "moduleId": "platform",
+      "routeEvidence": [
+        "registerPlatformRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "k8s.tls_certificates.retry",
+      "title": "Retry TLS Certificate Issuance",
+      "domain": "k8s",
+      "owningWorkbench": "platform",
+      "owningService": "internal/application/resource.Network",
+      "action": "retry",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "platform.network.certificates.retry",
+        "platform.configuration.secrets.view"
+      ],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
+      "mcpAdapterId": "k8s.v1",
+      "mcpToolName": "k8s.tls_certificates.retry",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "clusterId",
+          "namespace"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "platform",
+      "routeEvidence": [
+        "registerPlatformNetworkStorageRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "k8s.workloads.finops.read",
+      "title": "Read Workload FinOps Insights",
+      "domain": "k8s",
+      "owningWorkbench": "platform",
+      "owningService": "internal/application/resource.Workloads",
+      "action": "read",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "workspace.resource.view"
+      ],
+      "requiredScopes": [
+        "cluster",
+        "namespace"
+      ],
+      "mcpAdapterId": "k8s.v1",
+      "mcpToolName": "k8s.workloads.finops.read",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "k8s-sre"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "clusterId",
+          "namespace"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "platform",
+      "routeEvidence": [
+        "registerPlatformRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "network_access.vpn.dashboard.read",
+      "title": "Read VPN Dashboard",
+      "domain": "network_access",
+      "owningWorkbench": "security",
+      "owningService": "internal/application/networkaccess.VPNService",
+      "action": "read",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "network_access.vpn_dashboard.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "network_access.v1",
+      "mcpToolName": "network_access.vpn.dashboard.read",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "network-access-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "security",
+      "routeEvidence": [
+        "registerNetworkVPNRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "network_access.vpn.profiles.list",
+      "title": "List VPN Profiles",
+      "domain": "network_access",
+      "owningWorkbench": "security",
+      "owningService": "internal/application/networkaccess.VPNService",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "network_access.vpn_profiles.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "network_access.v1",
+      "mcpToolName": "network_access.vpn.profiles.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "network-access-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "security",
+      "routeEvidence": [
+        "registerNetworkVPNRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "network_access.vpn.selection_policies.list",
+      "title": "List VPN Selection Policies",
+      "domain": "network_access",
+      "owningWorkbench": "security",
+      "owningService": "internal/application/networkaccess.VPNService",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "network_access.vpn_selection_policies.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "network_access.v1",
+      "mcpToolName": "network_access.vpn.selection_policies.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "network-access-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "security",
+      "routeEvidence": [
+        "registerNetworkVPNRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "network_access.endpoint_onboarding.requests.list",
+      "title": "List Endpoint Onboarding Requests",
+      "domain": "network_access",
+      "owningWorkbench": "security",
+      "owningService": "internal/application/networkaccess.EndpointOnboardingService",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "network_access.enrollments.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "network_access.v1",
+      "mcpToolName": "network_access.endpoint_onboarding.requests.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "network-access-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "security",
+      "routeEvidence": [
+        "registerEndpointOnboardingRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "network_access.endpoint_response.events.list",
+      "title": "List Endpoint Response Events",
+      "domain": "network_access",
+      "owningWorkbench": "security",
+      "owningService": "internal/application/networkaccess.EndpointResponseService",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "network_access.endpoint_response_events.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "network_access.v1",
+      "mcpToolName": "network_access.endpoint_response.events.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "network-access-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "security",
+      "routeEvidence": [
+        "registerNetworkEndpointResponseRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "network_access.proxy_instances.list",
+      "title": "List Proxy Instances",
+      "domain": "network_access",
+      "owningWorkbench": "security",
+      "owningService": "internal/application/networkproxy.Management",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "network_access.proxy_instances.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "network_access.v1",
+      "mcpToolName": "network_access.proxy_instances.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "network-access-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "security",
+      "routeEvidence": [
+        "registerNetworkProxyRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "network_access.proxy_connections.list",
+      "title": "List Proxy Connections",
+      "domain": "network_access",
+      "owningWorkbench": "security",
+      "owningService": "internal/application/networkproxy.Management",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "network_access.proxy_instances.view",
+        "network_access.proxy_connections.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "network_access.v1",
+      "mcpToolName": "network_access.proxy_connections.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "network-access-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "instanceId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "security",
+      "routeEvidence": [
+        "registerNetworkProxyRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "delivery.application_environments.runtime_summary",
+      "title": "Read Application Environment Runtime Summary",
+      "domain": "delivery",
+      "owningWorkbench": "delivery",
+      "owningService": "internal/application/delivery.Service",
+      "action": "read",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "delivery.applications.view"
+      ],
+      "requiredScopes": [
+        "application",
+        "environment"
+      ],
+      "mcpAdapterId": "delivery.v1",
+      "mcpToolName": "delivery.application_environments.runtime_summary",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "delivery-developer"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "applicationId",
+          "applicationEnvironmentId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "delivery",
+      "routeEvidence": [
+        "registerDeliveryApplicationRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "delivery.application_environments.pods.list",
+      "title": "List Application Service Pods",
+      "domain": "delivery",
+      "owningWorkbench": "delivery",
+      "owningService": "internal/application/delivery.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "delivery.applications.view"
+      ],
+      "requiredScopes": [
+        "application",
+        "environment"
+      ],
+      "mcpAdapterId": "delivery.v1",
+      "mcpToolName": "delivery.application_environments.pods.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "delivery-developer"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "serviceId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "delivery",
+      "routeEvidence": [
+        "registerDeliveryApplicationRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "delivery.template_updates.targets.list",
+      "title": "List Delivery Template Update Targets",
+      "domain": "delivery",
+      "owningWorkbench": "delivery",
+      "owningService": "internal/application/templateupdate.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "delivery.applications.view"
+      ],
+      "requiredScopes": [
+        "application",
+        "environment"
+      ],
+      "mcpAdapterId": "delivery.v1",
+      "mcpToolName": "delivery.template_updates.targets.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "delivery-developer"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "delivery",
+      "routeEvidence": [
+        "registerTemplateUpdateRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "backup.config.read",
+      "title": "Read Backup Configuration",
+      "domain": "backup",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/backup.Service",
+      "action": "read",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "settings.backup.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "backup.v1",
+      "mcpToolName": "backup.config.read",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "platform-backup-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [
+        "secretAccessKey",
+        "encryptionPassphrase"
+      ],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerGovernanceRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "backup.records.list",
+      "title": "List Control-Plane Backups",
+      "domain": "backup",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/backup.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "settings.backup.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "backup.v1",
+      "mcpToolName": "backup.records.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "platform-backup-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerGovernanceRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "backup.create",
+      "title": "Create Control-Plane Backup",
+      "domain": "backup",
+      "owningWorkbench": "settings",
+      "owningService": "internal/application/backup.Service",
+      "action": "create",
+      "riskLevel": "mutate",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "settings.backup.manage"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "backup.v1",
+      "mcpToolName": "backup.create",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [
+        "platform-backup-operator"
+      ],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "backupId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "settings",
+      "routeEvidence": [
+        "registerGovernanceRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "portal.inbox.list",
+      "title": "List Portal Inbox Items",
+      "domain": "portal",
+      "owningWorkbench": "identity",
+      "owningService": "internal/application/portalinbox.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "identity.portal.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "portal.v1",
+      "mcpToolName": "portal.inbox.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "identity",
+      "routeEvidence": [
+        "registerProviderPortalRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "assistant_mesh.assets.list",
+      "title": "List Assistant Mesh Assets",
+      "domain": "assistant_mesh",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/assistantmesh.Service",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "assistant_mesh.v1",
+      "mcpToolName": "assistant_mesh.assets.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAssistantMeshRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "assistant_mesh.inquiries.list",
+      "title": "List Assistant Mesh Inquiries",
+      "domain": "assistant_mesh",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/assistantmesh.Reception",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "assistant_mesh.v1",
+      "mcpToolName": "assistant_mesh.inquiries.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAssistantMeshRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "assistant_mesh.inquiries.get",
+      "title": "Get Assistant Mesh Inquiry",
+      "domain": "assistant_mesh",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/assistantmesh.Reception",
+      "action": "get",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "assistant_mesh.v1",
+      "mcpToolName": "assistant_mesh.inquiries.get",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "inquiryId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAssistantMeshRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "assistant_mesh.delegations.list",
+      "title": "List Assistant Mesh Delegations",
+      "domain": "assistant_mesh",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/assistantmesh.Delegations",
+      "action": "list",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "assistant_mesh.v1",
+      "mcpToolName": "assistant_mesh.delegations.list",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAssistantMeshRoutes",
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "copilot.root_cause.analyze",
+      "title": "Analyze Root Cause",
+      "domain": "copilot",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "analyze",
+      "riskLevel": "analyze",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat",
+        "observe.ai.root-cause.run"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "professional.v1",
+      "mcpToolName": "copilot.root_cause.analyze",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "sessionId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "copilot.performance.analyze",
+      "title": "Analyze Performance",
+      "domain": "copilot",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "analyze",
+      "riskLevel": "analyze",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat",
+        "observe.monitoring.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "professional.v1",
+      "mcpToolName": "copilot.performance.analyze",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "sessionId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "copilot.trace.analyze",
+      "title": "Analyze Trace",
+      "domain": "copilot",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "analyze",
+      "riskLevel": "analyze",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat",
+        "observe.monitoring.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "professional.v1",
+      "mcpToolName": "copilot.trace.analyze",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "sessionId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "copilot.inspection_review.analyze",
+      "title": "Analyze Inspection Review",
+      "domain": "copilot",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "analyze",
+      "riskLevel": "analyze",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat",
+        "observe.ai.view"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "professional.v1",
+      "mcpToolName": "copilot.inspection_review.analyze",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "sessionId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "personal.environment.inspect",
+      "title": "Inspect Personal Environment",
+      "domain": "personal_environment",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "inspect",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "personal.environment.v1",
+      "mcpToolName": "personal.environment.inspect",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "personal.environment.files.read",
+      "title": "Read Personal Environment File",
+      "domain": "personal_environment",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "read",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "personal.environment.v1",
+      "mcpToolName": "personal.environment.files.read",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "personal.commands.preflight",
+      "title": "Check Personal Command Readiness",
+      "domain": "personal_command",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "preflight",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "personal.environment.v1",
+      "mcpToolName": "personal.commands.preflight",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "aiClientId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "personal.commands.execute",
+      "title": "Run Personal Command",
+      "domain": "personal_command",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "execute",
+      "riskLevel": "execute",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "personal.environment.v1",
+      "mcpToolName": "personal.commands.execute",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "commandId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "personal.commands.get",
+      "title": "Read Original Command Receipt",
+      "domain": "personal_command",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "get",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "personal.environment.v1",
+      "mcpToolName": "personal.commands.get",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "commandId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "personal.commands.cancel",
+      "title": "Cancel Original Personal Command",
+      "domain": "personal_command",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "cancel",
+      "riskLevel": "execute",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "personal.environment.v1",
+      "mcpToolName": "personal.commands.cancel",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "commandId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "personal.commands.assess",
+      "title": "Assess Original Command Completion",
+      "domain": "personal_command",
+      "owningWorkbench": "ai",
+      "owningService": "internal/application/copilot.Service",
+      "action": "assess",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "observe.ai.chat"
+      ],
+      "requiredScopes": [
+        "aiClient",
+        "skill"
+      ],
+      "mcpAdapterId": "personal.environment.v1",
+      "mcpToolName": "personal.commands.assess",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "commandId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "ai",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "virtualization.vm_ssh.preflight",
+      "title": "Check VM SSH Command Readiness",
+      "domain": "virtualization",
+      "owningWorkbench": "compute",
+      "owningService": "internal/application/virtualization.Service",
+      "action": "preflight",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "virtualization.vms.connect",
+        "secret.use"
+      ],
+      "requiredScopes": [
+        "virtualizationConnection",
+        "vm"
+      ],
+      "mcpAdapterId": "virtualization.v1",
+      "mcpToolName": "virtualization.vm_ssh.preflight",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "vmId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "virtualization",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "virtualization.vm_ssh.execute",
+      "title": "Run Approved VM SSH Command",
+      "domain": "virtualization",
+      "owningWorkbench": "compute",
+      "owningService": "internal/application/virtualization.Service",
+      "action": "execute",
+      "riskLevel": "execute",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "virtualization.vms.connect",
+        "secret.use"
+      ],
+      "requiredScopes": [
+        "virtualizationConnection",
+        "vm"
+      ],
+      "mcpAdapterId": "virtualization.v1",
+      "mcpToolName": "virtualization.vm_ssh.execute",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "vmId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "virtualization",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "virtualization.vm_ssh.get",
+      "title": "Read Original VM SSH Receipt",
+      "domain": "virtualization",
+      "owningWorkbench": "compute",
+      "owningService": "internal/application/virtualization.Service",
+      "action": "get",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "virtualization.vms.connect",
+        "secret.use"
+      ],
+      "requiredScopes": [
+        "virtualizationConnection",
+        "vm"
+      ],
+      "mcpAdapterId": "virtualization.v1",
+      "mcpToolName": "virtualization.vm_ssh.get",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "commandId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "virtualization",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "virtualization.vm_ssh.cancel",
+      "title": "Cancel Original VM SSH Command",
+      "domain": "virtualization",
+      "owningWorkbench": "compute",
+      "owningService": "internal/application/virtualization.Service",
+      "action": "cancel",
+      "riskLevel": "execute",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "virtualization.vms.connect",
+        "secret.use"
+      ],
+      "requiredScopes": [
+        "virtualizationConnection",
+        "vm"
+      ],
+      "mcpAdapterId": "virtualization.v1",
+      "mcpToolName": "virtualization.vm_ssh.cancel",
+      "requiresApproval": true,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "commandId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "virtualization",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
+    },
+    {
+      "name": "virtualization.vm_ssh.assess",
+      "title": "Assess Original SSH Command Result",
+      "domain": "virtualization",
+      "owningWorkbench": "compute",
+      "owningService": "internal/application/virtualization.Service",
+      "action": "assess",
+      "riskLevel": "read",
+      "permissionKeys": [
+        "ai.gateway.invoke",
+        "virtualization.vms.connect",
+        "secret.use"
+      ],
+      "requiredScopes": [
+        "virtualizationConnection",
+        "vm"
+      ],
+      "mcpAdapterId": "virtualization.v1",
+      "mcpToolName": "virtualization.vm_ssh.assess",
+      "requiresApproval": false,
+      "status": "stable-runtime",
+      "skillRefs": [],
+      "resourceRefs": [],
+      "promptRefs": [],
+      "audit": {
+        "resourceKind": "AIGatewayTool",
+        "relatedIds": [
+          "commandId"
+        ]
+      },
+      "redaction": [],
+      "moduleId": "virtualization",
+      "routeEvidence": [
+        "registerAIGatewayRoutes"
+      ]
     }
   ],
   "resources": [
@@ -8395,200 +7788,6 @@
       "promptRefs": [
         "soha.k8s.diagnose_workload"
       ]
-    },
-    {
-      "name": "soha://observability/incidents",
-      "description": "Alerts, alert events, on-call, healing, logs, metrics, traces, and incident context.",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.monitoring.view"
-      ],
-      "requiredScopes": [
-        "environment",
-        "cluster",
-        "namespace"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "toolRefs": [
-        "observability.summary.read",
-        "observability.alerts.list",
-        "observability.alerts.detail",
-        "observability.alert_events.list",
-        "observability.alert_events.detail",
-        "observability.oncall.current",
-        "observability.oncall.route_resolve",
-        "observability.healing_runs.list",
-        "observability.metrics.context",
-        "observability.traces.hotspots",
-        "observability.logs.query",
-        "observability.incident.context"
-      ],
-      "promptRefs": [
-        "soha.observability.triage_incident"
-      ]
-    },
-    {
-      "name": "soha://docker/runtime",
-      "description": "Docker hosts, Compose projects, services, ports, templates, and operation records.",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.overview.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "environment"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator"
-      ],
-      "toolRefs": [
-        "docker.overview.read",
-        "docker.hosts.list",
-        "docker.hosts.detail",
-        "docker.projects.list",
-        "docker.projects.detail",
-        "docker.projects.runtime.logs",
-        "docker.services.list",
-        "docker.services.detail",
-        "docker.ports.list",
-        "docker.templates.list",
-        "docker.operations.list",
-        "docker.operations.detail",
-        "docker.operations.logs",
-        "docker.projects.deploy.plan"
-      ],
-      "promptRefs": [
-        "soha.docker.diagnose_runtime"
-      ]
-    },
-    {
-      "name": "soha://virtualization/runtime",
-      "description": "Virtualization connections, VMs, images, flavors, metrics, and operation records.",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.overview.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator"
-      ],
-      "toolRefs": [
-        "virtualization.overview.read",
-        "virtualization.connections.list",
-        "virtualization.connections.detail",
-        "virtualization.vms.list",
-        "virtualization.vms.detail",
-        "virtualization.vms.metrics",
-        "virtualization.vms.console.metadata",
-        "virtualization.images.list",
-        "virtualization.flavors.list",
-        "virtualization.operations.list",
-        "virtualization.operations.detail",
-        "virtualization.operations.logs",
-        "virtualization.vms.create.plan"
-      ],
-      "promptRefs": [
-        "soha.virtualization.plan_vm_operation"
-      ]
-    },
-    {
-      "name": "soha://gateway/governance",
-      "description": "Gateway manifest, clients, tokens, grants, policies, bindings, approvals, audit, and relay governance.",
-      "permissionKeys": [
-        "ai.gateway.view"
-      ],
-      "requiredScopes": [
-        "aiClient",
-        "policy",
-        "tool"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance",
-        "security-change"
-      ],
-      "toolRefs": [
-        "gateway.manifest.read",
-        "gateway.clients.list",
-        "gateway.tokens.list",
-        "gateway.service_accounts.list",
-        "gateway.tool_grants.list",
-        "gateway.access_policies.list",
-        "gateway.skill_bindings.list",
-        "gateway.approvals.list",
-        "gateway.audit_logs.list",
-        "gateway.governance.status",
-        "gateway.relay.upstreams.list",
-        "gateway.relay.model_routes.list",
-        "gateway.relay.model_calls.list",
-        "gateway.relay.cache.purge"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ]
-    },
-    {
-      "name": "soha://plugins/catalog",
-      "description": "Marketplace, installed plugins, manifests, install plans, and upgrade plans.",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "plugin.view"
-      ],
-      "requiredScopes": [
-        "plugin"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "plugin-administration"
-      ],
-      "toolRefs": [
-        "plugins.marketplace.search",
-        "plugins.marketplace.detail",
-        "plugins.installed.list",
-        "plugins.installed.detail",
-        "plugins.manifest.read",
-        "plugins.install.plan",
-        "plugins.upgrade.plan"
-      ],
-      "promptRefs": []
-    },
-    {
-      "name": "soha://system/governance",
-      "description": "Modules, menus, permissions, audits, operation logs, and events.",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "system.menus.view"
-      ],
-      "requiredScopes": [
-        "module",
-        "menu"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance",
-        "security-change"
-      ],
-      "toolRefs": [
-        "system.modules.list",
-        "system.menus.visible",
-        "system.announcements.list",
-        "system.audit_logs.list",
-        "system.operation_logs.list",
-        "system.events.list",
-        "access.permission_snapshot.read",
-        "access.scope_grants.list"
-      ],
-      "promptRefs": [
-        "soha.gateway.review_governance"
-      ]
     }
   ],
   "prompts": [
@@ -8648,123 +7847,6 @@
       ],
       "resourceRefs": [
         "soha://k8s/runtime"
-      ]
-    },
-    {
-      "name": "soha.observability.triage_incident",
-      "description": "Summarize alert, on-call, runtime, and delivery context for incident triage.",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "observe.monitoring.view"
-      ],
-      "requiredScopes": [
-        "alert",
-        "application",
-        "environment",
-        "cluster",
-        "namespace"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "observability",
-        "incident-handoff"
-      ],
-      "toolRefs": [
-        "observability.alerts.detail",
-        "observability.alert_events.list",
-        "observability.oncall.route_resolve",
-        "observability.metrics.context",
-        "observability.logs.query",
-        "observability.incident.context"
-      ],
-      "resourceRefs": [
-        "soha://observability/incidents"
-      ]
-    },
-    {
-      "name": "soha.docker.diagnose_runtime",
-      "description": "Diagnose Docker project/service state and operation history.",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "docker.projects.view",
-        "docker.operations.view"
-      ],
-      "requiredScopes": [
-        "dockerHost",
-        "dockerProject",
-        "dockerService"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "docker-runtime-operator"
-      ],
-      "toolRefs": [
-        "docker.projects.detail",
-        "docker.services.detail",
-        "docker.operations.list",
-        "docker.operations.logs"
-      ],
-      "resourceRefs": [
-        "soha://docker/runtime"
-      ]
-    },
-    {
-      "name": "soha.virtualization.plan_vm_operation",
-      "description": "Plan VM create/action/sync with credentials omitted.",
-      "permissionKeys": [
-        "ai.gateway.invoke",
-        "virtualization.vms.view"
-      ],
-      "requiredScopes": [
-        "virtualizationConnection",
-        "vm"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "virtualization-operator"
-      ],
-      "toolRefs": [
-        "virtualization.vms.detail",
-        "virtualization.images.list",
-        "virtualization.flavors.list",
-        "virtualization.vms.create.plan",
-        "virtualization.operations.list"
-      ],
-      "resourceRefs": [
-        "soha://virtualization/runtime"
-      ]
-    },
-    {
-      "name": "soha.gateway.review_governance",
-      "description": "Review Gateway grants, policies, bindings, approval, relay, and audit posture.",
-      "permissionKeys": [
-        "ai.gateway.view"
-      ],
-      "requiredScopes": [
-        "aiClient",
-        "policy",
-        "tool"
-      ],
-      "status": "baseline-approved",
-      "skillRefs": [
-        "gateway-governance",
-        "security-change"
-      ],
-      "toolRefs": [
-        "gateway.clients.list",
-        "gateway.tool_grants.list",
-        "gateway.access_policies.list",
-        "gateway.skill_bindings.list",
-        "gateway.approvals.list",
-        "gateway.audit_logs.list",
-        "gateway.governance.status",
-        "gateway.approvals.decide",
-        "gateway.relay.model_calls.list",
-        "gateway.relay.cache.purge"
-      ],
-      "resourceRefs": [
-        "soha://gateway/governance",
-        "soha://system/governance"
       ]
     }
   ]

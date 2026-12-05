@@ -18,7 +18,7 @@ import (
 )
 
 func (s *Service) ListAudienceCandidates(ctx context.Context, principal domainidentity.Principal, query string, limit int) (sohaapi.AppHostingAudienceCandidates, error) {
-	if err := s.authorize(ctx, principal, appaccess.PermAppHostingAppsPublish); err != nil {
+	if err := s.authorizeAny(ctx, principal, appaccess.PermAppHostingAppsPublish, appaccess.PermAppHostingAdminView, appaccess.PermAppHostingAdminManage); err != nil {
 		return sohaapi.AppHostingAudienceCandidates{}, err
 	}
 	trimmedQuery := strings.TrimSpace(query)

@@ -17,16 +17,18 @@ import (
 var hostSlugPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`)
 
 func hostCommandSpec() commandSpec {
+	subcommands := append(hostCoreSubcommandSpecs(), hostGovernanceSubcommandSpecs()...)
+	subcommands = append(subcommands, hostAdminSubcommandSpecs()...)
 	return commandSpec{
 		Name:    "host",
-		Usage:   "soha host <deploy|list|get|config|revisions|rollback|visibility|maintainers|offline|online|delete|audience> [options]",
+		Usage:   "soha host <deploy|list|get|config|revisions|rollback|visibility|maintainers|offline|online|delete|audience|settings|approvals|suspend|unsuspend|transfer|logs|runtime-usage|portal> [options]",
 		Summary: "Deploy and manage workspace hosted web applications",
 		Examples: []string{
 			"soha host deploy ./dist --name \"Quarterly Report\" --dry-run --profile local",
 			"soha host deploy ./dist --name \"Quarterly Report\" --yes --profile local",
 			"soha host audience --query finance --profile local",
 		},
-		Subcommands: append(hostCoreSubcommandSpecs(), hostGovernanceSubcommandSpecs()...),
+		Subcommands: subcommands,
 		Handler:     runHost,
 	}
 }
@@ -152,7 +154,7 @@ func hostGovernanceSubcommandSpecs() []commandSpec {
 
 func runHost(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) == 0 {
-		return usageError{message: "host requires a subcommand: deploy, list, get, config, revisions, rollback, visibility, maintainers, offline, online, delete, or audience"}
+		return usageError{message: "host requires a subcommand: deploy, list, get, config, revisions, rollback, visibility, maintainers, offline, online, delete, audience, settings, approvals, suspend, unsuspend, transfer, logs, runtime-usage, or portal"}
 	}
 	switch args[0] {
 	case "deploy":
@@ -179,8 +181,24 @@ func runHost(ctx context.Context, args []string, rt Runtime) error {
 		return runHostDelete(ctx, args[1:], rt)
 	case "audience":
 		return runHostAudience(ctx, args[1:], rt)
+	case "settings":
+		return runHostSettings(ctx, args[1:], rt)
+	case "approvals":
+		return runHostApprovals(ctx, args[1:], rt)
+	case "suspend":
+		return runHostSuspendLifecycle(ctx, "suspend", args[1:], rt)
+	case "unsuspend":
+		return runHostSuspendLifecycle(ctx, "unsuspend", args[1:], rt)
+	case "transfer":
+		return runHostTransfer(ctx, args[1:], rt)
+	case "logs":
+		return runHostRevisionLogs(ctx, args[1:], rt)
+	case "runtime-usage":
+		return runHostRuntimeUsage(ctx, args[1:], rt)
+	case "portal":
+		return runHostPortal(ctx, args[1:], rt)
 	default:
-		return usageError{message: fmt.Sprintf("unknown host command %q; expected deploy, list, get, config, revisions, rollback, visibility, maintainers, offline, online, delete, or audience", args[0])}
+		return usageError{message: fmt.Sprintf("unknown host command %q; expected deploy, list, get, config, revisions, rollback, visibility, maintainers, offline, online, delete, audience, settings, approvals, suspend, unsuspend, transfer, logs, runtime-usage, or portal", args[0])}
 	}
 }
 

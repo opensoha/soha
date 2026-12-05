@@ -11,7 +11,7 @@ capabilityRefs:
 permissionKeys:
   - ai.evaluations.view
   - ai.evaluations.execute
-  - ai.evaluations.gates.manage
+  - ai.evaluations.gates.evaluate
 requiredScopes:
   - aiClient
   - skill

@@ -215,6 +215,9 @@ function deriveWorkbenchIdFromPath(pathname: string): WorkbenchId | null {
   if (pathname.startsWith('/portal')) {
     return 'home'
   }
+  if (pathname.startsWith('/space')) {
+    return 'space'
+  }
   if (
     pathname === '/' ||
     pathname.startsWith('/cluster-resources') ||

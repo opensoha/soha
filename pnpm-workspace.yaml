@@ -9,7 +9,7 @@ overrides:
   geojson-flatten>minimist: 1.2.8
   dompurify: ^3.5.0
   katex: ^0.18.2
-  minimatch@>=7 <11.0.1: ^11.0.8
+  minimatch@>=7 <11.0.10: ^11.0.10
   zod: ^4.6.7
   '@midscene/web>puppeteer-core': 25.17.0
   undici@>=6 <7: ^6.29.1

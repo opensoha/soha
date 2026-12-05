@@ -130,18 +130,3 @@ func (r *Registry) Get(adapterID string) (Adapter, bool) {
 	}
 	return Adapter{}, false
 }
-
-func (r *Registry) ListCapabilities() []domainmcp.Capability {
-	items := make([]domainmcp.Capability, 0)
-	for _, adapter := range r.adapters {
-		for _, tool := range adapter.Tools {
-			items = append(items, domainmcp.Capability{
-				AdapterID:   adapter.ID,
-				Name:        tool.Name,
-				Description: tool.Description,
-				Scopes:      adapter.Scopes,
-			})
-		}
-	}
-	return items
-}

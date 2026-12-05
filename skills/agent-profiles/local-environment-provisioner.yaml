@@ -1,0 +1,63 @@
+schemaVersion: opensoha.dev/agent-profile/v1
+id: local-environment-provisioner
+name: Local Environment Provisioner
+version: 0.1.0
+description: Approval-bound local provisioning profile for virtual machines, Docker Compose projects, and Kubernetes demo workloads.
+mode: platform_resource_diagnosis
+providerKind: soha-agent-runtime
+skillRefs:
+  - virtualization-operator
+  - docker-runtime-operator
+  - k8s-resource-provisioner
+mcpPresetRefs:
+  - local-environment-provisioning
+capabilityRefs:
+  - local_vm_provisioning
+  - docker_runtime_operations
+  - k8s_resource_provisioning
+platformCapabilityRefs:
+  - resource.creation
+requiredScopes:
+  - cluster
+  - namespace
+enabledToolRefs:
+  - virtualization.worker_pools.list
+  - virtualization.worker_pools.get
+  - virtualization.workers.create
+  - virtualization.workers.assess
+  - virtualization.capacity.check
+  - virtualization.operations.get
+  - virtualization.operations.cancel
+  - virtualization.operations.retry
+  - virtualization.vms.create.plan
+  - virtualization.vms.create.trigger
+  - virtualization.vms.action.trigger
+  - docker.hosts.quick_create.plan
+  - docker.hosts.quick_create.trigger
+  - docker.projects.create
+  - docker.projects.get
+  - docker.projects.deploy.plan
+  - docker.projects.deploy.trigger
+  - docker.services.action.trigger
+  - docker.operations.get
+  - docker.projects.runtime.assess
+  - docker.operations.cancel
+  - k8s.workloads.snapshot.generate
+  - k8s.resources.create.preflight
+  - k8s.resources.create.trigger
+  - k8s.resources.create.get
+  - k8s.resources.create.assess
+disabledToolRefs:
+  - k8s.exec
+  - k8s.delete
+budgets:
+  defaultTimeRangeMinutes: 120
+  timeoutSeconds: 240
+  maxLogLines: 1000
+guardrails:
+  - discover_live_capabilities
+  - plan_before_execute
+  - approval_required_for_execute
+  - stable_idempotency_keys
+  - no_direct_runtime_credentials
+  - no_secret_output

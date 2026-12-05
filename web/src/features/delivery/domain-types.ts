@@ -48,6 +48,7 @@ export type WorkflowCatalogParams = NonNullable<
   SohaAPIOperations['listWorkflowCatalog']['parameters']['query']
 >
 type ContractWorkflowNodeRun = SohaAPISchemas['WorkflowNodeRun']
+type ContractStructuredJSONMap = SohaAPISchemas['StructuredJSONMap']
 type ContractReleaseTarget = SohaAPISchemas['ReleaseTarget']
 type ContractBuildSource = SohaAPISchemas['BuildSource']
 type ContractRepository = SohaAPISchemas['Repository']
@@ -108,7 +109,7 @@ export interface ReleaseTarget extends Partial<ContractReleaseTarget> {
   workloadKind: string
   workloadName: string
   containerName?: string
-  metadata?: Record<string, unknown>
+  metadata?: ContractStructuredJSONMap
   enabled: boolean
 }
 
@@ -269,10 +270,10 @@ export interface ApplicationServiceContainer extends ContractApplicationServiceC
   dockerfilePath?: string
   buildContextDir?: string
   runtimePorts?: number[]
-  envSchema?: Record<string, unknown>
-  resourceProfile?: Record<string, unknown>
-  healthCheck?: Record<string, unknown>
-  metadata?: Record<string, unknown>
+  envSchema?: ContractStructuredJSONMap
+  resourceProfile?: ContractStructuredJSONMap
+  healthCheck?: ContractStructuredJSONMap
+  metadata?: ContractStructuredJSONMap
   createdAt?: string
   updatedAt?: string
 }
@@ -292,7 +293,7 @@ export interface ApplicationServiceComponent extends ContractApplicationService 
   defaultBranch?: string
   buildSourceId?: string
   enabled: boolean
-  metadata?: Record<string, unknown>
+  metadata?: ContractStructuredJSONMap
   containers?: ApplicationServiceContainer[]
   createdAt: string
   updatedAt: string
@@ -304,8 +305,8 @@ export interface BuildPolicy extends ContractBuildPolicy {
   refValue?: string
   imageTagMode?: string
   imageTagTemplate?: string
-  variables?: Record<string, unknown>
-  buildArgs?: Record<string, unknown>
+  variables?: ContractStructuredJSONMap
+  buildArgs?: ContractStructuredJSONMap
 }
 
 export interface ReleasePolicy extends ContractReleasePolicy {
@@ -353,7 +354,7 @@ export interface BuildTemplate extends ContractBuildTemplate {
   dockerfileTemplate?: string
   buildCommands?: string[]
   variableSchema?: Record<string, unknown>
-  defaultVariables?: Record<string, unknown>
+  defaultVariables?: ContractStructuredJSONMap
   enabled: boolean
   createdAt: string
   updatedAt: string
@@ -481,7 +482,7 @@ export interface DeliveryApplication extends ContractApplication {
   buildContextDir?: string
   dockerfilePath?: string
   enabled: boolean
-  metadata?: Record<string, unknown>
+  metadata?: ContractStructuredJSONMap
   buildSources?: BuildSource[]
   environmentCount?: number
   createdAt: string
@@ -493,7 +494,7 @@ export interface BuildRecord extends ContractBuildRecord {
   applicationId: string
   sourceSystem: string
   status: string
-  metadata?: Record<string, unknown>
+  metadata?: ContractStructuredJSONMap
   startedAt?: string
   finishedAt?: string
   createdAt: string
@@ -506,7 +507,7 @@ export interface ReleaseRecord extends ContractReleaseRecord {
   namespace: string
   deploymentName: string
   status: string
-  metadata?: Record<string, unknown>
+  metadata?: ContractStructuredJSONMap
   deployedAt?: string
   createdAt: string
 }
@@ -521,7 +522,7 @@ export interface WorkflowRun extends ContractWorkflowRun {
   status: string
   steps: Array<{ name: string; status: string; summary?: string }>
   nodeRuns?: WorkflowNodeRun[]
-  metadata?: Record<string, unknown>
+  metadata?: ContractStructuredJSONMap
   createdAt: string
   updatedAt: string
 }
@@ -536,7 +537,7 @@ export interface ReleaseBundle extends ContractReleaseBundle {
   artifactRef?: string
   artifactDigest?: string
   artifacts?: ExecutionArtifact[]
-  metadata?: Record<string, unknown>
+  metadata?: ContractStructuredJSONMap
   createdAt: string
   updatedAt: string
 }
@@ -556,7 +557,7 @@ export interface ExecutionArtifact extends ContractExecutionArtifact {
   path?: string
   status?: string
   sizeBytes?: number
-  metadata?: Record<string, unknown>
+  metadata?: ContractStructuredJSONMap
   retentionUntil?: string
   createdAt?: string
   updatedAt?: string
@@ -670,8 +671,8 @@ export interface ApplicationDeliveryActionRequest extends ContractApplicationDel
   releaseName?: string
   containerName?: string
   valuesContent?: string
-  variables?: Record<string, unknown>
-  buildArgs?: Record<string, unknown>
+  variables?: ContractStructuredJSONMap
+  buildArgs?: ContractStructuredJSONMap
 }
 
 export interface ApplicationDeliveryActionResponse {
@@ -722,10 +723,10 @@ export interface DeliveryPlan extends ContractDeliveryPlan {
   reason?: string
   riskLevel?: string
   requiresApproval: boolean
-  impact?: Record<string, unknown>
+  impact?: ContractStructuredJSONMap
   rollbackStrategy?: string
-  variables?: Record<string, unknown>
-  buildArgs?: Record<string, unknown>
+  variables?: ContractStructuredJSONMap
+  buildArgs?: ContractStructuredJSONMap
   createdBy?: string
   confirmedAt?: string
   createdAt: string

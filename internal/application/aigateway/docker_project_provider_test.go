@@ -50,7 +50,7 @@ func TestAssistantMeshMCPRequiresExplicitProjectGrant(t *testing.T) {
 	}
 	repo := &memoryGatewayRepository{}
 	service := newProjectGatewayTestService(repo)
-	if err := service.SetCapabilityProviders(provider); err != nil {
+	if err := service.SetCapabilityProviders(provider, BuiltinCapabilityProvider{}); err != nil {
 		t.Fatal(err)
 	}
 	caller := testPrincipal("admin")
@@ -81,6 +81,106 @@ func TestAssistantMeshMCPRequiresExplicitProjectGrant(t *testing.T) {
 	invoke("project-b", false)
 	repo.toolGrants = nil
 	invoke("project-a", false)
+}
+
+func TestAssistantMeshMCPToolGrantRequiresExactReadOnlyToolAndScope(t *testing.T) {
+	repo := &memoryGatewayRepository{}
+	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
+		"admin": {
+			appaccess.PermAIGatewayInvoke,
+			appaccess.PermAIGatewayView,
+			appaccess.PermDockerProjectsView,
+			appaccess.ManagedActionPermission(appaccess.PermDockerProjectsManage, "create"),
+		},
+	}}), nil, repo)
+	provider, err := NewDockerProjectCapabilityProvider(&projectCapabilityFixture{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SetCapabilityProviders(provider, BuiltinCapabilityProvider{}); err != nil {
+		t.Fatal(err)
+	}
+	caller := testPrincipal("admin")
+
+	// Missing grant fails closed for gateway.manifest.read.
+	ctx := WithAssistantMeshToolGrant(t.Context(), "gateway.manifest.read")
+	if _, err := service.InvokeTool(ctx, caller, domainaigateway.ToolInvocationRequest{
+		ToolName: "gateway.manifest.read", RequestID: "mesh-1", Input: map[string]any{},
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("missing grant must deny, got %v", err)
+	}
+
+	// Wildcard tool grant must NOT authorize Assistant Mesh tool invocation.
+	repo.toolGrants = []domainaigateway.ToolGrant{{
+		ID: "wild", SubjectType: "user", SubjectID: caller.UserID, Effect: "allow", ToolName: "*",
+	}}
+	if _, err := service.InvokeTool(ctx, caller, domainaigateway.ToolInvocationRequest{
+		ToolName: "gateway.manifest.read", RequestID: "mesh-2", Input: map[string]any{},
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("wildcard tool grant must deny, got %v", err)
+	}
+
+	// Explicit exact-tool allow grant succeeds for read-only tool.
+	repo.toolGrants = []domainaigateway.ToolGrant{{
+		ID: "exact-read", SubjectType: "user", SubjectID: caller.UserID, Effect: "allow", ToolName: "gateway.manifest.read",
+	}}
+	if res, err := service.InvokeTool(ctx, caller, domainaigateway.ToolInvocationRequest{
+		ToolName: "gateway.manifest.read", RequestID: "mesh-3", Input: map[string]any{},
+	}); err != nil || res.Output == nil {
+		t.Fatalf("explicit read-only grant should succeed: %+v, %v", res, err)
+	}
+
+	// Tool escalation to another tool fails closed even if granted.
+	repo.toolGrants = append(repo.toolGrants, domainaigateway.ToolGrant{
+		ID: "create-grant", SubjectType: "user", SubjectID: caller.UserID, Effect: "allow", ToolName: "docker.projects.create",
+	})
+	if _, err := service.InvokeTool(ctx, caller, domainaigateway.ToolInvocationRequest{
+		ToolName: "docker.projects.create", CapabilityVersion: "1", RequestID: "mesh-4",
+		Input: map[string]any{"hostId": "host", "name": "api", "composeContent": "services:\n  api:\n    image: nginx\n", "idempotencyKey": "k1"},
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("tool escalation must deny, got %v", err)
+	}
+
+	// Mutating / approval-required tool is denied even when bound in WithAssistantMeshToolGrant.
+	writeCtx := WithAssistantMeshToolGrant(t.Context(), "docker.projects.create")
+	if _, err := service.InvokeTool(writeCtx, caller, domainaigateway.ToolInvocationRequest{
+		ToolName: "docker.projects.create", CapabilityVersion: "1", RequestID: "mesh-5",
+		Input: map[string]any{"hostId": "host", "name": "api", "composeContent": "services:\n  api:\n    image: nginx\n", "idempotencyKey": "k2"},
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("approval-required write tool must be denied, got %v", err)
+	}
+
+	// Policy-forced approval on a read-only tool cannot be bypassed via holdToolInvocation.
+	repo.accessPolicies = []domainaigateway.AccessPolicy{{
+		ID: "require-approval", Enabled: true, SubjectType: "user", SubjectID: caller.UserID, Effect: "allow",
+		ToolPatterns: []string{"gateway.manifest.read"}, ApprovalPolicy: map[string]any{"strategy": "require_approval"},
+	}}
+	if _, err := service.InvokeTool(ctx, caller, domainaigateway.ToolInvocationRequest{
+		ToolName: "gateway.manifest.read", RequestID: "mesh-6", Input: map[string]any{},
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("policy-forced approval must be denied without bypassing hold, got %v", err)
+	}
+
+	// Case-mismatched tool grant and wildcard namespace/cluster scope grants must be denied.
+	repo.accessPolicies = nil
+	repo.toolGrants = []domainaigateway.ToolGrant{{
+		ID: "upper-grant", SubjectType: "user", SubjectID: caller.UserID, Effect: "allow", ToolName: "GATEWAY.MANIFEST.READ",
+	}}
+	if _, err := service.InvokeTool(ctx, caller, domainaigateway.ToolInvocationRequest{
+		ToolName: "gateway.manifest.read", RequestID: "mesh-7", Input: map[string]any{},
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("case-mismatched tool grant must be denied, got %v", err)
+	}
+
+	if assistantMeshExplicitScopeMatch(map[string]any{"clusterId": "*"}, map[string]string{"clusterId": "*"}) {
+		t.Fatal("literal wildcard requested scope must be rejected")
+	}
+	if assistantMeshExplicitScopeMatch(map[string]any{"clusterId": "c1", "namespace": "*"}, map[string]string{"clusterId": "c1", "namespace": "default"}) {
+		t.Fatal("wildcard namespace scope grant must be rejected")
+	}
+	if !assistantMeshExplicitScopeMatch(map[string]any{"clusterId": "c1", "namespace": "default"}, map[string]string{"clusterId": "c1", "namespace": "default"}) {
+		t.Fatal("exact clusterId and namespace scope grant must be allowed")
+	}
 }
 
 func TestDockerProjectCapabilityApprovalAndRecovery(t *testing.T) {

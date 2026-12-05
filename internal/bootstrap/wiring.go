@@ -47,7 +47,6 @@ import (
 	appexecution "github.com/opensoha/soha/internal/application/execution"
 	appidentity "github.com/opensoha/soha/internal/application/identity"
 	appidentityprovider "github.com/opensoha/soha/internal/application/identityprovider"
-	appintegration "github.com/opensoha/soha/internal/application/integration"
 	appknowledge "github.com/opensoha/soha/internal/application/knowledge"
 	appknowledgegraph "github.com/opensoha/soha/internal/application/knowledgegraph"
 	appmanifest "github.com/opensoha/soha/internal/application/manifest"
@@ -280,7 +279,6 @@ type coreServices struct {
 	scopeGrantService              *appscopegrant.Service
 	registryService                *appregistryconn.Service
 	releaseService                 *apprelease.Service
-	integrationService             *appintegration.Service
 	pluginService                  *appplugin.Service
 	softwareService                *appsoftware.Service
 	appHostingService              *appapphosting.Service
@@ -762,7 +760,6 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		scopeGrantService:              deliveryCore.scopeGrants,
 		registryService:                deliveryCore.registries,
 		releaseService:                 deliveryCore.releases,
-		integrationService:             deliveryCore.integration,
 		pluginService:                  deliveryCore.plugins,
 		softwareService:                softwareService,
 		contentDLPService:              contentSecurity.content,
@@ -926,7 +923,6 @@ type deliveryCoreServices struct {
 	scopeGrants      *appscopegrant.Service
 	registries       *appregistryconn.Service
 	releases         *apprelease.Service
-	integration      *appintegration.Service
 	plugins          *appplugin.Service
 	pluginExtensions *appplugin.ExtensionRegistry
 	identityProvider *appidentityprovider.Service
@@ -1039,7 +1035,7 @@ func newDeliveryCoreServices(cfg cfgpkg.Config, infra *infrastructure, repos *re
 		catalog:     catalogService,
 		scopeGrants: appscopegrant.New(repos.scopeGrantRepository, permissions, audit, operations),
 		registries:  appregistryconn.New(repos.registryRepository, permissions, appregistryconn.WithCredentialEncryptionKeys(cfg.Security.CredentialEncryptionKeys)),
-		releases:    releases, integration: appintegration.New(infra.mcpRegistry), plugins: plugins,
+		releases:    releases, plugins: plugins,
 		pluginExtensions: pluginExtensions,
 		identityProvider: identityProvider, providerPortal: providerPortal,
 	}, nil
@@ -1528,7 +1524,7 @@ func newHandlers(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, 
 	platformResources := newPlatformResourceServices(core.resourceService)
 	platform, err := apiHandlers.NewPlatformHandlerWithResources(apiHandlers.PlatformDependencies{
 		Clusters: core.clusterService, Resources: platformResources, Audit: core.auditService,
-		Events: core.eventService, Operations: core.operationService, Integration: core.integrationService,
+		Events: core.eventService, Operations: core.operationService,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build platform handler: %w", err)
@@ -1578,6 +1574,18 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 	deliveryRoutes, err := newDeliveryRouteServices(cfg, infra, repos, core, delivery)
 	if err != nil {
 		return apiRoutes.Dependencies{}, err
+	}
+	if gateway != nil && gateway.aiGatewayService != nil {
+		deliveryOpsProvider, err := appaigateway.NewDeliveryOpsCapabilityProvider(deliveryOpsGatewayAdapter{
+			delivery:        delivery.deliveryService,
+			templateUpdates: deliveryRoutes.templateUpdates,
+		})
+		if err != nil {
+			return apiRoutes.Dependencies{}, fmt.Errorf("build delivery ops capabilities: %w", err)
+		}
+		if err := gateway.aiGatewayService.AddCapabilityProviders(deliveryOpsProvider); err != nil {
+			return apiRoutes.Dependencies{}, fmt.Errorf("register delivery ops capabilities: %w", err)
+		}
 	}
 	if err := deliveryRoutes.startWorkers(cfg.Modules.Delivery.Enabled, infra.lifecycleCtx); err != nil {
 		return apiRoutes.Dependencies{}, err

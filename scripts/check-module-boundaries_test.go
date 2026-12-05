@@ -119,3 +119,55 @@ func TestNonGoFileSymlinkDoesNotHideSource(t *testing.T) {
 		t.Fatal("directory redirect accepted")
 	}
 }
+
+func TestPnpmWorkspaceNodeModulesSymlinksAreAllowedWithoutHidingGoSource(t *testing.T) {
+	root := fixture(t)
+	ajvTarget := filepath.Join(root, "node_modules", ".pnpm", "ajv@8.20.0", "node_modules", "ajv")
+	if err := os.MkdirAll(ajvTarget, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ajvTarget, "index.js"), []byte("module.exports = {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	contractsNM := filepath.Join(root, "contracts", "node_modules")
+	if err := os.MkdirAll(contractsNM, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "..", "node_modules", ".pnpm", "ajv@8.20.0", "node_modules", "ajv"), filepath.Join(contractsNM, "ajv")); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(root); err != nil {
+		t.Fatalf("confined pnpm JS package symlink rejected: %v", err)
+	}
+
+	// Confined pnpm symlink containing a Go file must fail closed.
+	if err := os.WriteFile(filepath.Join(ajvTarget, "hidden.go"), []byte("package hidden\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(root); err == nil {
+		t.Fatal("pnpm symlink containing Go source was accepted")
+	}
+	if err := os.Remove(filepath.Join(ajvTarget, "hidden.go")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Symlink under node_modules escaping the checkout must fail closed.
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(contractsNM, "escape")); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(root); err == nil {
+		t.Fatal("escaping symlink inside node_modules was accepted")
+	}
+	if err := os.Remove(filepath.Join(contractsNM, "escape")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Symlink outside node_modules pointing into .pnpm must still fail closed.
+	if err := os.Symlink(ajvTarget, filepath.Join(root, "cli", "redirect")); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(root); err == nil {
+		t.Fatal("directory symlink outside node_modules was accepted")
+	}
+}

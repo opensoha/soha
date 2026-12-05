@@ -570,7 +570,6 @@ func TestNetworkAccessLeafMenusRequireTheirOwnViewPermission(t *testing.T) {
 		{id: "network-access-mihomo-profiles", path: "/network-access/mihomo-profiles", permission: appaccess.PermNetworkAccessMihomoProfilesView},
 		{id: "network-access-proxy-instances", path: "/network-access/proxy-instances", permission: appaccess.PermNetworkAccessProxyInstancesView},
 		{id: "network-access-proxy-overview", path: "/network-access/proxy-overview", permission: appaccess.PermNetworkAccessProxyInstancesView},
-		{id: "network-access-proxy-connections", path: "/network-access/proxy-connections", permission: appaccess.PermNetworkAccessProxyInstancesView},
 	}
 
 	for _, test := range tests {
@@ -587,6 +586,19 @@ func TestNetworkAccessLeafMenusRequireTheirOwnViewPermission(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("network-access-proxy-connections", func(t *testing.T) {
+		item := domainmenu.Record{ID: "network-access-proxy-connections", Path: "/network-access/proxy-connections"}
+		if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSecurityView, appaccess.PermNetworkAccessProxyInstancesView}) {
+			t.Fatal("proxy connections menu should also require proxy_connections.view")
+		}
+		if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSecurityView, appaccess.PermNetworkAccessProxyConnectionsView}) {
+			t.Fatal("proxy connections menu should also require proxy_instances.view")
+		}
+		if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchSecurityView, appaccess.PermNetworkAccessProxyInstancesView, appaccess.PermNetworkAccessProxyConnectionsView}) {
+			t.Fatal("proxy connections menu should be visible with workbench, proxy_instances.view, and proxy_connections.view")
+		}
+	})
 }
 
 func TestWorkbenchEntryPermissionsAreMappedIndependently(t *testing.T) {

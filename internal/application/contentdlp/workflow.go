@@ -18,8 +18,8 @@ import (
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
-const PermissionReview = "docker.dlp-appeals.review"
-const PermissionLink = "network_access.dlp_linkage.manage"
+const PermissionReview = appaccess.PermDockerDLPAppealsReview
+const PermissionLink = appaccess.PermNetworkDLPLinkageManage
 
 type WorkflowStore interface {
 	Event(context.Context, string, string) (domain.EventRecord, error)
