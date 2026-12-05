@@ -73,7 +73,7 @@ func registerAccessPolicyScopeRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/access/policies", deps.Access.CreatePolicy)
 	protected.PUT("/access/policies/:policyID", deps.Access.UpdatePolicy)
 	protected.DELETE("/access/policies/:policyID", deps.Access.DeletePolicy)
-	protected.GET("/access/scope-grants", deps.ScopeGrants.ListLegacy)
+	protected.GET("/access/scope-grants", deps.ScopeGrants.ListAll)
 	protected.GET("/access/users/:userID/scope-grants", deps.ScopeGrants.List("user"))
 	protected.POST("/access/users/:userID/scope-grants", deps.ScopeGrants.Create("user"))
 	protected.PUT("/access/users/:userID/scope-grants/:scopeGrantID", deps.ScopeGrants.Update("user"))

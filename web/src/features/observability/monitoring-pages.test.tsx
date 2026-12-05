@@ -533,11 +533,18 @@ describe('observability monitoring pages', () => {
   beforeEach(() => {
     setSnapshot([
       'observe.notifications.view',
-      'observe.notifications.manage',
+      'observe.notifications.create',
+      'observe.notifications.update',
+      'observe.notifications.delete',
       'observe.alerts.view',
-      'observe.healing.manage',
+      'observe.healing.create',
+      'observe.healing.update',
+      'observe.healing.delete',
+      'observe.healing.execute',
       'observe.alert-integrations.view',
-      'observe.alert-integrations.manage',
+      'observe.alert-integrations.create',
+      'observe.alert-integrations.update',
+      'observe.alert-integrations.delete',
     ])
     setDefaultResponses()
   })

@@ -84,9 +84,9 @@ func TestLegacyScopeGrantOperationsPreserveGlobalSemantics(t *testing.T) {
 	}), nil, nil)
 	principal := domainidentity.Principal{Roles: []string{"delegated"}}
 
-	items, err := service.ListLegacy(context.Background(), principal)
+	items, err := service.ListAll(context.Background(), principal)
 	if err != nil || len(items) != 2 {
-		t.Fatalf("ListLegacy() items = %#v, error = %v, want both subjects", items, err)
+		t.Fatalf("ListAll() items = %#v, error = %v, want both subjects", items, err)
 	}
 }
 

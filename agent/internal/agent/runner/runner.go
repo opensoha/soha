@@ -1788,7 +1788,6 @@ func (r *Runner) fetchDockerRunnerStatus(ctx context.Context, operationID string
 	return operation, true
 }
 
-// shortcut: Existing directory modes stay unchanged, tighten them during an owner-approved permissions migration.
 func (r *Runner) prepareWorkspace(ctx context.Context, task ExecutionTask) (string, string, []map[string]any, []string, error) {
 	spec := parseWorkspaceSpec(task)
 	root := strings.TrimSpace(r.cfg.WorkspaceRoot)
@@ -1816,6 +1815,11 @@ func (r *Runner) prepareWorkspace(ctx context.Context, task ExecutionTask) (stri
 		}
 	} else if err := os.MkdirAll(workspacePath, 0o700); err != nil {
 		return workspacePath, "", nil, logs, fmt.Errorf("create workspace: %w", err)
+	}
+	if workspacePath != absRoot {
+		if err := os.Chmod(workspacePath, 0o700); err != nil {
+			return workspacePath, "", nil, logs, fmt.Errorf("tighten workspace permissions: %w", err)
+		}
 	}
 
 	commandDir := workspacePath

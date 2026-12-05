@@ -47,7 +47,7 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 	return s.repo.ListBySubject(ctx, subjectType, subjectID)
 }
 
-func (s *Service) ListLegacy(ctx context.Context, principal domainidentity.Principal) ([]domainscopegrant.Record, error) {
+func (s *Service) ListAll(ctx context.Context, principal domainidentity.Principal) ([]domainscopegrant.Record, error) {
 	if err := s.authorize(ctx, principal, appaccess.PermAccessScopeGrantsView); err != nil {
 		return nil, err
 	}

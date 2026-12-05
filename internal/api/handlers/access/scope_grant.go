@@ -14,7 +14,7 @@ import (
 
 type ScopeGrantService interface {
 	List(context.Context, domainidentity.Principal, string, string) ([]domainscopegrant.Record, error)
-	ListLegacy(context.Context, domainidentity.Principal) ([]domainscopegrant.Record, error)
+	ListAll(context.Context, domainidentity.Principal) ([]domainscopegrant.Record, error)
 	Create(context.Context, domainidentity.Principal, string, string, domainscopegrant.Input) (domainscopegrant.Record, error)
 	Update(context.Context, domainidentity.Principal, string, string, string, domainscopegrant.Input) (domainscopegrant.Record, error)
 	Delete(context.Context, domainidentity.Principal, string, string, string) error
@@ -28,9 +28,9 @@ func NewScopeGrantHandler(service ScopeGrantService) *ScopeGrantHandler {
 	return &ScopeGrantHandler{service: service}
 }
 
-func (h *ScopeGrantHandler) ListLegacy(c *gin.Context) {
+func (h *ScopeGrantHandler) ListAll(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	items, err := h.service.ListLegacy(c.Request.Context(), principal)
+	items, err := h.service.ListAll(c.Request.Context(), principal)
 	if err != nil {
 		writeError(c, err)
 		return
