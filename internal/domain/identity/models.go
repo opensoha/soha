@@ -1,6 +1,40 @@
 package identity
 
-import "time"
+import (
+	"context"
+	"time"
+)
+
+type federationCtxKey int
+
+const (
+	federationTxHashKey federationCtxKey = iota + 1
+	federationActorUserIDKey
+)
+
+func WithFederationTxHash(ctx context.Context, txHash string) context.Context {
+	return context.WithValue(ctx, federationTxHashKey, txHash)
+}
+
+func FederationTxHashFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(federationTxHashKey).(string)
+	return v
+}
+
+func WithFederationActorUserID(ctx context.Context, userID string) context.Context {
+	return context.WithValue(ctx, federationActorUserIDKey, userID)
+}
+
+func FederationActorUserIDFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(federationActorUserIDKey).(string)
+	return v
+}
 
 type Principal struct {
 	UserID         string   `json:"userId"`

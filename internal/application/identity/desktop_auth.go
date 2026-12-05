@@ -177,7 +177,7 @@ func (s *Service) completeFederatedLogin(
 	if err != nil {
 		return "", false, err
 	}
-	redirectURL, err := addQueryValue(provider.FrontendRedirectURL, "code", exchangeCode)
+	redirectURL, err := addQueryValue(validSafeFrontendRedirect(provider.FrontendRedirectURL), "code", exchangeCode)
 	if err != nil {
 		return "", false, err
 	}

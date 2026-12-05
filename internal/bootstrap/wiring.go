@@ -561,6 +561,8 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	menuService.SetModuleState(runtimeConfigService)
 	moduleService := appmodule.NewRuntime(runtimeConfigService)
 	settingsService := appsettings.New(repos.settingsRepository, permissionResolver, auditService, operationService)
+	settingsService.SetCredentialEncryptionKeys(cfg.Security.CredentialEncryptionKeys)
+	settingsService.SetAccessURL(runtimeConfigService.AccessURL)
 	settingsService.SetAssistantMeshSettingsDependencies(repos.settingsRepository, repos.identityRepository)
 	settingsService.SetInstrumentation(infra.logger.Named("settings").With(
 		zap.String("event", "settings.evidence.record_failed"),

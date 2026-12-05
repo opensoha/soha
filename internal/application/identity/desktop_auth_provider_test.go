@@ -48,6 +48,7 @@ func TestDesktopOAuthCallbackCompletesThroughExchange(t *testing.T) {
 	provider.EmailField = "email"
 	repo := newLoginMappingUserRepo()
 	service := newDesktopProviderTestService(repo, provider, nil)
+	service.httpClient = providerServer.Client()
 	attempt, verifier, authorizationURL := beginDesktopProviderTestAttempt(t, service, provider.ID)
 	state := queryValue(t, authorizationURL, "state")
 
@@ -120,6 +121,7 @@ func TestDesktopOIDCCallbackCompletesThroughExchange(t *testing.T) {
 	}
 	repo := newLoginMappingUserRepo()
 	service := newDesktopProviderTestService(repo, provider, nil)
+	service.httpClient = providerServer.Client()
 	attempt, verifier, authorizationURL := beginDesktopProviderTestAttempt(t, service, provider.ID)
 	state := queryValue(t, authorizationURL, "state")
 	callbackNonce = queryValue(t, authorizationURL, "nonce")

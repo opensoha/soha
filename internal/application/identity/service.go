@@ -3,6 +3,7 @@ package identity
 import (
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -164,6 +165,8 @@ type Service struct {
 	gateway             GatewayTokenRepository
 	governedAIValidator func(context.Context, *domainidentity.GovernedAIBinding) error
 	httpClient          *http.Client
+	providerCache       *oidcProviderCache
+	appTokens           *appTokenCache
 }
 
 type Dependencies struct {
@@ -250,6 +253,8 @@ type accessTokenEnvelope struct {
 type oidcProfile struct {
 	Sub               string         `json:"sub"`
 	Email             string         `json:"email"`
+	EmailVerified     bool           `json:"email_verified"`
+	AuthorizedParty   string         `json:"azp"`
 	Name              string         `json:"name"`
 	PreferredUsername string         `json:"preferred_username"`
 	Nonce             string         `json:"nonce"`
@@ -282,7 +287,7 @@ func New(deps Dependencies) (*Service, error) {
 	}
 	httpClient := deps.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: defaultOAuthHTTPTimeout}
+		httpClient = newSafeOAuthHTTPClient()
 	}
 	return &Service{
 		cliState: deps.CLIState, cliSessions: deps.CLISessions, cliMFA: deps.CLIMFA, cliReceiptKeys: deps.CLIReceiptKeys, cliNow: time.Now,
@@ -293,6 +298,8 @@ func New(deps Dependencies) (*Service, error) {
 		settings: deps.Settings, saml: deps.SAML, permissions: deps.Permissions, gateway: deps.Gateway,
 		governedAIValidator: deps.GovernedAIValidator,
 		httpClient:          httpClient,
+		providerCache:       newOIDCProviderCache(),
+		appTokens:           newAppTokenCache(),
 	}, nil
 }
 
@@ -300,7 +307,7 @@ func (s *Service) oauthHTTPClient() *http.Client {
 	if s != nil && s.httpClient != nil {
 		return s.httpClient
 	}
-	return &http.Client{Timeout: defaultOAuthHTTPTimeout}
+	return newSafeOAuthHTTPClient()
 }
 
 func (s *Service) withOAuthHTTPClient(ctx context.Context) context.Context {
@@ -902,7 +909,8 @@ func (s *Service) UpdateCurrentProfile(ctx context.Context, principal domainiden
 	if err != nil || address.Address != email {
 		return domainidentity.UserProfile{}, fmt.Errorf("%w: email is invalid", apperrors.ErrInvalidArgument)
 	}
-	if email != strings.ToLower(strings.TrimSpace(user.Email)) {
+	emailChanged := email != strings.ToLower(strings.TrimSpace(user.Email))
+	if emailChanged {
 		existing, err := s.accounts.FindByEmail(ctx, email)
 		if err == nil && existing.ID != user.ID {
 			return domainidentity.UserProfile{}, fmt.Errorf("%w: email already exists", apperrors.ErrConflict)
@@ -913,6 +921,10 @@ func (s *Service) UpdateCurrentProfile(ctx context.Context, principal domainiden
 	}
 
 	preferences := clonePreferences(user.Preferences)
+	if emailChanged {
+		// Mark self-edited email as unverified so it cannot be abused for email auto-link hijacking.
+		preferences[emailUnverifiedPreferenceKey] = true
+	}
 	phone := strings.TrimSpace(input.Phone)
 	if phone == "" {
 		delete(preferences, "phone")
@@ -1039,7 +1051,7 @@ func (s *Service) BeginProviderLink(ctx context.Context, principal domainidentit
 		return "", fmt.Errorf("%w: authentication required", apperrors.ErrUnauthorized)
 	}
 	if strings.TrimSpace(returnTo) == "" {
-		returnTo = "/account/profile"
+		returnTo = "/portal/profile"
 	}
 	return s.beginProviderAuthorization(ctx, providerID, returnTo, principal.UserID, nil)
 }
@@ -1056,6 +1068,7 @@ func (s *Service) beginProviderAuthorization(ctx context.Context, providerID, re
 	if !provider.Enabled {
 		return "", fmt.Errorf("%w: login provider is disabled", apperrors.ErrNotFound)
 	}
+	txHash := strings.TrimSpace(domainidentity.FederationTxHashFromContext(ctx))
 	switch provider.Type {
 	case "oidc":
 		_, _, oauthConfig, err := s.oidcRuntimeWithProvider(ctx, provider)
@@ -1064,29 +1077,44 @@ func (s *Service) beginProviderAuthorization(ctx context.Context, providerID, re
 		}
 		state := uuid.NewString()
 		nonce := uuid.NewString()
+		verifier, err := generatePKCEVerifier()
+		if err != nil {
+			return "", err
+		}
 		if err := s.ephemeralTokens.CreateEphemeralToken(ctx, domainidentity.EphemeralToken{
 			Token: state,
 			Kind:  oidcStateKind,
 			Payload: loginStatePayload(map[string]any{
-				"nonce":      nonce,
-				"providerId": provider.ID,
-				"type":       provider.Type,
-				"linkUserId": linkUserID,
+				"nonce":        nonce,
+				"codeVerifier": verifier,
+				"txHash":       txHash,
+				"providerId":   provider.ID,
+				"type":         provider.Type,
+				"linkUserId":   linkUserID,
 			}, returnTo, desktop),
 			ExpiresAt: time.Now().UTC().Add(10 * time.Minute),
 		}); err != nil {
 			return "", fmt.Errorf("store oidc state: %w", err)
 		}
-		return oauthConfig.AuthCodeURL(state, oidc.Nonce(nonce)), nil
+		return oauthConfig.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
 	case "oauth2", "feishu", "dingtalk", "wecom":
 		state := uuid.NewString()
+		verifier := ""
+		if provider.Type == "oauth2" {
+			verifier, err = generatePKCEVerifier()
+			if err != nil {
+				return "", err
+			}
+		}
 		if err := s.ephemeralTokens.CreateEphemeralToken(ctx, domainidentity.EphemeralToken{
 			Token: state,
 			Kind:  oauthStateKind,
 			Payload: loginStatePayload(map[string]any{
-				"providerId": provider.ID,
-				"type":       provider.Type,
-				"linkUserId": linkUserID,
+				"codeVerifier": verifier,
+				"txHash":       txHash,
+				"providerId":   provider.ID,
+				"type":         provider.Type,
+				"linkUserId":   linkUserID,
 			}, returnTo, desktop),
 			ExpiresAt: time.Now().UTC().Add(10 * time.Minute),
 		}); err != nil {
@@ -1096,6 +1124,9 @@ func (s *Service) beginProviderAuthorization(ctx context.Context, providerID, re
 			return buildWecomAuthorizeURL(provider, state), nil
 		}
 		oauthConfig := oauth2ConfigFromProvider(provider)
+		if verifier != "" {
+			return oauthConfig.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)), nil
+		}
 		return oauthConfig.AuthCodeURL(state), nil
 	case "saml":
 		return s.beginSAMLLogin(ctx, provider, returnTo, linkUserID, desktop)
@@ -1112,9 +1143,16 @@ func (s *Service) handleOIDCCallback(ctx context.Context, expectedProviderID, st
 	if err != nil {
 		return "", fmt.Errorf("%w: oidc state missing or expired", apperrors.ErrUnauthorized)
 	}
+	if err := verifyFederationTxBinding(ctx, stateToken.Payload); err != nil {
+		return "", err
+	}
 	providerID, _ := stateToken.Payload["providerId"].(string)
 	if expectedProviderID != "" && providerID != expectedProviderID {
 		return "", fmt.Errorf("%w: oidc state provider mismatch", apperrors.ErrUnauthorized)
+	}
+	linkUserID, _ := stateToken.Payload["linkUserId"].(string)
+	if err := verifyAccountLinkActor(ctx, stateToken.Payload, linkUserID); err != nil {
+		return "", err
 	}
 	statePayload, err := decodeOIDCStatePayload(stateToken.Payload)
 	if err != nil {
@@ -1134,16 +1172,20 @@ func (s *Service) handleOIDCCallback(ctx context.Context, expectedProviderID, st
 	if err != nil {
 		return "", fmt.Errorf("%w: oidc is disabled", apperrors.ErrNotFound)
 	}
-	oauthToken, err := oauthConfig.Exchange(oauthCtx, code)
+	exchangeOpts := make([]oauth2.AuthCodeOption, 0, 1)
+	if codeVerifier, _ := stateToken.Payload["codeVerifier"].(string); strings.TrimSpace(codeVerifier) != "" {
+		exchangeOpts = append(exchangeOpts, oauth2.VerifierOption(strings.TrimSpace(codeVerifier)))
+	}
+	oauthToken, err := oauthConfig.Exchange(oauthCtx, code, exchangeOpts...)
 	if err != nil {
 		return "", fmt.Errorf("exchange oidc code: %w", err)
 	}
-	profile, err := verifiedOIDCProfile(oauthCtx, verifier, oauthToken, statePayload.Nonce)
+	profile, err := verifiedOIDCProfile(oauthCtx, verifier, oauthToken, statePayload.Nonce, loginProvider.ClientID)
 	if err != nil {
 		return "", err
 	}
 	profile = enrichOIDCProfile(oauthCtx, provider, oauthToken, loginProvider, profile)
-	if linkUserID, _ := stateToken.Payload["linkUserId"].(string); strings.TrimSpace(linkUserID) != "" {
+	if strings.TrimSpace(linkUserID) != "" {
 		if err := s.linkOIDCIdentity(ctx, linkUserID, loginProvider, profile); err != nil {
 			return "", err
 		}
@@ -1175,7 +1217,7 @@ func decodeOIDCStatePayload(payload map[string]any) (oidcStatePayload, error) {
 	return statePayload, nil
 }
 
-func verifiedOIDCProfile(ctx context.Context, verifier *oidc.IDTokenVerifier, oauthToken *oauth2.Token, expectedNonce string) (oidcProfile, error) {
+func verifiedOIDCProfile(ctx context.Context, verifier *oidc.IDTokenVerifier, oauthToken *oauth2.Token, expectedNonce, expectedClientID string) (oidcProfile, error) {
 	rawIDToken, ok := oauthToken.Extra("id_token").(string)
 	if !ok || rawIDToken == "" {
 		return oidcProfile{}, fmt.Errorf("%w: oidc id_token is missing", apperrors.ErrUnauthorized)
@@ -1192,6 +1234,13 @@ func verifiedOIDCProfile(ctx context.Context, verifier *oidc.IDTokenVerifier, oa
 	if err := idToken.Claims(&rawClaims); err == nil {
 		profile.Raw = rawClaims
 	}
+	// OIDC Core §3.1.3.7: validate azp when multiple audiences exist or azp is present.
+	if expectedClientID != "" {
+		if (len(idToken.Audience) > 1 && profile.AuthorizedParty == "") ||
+			(profile.AuthorizedParty != "" && profile.AuthorizedParty != expectedClientID) {
+			return oidcProfile{}, fmt.Errorf("%w: oidc authorized party mismatch", apperrors.ErrUnauthorized)
+		}
+	}
 	if err := validateOIDCNonce(expectedNonce, profile.Nonce); err != nil {
 		return oidcProfile{}, err
 	}
@@ -1199,7 +1248,7 @@ func verifiedOIDCProfile(ctx context.Context, verifier *oidc.IDTokenVerifier, oa
 }
 
 func validateOIDCNonce(expected, actual string) error {
-	if expected == "" || actual == "" || actual != expected {
+	if expected == "" || actual == "" || len(actual) != len(expected) || subtle.ConstantTimeCompare([]byte(actual), []byte(expected)) != 1 {
 		return fmt.Errorf("%w: oidc nonce mismatch", apperrors.ErrUnauthorized)
 	}
 	return nil
@@ -1213,10 +1262,15 @@ func enrichOIDCProfile(ctx context.Context, provider *oidc.Provider, oauthToken 
 	if err != nil {
 		return profile
 	}
+	// OIDC Core §5.3.4: UserInfo sub MUST exactly match ID Token sub.
+	if strings.TrimSpace(userInfo.Subject) != "" && userInfo.Subject != profile.Sub {
+		return profile
+	}
 	var info oidcProfile
 	if err := userInfo.Claims(&info); err == nil {
-		if profile.Email == "" {
+		if profile.Email == "" && info.Email != "" {
 			profile.Email = info.Email
+			profile.EmailVerified = info.EmailVerified
 		}
 		if profile.Name == "" {
 			profile.Name = info.Name
@@ -1414,11 +1468,15 @@ func (s *Service) reconcileOIDCUser(ctx context.Context, profile oidcProfile, pr
 	}
 	profile = normalizeOIDCProfile(profile, provider)
 	providerID := firstNonEmpty(strings.TrimSpace(provider.ID), strings.TrimSpace(provider.Name))
-	identity, identityErr := s.identities.FindIdentity(ctx, "oidc", providerID, profile.Sub)
-	if identityErr != nil && !errors.Is(identityErr, apperrors.ErrNotFound) {
-		return domainidentity.Principal{}, fmt.Errorf("find oidc identity: %w", identityErr)
-	}
-	user, err := s.resolveOIDCAccount(ctx, identity, identityErr, profile)
+	user, err := s.resolveFederatedAccount(ctx, provider, federatedAccountCandidate{
+		ProviderType:      "oidc",
+		ProviderID:        providerID,
+		Subject:           profile.Sub,
+		Email:             profile.Email,
+		EmailVerified:     profile.EmailVerified,
+		DisplayName:       profile.Name,
+		PreferredUsername: profile.PreferredUsername,
+	})
 	if err != nil {
 		return domainidentity.Principal{}, err
 	}
@@ -1451,31 +1509,6 @@ func normalizeOIDCProfile(profile oidcProfile, provider domainsettings.LoginProv
 		profile.Name = firstNonEmpty(profile.PreferredUsername, profile.Email, profile.Sub)
 	}
 	return profile
-}
-
-func (s *Service) resolveOIDCAccount(ctx context.Context, identity domainidentity.OIDCIdentity, identityErr error, profile oidcProfile) (domainidentity.User, error) {
-	if identityErr == nil {
-		return s.accounts.GetByID(ctx, identity.UserID)
-	}
-	user, err := s.accounts.FindByEmail(ctx, profile.Email)
-	if err == nil {
-		return user, nil
-	}
-	if !errors.Is(err, apperrors.ErrNotFound) {
-		return domainidentity.User{}, fmt.Errorf("find oidc user by email: %w", err)
-	}
-	user = domainidentity.User{
-		ID:          uuid.NewString(),
-		Username:    normalizeUsername(firstNonEmpty(profile.PreferredUsername, profile.Email, profile.Sub)),
-		Email:       strings.ToLower(profile.Email),
-		DisplayName: profile.Name,
-		Status:      "active",
-		Preferences: map[string]any{},
-	}
-	if err := s.accounts.UpsertUser(ctx, user); err != nil {
-		return domainidentity.User{}, fmt.Errorf("create oidc user: %w", err)
-	}
-	return user, nil
 }
 
 func (s *Service) upsertOIDCIdentity(ctx context.Context, userID, providerID string, profile oidcProfile) error {
@@ -1535,7 +1568,7 @@ func (s *Service) ensureIdentityCanLink(ctx context.Context, userID, providerTyp
 
 func linkedIdentityRedirect(returnTo, providerID string) (string, error) {
 	if strings.TrimSpace(returnTo) == "" {
-		returnTo = "/account/profile"
+		returnTo = "/portal/profile"
 	}
 	return addQueryValue(returnTo, "linked", providerID)
 }
@@ -1550,32 +1583,17 @@ func (s *Service) reconcileExternalUser(ctx context.Context, provider domainsett
 	if profile.Name == "" {
 		profile.Name = firstNonEmpty(profile.Email, profile.ID)
 	}
-	identity, err := s.identities.FindIdentity(ctx, provider.Type, provider.ID, profile.ID)
-	var user domainidentity.User
-	if err == nil {
-		user, err = s.accounts.GetByID(ctx, identity.UserID)
-		if err != nil {
-			return domainidentity.Principal{}, err
-		}
-	} else if errors.Is(err, apperrors.ErrNotFound) {
-		user, err = s.accounts.FindByEmail(ctx, profile.Email)
-		if errors.Is(err, apperrors.ErrNotFound) {
-			user = domainidentity.User{
-				ID:          uuid.NewString(),
-				Username:    strings.TrimSpace(profile.ID),
-				Email:       strings.ToLower(profile.Email),
-				DisplayName: profile.Name,
-				Status:      "active",
-				Preferences: map[string]any{},
-			}
-			if err := s.accounts.UpsertUser(ctx, user); err != nil {
-				return domainidentity.Principal{}, fmt.Errorf("create external login user: %w", err)
-			}
-		} else if err != nil {
-			return domainidentity.Principal{}, fmt.Errorf("find external login user by email: %w", err)
-		}
-	} else if err != nil {
-		return domainidentity.Principal{}, fmt.Errorf("find external login identity: %w", err)
+	user, err := s.resolveFederatedAccount(ctx, provider, federatedAccountCandidate{
+		ProviderType:      provider.Type,
+		ProviderID:        provider.ID,
+		Subject:           profile.ID,
+		Email:             profile.Email,
+		EmailVerified:     extractBoolClaim(profile.Raw, "email_verified"),
+		DisplayName:       profile.Name,
+		PreferredUsername: strings.TrimSpace(profile.ID),
+	})
+	if err != nil {
+		return domainidentity.Principal{}, err
 	}
 
 	if err := s.identities.UpsertOIDCIdentity(ctx, domainidentity.OIDCIdentity{
@@ -1612,9 +1630,16 @@ func (s *Service) oidcRuntimeWithProvider(ctx context.Context, item domainsettin
 	if !item.Enabled {
 		return nil, nil, nil, fmt.Errorf("%w: oidc is disabled", apperrors.ErrNotFound)
 	}
-	provider, err := oidc.NewProvider(s.withOAuthHTTPClient(ctx), item.Issuer)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("build oidc provider: %w", err)
+	cacheKey := item.ID + "|" + strings.TrimSpace(item.Issuer)
+	now := time.Now().UTC()
+	provider, ok := s.providerCache.get(cacheKey, now)
+	if !ok {
+		var err error
+		provider, err = oidc.NewProvider(s.withOAuthHTTPClient(ctx), item.Issuer)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("build oidc provider: %w", err)
+		}
+		s.providerCache.set(cacheKey, provider, now)
 	}
 	verifier := provider.Verifier(&oidc.Config{ClientID: item.ClientID})
 	oauthConfig := &oauth2.Config{
@@ -1968,6 +1993,9 @@ func buildWecomAuthorizeURL(provider domainsettings.LoginProviderSettings, state
 	}
 	query := parsed.Query()
 	query.Set("appid", provider.ClientID)
+	if strings.TrimSpace(provider.AgentID) != "" {
+		query.Set("agentid", strings.TrimSpace(provider.AgentID))
+	}
 	query.Set("redirect_uri", provider.RedirectURL)
 	query.Set("response_type", "code")
 	query.Set("scope", firstNonEmpty(provider.Scopes...))
@@ -1980,7 +2008,7 @@ func buildWecomAuthorizeURL(provider domainsettings.LoginProviderSettings, state
 	return value
 }
 
-func (s *Service) exchangeOAuth2Code(ctx context.Context, provider domainsettings.LoginProviderSettings, code string) (*oauth2.Token, error) {
+func (s *Service) exchangeOAuth2Code(ctx context.Context, provider domainsettings.LoginProviderSettings, code, codeVerifier string) (*oauth2.Token, error) {
 	switch provider.Type {
 	case "wecom":
 		corporateToken, err := s.fetchWecomAccessToken(ctx, provider)
@@ -2000,13 +2028,16 @@ func (s *Service) exchangeOAuth2Code(ctx context.Context, provider domainsetting
 			"user_id": userID,
 		}), nil
 	case "feishu":
-		token, err := s.exchangeFeishuCode(ctx, provider, code)
-		if err == nil {
-			return token, nil
-		}
+		return s.exchangeFeishuCode(ctx, provider, code)
+	case "dingtalk":
+		return s.exchangeDingTalkCode(ctx, provider, code)
 	}
 	oauthConfig := oauth2ConfigFromProvider(provider)
-	return oauthConfig.Exchange(s.withOAuthHTTPClient(ctx), code)
+	opts := make([]oauth2.AuthCodeOption, 0, 1)
+	if strings.TrimSpace(codeVerifier) != "" {
+		opts = append(opts, oauth2.VerifierOption(strings.TrimSpace(codeVerifier)))
+	}
+	return oauthConfig.Exchange(s.withOAuthHTTPClient(ctx), code, opts...)
 }
 
 func (s *Service) exchangeFeishuCode(ctx context.Context, provider domainsettings.LoginProviderSettings, code string) (*oauth2.Token, error) {
@@ -2036,8 +2067,11 @@ func (s *Service) exchangeFeishuCode(ctx context.Context, provider domainsetting
 		return nil, fmt.Errorf("provider returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
 	}
 	var token accessTokenEnvelope
-	if err := json.NewDecoder(resp.Body).Decode(&token); err != nil {
+	if err := readBoundedJSON(resp.Body, &token); err != nil {
 		return nil, err
+	}
+	if token.Code != 0 {
+		return nil, fmt.Errorf("feishu token failed: code=%d message=%s", token.Code, token.Message)
 	}
 	accessToken := firstNonEmpty(token.AccessToken, token.Data.AccessToken)
 	if accessToken == "" {
@@ -2055,6 +2089,11 @@ func (s *Service) exchangeFeishuCode(ctx context.Context, provider domainsetting
 }
 
 func (s *Service) fetchWecomAccessToken(ctx context.Context, provider domainsettings.LoginProviderSettings) (string, error) {
+	cacheKey := "wecom:" + provider.ID + ":" + provider.ClientID
+	now := time.Now().UTC()
+	if cached, ok := s.appTokens.get(cacheKey, now); ok {
+		return cached, nil
+	}
 	parsed, err := url.Parse(provider.TokenURL)
 	if err != nil {
 		return "", err
@@ -2077,7 +2116,7 @@ func (s *Service) fetchWecomAccessToken(ctx context.Context, provider domainsett
 		return "", fmt.Errorf("provider returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
 	}
 	var token accessTokenEnvelope
-	if err := json.NewDecoder(resp.Body).Decode(&token); err != nil {
+	if err := readBoundedJSON(resp.Body, &token); err != nil {
 		return "", err
 	}
 	if token.ErrCode != 0 {
@@ -2086,6 +2125,11 @@ func (s *Service) fetchWecomAccessToken(ctx context.Context, provider domainsett
 	if strings.TrimSpace(token.AccessToken) == "" {
 		return "", fmt.Errorf("provider response missing access_token")
 	}
+	ttl := time.Duration(token.ExpiresIn) * time.Second
+	if ttl <= 0 {
+		ttl = 2 * time.Hour
+	}
+	s.appTokens.set(cacheKey, strings.TrimSpace(token.AccessToken), ttl, now)
 	return strings.TrimSpace(token.AccessToken), nil
 }
 
@@ -2112,7 +2156,7 @@ func (s *Service) fetchWecomUserID(ctx context.Context, provider domainsettings.
 		return "", fmt.Errorf("provider returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
 	}
 	var payload map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if err := readBoundedJSON(resp.Body, &payload); err != nil {
 		return "", err
 	}
 	if errCode, ok := payload["errcode"].(float64); ok && int(errCode) != 0 {
@@ -2133,14 +2177,22 @@ func (s *Service) handleOAuth2Callback(ctx context.Context, provider domainsetti
 	if err != nil {
 		return "", fmt.Errorf("%w: oauth state missing or expired", apperrors.ErrUnauthorized)
 	}
+	if err := verifyFederationTxBinding(ctx, stateToken.Payload); err != nil {
+		return "", err
+	}
 	if payloadProviderID, _ := stateToken.Payload["providerId"].(string); payloadProviderID != "" && payloadProviderID != provider.ID {
 		return "", fmt.Errorf("%w: oauth provider mismatch", apperrors.ErrUnauthorized)
+	}
+	linkUserID, _ := stateToken.Payload["linkUserId"].(string)
+	if err := verifyAccountLinkActor(ctx, stateToken.Payload, linkUserID); err != nil {
+		return "", err
 	}
 	completion, err := desktopCompletionFromState(stateToken.Payload)
 	if err != nil {
 		return "", err
 	}
-	oauthToken, err := s.exchangeOAuth2Code(ctx, provider, code)
+	codeVerifier, _ := stateToken.Payload["codeVerifier"].(string)
+	oauthToken, err := s.exchangeOAuth2Code(ctx, provider, code, codeVerifier)
 	if err != nil {
 		return "", fmt.Errorf("exchange oauth2 code: %w", err)
 	}
@@ -2148,7 +2200,7 @@ func (s *Service) handleOAuth2Callback(ctx context.Context, provider domainsetti
 	if err != nil {
 		return "", err
 	}
-	if linkUserID, _ := stateToken.Payload["linkUserId"].(string); strings.TrimSpace(linkUserID) != "" {
+	if strings.TrimSpace(linkUserID) != "" {
 		if err := s.linkExternalIdentity(ctx, linkUserID, provider, profile); err != nil {
 			return "", err
 		}
@@ -2180,8 +2232,9 @@ func (s *Service) fetchOAuth2Profile(ctx context.Context, provider domainsetting
 	if err != nil {
 		return genericProfile{}, err
 	}
-	req.Header.Set("Authorization", "Bearer "+oauthToken.AccessToken)
-	if provider.Type == "feishu" {
+	if provider.Type == "dingtalk" {
+		req.Header.Set("x-acs-dingtalk-access-token", oauthToken.AccessToken)
+	} else {
 		req.Header.Set("Authorization", "Bearer "+oauthToken.AccessToken)
 	}
 	httpClient := s.oauthHTTPClient()
@@ -2195,28 +2248,43 @@ func (s *Service) fetchOAuth2Profile(ctx context.Context, provider domainsetting
 		return genericProfile{}, fmt.Errorf("oauth2 user info returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
 	}
 	var raw map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+	if err := readBoundedJSON(resp.Body, &raw); err != nil {
 		return genericProfile{}, fmt.Errorf("decode oauth2 user info: %w", err)
 	}
-	if data, ok := raw["data"].(map[string]any); ok && provider.Type == "feishu" {
-		raw = data
-	}
-	if provider.Type == "feishu" && provider.SyncOrgsOnLogin && strings.TrimSpace(provider.OrganizationField) != "" {
-		raw, err = enrichFeishuOrganizationProfile(ctx, httpClient, provider, oauthToken, raw)
-		if err != nil {
-			return genericProfile{}, err
+	if provider.Type == "feishu" {
+		if codeVal, ok := raw["code"].(float64); ok && int(codeVal) != 0 {
+			return genericProfile{}, fmt.Errorf("feishu user info failed: code=%d msg=%s", int(codeVal), strings.TrimSpace(fmt.Sprint(raw["msg"])))
+		}
+		if data, ok := raw["data"].(map[string]any); ok {
+			raw = data
+		}
+		if provider.SyncOrgsOnLogin && strings.TrimSpace(provider.OrganizationField) != "" {
+			raw, err = s.enrichFeishuOrganizationProfile(ctx, httpClient, provider, raw)
+			if err != nil {
+				return genericProfile{}, err
+			}
 		}
 	}
+	return buildGenericProfile(provider, oauthToken, raw), nil
+}
+
+func buildGenericProfile(provider domainsettings.LoginProviderSettings, oauthToken *oauth2.Token, raw map[string]any) genericProfile {
 	id := nestedString(raw, provider.UserIDField)
-	if id == "" {
-		if provider.Type == "feishu" {
-			id = firstNonEmpty(
-				nestedString(raw, "open_id"),
-				nestedString(raw, "union_id"),
-				nestedString(map[string]any{"open_id": oauthToken.Extra("open_id")}, "open_id"),
-				nestedString(map[string]any{"union_id": oauthToken.Extra("union_id")}, "union_id"),
-			)
-		}
+	if id == "" && provider.Type == "feishu" {
+		id = firstNonEmpty(
+			nestedString(raw, "open_id"),
+			nestedString(raw, "union_id"),
+			nestedString(map[string]any{"open_id": oauthToken.Extra("open_id")}, "open_id"),
+			nestedString(map[string]any{"union_id": oauthToken.Extra("union_id")}, "union_id"),
+		)
+	}
+	if id == "" && provider.Type == "dingtalk" {
+		id = firstNonEmpty(
+			nestedString(raw, "unionId"),
+			nestedString(raw, "openId"),
+			nestedString(raw, "unionid"),
+			nestedString(raw, "openid"),
+		)
 	}
 	if id == "" {
 		id = nestedString(raw, "sub")
@@ -2229,20 +2297,18 @@ func (s *Service) fetchOAuth2Profile(ctx context.Context, provider domainsetting
 	if email == "" {
 		email = firstNonEmpty(nestedString(raw, "email"), nestedString(raw, "enterprise_email"))
 	}
-	phone := nestedString(raw, provider.PhoneField)
-	avatarURL := nestedString(raw, provider.AvatarField)
 	return genericProfile{
 		ID:        id,
 		Email:     email,
 		Name:      name,
-		Phone:     phone,
-		AvatarURL: avatarURL,
+		Phone:     nestedString(raw, provider.PhoneField),
+		AvatarURL: nestedString(raw, provider.AvatarField),
 		Raw:       raw,
 		Provider:  provider.ID,
-	}, nil
+	}
 }
 
-func enrichFeishuOrganizationProfile(ctx context.Context, httpClient *http.Client, provider domainsettings.LoginProviderSettings, _ *oauth2.Token, raw map[string]any) (map[string]any, error) {
+func (s *Service) enrichFeishuOrganizationProfile(ctx context.Context, httpClient *http.Client, provider domainsettings.LoginProviderSettings, raw map[string]any) (map[string]any, error) {
 	openID := strings.TrimSpace(nestedString(raw, "open_id"))
 	if openID == "" {
 		return nil, fmt.Errorf("fetch Feishu organization profile: open_id is missing")
@@ -2256,7 +2322,7 @@ func enrichFeishuOrganizationProfile(ctx context.Context, httpClient *http.Clien
 	query.Set("user_id_type", "open_id")
 	query.Set("department_id_type", "open_department_id")
 	baseURL.RawQuery = query.Encode()
-	tenantToken, err := fetchFeishuTenantAccessToken(ctx, httpClient, baseURL, provider)
+	tenantToken, err := s.fetchFeishuTenantAccessToken(ctx, httpClient, baseURL, provider)
 	if err != nil {
 		return nil, err
 	}
@@ -2281,7 +2347,7 @@ func enrichFeishuOrganizationProfile(ctx context.Context, httpClient *http.Clien
 			User map[string]any `json:"user"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if err := readBoundedJSON(resp.Body, &payload); err != nil {
 		return nil, fmt.Errorf("decode Feishu organization profile: %w", err)
 	}
 	if payload.Code != 0 {
@@ -2290,7 +2356,12 @@ func enrichFeishuOrganizationProfile(ctx context.Context, httpClient *http.Clien
 	return mergeRawMaps(raw, payload.Data.User), nil
 }
 
-func fetchFeishuTenantAccessToken(ctx context.Context, httpClient *http.Client, baseURL *url.URL, provider domainsettings.LoginProviderSettings) (string, error) {
+func (s *Service) fetchFeishuTenantAccessToken(ctx context.Context, httpClient *http.Client, baseURL *url.URL, provider domainsettings.LoginProviderSettings) (string, error) {
+	cacheKey := "feishu:" + provider.ID + ":" + provider.ClientID
+	now := time.Now().UTC()
+	if cached, ok := s.appTokens.get(cacheKey, now); ok {
+		return cached, nil
+	}
 	tokenURL := *baseURL
 	tokenURL.Path = "/open-apis/auth/v3/tenant_access_token/internal"
 	tokenURL.RawQuery = ""
@@ -2311,14 +2382,20 @@ func fetchFeishuTenantAccessToken(ctx context.Context, httpClient *http.Client, 
 	var result struct {
 		Code              int    `json:"code"`
 		Msg               string `json:"msg"`
+		Expire            int64  `json:"expire"`
 		TenantAccessToken string `json:"tenant_access_token"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := readBoundedJSON(resp.Body, &result); err != nil {
 		return "", fmt.Errorf("decode Feishu tenant access token: %w", err)
 	}
 	if resp.StatusCode >= http.StatusBadRequest || result.Code != 0 || strings.TrimSpace(result.TenantAccessToken) == "" {
 		return "", fmt.Errorf("Feishu tenant access token failed: code=%d message=%q", result.Code, result.Msg)
 	}
+	ttl := time.Duration(result.Expire) * time.Second
+	if ttl <= 0 {
+		ttl = 2 * time.Hour
+	}
+	s.appTokens.set(cacheKey, result.TenantAccessToken, ttl, now)
 	return result.TenantAccessToken, nil
 }
 
@@ -2347,7 +2424,7 @@ func (s *Service) fetchWecomProfile(ctx context.Context, provider domainsettings
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 			return genericProfile{}, fmt.Errorf("wecom user profile returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		if err := readBoundedJSON(resp.Body, &raw); err != nil {
 			return genericProfile{}, fmt.Errorf("decode wecom user profile: %w", err)
 		}
 		if errCode, ok := raw["errcode"].(float64); ok && int(errCode) != 0 {
@@ -2368,17 +2445,23 @@ func (s *Service) fetchWecomProfile(ctx context.Context, provider domainsettings
 func (s *Service) syncExternalUserProfile(ctx context.Context, user *domainidentity.User, profile genericProfile) error {
 	preferences := clonePreferences(user.Preferences)
 	changed := false
-	if username := strings.TrimSpace(profile.ID); username != "" && user.Username != username {
-		user.Username = username
-		changed = true
+	// Never overwrite an existing immutable username.
+	if strings.TrimSpace(user.Username) == "" {
+		if username := strings.TrimSpace(profile.ID); username != "" {
+			user.Username = username
+			changed = true
+		}
 	}
 	if displayName := strings.TrimSpace(profile.Name); displayName != "" && user.DisplayName != displayName {
 		user.DisplayName = displayName
 		changed = true
 	}
+	// Never replace a real email address with a synthetic *.login.local / *.oidc.local address.
 	if email := strings.ToLower(strings.TrimSpace(profile.Email)); email != "" && user.Email != email {
-		user.Email = email
-		changed = true
+		if !(isSyntheticFederationEmail(email) && strings.TrimSpace(user.Email) != "" && !isSyntheticFederationEmail(user.Email)) {
+			user.Email = email
+			changed = true
+		}
 	}
 	if phone := strings.TrimSpace(profile.Phone); phone != "" && stringPreference(preferences, "phone") != phone {
 		preferences["phone"] = phone
@@ -2409,12 +2492,17 @@ func (s *Service) syncLoginProviderBindings(ctx context.Context, userID string, 
 	source := strings.TrimSpace(provider.Type)
 	providerID := strings.TrimSpace(provider.ID)
 	if provider.SyncRolesOnLogin {
-		roleRefs := append([]string(nil), provider.DefaultRoles...)
-		roleRefs = append(roleRefs, nestedStrings(raw, provider.RoleField)...)
-		roleIDs, err := s.roleBindings.ResolveRoleIDs(ctx, roleRefs)
+		externalRefs := nestedStrings(raw, provider.RoleField)
+		externalRoleIDs, err := s.roleBindings.ResolveRoleIDs(ctx, externalRefs)
 		if err != nil {
 			return fmt.Errorf("resolve external login roles: %w", err)
 		}
+		allowedExternal := filterAllowedSyncRoleIDs(externalRoleIDs, provider)
+		defaultRoleIDs, err := s.roleBindings.ResolveRoleIDs(ctx, provider.DefaultRoles)
+		if err != nil {
+			return fmt.Errorf("resolve default login roles: %w", err)
+		}
+		roleIDs := normalizeClaimStrings(append(defaultRoleIDs, allowedExternal...))
 		if err := s.roleBindings.SyncExternalRoleBindings(ctx, userID, source, providerID, roleIDs, provider.RoleSyncMode == "replace_external"); err != nil {
 			return fmt.Errorf("sync external login roles: %w", err)
 		}
