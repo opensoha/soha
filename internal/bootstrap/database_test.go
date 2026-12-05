@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"slices"
 	"strings"
 	"testing"
@@ -104,81 +103,6 @@ func (c *captureDockerProvisionVirtualization) CancelOperation(_ context.Context
 func (c *captureDockerProvisionVirtualization) RetryOperation(_ context.Context, principal domainidentity.Principal, taskID string) (domainvirtualization.Task, error) {
 	c.retryPrincipal = principal
 	return domainvirtualization.Task{ID: taskID, Provider: appvirtualization.ProviderPVE, ConnectionID: "conn-pve", Status: appvirtualization.TaskStatusQueued}, nil
-}
-
-func TestDefaultMenuSeedsExcludeDeprecatedIDs(t *testing.T) {
-	deprecated := make(map[string]struct{}, len(obsoleteMenuIDsForCleanup()))
-	for _, id := range obsoleteMenuIDsForCleanup() {
-		deprecated[id] = struct{}{}
-	}
-
-	for _, item := range defaultMenuSeeds() {
-		if _, exists := deprecated[item.ID]; exists {
-			t.Fatalf("default menu seed %q is marked deprecated and must not be reintroduced", item.ID)
-		}
-	}
-}
-
-func TestObsoleteMenuCleanupIncludesPersistedLegacyIDs(t *testing.T) {
-	cleanupIDs := obsoleteMenuIDsForCleanup()
-	for _, id := range []string{
-		"identity-software-storage",
-		"plugins-marketplace",
-		"extensions-marketplace",
-		"ai-gateway-overview",
-		"compute-workbench-tasks-all",
-		"compute-workbench-access",
-		"identity-sessions",
-		"access",
-		"account-profile",
-		"settings-about",
-		"monitoring-workbench-explore",
-	} {
-		if !slices.Contains(cleanupIDs, id) {
-			t.Fatalf("obsolete menu cleanup is missing persisted id %q", id)
-		}
-	}
-}
-
-func TestSyncDisabledModuleMenusCleansDeprecatedMenus(t *testing.T) {
-	sqlDB, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("new sqlmock: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = sqlDB.Close()
-	})
-
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open gorm postgres mock: %v", err)
-	}
-
-	deprecatedIDs := obsoleteMenuIDsForCleanup()
-	deprecatedArgs := make([]driver.Value, 0, len(deprecatedIDs))
-	for _, id := range deprecatedIDs {
-		deprecatedArgs = append(deprecatedArgs, id)
-	}
-
-	mock.ExpectExec(`DELETE FROM menu_role_bindings WHERE menu_id IN`).WithArgs(deprecatedArgs...).WillReturnResult(sqlmock.NewResult(0, 0))
-	mock.ExpectExec(`DELETE FROM menus WHERE id IN`).WithArgs(deprecatedArgs...).WillReturnResult(sqlmock.NewResult(0, 0))
-
-	modules := cfgpkg.ModulesConfig{
-		Security:       cfgpkg.ModuleToggleConfig{Enabled: true},
-		Delivery:       cfgpkg.ModuleToggleConfig{Enabled: true},
-		Monitoring:     cfgpkg.ModuleToggleConfig{Enabled: true},
-		AI:             cfgpkg.ModuleToggleConfig{Enabled: true},
-		AIGateway:      cfgpkg.ModuleToggleConfig{Enabled: true},
-		Virtualization: cfgpkg.ModuleToggleConfig{Enabled: true},
-		Docker:         cfgpkg.ModuleToggleConfig{Enabled: true},
-	}
-
-	if err := syncDisabledModuleMenus(context.Background(), db, modules); err != nil {
-		t.Fatalf("syncDisabledModuleMenus returned error: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatalf("unmet sql expectations: %v", err)
-	}
 }
 
 func TestSeedUserUsesConfiguredUserID(t *testing.T) {
@@ -372,9 +296,6 @@ func TestComputeWorkbenchSeedsUseCanonicalPathsAndDisableAsOneShell(t *testing.T
 		"compute-workbench-tasks-sync",
 		"compute-workbench-tasks-build",
 	} {
-		if !slices.Contains(obsoleteMenuIDsForCleanup(), id) {
-			t.Fatalf("obsolete compute menu id %s must remain in database cleanup", id)
-		}
 		if slices.ContainsFunc(items, func(item menuSeed) bool { return item.ID == id }) {
 			t.Fatalf("obsolete compute menu id %s must not remain in seeds", id)
 		}
@@ -463,9 +384,6 @@ func TestMonitoringWorkbenchLogMenuSeeds(t *testing.T) {
 		t.Fatal("observability workbench seed label is missing")
 	}
 	for _, id := range []string{"monitoring-workbench-alerting", "monitoring-workbench-explore"} {
-		if !slices.Contains(obsoleteMenuIDsForCleanup(), id) {
-			t.Fatalf("legacy observability menu %s must remain in database cleanup", id)
-		}
 		if slices.ContainsFunc(defaultMenuSeeds(), func(item menuSeed) bool { return item.ID == id }) {
 			t.Fatalf("legacy observability menu %s must not remain in seeds", id)
 		}
@@ -726,18 +644,6 @@ func TestHomeWorkbenchMenuSeedMatchesPortalRoute(t *testing.T) {
 		return
 	}
 	t.Fatal("default menu seeds missing home-workbench")
-}
-
-func TestObsoleteMenusCleanLegacyRuntimeConfigurationID(t *testing.T) {
-	if !slices.Contains(obsoleteMenuIDsForCleanup(), "settings-runtime-config") {
-		t.Fatal("legacy runtime configuration menu id must be cleaned during seed replay")
-	}
-}
-
-func TestObsoleteMenusCleanRemovedSystemIntegrationsCatalog(t *testing.T) {
-	if !slices.Contains(obsoleteMenuIDsForCleanup(), "settings-system-integrations") {
-		t.Fatal("removed system integrations catalog menu must be cleaned during seed replay")
-	}
 }
 
 func TestDefaultMenuSeedsUseFullSystemLogLabels(t *testing.T) {

@@ -26,9 +26,8 @@ func TestAIWorkbenchUsesPublishedPathsAndTypedInputs(t *testing.T) {
 		{[]string{"chat", "messages", "list", "session:1"}, "GET", "/sessions/session:1/messages", "", `{"items":[]}`},
 		{[]string{"chat", "messages", "window", "session:1", "--before", "message:2", "--limit", "20"}, "GET", "/sessions/session:1/messages/window?before=message%3A2&limit=20", "", `{"data":{"messages":[],"beforeCursor":"message:1","afterCursor":"message:2"}}`},
 		{[]string{"chat", "request", "session:1", "--request-id", "turn:1"}, "GET", "/sessions/session:1/native-request?requestId=turn%3A1", "", `{"data":{"id":"run:1","status":"running","output":{"executionReadOnly":true,"stopReason":"legacy_reconciliation_required"}}}`},
-		{[]string{"chat", "native-request", "session:1", "--request-id", "turn:1"}, "GET", "/sessions/session:1/native-request?requestId=turn%3A1", "", `{"data":{"id":"run:1","status":"running","output":{"executionReadOnly":true,"stopReason":"legacy_reconciliation_required"}}}`},
-		{[]string{"chat", "native-request", "session:1", "--request-id", "turn/1?x=%"}, "GET", "/sessions/session:1/native-request?requestId=turn%2F1%3Fx%3D%25", "", `{"data":{"id":"run:1","status":"running"}}`},
-		{[]string{"chat", "native-request", "session:1", "--request-id", strings.Repeat("验", 128)}, "GET", "/sessions/session:1/native-request?requestId=" + strings.Repeat("%E9%AA%8C", 128), "", `{"data":{"id":"run:1","status":"running"}}`},
+		{[]string{"chat", "request", "session:1", "--request-id", "turn/1?x=%"}, "GET", "/sessions/session:1/native-request?requestId=turn%2F1%3Fx%3D%25", "", `{"data":{"id":"run:1","status":"running"}}`},
+		{[]string{"chat", "request", "session:1", "--request-id", strings.Repeat("验", 128)}, "GET", "/sessions/session:1/native-request?requestId=" + strings.Repeat("%E9%AA%8C", 128), "", `{"data":{"id":"run:1","status":"running"}}`},
 		{[]string{"assistant", "access", "get"}, "GET", "/assistant/access", "", `{"data":{"status":"not_requested"}}`},
 		{[]string{"assistant", "access", "request", "--yes"}, "POST", "/assistant/access", "", `{"data":{"status":"pending"}}`},
 		{[]string{"assistant", "ensure", "--yes"}, "POST", "/assistant", "", `{"data":{"id":"assistant-1","name":"Soha","mainSessionId":"personal-main"}}`},
@@ -131,10 +130,11 @@ func TestAIWorkbenchRejectsInvalidTargetsAndIgnoredFlagsBeforeHTTP(t *testing.T)
 		{"chat", "messages", "window", "s1", "--limit", "2"},
 		{"chat", "messages", "window", "s1", "--limit", "101"},
 		{"chat", "messages", "list", "s1", "--around", "m1"},
-		{"chat", "native-request", "s1"},
-		{"chat", "native-request", "s1", "--request-id", strings.Repeat("x", 129)},
-		{"chat", "native-request", "s1", "--request-id", strings.Repeat("验", 129)},
-		{"chat", "native-request", "s1", "--request-id", string([]byte{0xff})},
+		{"chat", "native-request", "s1", "--request-id", "turn:1"},
+		{"chat", "request", "s1"},
+		{"chat", "request", "s1", "--request-id", strings.Repeat("x", 129)},
+		{"chat", "request", "s1", "--request-id", strings.Repeat("验", 129)},
+		{"chat", "request", "s1", "--request-id", string([]byte{0xff})},
 		{"assistant", "ensure", "ignored", "--yes"},
 		{"assistant", "access", "approve", "--yes"},
 		{"assistant", "sessions", "get", "s1"},
@@ -179,7 +179,7 @@ func TestAIWorkbenchDeclineAndServerErrorsNeverFallback(t *testing.T) {
 				input = ""
 			}
 			if scenario == "missing-native-request" {
-				args = []string{"ai", "chat", "native-request", "s1", "--request-id", "original"}
+				args = []string{"ai", "chat", "request", "s1", "--request-id", "original"}
 			}
 			if scenario == "unsupported-resume" {
 				args = []string{"ai", "runs", "resume", "r1", "--input-json", `{}`, "--yes"}

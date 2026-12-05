@@ -161,8 +161,7 @@ pending logins resume with the same request; `--restart` cancels before replacin
 Use `--with-token` to import a PAT or service-account Key from stdin. The CLI
 validates `/auth/context`, including service identities; it does not require
 `/auth/me`. Explicit password login uses `--method password --login NAME` and
-`--password-stdin`; interactive password entry hides terminal echo. Older Core
-requires an explicit `--method legacy-password`; there is no automatic downgrade.
+`--password-stdin`; interactive password entry hides terminal echo.
 
 `--credential-store ephemeral` only validates credentials. Before normal exit it
 revokes a newly created session, preserving existing profiles and shared Keys.
@@ -506,7 +505,7 @@ codes are `0` for success/help, `1` for validation, execution, API, or terminal
 operation failures, `2` for a missing/unknown top-level command or malformed
 flag, and `130` for interrupted execution.
 
-For AI chat recovery, use `soha ai chat request SESSION --request-id ID` to inspect the original request. `native-request` remains a compatible alias. If a stream outcome is unknown, retain the original identifiers and inspect the request, run events, and session messages; do not resend automatically. Recovery decisions and historical Native reconciliation remain server-authoritative.
+For AI chat recovery, use `soha ai chat request SESSION --request-id ID` to inspect the original request. If a stream outcome is unknown, retain the original identifiers and inspect the request, run events, and session messages; do not resend automatically. Recovery decisions and historical Native reconciliation remain server-authoritative.
 
 ### Explicit Non-CLI Scope
 

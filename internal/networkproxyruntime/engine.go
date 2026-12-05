@@ -42,7 +42,7 @@ type engine struct {
 
 func newEngine(config Config, secret string) *engine {
 	e := &engine{config: config}
-	if config.Engine != domain.EngineV2Ray {
+	if config.Engine != dialectV2Ray {
 		e.controller = newClashController(config.ControllerURL, secret)
 	}
 	e.adapter = newBuiltinEngineAdapter(config, secret, e.controller)

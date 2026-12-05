@@ -3,44 +3,6 @@ import { defineRoutes } from '@/routes/definitions'
 export const deliveryRoutes = defineRoutes([
   {
     meta: {
-      id: 'delivery-workflows',
-      path: '/delivery/workflows',
-      title: '发布工作流',
-      description: '跨应用服务编排与发布',
-      icon: 'IconFlow',
-      group: 'delivery',
-      workbenchId: 'delivery',
-      requiresAuth: true,
-      tabbar: false,
-      navVisible: false,
-      permissionKey: 'delivery.workflows.view',
-      scopeMode: 'passive',
-      workspace: 'application',
-    },
-    shell: 'app',
-    load: async () => ({ default: (await import('./workflows/list-page')).DeliveryWorkflowsPage }),
-  },
-  {
-    meta: {
-      id: 'delivery-batches',
-      path: '/delivery/batches',
-      title: '交付记录',
-      description: '统一交付进度与历史',
-      icon: 'IconHistory',
-      group: 'delivery',
-      workbenchId: 'delivery',
-      requiresAuth: true,
-      tabbar: false,
-      navVisible: false,
-      permissionKey: 'delivery.workflows.view',
-      scopeMode: 'passive',
-      workspace: 'application',
-    },
-    shell: 'app',
-    load: async () => ({ default: (await import('./batches/list-page')).DeliveryBatchesPage }),
-  },
-  {
-    meta: {
       id: 'delivery-batch-detail',
       path: '/delivery/batches/:batchId',
       title: '交付详情',
@@ -309,28 +271,6 @@ export const deliveryRoutes = defineRoutes([
     load: async () => {
       const module = await import('./blueprints/page')
       return { default: module.DeliveryBlueprintsPage }
-    },
-  },
-  {
-    meta: {
-      id: 'delivery-onboarding',
-      path: '/delivery/onboarding',
-      title: '创建应用',
-      description: '旧接入地址转到应用创建入口',
-      icon: 'IconCode',
-      group: 'delivery',
-      workbenchId: 'delivery',
-      requiresAuth: true,
-      tabbar: false,
-      navVisible: false,
-      permissionKey: 'delivery.applications.view',
-      scopeMode: 'passive',
-      workspace: 'application',
-    },
-    shell: 'app',
-    load: async () => {
-      const module = await import('./applications/legacy-redirect')
-      return { default: module.ApplicationCreateRedirect }
     },
   },
   {

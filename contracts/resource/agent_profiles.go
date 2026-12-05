@@ -3,12 +3,11 @@ package resource
 import "fmt"
 
 // KubernetesAgentProfileActions is an installation preset, never a runtime permission bypass.
-// Legacy preserves installations generated before the workbench profile was introduced.
 func KubernetesAgentProfileActions(profile string) ([]string, error) {
 	switch profile {
 	case "read-only":
 		return []string{"platform.custom_resources.list"}, nil
-	case "workbench", "legacy":
+	case "workbench":
 		return append([]string(nil), kubernetesWorkbenchActions[:]...), nil
 	default:
 		return nil, fmt.Errorf("unknown Kubernetes Agent action profile")

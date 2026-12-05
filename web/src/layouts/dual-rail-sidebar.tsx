@@ -694,7 +694,7 @@ export function DualRailSidebar({
                         }`}
                         onClick={() => {
                           if (wb.key === 'account') {
-                            onNavigate('/account/profile')
+                            onNavigate('/portal/profile')
                             return
                           }
                           const targetPath = findFirstAccessiblePathForWorkbench(wb.key, snapshot)

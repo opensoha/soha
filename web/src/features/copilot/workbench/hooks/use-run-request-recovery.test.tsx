@@ -1,5 +1,3 @@
-import * as workbenchStream from '../stream'
-import { isReadOnlyAgentRun, isRunningAgentRun } from '../agent-run-replay'
 /** @vitest-environment jsdom */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -10,7 +8,6 @@ import { workbenchApi } from '../api'
 import { workbenchKeys } from '../keys'
 import {
   pendingRunRequests,
-  runCancellationRequested,
   rememberRunRequest,
   requestRunCancellation,
 } from '../run-request-journal'
@@ -80,73 +77,6 @@ describe.each(['dsh'])('%s request cancellation recovery', (providerKind) => {
     vi.restoreAllMocks()
     localStorage.clear()
   })
-
-  it('reconciles readonly history without cancellation dispatch, fake terminal status or a composer fence', async () => {
-    const old = `soha.native-request.v1:${encodeURIComponent(scope())}/session-1/request-1`
-    localStorage.setItem(old, 'cancel')
-    const history = {
-      ...run,
-      phase: 'paused',
-      output: { executionReadOnly: true, stopReason: 'legacy_reconciliation_required' },
-    }
-    vi.mocked(workbenchApi.agentRuns.findRequest).mockResolvedValue({ data: history })
-    await mount()
-    expect(recovery.pending).toBe(false)
-    expect(recovery.cancelling).toBe(false)
-    expect(recovery.canRetry('new-dsh-request')).toBe(true)
-    expect(workbenchApi.agentRuns.cancel).not.toHaveBeenCalled()
-    expect(localStorage.getItem(old)).toBe('cancel')
-    expect(client.getQueryData(workbenchKeys.agentRuns.session('session-1'))).toMatchObject({
-      data: [
-        {
-          status: 'running',
-          phase: 'paused',
-          output: { stopReason: 'legacy_reconciliation_required' },
-        },
-      ],
-    })
-  })
-
-  it.each([
-    ['native', 'external', 'queued'],
-    ['hermes-api', 'native', 'running'],
-  ] as const)(
-    'reconciles unmarked Native identity %s/%s/%s without dispatch or fake terminal state',
-    async (kind, owner, status) => {
-      const old = `soha.native-request.v1:${encodeURIComponent(scope())}/session-1/request-1`
-      localStorage.setItem(old, 'cancel')
-      const history = {
-        ...run,
-        providerKind: kind,
-        executionOwner: owner,
-        status,
-        output: undefined,
-      }
-      vi.mocked(workbenchApi.agentRuns.findRequest).mockResolvedValue({ data: history })
-      const resend = vi.spyOn(workbenchStream, 'streamWorkbenchMessage')
-      await mount()
-      await recheck()
-      expect(isReadOnlyAgentRun(history)).toBe(true)
-      expect(isRunningAgentRun(history)).toBe(false)
-      expect(recovery.pending).toBe(false)
-      expect(recovery.cancelling).toBe(false)
-      expect(recovery.canRetry('independent-dsh-request')).toBe(true)
-      expect(workbenchApi.agentRuns.cancel).not.toHaveBeenCalled()
-      expect(resend).not.toHaveBeenCalled()
-      expect(localStorage.getItem(old)).toBe('cancel')
-      expect(runCancellationRequested(scope(), 'session-1', 'request-1')).toBe(true)
-      expect(client.getQueryData(workbenchKeys.agentRuns.session('session-1'))).toMatchObject({
-        data: [{ status, providerKind: kind, executionOwner: owner }],
-      })
-      const activeDSH: WorkbenchAgentRun = {
-        ...history,
-        providerKind: 'dsh',
-        executionOwner: 'external',
-      }
-      expect(isReadOnlyAgentRun(activeDSH)).toBe(false)
-      expect(isRunningAgentRun(activeDSH)).toBe(true)
-    },
-  )
 
   it('retains stop intent across an absent creation, retries failures, and waits for cancellation confirmation', async () => {
     rememberRunRequest(scope(), 'session-1', 'request-1')

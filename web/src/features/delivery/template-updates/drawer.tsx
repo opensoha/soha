@@ -298,7 +298,7 @@ export function TemplateAdoptionDrawer({
                 重新选择应用
               </Button>
             ) : null}
-            <Link to="/delivery/batches">核对交付批次</Link>
+            <Link to="/execution-history">核对交付批次</Link>
           </Space>
           <Space wrap>
             {!result ? (

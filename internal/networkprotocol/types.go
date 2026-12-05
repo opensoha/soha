@@ -647,7 +647,7 @@ func validateProxyRuntimeSample(event IngestEvent) error {
 	if err := json.Unmarshal(event.Payload, &payload); err != nil {
 		return fmt.Errorf("decode proxy runtime sample: %w", err)
 	}
-	if (payload.Engine != "mihomo" && payload.Engine != "sing-box" && payload.Engine != "v2ray" && payload.Engine != "external") ||
+	if (payload.Engine != "mihomo" && payload.Engine != "external") ||
 		payload.UptimeSeconds < 0 || payload.UploadTotal < 0 || payload.DownloadTotal < 0 ||
 		payload.UploadTotal > 9007199254740991 || payload.DownloadTotal > 9007199254740991 ||
 		(payload.ProcessEpoch == "" && payload.SampleSequence != 0) ||

@@ -60,16 +60,6 @@ func (m *memoryDataSources) UpdateDataSource(_ context.Context, id string, input
 	return current, nil
 }
 
-func (m *memoryDataSources) DisableDataSource(_ context.Context, id, sourceKind, backendType string) (domainobservability.DataSource, error) {
-	current, ok := m.items[id]
-	if !ok || current.SourceKind != sourceKind || current.BackendType != backendType {
-		return domainobservability.DataSource{}, apperrors.ErrNotFound
-	}
-	current.Enabled = false
-	m.items[id] = current
-	return current, nil
-}
-
 func (m *memoryDataSources) UpdateDataSourceValidation(_ context.Context, id, status, message string, validatedAt time.Time) (domainobservability.DataSource, error) {
 	current := m.items[id]
 	current.ValidationStatus, current.ValidationMessage, current.LastValidatedAt = status, message, &validatedAt
@@ -153,82 +143,6 @@ func TestDataSourceCredentialsStayEncryptedAndCursorIsPrincipalBound(t *testing.
 	other := domainidentity.Principal{UserID: "user-2", Roles: []string{"ops"}}
 	if _, err := service.QueryDurableLogs(context.Background(), other, "cluster-a", query); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("cross-principal cursor error = %v", err)
-	}
-}
-
-func TestRetiredLogDataSourcesCanOnlyBeDisabled(t *testing.T) {
-	for _, tc := range []struct {
-		stored string
-		public sohaapi.ObservabilityDataSourceBackendType
-	}{
-		{stored: "es", public: sohaapi.ObservabilityDataSourceBackendTypeElasticsearch},
-		{stored: "elasticsearch", public: sohaapi.ObservabilityDataSourceBackendTypeElasticsearch},
-		{stored: "clickhouse", public: sohaapi.ObservabilityDataSourceBackendTypeClickHouse},
-	} {
-		t.Run(tc.stored, func(t *testing.T) {
-			ctx := context.Background()
-			principal := domainidentity.Principal{UserID: "user-1", Roles: []string{"ops"}}
-			legacy := domainobservability.DataSource{
-				ID: "legacy", Name: "legacy logs", BackendType: tc.stored, SourceKind: dataSourceKindLogs, Enabled: true,
-				Config: map[string]any{"endpoint": "https://legacy.example"}, ValidationStatus: "success",
-			}
-			store := &memoryDataSources{items: map[string]domainobservability.DataSource{
-				"legacy": legacy,
-				"loki":   {ID: "loki", BackendType: "loki", SourceKind: dataSourceKindLogs, Enabled: true},
-			}}
-			logs := &recordingLogRegistry{}
-			service, err := New(Dependencies{
-				DataSources: store, Logs: logs,
-				Permissions: appaccess.NewPermissionResolver(observabilityRoleReader{"ops": {appaccess.PermObserveLogDataSourcesView, appaccess.PermObserveLogDataSourcesManage}}),
-			})
-			require.NoError(t, err)
-
-			items, err := service.ListDataSources(ctx, principal)
-			require.NoError(t, err)
-			require.Len(t, items, 2)
-			require.Equal(t, tc.public, items[0].BackendType)
-			require.Equal(t, sohaapi.ObservabilityDataSourceValidationStatusFailed, items[0].ValidationStatus)
-			require.Equal(t, "success", store.items[legacy.ID].ValidationStatus)
-
-			input := sohaapi.ObservabilityDataSourceInput{Name: legacy.Name, BackendType: tc.public, Enabled: true}
-			_, err = service.CreateDataSource(ctx, principal, input)
-			require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
-			validated, err := service.ValidateDataSource(ctx, principal, legacy.ID)
-			require.NoError(t, err)
-			require.Equal(t, sohaapi.ObservabilityDataSourceValidationStatusFailed, validated.ValidationStatus)
-			require.Equal(t, "error", store.items[legacy.ID].ValidationStatus)
-			_, err = service.QueryDurableLogs(ctx, principal, "cluster-a", domainresource.LogQuery{
-				DataSourceID: legacy.ID, Selector: &domainresource.LogSourceSelector{Namespace: "team-a"},
-			})
-			require.ErrorIs(t, err, apperrors.ErrClusterUnready)
-			require.Zero(t, logs.calls)
-			selected, provider, err := service.selectDataSource(ctx, "", "cluster-a", "team-a")
-			require.NoError(t, err)
-			require.Equal(t, "loki", selected.ID)
-			require.True(t, provider.definition.BuiltIn)
-
-			legacy = store.items[legacy.ID]
-			legacy.CredentialRef = "existing-credential-reference"
-			store.items[legacy.ID] = legacy
-			input.Enabled = false
-			disabled, err := service.UpdateDataSource(ctx, principal, legacy.ID, input)
-			require.NoError(t, err)
-			require.False(t, disabled.Enabled)
-			require.Equal(t, legacy.Config, store.items[legacy.ID].Config)
-			require.Equal(t, legacy.CredentialRef, store.items[legacy.ID].CredentialRef)
-			require.Equal(t, legacy.LastValidatedAt, store.items[legacy.ID].LastValidatedAt)
-			input.Enabled = true
-			_, err = service.UpdateDataSource(ctx, principal, legacy.ID, input)
-			require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
-			input.Enabled = false
-			input.Credentials = []sohaapi.SystemIntegrationCredentialInput{{Key: "bearer_token", Value: "replacement"}}
-			_, err = service.UpdateDataSource(ctx, principal, legacy.ID, input)
-			require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
-			input.Credentials = nil
-			input.BackendType = sohaapi.ObservabilityDataSourceBackendTypeLoki
-			_, err = service.UpdateDataSource(ctx, principal, legacy.ID, input)
-			require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
-		})
 	}
 }
 

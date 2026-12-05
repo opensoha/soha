@@ -169,11 +169,11 @@ func nativeKernelVersion(ctx context.Context, binary, engine, directory string) 
 		if len(fields) >= 3 && fields[0] == "Mihomo" && fields[1] == "Meta" {
 			version = fields[2]
 		}
-	case domain.EngineSingBox:
+	case dialectSingBox:
 		if len(fields) >= 3 && fields[0] == "sing-box" && fields[1] == "version" {
 			version = fields[2]
 		}
-	case domain.EngineV2Ray:
+	case dialectV2Ray:
 		if len(fields) >= 2 && fields[0] == "V2Ray" {
 			version = fields[1]
 		}

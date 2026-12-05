@@ -10,8 +10,6 @@ import (
 	"crypto/subtle"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -782,51 +780,6 @@ func (s *Service) ProxyCookieDomain(ctx context.Context, input domainprovider.Pr
 	return proxyCookieDomain(provider, proxyRequestHost(input)), nil
 }
 
-func (s *Service) ReverseProxy(ctx context.Context, principal domainidentity.Principal, input domainprovider.ReverseProxyInput) (domainprovider.ReverseProxyResult, error) {
-	providerID := strings.TrimSpace(input.ProviderID)
-	if providerID == "" {
-		return domainprovider.ReverseProxyResult{}, fmt.Errorf("%w: provider_id is required", apperrors.ErrInvalidArgument)
-	}
-	provider, err := s.repo.GetProvider(ctx, providerID)
-	if err != nil {
-		return domainprovider.ReverseProxyResult{}, err
-	}
-	if provider.Type != domainprovider.ProviderTypeProxy {
-		return domainprovider.ReverseProxyResult{}, fmt.Errorf("%w: provider is not a proxy provider", apperrors.ErrInvalidArgument)
-	}
-	if !providerEnabled(provider) {
-		return domainprovider.ReverseProxyResult{}, fmt.Errorf("%w: proxy provider is disabled", apperrors.ErrAccessDenied)
-	}
-	if mode := strings.ToLower(configString(provider.Config, "mode")); mode != domainprovider.ProxyModeReverseProxy {
-		return domainprovider.ReverseProxyResult{}, fmt.Errorf("%w: proxy provider is not in reverse_proxy mode", apperrors.ErrInvalidArgument)
-	}
-	upstreamURL, err := validateReverseProxyUpstream(configString(provider.Config, "upstreamUrl", "upstreamURL", "upstream_url"))
-	if err != nil {
-		return domainprovider.ReverseProxyResult{}, err
-	}
-	hosts := proxyHostCandidates(provider, domainportal.Application{})
-	if len(hosts) == 0 {
-		return domainprovider.ReverseProxyResult{}, fmt.Errorf("%w: reverse proxy external host is required", apperrors.ErrInvalidArgument)
-	}
-	auth, err := s.ProxyAuth(ctx, principal, domainprovider.ProxyAuthInput{
-		ProviderID:     providerID,
-		ForwardedHost:  hosts[0],
-		ForwardedProto: "https",
-		ForwardedURI:   normalizeReverseProxyPath(input.Path),
-		Method:         strings.TrimSpace(input.Method),
-		SessionToken:   strings.TrimSpace(input.SessionToken),
-	})
-	if err != nil {
-		return domainprovider.ReverseProxyResult{}, err
-	}
-	return domainprovider.ReverseProxyResult{
-		Auth:                 auth,
-		UpstreamURL:          upstreamURL,
-		WebsocketEnabled:     configBoolean(provider.Config, "websocketEnabled", "websocket_enabled"),
-		AllowPrivateUpstream: configBoolean(provider.Config, "allowPrivateUpstream", "allow_private_upstream"),
-	}, nil
-}
-
 func (s *Service) ListProviders(ctx context.Context, principal domainidentity.Principal, filter domainprovider.ProviderFilter) ([]domainprovider.Provider, error) {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermIdentityProvidersView); err != nil {
 		return nil, err
@@ -1067,128 +1020,6 @@ func (s *Service) RotateOutpostToken(ctx context.Context, principal domainidenti
 	return s.outpostManagementView(updated, outpost.UpdatedAt), nil
 }
 
-func (s *Service) ClaimOutpost(ctx context.Context, input domainprovider.OutpostClaimInput) (domainprovider.OutpostClaimResult, error) {
-	outpost, err := s.authenticateOutpost(ctx, input.OutpostID, input.Token)
-	if err != nil {
-		return domainprovider.OutpostClaimResult{}, err
-	}
-	now := time.Now().UTC()
-	outpost.Status = domainprovider.OutpostStatusOnline
-	outpost.LastSeenAt = &now
-	outpost.UpdatedAt = now
-	outpost.ClaimedAgentID = outpost.ID
-	if version := strings.TrimSpace(input.Version); version != "" {
-		outpost.Version = version
-	}
-	outpost.Metadata = input.Metadata
-	updated, err := s.repo.RecordOutpostClaim(ctx, outpost)
-	if err != nil {
-		return domainprovider.OutpostClaimResult{}, err
-	}
-	providers, err := s.outpostProxyProviders(ctx, updated.ID)
-	if err != nil {
-		return domainprovider.OutpostClaimResult{}, err
-	}
-	s.recordAudit(ctx, domainidentity.Principal{}, "outpost.claim", "success", domainprovider.Provider{ID: updated.ID, Type: "outpost"}, domainprovider.OIDCClient{}, map[string]any{
-		"mode":          updated.Mode,
-		"version":       updated.Version,
-		"providerCount": len(providers),
-	})
-	configVersion, err := outpostConfigVersion(providers)
-	if err != nil {
-		return domainprovider.OutpostClaimResult{}, err
-	}
-	return domainprovider.OutpostClaimResult{
-		Outpost:       updated,
-		ConfigVersion: configVersion,
-		Providers:     providers,
-	}, nil
-}
-
-func (s *Service) HeartbeatOutpost(ctx context.Context, outpostID string, input domainprovider.OutpostHeartbeatInput) (domainprovider.OutpostHeartbeatResult, error) {
-	outpost, err := s.authenticateOutpost(ctx, outpostID, input.Token)
-	if err != nil {
-		return domainprovider.OutpostHeartbeatResult{}, err
-	}
-	now := time.Now().UTC()
-	status := strings.ToLower(strings.TrimSpace(input.Status))
-	if status == "" {
-		status = domainprovider.OutpostStatusOnline
-	}
-	if status != domainprovider.OutpostStatusOnline && status != domainprovider.OutpostStatusOffline && status != domainprovider.OutpostStatusDegraded {
-		return domainprovider.OutpostHeartbeatResult{}, fmt.Errorf("%w: unsupported outpost status", apperrors.ErrInvalidArgument)
-	}
-	outpost.Status = status
-	outpost.LastSeenAt = &now
-	outpost.LastHeartbeatAt = &now
-	outpost.UpdatedAt = now
-	outpost.RuntimeStatus = runtimeStatusFromLegacyOutpostStatus(status)
-	outpost.RuntimeReason = "legacy_runtime"
-	if version := strings.TrimSpace(input.Version); version != "" {
-		outpost.Version = version
-	}
-	outpost.Metadata = input.Metadata
-	updated, err := s.repo.RecordOutpostHeartbeat(ctx, outpost)
-	if err != nil {
-		return domainprovider.OutpostHeartbeatResult{}, err
-	}
-	providers, err := s.outpostProxyProviders(ctx, updated.ID)
-	if err != nil {
-		return domainprovider.OutpostHeartbeatResult{}, err
-	}
-	configVersion, err := outpostConfigVersion(providers)
-	if err != nil {
-		return domainprovider.OutpostHeartbeatResult{}, err
-	}
-	s.recordAudit(ctx, domainidentity.Principal{}, "outpost.heartbeat", "success", domainprovider.Provider{ID: updated.ID, Type: "outpost"}, domainprovider.OIDCClient{}, map[string]any{
-		"mode":    updated.Mode,
-		"status":  updated.Status,
-		"version": updated.Version,
-	})
-	result := domainprovider.OutpostHeartbeatResult{Outpost: updated, ConfigVersion: configVersion}
-	if strings.TrimSpace(input.ConfigVersion) != configVersion {
-		result.Providers = providers
-	}
-	return result, nil
-}
-
-func outpostConfigVersion(providers []domainprovider.Provider) (string, error) {
-	type providerConfig struct {
-		ID            string         `json:"id"`
-		ApplicationID string         `json:"applicationId"`
-		Name          string         `json:"name"`
-		Type          string         `json:"type"`
-		Enabled       bool           `json:"enabled"`
-		Config        map[string]any `json:"config"`
-		Status        string         `json:"status"`
-	}
-	items := make([]providerConfig, 0, len(providers))
-	for _, provider := range providers {
-		items = append(items, providerConfig{
-			ID: provider.ID, ApplicationID: provider.ApplicationID, Name: provider.Name,
-			Type: provider.Type, Enabled: provider.Enabled, Config: provider.Config, Status: provider.Status,
-		})
-	}
-	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
-	payload, err := json.Marshal(items)
-	if err != nil {
-		return "", fmt.Errorf("marshal outpost provider config: %w", err)
-	}
-	sum := sha256.Sum256(payload)
-	return hex.EncodeToString(sum[:16]), nil
-}
-
-func (s *Service) CheckOutpost(ctx context.Context, outpostID string, input domainprovider.OutpostCheckInput) (domainprovider.ProxyAuthResult, error) {
-	outpost, err := s.authenticateOutpost(ctx, outpostID, input.Token)
-	if err != nil {
-		return domainprovider.ProxyAuthResult{}, err
-	}
-	if err := s.repo.AuthorizeLegacyOutpostAccess(ctx, outpost.ID, outpost.TokenHash); err != nil {
-		return domainprovider.ProxyAuthResult{}, err
-	}
-	return s.checkOutpost(ctx, outpost.ID, input)
-}
-
 func (s *Service) checkOutpost(ctx context.Context, outpostID string, input domainprovider.OutpostCheckInput) (domainprovider.ProxyAuthResult, error) {
 	if err := s.authorizeOutpostRuntimeAccess(ctx, outpostID); err != nil {
 		return domainprovider.ProxyAuthResult{}, err
@@ -1205,7 +1036,7 @@ func (s *Service) checkOutpost(ctx context.Context, outpostID string, input doma
 	return s.ProxyAuth(ctx, domainidentity.Principal{}, proxyInput)
 }
 
-func (s *Service) RecordOutpostEvents(ctx context.Context, outpostID string, input domainprovider.OutpostEventsInput) (domainprovider.OutpostEventsResult, error) {
+func (s *Service) recordOutpostEvents(ctx context.Context, outpostID string, input domainprovider.OutpostEventsInput) (domainprovider.OutpostEventsResult, error) {
 	outpost, err := s.authenticateOutpost(ctx, outpostID, input.Token)
 	if err != nil {
 		return domainprovider.OutpostEventsResult{}, err

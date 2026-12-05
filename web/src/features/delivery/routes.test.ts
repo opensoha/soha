@@ -3,8 +3,6 @@ import { validateRouteDefinitions } from '@/routes/definitions'
 import { deliveryRoutes } from './routes'
 
 const routePages = vi.hoisted(() => ({
-  deliveryWorkflows: () => null,
-  deliveryBatches: () => null,
   deliveryBatchDetail: () => null,
   deploymentTemplates: () => null,
   manifests: () => null,
@@ -17,7 +15,6 @@ const routePages = vi.hoisted(() => ({
   environmentCatalog: () => null,
   buildTemplates: () => null,
   blueprints: () => null,
-  applicationCreateRedirect: () => null,
   testing: () => null,
   analysis: () => null,
   releaseBundles: () => null,
@@ -35,8 +32,6 @@ const routePages = vi.hoisted(() => ({
 }))
 
 vi.mock('./manifests/library-page', () => ({ ManifestLibraryPage: routePages.manifests }))
-vi.mock('./workflows/list-page', () => ({ DeliveryWorkflowsPage: routePages.deliveryWorkflows }))
-vi.mock('./batches/list-page', () => ({ DeliveryBatchesPage: routePages.deliveryBatches }))
 vi.mock('./batches/detail-page', () => ({
   DeliveryBatchDetailPage: routePages.deliveryBatchDetail,
 }))
@@ -62,9 +57,6 @@ vi.mock('./environments/catalog-page', () => ({
 }))
 vi.mock('./build-templates/page', () => ({ BuildTemplatesPage: routePages.buildTemplates }))
 vi.mock('./blueprints/page', () => ({ DeliveryBlueprintsPage: routePages.blueprints }))
-vi.mock('./applications/legacy-redirect', () => ({
-  ApplicationCreateRedirect: routePages.applicationCreateRedirect,
-}))
 vi.mock('./workbench/testing-page', () => ({ DeliveryTestingPage: routePages.testing }))
 vi.mock('./workbench/analysis-page', () => ({ DeliveryAnalysisPage: routePages.analysis }))
 vi.mock('./release-bundles/list-page', () => ({ ReleaseBundlesPage: routePages.releaseBundles }))
@@ -89,8 +81,6 @@ vi.mock('./registries/page', () => ({ RegistriesPage: routePages.registries }))
 describe('delivery route manifest', () => {
   it('maps routes directly to distinct leaf modules', async () => {
     const expectedPages = new Map([
-      ['delivery-workflows', routePages.deliveryWorkflows],
-      ['delivery-batches', routePages.deliveryBatches],
       ['delivery-batch-detail', routePages.deliveryBatchDetail],
       ['deployment-templates', routePages.deploymentTemplates],
       ['delivery-manifest-library', routePages.manifests],
@@ -103,7 +93,6 @@ describe('delivery route manifest', () => {
       ['delivery-environments', routePages.environmentCatalog],
       ['build-templates', routePages.buildTemplates],
       ['delivery-blueprints', routePages.blueprints],
-      ['delivery-onboarding', routePages.applicationCreateRedirect],
       ['delivery-testing', routePages.testing],
       ['delivery-analysis', routePages.analysis],
       ['release-bundles', routePages.releaseBundles],
@@ -144,22 +133,6 @@ describe('delivery route manifest', () => {
           'permissionKeysAny' in route.meta ? route.meta.permissionKeysAny : undefined,
       })),
     ).toEqual([
-      {
-        id: 'delivery-workflows',
-        menuId: undefined,
-        navVisible: false,
-        path: '/delivery/workflows',
-        permissionKey: 'delivery.workflows.view',
-        permissionKeysAny: undefined,
-      },
-      {
-        id: 'delivery-batches',
-        menuId: undefined,
-        navVisible: false,
-        path: '/delivery/batches',
-        permissionKey: 'delivery.workflows.view',
-        permissionKeysAny: undefined,
-      },
       {
         id: 'delivery-batch-detail',
         menuId: undefined,
@@ -259,14 +232,6 @@ describe('delivery route manifest', () => {
         menuId: 'delivery-blueprints',
         navVisible: true,
         path: '/delivery/blueprints',
-        permissionKey: 'delivery.applications.view',
-        permissionKeysAny: undefined,
-      },
-      {
-        id: 'delivery-onboarding',
-        menuId: undefined,
-        navVisible: false,
-        path: '/delivery/onboarding',
         permissionKey: 'delivery.applications.view',
         permissionKeysAny: undefined,
       },

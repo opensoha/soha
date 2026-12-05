@@ -86,9 +86,6 @@ func (s *Management) QueueCommand(ctx context.Context, p identity.Principal, id 
 	if err = s.authorizeScope(ctx, p, perm, item); err != nil {
 		return empty, err
 	}
-	if domain.RetiredEngine(item.Engine) {
-		return empty, engineRetired()
-	}
 	if replay, ok := s.store.(interface {
 		ReplayCommand(context.Context, string, string, domain.RuntimeCommandInput, time.Time) (domain.RuntimeCommandReceipt, bool, error)
 	}); ok {

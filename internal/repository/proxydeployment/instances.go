@@ -143,9 +143,6 @@ func (r *Repository) RecordACK(ctx context.Context, identity networkidentity.Ide
 		if err != nil {
 			return err
 		}
-		if proxy.RetiredEngine(cred.Engine) && !record.Grant.StopRequired {
-			return apperrors.ErrAccessDenied
-		}
 		if !currentACKMatches(state, cred, identity.ID, record.Grant, ack, now) {
 			return apperrors.ErrConflict
 		}
@@ -188,9 +185,6 @@ func configurationStatus(tx *gorm.DB, id string) (bool, bool, error) {
 	}
 	if err := tx.Table("network_proxy_instances").Where("id=? AND tenant_id='default' AND workspace_id='default'", id).Take(&row).Error; err != nil {
 		return false, false, err
-	}
-	if proxy.RetiredEngine(row.Engine) {
-		return false, false, nil
 	}
 	var binding *proxy.Binding
 	var protection *proxy.Protection
@@ -501,9 +495,6 @@ func grantMemberControl(ctx context.Context, tx *gorm.DB, state *domain.State, c
 	draining, err := checkedMemberDrain(tx, *state, runtimeID, instance, now)
 	if err != nil {
 		return domain.InstanceControl{}, err
-	}
-	if proxy.RetiredEngine(cred.Engine) && (!draining || !canConfirmStop(*state, now)) {
-		return domain.InstanceControl{}, apperrors.ErrAccessDenied
 	}
 	if draining {
 		if err = ensureStopConfirmation(ctx, tx, state, cred.ExpiresAt, now); err != nil {

@@ -9,7 +9,6 @@ export function outpostRuntimeReason(reason?: string) {
     awaiting_registration: '等待节点注册',
     awaiting_heartbeat: '等待首次心跳',
     protocol_incompatible: '节点协议版本不兼容',
-    legacy_runtime: '旧协议节点，运行观测不完整',
     heartbeat_timeout: '节点心跳已超时',
     heartbeat_stale: '节点心跳延迟',
     configuration_not_applied: '等待节点应用配置',

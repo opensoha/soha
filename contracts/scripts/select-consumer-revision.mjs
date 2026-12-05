@@ -18,11 +18,15 @@ export function selectConsumerRevision(revisions, consumer, mode = 'pinned') {
   return mode === 'latest' ? 'main' : revisions[consumer]
 }
 
+const EXTERNAL_CONSUMER_REPOSITORIES = {
+  'soha-app': 'opensoha/soha-app',
+}
+
 export function selectConsumerRepository(consumer) {
-  if (!['soha', 'soha-web', 'soha-app', 'soha-cli', 'soha-agent', 'soha-skills'].includes(consumer)) {
+  if (!Object.hasOwn(EXTERNAL_CONSUMER_REPOSITORIES, consumer)) {
     throw new Error(`Unknown consumer repository: ${consumer}`)
   }
-  return consumer === 'soha-app' ? 'opensoha/soha-app' : 'opensoha/soha'
+  return EXTERNAL_CONSUMER_REPOSITORIES[consumer]
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

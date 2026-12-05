@@ -136,23 +136,9 @@ def web_baseline(base, root=Path.cwd()):
         raise ValueError("Web baseline requires an exact nonzero commit")
     git("merge-base", "--is-ancestor", base, "HEAD")
     present = subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{base}:web/package.json"], capture_output=True)
-    if present.returncode == 0:
-        return base
-    # The first migration compares against the reviewed imported Web tree, preserving its debt.
-    additions = git("log", "-m", "--full-history", "--ancestry-path", "--diff-filter=A", "--format=%H", f"{base}..HEAD", "--", "web/package.json").splitlines()
-    if not additions:
-        raise ValueError("reviewed Web import is missing")
-    source = json.loads((root / "contracts/compat/consumer-revisions.json").read_text())["soha-web"]
-    if not re.fullmatch(r"[0-9a-f]{40}", source):
-        raise ValueError("reviewed Web source SHA is missing")
-    git("merge-base", "--is-ancestor", source, "HEAD")
-    source_tree = git("rev-parse", f"{source}^{{tree}}")
-    for imported in additions:
-        if git("rev-parse", f"{imported}:web") == source_tree and source in git(
-            "rev-list", "--parents", "-n", "1", imported
-        ).split()[1:]:
-            return imported
-    raise ValueError("Web import differs from the reviewed source tree")
+    if present.returncode != 0:
+        raise ValueError("Web baseline commit must contain web/package.json")
+    return base
 
 
 if __name__ == "__main__":

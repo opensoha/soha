@@ -41,32 +41,6 @@ function messageMetadataSource(item: WorkbenchMessage | ConversationMessage) {
   return typeof item.metadata?.source === 'string' ? item.metadata.source : ''
 }
 
-export function isLegacyPlatformContextMessage(item: WorkbenchMessage | ConversationMessage) {
-  const content = item.content.trim()
-  if (
-    Array.isArray(item.metadata?.analysisArtifacts) &&
-    item.metadata.analysisArtifacts.length > 0
-  ) {
-    return false
-  }
-  return (
-    item.role === 'assistant' &&
-    (messageMetadataSource(item) === 'platform-context' ||
-      messageMetadataSource(item) === 'legacy-platform-context' ||
-      item.metadata?.legacyFallback === true ||
-      content.startsWith('当前平台上下文：') ||
-      content.startsWith('当前集群上下文：') ||
-      content.startsWith('当前构建上下文：') ||
-      content.startsWith('当前告警上下文：') ||
-      content.startsWith('当前审计上下文：') ||
-      content.startsWith('Current platform context:') ||
-      content.startsWith('Current clusters context:') ||
-      content.startsWith('Current builds context:') ||
-      content.startsWith('Current alerts context:') ||
-      content.startsWith('Current audit context:'))
-  )
-}
-
 export function modelStatusValue(message: ConversationMessage | undefined, pending: boolean) {
   if (pending) return '调用中'
   const source = message ? messageMetadataSource(message) : ''
@@ -120,9 +94,7 @@ export function mergeConversationMessages(
 ) {
   const serverIds = new Set(serverMessages.map((item) => item.id))
   return sortConversationMessages([
-    ...serverMessages
-      .filter((item) => !isLegacyPlatformContextMessage(item))
-      .map((item) => ({ ...item, deliveryStatus: 'success' as WorkbenchBubbleStatus })),
+    ...serverMessages.map((item) => ({ ...item, deliveryStatus: 'success' as WorkbenchBubbleStatus })),
     ...localMessages.filter((item) => item.sessionId === sessionId && !serverIds.has(item.id)),
   ])
 }

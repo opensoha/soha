@@ -1,4 +1,7 @@
 import type {
+  PersonalAssistant as ContractPersonalAssistant,
+  PersonalAssistantAvatarRequest,
+  WorkbenchAssistantTask,
   WorkbenchModelPreferences,
   WorkbenchModelOption,
   WorkbenchAgentRun as ContractWorkbenchAgentRun,
@@ -6,32 +9,9 @@ import type {
 import type { WorkbenchRuntimeAssembly } from './runtime-profile'
 
 export type WorkbenchMode = NonNullable<NonNullable<WorkbenchSession['metadata']>['mode']>
-
-// API adapter stays compatible with the currently published contracts package.
-export interface PersonalAssistant {
-  id: string
-  name: string
-  avatarUrl?: string
-  avatarPosterUrl?: string
-  avatarMotion?: 'auto' | 'off'
-  mainSessionId: string
-  createdAt: string
-  updatedAt: string
-}
-
-export interface PersonalAssistantAvatarInput {
-  avatarUrl: string
-  avatarPosterUrl?: string
-  avatarMotion?: 'auto' | 'off'
-}
-// Optional wire extension; compatible with the currently published SDK.
-export interface AssistantChatTask {
-  kind: 'avatar' | 'undo'
-  image?: PersonalAssistantAvatarInput
-  useCurrentAvatar?: boolean
-  publicModel?: string
-  messageId?: string
-}
+export type PersonalAssistant = ContractPersonalAssistant
+export type PersonalAssistantAvatarInput = PersonalAssistantAvatarRequest
+export type AssistantChatTask = WorkbenchAssistantTask
 export interface PersonalArtifact {
   id: string
   sessionId?: string

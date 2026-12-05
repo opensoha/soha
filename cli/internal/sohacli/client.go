@@ -30,7 +30,6 @@ type APIClient struct {
 	Client         *http.Client
 	Timeout        time.Duration
 	authState      *apiClientAuthState
-	onRefresh      func(refreshResponse) error
 	refreshSession func(context.Context, string) (refreshResponse, error)
 }
 
@@ -342,23 +341,6 @@ type CloudFleetCapabilityReason struct {
 	Key    string `json:"key"`
 	Status string `json:"status"`
 	Reason string `json:"reason,omitempty"`
-}
-
-func (c APIClient) Login(ctx context.Context, login, password string) (loginResponse, error) {
-	var out loginResponse
-	err := c.doJSON(ctx, http.MethodPost, "/api/v1/auth/login", "", nil, map[string]string{
-		"login":    login,
-		"password": password,
-	}, &out)
-	return out, err
-}
-
-func (c APIClient) Refresh(ctx context.Context, refreshToken string) (refreshResponse, error) {
-	var out refreshResponse
-	err := c.doJSON(ctx, http.MethodPost, "/api/v1/auth/refresh", "", nil, map[string]string{
-		"refreshToken": strings.TrimSpace(refreshToken),
-	}, &out)
-	return out, err
 }
 
 func (c APIClient) Capabilities(ctx context.Context, headers map[string]string) (Manifest, error) {
@@ -950,15 +932,7 @@ func (c APIClient) effectiveToken(token string) string {
 }
 
 func (c APIClient) canRefresh() bool {
-	if c.refreshSession != nil {
-		return true
-	}
-	if c.authState != nil {
-		c.authState.mu.Lock()
-		defer c.authState.mu.Unlock()
-		return c.authState.RefreshToken != ""
-	}
-	return strings.TrimSpace(c.RefreshToken) != ""
+	return c.refreshSession != nil
 }
 func (c APIClient) refreshAfterUnauthorized(ctx context.Context, previous ...string) (string, error) {
 	sent := c.Token
@@ -974,27 +948,16 @@ func (c APIClient) refreshAfterUnauthorized(ctx context.Context, previous ...str
 		}
 		refreshToken = firstNonEmptyString(c.authState.RefreshToken, refreshToken)
 	}
-	var result refreshResponse
-	var err error
-	if c.refreshSession != nil {
-		result, err = c.refreshSession(ctx, sent)
-	} else {
-		if refreshToken == "" {
-			return "", fmt.Errorf("refresh token is not configured")
-		}
-		result, err = (APIClient{ServerURL: c.ServerURL, Client: c.Client, Timeout: c.Timeout}).Refresh(ctx, refreshToken)
+	if c.refreshSession == nil {
+		return "", fmt.Errorf("session refresh is not configured")
 	}
+	result, err := c.refreshSession(ctx, sent)
 	if err != nil {
 		return "", refreshFailure(err)
 	}
 	token := strings.TrimSpace(result.Data.Tokens.AccessToken)
 	if token == "" {
 		return "", fmt.Errorf("auth response did not include an access token")
-	}
-	if c.onRefresh != nil {
-		if err = c.onRefresh(result); err != nil {
-			return "", err
-		}
 	}
 	if c.authState != nil {
 		c.authState.AccessToken = token

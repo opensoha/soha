@@ -7,12 +7,12 @@ import (
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
-func TestNativeAuthorizationAcceptsOnlyLegacyAbsenceAndCompleteFrozenCeilings(t *testing.T) {
-	for _, state := range []string{"legacy", "complete", "partial", "empty"} {
+func TestNativeAuthorizationAcceptsOnlyCompleteFrozenCeilings(t *testing.T) {
+	for _, state := range []string{"missing", "complete", "partial", "empty"} {
 		t.Run(state, func(t *testing.T) {
 			service, store, _, _ := nativeLoopFixture(t)
 			switch state {
-			case "legacy":
+			case "missing":
 				delete(store.lease.Run.Input, "_sohaAuthorizationCeiling")
 				delete(store.lease.Run.Input, "_sohaGatewayAuthorizationCeiling")
 			case "partial":
@@ -25,7 +25,7 @@ func TestNativeAuthorizationAcceptsOnlyLegacyAbsenceAndCompleteFrozenCeilings(t 
 				t.Fatal(err)
 			}
 			_, err = service.nativeAuthorizationContext(t.Context(), principal, store.lease.Run, false)
-			if (err == nil) != (state == "legacy" || state == "complete") {
+			if (err == nil) != (state == "complete") {
 				t.Fatalf("invalid read ceiling accepted: state=%s err=%v", state, err)
 			}
 			_, err = service.nativeAuthorizationContext(t.Context(), principal, store.lease.Run, true)

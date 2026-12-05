@@ -140,110 +140,6 @@ func TestWithinAgentRunWindowsMirrorAutomationRunWindows(t *testing.T) {
 	}
 }
 
-func TestLegacyPlatformContextPredicatePreservesAnalysisArtifacts(t *testing.T) {
-	message := domaincopilot.Message{
-		Role:    "assistant",
-		Content: "发现数据库连接异常",
-		Metadata: map[string]any{
-			"source": "platform-context",
-			"analysisArtifacts": []domaincopilot.AnalysisArtifact{{
-				Kind:    "root_cause",
-				RunID:   "run-1",
-				Summary: "发现数据库连接异常",
-			}},
-		},
-	}
-	if isLegacyPlatformContextMessage(message) {
-		t.Fatalf("analysis artifacts persisted with old platform-context source must stay visible")
-	}
-}
-
-func TestListMessagesMigratesLegacyPlatformContextMessagesOnce(t *testing.T) {
-	defer appaccess.SetRolePermissionMatrix(nil)
-	service, repo := newInspectionAuthzTestService(map[string][]string{
-		"chat": {appaccess.PermObserveAIChatUse},
-	})
-	repo.session = domaincopilot.Session{ID: "session-1", CreatedBy: "user-1"}
-	repo.messages = []domaincopilot.Message{{
-		ID:        "msg-1",
-		SessionID: "session-1",
-		Role:      "assistant",
-		Content:   "当前平台上下文：服务已出现 1 个 critical 告警。",
-		Metadata:  map[string]any{"source": "platform-context"},
-		CreatedAt: time.Now().UTC(),
-	}}
-
-	messages, err := service.ListMessages(context.Background(), domainidentity.Principal{
-		UserID: "user-1",
-		Roles:  []string{"chat"},
-	}, "session-1")
-	if err != nil {
-		t.Fatalf("list messages: %v", err)
-	}
-	if repo.updateMessageMetadataCalls != 1 {
-		t.Fatalf("expected one legacy migration update, got %d", repo.updateMessageMetadataCalls)
-	}
-	if len(messages) != 1 {
-		t.Fatalf("expected one message, got %#v", messages)
-	}
-	metadata := messages[0].Metadata
-	if metadata["source"] != "legacy-platform-context" || metadata["legacyFallback"] != true || metadata["hiddenInGeneralChat"] != true {
-		t.Fatalf("expected migrated metadata, got %#v", metadata)
-	}
-
-	messages, err = service.ListMessages(context.Background(), domainidentity.Principal{
-		UserID: "user-1",
-		Roles:  []string{"chat"},
-	}, "session-1")
-	if err != nil {
-		t.Fatalf("list messages second time: %v", err)
-	}
-	if repo.updateMessageMetadataCalls != 1 {
-		t.Fatalf("expected migration to be idempotent, got %d updates", repo.updateMessageMetadataCalls)
-	}
-	metadata = messages[0].Metadata
-	if metadata["source"] != "legacy-platform-context" || metadata["legacyFallback"] != true || metadata["hiddenInGeneralChat"] != true {
-		t.Fatalf("expected migrated metadata on second read, got %#v", metadata)
-	}
-}
-
-func TestListMessagesSkipsLegacyMarkerMigrationWhenArtifactsExist(t *testing.T) {
-	defer appaccess.SetRolePermissionMatrix(nil)
-	service, repo := newInspectionAuthzTestService(map[string][]string{
-		"chat": {appaccess.PermObserveAIChatUse},
-	})
-	repo.session = domaincopilot.Session{ID: "session-1", CreatedBy: "user-1"}
-	repo.messages = []domaincopilot.Message{{
-		ID:        "msg-1",
-		SessionID: "session-1",
-		Role:      "assistant",
-		Content:   "当前平台上下文：服务已出现 1 个 critical 告警。",
-		Metadata: map[string]any{
-			"source": "platform-context",
-			"analysisArtifacts": []domaincopilot.AnalysisArtifact{{
-				Kind:    "root_cause",
-				RunID:   "run-1",
-				Summary: "发现数据库连接异常",
-			}},
-		},
-		CreatedAt: time.Now().UTC(),
-	}}
-
-	messages, err := service.ListMessages(context.Background(), domainidentity.Principal{
-		UserID: "user-1",
-		Roles:  []string{"chat"},
-	}, "session-1")
-	if err != nil {
-		t.Fatalf("list messages: %v", err)
-	}
-	if repo.updateMessageMetadataCalls != 0 {
-		t.Fatalf("expected analysis artifact messages to skip migration, got %d updates", repo.updateMessageMetadataCalls)
-	}
-	if metadata := messages[0].Metadata; metadata["source"] != "platform-context" {
-		t.Fatalf("expected legacy message with artifacts to remain unchanged, got %#v", metadata)
-	}
-}
-
 func TestAutomationAgentSkillIDsPreservePlaybooksAndAddProviderSkill(t *testing.T) {
 	skills := automationAgentSkillIDs("root_cause", []string{"release-correlation", "cluster-health"})
 	if !containsString(skills, "release-correlation") || !containsString(skills, "cluster-health") {
@@ -3644,10 +3540,6 @@ func (r *inspectionAuthzTestRepository) CreateDataSource(context.Context, domain
 
 func (r *inspectionAuthzTestRepository) UpdateDataSource(context.Context, string, domaincopilot.DataSourceInput) (domaincopilot.DataSource, error) {
 	return domaincopilot.DataSource{}, nil
-}
-
-func (r *inspectionAuthzTestRepository) DisableDataSource(context.Context, string, string, string) (domaincopilot.DataSource, error) {
-	return domaincopilot.DataSource{}, fmt.Errorf("not implemented")
 }
 
 func (r *inspectionAuthzTestRepository) UpdateDataSourceValidation(context.Context, string, string, string, time.Time) (domaincopilot.DataSource, error) {

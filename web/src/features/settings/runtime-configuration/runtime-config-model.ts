@@ -41,24 +41,3 @@ export function summarizeRuntimeConfigChanges(
   })
   return summary
 }
-
-/**
- * Prometheus is configured per cluster. These legacy global keys may still be
- * returned by older server revisions, but must not appear in the global
- * runtime configuration page.
- */
-export function isGlobalPrometheusConfig(key: string) {
-  return (
-    key.startsWith('monitoring.prometheus.') ||
-    key === 'monitoring.prometheus_url' ||
-    key === 'monitoring.prometheus_bearer_token' ||
-    key === 'monitoring.prometheus_default_range_minutes' ||
-    key === 'monitoring.prometheus_step_seconds' ||
-    key === 'monitoring.prometheus_cluster_label' ||
-    key === 'monitoring.grafana_base_url'
-  )
-}
-
-export function visibleRuntimeConfigItems(items: RuntimeConfigItem[]) {
-  return items.filter((item) => !isGlobalPrometheusConfig(item.key))
-}

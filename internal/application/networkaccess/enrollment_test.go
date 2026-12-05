@@ -136,30 +136,6 @@ func TestEnrollmentServiceCreatesOneTimeSecretWithoutLeakingDigest(t *testing.T)
 	}
 }
 
-type retiredEnrollmentProxyStore struct{ engine string }
-
-func (s retiredEnrollmentProxyStore) Get(_ context.Context, id string) (domainnetworkproxy.Instance, error) {
-	return domainnetworkproxy.Instance{ID: id, Engine: s.engine}, nil
-}
-
-func TestEnrollmentServiceRejectsRetiredProxyEngine(t *testing.T) {
-	permissions := appaccess.NewPermissionResolver(enrollmentRoleReader{"network-admin": {appaccess.PermNetworkAccessEnrollmentsCreate}})
-	principal := domainidentity.Principal{UserID: "operator-1", Roles: []string{"network-admin"}}
-	for _, engine := range []string{domainnetworkproxy.EngineSingBox, domainnetworkproxy.EngineV2Ray} {
-		t.Run(engine, func(t *testing.T) {
-			store := &enrollmentStore{}
-			service, err := NewEnrollmentService(store, retiredEnrollmentProxyStore{engine: engine}, permissions, &captureAudit{}, &enrollmentOperationCapture{})
-			if err != nil {
-				t.Fatalf("NewEnrollmentService() error = %v", err)
-			}
-			_, err = service.Create(context.Background(), principal, EnrollmentInput{RuntimeID: "proxy-1", RuntimeKind: "proxy", DeviceID: "proxy-1", SubjectID: "proxy-1"})
-			if !errors.Is(err, apperrors.ErrUnsupportedOperation) || store.created.ID != "" {
-				t.Fatalf("Create() error = %v, created = %+v", err, store.created)
-			}
-		})
-	}
-}
-
 func TestEnrollmentServiceRejectsInvalidTTLAndRuntimeKind(t *testing.T) {
 	store := &enrollmentStore{}
 	permissions := appaccess.NewPermissionResolver(enrollmentRoleReader{"network-admin": {appaccess.PermNetworkAccessEnrollmentsCreate}})

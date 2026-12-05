@@ -187,62 +187,44 @@ not install packages, rewrite manifests or prove that an SDK version has been pu
 and bind the source revision plus workspace input digests. Use `--consumer <name>`
 to select one of those five consumers; `--declared` cannot be combined with this mode.
 The executable workflow is [root Contracts CI](../.github/workflows/contracts-ci.yml).
-Nested legacy publishing workflows are inert. Root owns publishing; completed
-legacy retirement is recorded in the Root `.github/legacy-retirement.json` manifest.
+Root owns publishing as declared in `.github/release-components.json`.
 
 ## Consumer Matrix
 
 Network runtime schemas and network-access DTOs require `0.1.17` or later;
 they are absent from npm `0.1.16` and Go `v0.1.15`. For unpublished changes,
-use the local consumer matrix below: it packs this checkout for Web/App and
-supplies an isolated Go workspace. After publishing, update consumer versions
-and lockfiles and verify them without the local override.
+use the local consumer matrix below: it packs this checkout for external npm
+consumers (`soha-app`) and runs the five monorepo consumers (`soha`, `soha-web`,
+`soha-cli`, `soha-agent`, `soha-skills`) through `--internal-source`. After
+publishing, update external consumer versions and lockfiles and verify them
+without the local override.
 
-The compatibility gate retains declared checks for all six pinned consumers. Candidate
-checks use the following sources; the historical consumer ID alone does not identify
-the checked-out source or guarantee unchanged legacy Go imports accept the new SDK.
+The compatibility gate separates same-source monorepo validation from pinned
+external consumer validation:
 
-| Consumers | Declared report | Candidate report |
+| Scope | Consumers | Report modes |
 | --- | --- | --- |
-| Core, CLI, Agent | Pinned external source and original SDK (`declared`) | Migrated Root source and same-commit SDK (`internal-source`) |
-| Web, App, Skills | Pinned external source and original dependencies (`declared`) | Same pinned external source with candidate SDK/schemas (`candidate-source`) |
+| Monorepo (`internal-source`) | Core, Web, CLI, Agent, Skills | Same-commit Root source (`internal-source`) |
+| External (`consumers`) | App (`opensoha/soha-app`) | Pinned external source with original dependencies (`declared`) and candidate SDK tarball (`candidate-source`) |
 
-The separate five-consumer `internal-source` job checks Core/Web/CLI/Agent/Skills
-together. Neither its result nor the Go candidate rows prove that a fixed legacy
-Go consumer can upgrade to the new module identity without changing imports.
 Place pinned external checkouts outside the source pnpm workspace and set
-`SOHA_CONSUMER_ROOT` for external checks.
-The reviewed commit pins remain unchanged. Core, Web, CLI, Agent and Skills are
-checked out from Root, with historical commits retained under `archive/consumer/`
-refs; App remains in `opensoha/soha-app`. This is still an external historical
-checkout, not a substitution with the current same-source component.
-
-For declared Go checks, use `--declared --archived-declared-sdk`. The fixed legacy
-SDK's original `.zip`, `.mod` and `.info` are preserved in Root
-`.github/legacy-goproxy`, verified against `.github/legacy-go-sdk.json`, and served
-through a file proxy. Its module path, version, `go.sum`/sumdb identity and
-`GOWORK=off` remain unchanged; no `replace` or candidate source is used. Missing,
-changed or unarchived versions fail before Go can fall back to a deleted source.
+`SOHA_CONSUMER_ROOT` for external checks. External consumer commit pins live in
+`compat/consumer-revisions.json` (`soha-app` in `opensoha/soha-app`).
 External candidate checks require an explicitly prepared, isolated checkout group.
 The checker's default lookup is the parent of `contracts/` (the source Root), not an
-automatic checkout or a request to restore deleted repositories. Without `--require-all`,
+automatic checkout. Without `--require-all`,
 missing consumers may be skipped, so that invocation is not complete matrix evidence.
 The following component commands run from `contracts/`; CI sets `SOHA_CONSUMER_ROOT`
 to its isolated checkout group and uses the strict form:
 
 ```sh
-env -u SOHA_CONSUMER_ROOT pnpm run check:consumers --internal-source --consumer soha --require-all
-pnpm run check:consumers --consumer soha-web --require-all
+env -u SOHA_CONSUMER_ROOT pnpm run check:consumers --internal-source --require-all
 pnpm run check:consumers --consumer soha-app --require-all
-env -u SOHA_CONSUMER_ROOT pnpm run check:consumers --internal-source --consumer soha-cli --require-all
-env -u SOHA_CONSUMER_ROOT pnpm run check:consumers --internal-source --consumer soha-agent --require-all
-pnpm run check:consumers --consumer soha-skills --require-all
 ```
 
 Local external Go candidate checks use a temporary `go.work` and require a consumer
-that already imports the candidate module identity; they do not migrate legacy imports.
-CI instead uses migrated Root Core/CLI/Agent with `--internal-source`. For npm
-consumers, the checker packs this checkout, temporarily
+that already imports `github.com/opensoha/soha/contracts`. For external npm
+consumers (`soha-app`), the checker packs this checkout, temporarily
 resolves the SDK tarball into `package.json` and `package-lock.json` with
 `npm install --package-lock-only --ignore-scripts`, then runs `npm ci` and the
 consumer build. Both files are restored byte-for-byte on success or failure.
@@ -340,11 +322,9 @@ Source metadata identifies `https://github.com/opensoha/soha`, directory
 `contracts`. SDK release tags use `contracts/v<package.json version>`; Root
 `v*` tags belong to Core and are ignored by the SDK version-sync gate.
 
-Root `contracts/v0.2.0` and `@opensoha/contracts@0.2.0` were published during B5.
-Historical fixed consumers retain their original module identity through the
-archived exact SDK mirror above. Legacy repository URLs may stop resolving after
-their deletion; new consumers use `github.com/opensoha/soha/contracts`. Retiring
-those repositories does not publish another SDK version.
+Root `contracts/v0.2.0` and `@opensoha/contracts@0.2.0` established the current
+Go module (`github.com/opensoha/soha/contracts`) and npm package
+(`@opensoha/contracts`) release namespace.
 
 From the Root workspace, prepare and verify local artifacts with:
 
@@ -362,10 +342,8 @@ These checks prove local source/package consistency only.
 
 The expected SDK publisher is Root `.github/workflows/contracts-release.yml`,
 with the `contracts/v*` tag route and protected `release-contracts` environment.
-It uses OIDC trusted publishing and retains human npm 2FA stage approval. Enable
-the publisher only after the legacy publishers are disabled and drained;
-original component workflow definitions remain in Git history, while Root
-`.github/workflows/release.yml` belongs to Core. A local provenance
+It uses OIDC trusted publishing and retains human npm 2FA stage approval.
+Root `.github/workflows/release.yml` belongs to Core. A local provenance
 policy neither attests the package nor proves that this publisher exists.
 Actual registry provenance, source revision, npm availability and Go proxy/tag
 availability remain separate B5 release qualifications.

@@ -45,8 +45,8 @@ func (r *Repository) RecordOutpostHeartbeat(ctx context.Context, item domainprov
 		    applied_configuration_version = ?, configuration_expires_at = ?,
 		    runtime_status = ?, runtime_reason = ?, metadata = COALESCE(?::jsonb, metadata)
 		WHERE id = ? AND token_hash = ?
-          AND (COALESCE(protocol_version, '') <> 'v1' OR ? = 'legacy_runtime'
-            OR (? = 0 AND ?::timestamptz IS NULL AND ? <> 'available')
+          AND (
+            (? = 0 AND ?::timestamptz IS NULL AND ? <> 'available')
             OR EXISTS (
               SELECT 1 FROM identity_outpost_runtime_leases l
               WHERE l.outpost_id = identity_outposts.id AND l.token_hash = identity_outposts.token_hash
@@ -57,7 +57,7 @@ func (r *Repository) RecordOutpostHeartbeat(ctx context.Context, item domainprov
 	`, item.Status, item.Version, item.LastSeenAt, item.LastHeartbeatAt, item.UpdatedAt,
 		item.RuntimeVersion, item.AppliedConfigurationVersion, item.ConfigurationExpiresAt,
 		item.RuntimeStatus, item.RuntimeReason, metadata, item.ID, item.TokenHash,
-		item.RuntimeReason, item.AppliedConfigurationVersion, item.ConfigurationExpiresAt, item.RuntimeStatus,
+		item.AppliedConfigurationVersion, item.ConfigurationExpiresAt, item.RuntimeStatus,
 		item.AppliedConfigurationVersion, item.ConfigurationExpiresAt, item.ConfigurationExpiresAt)
 	if result.Error != nil {
 		return domainprovider.Outpost{}, result.Error
@@ -94,30 +94,4 @@ func (r *Repository) RotateOutpostToken(ctx context.Context, item domainprovider
 		return domainprovider.Outpost{}, fmt.Errorf("%w: identity outpost not found", apperrors.ErrNotFound)
 	}
 	return r.GetOutpost(ctx, item.ID)
-}
-
-// An unsigned check is only for a legacy remote registration. A signed
-// registration must still present a current lease after a credential rotation.
-func (r *Repository) AuthorizeLegacyOutpostAccess(ctx context.Context, id, tokenHash string) error {
-	var allowed bool
-	err := r.db.WithContext(ctx).Raw(`
-		SELECT EXISTS (
-			SELECT 1 FROM identity_outposts o
-			WHERE o.id = ? AND o.token_hash = ?
-			  AND o.mode IN ('agent', 'kubernetes', 'external')
-			  AND COALESCE(o.protocol_version, '') = ''
-			  AND NOT EXISTS (SELECT 1 FROM identity_outpost_runtime_leases l WHERE l.outpost_id = o.id)
-			  AND NOT EXISTS (
-				SELECT 1 FROM identity_outpost_runtime_deployments d
-				WHERE d.outpost_id = o.id AND d.state->>'owner' IS DISTINCT FROM 'external'
-			  )
-		)
-	`, id, tokenHash).Row().Scan(&allowed)
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return fmt.Errorf("%w: outpost requires a signed runtime configuration", apperrors.ErrAccessDenied)
-	}
-	return nil
 }

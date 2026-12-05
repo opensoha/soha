@@ -13,7 +13,7 @@ import (
 )
 
 func TestAgentUpgradeUsesStandardDeploymentAndHonorsOwnership(t *testing.T) {
-	for _, owner := range []string{"", "Helm", "legacy"} {
+	for _, owner := range []string{"", "Helm"} {
 		t.Run("owner_"+owner, func(t *testing.T) {
 			writes := 0
 			server := httptest.NewServer(agentUpgradeTestHandler(t, owner, &writes))
@@ -45,8 +45,6 @@ func agentUpgradeTestHandler(t *testing.T, owner string, writes *int) http.Handl
 	t.Helper()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case owner == "legacy" && strings.Contains(r.URL.Path, "/ownership-v2/"):
-			w.WriteHeader(http.StatusNotFound)
 		case r.URL.Path == "/api/v1/version":
 			_, _ = w.Write([]byte(`{"data":{"version":"v0.1.6"}}`))
 		case strings.HasSuffix(r.URL.Path, "/yaml"):

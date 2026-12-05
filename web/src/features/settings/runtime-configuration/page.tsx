@@ -52,11 +52,7 @@ import {
 } from './compute-module-model'
 import { runtimeConfigurationMutations } from './mutations'
 import { runtimeConfigurationQueries } from './queries'
-import {
-  buildRuntimeConfigChanges,
-  summarizeRuntimeConfigChanges,
-  visibleRuntimeConfigItems,
-} from './runtime-config-model'
+import { buildRuntimeConfigChanges, summarizeRuntimeConfigChanges } from './runtime-config-model'
 import './styles.css'
 import type {
   RuntimeConfigApplyMode,
@@ -317,7 +313,7 @@ export function RuntimeConfigurationPage() {
 
   const filteredItems = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase()
-    return visibleRuntimeConfigItems(runtimeSnapshot?.items ?? []).filter((item) => {
+    return (runtimeSnapshot?.items ?? []).filter((item) => {
       const matchesKeyword =
         !normalizedKeyword ||
         [

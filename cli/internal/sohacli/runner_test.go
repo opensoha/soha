@@ -68,49 +68,64 @@ func TestRunLoginStoresProfileAndRedactsShow(t *testing.T) {
 	refreshToken := "refresh-token-value-9999"
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/auth/login" {
+		switch r.URL.Path {
+		case "/api/v1/auth/cli/options":
+			writeJSON(t, w, map[string]any{"data": map[string]any{
+				"protocolVersion":  2,
+				"supportedMethods": []string{"password", "device_code"},
+			}})
+		case "/api/v1/auth/cli/password":
+			if r.Method != http.MethodPost {
+				t.Fatalf("unexpected method %s", r.Method)
+			}
+			var req map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatalf("decode login request: %v", err)
+			}
+			if req["login"] != "ada" || req["password"] != "secret" {
+				t.Fatalf("unexpected login payload %#v", req)
+			}
+			now := time.Now().UTC()
+			writeJSON(t, w, map[string]any{
+				"data": map[string]any{
+					"user": map[string]any{
+						"userId":   "u-1",
+						"userName": "Ada",
+						"roles":    []string{"developer"},
+					},
+					"tokens": map[string]any{
+						"accessToken":              accessToken,
+						"refreshToken":             refreshToken,
+						"tokenType":                "Bearer",
+						"protocolVersion":          2,
+						"credentialKind":           "session",
+						"sessionId":                testV2SessionID,
+						"expiresAt":                now.Add(time.Hour),
+						"refreshExpiresAt":         now.Add(24 * time.Hour),
+						"sessionAbsoluteExpiresAt": now.Add(7 * 24 * time.Hour),
+					},
+				},
+			})
+		default:
 			t.Fatalf("unexpected path %s", r.URL.Path)
 		}
-		if r.Method != http.MethodPost {
-			t.Fatalf("unexpected method %s", r.Method)
-		}
-		var req map[string]string
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatalf("decode login request: %v", err)
-		}
-		if req["login"] != "ada" || req["password"] != "secret" {
-			t.Fatalf("unexpected login payload %#v", req)
-		}
-		writeJSON(t, w, map[string]any{
-			"data": map[string]any{
-				"user": map[string]any{
-					"userId":   "u-1",
-					"userName": "Ada",
-					"roles":    []string{"developer"},
-				},
-				"tokens": map[string]any{
-					"accessToken":  accessToken,
-					"refreshToken": refreshToken,
-					"expiresAt":    time.Date(2026, 5, 29, 0, 0, 0, 0, time.UTC),
-				},
-			},
-		})
 	}))
 	defer server.Close()
 
 	var out bytes.Buffer
+	var errOut bytes.Buffer
 	code := Run(ctx, []string{
 		"login",
-		"--method", "legacy-password", "--credential-store", "file",
+		"--method", "password", "--credential-store", "file",
 		"--server", server.URL + "/",
 		"--login", "ada",
 		"--password", "secret",
 		"--profile", "dev",
 		"--ai-client-id", "codex-local",
 		"--ai-client", "Codex",
-	}, Runtime{Out: &out, Err: &bytes.Buffer{}, ConfigPath: configPath})
+	}, Runtime{Out: &out, Err: &errOut, ConfigPath: configPath})
 	if code != 0 {
-		t.Fatalf("login returned %d, output %q", code, out.String())
+		t.Fatalf("login returned %d, output %q, stderr %q", code, out.String(), errOut.String())
 	}
 	if strings.Contains(out.String(), accessToken) || strings.Contains(out.String(), refreshToken) || strings.Contains(out.String(), "secret") {
 		t.Fatalf("login output leaked sensitive material: %q", out.String())
@@ -151,27 +166,43 @@ func TestRunLoginStoresProfileAndRedactsShow(t *testing.T) {
 func TestRunLoginReadsPasswordFromStdin(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "private", "config.json")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/auth/login" {
+		switch r.URL.Path {
+		case "/api/v1/auth/cli/options":
+			writeJSON(t, w, map[string]any{"data": map[string]any{
+				"protocolVersion":  2,
+				"supportedMethods": []string{"password", "device_code"},
+			}})
+		case "/api/v1/auth/cli/password":
+			var req map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatalf("decode login request: %v", err)
+			}
+			if req["password"] != "secret-from-stdin" {
+				t.Fatalf("unexpected password payload %#v", req)
+			}
+			now := time.Now().UTC()
+			writeJSON(t, w, map[string]any{
+				"data": map[string]any{
+					"user": map[string]any{
+						"userId":   "u-1",
+						"userName": "Ada",
+					},
+					"tokens": map[string]any{
+						"accessToken":              "access-token-value-12345",
+						"refreshToken":             "refresh-token-value-12345",
+						"tokenType":                "Bearer",
+						"protocolVersion":          2,
+						"credentialKind":           "session",
+						"sessionId":                testV2SessionID,
+						"expiresAt":                now.Add(time.Hour),
+						"refreshExpiresAt":         now.Add(24 * time.Hour),
+						"sessionAbsoluteExpiresAt": now.Add(7 * 24 * time.Hour),
+					},
+				},
+			})
+		default:
 			t.Fatalf("unexpected path %s", r.URL.Path)
 		}
-		var req map[string]string
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatalf("decode login request: %v", err)
-		}
-		if req["password"] != "secret-from-stdin" {
-			t.Fatalf("unexpected password payload %#v", req)
-		}
-		writeJSON(t, w, map[string]any{
-			"data": map[string]any{
-				"user": map[string]any{
-					"userId":   "u-1",
-					"userName": "Ada",
-				},
-				"tokens": map[string]any{
-					"accessToken": "access-token-value-12345",
-				},
-			},
-		})
 	}))
 	defer server.Close()
 
@@ -179,7 +210,7 @@ func TestRunLoginReadsPasswordFromStdin(t *testing.T) {
 	var errOut bytes.Buffer
 	code := Run(context.Background(), []string{
 		"login",
-		"--method", "legacy-password", "--credential-store", "file",
+		"--method", "password", "--credential-store", "file",
 		"--server", server.URL,
 		"--login", "ada", "--password-stdin",
 	}, Runtime{
@@ -249,7 +280,7 @@ func TestExpiredProfileRefreshesAndPersists(t *testing.T) {
 	var capabilitiesCalls int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/auth/refresh":
+		case "/api/v1/auth/cli/refresh":
 			refreshCalls++
 			if r.Header.Get("Authorization") != "" {
 				t.Fatalf("refresh should not send an Authorization header, got %q", r.Header.Get("Authorization"))
@@ -258,19 +289,26 @@ func TestExpiredProfileRefreshesAndPersists(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				t.Fatalf("decode refresh request: %v", err)
 			}
-			if req["refreshToken"] != "refresh-old" {
+			if req["refreshToken"] != "refresh-old" || req["refreshRequestId"] == "" {
 				t.Fatalf("unexpected refresh token payload %#v", req)
 			}
+			now := time.Now().UTC()
 			writeJSON(t, w, map[string]any{"data": map[string]any{
 				"user": map[string]any{
 					"userId":   "u-2",
 					"userName": "Grace",
 				},
 				"tokens": map[string]any{
-					"accessToken":  "access-new",
-					"refreshToken": "refresh-new",
-					"expiresIn":    3600,
-					"tokenType":    "Bearer",
+					"accessToken":              "access-new",
+					"refreshToken":             "refresh-new",
+					"expiresIn":                3600,
+					"expiresAt":                now.Add(time.Hour),
+					"refreshExpiresAt":         now.Add(24 * time.Hour),
+					"sessionAbsoluteExpiresAt": now.Add(7 * 24 * time.Hour),
+					"protocolVersion":          2,
+					"credentialKind":           "session",
+					"sessionId":                testV2SessionID,
+					"tokenType":                "Bearer",
 				},
 			}})
 		case "/api/v1/ai-gateway/capabilities":
@@ -348,7 +386,7 @@ func TestUnauthorizedProfileRefreshesRetriesAndPersists(t *testing.T) {
 	var capabilitiesCalls int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/auth/refresh":
+		case "/api/v1/auth/cli/refresh":
 			refreshCalls++
 			if r.Header.Get("Authorization") != "" {
 				t.Fatalf("refresh should not send an Authorization header, got %q", r.Header.Get("Authorization"))
@@ -357,19 +395,26 @@ func TestUnauthorizedProfileRefreshesRetriesAndPersists(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				t.Fatalf("decode refresh request: %v", err)
 			}
-			if req["refreshToken"] != "refresh-old" {
+			if req["refreshToken"] != "refresh-old" || req["refreshRequestId"] == "" {
 				t.Fatalf("unexpected refresh token payload %#v", req)
 			}
+			now := time.Now().UTC()
 			writeJSON(t, w, map[string]any{"data": map[string]any{
 				"user": map[string]any{
 					"userId":   "u-2",
 					"userName": "Grace",
 				},
 				"tokens": map[string]any{
-					"accessToken":  "access-new",
-					"refreshToken": "refresh-new",
-					"expiresIn":    3600,
-					"tokenType":    "Bearer",
+					"accessToken":              "access-new",
+					"refreshToken":             "refresh-new",
+					"expiresIn":                3600,
+					"expiresAt":                now.Add(time.Hour),
+					"refreshExpiresAt":         now.Add(24 * time.Hour),
+					"sessionAbsoluteExpiresAt": now.Add(7 * 24 * time.Hour),
+					"protocolVersion":          2,
+					"credentialKind":           "session",
+					"sessionId":                testV2SessionID,
+					"tokenType":                "Bearer",
 				},
 			}})
 		case "/api/v1/ai-gateway/capabilities":
@@ -544,7 +589,10 @@ func TestRunContextCommandsDoNotRefreshExpiredProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load config: %v", err)
 	}
-	profile := cfg.Profiles["dev"]
+	profile, err := hydrateProfile(Runtime{ConfigPath: configPath}, "dev", cfg.Profiles["dev"])
+	if err != nil {
+		t.Fatalf("hydrate profile: %v", err)
+	}
 	if profile.AccessToken != "access-old" || profile.RefreshToken != "refresh-old" {
 		t.Fatalf("context set should not refresh tokens: %#v", profile)
 	}
@@ -603,8 +651,12 @@ func TestSOHATokenOverrideIgnoresStoredExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load config: %v", err)
 	}
-	if cfg.Profiles["dev"].AccessToken != "access-old" {
-		t.Fatalf("SOHA_TOKEN override should not be persisted: %#v", cfg.Profiles["dev"])
+	profile, err := hydrateProfile(Runtime{ConfigPath: configPath}, "dev", cfg.Profiles["dev"])
+	if err != nil {
+		t.Fatalf("hydrate profile: %v", err)
+	}
+	if profile.AccessToken != "access-old" {
+		t.Fatalf("SOHA_TOKEN override should not be persisted: %#v", profile)
 	}
 }
 
@@ -4055,18 +4107,73 @@ func writeTestConfig(t *testing.T, serverURL string) string {
 	})
 }
 
+const testV2SessionID = "11111111-1111-4111-8111-111111111111"
+
 func writeTestConfigWithProfile(t *testing.T, profile ProfileConfig) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "private", "config.json")
-	if err := saveConfig(path, Config{
-		CurrentProfile: "dev",
-		Profiles: map[string]ProfileConfig{
-			"dev": profile,
-		},
-	}); err != nil {
-		t.Fatalf("save config: %v", err)
-	}
+	writeTestProfileAtPath(t, path, "dev", profile, true)
 	return path
+}
+
+func writeTestProfileAtPath(t *testing.T, path, name string, profile ProfileConfig, makeCurrent bool) {
+	t.Helper()
+	if profile.AccessToken == "" && profile.RefreshToken == "" {
+		cfg, err := loadConfig(path)
+		if err != nil {
+			t.Fatalf("load config: %v", err)
+		}
+		if makeCurrent {
+			cfg.CurrentProfile = name
+		}
+		cfg.SchemaVersion = 2
+		cfg.Profiles[name] = profile
+		if err := saveConfig(path, cfg); err != nil {
+			t.Fatalf("save config: %v", err)
+		}
+		return
+	}
+	kind := profile.CredentialKind
+	protocolVersion := profile.ProtocolVersion
+	sessionID := ""
+	var refreshExpiresAt, absoluteExpiresAt *time.Time
+	if profile.RefreshToken != "" {
+		if kind == "" {
+			kind = "session"
+		}
+		if protocolVersion == 0 {
+			protocolVersion = 2
+		}
+		if profile.credential != nil && profile.credential.SessionID != "" {
+			sessionID = profile.credential.SessionID
+		} else {
+			sessionID = testV2SessionID
+		}
+		idle := time.Now().Add(7 * 24 * time.Hour)
+		abs := time.Now().Add(30 * 24 * time.Hour)
+		refreshExpiresAt = &idle
+		absoluteExpiresAt = &abs
+	} else if kind == "" {
+		kind = "personal_access_token"
+	}
+	envelope := credentialEnvelope{
+		Version:           2,
+		Server:            canonicalServerURL(profile.ServerURL),
+		Profile:           name,
+		Kind:              kind,
+		ProtocolVersion:   protocolVersion,
+		AccessToken:       profile.AccessToken,
+		RefreshToken:      profile.RefreshToken,
+		ExpiresAt:         profile.ExpiresAt,
+		RefreshExpiresAt:  refreshExpiresAt,
+		AbsoluteExpiresAt: absoluteExpiresAt,
+		SessionID:         sessionID,
+		Generation:        1,
+	}
+	rt := Runtime{ConfigPath: path, Err: &bytes.Buffer{}}
+	if err := saveAuthenticatedProfile(context.Background(), rt, name, profile, envelope, "file", makeCurrent); err != nil {
+		t.Fatalf("save authenticated test profile %q: %v", name, err)
+	}
 }
 
 func writeSkill(t *testing.T, root, name, content string) {

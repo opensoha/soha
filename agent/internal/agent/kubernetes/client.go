@@ -906,7 +906,7 @@ func (c *Client) applyResourceYAML(ctx context.Context, namespace, kind, name, c
 	if err != nil {
 		return domainresource.ResourceYAMLView{}, domainresource.ResourceUpdateAnalysis{}, apierrors.NewBadRequest(err.Error())
 	}
-	item, err := parseResourceYAMLEdit(namespace, name, content, namespaceScoped, requireObserved, expected != nil)
+	item, err := parseResourceYAMLEdit(namespace, name, content, namespaceScoped)
 	if err != nil {
 		return domainresource.ResourceYAMLView{}, domainresource.ResourceUpdateAnalysis{}, err
 	}
@@ -963,10 +963,8 @@ func (c *Client) applyResourceYAML(ctx context.Context, namespace, kind, name, c
 	}, analysis, nil
 }
 
-func parseResourceYAMLEdit(namespace, name, content string, namespaceScoped, requireObserved, conditional bool) (*unstructured.Unstructured, error) {
-	// Guarded requests supply a target namespace explicitly. Legacy requests
-	// can still resolve it from the manifest in dynamicResource.
-	if requireObserved && namespaceScoped && strings.TrimSpace(namespace) == "" {
+func parseResourceYAMLEdit(namespace, name, content string, namespaceScoped bool) (*unstructured.Unstructured, error) {
+	if namespaceScoped && strings.TrimSpace(namespace) == "" {
 		return nil, apierrors.NewBadRequest("namespace is required for YAML updates")
 	}
 	var object map[string]any
@@ -979,9 +977,6 @@ func parseResourceYAMLEdit(namespace, name, content string, namespaceScoped, req
 	}
 	if item.GetName() != name {
 		return nil, apierrors.NewBadRequest("yaml metadata.name does not match target resource")
-	}
-	if conditional && namespaceScoped && strings.TrimSpace(namespace) == "" {
-		return nil, apierrors.NewBadRequest("namespace is required for conditional resource edits")
 	}
 	return item, nil
 }

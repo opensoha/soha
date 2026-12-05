@@ -8,9 +8,7 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"net"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"strconv"
 	"strings"
@@ -91,7 +89,6 @@ type ProxyService interface {
 	ProxyAuth(context.Context, domainidentity.Principal, domainprovider.ProxyAuthInput) (domainprovider.ProxyAuthResult, error)
 	ProxyCookieDomain(context.Context, domainprovider.ProxyAuthInput) (string, error)
 	IssueProxySession(context.Context, domainidentity.Principal, domainidentity.AccessContext) (domainprovider.ProxySession, error)
-	ReverseProxy(context.Context, domainidentity.Principal, domainprovider.ReverseProxyInput) (domainprovider.ReverseProxyResult, error)
 }
 
 type ProviderService interface {
@@ -111,13 +108,6 @@ type OutpostService interface {
 	UpdateOutpost(context.Context, domainidentity.Principal, string, domainprovider.OutpostInput) (domainprovider.Outpost, error)
 	RotateOutpostToken(context.Context, domainidentity.Principal, string) (domainprovider.Outpost, error)
 	DeleteOutpost(context.Context, domainidentity.Principal, string) error
-}
-
-type OutpostRuntimeService interface {
-	ClaimOutpost(context.Context, domainprovider.OutpostClaimInput) (domainprovider.OutpostClaimResult, error)
-	HeartbeatOutpost(context.Context, string, domainprovider.OutpostHeartbeatInput) (domainprovider.OutpostHeartbeatResult, error)
-	CheckOutpost(context.Context, string, domainprovider.OutpostCheckInput) (domainprovider.ProxyAuthResult, error)
-	RecordOutpostEvents(context.Context, string, domainprovider.OutpostEventsInput) (domainprovider.OutpostEventsResult, error)
 }
 
 type OutpostContractRuntimeService interface {
@@ -151,7 +141,6 @@ type Services struct {
 	OIDCLogout             OIDCLogoutService
 	SAML                   SAMLService
 	Proxy                  ProxyService
-	OutpostRuntime         OutpostRuntimeService
 	OutpostContractRuntime OutpostContractRuntimeService
 	AccessURL              interface{ AccessURL() string }
 }
@@ -167,7 +156,6 @@ type Handler struct {
 	oidcHandler
 	samlHandler
 	proxyHandler
-	outpostRuntimeHandler
 	outpostContractRuntimeHandler
 }
 
@@ -215,10 +203,6 @@ type proxyHandler struct {
 	service ProxyService
 }
 
-type outpostRuntimeHandler struct {
-	service OutpostRuntimeService
-}
-
 type outpostContractRuntimeHandler struct{ service OutpostContractRuntimeService }
 
 const (
@@ -244,7 +228,6 @@ func New(services Services) *Handler {
 		oidcHandler:                   oidcHandler{service: services.OIDC, logout: services.OIDCLogout, accessURL: services.AccessURL},
 		samlHandler:                   samlHandler{service: services.SAML, accessURL: services.AccessURL},
 		proxyHandler:                  proxyHandler{service: services.Proxy},
-		outpostRuntimeHandler:         outpostRuntimeHandler{service: services.OutpostRuntime},
 		outpostContractRuntimeHandler: outpostContractRuntimeHandler{service: services.OutpostContractRuntime},
 	}
 }
@@ -669,84 +652,6 @@ func (h *outpostHandler) RotateOutpostToken(c *gin.Context) {
 	}
 	principal := apiMiddleware.PrincipalFromContext(c)
 	item, err := h.service.RotateOutpostToken(c.Request.Context(), principal, c.Param("outpostID"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *outpostRuntimeHandler) ClaimOutpost(c *gin.Context) {
-	if h.service == nil {
-		writeError(c, fmt.Errorf("%w: identity provider service is not configured", apperrors.ErrUnsupportedOperation))
-		return
-	}
-	var req domainprovider.OutpostClaimInput
-	if err := bindOptionalJSON(c, &req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid outpost claim payload")
-		return
-	}
-	req.OutpostID = firstNonEmpty(req.OutpostID, c.Query("outpost_id"), c.Query("outpostID"))
-	req.Token = outpostTokenFromRequest(c, req.Token)
-	item, err := h.service.ClaimOutpost(c.Request.Context(), req)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *outpostRuntimeHandler) HeartbeatOutpost(c *gin.Context) {
-	if h.service == nil {
-		writeError(c, fmt.Errorf("%w: identity provider service is not configured", apperrors.ErrUnsupportedOperation))
-		return
-	}
-	var req domainprovider.OutpostHeartbeatInput
-	if err := bindOptionalJSON(c, &req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid outpost heartbeat payload")
-		return
-	}
-	req.Token = outpostTokenFromRequest(c, req.Token)
-	item, err := h.service.HeartbeatOutpost(c.Request.Context(), c.Param("outpostID"), req)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *outpostRuntimeHandler) CheckOutpost(c *gin.Context) {
-	if h.service == nil {
-		writeError(c, fmt.Errorf("%w: identity provider service is not configured", apperrors.ErrUnsupportedOperation))
-		return
-	}
-	var req domainprovider.OutpostCheckInput
-	if err := bindOptionalJSON(c, &req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid outpost check payload")
-		return
-	}
-	req.Token = outpostTokenFromRequest(c, req.Token)
-	fillOutpostCheckInputFromHeaders(c, &req)
-	item, err := h.service.CheckOutpost(c.Request.Context(), c.Param("outpostID"), req)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *outpostRuntimeHandler) OutpostEvents(c *gin.Context) {
-	if h.service == nil {
-		writeError(c, fmt.Errorf("%w: identity provider service is not configured", apperrors.ErrUnsupportedOperation))
-		return
-	}
-	var req domainprovider.OutpostEventsInput
-	if err := bindOptionalJSON(c, &req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid outpost events payload")
-		return
-	}
-	req.Token = outpostTokenFromRequest(c, req.Token)
-	item, err := h.service.RecordOutpostEvents(c.Request.Context(), c.Param("outpostID"), req)
 	if err != nil {
 		writeError(c, err)
 		return
@@ -1238,211 +1143,6 @@ func (h *proxyHandler) ProxyLogout(c *gin.Context) {
 	c.String(http.StatusOK, "OK")
 }
 
-func (h *proxyHandler) ProxyReverse(c *gin.Context) {
-	if h.service == nil {
-		writeProxyError(c, http.StatusServiceUnavailable, "proxy provider service is not configured")
-		return
-	}
-	proxyPath := normalizeProxyRequestPath(c.Param("proxyPath"))
-	result, err := h.service.ReverseProxy(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), domainprovider.ReverseProxyInput{
-		ProviderID:   c.Param("providerID"),
-		Path:         proxyPath,
-		OriginalURL:  c.Request.URL.RequestURI(),
-		Method:       c.Request.Method,
-		SessionToken: proxySessionTokenFromRequest(c),
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	switch result.Auth.Decision {
-	case domainprovider.ProxyDecisionLogin:
-		c.Redirect(http.StatusFound, firstNonEmpty(result.Auth.LoginURL, "/login"))
-		return
-	case domainprovider.ProxyDecisionDeny:
-		writeProxyAuthResult(c, result.Auth)
-		return
-	case domainprovider.ProxyDecisionAllow:
-	default:
-		writeProxyError(c, http.StatusInternalServerError, "unsupported reverse proxy decision")
-		return
-	}
-	if strings.EqualFold(strings.TrimSpace(c.GetHeader("Upgrade")), "websocket") && !result.WebsocketEnabled {
-		writeProxyError(c, http.StatusBadRequest, "websocket proxying is disabled")
-		return
-	}
-	target, err := url.Parse(result.UpstreamURL)
-	if err != nil {
-		writeProxyError(c, http.StatusBadGateway, "reverse proxy upstream is invalid")
-		return
-	}
-	proxyBasePath := reverseProxyBasePath(c.Request.URL.Path, c.Param("proxyPath"))
-	c.Request.URL.Path = proxyPath
-	c.Request.URL.RawPath = ""
-	proxy := httputil.NewSingleHostReverseProxy(target)
-	proxy.Transport = reverseProxyTransport(result.AllowPrivateUpstream)
-	director := proxy.Director
-	proxy.Director = func(request *http.Request) {
-		director(request)
-		request.Host = target.Host
-		stripProxyCredentials(request)
-		for key, value := range result.Auth.Headers {
-			request.Header.Set(key, value)
-		}
-	}
-	proxy.ModifyResponse = func(response *http.Response) error {
-		rewriteReverseProxyLocation(response.Header, target, proxyBasePath)
-		rewriteReverseProxyCookies(response.Header, target, proxyBasePath)
-		return nil
-	}
-	proxy.ErrorHandler = func(writer http.ResponseWriter, _ *http.Request, _ error) {
-		http.Error(writer, "reverse proxy upstream unavailable", http.StatusBadGateway)
-	}
-	proxy.ServeHTTP(c.Writer, c.Request)
-}
-
-func reverseProxyTransport(allowPrivate bool) *http.Transport {
-	baseTransport, ok := http.DefaultTransport.(*http.Transport)
-	if !ok {
-		baseTransport = &http.Transport{}
-	}
-	transport := baseTransport.Clone()
-	transport.Proxy = nil
-	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
-	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
-		host, port, err := net.SplitHostPort(address)
-		if err != nil {
-			return nil, err
-		}
-		addresses, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-		if err != nil {
-			return nil, err
-		}
-		for _, address := range addresses {
-			if proxyIPAllowed(address.IP, allowPrivate) {
-				return dialer.DialContext(ctx, network, net.JoinHostPort(address.IP.String(), port))
-			}
-		}
-		return nil, fmt.Errorf("reverse proxy upstream resolves to a disallowed address")
-	}
-	transport.TLSHandshakeTimeout = 5 * time.Second
-	transport.ResponseHeaderTimeout = 15 * time.Second
-	transport.IdleConnTimeout = 30 * time.Second
-	return transport
-}
-
-func proxyIPAllowed(ip net.IP, allowPrivate bool) bool {
-	if ip == nil || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {
-		return false
-	}
-	if ip.IsLoopback() || ip.IsPrivate() {
-		return allowPrivate
-	}
-	return ip.IsGlobalUnicast()
-}
-
-func normalizeProxyRequestPath(value string) string {
-	if value == "" {
-		return "/"
-	}
-	if !strings.HasPrefix(value, "/") {
-		return "/" + value
-	}
-	return value
-}
-
-func reverseProxyBasePath(requestPath, proxyPath string) string {
-	basePath := strings.TrimSuffix(requestPath, proxyPath)
-	return strings.TrimRight(basePath, "/")
-}
-
-func rewriteReverseProxyLocation(headers http.Header, target *url.URL, proxyBasePath string) {
-	rawLocation := strings.TrimSpace(headers.Get("Location"))
-	if rawLocation == "" {
-		return
-	}
-	location, err := url.Parse(rawLocation)
-	if err != nil {
-		return
-	}
-	if location.Host != "" && !strings.EqualFold(location.Host, target.Host) {
-		return
-	}
-	if location.Path == "" || !strings.HasPrefix(location.Path, "/") {
-		return
-	}
-	location.Scheme = ""
-	location.Host = ""
-	location.User = nil
-	location.Path = joinReverseProxyPath(
-		proxyBasePath,
-		stripReverseProxyUpstreamBase(location.Path, target.Path),
-	)
-	location.RawPath = ""
-	headers.Set("Location", location.String())
-}
-
-func rewriteReverseProxyCookies(headers http.Header, target *url.URL, proxyBasePath string) {
-	response := &http.Response{Header: headers}
-	cookies := response.Cookies()
-	if len(cookies) == 0 {
-		return
-	}
-	headers.Del("Set-Cookie")
-	for _, cookie := range cookies {
-		cookie.Domain = ""
-		if cookie.Path != "" && !strings.HasPrefix(cookie.Name, "__Host-") {
-			cookie.Path = joinReverseProxyPath(
-				proxyBasePath,
-				stripReverseProxyUpstreamBase(cookie.Path, target.Path),
-			)
-		}
-		headers.Add("Set-Cookie", cookie.String())
-	}
-}
-
-func stripReverseProxyUpstreamBase(value, upstreamBase string) string {
-	upstreamBase = strings.TrimRight(upstreamBase, "/")
-	if upstreamBase == "" {
-		return value
-	}
-	if value == upstreamBase {
-		return "/"
-	}
-	if strings.HasPrefix(value, upstreamBase+"/") {
-		return strings.TrimPrefix(value, upstreamBase)
-	}
-	return value
-}
-
-func joinReverseProxyPath(basePath, suffix string) string {
-	basePath = strings.TrimRight(basePath, "/")
-	if suffix == "" || suffix == "/" {
-		return basePath + "/"
-	}
-	return basePath + "/" + strings.TrimLeft(suffix, "/")
-}
-
-func stripProxyCredentials(request *http.Request) {
-	request.Header.Del("Authorization")
-	for key := range request.Header {
-		lowerKey := strings.ToLower(key)
-		if lowerKey == "forwarded" || lowerKey == "x-real-ip" ||
-			strings.HasPrefix(lowerKey, "x-forwarded-") ||
-			strings.HasPrefix(lowerKey, "x-original-") ||
-			strings.HasPrefix(lowerKey, "x-soha-") {
-			request.Header.Del(key)
-		}
-	}
-	cookies := request.Cookies()
-	request.Header.Del("Cookie")
-	for _, cookie := range cookies {
-		if !strings.HasPrefix(strings.ToLower(cookie.Name), "soha_") {
-			request.AddCookie(cookie)
-		}
-	}
-}
-
 func proxyAuthInputFromRequest(c *gin.Context) domainprovider.ProxyAuthInput {
 	accessCtx := apiMiddleware.AccessContextFromContext(c)
 	return domainprovider.ProxyAuthInput{
@@ -1501,22 +1201,6 @@ func portalAccessContext(c *gin.Context) context.Context {
 		SourceIP:         c.ClientIP(),
 		MFAAuthenticated: accessContextMFA(apiMiddleware.AccessContextFromContext(c)),
 	})
-}
-
-func fillOutpostCheckInputFromHeaders(c *gin.Context, input *domainprovider.OutpostCheckInput) {
-	if input == nil {
-		return
-	}
-	input.ProviderID = firstNonEmpty(input.ProviderID, c.Query("provider_id"), c.Query("providerID"))
-	input.SourceIP = firstNonEmpty(input.SourceIP, c.ClientIP())
-	input.OriginalURL = firstNonEmpty(input.OriginalURL, c.GetHeader("X-Original-URL"), c.GetHeader("X-Original-Uri"), c.Query("return_to"))
-	input.ForwardedHost = firstNonEmpty(input.ForwardedHost, c.GetHeader("X-Forwarded-Host"))
-	input.ForwardedProto = firstNonEmpty(input.ForwardedProto, c.GetHeader("X-Forwarded-Proto"))
-	input.ForwardedURI = firstNonEmpty(input.ForwardedURI, c.GetHeader("X-Forwarded-Uri"))
-	input.RequestHost = firstNonEmpty(input.RequestHost, c.Request.Host)
-	input.RequestPath = firstNonEmpty(input.RequestPath, c.Request.URL.RequestURI())
-	input.Method = firstNonEmpty(input.Method, c.Request.Method)
-	input.SessionToken = firstNonEmpty(input.SessionToken, proxySessionTokenFromRequest(c))
 }
 
 func proxySessionTokenFromRequest(c *gin.Context) string {

@@ -125,7 +125,7 @@ func TestReferenceRejectsWrongMajor(t *testing.T) {
 }
 
 func TestReadAdapterPolicyAllowsEstablishedExternalDialects(t *testing.T) {
-	for _, dialect := range []string{domain.EngineSingBox, domain.EngineV2Ray} {
+	for _, dialect := range []string{dialectSingBox, dialectV2Ray} {
 		t.Run(dialect, func(t *testing.T) {
 			path, digest := pinnedScript(t, "#!/bin/sh\nexit 0\n")
 			enginePath, engineDigest := pinnedScript(t, "#!/bin/sh\nexit 1\n")

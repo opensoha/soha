@@ -2,7 +2,6 @@
 """Check exact release identity and exclusive publisher ownership before writes."""
 import argparse
 import base64
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,11 +12,6 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-ACTIVE = ("queued", "in_progress", "waiting", "pending", "requested")
-LEGACY_REPOSITORIES = {
-    "core": "opensoha/soha-web",
-    **{name: f"opensoha/soha-{name}" for name in ("contracts", "cli", "agent", "connectors", "skills")},
-}
 
 
 def git(*args, root=ROOT):
@@ -54,79 +48,7 @@ def identity(component, tag, sha, root=ROOT, policy_root=None):
             "environment": owner["environment"]}
 
 
-def check_legacy_retirement(config, root=ROOT):
-    reference = config["legacyRetirement"]
-    if (not isinstance(reference, dict) or reference.get("manifest") != ".github/legacy-retirement.json"
-            or not isinstance(reference.get("sha256"), str)
-            or not re.fullmatch(r"[a-fA-F0-9]{64}", reference["sha256"])):
-        raise ValueError("Invalid legacy retirement manifest reference")
-    path = root / reference["manifest"]
-    if (root / ".github").is_symlink() or path.is_symlink() or not path.is_file():
-        raise ValueError("Legacy retirement manifest must be a regular Root file, not a symlink")
-    try:
-        raw = path.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != reference["sha256"].lower():
-            raise ValueError("Legacy retirement manifest SHA256 differs")
-        manifest = json.loads(raw)
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise ValueError("Cannot read legacy retirement manifest") from error
-    if (type(config.get("schemaVersion")) is not int or config["schemaVersion"] != 1
-            or config.get("repository") != "opensoha/soha" or not isinstance(manifest, dict)
-            or type(manifest.get("schemaVersion")) is not int or manifest["schemaVersion"] != 1
-            or manifest.get("repository") != "opensoha/soha"):
-        raise ValueError("Invalid legacy retirement manifest owner or schema")
-
-    def integer(value, minimum):
-        return type(value) is int and value >= minimum
-
-    def digest(value):
-        return isinstance(value, str) and re.fullmatch(r"[a-fA-F0-9]{64}", value)
-
-    archive = manifest.get("archive")
-    if (not isinstance(archive, dict) or archive.get("repository") != "opensoha/soha"
-            or not integer(archive.get("releaseId"), 1) or archive.get("draft") is not True
-            or archive.get("verified") is not True):
-        raise ValueError("Legacy retirement archive is not verified in Root")
-    components = config.get("components")
-    if not isinstance(components, dict) or not LEGACY_REPOSITORIES.keys() <= components.keys():
-        raise ValueError("Legacy retirement requires all six configured publishers")
-    configured = []
-    for name, component in components.items():
-        if not isinstance(component, dict) or not isinstance(component.get("legacy"), list):
-            raise ValueError("Invalid legacy publisher configuration")
-        expected = ([{"repository": LEGACY_REPOSITORIES[name], "workflow": "release.yml"}]
-                    if name in LEGACY_REPOSITORIES else [])
-        if component["legacy"] != expected:
-            raise ValueError("Legacy publisher mapping differs from the six retired publishers")
-        configured.extend(item["repository"] for item in component["legacy"])
-    publishers = manifest.get("publishers")
-    if not isinstance(publishers, list) or len(publishers) != len(configured):
-        raise ValueError("Legacy retirement must contain all six publishers exactly once")
-    seen = set()
-    for publisher in publishers:
-        if (not isinstance(publisher, dict) or not isinstance(publisher.get("repository"), str)
-                or publisher["repository"] not in configured or publisher["repository"] in seen):
-            raise ValueError("Invalid or duplicate legacy retirement publisher")
-        seen.add(publisher["repository"])
-        head = publisher.get("finalHead")
-        if (publisher.get("workflow") != "release.yml" or not isinstance(head, str)
-                or not re.fullmatch(r"[a-fA-F0-9]{40}", head) or int(head, 16) == 0
-                or publisher.get("archived") is not True or publisher.get("workflowState") != "disabled_manually"
-                or not integer(publisher.get("activeRunCount"), 0) or publisher["activeRunCount"] != 0):
-            raise ValueError("Legacy retirement publisher is not archived, disabled and drained")
-        for name in ("bundle", "metadata"):
-            asset = publisher.get(name)
-            if (not isinstance(asset, dict) or not integer(asset.get("assetId"), 1)
-                    or not integer(asset.get("size"), 1) or not digest(asset.get("sha256"))):
-                raise ValueError(f"Legacy retirement {name} asset is incomplete")
-        assets = publisher.get("releaseAssets")
-        if (not isinstance(assets, dict) or not integer(assets.get("count"), 0)
-                or not integer(assets.get("bytes"), 0) or not digest(assets.get("manifestSha256"))
-                or assets.get("verified") is not True):
-            raise ValueError("Legacy retirement release assets are not fully verified")
-
-
-def check_remote(release, config, api=github, root=ROOT, control_sha=None):
+def check_remote(release, config, api=github, control_sha=None):
     owner = config["components"][release["component"]]
     repo = release["repository"]
     if os.environ.get(owner["enableVariable"]) != "true":
@@ -164,18 +86,6 @@ def check_remote(release, config, api=github, root=ROOT, control_sha=None):
         dependency = api(f"repos/{repo}/releases/tags/{quote(tag, safe='')}")
         if dependency.get("draft") is not False or dependency.get("prerelease") is not False or dependency.get("tag_name") != tag:
             raise ValueError(f"Required component release is not public/stable: {tag}")
-    if "legacyRetirement" in config:
-        check_legacy_retirement(config, root)
-        return
-    for legacy in owner["legacy"]:
-        endpoint = f"repos/{legacy['repository']}/actions/workflows/{quote(legacy['workflow'], safe='')}"
-        previous = api(endpoint)
-        if previous.get("state") != "disabled_manually":
-            raise ValueError(f"Legacy publisher is not disabled: {legacy['repository']}")
-        for status in ACTIVE:
-            pages = api(f"repos/{legacy['repository']}/actions/workflows/{previous['id']}/runs?status={status}&per_page=100", True)
-            if any(page.get("workflow_runs") for page in pages):
-                raise ValueError(f"Legacy publisher still has {status} runs: {legacy['repository']}")
 
 
 def verify(release, root=ROOT, policy_root=None, control_sha=None):
@@ -203,9 +113,9 @@ def verify(release, root=ROOT, policy_root=None, control_sha=None):
     if git("diff", "--name-only", root=root) or git("diff", "--cached", "--name-only", root=root):
         raise ValueError("Tracked source changed after checkout")
     config = json.loads((policy_root / ".github/release-components.json").read_text())
-    if control_sha is not None and "legacyRetirement" not in config:
-        raise ValueError("Separate release controls require completed legacy retirement")
-    check_remote(release, config, root=policy_root, control_sha=control_sha)
+    if config.get("schemaVersion") != 1 or config.get("repository") != "opensoha/soha":
+        raise ValueError("Unexpected release owner configuration")
+    check_remote(release, config, control_sha=control_sha)
 
 
 def registry_json(url, authorization):

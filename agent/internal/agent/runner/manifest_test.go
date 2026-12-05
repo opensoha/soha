@@ -140,7 +140,7 @@ func TestManifestClaimAdvertisesProtectedProtocol(t *testing.T) {
 		if err := json.NewDecoder(req.Body).Decode(&claim); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Contains(claim.ProviderKinds, "manifest_root_cr_v1.cluster-1") || !slices.Contains(claim.ProviderKinds, "manifest_agent_v3.cluster-1") || !slices.Contains(claim.ProviderKinds, "manifest_agent.cluster-1") {
+		if !slices.Contains(claim.ProviderKinds, "manifest_root_cr_v1.cluster-1") || !slices.Contains(claim.ProviderKinds, "manifest_agent_v3.cluster-1") || slices.Contains(claim.ProviderKinds, "manifest_agent.cluster-1") {
 			t.Errorf("claim providers = %v", claim.ProviderKinds)
 		}
 		return jsonResponse(t, http.StatusNoContent, nil), nil
@@ -152,7 +152,7 @@ func TestManifestClaimAdvertisesProtectedProtocol(t *testing.T) {
 }
 
 func TestManifestProtocolCannotDropOrDowngradeRootIdentity(t *testing.T) {
-	for _, mode := range []string{"protected", "missing-root", "legacy-root", "wrong-cluster", "native"} {
+	for _, mode := range []string{"protected", "missing-root", "legacy-root", "wrong-cluster", "legacy-provider", "legacy-v2-provider", "native"} {
 		t.Run(mode, func(t *testing.T) {
 			payload := sohaapi.ManifestExecutionTaskPayload{ClusterID: "cluster-1", RootResource: &sohaapi.ManifestRootResource{UID: "root"}}
 			provider := resourceruntime.RootCRAgentProviderPrefix + "cluster-1"
@@ -163,6 +163,10 @@ func TestManifestProtocolCannotDropOrDowngradeRootIdentity(t *testing.T) {
 				provider = "manifest_agent_v3.cluster-1"
 			case "wrong-cluster":
 				provider = resourceruntime.RootCRAgentProviderPrefix + "cluster-2"
+			case "legacy-provider":
+				provider, payload.RootResource = "manifest_agent.cluster-1", nil
+			case "legacy-v2-provider":
+				provider, payload.RootResource = "manifest_agent_v2.cluster-1", nil
 			case "native":
 				provider, payload.RootResource = "manifest_agent_v3.cluster-1", nil
 			}

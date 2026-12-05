@@ -1,8 +1,10 @@
-import type { components } from '@opensoha/contracts/gen/ts/sohaapi'
 import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
 import { api } from '@/services/api-client'
 import type { ApiResponse } from '@/types'
-import type { KubernetesClusterEvent } from '@opensoha/contracts/gen/ts/sohaapi'
+import type {
+  KubernetesClusterEvent,
+  KubernetesResourceSearchResult,
+} from '@opensoha/contracts/gen/ts/sohaapi'
 import { buildKubernetesResourcePath } from '../shared/resource-ref'
 import type {
   AlertSummary,
@@ -10,14 +12,6 @@ import type {
   OverviewResourceSearchPage,
   WorkloadOverview,
 } from './types'
-
-type KubernetesResourceRef = components['schemas']['KubernetesResourceRef']
-
-// ponytail: compatibility shim until the next contracts release exports the search envelope.
-interface KubernetesResourceSearchResult {
-  items: Array<{ resource: KubernetesResourceRef; status?: string }>
-  truncated: boolean
-}
 
 export function getOverviewMonitoringSummary() {
   return api.get<ApiResponse<AlertSummary>>('/monitoring/summary')

@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -17,8 +16,6 @@ import (
 )
 
 const agentWorkload = "soha-agent"
-
-const agentUpgradeLegacyReason = "This Agent does not support safe remote updates. Use the Agent installation command once to update it."
 
 func (c *Client) agentUpgradeRollout(ctx context.Context) (domainresource.DeploymentRolloutStatusView, error) {
 	var payload struct {
@@ -68,10 +65,6 @@ func (c *Client) GetAgentUpgradeStatus(ctx context.Context) (domaincluster.Agent
 		return domaincluster.AgentUpgradeStatus{}, err
 	}
 	rollout, err := c.agentUpgradeRollout(ctx)
-	legacy := errors.Is(err, apperrors.ErrUnsupportedOperation)
-	if legacy {
-		rollout, err = c.GetDeploymentRolloutStatus(ctx, agentWorkload, agentWorkload)
-	}
 	if err != nil {
 		return domaincluster.AgentUpgradeStatus{}, err
 	}
@@ -83,10 +76,6 @@ func (c *Client) GetAgentUpgradeStatus(ctx context.Context) (domaincluster.Agent
 	status.CanUpgrade = err == nil
 	if err != nil {
 		status.UpgradeDisabledReason = err.Error()
-	}
-	if legacy {
-		status.CanUpgrade = false
-		status.UpgradeDisabledReason = agentUpgradeLegacyReason
 	}
 	if rollout.ObservedGeneration < deployment.Generation {
 		status.RolloutStatus = "progressing"
@@ -101,9 +90,6 @@ func (c *Client) UpgradeAgent(ctx context.Context, image string) (string, error)
 		return "", err
 	}
 	if !status.CanUpgrade {
-		if status.UpgradeDisabledReason == agentUpgradeLegacyReason {
-			return "", apperrors.NewBusiness(apperrors.ErrConflict, "agent_upgrade_requires_bootstrap", agentUpgradeLegacyReason, "当前 Agent 不支持安全远程更新，请先使用 Agent 安装命令更新一次。")
-		}
 		return "", fmt.Errorf("%w: %s", apperrors.ErrConflict, status.UpgradeDisabledReason)
 	}
 	current := "v" + strings.TrimPrefix(status.Version, "v")

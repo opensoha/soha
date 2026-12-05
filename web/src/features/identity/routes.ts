@@ -4,7 +4,6 @@ import { identityApplicationRoutes } from './applications/routes'
 import { identityLoginRecordRoutes } from './login-records/routes'
 import { identityOutpostRoutes } from './outposts/routes'
 import { internalWorkbenchOverviewRoutes } from './overview/routes'
-import { identityPolicyRoutes } from './policies/routes'
 import { identityProviderRoutes } from './providers/routes'
 import { internalWorkbenchSoftwareRoutes } from './software/routes'
 
@@ -40,5 +39,4 @@ export const identityRouteManifests = [
   identityProviderRoutes,
   identityOutpostRoutes,
   identityLoginRecordRoutes,
-  identityPolicyRoutes,
 ] as const

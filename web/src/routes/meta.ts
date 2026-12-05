@@ -21,14 +21,12 @@ const DEFAULT_WORKSPACE_PATHS: Record<BusinessWorkspaceType, string> = {
 
 const RESOURCE_DEFAULT_ROLES = new Set(['admin', 'ops', 'readonly', 'auditor'])
 const APPLICATION_PATH_PREFIXES = [
-  '/delivery/workflows',
   '/delivery/batches',
   '/applications',
   '/application-environments',
   '/build-templates',
   '/deployment-templates',
   '/delivery/overview',
-  '/delivery/onboarding',
   '/delivery/testing',
   '/delivery/analysis',
   '/delivery/blueprints',
@@ -59,48 +57,6 @@ const WORKBENCH_FALLBACK_PATHS: Partial<
   Record<keyof typeof WORKBENCH_DEFAULT_PATHS, readonly string[]>
 > = {
   settings: ['/settings/login'],
-}
-
-// Keep only the legacy tree attachment here. Route identity, path and
-// permissions stay owned by the route registry.
-const FRONTEND_MENU_COMPATIBILITY = [
-  ['ai-workbench-knowledge-pipelines', 'ai-workbench'],
-  ['ai-workbench-evaluation-lifecycle', 'ai-workbench'],
-  ['ai-workbench-memory', 'ai-workbench'],
-  ['ai-workbench-mcp', 'ai-workbench'],
-  ['ai-workbench-data-sources', 'ai-workbench'],
-  ['ai-workbench-skills', 'ai-workbench'],
-  ['ai-workbench-provider-fleet', 'ai-workbench'],
-  ['ai-workbench-environments', 'ai-workbench'],
-  ['ai-workbench-production-operations', 'ai-workbench'],
-  ['monitoring-workbench-log-data-sources', 'monitoring-workbench'],
-] as const
-
-function getCompatibleVisibleMenus(snapshot?: PermissionSnapshot | null): VisibleMenu[] {
-  if (!snapshot) return []
-  const visibleMenuIds = new Set(snapshot.visibleMenuIds)
-  return FRONTEND_MENU_COMPATIBILITY.flatMap(([routeId, requiredParentId]) => {
-    const route = routeMeta.find((item) => item.id === routeId)
-    const menuId = route?.menuId
-    if (!route || !menuId || visibleMenuIds.has(menuId) || !visibleMenuIds.has(requiredParentId)) {
-      return []
-    }
-    const permissionKeys = route.permissionKeysAny?.length
-      ? route.permissionKeysAny
-      : [resolveRoutePermission(route)]
-    if (!permissionKeys.some((key) => key && snapshot.permissionKeys.includes(key))) return []
-    if (route.permissionKeysAll?.some((key) => !snapshot.permissionKeys.includes(key))) return []
-
-    return [
-      {
-        id: menuId,
-        parentId: requiredParentId,
-        path: route.path,
-        labelZh: route.title,
-        sortOrder: routeMeta.indexOf(route),
-      },
-    ]
-  })
 }
 
 export type WorkbenchId = keyof typeof WORKBENCH_DEFAULT_PATHS
@@ -210,8 +166,6 @@ export function getRouteWorkspace(route: RouteMeta): WorkspaceType | null {
 }
 
 function deriveWorkbenchIdFromPath(pathname: string): WorkbenchId | null {
-  // The legacy About URL is an account utility, independent of settings permissions.
-  if (pathname === '/settings/about') return null
   if (pathname.startsWith('/portal')) {
     return 'home'
   }
@@ -247,12 +201,11 @@ function deriveWorkbenchIdFromPath(pathname: string): WorkbenchId | null {
   if (pathname.startsWith('/ai-workbench')) {
     return 'ai'
   }
-  if (pathname.startsWith('/monitoring-workbench') || pathname.startsWith('/observability')) {
+  if (pathname.startsWith('/monitoring-workbench')) {
     return 'monitoring'
   }
   if (
     pathname.startsWith('/access') ||
-    pathname.startsWith('/identity/audit') ||
     pathname.startsWith('/system') ||
     pathname.startsWith('/settings')
   ) {
@@ -368,7 +321,6 @@ export function getRouteScopeMode(route: RouteMeta): NonNullable<RouteMeta['scop
     pathname.startsWith('/releases') ||
     pathname.startsWith('/registries') ||
     pathname.startsWith('/monitoring-workbench') ||
-    pathname.startsWith('/observability') ||
     pathname.startsWith('/compute') ||
     pathname.startsWith('/plugins') ||
     pathname.startsWith('/ai-gateway') ||
@@ -674,7 +626,7 @@ function findBestRouteForMenu(
 }
 
 function buildRuntimeMenuTree(snapshot?: PermissionSnapshot | null): RuntimeMenuNode[] {
-  const visibleMenus = [...(snapshot?.visibleMenus ?? []), ...getCompatibleVisibleMenus(snapshot)]
+  const visibleMenus = snapshot?.visibleMenus ?? []
   const nodes = new Map<string, RuntimeMenuNode>()
 
   visibleMenus

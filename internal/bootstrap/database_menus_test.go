@@ -1,188 +1,38 @@
 package bootstrap
 
 import (
-	"context"
 	"testing"
-	"time"
 
-	"github.com/DATA-DOG/go-sqlmock"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
+	accessapp "github.com/opensoha/soha/internal/application/access"
+	menuapp "github.com/opensoha/soha/internal/application/menu"
+	domainmenu "github.com/opensoha/soha/internal/domain/menu"
 )
 
-func TestUpsertMenusCleansDeprecatedPathOwnersFirst(t *testing.T) {
-	sqlDB, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("new sqlmock: %v", err)
+func TestAllBuiltinMenuSeedsHaveActiveVisibilityRules(t *testing.T) {
+	seeds := defaultMenuSeeds()
+	if len(seeds) == 0 {
+		t.Fatal("defaultMenuSeeds returned empty slice")
 	}
-	t.Cleanup(func() {
-		_ = sqlDB.Close()
-	})
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open gorm postgres mock: %v", err)
-	}
-
-	deprecatedIDs := []string{"plugins-marketplace", "plugins-installed"}
-	mock.ExpectExec(`DELETE FROM menu_role_bindings WHERE menu_id IN`).
-		WithArgs(deprecatedIDs[0], deprecatedIDs[1]).
-		WillReturnResult(sqlmock.NewResult(0, 2))
-	mock.ExpectExec(`DELETE FROM menus WHERE id IN`).
-		WithArgs(deprecatedIDs[0], deprecatedIDs[1]).
-		WillReturnResult(sqlmock.NewResult(0, 2))
-	mock.ExpectExec(`INSERT INTO menus`).WillReturnResult(sqlmock.NewResult(0, 1))
-
-	err = upsertMenusAfterDeprecatedCleanup(context.Background(), db, []menuSeed{{
-		ID:      "settings-extensions-marketplace",
-		Path:    "/plugins/marketplace",
-		LabelZH: "插件市场",
-		LabelEN: "Marketplace",
-		Enabled: true,
-	}}, deprecatedIDs, time.Now())
-	if err != nil {
-		t.Fatalf("upsertMenusAfterDeprecatedCleanup returned error: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatalf("menu replacement order was not preserved: %v", err)
-	}
-}
-
-func TestCleanupDeprecatedMenusDeletesMenuBindingsAndMenus(t *testing.T) {
-	sqlDB, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("new sqlmock: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = sqlDB.Close()
-	})
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open gorm postgres mock: %v", err)
-	}
-
-	deprecatedIDs := []string{"identity-sessions", "identity-audit"}
-	mock.ExpectExec(`DELETE FROM menu_role_bindings WHERE menu_id IN`).WithArgs(deprecatedIDs[0], deprecatedIDs[1]).WillReturnResult(sqlmock.NewResult(0, 2))
-	mock.ExpectExec(`DELETE FROM menus WHERE id IN`).WithArgs(deprecatedIDs[0], deprecatedIDs[1]).WillReturnResult(sqlmock.NewResult(0, 2))
-
-	if err := cleanupDeprecatedMenus(context.Background(), db, deprecatedIDs); err != nil {
-		t.Fatalf("cleanupDeprecatedMenus returned error: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatalf("unmet sql expectations: %v", err)
-	}
-}
-
-func TestSyncPlatformMenuSeedUpgradesPreservesCustomIconsAndMovesUntouchedManifests(t *testing.T) {
-	sqlDB, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("new sqlmock: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = sqlDB.Close()
-	})
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open gorm postgres mock: %v", err)
-	}
-
-	now := time.Now().UTC()
-	for _, item := range []struct{ id, previous, current string }{
-		{"cluster-resources-namespaces", "server", "blocks"},
-		{"helm", "puzzle", "boxes"},
-		{"helm-releases", "puzzle", "boxes"},
-		{"helm-charts", "puzzle", "boxes"},
-		{"storage", "waves", "storage"},
-		{"storage-pvc", "waves", "storage"},
-		{"storage-pv", "waves", "storage"},
-		{"storage-classes", "waves", "storage"},
-	} {
-		mock.ExpectExec(`UPDATE menus SET icon_key = \$1, updated_at = \$2 WHERE id = \$3 AND icon_key = \$4`).
-			WithArgs(item.current, now, item.id, item.previous).
-			WillReturnResult(sqlmock.NewResult(0, 1))
-		found := false
-		for _, seed := range defaultMenuSeeds() {
-			if seed.ID == item.id {
-				found = true
-				if seed.IconKey != item.current {
-					t.Errorf("menu %s icon = %q, want %q", item.id, seed.IconKey, item.current)
-				}
+	for _, seed := range seeds {
+		rec := domainmenu.Record{
+			ID:       seed.ID,
+			ParentID: seed.ParentID,
+			Path:     seed.Path,
+			Enabled:  seed.Enabled,
+		}
+		perms, required, mapped := menuapp.PermissionRuleKeys(rec)
+		if !mapped {
+			t.Errorf("built-in menu seed %q (path=%q) has no rule in menu visibility.go", seed.ID, seed.Path)
+			continue
+		}
+		for _, key := range append(perms, required...) {
+			if !accessapp.IsActiveAssignablePermission(key) {
+				t.Errorf("built-in menu seed %q visibility rule references non-active permission %q", seed.ID, key)
 			}
 		}
-		if !found {
-			t.Errorf("missing menu seed %s", item.id)
-		}
 	}
-	mock.ExpectExec(`UPDATE menus`).
-		WithArgs(100, now, "platform-manifests", 15).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	if err := syncPlatformMenuSeedUpgrades(context.Background(), db, now); err != nil {
-		t.Fatalf("syncPlatformMenuSeedUpgrades returned error: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatalf("unmet SQL expectations: %v", err)
-	}
-}
-
-//nolint:dupl // Independent expected seed values must not be shared with the migration under test.
-func TestSyncNetworkAccessMenuSeedUpgradesOnlyMovesUntouchedDefaults(t *testing.T) {
-	sqlDB, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("new sqlmock: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = sqlDB.Close()
-	})
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open gorm postgres mock: %v", err)
-	}
-
-	now := time.Now().UTC()
-	tests := []struct {
-		id         string
-		parent     string
-		path       string
-		labelZH    string
-		labelEN    string
-		icon       string
-		section    string
-		sort       int
-		newParent  string
-		newSection string
-		newSort    int
-		enabled    bool
-	}{
-		{id: "network-access-wifi", parent: "identity", path: "/network-access/wifi", labelZH: "Wi-Fi 入网", labelEN: "Wi-Fi Access", icon: "wifi", section: "network", sort: 22, newParent: "identity", newSection: "network", newSort: 22, enabled: false},
-		{id: "network-access-wired", parent: "identity", path: "/network-access/wired", labelZH: "有线入网", labelEN: "Wired Access", icon: "network", section: "network", sort: 24, newParent: "identity", newSection: "network", newSort: 24, enabled: false},
-		{id: "network-access-radius-services", parent: "identity", path: "/network-access/radius-services", labelZH: "RADIUS 服务", labelEN: "RADIUS Services", icon: "key", section: "network", sort: 32, newParent: "identity", newSection: "network", newSort: 32, enabled: false},
-		{id: "network-access-radius-services", parent: "network-access-settings", path: "/network-access/radius-services", labelZH: "RADIUS 服务", labelEN: "RADIUS Services", icon: "key", section: "network", sort: 10, newParent: "network-access-settings", newSection: "network", newSort: 10, enabled: false},
-		{id: "network-access-ssids", parent: "network-access-settings", path: "/network-access/ssids", labelZH: "SSID", labelEN: "SSIDs", icon: "wifi", section: "network", sort: 20, newParent: "network-access-settings", newSection: "network", newSort: 20, enabled: false},
-		{id: "network-access-nas-bindings", parent: "identity", path: "/network-access/nas-bindings", labelZH: "网络设备", labelEN: "Network Devices", icon: "radio-tower", section: "network", sort: 30, newParent: "identity", newSection: "network", newSort: 30, enabled: false},
-		{id: "network-access-nas-bindings", parent: "network-access-settings", path: "/network-access/nas-bindings", labelZH: "网络设备", labelEN: "Network Devices", icon: "radio-tower", section: "network", sort: 30, newParent: "network-access-settings", newSection: "network", newSort: 30, enabled: false},
-		{id: "network-access-sites", parent: "identity", path: "/network-access/sites", labelZH: "站点", labelEN: "Sites", icon: "globe", section: "network", sort: 20, newParent: "identity", newSection: "vpn", newSort: 10, enabled: true},
-		{id: "network-access-sites", parent: "identity", path: "/network-access/sites", labelZH: "站点", labelEN: "Sites", icon: "globe", section: "network", sort: 30, newParent: "identity", newSection: "vpn", newSort: 10, enabled: true},
-		{id: "network-access-spaces", parent: "identity", path: "/network-access/spaces", labelZH: "网络空间", labelEN: "Network Spaces", icon: "network", section: "vpn", sort: 10, newParent: "identity", newSection: "vpn", newSort: 20, enabled: true},
-		{id: "network-access-resources", parent: "identity", path: "/network-access/resources", labelZH: "资源", labelEN: "Resources", icon: "blocks", section: "vpn", sort: 20, newParent: "identity", newSection: "vpn", newSort: 30, enabled: true},
-		{id: "network-access-gateways", parent: "identity", path: "/network-access/gateways", labelZH: "网关", labelEN: "Gateways", icon: "network", section: "vpn", sort: 30, newParent: "identity", newSection: "vpn", newSort: 40, enabled: true},
-		{id: "network-access-site-profile-bindings", parent: "identity", path: "/network-access/site-profile-bindings", labelZH: "接入等级", labelEN: "Access Levels", icon: "shield", section: "network", sort: 40, newParent: "identity", newSection: "vpn", newSort: 50, enabled: true},
-		{id: "network-access-access-grants", parent: "identity", path: "/network-access/access-grants", labelZH: "访问授权", labelEN: "Access Grants", icon: "shield", section: "vpn", sort: 50, newParent: "identity", newSection: "vpn", newSort: 60, enabled: true},
-		{id: "network-access-policy", parent: "identity", path: "/network-access/policy", labelZH: "策略", labelEN: "Policies", icon: "shield", section: "vpn", sort: 60, newParent: "identity", newSection: "vpn", newSort: 70, enabled: true},
-		{id: "network-access-sessions", parent: "identity", path: "/network-access/sessions", labelZH: "会话", labelEN: "Sessions", icon: "activity", section: "network", sort: 50, newParent: "identity", newSection: "vpn", newSort: 80, enabled: true},
-		{id: "network-access-enrollments", parent: "identity", path: "/network-access/enrollments", labelZH: "运行时注册", labelEN: "Runtime Enrollment", icon: "key", section: "vpn", sort: 40, newParent: "identity", newSection: "vpn", newSort: 90, enabled: true},
-		{id: "network-access-telemetry", parent: "identity", path: "/network-access/telemetry", labelZH: "遥测", labelEN: "Telemetry", icon: "gauge", section: "network", sort: 60, newParent: "identity", newSection: "vpn", newSort: 100, enabled: true},
-	}
-	for _, test := range tests {
-		mock.ExpectExec(`UPDATE menus`).
-			WithArgs(test.newParent, test.newSection, test.newSort, test.enabled, now, test.id, test.parent, test.path, test.labelZH, test.labelEN, test.icon, test.section, test.sort).
-			WillReturnResult(sqlmock.NewResult(0, 1))
-	}
-
-	if err := syncNetworkAccessMenuSeedUpgrades(context.Background(), db, now); err != nil {
-		t.Fatalf("syncNetworkAccessMenuSeedUpgrades returned error: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatalf("unmet SQL expectations: %v", err)
+	if _, _, mapped := menuapp.PermissionRuleKeys(domainmenu.Record{ID: "unmapped-orphan-menu", Path: "/unmapped"}); mapped {
+		t.Fatal("expected unmapped orphan menu to return mapped=false")
 	}
 }
 
@@ -233,20 +83,10 @@ func TestDefaultDeliveryMenuSeedsUseTaskSpecificIcons(t *testing.T) {
 }
 
 func TestDefaultDeliveryMenuSeedsRemoveRedundantWorkflowLists(t *testing.T) {
-	removed := map[string]bool{"execution-tasks": false, "workflows": false}
-	for _, id := range obsoleteMenuIDsForCleanup() {
-		if _, ok := removed[id]; ok {
-			removed[id] = true
-		}
-	}
+	removed := map[string]bool{"execution-tasks": true, "workflows": true}
 	for _, item := range defaultMenuSeeds() {
-		if _, ok := removed[item.ID]; ok {
+		if removed[item.ID] {
 			t.Fatalf("redundant delivery menu remains seeded: %s", item.ID)
-		}
-	}
-	for id, cleaned := range removed {
-		if !cleaned {
-			t.Fatalf("redundant delivery menu is not cleaned: %s", id)
 		}
 	}
 }
@@ -263,15 +103,6 @@ func TestWorkflowCenterReplacesDeliveryBatchMenuSeeds(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("workflow center menu is missing")
-	}
-	for _, id := range []string{"delivery-workflows", "delivery-batches"} {
-		found = false
-		for _, obsoleteID := range obsoleteMenuIDsForCleanup() {
-			found = found || obsoleteID == id
-		}
-		if !found {
-			t.Fatalf("obsolete delivery menu is not cleaned: %s", id)
-		}
 	}
 }
 
@@ -369,33 +200,7 @@ func TestNetworkNavigationHasSixEntriesAndPreservesLeafPaths(t *testing.T) {
 	}
 }
 
-func TestSyncNetworkClassMenuSeedUpgradesOnlyMatchesOriginalOrder(t *testing.T) {
-	sqlDB, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	mock.ExpectBegin()
-	old := map[string]int{"network-ingressclasses": 54, "network-gateway-api-gatewayclasses": 43, "network-gateway-api-gateways": 44, "network-gateway-api-httproutes": 45, "network-gateway-api-backendtlspolicies": 46, "network-gateway-api-grpcroutes": 47, "network-gateway-api-referencegrants": 48}
-	for _, item := range defaultMenuSeeds() {
-		before, ok := old[item.ID]
-		if !ok {
-			continue
-		}
-		mock.ExpectExec(`UPDATE menus SET sort_order = \$1, updated_at = \$2 WHERE id = \$3 AND parent_id = \$4 AND path = \$5 AND sort_order = \$6`).WithArgs(item.SortOrder, now, item.ID, "network", item.Path, before).WillReturnResult(sqlmock.NewResult(0, 1))
-	}
-	mock.ExpectCommit()
-	if err := syncNetworkClassMenuSeedUpgrades(context.Background(), db, now); err != nil {
-		t.Fatal(err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
+func TestNetworkClassMenuSeedsOrderIngressClassesAfterIngresses(t *testing.T) {
 	seeds := defaultMenuSeeds()
 	sorts := map[string]int{}
 	for _, item := range seeds {

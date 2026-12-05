@@ -33,7 +33,6 @@ const nextSteps: Record<string, string> = {
   configuration_expiry_unknown: '节点未报告租约到期时间，请检查节点协议版本与配置应用结果。',
   configuration_unavailable: '节点没有可用配置，请检查控制面连通性和签名信任配置。',
   signature_invalid: '核对部署页的签名 Key ID 和信任公钥，检查 Agent 日志。',
-  legacy_runtime: '升级节点，使用签名配置与租约观测。',
 }
 export function OutpostDetailDrawer({
   id,

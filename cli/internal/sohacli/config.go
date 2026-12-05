@@ -28,8 +28,8 @@ type ProfileConfig struct {
 	InsecureHTTP        bool                `json:"insecureHttp,omitempty"`
 	credential          *credentialEnvelope `json:"-"`
 	ServerURL           string              `json:"serverUrl"`
-	AccessToken         string              `json:"accessToken,omitempty"`
-	RefreshToken        string              `json:"refreshToken,omitempty"`
+	AccessToken         string              `json:"-"`
+	RefreshToken        string              `json:"-"`
 	ExpiresAt           time.Time           `json:"expiresAt,omitempty"`
 	UserID              string              `json:"userId,omitempty"`
 	UserName            string              `json:"userName,omitempty"`
@@ -43,7 +43,6 @@ type ProfileConfig struct {
 
 	runtimeName    string `json:"-"`
 	refreshEnabled bool   `json:"-"`
-	refreshPersist bool   `json:"-"`
 }
 
 func defaultConfigPath() string {
@@ -95,16 +94,6 @@ func saveConfig(path string, cfg Config) error {
 	if cfg.Profiles == nil {
 		cfg.Profiles = map[string]ProfileConfig{}
 	}
-	// Copy before stripping secrets; runtime profiles may contain loaded envelopes.
-	sanitized := make(map[string]ProfileConfig, len(cfg.Profiles))
-	for name, p := range cfg.Profiles {
-		if p.CredentialRef != "" {
-			p.AccessToken = ""
-			p.RefreshToken = ""
-		}
-		sanitized[name] = p
-	}
-	cfg.Profiles = sanitized
 	raw, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
@@ -178,19 +167,8 @@ func resolveProfile(cfg Config, name string) (string, ProfileConfig, error) {
 	if strings.TrimSpace(profile.ServerURL) == "" {
 		return name, ProfileConfig{}, fmt.Errorf("profile %q has no server URL", name)
 	}
-	if strings.TrimSpace(profile.AccessToken) == "" && profile.CredentialRef == "" {
-		return name, ProfileConfig{}, fmt.Errorf("profile %q has no access token; run soha login again", name)
+	if strings.TrimSpace(profile.CredentialRef) == "" {
+		return name, ProfileConfig{}, fmt.Errorf("profile %q has no stored credentials; run soha login again", name)
 	}
 	return name, profile, nil
-}
-
-func redactToken(value string) string {
-	value = strings.TrimSpace(value)
-	if len(value) <= 12 {
-		if value == "" {
-			return ""
-		}
-		return "***"
-	}
-	return value[:8] + "..." + value[len(value)-4:]
 }

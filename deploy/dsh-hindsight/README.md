@@ -188,10 +188,3 @@ Compose/Helm renders and from business-data migration acceptance.
 Upstream [configuration](https://github.com/vectorize-io/hindsight/blob/34a138684a899b6ec34175f7a2b633860466d289/hindsight-api-slim/hindsight_api/config.py)
 and [image layout](https://github.com/vectorize-io/hindsight/blob/34a138684a899b6ec34175f7a2b633860466d289/docker/standalone/Dockerfile)
 are the fixed input references.
-
-
-### Offline upgrade helper
-
-The image recipe includes `/app/runtime-upgrade` as an explicit maintenance entry point. It is never invoked by the server entrypoint. Stop and drain execution/sync workers, apply schema migrations through 0144, and review a read-only inventory before any apply. Supply `SOHA_UPGRADE_DATABASE_URL` through the controlled process environment. Apply additionally requires the reviewed digest and a mounted nonempty mode-0600 backup; never put a DSN or credentials in command arguments. Use `-mode rollback -digest CHECKPOINT` only for the documented conditional compensation; it does not revive old engines, approvals or tombstones.
-
-This recipe addition is not evidence that a released image contains the helper. The Task123 candidate still requires a real image build and compatible published contracts before deployment. The helper can be built from matching source with `GOWORK=off go build -o runtime-upgrade ./cmd/runtime-upgrade` once those dependency prerequisites are satisfied.

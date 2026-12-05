@@ -32,32 +32,12 @@ func (f outpostConfigFloor) sameLease(next outpostConfigFloor) bool {
 	return f.OutpostID == next.OutpostID && f.Version == next.Version && f.Digest == next.Digest && f.IssuedAt.Equal(next.IssuedAt) && f.ExpiresAt.Equal(next.ExpiresAt)
 }
 
-// Keep each replica's lock separate, while importing the pre-instance replay floor.
+// Keep each replica's durable state lock separate.
 func openOutpostInstanceState(dir, baseURL, agentID, instanceID string) (*outpostStateStore, outpostConfigFloor, error) {
 	if strings.TrimSpace(agentID) == "" || strings.TrimSpace(instanceID) == "" {
 		return nil, outpostConfigFloor{}, errors.New("outpost state requires agent and instance identity")
 	}
-	store, floor, err := openOutpostState(dir, baseURL, agentID+"\x00"+instanceID)
-	if err != nil {
-		return nil, outpostConfigFloor{}, err
-	}
-	if floor.Version != 0 || floor.Managed {
-		return store, floor, nil
-	}
-	legacy, previous, err := openOutpostStateWithLock(dir, baseURL, agentID, true)
-	if err != nil {
-		store.close()
-		return nil, outpostConfigFloor{}, err
-	}
-	defer legacy.close()
-	if previous.Version != 0 {
-		if err := store.save(previous); err != nil {
-			store.close()
-			return nil, outpostConfigFloor{}, err
-		}
-		floor = previous
-	}
-	return store, floor, nil
+	return openOutpostState(dir, baseURL, agentID+"\x00"+instanceID)
 }
 
 func newOutpostConfigFloor(c sohaapi.IdentityOutpostRuntimeConfig) outpostConfigFloor {
@@ -90,12 +70,6 @@ type outpostStateStore struct {
 }
 
 func openOutpostState(dir, baseURL, agentID string) (*outpostStateStore, outpostConfigFloor, error) {
-	return openOutpostStateWithLock(dir, baseURL, agentID, false)
-}
-
-// Legacy imports only read the old floor. Readers may overlap, but must
-// still exclude a legacy runtime that owns the old state for writes.
-func openOutpostStateWithLock(dir, baseURL, agentID string, shared bool) (*outpostStateStore, outpostConfigFloor, error) {
 	if strings.TrimSpace(dir) == "" {
 		dir = ".soha/outpost"
 	}
@@ -116,7 +90,7 @@ func openOutpostStateWithLock(dir, baseURL, agentID string, shared bool) (*outpo
 	identity := sha256.Sum256([]byte(strings.TrimRight(baseURL, "/") + "\x00" + agentID))
 	name := hex.EncodeToString(identity[:]) + ".json"
 	store := &outpostStateStore{root: root, name: name, lock: flock.New(filepath.Join(abs, name+".lock"))}
-	floor, err := store.load(abs, shared)
+	floor, err := store.load(abs)
 	if err != nil {
 		store.close()
 		return nil, outpostConfigFloor{}, err
@@ -124,7 +98,7 @@ func openOutpostStateWithLock(dir, baseURL, agentID string, shared bool) (*outpo
 	return store, floor, nil
 }
 
-func (s *outpostStateStore) load(dir string, shared bool) (outpostConfigFloor, error) {
+func (s *outpostStateStore) load(dir string) (outpostConfigFloor, error) {
 	file, err := s.root.OpenFile(s.name+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err == nil {
 		_ = file.Close()
@@ -134,11 +108,7 @@ func (s *outpostStateStore) load(dir string, shared bool) (outpostConfigFloor, e
 	if _, err := config.ReadPrivateFile(filepath.Join(dir, s.name+".lock"), 64); err != nil {
 		return outpostConfigFloor{}, err
 	}
-	tryLock := s.lock.TryLock
-	if shared {
-		tryLock = s.lock.TryRLock
-	}
-	locked, err := tryLock()
+	locked, err := s.lock.TryLock()
 	if err != nil || !locked {
 		return outpostConfigFloor{}, errors.New("another outpost runtime owns this durable state")
 	}

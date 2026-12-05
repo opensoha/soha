@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 
@@ -156,14 +155,14 @@ func statusMetadata(rt Runtime, requested string) (string, ProfileConfig, error)
 	if server != "" && !sameServerURL(server, p.ServerURL) {
 		return name, p, &authenticationError{Code: "server_mismatch", Message: "The selected profile belongs to another server"}
 	}
-	if p.AccessToken == "" && p.CredentialRef == "" {
+	if p.CredentialRef == "" {
 		return name, p, &authenticationError{Code: "credential_missing", Message: "This profile has no stored credentials; run soha login"}
 	}
 	if p.CredentialStore == "" {
-		p.CredentialStore = "file"
+		p.CredentialStore = "unknown"
 	}
 	if p.CredentialKind == "" {
-		p.CredentialKind = "legacy"
+		p.CredentialKind = "unknown"
 	}
 	return name, p, nil
 }
@@ -309,8 +308,6 @@ func runLogout(ctx context.Context, args []string, rt Runtime) error {
 		switch {
 		case p.ProtocolVersion == 2 && p.RefreshToken != "":
 			err = client.CLILogout(ctx, p.RefreshToken)
-		case p.CredentialKind == "session" || p.CredentialKind == "" && p.RefreshToken != "":
-			err = client.doJSON(ctx, http.MethodPost, "/api/v1/auth/logout", p.AccessToken, nil, sohaapi.RefreshRequest{RefreshToken: p.RefreshToken}, nil)
 		case *revoke:
 			var identity sohaapi.CLIAuthContext
 			identity, err = client.AuthContext(ctx)

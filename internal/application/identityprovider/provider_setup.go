@@ -77,9 +77,6 @@ func (s *Service) proxyProviderSetup(ctx context.Context, provider domainprovide
 		setup.Endpoints.LoginURL = base + "/api/v1/provider/proxy/start?provider_id=" + url.QueryEscape(provider.ID)
 	}
 	setup.MigrationRequired = configString(provider.Config, "mode") == domainprovider.ProxyModeReverseProxy
-	if setup.MigrationRequired && base != "" {
-		setup.Endpoints.LegacyReverseProxyURL = base + "/api/v1/provider/proxy/reverse/" + url.PathEscape(provider.ID)
-	}
 	outpostID := configString(provider.Config, "outpostId", "outpost_id")
 	if outpostID == "" {
 		if base != "" {

@@ -89,24 +89,12 @@ func missing(value any) bool {
 }
 
 func validEngine(engine string) bool {
-	return engine == domain.EngineExternal || engine == domain.EngineMihomo || domain.RetiredEngine(engine)
-}
-
-func engineRetired() error {
-	return apperrors.NewBusiness(apperrors.ErrUnsupportedOperation, domain.RetiredEngineErrorCode, domain.RetiredEngineMessageEN, domain.RetiredEngineMessageZH)
-}
-
-func retiredConfigurationAllowed(input domain.ConfigurationInput) bool {
-	return !input.Enabled && input.Content == nil && input.Binding == nil
+	return engine == domain.EngineExternal || engine == domain.EngineMihomo
 }
 
 func public(item domain.Instance, now time.Time) domain.Instance {
 	if item.Capabilities == nil {
 		item.Capabilities = []string{}
-	}
-	if domain.RetiredEngine(item.Engine) {
-		item.Enabled, item.Status, item.ReasonCode = false, "disabled", domain.RetiredEngineReason
-		return item
 	}
 	switch {
 	case !item.Enabled:
@@ -128,9 +116,6 @@ func (s *Management) Create(ctx context.Context, principal domainidentity.Princi
 		return domain.Instance{}, err
 	}
 	input.ID, input.Name, input.Engine, input.Host = strings.TrimSpace(input.ID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Engine), strings.TrimSpace(input.Host)
-	if domain.RetiredEngine(input.Engine) {
-		return domain.Instance{}, engineRetired()
-	}
 	if err := validateDescriptor(input.Engine, input.EngineDescriptor); err != nil {
 		return domain.Instance{}, err
 	}
@@ -214,9 +199,6 @@ func (s *Management) UpdateConfiguration(ctx context.Context, principal domainid
 	if err := s.authorizeScope(ctx, principal, appaccess.PermNetworkAccessProxyInstancesUpdate, existing); err != nil {
 		return domain.Instance{}, err
 	}
-	if domain.RetiredEngine(existing.Engine) && !retiredConfigurationAllowed(input) {
-		return domain.Instance{}, engineRetired()
-	}
 	binding, err := s.configurationBinding(ctx, principal, input, existing)
 	if err != nil {
 		return domain.Instance{}, err
@@ -261,9 +243,6 @@ func (s *Management) configurationBinding(ctx context.Context, principal domaini
 func (s *Management) configurationContent(input domain.ConfigurationInput, existing domain.Instance) (string, string, error) {
 	if input.Content == nil {
 		if existing.DesiredRevision == 0 {
-			if domain.RetiredEngine(existing.Engine) {
-				return "", "", nil
-			}
 			return "", "", invalid("content is required for the first proxy configuration")
 		}
 		return existing.DesiredContentEncrypted, existing.DesiredHash, nil
@@ -324,9 +303,6 @@ func (s *Management) Connections(ctx context.Context, principal domainidentity.P
 	if err := s.authorizeScope(ctx, principal, appaccess.PermNetworkAccessProxyConnectionsView, item); err != nil {
 		return domain.ConnectionsSnapshot{}, err
 	}
-	if item.Engine == domain.EngineV2Ray {
-		return domain.ConnectionsSnapshot{InstanceID: id, State: "unsupported", Connections: []domain.Connection{}}, nil
-	}
 	if !slices.Contains(item.Capabilities, "connections") {
 		return domain.ConnectionsSnapshot{InstanceID: id, State: "unavailable", Connections: []domain.Connection{}}, nil
 	}
@@ -379,9 +355,6 @@ func (s *Management) CloseWithInput(ctx context.Context, principal domainidentit
 		if input.IssuedAt.After(now) || !input.ExpiresAt.After(now) {
 			return domain.CloseCommand{}, invalid("invalid close command deadline")
 		}
-	}
-	if domain.RetiredEngine(item.Engine) {
-		return domain.CloseCommand{}, engineRetired()
 	}
 	if !slices.Contains(item.Capabilities, "close_connection") {
 		return domain.CloseCommand{}, apperrors.ErrConflict

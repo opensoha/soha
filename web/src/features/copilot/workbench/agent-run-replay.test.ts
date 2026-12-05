@@ -1,4 +1,3 @@
-import { isLegacyAgentRun } from './agent-run-replay'
 import { describe, expect, it } from 'vitest'
 import {
   agentRunReplayMessage,
@@ -9,19 +8,19 @@ import {
 import { createWorkbenchStreamState } from './stream'
 import type { WorkbenchAgentRun } from './types'
 
-describe.each(['native', 'dsh'])('durable %s replay', (providerKind) => {
+describe('durable dsh replay', () => {
   const run: WorkbenchAgentRun = {
-    id: 'native',
+    id: 'dsh-run',
     sessionId: 'session',
-    providerId: 'internal',
-    providerKind,
+    providerId: 'dsh',
+    providerKind: 'dsh',
     capabilityId: 'general',
     status: 'queued',
     queuedAt: '2026-10-08T00:00:00Z',
   }
   it('keeps a queued reply after the user request before a worker starts', () => {
     expect(usesRunEventJournal(run)).toBe(true)
-    expect(isRunningAgentRun(run)).toBe(providerKind !== 'native')
+    expect(isRunningAgentRun(run)).toBe(true)
     expect(
       new Date(agentRunReplayMessage(run, createWorkbenchStreamState()).createdAt).getTime(),
     ).toBeGreaterThan(new Date(run.queuedAt!).getTime())
@@ -31,8 +30,7 @@ describe.each(['native', 'dsh'])('durable %s replay', (providerKind) => {
     const message = agentRunReplayMessage({ ...run, status: 'running', phase: 'cancelling' }, state)
     expect(message.content).toBe('')
     expect(message.metadata?.agentPhase).toBe('cancelling')
-    expect(message.deliveryStatus).toBe(providerKind === 'native' ? 'success' : 'loading')
-    expect(message.metadata?.executionReadOnly).toBe(providerKind === 'native' ? true : undefined)
+    expect(message.deliveryStatus).toBe('loading')
     expect(message.metadata?.agentStatus).toMatchObject({ status: 'running' })
     state.message.content = '已经输出的正文'
     expect(
@@ -54,7 +52,7 @@ describe.each(['native', 'dsh'])('durable %s replay', (providerKind) => {
         ...message,
         role: 'assistant',
         metadata: {
-          agentStatus: { providerId: 'internal', providerKind: 'native', status: 'running' },
+          agentStatus: { providerId: 'dsh', providerKind: 'dsh', status: 'running' },
         },
       }),
     ).toBe(false)
@@ -63,18 +61,9 @@ describe.each(['native', 'dsh'])('durable %s replay', (providerKind) => {
         ...message,
         role: 'system',
         metadata: {
-          agentStatus: { providerId: 'internal', providerKind: 'native', status: 'canceled' },
+          agentStatus: { providerId: 'dsh', providerKind: 'dsh', status: 'canceled' },
         },
       }),
     ).toBe(true)
   })
-})
-
-it('keeps Native checkpoint history read-only without marking dsh external runs as legacy', () => {
-  expect(
-    isLegacyAgentRun({ providerKind: 'native', executionOwner: 'native' } as WorkbenchAgentRun),
-  ).toBe(true)
-  expect(
-    isLegacyAgentRun({ providerKind: 'dsh', executionOwner: 'external' } as WorkbenchAgentRun),
-  ).toBe(false)
 })

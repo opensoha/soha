@@ -68,8 +68,6 @@ func TestAllowsExternalBearerToken(t *testing.T) {
 		{path: "/api/v1/ai/agent-providers/registry-snapshot", want: true},
 		{path: "/api/v1/ai/agent-providers/registry-acks", want: true},
 		{path: "/api/v1/connectors/events", want: true},
-		{path: "/api/v1/provider/outposts/claim", want: true},
-		{path: "/api/v1/provider/outposts/outpost-1/heartbeat", want: true},
 		{path: "/oauth2/userinfo", want: true},
 		{path: "/api/v1/provider/oidc/userinfo", want: true},
 		{path: "/api/v1/runner/secret-leases/lease-1", want: false},

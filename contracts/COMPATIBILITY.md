@@ -459,16 +459,15 @@ Local runs skip missing sibling checkouts by default. CI and release candidate
 validation should use `--require-all` or a specific `--consumer <name>` so a
 missing checkout is a failure.
 
-Candidate source and declared dependency validation are distinct results. All six
-pinned sources retain their original declared dependencies. The candidate stage checks
-migrated Root Core/CLI/Agent as `internal-source`, and pinned external Web/App/Skills
-as `candidate-source`. The new Go module namespace requires an explicit import migration;
-same-source success is not a fixed legacy consumer/new SDK compatibility claim. CI runs
-both even when the declared step fails; either failure keeps the existing consumer
-job failed. Manual CI may select an explicit full `contracts_sha`, while consumer
-pins remain unchanged. Local candidate checks can bind `--contracts-sha` and, for
-uncommitted source, `--contracts-source-hash` before any consumer executes. Reports
-record the requested and actual Contracts identity and actual consumer source.
+Candidate source and declared dependency validation are distinct results. Monorepo
+consumers (Core, Web, CLI, Agent, and Skills) are validated together via
+`internal-source`, while pinned external consumer `soha-app` retains both its
+original `declared` dependency check and `candidate-source` tarball check. CI runs
+both external modes even when the declared step fails; either failure keeps the
+consumer job failed. Manual CI may select an explicit full `contracts_sha`, while
+consumer pins remain unchanged. Local candidate checks can bind `--contracts-sha`
+and, for uncommitted source, `--contracts-source-hash` before any consumer executes.
+Reports record the requested and actual Contracts identity and actual consumer source.
 Dry-run discovery is not a passed build, and candidate checks do not prove published
 package availability. See [Consumer Matrix](./README.md#consumer-matrix) for commands
 and the separately retained mode reports.
@@ -489,10 +488,11 @@ behavior.
 
 ## Contracts-first consumer revisions
 
-`compat/consumer-revisions.json` pins a reviewed full commit SHA for every consumer
-in the executable matrix. CI and release use `scripts/select-consumer-revision.mjs`;
-missing or invalid revisions fail instead of falling back to `main`. Update a pin
-only with an explicit compatibility reason and successful matrix evidence.
+`compat/consumer-revisions.json` pins a reviewed full commit SHA for every external
+consumer in the executable matrix (`soha-app`). CI and release use
+`scripts/select-consumer-revision.mjs`; missing or invalid revisions fail instead of
+falling back to `main`. Update a pin only with an explicit compatibility reason and
+successful matrix evidence.
 
 Current CI exposes only `consumer_mode=pinned`. A separately prepared latest-source
 integration run does not rewrite the fixed manifest or replace fixed-combination acceptance.

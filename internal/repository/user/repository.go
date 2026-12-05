@@ -441,32 +441,6 @@ func (r *Repository) FindIdentity(ctx context.Context, providerType, providerID,
 	return scanIdentity(row)
 }
 
-func (r *Repository) MigrateOIDCIdentity(ctx context.Context, identity OIDCIdentity, providerID string) error {
-	providerID = strings.TrimSpace(providerID)
-	if providerID == "" {
-		return fmt.Errorf("%w: provider id is required", apperrors.ErrInvalidArgument)
-	}
-	if strings.TrimSpace(identity.ProviderID) == providerID {
-		return nil
-	}
-	profile, err := json.Marshal(identity.Profile)
-	if err != nil {
-		return fmt.Errorf("marshal oidc profile: %w", err)
-	}
-	result := dbtx.DB(ctx, r.db).Exec(`
-		UPDATE user_identities
-		SET provider_id = ?, profile = ?, last_login_at = ?, updated_at = ?
-		WHERE provider_type = ? AND provider_id = ? AND provider_user_id = ?
-	`, providerID, string(profile), identity.LastLoginAt, time.Now().UTC(), identity.ProviderType, identity.ProviderID, identity.ProviderUserID)
-	if result.Error != nil {
-		return fmt.Errorf("migrate oidc identity: %w", result.Error)
-	}
-	if result.RowsAffected == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
 func (r *Repository) ListIdentitiesByUserID(ctx context.Context, userID string) ([]OIDCIdentity, error) {
 	rows, err := dbtx.DB(ctx, r.db).Raw(`
 		SELECT id, user_id, provider_type, provider_id, provider_user_id, profile, last_login_at

@@ -306,8 +306,6 @@ func normalizeGatewayResourceURI(value string) string {
 	if value == "" {
 		return ""
 	}
-	const legacyPrefix = "soha://resource/"
-	value = strings.TrimPrefix(value, legacyPrefix)
 	value = strings.TrimPrefix(value, "resource/")
 	if strings.HasPrefix(value, "soha://") {
 		return value

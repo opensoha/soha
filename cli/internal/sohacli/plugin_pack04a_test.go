@@ -119,7 +119,7 @@ func TestPluginPack04AInitModes(t *testing.T) {
 	}
 }
 
-func TestPluginPack04AInitSlotsAndLegacyAliases(t *testing.T) {
+func TestPluginPack04AInitSlotsAndRejectsLegacyModes(t *testing.T) {
 	for _, slot := range []string{"storage.driver", "ai.auth-provider", "observe.signal-provider", "identity.credential-broker", "network.proxy-engine"} {
 		t.Run(slot, func(t *testing.T) {
 			target := filepath.Join(t.TempDir(), "slot")
@@ -143,34 +143,24 @@ func TestPluginPack04AInitSlotsAndLegacyAliases(t *testing.T) {
 			}
 		})
 	}
-	for alias, want := range map[string]string{"manifest": "manifest-only", "go": "backend-only", "web": "web-only", "go+web": "fullstack"} {
-		t.Run(alias, func(t *testing.T) {
-			target := filepath.Join(t.TempDir(), "alias")
+	for _, legacy := range []string{"manifest", "go", "web", "go+web"} {
+		t.Run("legacy-mode-"+legacy, func(t *testing.T) {
+			target := filepath.Join(t.TempDir(), "legacy")
 			var out, errOut bytes.Buffer
-			code := Run(context.Background(), []string{"plugin", "init", "--id", "example.alias", "--mode", alias, "--dir", target}, Runtime{Out: &out, Err: &errOut})
-			if code != 0 {
-				t.Fatalf("code=%d stderr=%s", code, errOut.String())
-			}
-			raw, _ := os.ReadFile(filepath.Join(target, "plugin.manifest.json"))
-			info, err := validatePluginManifest(raw, false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if want == "backend-only" || want == "fullstack" {
-				if _, err := os.Stat(filepath.Join(target, "backend", "main.go")); err != nil {
-					t.Fatalf("alias %s did not scaffold backend", alias)
-				}
-			}
-			if want == "web-only" || want == "fullstack" {
-				if _, err := os.Stat(filepath.Join(target, "web", "public", "app.js")); err != nil {
-					t.Fatalf("alias %s did not scaffold web", alias)
-				}
-			}
-			if info.runtimeMode != "manifest-only" {
-				t.Fatalf("alias runtime = %q", info.runtimeMode)
+			code := Run(context.Background(), []string{"plugin", "init", "--id", "example.alias", "--mode", legacy, "--dir", target}, Runtime{Out: &out, Err: &errOut})
+			if code != 2 {
+				t.Fatalf("legacy mode %q code=%d, want 2 (stderr=%s)", legacy, code, errOut.String())
 			}
 		})
 	}
+	t.Run("legacy-variant-flag", func(t *testing.T) {
+		target := filepath.Join(t.TempDir(), "variant")
+		var out, errOut bytes.Buffer
+		code := Run(context.Background(), []string{"plugin", "init", "--id", "example.alias", "--variant", "manifest-only", "--dir", target}, Runtime{Out: &out, Err: &errOut})
+		if code != 2 {
+			t.Fatalf("--variant flag code=%d, want 2 (stderr=%s)", code, errOut.String())
+		}
+	})
 }
 
 func TestPluginPack04AInitSafety(t *testing.T) {

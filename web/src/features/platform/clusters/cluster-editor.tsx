@@ -73,7 +73,8 @@ export function ClusterEditor({
             environment: cluster.environment,
             connectionMode: (detail?.connection.mode || cluster.connectionMode) as ConnectionMode,
             prometheusTransport: detail?.monitoring.prometheus.transport || 'direct',
-            agentActionProfile: detail?.connection.actionProfile || 'legacy',
+            agentActionProfile:
+              detail?.connection.actionProfile === 'read-only' ? 'read-only' : 'workbench',
             agentCustomResourceRules: detail?.connection.customResourceRules || [],
             prometheusBaseUrl: detail?.monitoring.prometheus.baseUrl || '',
             prometheusClusterLabel: detail?.monitoring.prometheus.clusterLabel || '',
@@ -365,13 +366,6 @@ export function ClusterEditor({
                   options={[
                     { value: 'workbench', label: localeCode === 'zh_CN' ? '工作台' : 'Workbench' },
                     { value: 'read-only', label: localeCode === 'zh_CN' ? '只读' : 'Read-only' },
-                    {
-                      value: 'legacy',
-                      label:
-                        localeCode === 'zh_CN'
-                          ? '保留原安装权限'
-                          : 'Preserve legacy installation permissions',
-                    },
                   ]}
                 />
               </Form.Item>

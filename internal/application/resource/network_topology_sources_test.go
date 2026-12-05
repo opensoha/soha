@@ -15,7 +15,6 @@ import (
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
-	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	agentinfra "github.com/opensoha/soha/internal/infrastructure/agent"
 	"github.com/opensoha/soha/internal/policy"
 )
@@ -139,37 +138,6 @@ func TestTopologyRequiresStrictWideScopeBeforeNamespacedSourceRead(t *testing.T)
 			}
 			if wide != (namespace == "") || service != (namespace != "") || !ingress {
 				t.Fatalf("incorrect source scope proof: wide=%t service=%t ingress=%t coverage=%+v", wide, service, ingress, view.Coverage)
-			}
-		})
-	}
-}
-
-type topologyLegacyNetworkReader struct {
-	DirectNetworkReader
-	serviceReads, ingressReads int
-}
-
-func (r *topologyLegacyNetworkReader) ListServices(context.Context, string, string) ([]domainresource.ServiceView, string, error) {
-	r.serviceReads++
-	return nil, "test", nil
-}
-
-func (r *topologyLegacyNetworkReader) ListIngresses(context.Context, string, string) ([]domainresource.IngressView, string, error) {
-	r.ingressReads++
-	return []domainresource.IngressView{{Name: "visible", Namespace: "team", BackendServices: []string{"hidden-service"}}}, "test", nil
-}
-
-func TestTopologyLegacyFallbackCannotReadARestrictedSource(t *testing.T) {
-	for _, namespace := range []string{"", "team"} {
-		t.Run("namespace="+namespace, func(t *testing.T) {
-			auth := &topologyWidePolicy{denyAction: domainaccess.ActionList}
-			legacy := &topologyLegacyNetworkReader{}
-			connection := domaincluster.Connection{Summary: domaincluster.Summary{ID: "c", ConnectionMode: domaincluster.ConnectionModeDirectKubeconfig}}
-			network := &Network{resourceAccess: &resourceAccess{resolver: stubConnectionResolver{connection: connection}, authorizer: auth, audit: discardAuditRecorder{}}, topologyDirect: &topologyDirectFixture{err: cr.ErrNetworkTopologySnapshotUnsupported}, directReader: legacy}
-			view, err := network.GetNetworkTopology(context.Background(), domainidentity.Principal{}, "c", namespace)
-			raw, _ := json.Marshal(view)
-			if err != nil || legacy.serviceReads != 0 || legacy.ingressReads != 1 || len(view.Coverage) != 1 || view.Coverage[0].SourceID != "legacy.inventory" || len(view.Traces) != 1 || strings.Contains(string(raw), "hidden-service") {
-				t.Fatalf("legacy fallback bypassed policy or lost an authorized source: services=%d ingresses=%d view=%s err=%v", legacy.serviceReads, legacy.ingressReads, raw, err)
 			}
 		})
 	}

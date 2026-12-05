@@ -95,8 +95,7 @@ func TestKernelPreflightRejectsUnapprovedInputsBeforeExecution(t *testing.T) {
 		}},
 		{"missing hash", "invalid_input", func(i *KernelPreflightInput) { i.ExpectedSHA256 = "" }},
 		{"external", "unsupported_engine", func(i *KernelPreflightInput) { i.Engine = domain.EngineExternal }},
-		{"retired sing-box", "unsupported_engine", func(i *KernelPreflightInput) { i.Engine = domain.EngineSingBox }},
-		{"retired v2ray", "unsupported_engine", func(i *KernelPreflightInput) { i.Engine = domain.EngineV2Ray }},
+		{"unsupported engine", "invalid_input", func(i *KernelPreflightInput) { i.Engine = dialectSingBox }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			input, marker, _ := preflightFixture(t)

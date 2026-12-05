@@ -53,7 +53,6 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 	if err != nil {
 		return nil, err
 	}
-	s.migrateLegacySecrets(ctx, items)
 	return scrubConnections(items), nil
 }
 
@@ -184,27 +183,6 @@ func scrubConnection(item domainregistry.Connection) domainregistry.Connection {
 		}
 	}
 	return item
-}
-
-func (s *Service) migrateLegacySecrets(ctx context.Context, items []domainregistry.Connection) {
-	if s == nil || (s.credentialKeys.Active().ID() == "" && strings.TrimSpace(s.credentialKey) == "") || len(items) == 0 {
-		return
-	}
-	for index := range items {
-		secret := strings.TrimSpace(items[index].Secret)
-		if secret == "" || secretcrypto.Encrypted(secret) {
-			continue
-		}
-		encrypted, err := s.encryptCredential(secret)
-		if err != nil {
-			continue
-		}
-		updated := items[index]
-		updated.Secret = encrypted
-		if _, err = s.repo.Update(ctx, updated.ID, updated); err != nil {
-			continue
-		}
-	}
 }
 
 func (s *Service) encryptCredential(value string) (string, error) {

@@ -595,34 +595,4 @@ export const networkRoutes = defineRoutes([
       return { default: module.NetworkPortForwardPage }
     },
   },
-  {
-    meta: {
-      id: 'network-gateways-legacy-redirect',
-      path: '/network/gateways',
-      title: 'Gateways',
-      description: 'Gateway API 网关兼容入口',
-      requiresAuth: true,
-      tabbar: false,
-      navVisible: false,
-      scopeMode: 'namespace',
-    },
-    shell: 'app',
-    inheritMetaFrom: 'network-gateway-api-gateways',
-    redirectTo: '/network/gateway-api/gateways',
-  },
-  {
-    meta: {
-      id: 'network-gateway-api-redirect',
-      path: '/network/gateway-api',
-      title: 'Gateway API',
-      description: 'Gateway API 兼容入口',
-      requiresAuth: true,
-      tabbar: false,
-      navVisible: false,
-      scopeMode: 'cluster',
-    },
-    shell: 'app',
-    inheritMetaFrom: 'network-gateway-api-gatewayclasses',
-    redirectTo: '/network/gateway-api/gatewayclasses',
-  },
 ] as const)

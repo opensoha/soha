@@ -108,9 +108,6 @@ func (c Config) validate() error {
 	if err := c.validateRequired(); err != nil {
 		return err
 	}
-	if domain.RetiredEngine(c.Engine) {
-		return fmt.Errorf("proxy engine is retired")
-	}
 	if c.Engine != domain.EngineMihomo && c.Engine != domain.EngineExternal {
 		return fmt.Errorf("proxy engine is invalid")
 	}

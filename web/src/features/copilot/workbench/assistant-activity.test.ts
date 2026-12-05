@@ -251,7 +251,6 @@ it('keeps actionable states explicit in the compact summary without inventing su
     [{ status: 'failed', errorMessage: 'agent timed out' }, '执行超时，请核对执行端状态'],
     [{ status: 'cancelled' }, '本次任务已取消'],
     [{ status: 'unrecognized' }, '查看执行记录'],
-    [{ providerKind: 'native', phase: 'waiting_approval' }, '旧版任务记录，仅供查看'],
   ]
   for (const [patch, summary] of cases) {
     const [item] = buildAssistantActivity({

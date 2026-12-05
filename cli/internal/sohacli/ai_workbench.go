@@ -34,11 +34,11 @@ func runAIChat(ctx context.Context, args []string, rt Runtime) error {
 	if len(args) > 1 && args[0] == "messages" && args[1] == "stream" {
 		return runAIChatStream(ctx, args[2:], rt)
 	}
-	if len(args) > 0 && (args[0] == "request" || args[0] == "native-request") {
-		return runAIWorkbench(ctx, "native-request", "get", args[1:], rt)
+	if len(args) > 0 && args[0] == "request" {
+		return runAIWorkbench(ctx, "request", "get", args[1:], rt)
 	}
 	if len(args) < 2 || args[0] != "sessions" && args[0] != "messages" {
-		return usageError{message: "ai chat requires sessions <list|main|create|get>, messages <list|window|stream>, or request SESSION (native-request remains an alias)"}
+		return usageError{message: "ai chat requires sessions <list|main|create|get>, messages <list|window|stream>, or request SESSION"}
 	}
 	return runAIWorkbench(ctx, "chat-"+args[0], args[1], args[2:], rt)
 }
@@ -128,7 +128,7 @@ func buildAIWorkbenchRequest(area, action string, ids []string, opt aiWorkbenchO
 	switch area {
 	case "chat-sessions", "assistant-sessions":
 		return aiSessionRequest(area == "assistant-sessions", action, ids)
-	case "chat-messages", "native-request":
+	case "chat-messages", "request":
 		return aiMessageRequest(area, action, ids, opt)
 	case "runs":
 		return aiRunRequest(action, ids, opt)
@@ -203,9 +203,9 @@ func aiMessageRequest(area, action string, ids []string, opt aiWorkbenchOptions)
 		return aiWorkbenchRequest{}, err
 	}
 	req := aiWorkbenchRequest{method: http.MethodGet, path: copilotPath + "/sessions/" + id}
-	if area == "native-request" {
+	if area == "request" {
 		if !utf8.ValidString(opt.requestID) || utf8.RuneCountInString(opt.requestID) > 128 || strings.TrimSpace(opt.requestID) == "" {
-			return aiWorkbenchRequest{}, usageError{message: "native-request requires the original --request-id of at most 128 characters"}
+			return aiWorkbenchRequest{}, usageError{message: "request requires the original --request-id of at most 128 characters"}
 		}
 		req.path += "/native-request?" + url.Values{"requestId": {opt.requestID}}.Encode()
 		req.out, req.allowed = &sohaapi.WorkbenchAgentRunEnvelope{}, []string{"request-id"}

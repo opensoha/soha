@@ -1,4 +1,3 @@
-import { acknowledgeReadOnlyRunRequest } from './run-request-journal'
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -61,34 +60,4 @@ describe('Native request recovery journal', () => {
     })
     expect(() => rememberRunRequest('owner', 'another-session', 'pending')).toThrow()
   })
-})
-
-it('imports exact legacy scope without deleting keys, deduplicates and ORs cancellation', () => {
-  const old = 'soha.native-request.v1:' + encodeURIComponent('server+owner') + '/session/request'
-  localStorage.setItem(old, '1')
-  localStorage.setItem('soha.native-request.v1:foreign/session/request', 'cancel')
-  expect(pendingRunRequests('server+owner', 'session')).toEqual(['request'])
-  rememberRunRequest('server+owner', 'session', 'request')
-  expect(pendingRunRequests('server+owner', 'session')).toEqual(['request'])
-  localStorage.setItem(old, 'cancel')
-  expect(runCancellationRequested('server+owner', 'session', 'request')).toBe(true)
-  rememberRunRequest('server+owner', 'session', 'request')
-  expect(runCancellationRequested('server+owner', 'session', 'request')).toBe(true)
-  forgetRunRequest('server+owner', 'session', 'request')
-  expect(pendingRunRequests('server+owner', 'session')).toEqual([])
-  expect(localStorage.getItem(old)).toBe('cancel')
-})
-
-it('acknowledges readonly history while retaining unknown facts and mixed-client stop intent', () => {
-  const old = 'soha.native-request.v1:owner/session/request'
-  localStorage.setItem(old, '1')
-  acknowledgeReadOnlyRunRequest('owner', 'session', 'request')
-  expect(pendingRunRequests('owner', 'session')).toEqual([])
-  expect(localStorage.getItem('soha.run-request.v2:owner/session/request')).toBe('readonly:unknown')
-  localStorage.setItem(old, 'cancel')
-  expect(pendingRunRequests('owner', 'session')).toEqual([])
-  expect(runCancellationRequested('owner', 'session', 'request')).toBe(true)
-  expect(pendingRunCancellations('owner')).toEqual([])
-  expect(localStorage.getItem(old)).toBe('cancel')
-  expect(() => rememberRunRequest('owner', 'session', 'request')).toThrow('仅供查看')
 })

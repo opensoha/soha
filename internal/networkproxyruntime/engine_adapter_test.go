@@ -23,8 +23,8 @@ func TestBuiltinEngineAdapterCompatibility(t *testing.T) {
 		close                           bool
 	}{
 		{domain.EngineMihomo, "mixed-port: 7890\nrules: []\n", "external-controller: 127.0.0.1:9090", []string{"-d", ".", "-t", "-f", "engine.conf"}, []string{"-d", ".", "-f", "engine.conf"}, true},
-		{domain.EngineSingBox, `{"inbounds":[]}`, `"external_controller":"127.0.0.1:9090"`, []string{"check", "-c", "engine.conf"}, []string{"run", "-c", "engine.conf"}, true},
-		{domain.EngineV2Ray, `{"inbounds":[]}`, `"services":["StatsService"]`, []string{"test", "-format=json", "-config", "engine.conf"}, []string{"run", "-format=json", "-config", "engine.conf"}, false},
+		{dialectSingBox, `{"inbounds":[]}`, `"external_controller":"127.0.0.1:9090"`, []string{"check", "-c", "engine.conf"}, []string{"run", "-c", "engine.conf"}, true},
+		{dialectV2Ray, `{"inbounds":[]}`, `"services":["StatsService"]`, []string{"test", "-format=json", "-config", "engine.conf"}, []string{"run", "-format=json", "-config", "engine.conf"}, false},
 	} {
 		t.Run(test.engine, func(t *testing.T) {
 			e := newEngine(Config{Engine: test.engine, EngineBinary: "operator-binary", ControllerURL: "http://127.0.0.1:9090"}, "operator-controller-secret")
@@ -59,7 +59,7 @@ func TestBuiltinEngineAdapterCompatibility(t *testing.T) {
 }
 
 func TestBuiltinClashAdapterObservation(t *testing.T) {
-	for _, engineID := range []string{domain.EngineMihomo, domain.EngineSingBox} {
+	for _, engineID := range []string{domain.EngineMihomo, dialectSingBox} {
 		t.Run(engineID, func(t *testing.T) {
 			failing := ""
 			server := clashObservationFixture(t, &failing)
@@ -95,7 +95,7 @@ func TestBuiltinV2RayAdapterObservation(t *testing.T) {
 	if err := os.WriteFile(binary, []byte(fixture), 0700); err != nil { // #nosec G306 -- owner-only POSIX executable fixture in t.TempDir.
 		t.Fatal(err)
 	}
-	e := newEngine(Config{Engine: domain.EngineV2Ray, EngineBinary: binary, ControllerURL: "http://127.0.0.1:9090"}, "")
+	e := newEngine(Config{Engine: dialectV2Ray, EngineBinary: binary, ControllerURL: "http://127.0.0.1:9090"}, "")
 	sample, connections := e.adapter.observe(context.Background())
 	if sample.Health != "healthy" || sample.EngineVersion != "5.fixture" || sample.UploadTotal != 123 || sample.DownloadTotal != 456 || sample.ActiveConnections != nil || connections != nil || !reflect.DeepEqual(sample.Capabilities, []string{"traffic", "protected_destinations_v1", "guarded_dns_tcp_v1"}) {
 		t.Fatalf("unexpected sample %+v", sample)
@@ -135,15 +135,15 @@ func clashObservationFixture(t *testing.T, failing *string) *httptest.Server {
 	}))
 }
 
-func TestConfigRejectsRetiredEngine(t *testing.T) {
-	for _, engine := range []string{domain.EngineSingBox, domain.EngineV2Ray} {
+func TestConfigRejectsUnsupportedEngine(t *testing.T) {
+	for _, engine := range []string{dialectSingBox, dialectV2Ray} {
 		t.Run(engine, func(t *testing.T) {
 			config := Config{RuntimeID: "proxy-1", Engine: engine, ControlURL: "https://control.example", ControlCertFile: "/cert", ControlKeyFile: "/key", ControlCAFile: "/ca", ControllerURL: "http://127.0.0.1:9090", EngineBinary: "/engine", ConfigFile: "/config", StateDir: t.TempDir(), IngestURL: "https://ingest.example", IngestCertFile: "/cert", IngestKeyFile: "/key", IngestCAFile: "/ca", ControllerSecretFile: "/secret"}
-			if err := config.validate(); err == nil || !strings.Contains(err.Error(), "retired") {
-				t.Fatalf("retired runtime config error = %v", err)
+			if err := config.validate(); err == nil || !strings.Contains(err.Error(), "invalid") {
+				t.Fatalf("unsupported runtime config error = %v", err)
 			}
-			if _, err := NewRunner(config); err == nil || !strings.Contains(err.Error(), "retired") {
-				t.Fatalf("retired runtime startup error = %v", err)
+			if _, err := NewRunner(config); err == nil || !strings.Contains(err.Error(), "invalid") {
+				t.Fatalf("unsupported runtime startup error = %v", err)
 			}
 		})
 	}

@@ -42,12 +42,11 @@ type credentialEnvelope struct {
 	ExpiresAt                time.Time           `json:"expiresAt,omitempty"`
 	RefreshExpiresAt         *time.Time          `json:"refreshExpiresAt,omitempty"`
 	AbsoluteExpiresAt        *time.Time          `json:"absoluteExpiresAt,omitempty"`
-	SessionID                string              `json:"sessionId,omitempty"`
-	LegacySessionFingerprint string              `json:"legacySessionFingerprint,omitempty"`
-	Generation               int                 `json:"generation"`
-	PendingRefreshRequestID  string              `json:"pendingRefreshRequestId,omitempty"`
-	PendingLogin             *pendingDeviceLogin `json:"pendingLogin,omitempty"`
-	ConfigID                 string              `json:"configId,omitempty"`
+	SessionID               string              `json:"sessionId,omitempty"`
+	Generation              int                 `json:"generation"`
+	PendingRefreshRequestID string              `json:"pendingRefreshRequestId,omitempty"`
+	PendingLogin            *pendingDeviceLogin `json:"pendingLogin,omitempty"`
+	ConfigID                string              `json:"configId,omitempty"`
 }
 type pendingDeviceLogin struct {
 	DeviceCode      string    `json:"deviceCode"`
@@ -272,7 +271,7 @@ func (s credentialStorage) Probe(server, profile string) error {
 }
 func hydrateProfile(rt Runtime, name string, p ProfileConfig) (ProfileConfig, error) {
 	if p.CredentialRef == "" {
-		return p, nil
+		return ProfileConfig{}, &authenticationError{Code: "credential_missing", Message: "This profile has no stored credentials; run soha login"}
 	}
 	store, err := openCredentialStorage(rt, p.CredentialStore)
 	if err != nil {

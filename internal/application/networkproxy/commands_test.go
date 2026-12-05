@@ -94,7 +94,7 @@ func TestExternalDescriptorDoesNotImpersonateBuiltin(t *testing.T) {
 		t.Fatal("close without connections accepted")
 	}
 	d.Capabilities = []string{"traffic"}
-	for _, engineID := range []string{domain.EngineSingBox, domain.EngineV2Ray} {
+	for _, engineID := range []string{"sing-box", "v2ray"} {
 		d.EngineID = engineID
 		if err := validateDescriptor(domain.EngineExternal, d); err != nil {
 			t.Fatalf("external descriptor with established identity %s rejected: %v", engineID, err)

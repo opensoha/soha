@@ -248,38 +248,10 @@ func TestOutpostControlRestartAndStickyState(t *testing.T) {
 	independent.state.close()
 }
 
-func TestOutpostControlMigratesLegacyFloorAndPersistsBeforeACK(t *testing.T) {
+func TestOutpostControlPersistsBeforeACK(t *testing.T) {
 	r, cfg, key := managedOutpostFixture(t)
-	r.state.close()
-	// Use another identity whose only durable state is the A01 format.
-	cfg.AgentID = "legacy-agent"
-	now := time.Now().Add(-time.Second)
-	initial := signedOutpostConfig(t, key, now.Add(-time.Minute), 5)
-	legacy, _, err := openOutpostState(cfg.StateDir, "https://core.example", cfg.AgentID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := legacy.save(newOutpostConfigFloor(initial)); err != nil {
-		t.Fatal(err)
-	}
-	legacyPath := filepath.Join(cfg.StateDir, legacy.name)
-	legacy.close()
-	reader, _, err := openOutpostStateWithLock(cfg.StateDir, "https://core.example", cfg.AgentID, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reader.close()
-	r, err = newConfiguredOutpostRuntime(cfg, "https://core.example")
-	if err != nil {
-		t.Fatal(err)
-	}
 	defer r.state.close()
-	if _, err := os.Stat(legacyPath); err != nil {
-		t.Fatal("legacy floor was deleted", err)
-	}
-	if r.floor.Version != 5 || !r.floor.Managed {
-		t.Fatal("legacy floor not migrated")
-	}
+	now := time.Now().Add(-time.Second)
 	config := signedOutpostConfig(t, key, now, 5)
 	config.RuntimeControl = signedOutpostControl(key, r, now, 1, "serve")
 	if err := r.apply(config, "test-key", now); err != nil {

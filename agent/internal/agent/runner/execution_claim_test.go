@@ -98,7 +98,7 @@ func TestExecutionClaimAndDispatchMatchExecutorConfiguration(t *testing.T) {
 						return nil, err
 					}
 					if req.Header.Get("Authorization") == "Bearer general-token" && tc.manifest && len(tasks) == 0 {
-						want := []string{"manifest_agent.one", "manifest_agent_v3.one", "manifest_root_cr_v1.one"}
+						want := []string{"manifest_agent_v3.one", "manifest_root_cr_v1.one"}
 						if !slices.Equal(input.ProviderKinds, want) {
 							t.Errorf("standalone Manifest providers = %v, want %v", input.ProviderKinds, want)
 						}

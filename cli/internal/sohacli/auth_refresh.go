@@ -2,7 +2,6 @@ package sohacli
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"time"
 
@@ -12,11 +11,7 @@ import (
 
 func envelopeFromAuth(p ProfileConfig, result loginResponse) credentialEnvelope {
 	t := result.Data.Tokens
-	value := credentialEnvelope{Version: 2, Server: canonicalServerURL(p.ServerURL), Profile: p.runtimeName, Kind: "session", ProtocolVersion: int(t.ProtocolVersion), AccessToken: t.AccessToken, RefreshToken: t.RefreshToken, ExpiresAt: tokenExpiresAt(t.ExpiresAt, t.ExpiresIn, time.Now()), RefreshExpiresAt: t.RefreshExpiresAt, AbsoluteExpiresAt: t.SessionAbsoluteExpiresAt, SessionID: t.SessionID.String(), Generation: 1}
-	if value.ProtocolVersion != 2 && value.RefreshToken != "" {
-		value.LegacySessionFingerprint = legacyAuthenticationFingerprint(ProfileConfig{RefreshToken: value.RefreshToken})
-	}
-	return value
+	return credentialEnvelope{Version: 2, Server: canonicalServerURL(p.ServerURL), Profile: p.runtimeName, Kind: "session", ProtocolVersion: int(t.ProtocolVersion), AccessToken: t.AccessToken, RefreshToken: t.RefreshToken, ExpiresAt: tokenExpiresAt(t.ExpiresAt, t.ExpiresIn, time.Now()), RefreshExpiresAt: t.RefreshExpiresAt, AbsoluteExpiresAt: t.SessionAbsoluteExpiresAt, SessionID: t.SessionID.String(), Generation: 1}
 }
 func authResultFromProfile(p ProfileConfig) loginResponse {
 	var r loginResponse
@@ -62,60 +57,45 @@ func refreshStoredProfile(ctx context.Context, rt Runtime, name string, expected
 	requestCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	client := APIClient{ServerURL: current.ServerURL, Client: rt.HTTPClient, Timeout: timeout}
-	var result refreshResponse
-	if current.ProtocolVersion == 2 {
-		if current.credential == nil {
-			return ProfileConfig{}, fmt.Errorf("invalid v2 credential envelope")
-		}
-		value := *current.credential
-		if value.PendingRefreshRequestID == "" {
-			value.PendingRefreshRequestID = uuid.NewString()
-			store, e := openCredentialStorage(rt, current.CredentialStore)
-			if e != nil {
-				return ProfileConfig{}, e
-			}
-			if e = store.Save(current.CredentialRef, value); e != nil {
-				return ProfileConfig{}, e
-			}
-		}
-		id, e := uuid.Parse(value.PendingRefreshRequestID)
-		if e != nil {
-			return ProfileConfig{}, fmt.Errorf("invalid pending refresh request")
-		}
-		result, err = client.CLIRefresh(requestCtx, sohaapi.CLIRefreshRequest{RefreshToken: current.RefreshToken, RefreshRequestID: id})
-	} else {
-		result, err = client.Refresh(requestCtx, current.RefreshToken)
+	if current.ProtocolVersion != 2 || current.credential == nil {
+		return ProfileConfig{}, &authenticationError{Code: "unsupported_auth_protocol", Message: "Stored session does not use authentication protocol v2; run soha login again"}
 	}
+	value := *current.credential
+	if value.PendingRefreshRequestID == "" {
+		value.PendingRefreshRequestID = uuid.NewString()
+		store, e := openCredentialStorage(rt, current.CredentialStore)
+		if e != nil {
+			return ProfileConfig{}, e
+		}
+		if e = store.Save(current.CredentialRef, value); e != nil {
+			return ProfileConfig{}, e
+		}
+	}
+	id, e := uuid.Parse(value.PendingRefreshRequestID)
+	if e != nil {
+		return ProfileConfig{}, fmt.Errorf("invalid pending refresh request")
+	}
+	result, err := client.CLIRefresh(requestCtx, sohaapi.CLIRefreshRequest{RefreshToken: current.RefreshToken, RefreshRequestID: id})
 	if err != nil {
 		return ProfileConfig{}, refreshFailure(err)
 	}
-	if current.ProtocolVersion == 2 {
-		if err = validateV2TokenSet(result); err != nil {
-			return ProfileConfig{}, err
-		}
+	if err = validateV2TokenSet(result); err != nil {
+		return ProfileConfig{}, err
 	}
-	if current.ProtocolVersion == 2 && current.credential.SessionID != result.Data.Tokens.SessionID.String() {
+	if current.credential.SessionID != result.Data.Tokens.SessionID.String() {
 		return ProfileConfig{}, fmt.Errorf("invalid_auth_response: refresh changed the CLI session identity")
 	}
 	updated, err := profileFromAuthResult(current, result, time.Now())
 	if err != nil {
 		return ProfileConfig{}, err
 	}
-	value := envelopeFromAuth(updated, result)
-	value.Profile = name
-	if current.ProtocolVersion != 2 {
-		value.LegacySessionFingerprint = legacyAuthenticationFingerprint(current)
+	nextValue := envelopeFromAuth(updated, result)
+	nextValue.Profile = name
+	nextValue.Generation = current.credential.Generation + 1
+	if current.CredentialStore == "" {
+		return ProfileConfig{}, fmt.Errorf("invalid credential store metadata; run soha login again")
 	}
-	if current.credential != nil {
-		value.Generation = current.credential.Generation + 1
-	}
-	mode := current.CredentialStore
-	// A legacy profile is already an explicitly stored plaintext file. Migration
-	// retains that storage choice; it never falls back from a failed keyring.
-	if mode == "" {
-		mode = "file"
-	}
-	if err = saveAuthenticatedProfile(ctx, rt, name, updated, value, mode, false); err != nil {
+	if err = saveAuthenticatedProfile(ctx, rt, name, updated, nextValue, current.CredentialStore, false); err != nil {
 		return ProfileConfig{}, err
 	}
 	latest, err := loadConfig(rt.ConfigPath)
@@ -128,32 +108,13 @@ func refreshStoredProfile(ctx context.Context, rt Runtime, name string, expected
 // A new reference/token generation may belong to the same v2 session. A new
 // login or Key must never change the identity of an already-started request.
 func sameProfileAuthentication(expected, current ProfileConfig) bool {
-	kind := func(p ProfileConfig) string {
-		if (p.CredentialKind == "" || p.CredentialKind == "legacy") && p.RefreshToken != "" {
-			return "session"
-		}
-		return p.CredentialKind
-	}
-	if kind(expected) != kind(current) || expected.UserID != "" && current.UserID != expected.UserID {
+	if expected.CredentialKind != current.CredentialKind || expected.UserID != "" && current.UserID != expected.UserID {
 		return false
 	}
-	if expected.ProtocolVersion == 2 || current.ProtocolVersion == 2 {
+	if expected.ProtocolVersion == 2 || current.ProtocolVersion == 2 || expected.CredentialKind == "session" {
 		return expected.ProtocolVersion == 2 && current.ProtocolVersion == 2 && expected.credential != nil && current.credential != nil && expected.credential.SessionID != "" && expected.credential.SessionID == current.credential.SessionID
 	}
-	if expected.RefreshToken != "" || current.RefreshToken != "" {
-		// A private local fingerprint survives v1 refresh-token rotation.
-		return expected.RefreshToken != "" && legacyAuthenticationFingerprint(expected) == legacyAuthenticationFingerprint(current)
-	}
 	return expected.AccessToken == current.AccessToken
-}
-
-// A plaintext v1 profile has no envelope yet. Its first refresh carries this
-// fingerprint into the migrated envelope, without retaining the old secret.
-func legacyAuthenticationFingerprint(p ProfileConfig) string {
-	if p.credential != nil && p.credential.LegacySessionFingerprint != "" {
-		return p.credential.LegacySessionFingerprint
-	}
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(p.RefreshToken)))
 }
 
 // Read under the same lock as reference switching and old-secret cleanup.

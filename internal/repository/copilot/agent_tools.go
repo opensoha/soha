@@ -28,7 +28,7 @@ func (r *Repository) withLockedAgentRun(ctx context.Context, runID string, mutat
 // The row lock covers only the reservation, never the remote tool execution.
 func (r *Repository) BeginAgentToolCall(ctx context.Context, input domaincopilot.AgentRunCallbackInput) (domaincopilot.AgentRun, error) {
 	return r.withLockedAgentRun(ctx, input.RunID, func(repo *Repository, current domaincopilot.AgentRun) (domaincopilot.AgentRun, error) {
-		if agentRunExecutionReadOnly(current) || current.Status != domaincopilot.AgentRunStatusRunning || current.ClaimedByAgentID == "" || current.ClaimedByAgentID != input.AgentID || current.CallbackToken == "" || current.CallbackToken != input.CallbackToken {
+		if current.Status != domaincopilot.AgentRunStatusRunning || current.ClaimedByAgentID == "" || current.ClaimedByAgentID != input.AgentID || current.CallbackToken == "" || current.CallbackToken != input.CallbackToken {
 			return domaincopilot.AgentRun{}, fmt.Errorf("%w: run is not active for this tool caller", apperrors.ErrAccessDenied)
 		}
 		if current.CapabilityID == "general" {
@@ -52,7 +52,7 @@ func (r *Repository) BeginAgentToolCall(ctx context.Context, input domaincopilot
 // child ID makes repeated delegate requests return the original run.
 func (r *Repository) CreateDelegatedAgentRun(ctx context.Context, parentID string, child domaincopilot.AgentRun) (domaincopilot.AgentRun, error) {
 	return r.withLockedAgentRun(ctx, parentID, func(repo *Repository, parent domaincopilot.AgentRun) (domaincopilot.AgentRun, error) {
-		if agentRunExecutionReadOnly(parent) || parent.Status != domaincopilot.AgentRunStatusRunning || parent.ParentRunID != "" || child.ParentRunID != parent.ID || child.ID != parent.ID+":specialist" || child.CreatedBy != parent.CreatedBy || child.SessionID != parent.SessionID {
+		if parent.Status != domaincopilot.AgentRunStatusRunning || parent.ParentRunID != "" || child.ParentRunID != parent.ID || child.ID != parent.ID+":specialist" || child.CreatedBy != parent.CreatedBy || child.SessionID != parent.SessionID {
 			return domaincopilot.AgentRun{}, fmt.Errorf("%w: specialist parent is not active", apperrors.ErrAccessDenied)
 		}
 		existing, err := repo.GetAgentRun(ctx, parent.CreatedBy, child.ID)
@@ -95,9 +95,4 @@ func (r *Repository) acknowledgeAgentCancellation(ctx context.Context, current d
 	updated, err := r.GetAgentRun(ctx, "", current.ID)
 	updated.CallbackTransition = domaincopilot.AgentRunCallbackTransitionTerminal
 	return updated, err
-}
-
-// Storage admission rechecks the frozen execution policy under the run row lock.
-func agentRunExecutionReadOnly(run domaincopilot.AgentRun) bool {
-	return run.ProviderKind == "native" || run.Output["executionReadOnly"] == true || run.Output["stopReason"] == "legacy_reconciliation_required"
 }

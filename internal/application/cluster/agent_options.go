@@ -38,12 +38,12 @@ func agentActionProfile(metadata map[string]any) string {
 	if profile := metadataString(metadata, "agent_action_profile"); profile != "" {
 		return profile
 	}
-	return "legacy"
+	return "workbench"
 }
 
 func validateAgentOptions(input *domaincluster.RegisterInput, mode domaincluster.ConnectionMode) error {
 	if input.AgentActionProfile == "" {
-		input.AgentActionProfile = "legacy"
+		input.AgentActionProfile = "workbench"
 	}
 	if _, err := contractresource.KubernetesAgentProfileActions(input.AgentActionProfile); err != nil {
 		return fmt.Errorf("%w: invalid Agent action profile", apperrors.ErrInvalidArgument)

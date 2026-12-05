@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, copyFileSync, cpSync, chmodSync, symlinkSync, realpathSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, copyFileSync, chmodSync, symlinkSync, realpathSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -38,8 +38,6 @@ const original = childProcess.spawnSync;
 childProcess.spawnSync = (command, args, options) => {
   if (command !== "go") return original(command, args, options);
   if (options.env.GOWORK !== "off" || options.env.GOFLAGS !== "-mod=readonly") throw Error("source substitution enabled");
-  if (process.env.ASSERT_ARCHIVED_SDK === "1" && !options.env.GOPROXY.startsWith("file:")) throw Error("missing archived SDK proxy");
-  if (process.env.EXPECTED_ARCHIVED_PROXY && !options.env.GOPROXY.startsWith(process.env.EXPECTED_ARCHIVED_PROXY + ",")) throw Error("archive came from source instead of controls");
   appendFileSync(${JSON.stringify(trace)}, JSON.stringify(args)+"\\n");
   if(args[0] === "list") return { status: 0, stdout: ${JSON.stringify(JSON.stringify(module))} };
   if(args[0] === "mod") return { status: 0, stdout: ${JSON.stringify(JSON.stringify(downloaded))} };
@@ -60,104 +58,6 @@ test("declared npm mode retains npm ci/build and omits the candidate tarball ins
   for (const entry of report.results) assert.deepEqual(entry.commands, [["npm", ["ci"]], ["npm", ["run", "build"]]]);
   assert.equal(existsSync(join(root, "soha/keep.txt")), true);
 });
-
-function archivedNpmFixture(root, consumer) {
-  const dir = join(root, consumer === "soha-app" ? "soha-app/frontend" : "soha-web");
-  const resolved = "git+https://github.com/opensoha/soha-contracts.git#4aef3ea31f6a892c36473e58908652b571cc2813";
-  const dependencies = { "@opensoha/contracts": resolved };
-  const sdk = { version: "0.1.29", resolved, integrity: "sha512-vTMIG6wW3xAXpScHku4FfpKpQvYlHafJEg5uAuXmNtVhTW/4j3YzRsuPkyylR6CAqkdUV6N6QyhHzIkmq4S6mQ==" };
-  writeFileSync(join(dir, "package.json"), JSON.stringify({ dependencies }));
-  writeFileSync(join(dir, "package-lock.json"), JSON.stringify({ lockfileVersion: 3, packages: { "": { dependencies }, "node_modules/@opensoha/contracts": sdk } }));
-  const files = ["package.json", "package-lock.json"].map(name => ({ path: join(dir, name), bytes: readFileSync(join(dir, name)) }));
-  const preload = join(root, "archived-npm-preload.mjs");
-  writeFileSync(preload, `
-import childProcess from "node:child_process";
-import { syncBuiltinESMExports } from "node:module";
-import assert from "node:assert/strict";
-import { appendFileSync } from "node:fs";
-const original = childProcess.spawnSync;
-childProcess.spawnSync = (command, args, options) => {
-  if (command === "git" && options.cwd?.includes("opensoha-declared-sdk-")) {
-    appendFileSync(${JSON.stringify(join(root, "mirror-path"))}, options.cwd + "\\n");
-    if (args[0] === "rev-parse") return { status: 0, stdout: process.env.WRONG_MIRROR ? "wrong\\n" : "4aef3ea31f6a892c36473e58908652b571cc2813\\n" };
-    assert.ok(args[0] === "init" || args[0] === "fetch");
-    if (args[0] === "fetch") assert.deepEqual(args.slice(1), ["--depth=1", "--no-tags", "https://github.com/opensoha/soha.git", "4aef3ea31f6a892c36473e58908652b571cc2813:refs/heads/archived-sdk"]);
-    return { status: process.env.FAIL_FETCH && args[0] === "fetch" ? 17 : 0 };
-  }
-  if (command !== "npm") return original(command, args, options);
-  assert.equal(options.env.GIT_CONFIG_COUNT, process.env.NORMAL_REGISTRY ? "1" : "4");
-  assert.equal(options.env.GIT_CONFIG_KEY_0, "test.preserved");
-  assert.equal(options.env.GIT_CONFIG_VALUE_0, "original");
-  if (!process.env.NORMAL_REGISTRY) {
-    for (const index of [1, 2, 3]) assert.match(options.env["GIT_CONFIG_KEY_" + index], /^url.file:.*opensoha-declared-sdk-.*\\.insteadOf$/);
-    assert.equal(options.env.GIT_CONFIG_VALUE_2, "ssh://git@github.com/opensoha/soha-contracts.git");
-  }
-  assert.ok(args[0] === "ci" || (args[0] === "run" && args[1] === "build"));
-  return { status: process.env.FAIL_NPM === args[0] ? 17 : 0 };
-};
-syncBuiltinESMExports();
-`);
-  return { dir, files, env: { NODE_OPTIONS: "--import=" + pathToFileURL(preload).href,
-    GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "test.preserved", GIT_CONFIG_VALUE_0: "original" } };
-}
-test("archived declared npm leaves an ordinary registry dependency unchanged", (t) => {
-  const root = fixture(t);
-  const f = archivedNpmFixture(root, "soha-web");
-  const dependencies = { "@opensoha/contracts": "0.2.0" };
-  writeFileSync(join(f.dir, "package.json"), JSON.stringify({ dependencies }));
-  writeFileSync(join(f.dir, "package-lock.json"), JSON.stringify({ packages: { "": { dependencies },
-    "node_modules/@opensoha/contracts": { version: "0.2.0", resolved: "https://registry.npmjs.org/@opensoha/contracts/-/contracts-0.2.0.tgz" } } }));
-  const originals = f.files.map(file => readFileSync(file.path));
-  const result = run(root, ["--declared", "--archived-declared-sdk", "--consumer", "soha-web"], { ...f.env, NORMAL_REGISTRY: "1" });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(existsSync(join(root, "mirror-path")), false);
-  assert.equal(JSON.parse(readFileSync(join(root, "result.json"))).results[0].declaredSDK, undefined);
-  for (const [index, file] of f.files.entries()) assert.deepEqual(readFileSync(file.path), originals[index]);
-});
-test("archived declared npm rejects a registry manifest with a retired repository lock", (t) => {
-  const root = fixture(t);
-  const f = archivedNpmFixture(root, "soha-web");
-  writeFileSync(join(f.dir, "package.json"), JSON.stringify({ dependencies: { "@opensoha/contracts": "0.2.0" } }));
-  const result = run(root, ["--declared", "--archived-declared-sdk", "--consumer", "soha-web"], f.env);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /archived commit and integrity/);
-  assert.equal(existsSync(join(root, "mirror-path")), false);
-});
-for (const consumer of ["soha-web", "soha-app"]) {
-  for (const failure of ["", "ci", "run"]) test(`archived declared ${consumer} keeps exact manifests and integrity after ${failure || "success"}`, (t) => {
-    const root = fixture(t);
-    const f = archivedNpmFixture(root, consumer);
-    const result = run(root, ["--declared", "--archived-declared-sdk", "--consumer", consumer], { ...f.env, FAIL_NPM: failure });
-    assert.equal(result.status, failure ? 1 : 0, result.stderr);
-    for (const file of f.files) assert.deepEqual(readFileSync(file.path), file.bytes);
-    for (const path of readFileSync(join(root, "mirror-path"), "utf8").trim().split("\n")) assert.equal(existsSync(path), false);
-    const report = JSON.parse(readFileSync(join(root, "result.json")));
-    assert.equal(report.dependencyMode, "declared");
-    assert.equal(report.results[0].declaredSDK.mirrorRepository, "https://github.com/opensoha/soha.git");
-    assert.equal(report.results[0].declaredSDK.resolved, JSON.parse(f.files[0].bytes).dependencies["@opensoha/contracts"]);
-  });
-}
-for (const field of ["resolved", "integrity", "version"]) test(`archived declared npm rejects changed ${field} before npm`, (t) => {
-  const root = fixture(t);
-  const f = archivedNpmFixture(root, "soha-web");
-  const lock = JSON.parse(readFileSync(join(f.dir, "package-lock.json")));
-  lock.packages["node_modules/@opensoha/contracts"][field] += "changed";
-  writeFileSync(join(f.dir, "package-lock.json"), JSON.stringify(lock));
-  const result = run(root, ["--declared", "--archived-declared-sdk", "--consumer", "soha-web"], f.env);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /archived commit and integrity/);
-});
-for (const invalid of [{ FAIL_FETCH: "1" }, { WRONG_MIRROR: "1" }, { GIT_CONFIG_COUNT: "2147483645" }]) {
-  test(`archived declared npm fails closed for ${Object.keys(invalid)[0]}`, (t) => {
-    const root = fixture(t);
-    const f = archivedNpmFixture(root, "soha-web");
-    const result = run(root, ["--declared", "--archived-declared-sdk", "--consumer", "soha-web"], { ...f.env, ...invalid });
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /status 17|mirror commit mismatch|Invalid inherited GIT_CONFIG_COUNT/);
-    for (const file of f.files) assert.deepEqual(readFileSync(file.path), file.bytes);
-    if (existsSync(join(root, "mirror-path"))) for (const path of readFileSync(join(root, "mirror-path"), "utf8").trim().split("\n")) assert.equal(existsSync(path), false);
-  });
-}
 test("candidate source binding remains the explicit default with its SDK tarball", (t) => {
   const root = fixture(t); const result = run(root, ["--dry-run", "--consumer", "soha-web"]);
   assert.equal(result.status, 0, result.stderr);
@@ -175,24 +75,6 @@ test("declared Go mode disables workspaces and preserves the consumer directory"
   assert.equal(existsSync(join(root, "soha/keep.txt")), true);
   const calls = readFileSync(join(root, "trace.jsonl"), "utf8").trim().split("\n").map(JSON.parse);
   assert.deepEqual(calls.map((args) => args[0]), ["list", "mod", "test"]);
-});
-test("archived declared mode keeps the old version and sum with a file mirror and no replacement", (t) => {
-  const root = fixture(t);
-  const version = "v0.1.30-0.20261110173546-4aef3ea31f6a";
-  const sum = "h1:wQuW9V56dc9MReFReBhOxr8BxfTTdQ6ECbVMB7iRYt4=";
-  writeFileSync(join(root, "soha/go.mod"), `module fixture\nrequire github.com/opensoha/soha-contracts ${version}\n`);
-  const env = fakeGo(root, { Version: version, Sum: sum }, { Version: version, Sum: sum });
-  const result = run(root, ["--declared", "--archived-declared-sdk", "--consumer", "soha"], { ...env, ASSERT_ARCHIVED_SDK: "1" });
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(readFileSync(join(root, "trace.jsonl"), "utf8").trim().split("\n").map(JSON.parse).map(args => args[0]), ["list", "mod", "test"]);
-});
-test("an unarchived declared version cannot silently use the old repository", (t) => {
-  const root = fixture(t);
-  const env = fakeGo(root, { Version: "v0.1.0", Sum: "h1:unit-only" });
-  const result = run(root, ["--declared", "--archived-declared-sdk", "--consumer", "soha"], env);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /archived module identity/);
-  assert.equal(existsSync(join(root, "trace.jsonl")), false);
 });
 test("declared Go mode rejects a replacement before any test command", (t) => {
   const root = fixture(t); const env = fakeGo(root, { Version: "v0.1.0", Replace: { Dir: "/unit-only" } });
@@ -294,7 +176,6 @@ function candidateFixture(t) {
   mkdirSync(join(contracts, "scripts"), { recursive: true });
   const checker = join(contracts, "scripts/check-consumers.mjs");
   copyFileSync(script, checker);
-  copyFileSync(join(dirname(script), "archived-go-sdk.mjs"), join(contracts, "scripts/archived-go-sdk.mjs"));
   copyFileSync(join(dirname(script), "verify-native-receipt.mjs"), join(contracts, "scripts/verify-native-receipt.mjs"));
   writeFileSync(join(contracts, "package.json"), '{"version":"0.1.0"}');
   const git = (...args) => {
@@ -505,7 +386,6 @@ importers:
   write("skills/tools/validate_assets.py", 'from pathlib import Path\nroot = Path(__file__).resolve().parents[2]\nrequired = ' + JSON.stringify(required) + '\nassert all((root / p).is_file() for p in required), "missing same-source schema/Core input"\nPath("ran").write_text("strict fixture validated")\n');
   mkdirSync(join(root, "contracts/scripts"));
   copyFileSync(script, join(root, "contracts/scripts/check-consumers.mjs"));
-  copyFileSync(join(dirname(script), "archived-go-sdk.mjs"), join(root, "contracts/scripts/archived-go-sdk.mjs"));
   copyFileSync(join(dirname(script), "verify-native-receipt.mjs"), join(root, "contracts/scripts/verify-native-receipt.mjs"));
   mkdirSync(join(root, "scripts"));
   copyFileSync(resolve(dirname(script), "../../scripts/source-workspace.py"), join(root, "scripts/source-workspace.py"));
@@ -945,7 +825,7 @@ test("declared module selection ignores exclude blocks", (t) => {
   assert.equal(result.status, 0, result.stderr);
 });
 
-const recoveredContractsSHA = "f160aa3ae7fc0d7e9215cc0f330f88cabad084d8";
+const recoveredContractsSHA = "1e543006ef285b85acefc5ff0d1a3d1059670cd7";
 function recoveryFixture(t) {
   const root = fixture(t);
   const source = join(root, "source");
@@ -958,16 +838,13 @@ function recoveryFixture(t) {
   };
   // Local object-only clone: the immutable tag supplies source, never its old CI tools.
   git("clone", "--quiet", "--shared", "--no-checkout", owner, source);
-  git("-C", source, "sparse-checkout", "set", "--no-cone", "/contracts/", "/skills/", "/web/package.json", "/package.json", "/package-lock.json", "/go.work", "/go.mod");
+  git("-C", source, "sparse-checkout", "set", "--no-cone", "/contracts/", "/skills/", "/web/package.json", "/package.json", "/pnpm-workspace.yaml", "/pnpm-lock.yaml", "/go.work", "/go.mod");
   git("-C", source, "checkout", "--quiet", "--detach", recoveredContractsSHA);
   mkdirSync(join(control, "contracts/scripts"), { recursive: true });
-  for (const name of ["check-consumers.mjs", "archived-go-sdk.mjs", "verify-native-receipt.mjs"]) {
+  for (const name of ["check-consumers.mjs", "verify-native-receipt.mjs"]) {
     copyFileSync(join(dirname(script), name), join(control, "contracts/scripts", name));
   }
   writeFileSync(join(control, "contracts/package.json"), '{"version":"9.9.9"}\n');
-  mkdirSync(join(control, ".github"));
-  copyFileSync(join(owner, ".github/legacy-go-sdk.json"), join(control, ".github/legacy-go-sdk.json"));
-  cpSync(join(owner, ".github/legacy-goproxy"), join(control, ".github/legacy-goproxy"), { recursive: true });
   git("-C", control, "init", "--quiet");
   git("-C", control, "add", ".");
   git("-C", control, "-c", "user.name=Unit", "-c", "user.email=unit@example.invalid", "-c", "commit.gpgSign=false", "commit", "--quiet", "-m", "trusted control fixture");
@@ -982,7 +859,6 @@ function recoveryFixture(t) {
 
 test("current recovery tools bind the actual old tag, schemas, workspace and report identity", (t) => {
   const f = recoveryFixture(t);
-  assert.equal(existsSync(join(f.source, "contracts/scripts/archived-go-sdk.checks.mjs")), false);
   const consumer = join(f.root, "soha-skills");
   mkdirSync(join(consumer, "tools"), { recursive: true });
   writeFileSync(join(consumer, "tools/validate_assets.py"), 'from pathlib import Path\nimport sys\n' +
@@ -992,7 +868,7 @@ test("current recovery tools bind the actual old tag, schemas, workspace and rep
   const report = JSON.parse(readFileSync(join(f.root, "result.json")));
   assert.equal(report.contractsRevision.head, recoveredContractsSHA);
   assert.equal(report.expectedContracts.head, recoveredContractsSHA);
-  assert.equal(report.contractsVersion, "0.2.0");
+  assert.equal(report.contractsVersion, "0.2.4");
   assert.equal(report.contractsRoot, join(f.source, "contracts"));
   assert.equal(report.dependencyMode, "candidate-source");
   const internal = run(f.root, [...f.args, "--internal-source", "--consumer", "soha-web", "--consumer", "soha-skills", "--dry-run"],
@@ -1002,28 +878,28 @@ test("current recovery tools bind the actual old tag, schemas, workspace and rep
   assert.equal(internalReport.workspaceRoot, f.source);
   assert.equal(internalReport.contractsRevision.head, recoveredContractsSHA);
   assert.equal(internalReport.workspaceInputs["go.work"], createHash("sha256").update(readFileSync(join(f.source, "go.work"))).digest("hex"));
-  assert.equal(internalReport.workspaceInputs["package-lock.json"], createHash("sha256").update(readFileSync(join(f.source, "package-lock.json"))).digest("hex"));
+  assert.equal(internalReport.workspaceInputs["pnpm-lock.yaml"], createHash("sha256").update(readFileSync(join(f.source, "pnpm-lock.yaml"))).digest("hex"));
   assert.deepEqual(internalReport.results.find((item) => item.consumer === "soha-web").commands,
-    [["npm", ["run", "build", "--workspace", "web"]]]);
+    [["pnpm", ["--filter", "soha-web", "run", "build"]]]);
   assert.equal(f.git("-C", f.source, "status", "--porcelain"), "");
 });
 
-test("recovery declared mode obtains the exact old module from controls, keeping source and manifests", (t) => {
+test("recovery declared mode verifies consumer with controls without mutating source or manifests", (t) => {
   const f = recoveryFixture(t);
-  const archive = JSON.parse(readFileSync(join(f.control, ".github/legacy-go-sdk.json")));
   const consumer = join(f.root, "soha");
-  const manifest = `module fixture\nrequire ${archive.module} ${archive.version}\n`;
+  const manifest = "module fixture\nrequire github.com/opensoha/soha/contracts v0.2.4\n";
+  const sum = "github.com/opensoha/soha/contracts v0.2.4 h1:unit-only\n";
   writeFileSync(join(consumer, "go.mod"), manifest);
-  writeFileSync(join(consumer, "go.sum"), `${archive.module} ${archive.version} ${archive.sum}\n`);
-  const env = fakeGo(f.root, { Version: archive.version, Sum: archive.sum }, { Version: archive.version, Sum: archive.sum });
-  const result = run(f.root, [...f.args, "--consumer", "soha", "--declared", "--archived-declared-sdk"],
-    { ...f.environment, ...env, ASSERT_ARCHIVED_SDK: "1", EXPECTED_ARCHIVED_PROXY: pathToFileURL(realpathSync(join(f.control, ".github/legacy-goproxy"))).href }, f.checker);
+  writeFileSync(join(consumer, "go.sum"), sum);
+  const env = fakeGo(f.root, { Version: "v0.2.4", Sum: "h1:unit-only" }, { Version: "v0.2.4", Sum: "h1:unit-only" });
+  const result = run(f.root, [...f.args, "--consumer", "soha", "--declared"],
+    { ...f.environment, ...env }, f.checker);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const report = JSON.parse(readFileSync(join(f.root, "result.json")));
   assert.equal(report.dependencyMode, "declared");
   assert.equal(report.contractsRevision.head, recoveredContractsSHA);
   assert.equal(readFileSync(join(consumer, "go.mod"), "utf8"), manifest);
-  assert.equal(readFileSync(join(consumer, "go.sum"), "utf8"), `${archive.module} ${archive.version} ${archive.sum}\n`);
+  assert.equal(readFileSync(join(consumer, "go.sum"), "utf8"), sum);
   assert.equal(f.git("-C", f.source, "status", "--porcelain"), "");
 });
 
@@ -1044,7 +920,7 @@ test("recovery rejects source/control identity drift and untrusted caller before
   wrongControl[wrongControl.indexOf("--control-sha") + 1] = "b".repeat(40);
   assert.match(run(f.root, wrongControl, { ...f.environment, GITHUB_SHA: "b".repeat(40) }, f.checker).stderr, /control checkout differs/);
   for (const [file, message] of [[join(f.source, "contracts/package.json"), /uncommitted source/],
-    [join(f.control, ".github/legacy-go-sdk.json"), /control checkout differs/]]) {
+    [join(f.control, "contracts/scripts/check-consumers.mjs"), /control checkout differs/]]) {
     const original = readFileSync(file);
     writeFileSync(file, Buffer.concat([original, Buffer.from("\n")]));
     const result = run(f.root, args, f.environment, f.checker);

@@ -60,7 +60,6 @@ type DataSourceStore interface {
 	GetDataSource(context.Context, string) (domaincopilot.DataSource, error)
 	CreateDataSource(context.Context, domaincopilot.DataSource) (domaincopilot.DataSource, error)
 	UpdateDataSource(context.Context, string, domaincopilot.DataSourceInput) (domaincopilot.DataSource, error)
-	DisableDataSource(context.Context, string, string, string) (domaincopilot.DataSource, error)
 	UpdateDataSourceValidation(context.Context, string, string, string, time.Time) (domaincopilot.DataSource, error)
 }
 
@@ -695,7 +694,9 @@ func (s *Service) ListMessages(ctx context.Context, principal domainidentity.Pri
 	if err != nil {
 		return nil, err
 	}
-	messages = s.migrateLegacyPlatformContextMessages(ctx, trimmedSessionID, messages)
+	if messages == nil {
+		messages = []domaincopilot.Message{}
+	}
 	for index, message := range messages {
 		messages[index] = s.visibleKnowledgeMessage(ctx, principal, message)
 	}
@@ -1251,9 +1252,6 @@ func chatHistoryExclusionReason(item domaincopilot.Message, currentID string) st
 	if currentID != "" && item.ID == currentID {
 		return "duplicate_current_request"
 	}
-	if isLegacyPlatformContextMessage(item) || messageHasLegacyPlatformContextMarkers(item.Metadata) {
-		return "legacy_platform_context"
-	}
 	role := strings.TrimSpace(item.Role)
 	if role != "assistant" && role != "user" {
 		return "unsupported_role"
@@ -1264,86 +1262,12 @@ func chatHistoryExclusionReason(item domaincopilot.Message, currentID string) st
 	return ""
 }
 
-func markLegacyPlatformContextMessages(messages []domaincopilot.Message) []domaincopilot.Message {
-	out := append(make([]domaincopilot.Message, 0, len(messages)), messages...)
-	for index := range out {
-		if !isLegacyPlatformContextMessage(out[index]) {
-			continue
-		}
-		metadata := copyMessageMetadata(out[index].Metadata)
-		metadata["source"] = "legacy-platform-context"
-		metadata["legacyFallback"] = true
-		metadata["hiddenInGeneralChat"] = true
-		out[index].Metadata = metadata
-	}
-	return out
-}
-
-func (s *Service) migrateLegacyPlatformContextMessages(ctx context.Context, sessionID string, messages []domaincopilot.Message) []domaincopilot.Message {
-	out := append([]domaincopilot.Message(nil), messages...)
-	if s == nil || s.messages == nil || strings.TrimSpace(sessionID) == "" {
-		return markLegacyPlatformContextMessages(out)
-	}
-	for index := range out {
-		if messageHasLegacyPlatformContextMarkers(out[index].Metadata) {
-			continue
-		}
-		if !isLegacyPlatformContextMessage(out[index]) {
-			continue
-		}
-		metadata := copyMessageMetadata(out[index].Metadata)
-		metadata["source"] = "legacy-platform-context"
-		metadata["legacyFallback"] = true
-		metadata["hiddenInGeneralChat"] = true
-		if _, err := s.messages.UpdateMessageMetadata(ctx, sessionID, out[index].ID, metadata); err != nil {
-			continue
-		}
-		out[index].Metadata = metadata
-	}
-	return markLegacyPlatformContextMessages(out)
-}
-
 func copyMessageMetadata(input map[string]any) map[string]any {
 	out := make(map[string]any, len(input)+3)
 	for key, value := range input {
 		out[key] = value
 	}
 	return out
-}
-
-func messageHasLegacyPlatformContextMarkers(metadata map[string]any) bool {
-	if metadata == nil {
-		return false
-	}
-	if legacyFallback, ok := metadata["legacyFallback"].(bool); ok && legacyFallback {
-		return true
-	}
-	if hiddenInGeneralChat, ok := metadata["hiddenInGeneralChat"].(bool); ok && hiddenInGeneralChat {
-		return true
-	}
-	return false
-}
-
-func isLegacyPlatformContextMessage(message domaincopilot.Message) bool {
-	if message.Role != "assistant" {
-		return false
-	}
-	if messageHasAnalysisArtifacts(message.Metadata) {
-		return false
-	}
-	source := strings.TrimSpace(fmt.Sprint(message.Metadata["source"]))
-	content := strings.TrimSpace(message.Content)
-	return source == "platform-context" ||
-		strings.HasPrefix(content, "当前平台上下文：") ||
-		strings.HasPrefix(content, "当前集群上下文：") ||
-		strings.HasPrefix(content, "当前构建上下文：") ||
-		strings.HasPrefix(content, "当前告警上下文：") ||
-		strings.HasPrefix(content, "当前审计上下文：") ||
-		strings.HasPrefix(content, "Current platform context:") ||
-		strings.HasPrefix(content, "Current clusters context:") ||
-		strings.HasPrefix(content, "Current builds context:") ||
-		strings.HasPrefix(content, "Current alerts context:") ||
-		strings.HasPrefix(content, "Current audit context:")
 }
 
 func messageHasAnalysisArtifacts(metadata map[string]any) bool {

@@ -3,12 +3,10 @@ package networkproxyruntime
 import (
 	"reflect"
 	"testing"
-
-	domain "github.com/opensoha/soha/internal/domain/networkproxy"
 )
 
 func TestV2RayCommandDeclaresJSONForExtensionlessFiles(t *testing.T) {
-	engine := newEngine(Config{Engine: domain.EngineV2Ray, EngineBinary: "v2ray"}, "")
+	engine := newEngine(Config{Engine: dialectV2Ray, EngineBinary: "v2ray"}, "")
 	for _, test := range []struct {
 		check bool
 		want  []string

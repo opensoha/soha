@@ -174,7 +174,7 @@ func TestProxyDeploymentDisabledStartCanBeReadyWithoutTraffic(t *testing.T) {
 }
 
 func TestProxyDeploymentGrantAuthenticatesIndependentIdentityAndFencesLiveEpoch(t *testing.T) {
-	for _, name := range []string{"new member", "active previous boot", "revoked certificate", "retired boot", "retired engine"} {
+	for _, name := range []string{"new member", "active previous boot", "revoked certificate", "retired boot"} {
 		t.Run(name, func(t *testing.T) {
 			repo, mock := sqlRepository(t)
 			now := time.Now().UTC()
@@ -194,11 +194,7 @@ func TestProxyDeploymentGrantAuthenticatesIndependentIdentityAndFencesLiveEpoch(
 			if name == "revoked certificate" {
 				cred.WillReturnRows(sqlmock.NewRows(columns))
 			} else {
-				engine := proxy.EngineMihomo
-				if name == "retired engine" {
-					engine = proxy.EngineSingBox
-				}
-				cred.WillReturnRows(sqlmock.NewRows(columns).AddRow("cred", 2, now.Add(time.Hour), engine))
+				cred.WillReturnRows(sqlmock.NewRows(columns).AddRow("cred", 2, now.Add(time.Hour), proxy.EngineMihomo))
 				record := memberRecord{}
 				if name == "active previous boot" {
 					record.Grant = domain.InstanceControl{ProcessEpoch: "old", ExpiresAt: now.Add(time.Hour)}
@@ -220,8 +216,6 @@ func TestProxyDeploymentGrantAuthenticatesIndependentIdentityAndFencesLiveEpoch(
 				if err != nil || control.RuntimeID != "p1" || control.InstanceID != "pool-0" || !control.AcceptingRequests || control.CredentialEpoch != 2 {
 					t.Fatalf("wrong independent member grant %+v %v", control, err)
 				}
-			} else if name == "retired engine" && !errors.Is(err, apperrors.ErrAccessDenied) {
-				t.Fatalf("retired member grant error = %v", err)
 			} else if err == nil {
 				t.Fatal("untrusted boot granted")
 			}

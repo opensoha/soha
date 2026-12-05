@@ -9,12 +9,6 @@
       "workflow": "release.yml",
       "environment": "release-core",
       "enableVariable": "RELEASE_CORE_ENABLED",
-      "legacy": [
-        {
-          "repository": "opensoha/soha-web",
-          "workflow": "release.yml"
-        }
-      ],
       "requiredReleaseTags": [
         "agent/v0.2.0"
       ],
@@ -47,13 +41,7 @@
       "workflow": "contracts-release.yml",
       "environment": "release-contracts",
       "enableVariable": "RELEASE_CONTRACTS_ENABLED",
-      "versionFile": "contracts/package.json",
-      "legacy": [
-        {
-          "repository": "opensoha/soha-contracts",
-          "workflow": "release.yml"
-        }
-      ]
+      "versionFile": "contracts/package.json"
     },
     "cli": {
       "directory": "cli",
@@ -62,12 +50,6 @@
       "environment": "release-cli",
       "enableVariable": "RELEASE_CLI_ENABLED",
       "versionFile": "cli/npm/cli/package.json",
-      "legacy": [
-        {
-          "repository": "opensoha/soha-cli",
-          "workflow": "release.yml"
-        }
-      ],
       "requiredReleaseTags": [
         "skills/v0.1.4"
       ],
@@ -84,12 +66,6 @@
       "workflow": "agent-release.yml",
       "environment": "release-agent",
       "enableVariable": "RELEASE_AGENT_ENABLED",
-      "legacy": [
-        {
-          "repository": "opensoha/soha-agent",
-          "workflow": "release.yml"
-        }
-      ],
       "images": [
         {
           "repository": "opensoha/soha-agent",
@@ -121,30 +97,14 @@
       "workflow": "connectors-release.yml",
       "environment": "release-connectors",
       "enableVariable": "RELEASE_CONNECTORS_ENABLED",
-      "versionFile": "connectors/package.json",
-      "legacy": [
-        {
-          "repository": "opensoha/soha-connectors",
-          "workflow": "release.yml"
-        }
-      ]
+      "versionFile": "connectors/package.json"
     },
     "skills": {
       "directory": "skills",
       "tagPrefix": "skills/v",
       "workflow": "skills-release.yml",
       "environment": "release-skills",
-      "enableVariable": "RELEASE_SKILLS_ENABLED",
-      "legacy": [
-        {
-          "repository": "opensoha/soha-skills",
-          "workflow": "release.yml"
-        }
-      ]
+      "enableVariable": "RELEASE_SKILLS_ENABLED"
     }
-  },
-  "legacyRetirement": {
-    "manifest": ".github/legacy-retirement.json",
-    "sha256": "894d5b7bb80bb50f760c278ee29756cc4b6e1839c60ea4299d9cda9b3f3d8822"
   }
 }

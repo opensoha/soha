@@ -262,39 +262,11 @@ describe('router deep-link baseline', () => {
   })
 
   it.each([
-    [
-      '/observability/monitoring?cluster=prod&from=2026-08-30T00%3A00%3A00Z&dataSourceId=prom-main#evidence',
-      '/monitoring-workbench/overview?cluster=prod&from=2026-08-30T00%3A00%3A00Z&dataSourceId=prom-main#evidence',
-    ],
-    [
-      '/observability?cluster=prod&filter=error&to=2026-08-30T01%3A00%3A00Z#evidence',
-      '/monitoring-workbench/overview?cluster=prod&filter=error&to=2026-08-30T01%3A00%3A00Z#evidence',
-    ],
-    [
-      '/monitoring-workbench/explore?signal=logs&cluster=prod&namespace=payments&traceId=trace-1#evidence',
-      '/monitoring-workbench/logs?signal=logs&cluster=prod&namespace=payments&traceId=trace-1#evidence',
-    ],
-    [
-      '/monitoring-workbench/explore?signal=traces&service=checkout&from=2026-08-30T00%3A00%3A00Z#span',
-      '/monitoring-workbench/traces?signal=traces&service=checkout&from=2026-08-30T00%3A00%3A00Z#span',
-    ],
-    [
-      '/monitoring-workbench/explore?cluster=prod&metricKey=cpu_usage#chart',
-      '/monitoring-workbench/metrics?cluster=prod&metricKey=cpu_usage#chart',
-    ],
-  ])('preserves context while redirecting %s', async (path, expected) => {
-    const container = await renderRoute(path)
-    expect(await waitForLocation(container, expected)).toBe(expected)
-  })
-
-  it.each([
     ['/', 'OverviewPage'],
     ['/login', 'LoginPage'],
     ['/auth/oidc/callback', 'OIDCCallbackPage'],
     ['/auth/browser-handoff/handoff-1', 'BrowserHandoffPage'],
     ['/login/callback', 'OIDCCallbackPage'],
-    ['/account/profile', 'UserProfilePage'],
-    ['/account/settings', 'UserProfilePage'],
     ['/portal', 'SohaProviderPortalPage'],
     ['/portal/applications/application-1', 'PortalApplicationDetailPage'],
     ['/portal/security', 'PortalSecurityPage'],
@@ -307,8 +279,6 @@ describe('router deep-link baseline', () => {
     ['/identity/providers', 'IdentityProvidersPage'],
     ['/identity/login-records', 'IdentityLoginRecordsPage'],
     ['/identity/outposts', 'IdentityOutpostsPage'],
-    ['/identity/policies', 'IdentityApplicationsPage'],
-    ['/identity/audit', 'AuditLogsPage'],
     ['/access/users', 'AccessUsersPage'],
     ['/access/roles', 'AccessRolesPage'],
     ['/access/teams', 'AccessTeamsPage'],
@@ -362,7 +332,6 @@ describe('router deep-link baseline', () => {
     ['/compute/virtualization/vms/vm-1', 'VirtualizationVmDetailPage'],
     ['/compute/runtimes/projects/project-1', 'DockerProjectDetailPage'],
     ['/monitoring-workbench/alerts/event-1', 'AlertEventDetailPage'],
-    ['/observability/alerts/event-1', 'AlertEventDetailPage'],
     ['/ai-workbench/chat', 'AIWorkbenchChatPage'],
     ['/ai-workbench/companion', 'CompanionSettingsPage'],
     ['/ai-workbench/inspection', 'AIOperationsPage'],

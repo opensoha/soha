@@ -49,7 +49,6 @@ export function isRunningExternalAgentRun(run: WorkbenchAgentRun) {
 
 export function isRunningAgentRun(run: WorkbenchAgentRun) {
   return (
-    !isReadOnlyAgentRun(run) &&
     isDurableAgentRun(run) &&
     (isRunningWorkbenchAgentStatus(run.status) || isAwaitingAgentCancellation(run))
   )
@@ -212,7 +211,6 @@ function agentRunReplayMetadata(run: WorkbenchAgentRun, state: WorkbenchStreamSt
     agentRunId: run.id,
     externalRunId: run.externalRunId,
     agentProviderId: run.providerId,
-    ...(isReadOnlyAgentRun(run) ? { executionReadOnly: true } : {}),
     agentPhase: isAwaitingAgentCancellation(run) ? 'cancelling' : run.phase,
     agentStopReason:
       (typeof run.output?.stopReason === 'string' ? run.output.stopReason : undefined) ||
@@ -242,34 +240,6 @@ export function agentRunReplayMessage(
     content: agentRunReplayContent(run, state),
     metadata: agentRunReplayMetadata(run, state),
     createdAt: agentRunMessageCreatedAt(run),
-    deliveryStatus: isReadOnlyAgentRun(run) ? 'success' : streamBubbleStatus(state),
+    deliveryStatus: streamBubbleStatus(state),
   }
-}
-
-export function isLegacyAgentRun(run: WorkbenchAgentRun) {
-  return (
-    run.providerKind.trim().toLowerCase() === 'native' ||
-    run.executionOwner === 'native' ||
-    run.output?.executionReadOnly === true ||
-    run.output?.stopReason === 'legacy_reconciliation_required'
-  )
-}
-
-export function isReadOnlyAgentRun(run: WorkbenchAgentRun) {
-  // Core retains every Native identity as historical read-only data, including
-  // records created before explicit reconciliation output markers were added.
-  return isLegacyAgentRun(run)
-}
-
-export function isReadOnlyAgentRunMessage(
-  message: WorkbenchMessage | ConversationMessage,
-  readOnlyRunIds?: ReadonlySet<string>,
-) {
-  return (
-    message.metadata?.executionReadOnly === true ||
-    message.metadata?.agentStopReason === 'legacy_reconciliation_required' ||
-    message.metadata?.agentProviderId === 'native' ||
-    metadataAgentStatus(message.metadata)?.providerKind.trim().toLowerCase() === 'native' ||
-    (readOnlyRunIds?.size ? messageAgentRunRefs(message).some((id) => readOnlyRunIds.has(id)) : false)
-  )
 }

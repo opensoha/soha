@@ -691,17 +691,25 @@ func TestHostClientTokenRefreshAndSecretRedaction(t *testing.T) {
 	var refreshCalls, uploadCalls int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/auth/refresh":
+		case "/api/v1/auth/cli/refresh":
 			refreshCalls++
 			if got := r.Header.Get("Authorization"); got != "" {
 				t.Fatalf("refresh request must not carry Authorization header, got %q", got)
 			}
+			now := time.Now().UTC()
 			writeJSON(t, w, map[string]any{
 				"data": map[string]any{
 					"tokens": map[string]any{
-						"accessToken":  freshAccess,
-						"refreshToken": refreshTok,
-						"expiresIn":    3600,
+						"accessToken":              freshAccess,
+						"refreshToken":             refreshTok,
+						"expiresIn":                3600,
+						"expiresAt":                now.Add(time.Hour),
+						"refreshExpiresAt":         now.Add(24 * time.Hour),
+						"sessionAbsoluteExpiresAt": now.Add(7 * 24 * time.Hour),
+						"protocolVersion":          2,
+						"credentialKind":           "session",
+						"sessionId":                testV2SessionID,
+						"tokenType":                "Bearer",
 					},
 					"user": map[string]any{"userId": "u-1", "userName": "Ada"},
 				},
@@ -936,7 +944,6 @@ func TestHostDeleteRequiresExactNameConfirmation(t *testing.T) {
 
 	for _, missingConfirm := range [][]string{
 		{"host", "delete", "app_del"},
-		{"host", "delete", "app_del", "--yes"},
 		{"host", "delete", "app_del", "--confirm", "   "},
 	} {
 		var out, errBuf bytes.Buffer
@@ -946,6 +953,18 @@ func TestHostDeleteRequiresExactNameConfirmation(t *testing.T) {
 		}
 		if !strings.Contains(errBuf.String(), "--confirm") || !strings.Contains(errBuf.String(), "需传入精确应用名称二次确认") {
 			t.Fatalf("expected actionable --confirm error, got %s", errBuf.String())
+		}
+	}
+
+	for _, removedFlag := range [][]string{
+		{"host", "delete", "app_del", "--yes"},
+		{"host", "delete", "app_del", "--confirm", "Quarterly Sales Dashboard", "--yes"},
+		{"host", "maintainers", "app_del", "--clear", "--yes"},
+	} {
+		var out, errBuf bytes.Buffer
+		code := Run(context.Background(), removedFlag, Runtime{Out: &out, Err: &errBuf, ConfigPath: cfgPath})
+		if code != 2 || deleteCalls != 0 {
+			t.Fatalf("Run(%v) = %d, deleteCalls=%d, stderr=%s", removedFlag, code, deleteCalls, errBuf.String())
 		}
 	}
 

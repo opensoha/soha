@@ -54,15 +54,8 @@ func (s *Service) freezeNativeAuthorizationCeilings(ctx context.Context, princip
 	return access, gateway, err
 }
 
-func (s *Service) nativeAuthorizationContext(ctx context.Context, principal domainidentity.Principal, run domaincopilot.AgentRun, required bool) (context.Context, error) {
+func (s *Service) nativeAuthorizationContext(ctx context.Context, principal domainidentity.Principal, run domaincopilot.AgentRun, _ bool) (context.Context, error) {
 	expected := stringValue(run.Input["_sohaAuthorizationCeiling"])
-	if expected == "" && !required {
-		_, hasAccess := run.Input["_sohaAuthorizationCeiling"]
-		_, hasGateway := run.Input["_sohaGatewayAuthorizationCeiling"]
-		if !hasAccess && !hasGateway {
-			return ctx, nil // Historical read-only Native runs retain compatibility.
-		}
-	}
 	current, err := s.freezeNativeAuthorization(ctx, principal)
 	if err != nil {
 		return ctx, err

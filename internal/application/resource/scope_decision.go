@@ -52,9 +52,7 @@ func resourceCreateCapability(connection domaincluster.Connection) domainresourc
 	result := domainresource.ResourceCreateCapability{Key: "resource.create", Status: "available", Mode: "direct"}
 	if connection.Summary.ConnectionMode == domaincluster.ConnectionModeAgent {
 		result.Mode = "agent"
-		capabilities := connection.Summary.Capabilities
-		legacyManifestCreate := slices.Contains(capabilities, "manifest.preflight") && slices.Contains(capabilities, "manifest.ssa")
-		if !slices.Contains(capabilities, "resource.creation") && !legacyManifestCreate {
+		if !slices.Contains(connection.Summary.Capabilities, "resource.creation") {
 			result.Status = "unsupported"
 			result.Reason = "connected agent has not published resource creation capabilities"
 		}

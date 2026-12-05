@@ -120,7 +120,7 @@ func TestObservedCustomResourceDeleteRequiresAction(t *testing.T) {
 			want = http.StatusBadRequest
 		}
 		server := New(configuration, zap.NewNop(), &k8sagent.Client{}, nil)
-		request := httptest.NewRequest(http.MethodPost, "/api/v1/platform/extensions/custom-resources/delete-observed", bytes.NewBufferString(`{}`))
+		request := httptest.NewRequest(http.MethodPost, "/api/v1/platform/ownership-v2/extensions/custom-resources/delete-observed", bytes.NewBufferString(`{}`))
 		request.Header.Set("Authorization", "Bearer agent-token")
 		response := httptest.NewRecorder()
 		server.httpServer.Handler.ServeHTTP(response, request)
@@ -185,7 +185,7 @@ func TestResourceYAMLApplyDeniedWhenActionNotAllowlisted(t *testing.T) {
 		Auth: cfgpkg.AuthConfig{BearerToken: "agent-token"},
 	}, zap.New(core), &k8sagent.Client{}, nil)
 
-	req := httptest.NewRequest(http.MethodPut, "/api/v1/platform/resources/yaml", bytes.NewBufferString(`{"namespace":"default","kind":"ConfigMap","name":"app","content":"apiVersion: v1"}`))
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/platform/ownership-v2/resources/yaml", bytes.NewBufferString(`{"namespace":"default","kind":"ConfigMap","name":"app","content":"apiVersion: v1"}`))
 	req.Header.Set("Authorization", "Bearer agent-token")
 	recorder := httptest.NewRecorder()
 	server.httpServer.Handler.ServeHTTP(recorder, req)
@@ -206,7 +206,7 @@ func TestCustomResourceCreateDeniedWhenActionNotAllowlisted(t *testing.T) {
 		Auth: cfgpkg.AuthConfig{BearerToken: "agent-token"},
 	}, zap.New(core), &k8sagent.Client{}, nil)
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/platform/extensions/custom-resources", bytes.NewBufferString(`{"definition":{"group":"example.com","version":"v1","resource":"widgets","kind":"Widget","namespaced":true},"namespace":"default","content":"apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: sample\n  namespace: default\n"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/platform/ownership-v2/extensions/custom-resources", bytes.NewBufferString(`{"definition":{"group":"example.com","version":"v1","resource":"widgets","kind":"Widget","namespaced":true},"namespace":"default","content":"apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: sample\n  namespace: default\n"}`))
 	req.Header.Set("Authorization", "Bearer agent-token")
 	recorder := httptest.NewRecorder()
 	server.httpServer.Handler.ServeHTTP(recorder, req)
@@ -765,7 +765,7 @@ func (f *fakeRuntimeController) CancelActiveTask(taskID string, reason string) b
 func TestProtectedNativeRouteRejectsArgoBeforeKubernetesWrite(t *testing.T) {
 	server := New(cfgpkg.Config{HTTP: cfgpkg.HTTPConfig{BasePath: "/api/v1"}, Security: cfgpkg.SecurityConfig{AllowedActions: []string{actionPlatformCustomResourcesCreate}}}, nil, &k8sagent.Client{}, nil)
 	body := `{"definition":{"group":"argoproj.io","version":"v1alpha1","resource":"applications","kind":"Application","namespaced":true},"namespace":"test","content":"apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n  name: app\n  namespace: test\n"}`
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/platform/ownership-v1/extensions/custom-resources", strings.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/platform/ownership-v2/extensions/custom-resources", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	server.httpServer.Handler.ServeHTTP(response, request)

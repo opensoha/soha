@@ -150,7 +150,7 @@ func TestAgentExecutionAuthenticationBindsClusterCredentialAcrossTransports(t *t
 }
 
 func TestAgentManifestProfilesMatchActionsAndReadOnlyRBAC(t *testing.T) {
-	for _, profile := range []string{"legacy", "workbench", "read-only"} {
+	for _, profile := range []string{"workbench", "read-only"} {
 		t.Run(profile, func(t *testing.T) {
 			connection := domaincluster.Connection{Summary: domaincluster.Summary{ID: "test"}, Metadata: map[string]any{"token": "test-agent-token-with-at-least-32-characters", "agent_action_profile": profile}}
 			manifest, err := renderAgentManifest(connection, "https://soha.example.test")

@@ -70,9 +70,6 @@ func (s *Runtime) authenticate(ctx context.Context, identity networkidentity.Ide
 	if err != nil {
 		return domain.Instance{}, err
 	}
-	if domain.RetiredEngine(item.Engine) {
-		return domain.Instance{}, engineRetired()
-	}
 	return item, nil
 }
 
@@ -173,8 +170,8 @@ func validateObservation(item domain.Instance, now, at time.Time, observation do
 }
 
 func validateCapabilities(engine string, capabilities []string) error {
-	if domain.RetiredEngine(engine) {
-		return engineRetired()
+	if !validEngine(engine) {
+		return invalid("proxy engine is invalid")
 	}
 	if capabilities == nil || len(capabilities) > 16 {
 		return invalid("proxy capabilities are invalid")

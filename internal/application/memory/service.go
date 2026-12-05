@@ -110,13 +110,6 @@ func (s *Service) PutRecord(ctx context.Context, record Record, policy Policy) (
 	if err := validateMemoryWrite(record, policy); err != nil {
 		return Record{}, err
 	}
-	consented, err := LegacyChatConsent(ctx, s.store, policy, record.OwnerID, true)
-	if err != nil {
-		return Record{}, err
-	}
-	if !consented {
-		return Record{}, fmt.Errorf("%w: personal Chat memory writes are disabled", apperrors.ErrAccessDenied)
-	}
 	record.SourceRefs = normalizeStrings(record.SourceRefs, 32)
 	now := s.now().UTC()
 	if record.ValidFrom.IsZero() {

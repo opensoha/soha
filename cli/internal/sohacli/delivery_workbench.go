@@ -183,8 +183,8 @@ func executeDeliveryWorkbench(ctx context.Context, client APIClient, req deliver
 	return client.doJSON(ctx, req.method, req.path, client.Token, nil, req.body, out)
 }
 
-// This adapter is deliberately restricted to Delivery lists whose old Core
-// envelope was items. Other Items DTOs and APIClient defaults remain unchanged.
+// deliveryListResponse validates that Delivery list responses carry a canonical
+// non-null JSON array in "data".
 type deliveryListResponse struct{ target any }
 
 func (r *deliveryListResponse) UnmarshalJSON(raw []byte) error {
@@ -192,28 +192,18 @@ func (r *deliveryListResponse) UnmarshalJSON(raw []byte) error {
 	if json.Unmarshal(raw, &envelope) != nil || envelope == nil {
 		return fmt.Errorf("invalid Delivery list envelope")
 	}
-	var canonical []byte
-	for _, name := range []string{"data", "items"} {
-		value, exists := envelope[name]
-		if !exists {
-			continue
-		}
-		var rows []any
-		decoder := json.NewDecoder(bytes.NewReader(value))
-		decoder.UseNumber()
-		if decoder.Decode(&rows) != nil || rows == nil {
-			return fmt.Errorf("delivery list %s must be an array", name)
-		}
-		normal, _ := json.Marshal(rows)
-		if canonical != nil && string(canonical) != string(normal) {
-			return fmt.Errorf("delivery list data and items disagree")
-		}
-		canonical = normal
+	value, exists := envelope["data"]
+	if !exists {
+		return fmt.Errorf("delivery list lacks data")
 	}
-	if canonical == nil {
-		return fmt.Errorf("delivery list lacks data or legacy items")
+	var rows []any
+	decoder := json.NewDecoder(bytes.NewReader(value))
+	decoder.UseNumber()
+	if decoder.Decode(&rows) != nil || rows == nil {
+		return fmt.Errorf("delivery list data must be an array")
 	}
-	envelope["data"] = canonical
+	normal, _ := json.Marshal(rows)
+	envelope["data"] = normal
 	delete(envelope, "items")
 	normalized, _ := json.Marshal(envelope)
 	return json.Unmarshal(normalized, r.target)

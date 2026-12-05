@@ -19,8 +19,8 @@ class ImpactTests(unittest.TestCase):
     def test_all_eight_required_job_identities_are_explicit(self):
         self.assertEqual(impact.JOBS, ("core", "web", "contracts", "cli", "agent", "connectors", "skills", "deletion"))
 
-    def test_first_import_baseline_requires_exact_reviewed_tree_and_ancestry(self):
-        with TemporaryDirectory(prefix="soha-web-import-base-") as directory:
+    def test_web_baseline_requires_exact_ancestor_commit_with_web_package(self):
+        with TemporaryDirectory(prefix="soha-web-base-") as directory:
             root = Path(directory)
             def git(*args, data=None):
                 return subprocess.check_output(["git", "-C", directory, *args], input=data, text=True).strip()
@@ -29,34 +29,24 @@ class ImpactTests(unittest.TestCase):
             git("config", "user.email", "test@example.invalid")
             (root / "README.md").write_text("Core")
             git("add", ".")
-            git("commit", "--quiet", "-m", "Core baseline")
-            core = git("rev-parse", "HEAD")
-            git("checkout", "--quiet", "--orphan", "raw-web")
-            git("rm", "--quiet", "-rf", ".")
-            (root / "package.json").write_text('{"name":"soha-web"}')
-            (root / "existing-debt.ts").write_text("reviewed existing debt")
+            git("commit", "--quiet", "-m", "Without web")
+            without_web = git("rev-parse", "HEAD")
+            (root / "web").mkdir()
+            (root / "web/package.json").write_text('{"name":"soha-web"}')
             git("add", ".")
-            git("commit", "--quiet", "-m", "Reviewed Web")
-            web = git("rev-parse", "HEAD")
-            git("checkout", "--quiet", "main")
-            git("read-tree", "--prefix=web/", "-u", web)
-            imported = git("commit-tree", git("write-tree"), "-p", core, "-p", web, data="Import Web\n")
-            git("update-ref", "HEAD", imported, core)
-            manifest = root / "contracts/compat/consumer-revisions.json"
-            manifest.parent.mkdir(parents=True)
-            manifest.write_text(json.dumps({"soha-web": web}))
+            git("commit", "--quiet", "-m", "With web")
+            with_web = git("rev-parse", "HEAD")
+            git("update-ref", "refs/remotes/origin/main", with_web)
+            (root / "web/change.ts").write_text("export const ok = true\n")
             git("add", ".")
-            git("commit", "--quiet", "-m", "Source workspace")
-            workspace = git("rev-parse", "HEAD")
-            merge = git("commit-tree", git("rev-parse", "HEAD^{tree}"), "-p", core, "-p", workspace, data="PR merge\n")
-            git("update-ref", "HEAD", merge, workspace)
-            self.assertEqual(impact.web_baseline(core, root), imported)
-            self.assertEqual(impact.web_baseline(imported, root), imported)
-            with self.assertRaises(ValueError):
-                impact.web_baseline("main", root)
-            manifest.write_text(json.dumps({"soha-web": core}))
-            with self.assertRaisesRegex(ValueError, "differs"):
-                impact.web_baseline(core, root)
+            git("commit", "--quiet", "-m", "Follow-up")
+            self.assertEqual(impact.web_baseline(with_web, root), with_web)
+            self.assertEqual(impact.web_baseline(None, root), with_web)
+            with self.assertRaisesRegex(ValueError, "web/package.json"):
+                impact.web_baseline(without_web, root)
+            for invalid in ("main", "0" * 40):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    impact.web_baseline(invalid, root)
 
     def test_cli_reads_actual_git_rename_and_delete_and_falls_back_on_bad_event(self):
         with TemporaryDirectory(prefix="soha-ci-impact-") as directory:

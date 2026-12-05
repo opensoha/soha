@@ -11,10 +11,8 @@ describe('alert route manifest', () => {
     expect(observabilityAlertRoutes.map((route) => route.meta.path)).toEqual([
       '/monitoring-workbench/alerts',
       '/monitoring-workbench/alerts/:eventId',
-      '/observability/alerts/:eventId',
     ])
     await expect(observabilityAlertRoutes[0].load()).resolves.toEqual({ default: listPage })
     await expect(observabilityAlertRoutes[1].load()).resolves.toEqual({ default: detailPage })
-    await expect(observabilityAlertRoutes[2].load()).resolves.toEqual({ default: detailPage })
   })
 })

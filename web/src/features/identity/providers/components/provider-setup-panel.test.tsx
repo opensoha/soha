@@ -7,7 +7,6 @@ import { ProviderConfigurationStatus, ProviderSetupPanel } from './provider-setu
 
 const state = vi.hoisted(() => ({
   endpoints: {} as Record<string, string>,
-  migrationRequired: false,
 }))
 const render = (node: ReactNode) => renderToStaticMarkup(<I18nProvider>{node}</I18nProvider>)
 vi.mock('@tanstack/react-query', async (original) => ({
@@ -19,7 +18,6 @@ vi.mock('@tanstack/react-query', async (original) => ({
       configurationStatus: 'complete',
       issues: [],
       endpoints: state.endpoints,
-      migrationRequired: state.migrationRequired,
     },
   }),
 }))
@@ -49,20 +47,6 @@ describe('provider connection information', () => {
     expect(html).toContain('ant-descriptions-bordered')
     expect(html).toContain('真实接入验证需在业务应用中完成')
     expect(html).toContain('此页面不保存验证结果')
-  })
-
-  it('retains the legacy entry and explains migration recovery without claiming completion', () => {
-    state.migrationRequired = true
-    state.endpoints = { legacyReverseProxyUrl: 'https://soha.example/legacy/app' }
-    const html = render(
-      <ProviderSetupPanel provider={{ id: 'provider', type: 'proxy' } as IdentityProvider} />,
-    )
-    expect(html).toContain('Legacy Core Reverse Proxy：仍需迁移')
-    expect(html).toContain('https://soha.example/legacy/app')
-    expect(html).toContain('失败时恢复原入口和配置')
-    expect(html).toContain('读取或复制模板不会完成迁移')
-    expect(html).not.toContain('href="https://soha.example/legacy/app"')
-    state.migrationRequired = false
   })
 
   it('keeps unsafe metadata URLs inert and list configuration state compact', () => {

@@ -42,7 +42,11 @@ func TestServerOverrideNeverUsesStoredCredential(t *testing.T) {
 		t.Fatal("cross-server credential reuse was accepted")
 	}
 	stored, readErr := loadConfig(path)
-	if readErr != nil || stored.Profiles["dev"].AccessToken != "test-access" {
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	hydrated, hydrateErr := hydrateProfile(Runtime{ConfigPath: path}, "dev", stored.Profiles["dev"])
+	if hydrateErr != nil || hydrated.AccessToken != "test-access" {
 		t.Fatal("rejected override modified stored credentials")
 	}
 }
@@ -125,7 +129,7 @@ func TestRefreshFailureRetainsProfileWithoutEchoingSecrets(t *testing.T) {
 			calls := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls++
-				if r.URL.Path != "/api/v1/auth/refresh" || r.Header.Get("Authorization") != "" {
+				if r.URL.Path != "/api/v1/auth/cli/refresh" || r.Header.Get("Authorization") != "" {
 					t.Error("unexpected authenticated refresh request")
 				}
 				w.WriteHeader(tc.status)
@@ -147,6 +151,14 @@ func TestRefreshFailureRetainsProfileWithoutEchoingSecrets(t *testing.T) {
 			}
 			if !bytes.Equal(before, after) || calls != 1 {
 				t.Fatal("failed refresh changed credentials or retried")
+			}
+			storedCfg, loadErr := loadConfig(path)
+			if loadErr != nil {
+				t.Fatal(loadErr)
+			}
+			retained, hydrateErr := hydrateProfile(Runtime{ConfigPath: path}, "dev", storedCfg.Profiles["dev"])
+			if hydrateErr != nil || retained.AccessToken != "test-access-secret" || retained.RefreshToken != "test-refresh-secret" {
+				t.Fatal("failed refresh did not retain stored credentials")
 			}
 			if !strings.Contains(errOut.String(), tc.code) || strings.Contains(out.String()+errOut.String(), "test-refresh-secret") {
 				t.Fatal("refresh error was unclassified or leaked a credential")
@@ -201,11 +213,11 @@ func TestAPIRedirectNeverForwardsCredentialBodyOrBearer(t *testing.T) {
 			target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { received++ }))
 			defer target.Close()
 			source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				http.Redirect(w, r, target.URL+"/api/v1/auth/login", http.StatusTemporaryRedirect)
+				http.Redirect(w, r, target.URL+"/api/v1/auth/cli/password", http.StatusTemporaryRedirect)
 			}))
 			defer source.Close()
 			client := APIClient{ServerURL: source.URL, Token: token}
-			if err := client.doJSON(context.Background(), http.MethodPost, "/api/v1/auth/login", token, nil, map[string]string{"login": "test-user", "password": "test-password"}, nil); err == nil {
+			if err := client.doJSON(context.Background(), http.MethodPost, "/api/v1/auth/cli/password", token, nil, map[string]string{"login": "test-user", "password": "test-password"}, nil); err == nil {
 				t.Fatal("cross-server API redirect succeeded")
 			}
 			if received != 0 {

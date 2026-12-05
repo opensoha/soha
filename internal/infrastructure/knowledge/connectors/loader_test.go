@@ -71,7 +71,7 @@ func TestExternalAdapterFetchItemBudgetByKind(t *testing.T) {
 				}
 				return FetchResult{}
 			}), NewValidator())
-			_, _, err := loader.Load(t.Context(), domainidentity.Principal{}, domainknowledge.Source{Kind: test.kind, ConfigRef: "secret:source", Config: test.config})
+			_, _, err := loader.Load(t.Context(), domainidentity.Principal{}, domainknowledge.Source{Kind: test.kind, ConfigRef: "soha://secrets/source-cred/versions/1", Config: test.config})
 			if err != nil || !called {
 				t.Fatalf("fetch called=%t err=%v", called, err)
 			}

@@ -24,7 +24,7 @@ type engineAdapter interface {
 }
 
 func newBuiltinEngineAdapter(config Config, secret string, controller *clashController) engineAdapter {
-	if config.Engine == domain.EngineV2Ray {
+	if config.Engine == dialectV2Ray {
 		return &v2rayEngineAdapter{config: config}
 	}
 	return &clashEngineAdapter{config: config, secret: secret, controller: controller}
@@ -44,7 +44,7 @@ func (a *clashEngineAdapter) render(content string) ([]byte, error) {
 	switch a.config.Engine {
 	case domain.EngineMihomo:
 		return renderMihomo(content, controller.Host, a.secret)
-	case domain.EngineSingBox:
+	case dialectSingBox:
 		return renderSingBox(content, controller.Host, a.secret)
 	default:
 		return nil, fmt.Errorf("proxy engine is unsupported")
@@ -58,7 +58,7 @@ func (a *clashEngineAdapter) commandArgs(path string, check bool) []string {
 			return []string{"-d", filepath.Dir(path), "-t", "-f", path}
 		}
 		return []string{"-d", filepath.Dir(path), "-f", path}
-	case domain.EngineSingBox:
+	case dialectSingBox:
 		if check {
 			return []string{"check", "-c", path}
 		}

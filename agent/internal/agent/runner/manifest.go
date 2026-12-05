@@ -86,6 +86,8 @@ func validateManifestProtocol(provider, clusterID string, payload sohaapi.Manife
 			return fmt.Errorf("protected Manifest provider targets an unsupported runtime")
 		}
 		provider = base
+	} else if provider != "" && provider != resourceruntime.ManifestAgentProviderPrefix+clusterID && provider != resourceruntime.RootCRAgentProviderPrefix+clusterID && provider != resourceruntime.ManifestInitializationProviderPrefix+clusterID {
+		return fmt.Errorf("manifest provider targets an unsupported runtime")
 	}
 	if err := resourceruntime.ValidateManifestInitialization(payload); err != nil {
 		return err

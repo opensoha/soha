@@ -35,16 +35,7 @@ describe('System route manifest', () => {
 
     const registeredPaths = new Set<string>(systemRoutes.map((route) => route.meta.path))
     expect(registeredPaths.has('/identity/sessions')).toBe(false)
-
-    const identityAuditRoute = systemRoutes.find((route) => route.meta.path === '/identity/audit')
-    expect(identityAuditRoute).toMatchObject({
-      redirectTo: '/system/audit',
-      meta: {
-        navVisible: false,
-        tabbar: false,
-        permissionKey: 'system.audit.view',
-      },
-    })
+    expect(registeredPaths.has('/identity/audit')).toBe(false)
   })
 
   it('uses canonical system permissions for online-user routes', () => {
@@ -57,6 +48,5 @@ describe('System route manifest', () => {
 
     expect(permissions['/system/online-users']).toBe('system.online-users.view')
     expect(permissions['/system/audit']).toBe('system.audit.view')
-    expect(permissions['/identity/audit']).toBe('system.audit.view')
   })
 })

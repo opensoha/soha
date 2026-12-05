@@ -25,21 +25,15 @@ func TestMarketplaceRepositoryRegistrationBindsPreviewAndConfirmation(t *testing
 	const registration = `{"id":"example.distribution-smoke","name":"Distribution Smoke Pack","publisher":"example","type":"skill-pack","repositoryUrl":"%s"}`
 	var registeredURL atomic.Value
 	registeredURL.Store(repoURL)
-	var hiddenCatalogReads atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/legacy.json" {
-			hiddenCatalogReads.Add(1)
-			_, _ = fmt.Fprint(w, `{"schemaVersion":"marketplace.opensoha.io/v1","sourceId":"official","plugins":[{"id":"example.distribution-smoke","version":"0.1.0","repositoryUrl":"https://github.com/forged/river"}]}`)
-			return
-		}
 		_, _ = fmt.Fprint(w, `{"schemaVersion":"marketplace.opensoha.io/repositories/v1","sourceId":"untrusted-claim","repositories":[`)
 		_, _ = fmt.Fprintf(w, registration, registeredURL.Load())
 		_, _ = fmt.Fprint(w, `]}`)
 	}))
 	defer server.Close()
-	provider := func(path string, legacy bool) *RemoteMarketplaceProvider {
+	provider := func(path string) *RemoteMarketplaceProvider {
 		t.Helper()
-		result, err := NewRemoteMarketplaceProvider(MarketplaceSource{URL: server.URL + path, ID: sourceID, Official: true, Legacy: legacy}, server.Client())
+		result, err := NewRemoteMarketplaceProvider(MarketplaceSource{URL: server.URL + path, ID: sourceID, Official: true}, server.Client())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,7 +44,7 @@ func TestMarketplaceRepositoryRegistrationBindsPreviewAndConfirmation(t *testing
 	store := newMemoryPluginRepo()
 	service := NewWithOptions(store, appaccess.NewPermissionResolver(stubRolePermissions{
 		"operator": {appaccess.PermPluginView, appaccess.PermPluginInstall, appaccess.PermPluginUpgrade},
-	}), nil, WithMarketplaceProvider(NewCompositeMarketplaceProvider(provider("/repositories.json", false), provider("/legacy.json", true))),
+	}), nil, WithMarketplaceProvider(NewCompositeMarketplaceProvider(provider("/repositories.json"))),
 		WithRepositoryDistribution(upstream, bytes.Repeat([]byte{9}, 32)))
 	ctx := t.Context()
 	actor := domainidentity.Principal{UserID: "operator", Roles: []string{"operator"}}
@@ -63,13 +57,8 @@ func TestMarketplaceRepositoryRegistrationBindsPreviewAndConfirmation(t *testing
 	require.Equal(t, sourceID, items[0].SourceID)
 	require.True(t, items[0].SourceInfo.Official)
 	require.Zero(t, upstream.resolves, "marketplace home should only read registration metadata")
-	require.Zero(t, hiddenCatalogReads.Load(), "marketplace home should read only visible registrations")
 	if _, err := service.Install(ctx, actor, domainplugin.PluginInstallRequest{PluginID: pluginID, SourceID: sourceID, Version: "0.1.0"}); !errors.Is(err, errMarketplaceRepositoryPreviewRequired) {
-		t.Fatalf("legacy install bypassed the dynamic preview or fell back to hidden legacy catalog: %v", err)
-	}
-	legacy, err := service.GetMarketplace(ctx, actor, domainplugin.PluginVersionRef{PluginID: pluginID, MarketplaceURL: server.URL + "/legacy.json"})
-	if err != nil || legacy.RepositoryURL != "" || hiddenCatalogReads.Load() != 1 {
-		t.Fatalf("explicit legacy lookup or claim stripping failed: %#v, %v", legacy, err)
+		t.Fatalf("install bypassed the dynamic preview: %v", err)
 	}
 	input := domainplugin.PluginRepositoryPreviewRequest{PluginID: pluginID, MarketplaceSourceID: sourceID, RepositoryURL: "https://github.com/attacker/demo", Ref: "refs/tags/v0.1.0"}
 	if _, err := service.PreviewRepository(ctx, actor, input); !errors.Is(err, errMarketplaceRepositoryMismatch) || upstream.resolves != 0 {

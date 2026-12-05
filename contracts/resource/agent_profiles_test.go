@@ -18,9 +18,8 @@ func TestKubernetesAgentProfilesKeepPermissionsExplicit(t *testing.T) {
 	if slices.Contains(workbench, "*") || slices.Contains(workbench, "platform.crds.delete") {
 		t.Fatal("workbench must not opt into unrestricted or CRD deletion actions")
 	}
-	legacy, _ := KubernetesAgentProfileActions("legacy")
-	if !slices.Equal(workbench, legacy) {
-		t.Fatal("legacy action set changed")
+	if _, err := KubernetesAgentProfileActions("legacy"); err == nil {
+		t.Fatal("legacy profile accepted")
 	}
 	implemented := KubernetesAgentActions()
 	for _, action := range []string{"platform.helm_releases.install", "platform.helm_releases.values_update", "platform.helm_releases.delete", "platform.helm_releases.rollback"} {

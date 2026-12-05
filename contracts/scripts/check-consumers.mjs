@@ -3,9 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { archivedGoProxy } from "./archived-go-sdk.mjs";
 import { confirmedNativeCleanup, verifyNativeReceipt } from "./verify-native-receipt.mjs";
 
 const args = process.argv.slice(2);
@@ -18,9 +17,7 @@ const workspaceRoot = dirname(contractsRoot);
 const workspacePackagePath = join(workspaceRoot, "package.json");
 const workspacePackage = existsSync(workspacePackagePath) ? JSON.parse(readFileSync(workspacePackagePath, "utf8")) : {};
 const pnpmSource = workspacePackage.packageManager?.startsWith("pnpm@") || existsSync(join(workspaceRoot, "pnpm-workspace.yaml"));
-const npmSource = Array.isArray(workspacePackage.workspaces) && workspacePackage.workspaces.includes("contracts") && workspacePackage.workspaces.includes("web");
-const sourceWorkspaceCheck = pnpmSource ? "check-workspace" : "check-npm";
-const sourceWebBuild = pnpmSource ? ["pnpm", ["--filter", "soha-web", "run", "build"]] : ["npm", ["run", "build", "--workspace", "web"]];
+const sourceWebBuild = ["pnpm", ["--filter", "soha-web", "run", "build"]];
 const contractsTarballPlaceholder = "<contracts-tarball>";
 
 const consumers = [
@@ -65,7 +62,6 @@ const consumers = [
 const requireAll = args.includes("--internal-source") || args.includes("--require-all") || process.env.SOHA_CONSUMER_REQUIRE_ALL === "1";
 const dryRun = args.includes("--dry-run");
 const declaredSDK = args.includes("--declared");
-const archivedDeclaredSDK = args.includes("--archived-declared-sdk");
 const internalSource = args.includes("--internal-source");
 const allowRemoteNativeDocker = args.includes("--allow-remote-native-docker");
 const prepareInternalWeb = args.includes("--prepare-internal-web");
@@ -89,7 +85,6 @@ if (prepareInternalWeb && (!internalSource || selected.length > 0)) {
   throw new Error("--prepare-internal-web requires the full internal-source matrix");
 }
 if (internalSource && declaredSDK) throw new Error("--internal-source cannot be combined with --declared");
-if (archivedDeclaredSDK && !declaredSDK) throw new Error("--archived-declared-sdk requires --declared");
 
 if (listOnly) {
   console.log(availableConsumers.map((consumer) => consumer.name).join("\n"));
@@ -124,7 +119,6 @@ for (const target of targets) {
   let packageDir;
   let ownedGoWorkspace;
   let ownedNativeDirectory;
-  let ownedNpmMirror;
   let manifests;
   let entry;
   try {
@@ -155,7 +149,7 @@ for (const target of targets) {
       continue;
     }
 
-    if (!internalSource && (pnpmSource || npmSource)) {
+    if (!internalSource && pnpmSource) {
       const path = relative(realpathSync(workspaceRoot), realpathSync(dir));
       if (path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path))) {
         throw new Error("external consumer checkout must be outside the source workspace");
@@ -195,39 +189,19 @@ for (const target of targets) {
       env = { ...process.env, GOWORK: join(workspaceRoot, "go.work"), GOFLAGS: "-mod=readonly" };
       for (const [command, commandArgs] of webPreparation) run(command, commandArgs, workspaceRoot, env);
       if (consumer.kind !== "python") {
-        const checkCommand = consumer.kind === "go" ? "check-go" : sourceWorkspaceCheck;
+        const checkCommand = consumer.kind === "go" ? "check-go" : "check-workspace";
         run("python3", [join(workspaceRoot, "scripts/source-workspace.py"), checkCommand], workspaceRoot, env);
       }
     } else if (consumer.kind === "go") {
       if (declaredSDK) {
         env = { ...process.env, GOWORK: "off", GOFLAGS: "-mod=readonly" };
-        if (archivedDeclaredSDK) {
-          const sdk = declaredSDKRequirement(dir);
-          if (sdk.name === "github.com/opensoha/soha-contracts") {
-            env.GOPROXY = archivedGoProxy(dirname(toolContractsRoot), sdk.name, sdk.version);
-          }
-        }
-      }
-      else {
+      } else {
         const temporary = await goWorkspaceEnv(dir);
         env = temporary.env;
         ownedGoWorkspace = temporary.directory;
       }
     }
     if (declaredSDK && consumer.kind === "go") verifyDeclaredGoSDK(dir, env);
-    if (declaredSDK && archivedDeclaredSDK && consumer.kind === "npm") {
-      const archived = await archivedNpmEnv(dir, env);
-      ownedNpmMirror = archived.directory;
-      env = archived.env;
-      if (archived.sdk) {
-        entry.declaredSDK = archived.sdk;
-        run("git", ["init", "--bare", "--initial-branch=archived-sdk"], ownedNpmMirror, process.env);
-        run("git", ["fetch", "--depth=1", "--no-tags", archived.sdk.mirrorRepository,
-          `${archived.sdk.revision}:refs/heads/archived-sdk`], ownedNpmMirror, process.env);
-        const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ownedNpmMirror, env: process.env, encoding: "utf8" });
-        if (head.status !== 0 || head.stdout.trim() !== archived.sdk.revision) throw new Error("Archived npm mirror commit mismatch");
-      }
-    }
     packageDir = consumer.kind === "npm" && !declaredSDK && !internalSource ? await packContracts() : undefined;
     if (packageDir) manifests = ["package.json", "package-lock.json"].map((name) => ({ path: join(dir, name), contents: readFileSync(join(dir, name)) }));
     for (const [command, commandArgs] of consumer.commands) {
@@ -290,7 +264,6 @@ for (const target of targets) {
     failed += 1;
   } finally {
     if (manifests) for (const file of manifests) writeFileSync(file.path, file.contents);
-    if (ownedNpmMirror) await rm(ownedNpmMirror, { recursive: true, force: true });
     if (ownedNativeDirectory) {
       const qualification = entry.nativeQualification;
       const confirmed = qualification.status === "passed" && confirmedNativeCleanup(qualification.receipt);
@@ -387,15 +360,10 @@ function npmCommands() {
 }
 
 function internalWebPreparationCommands() {
-  return pnpmSource
-    ? [
-        ["pnpm", ["install", "--frozen-lockfile"]],
-        ["pnpm", ["--filter", "@opensoha/contracts", "run", "generate"]],
-      ]
-    : [
-        ["npm", ["ci"]],
-        ["npm", ["run", "generate", "--workspace", "@opensoha/contracts"]],
-      ];
+  return [
+    ["pnpm", ["install", "--frozen-lockfile"]],
+    ["pnpm", ["--filter", "@opensoha/contracts", "run", "generate"]],
+  ];
 }
 
 function nativePlan(dir) {
@@ -498,37 +466,6 @@ function declaredSDKRequirement(consumerDir) {
   return paths[0];
 }
 
-async function archivedNpmEnv(dir, inherited) {
-  const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-  const lock = JSON.parse(readFileSync(join(dir, "package-lock.json"), "utf8"));
-  const declared = "git+https://github.com/opensoha/soha-contracts.git#4aef3ea31f6a892c36473e58908652b571cc2813";
-  const sdk = lock.packages?.["node_modules/@opensoha/contracts"];
-  if (![manifest.dependencies?.["@opensoha/contracts"], lock.packages?.[""]?.dependencies?.["@opensoha/contracts"], sdk?.resolved]
-    .some(value => typeof value === "string" && /github\.com[:/]opensoha\/soha-contracts(?:[.#/]|$)/.test(value))) return { env: inherited };
-  if (manifest.dependencies?.["@opensoha/contracts"] !== declared
-      || lock.packages?.[""]?.dependencies?.["@opensoha/contracts"] !== declared
-      || sdk?.resolved !== declared || sdk.version !== "0.1.29"
-      || sdk.integrity !== "sha512-vTMIG6wW3xAXpScHku4FfpKpQvYlHafJEg5uAuXmNtVhTW/4j3YzRsuPkyylR6CAqkdUV6N6QyhHzIkmq4S6mQ==") {
-    throw new Error("Declared npm SDK does not match the archived commit and integrity");
-  }
-  const count = inherited.GIT_CONFIG_COUNT ?? "0";
-  const urls = ["https://github.com/opensoha/soha-contracts.git",
-    "ssh://git@github.com/opensoha/soha-contracts.git", "git@github.com:opensoha/soha-contracts.git"];
-  if (!/^\d+$/.test(count) || !Number.isSafeInteger(Number(count) + urls.length)
-      || Number(count) + urls.length > 2147483647) throw new Error("Invalid inherited GIT_CONFIG_COUNT");
-  const directory = await mkdtemp(join(tmpdir(), "opensoha-declared-sdk-"));
-  const mirror = pathToFileURL(directory).href;
-  const env = { ...inherited, GIT_CONFIG_COUNT: String(Number(count) + urls.length) };
-  // The unchanged Git object lives in Root history; only its transport changes, never the lock.
-  for (const [offset, url] of urls.entries()) {
-    const index = Number(count) + offset;
-    env[`GIT_CONFIG_KEY_${index}`] = `url.${mirror}.insteadOf`;
-    env[`GIT_CONFIG_VALUE_${index}`] = url;
-  }
-  return { directory, env, sdk: { name: "@opensoha/contracts", version: sdk.version, resolved: sdk.resolved,
-    revision: declared.split("#")[1], integrity: sdk.integrity, mirrorRepository: "https://github.com/opensoha/soha.git" } };
-}
-
 function declaredSDKModule(consumerDir) {
   return declaredSDKRequirement(consumerDir).name;
 }
@@ -580,8 +517,7 @@ function verifyDeclaredGoSDK(dir, env) {
 }
 
 function internalInputs() {
-  const packageInputs = pnpmSource ? ["pnpm-workspace.yaml", "pnpm-lock.yaml"] : ["package-lock.json"];
-  const inputs = ["go.work", "go.work.sum", "package.json", ...packageInputs, "go.mod", "go.sum",
+  const inputs = ["go.work", "go.work.sum", "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "go.mod", "go.sum",
     "contracts/package.json", "contracts/go.mod", "contracts/go.sum", "web/package.json",
     "cli/go.mod", "cli/go.sum", "agent/go.mod", "agent/go.sum", "cli/npm/cli/package.json", "connectors/package.json", "plugin-sdk/ui/package.json",
     "skills/tools/validate_assets.py", "skills/catalog/compatibility-matrix.json",

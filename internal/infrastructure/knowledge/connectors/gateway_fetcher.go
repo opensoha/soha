@@ -9,7 +9,6 @@ import (
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainknowledge "github.com/opensoha/soha/internal/domain/knowledge"
-	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 const knowledgeConnectorWorkerClient = "knowledge-ingestion-worker"
@@ -37,9 +36,6 @@ func (f *GatewayFetcher) Fetch(ctx context.Context, request FetchRequest) (Fetch
 		return FetchResult{}, fmt.Errorf("%w: unsupported connector kind", domainknowledge.ErrInvalidInput)
 	}
 	secretRef := strings.TrimSpace(request.SecretRef)
-	if secretRefPattern.MatchString(secretRef) {
-		return FetchResult{}, fmt.Errorf("%w: legacy connector credential reference requires an explicit canonical Gateway reference", apperrors.ErrUnsupportedOperation)
-	}
 	if len(secretRef) > 512 || !gatewaySecretRefPattern.MatchString(secretRef) {
 		return FetchResult{}, fmt.Errorf("%w: connector credential reference is invalid", domainknowledge.ErrInvalidInput)
 	}

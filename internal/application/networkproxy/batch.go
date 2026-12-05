@@ -125,9 +125,6 @@ func (s *Management) authorizeDesiredMember(ctx context.Context, p identity.Prin
 	if err = s.authorizeScope(ctx, p, appaccess.PermNetworkAccessProxyInstancesUpdate, item); err != nil {
 		return err
 	}
-	if domain.RetiredEngine(item.Engine) && !retiredConfigurationAllowed(input) {
-		return engineRetired()
-	}
 	if _, err = s.configurationBinding(ctx, p, input, item); err != nil {
 		return err
 	}

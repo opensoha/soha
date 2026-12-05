@@ -480,51 +480,6 @@ func (s *recordingIdentityService) IssueStreamTicket(_ context.Context, _ domain
 	return s.streamTicket, s.streamErr
 }
 
-func TestProLoginUsesUsernameAndReturnsAuthorityShape(t *testing.T) {
-	t.Parallel()
-
-	identity := &recordingIdentityService{
-		stubIdentityService: stubIdentityService{
-			loginResult: domainidentity.AuthResult{
-				User: domainidentity.Principal{
-					UserID:   "u-1",
-					UserName: "admin",
-					Roles:    []string{"admin"},
-				},
-			},
-		},
-	}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
-
-	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/login/account", strings.NewReader(`{"username":"admin","password":"secret","type":"account"}`))
-	ctx.Request.Header.Set("Content-Type", "application/json")
-
-	handler.ProLogin(ctx)
-
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
-	}
-	if identity.loginLogin != "admin" || identity.loginPassword != "secret" {
-		t.Fatalf("login call = (%q, %q)", identity.loginLogin, identity.loginPassword)
-	}
-
-	var payload proLoginResponse
-	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if payload.Status != "ok" {
-		t.Fatalf("status = %q, want ok", payload.Status)
-	}
-	if payload.CurrentAuthority != "admin" {
-		t.Fatalf("currentAuthority = %q, want admin", payload.CurrentAuthority)
-	}
-	if payload.Type != "account" {
-		t.Fatalf("type = %q, want account", payload.Type)
-	}
-}
-
 func TestLoginSetsHttpOnlyRefreshCookie(t *testing.T) {
 	t.Parallel()
 
@@ -669,75 +624,6 @@ func TestRefreshUsesRefreshCookieWhenBodyIsEmpty(t *testing.T) {
 	}
 	if protocolCookie.Value != "access-2" {
 		t.Fatalf("rotated protocol access cookie = %q, want access-2", protocolCookie.Value)
-	}
-}
-
-func TestProCurrentUserMapsPrincipalToProShape(t *testing.T) {
-	t.Parallel()
-
-	current := domainidentity.Principal{
-		UserID:   "u-1",
-		UserName: "operator",
-		Email:    "operator@example.com",
-		Roles:    []string{"viewer"},
-		Teams:    []string{"platform"},
-		Tags:     []string{"oncall"},
-	}
-	handler := NewAuthHandler(stubIdentityService{current: current}, nil, nil, cfgpkg.AuthConfig{})
-
-	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/currentUser", nil)
-	ctx.Set("principal", domainidentity.Principal{UserID: current.UserID})
-
-	handler.ProCurrentUser(ctx)
-
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
-	}
-
-	var payload struct {
-		Data proCurrentUser `json:"data"`
-	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if payload.Data.Name != current.UserName {
-		t.Fatalf("name = %q, want %q", payload.Data.Name, current.UserName)
-	}
-	if payload.Data.UserID != current.UserID {
-		t.Fatalf("userid = %q, want %q", payload.Data.UserID, current.UserID)
-	}
-	if payload.Data.Group != "platform" {
-		t.Fatalf("group = %q, want platform", payload.Data.Group)
-	}
-	if len(payload.Data.Tags) != 1 || payload.Data.Tags[0].Key != "oncall" {
-		t.Fatalf("tags = %+v", payload.Data.Tags)
-	}
-	if payload.Data.Access != "user" {
-		t.Fatalf("access = %q, want user", payload.Data.Access)
-	}
-}
-
-func TestProLogoutUsesNormalizedBearerToken(t *testing.T) {
-	t.Parallel()
-
-	identity := &recordingIdentityService{}
-	handler := NewAuthHandler(identity, nil, nil, cfgpkg.AuthConfig{})
-
-	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/login/outLogin", strings.NewReader(`{"refreshToken":"refresh-1"}`))
-	ctx.Request.Header.Set("Content-Type", "application/json")
-	ctx.Set("access_token", "access-1")
-
-	handler.ProLogout(ctx)
-
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
-	}
-	if identity.logoutAccess != "access-1" || identity.logoutRefresh != "refresh-1" {
-		t.Fatalf("logout call = (%q, %q)", identity.logoutAccess, identity.logoutRefresh)
 	}
 }
 

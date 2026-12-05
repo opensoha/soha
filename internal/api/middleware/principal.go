@@ -299,7 +299,7 @@ func allowsExternalBearerToken(path string) bool {
 			return true
 		}
 	}
-	return isIdentityOutpostRuntimePath(path) || strings.HasPrefix(path, "/api/v1/provider/outposts") ||
+	return isIdentityOutpostRuntimePath(path) ||
 		path == "/oauth2/userinfo" ||
 		path == "/api/v1/provider/oidc/userinfo"
 }

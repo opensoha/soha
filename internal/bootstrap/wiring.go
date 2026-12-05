@@ -363,10 +363,6 @@ func newInfrastructure(ctx context.Context, cfg *cfgpkg.Config) (*infrastructure
 		cancel()
 		return nil, fmt.Errorf("build logger: %w", err)
 	}
-	if err := rejectLegacySoftwareStorage(cfg.LegacySoftware.StorageDir); err != nil {
-		cancel()
-		return nil, err
-	}
 	softwareFetcher := softwarefetchinfra.New(appsoftware.MaxPackageBytes)
 
 	databaseStore, err := dbinfra.New(cfg.Database, logger)
@@ -1064,17 +1060,6 @@ func newMarketplaceProvider(cfg cfgpkg.PluginMarketplaceConfig, managed []appplu
 		firstNonEmpty(cfg.SourceID, cfgpkg.DefaultMarketplaceSourceID) == cfgpkg.DefaultMarketplaceSourceID,
 	); err != nil {
 		return nil, err
-	}
-	if cfg.URL == cfgpkg.DefaultMarketplaceURL && firstNonEmpty(cfg.SourceID, cfgpkg.DefaultMarketplaceSourceID) == cfgpkg.DefaultMarketplaceSourceID {
-		for _, url := range []string{cfgpkg.LegacyMarketplaceURL, cfgpkg.LegacyPagesMarketplaceURL} {
-			legacy, err := appplugin.NewRemoteMarketplaceProvider(appplugin.MarketplaceSource{
-				ID: cfgpkg.DefaultMarketplaceSourceID, URL: url, Official: true, Legacy: true,
-			}, nil)
-			if err != nil {
-				return nil, err
-			}
-			providers = append(providers, legacy)
-		}
 	}
 	for _, source := range cfg.Sources {
 		if err := addRemote(source.ID, source.URL, false); err != nil {
@@ -1842,7 +1827,6 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 		OIDCLogout:             core.identityProviderService,
 		SAML:                   core.identityProviderService,
 		Proxy:                  core.identityProviderService,
-		OutpostRuntime:         core.identityProviderService,
 		OutpostContractRuntime: core.identityProviderService,
 		AccessURL:              core.runtimeConfigService,
 	})

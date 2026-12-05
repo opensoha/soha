@@ -114,15 +114,3 @@ func TestOutpostDeletionSerializesWithRuntimeBinding(t *testing.T) {
 		}
 	}
 }
-
-func TestLegacyOutpostAccessRequiresAnUnsignedExternalRegistration(t *testing.T) {
-	for _, allowed := range []bool{true, false} {
-		repo, mock := newOutpostSQLRepository(t)
-		mock.ExpectQuery(`SELECT EXISTS \([\s\S]*o.token_hash = [\s\S]*o.mode IN[\s\S]*o.protocol_version[\s\S]*NOT EXISTS \(SELECT 1 FROM identity_outpost_runtime_leases[\s\S]*d.state->>'owner' IS DISTINCT FROM 'external'`).
-			WithArgs("edge", "token").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(allowed))
-		err := repo.AuthorizeLegacyOutpostAccess(context.Background(), "edge", "token")
-		if allowed && err != nil || !allowed && !errors.Is(err, apperrors.ErrAccessDenied) {
-			t.Fatalf("allowed=%t authorize=%v", allowed, err)
-		}
-	}
-}
