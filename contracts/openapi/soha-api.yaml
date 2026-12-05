@@ -1016,11 +1016,17 @@ paths:
       security: []
       responses:
         "200":
-          description: Process is alive.
+          description: Process is alive and PostgreSQL is reachable.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GenericObject"
+                $ref: "#/components/schemas/HealthzResponse"
+        "503":
+          description: Process is degraded because PostgreSQL is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthzResponse"
   /readyz:
     get:
       tags: [ System ]
@@ -1032,7 +1038,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GenericObject"
+                $ref: "#/components/schemas/ReadyzResponse"
+        "503":
+          $ref: "#/components/responses/Error"
   /announcements/{announcementID}/receipts:
     get:
       tags: [ System ]
@@ -1171,25 +1179,6 @@ paths:
                   error: { type: string, const: rate_limited }
                   message: { type: string }
                 additionalProperties: false
-  /auth/oidc/login:
-    get:
-      tags: [ Auth ]
-      operationId: beginOIDCLogin
-      security: []
-      responses:
-        "302":
-          description: Redirect to the configured OIDC provider.
-  /auth/oidc/callback:
-    get:
-      tags: [ Auth ]
-      operationId: handleOIDCCallback
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/OIDCCode"
-        - $ref: "#/components/parameters/OIDCState"
-      responses:
-        "302":
-          description: Redirect back to the web console with an exchange code.
   /auth/oidc/exchange:
     post:
       tags: [ Auth ]
@@ -12289,6 +12278,82 @@ paths:
               schema:
                 $ref: "#/components/schemas/KubernetesClusterListEnvelope"
         "403":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [ Platform ]
+      operationId: createKubernetesCluster
+      x-soha-permissions:
+        mode: all
+        keys:
+          - platform.clusters.update
+      x-soha-implementation-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KubernetesClusterRegistrationRequest"
+      responses:
+        "201":
+          description: Cluster registration created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KubernetesClusterEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /clusters/{clusterID}:
+    put:
+      tags: [ Platform ]
+      operationId: updateKubernetesCluster
+      x-soha-permissions:
+        mode: all
+        keys:
+          - platform.clusters.update
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KubernetesClusterUpdateRequest"
+      responses:
+        "200":
+          description: Cluster registration updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KubernetesClusterEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [ Platform ]
+      operationId: deleteKubernetesCluster
+      x-soha-permissions:
+        mode: all
+        keys:
+          - platform.clusters.delete
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+      responses:
+        "204":
+          description: Cluster registration deleted.
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
           $ref: "#/components/responses/Error"
   /clusters/{clusterID}/detail:
     get:
@@ -45477,6 +45542,28 @@ components:
           type: string
           maxLength: 1000
       additionalProperties: false
+    HealthzResponse:
+      type: object
+      required: [ status, postgres ]
+      properties:
+        status:
+          type: string
+          enum: [ ok, degraded ]
+          x-enum-varnames: [ HealthzStatusOK, HealthzStatusDegraded ]
+        postgres:
+          type: string
+          enum: [ ok, unavailable ]
+          x-enum-varnames: [ HealthzPostgresStatusOK, HealthzPostgresStatusUnavailable ]
+      additionalProperties: false
+    ReadyzResponse:
+      type: object
+      required: [ status ]
+      properties:
+        status:
+          type: string
+          enum: [ ready ]
+          x-enum-varnames: [ ReadyzStatusReady ]
+      additionalProperties: false
     GenericObject:
       type: object
       additionalProperties: true
@@ -52009,6 +52096,12 @@ components:
           type: string
         email:
           type: string
+        avatarUrl:
+          type: string
+          maxLength: 700000
+        avatarFit:
+          type: string
+          enum: [ cover, contain, fill ]
         roles:
           type: array
           items:
@@ -52029,7 +52122,7 @@ components:
           type: array
           items:
             type: string
-      additionalProperties: true
+      additionalProperties: false
     AnnouncementReceiptState:
       type: string
       enum: [ all, read, unread ]
@@ -52069,6 +52162,87 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/AnnouncementReceiptPage" }
+      additionalProperties: false
+    LinkedIdentity:
+      type: object
+      required: [ id, providerType, providerId, providerUserId ]
+      properties:
+        id:
+          type: string
+        providerType:
+          type: string
+        providerId:
+          type: string
+        providerUserId:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        lastLoginAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    UserSessionMetadata:
+      type: object
+      properties:
+        roles:
+          type: array
+          items:
+            type: string
+        source:
+          type: string
+        sourceIp:
+          type: string
+        userAgent:
+          type: string
+        cliProtocolVersion:
+          type: integer
+        cliAbsoluteExpiresAt:
+          type: string
+          format: date-time
+        cliPermissionKeys:
+          type: array
+          items:
+            type: string
+        deviceName:
+          type: string
+        clientVersion:
+          type: string
+      additionalProperties: false
+    UserSessionRecord:
+      type: object
+      required: [ id, userId, userName, email, providerType, status, expiresAt, lastSeenAt, createdAt, refreshTokenId ]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        userName:
+          type: string
+        email:
+          type: string
+        providerType:
+          type: string
+        status:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        refreshTokenId:
+          type: string
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
+        metadata:
+          $ref: "#/components/schemas/UserSessionMetadata"
       additionalProperties: false
     UserProfile:
       type: object
@@ -52111,17 +52285,15 @@ components:
         identities:
           type: array
           items:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/LinkedIdentity"
         sessions:
           type: array
           items:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/UserSessionRecord"
         lastLoginAt:
           type: string
           format: date-time
-      additionalProperties: true
+      additionalProperties: false
     UpdateProfileRequest:
       type: object
       required: [ displayName, email ]
@@ -52443,25 +52615,25 @@ components:
         data:
           $ref: "#/components/schemas/LoginOptions"
       additionalProperties: false
+    AuthBootstrap:
+      type: object
+      required: [ user, currentUser, permissionSnapshot, branding ]
+      properties:
+        user:
+          $ref: "#/components/schemas/Principal"
+        currentUser:
+          $ref: "#/components/schemas/Principal"
+        permissionSnapshot:
+          $ref: "#/components/schemas/PermissionSnapshot"
+        branding:
+          $ref: "#/components/schemas/BrandingSettings"
+      additionalProperties: false
     AuthBootstrapEnvelope:
       type: object
       required: [ data ]
       properties:
         data:
-          type: object
-          required: [ user, currentUser, permissionSnapshot, branding ]
-          properties:
-            user:
-              $ref: "#/components/schemas/Principal"
-            currentUser:
-              $ref: "#/components/schemas/Principal"
-            permissionSnapshot:
-              type: object
-              additionalProperties: true
-            branding:
-              type: object
-              additionalProperties: true
-          additionalProperties: true
+          $ref: "#/components/schemas/AuthBootstrap"
       additionalProperties: false
     StreamTicketEnvelope:
       type: object
@@ -61025,6 +61197,13 @@ components:
         health:
           $ref: "#/components/schemas/KubernetesClusterHealth"
       additionalProperties: false
+    KubernetesClusterEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          $ref: "#/components/schemas/KubernetesClusterSummary"
+      additionalProperties: false
     KubernetesClusterListEnvelope:
       type: object
       required: [ items ]
@@ -61144,6 +61323,35 @@ components:
       type: object
       properties:
         id: { type: string }
+        name: { type: string }
+        region: { type: string }
+        environment: { type: string }
+        labels: { type: object, additionalProperties: { type: string } }
+        connectionMode: { $ref: "#/components/schemas/KubernetesConnectionMode" }
+        kubeconfig: { type: string }
+        context: { type: string }
+        agentEndpoint: { type: string }
+        agentToken: { type: string, writeOnly: true }
+        prometheusBaseUrl: { type: string }
+        prometheusBearerToken: { type: string, writeOnly: true }
+        prometheusClusterLabel:
+          type: string
+          description: Omit on update to keep the saved label. An empty string disables label matching for a dedicated Prometheus source. Clusters sharing a source require the same label name and distinct values.
+        prometheusClusterLabelValue:
+          type: string
+          maxLength: 1024
+          description: Exact metric label value. Omit on update to keep the saved value unless the label name is cleared. With a label name configured, an empty value uses the Soha cluster ID. A non-empty value requires a valid label name.
+        grafanaBaseUrl: { type: string }
+        prometheusTransport: { $ref: "#/components/schemas/KubernetesPrometheusTransport" }
+        agentActionProfile: { $ref: "#/components/schemas/KubernetesAgentActionProfile" }
+        agentCustomResourceRules:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/KubernetesAgentCustomResourceRule" }
+      additionalProperties: false
+    KubernetesClusterUpdateRequest:
+      type: object
+      properties:
         name: { type: string }
         region: { type: string }
         environment: { type: string }
@@ -71587,7 +71795,8 @@ components:
           type: string
         contracts:
           type: string
-      additionalProperties: true
+      additionalProperties:
+        type: string
     PluginSlotKind:
       type: string
       enum: [ storage.driver, ai.auth-provider, observe.signal-provider, identity.credential-broker, network.proxy-engine ]

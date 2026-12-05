@@ -39,10 +39,8 @@ type IdentityProfileService interface {
 }
 
 type IdentityFederationService interface {
-	BeginOIDCLogin(context.Context, string) (string, error)
 	BeginProviderLogin(context.Context, string, string) (string, error)
 	BeginProviderLink(context.Context, domainidentity.Principal, string, string) (string, error)
-	HandleOIDCCallback(context.Context, string, string) (string, error)
 	HandleProviderCallback(context.Context, string, string, string) (string, error)
 	ConsumeOIDCExchange(context.Context, string) (domainidentity.AuthResult, error)
 }
@@ -404,24 +402,6 @@ func (h *AuthHandler) IssueStreamTicket(c *gin.Context) {
 		return
 	}
 	apiresponse.Item(c, http.StatusCreated, item)
-}
-
-func (h *AuthHandler) OIDCLogin(c *gin.Context) {
-	loginURL, err := h.federation.BeginOIDCLogin(c.Request.Context(), c.Query("return_to"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	c.Redirect(http.StatusTemporaryRedirect, loginURL)
-}
-
-func (h *AuthHandler) OIDCCallback(c *gin.Context) {
-	redirectURL, err := h.federation.HandleOIDCCallback(c.Request.Context(), c.Query("state"), c.Query("code"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	c.Redirect(http.StatusTemporaryRedirect, redirectURL)
 }
 
 func (h *AuthHandler) OIDCExchange(c *gin.Context) {

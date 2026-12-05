@@ -374,28 +374,6 @@ func TestAIGatewayConnectorRuntimeConfigExpandsEnv(t *testing.T) {
 	}
 }
 
-func TestConfigValidateRequiresOIDCFieldsWhenEnabled(t *testing.T) {
-	cfg := Config{
-		Auth: AuthConfig{
-			OIDC: OIDCConfig{Enabled: true},
-		},
-	}
-
-	err := cfg.Validate()
-	if err == nil {
-		t.Fatal("Validate() error = nil, want OIDC validation failure")
-	}
-	message := err.Error()
-	for _, want := range []string{
-		"auth.oidc.issuer",
-		"auth.oidc.client_id",
-	} {
-		if !strings.Contains(message, want) {
-			t.Fatalf("Validate() error %q missing %q", message, want)
-		}
-	}
-}
-
 func TestConfigValidateRejectsMissingOrShortSecrets(t *testing.T) {
 	cfg := validSecureConfig()
 	cfg.Auth.JWT.Secret = "short"

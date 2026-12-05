@@ -70,13 +70,13 @@ func (f *fakeCoreClient) CheckHostedAppGatewayAccess(ctx context.Context, req so
 	return fn(ctx, req, tok)
 }
 
-func (f *fakeCoreClient) GetReadyz(_ context.Context) (sohaapi.GenericObject, error) {
+func (f *fakeCoreClient) GetReadyz(_ context.Context) (sohaapi.ReadyzResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.readyErr != nil {
-		return nil, f.readyErr
+		return sohaapi.ReadyzResponse{}, f.readyErr
 	}
-	return sohaapi.GenericObject{"status": "ready"}, nil
+	return sohaapi.ReadyzResponse{Status: sohaapi.ReadyzStatusReady}, nil
 }
 
 func firstToken(tokens []string) string {

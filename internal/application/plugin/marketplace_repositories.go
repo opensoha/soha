@@ -96,7 +96,7 @@ func marketplaceRegistrationCompatibility(values map[string]string) *domainplugi
 			compatibility.Contracts = value
 		default:
 			if compatibility.AdditionalProperties == nil {
-				compatibility.AdditionalProperties = map[string]any{}
+				compatibility.AdditionalProperties = map[string]string{}
 			}
 			compatibility.AdditionalProperties[key] = value
 		}

@@ -402,23 +402,6 @@ func TestFetchOAuth2ProfileEnrichesFeishuDepartmentsWhenOrganizationSyncEnabled(
 	}
 }
 
-func TestListProvidersDoesNotFallbackToConfiguredOIDCWhenSettingsProvidersAreEmpty(t *testing.T) {
-	service := &Service{
-		cfg: cfgpkg.AuthConfig{
-			OIDC: cfgpkg.OIDCConfig{
-				Enabled:      true,
-				ProviderName: "default",
-			},
-		},
-		settings: loginProviderSettingsStub{providers: map[string]domainsettings.LoginProviderSettings{}},
-	}
-
-	providers := service.ListProviders(context.Background())
-	if len(providers) != 1 || providers[0].Type != "password" {
-		t.Fatalf("providers = %#v, want password only", providers)
-	}
-}
-
 func TestListProvidersHidesUnavailableSAMLRuntime(t *testing.T) {
 	service := &Service{settings: loginProviderSettingsStub{providers: map[string]domainsettings.LoginProviderSettings{
 		"saml-main": {ID: "saml-main", Type: "saml", Name: "SAML", Enabled: true},

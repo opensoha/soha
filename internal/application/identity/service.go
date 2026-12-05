@@ -352,16 +352,6 @@ func (s *Service) ListProviders(ctx context.Context) []domainidentity.Provider {
 		}
 		return providers
 	}
-	oidcCfg, err := s.oidcConfig(ctx)
-	if err == nil && oidcCfg.Enabled {
-		providers = append(providers, domainidentity.Provider{
-			ID:       firstNonEmpty(strings.TrimSpace(oidcCfg.ProviderName), "oidc"),
-			Type:     "oidc",
-			Name:     oidcCfg.ProviderName,
-			Enabled:  true,
-			LoginURL: "/auth/oidc/login",
-		})
-	}
 	return providers
 }
 
@@ -1026,10 +1016,6 @@ func latestLoginAt(identities []domainidentity.LinkedIdentity, sessions []domain
 	return &latest
 }
 
-func (s *Service) BeginOIDCLogin(ctx context.Context, returnTo string) (string, error) {
-	return s.BeginProviderLogin(ctx, "", returnTo)
-}
-
 func (s *Service) BeginProviderLogin(ctx context.Context, providerID, returnTo string) (string, error) {
 	return s.beginProviderAuthorization(ctx, providerID, returnTo, "", nil)
 }
@@ -1058,7 +1044,7 @@ func (s *Service) beginProviderAuthorization(ctx context.Context, providerID, re
 	}
 	switch provider.Type {
 	case "oidc":
-		_, _, _, oauthConfig, err := s.oidcRuntimeWithProvider(ctx, provider)
+		_, _, oauthConfig, err := s.oidcRuntimeWithProvider(ctx, provider)
 		if err != nil {
 			return "", fmt.Errorf("%w: oidc is disabled", apperrors.ErrNotFound)
 		}
@@ -1104,10 +1090,6 @@ func (s *Service) beginProviderAuthorization(ctx context.Context, providerID, re
 	}
 }
 
-func (s *Service) HandleOIDCCallback(ctx context.Context, state, code string) (string, error) {
-	return s.handleOIDCCallback(ctx, "", state, code)
-}
-
 func (s *Service) handleOIDCCallback(ctx context.Context, expectedProviderID, state, code string) (string, error) {
 	if strings.TrimSpace(state) == "" || strings.TrimSpace(code) == "" {
 		return "", fmt.Errorf("%w: missing oidc callback parameters", apperrors.ErrInvalidArgument)
@@ -1134,7 +1116,7 @@ func (s *Service) handleOIDCCallback(ctx context.Context, expectedProviderID, st
 		return "", err
 	}
 	oauthCtx := s.withOAuthHTTPClient(ctx)
-	oidcCfg, provider, verifier, oauthConfig, err := s.oidcRuntimeWithProvider(oauthCtx, loginProvider)
+	provider, verifier, oauthConfig, err := s.oidcRuntimeWithProvider(oauthCtx, loginProvider)
 	if err != nil {
 		return "", fmt.Errorf("%w: oidc is disabled", apperrors.ErrNotFound)
 	}
@@ -1153,7 +1135,7 @@ func (s *Service) handleOIDCCallback(ctx context.Context, expectedProviderID, st
 		}
 		return linkedIdentityRedirect(statePayload.ReturnTo, loginProvider.ID)
 	}
-	principal, err := s.reconcileOIDCUser(ctx, profile, oidcCfg, loginProvider)
+	principal, err := s.reconcileOIDCUser(ctx, profile, loginProvider)
 	if err != nil {
 		return "", err
 	}
@@ -1162,7 +1144,7 @@ func (s *Service) handleOIDCCallback(ctx context.Context, expectedProviderID, st
 		return "", err
 	}
 	if !desktop {
-		_ = s.recordAudit(ctx, principal, "login", "success", "oidc login succeeded", map[string]any{"provider": oidcCfg.ProviderName})
+		_ = s.recordAudit(ctx, principal, "login", "success", "oidc login succeeded", map[string]any{"provider": firstNonEmpty(strings.TrimSpace(loginProvider.Name), loginProvider.ID)})
 	}
 	return redirectURL, nil
 }
@@ -1285,29 +1267,7 @@ func (s *Service) resolveLoginProvider(ctx context.Context, providerID string) (
 	if s.settings != nil {
 		return s.settings.ResolveLoginProvider(ctx, providerID)
 	}
-	oidcCfg, err := s.oidcConfig(ctx)
-	if err != nil {
-		return domainsettings.LoginProviderSettings{}, err
-	}
-	if !oidcCfg.Enabled {
-		return domainsettings.LoginProviderSettings{}, fmt.Errorf("%w: login provider not found", apperrors.ErrNotFound)
-	}
-	return domainsettings.LoginProviderSettings{
-		ID:                  firstNonEmpty(strings.TrimSpace(providerID), strings.TrimSpace(oidcCfg.ProviderName), "oidc"),
-		Name:                firstNonEmpty(oidcCfg.ProviderName, "OIDC"),
-		Type:                "oidc",
-		Enabled:             oidcCfg.Enabled,
-		ClientID:            oidcCfg.ClientID,
-		ClientSecret:        oidcCfg.ClientSecret,
-		Issuer:              oidcCfg.Issuer,
-		RedirectURL:         oidcCfg.RedirectURL,
-		FrontendRedirectURL: oidcCfg.FrontendRedirectURL,
-		Scopes:              append([]string(nil), oidcCfg.Scopes...),
-		DefaultRoles:        append([]string(nil), oidcCfg.DefaultRoles...),
-		UserIDField:         "sub",
-		UserNameField:       "name",
-		EmailField:          "email",
-	}, nil
+	return domainsettings.LoginProviderSettings{}, fmt.Errorf("%w: login provider not found", apperrors.ErrNotFound)
 }
 
 func (s *Service) HandleProviderCallback(ctx context.Context, providerID, state, code string) (string, error) {
@@ -1432,12 +1392,12 @@ func (s *Service) requireActiveAuthzState(ctx context.Context, userID string) (d
 	return state, nil
 }
 
-func (s *Service) reconcileOIDCUser(ctx context.Context, profile oidcProfile, oidcCfg appconfig.OIDC, provider domainsettings.LoginProviderSettings) (domainidentity.Principal, error) {
+func (s *Service) reconcileOIDCUser(ctx context.Context, profile oidcProfile, provider domainsettings.LoginProviderSettings) (domainidentity.Principal, error) {
 	if profile.Sub == "" {
 		return domainidentity.Principal{}, fmt.Errorf("%w: oidc subject is missing", apperrors.ErrUnauthorized)
 	}
-	profile = normalizeOIDCProfile(profile, oidcCfg)
-	providerID := firstNonEmpty(strings.TrimSpace(provider.ID), strings.TrimSpace(oidcCfg.ProviderName))
+	profile = normalizeOIDCProfile(profile, provider)
+	providerID := firstNonEmpty(strings.TrimSpace(provider.ID), strings.TrimSpace(provider.Name))
 	identity, identityErr := s.identities.FindIdentity(ctx, "oidc", providerID, profile.Sub)
 	if identityErr != nil && !errors.Is(identityErr, apperrors.ErrNotFound) {
 		return domainidentity.Principal{}, fmt.Errorf("find oidc identity: %w", identityErr)
@@ -1455,8 +1415,8 @@ func (s *Service) reconcileOIDCUser(ctx context.Context, profile oidcProfile, oi
 	if err != nil {
 		return domainidentity.Principal{}, fmt.Errorf("load oidc user roles: %w", err)
 	}
-	if len(roles) == 0 && len(oidcCfg.DefaultRoles) > 0 && !provider.SyncRolesOnLogin {
-		if err := s.roleBindings.ReplaceRoleBindings(ctx, user.ID, oidcCfg.DefaultRoles); err != nil {
+	if len(roles) == 0 && len(provider.DefaultRoles) > 0 && !provider.SyncRolesOnLogin {
+		if err := s.roleBindings.ReplaceRoleBindings(ctx, user.ID, provider.DefaultRoles); err != nil {
 			return domainidentity.Principal{}, fmt.Errorf("assign default oidc roles: %w", err)
 		}
 	}
@@ -1466,9 +1426,10 @@ func (s *Service) reconcileOIDCUser(ctx context.Context, profile oidcProfile, oi
 	return s.loadPrincipal(ctx, user.ID)
 }
 
-func normalizeOIDCProfile(profile oidcProfile, cfg appconfig.OIDC) oidcProfile {
+func normalizeOIDCProfile(profile oidcProfile, provider domainsettings.LoginProviderSettings) oidcProfile {
 	if profile.Email == "" {
-		profile.Email = fmt.Sprintf("%s@%s.oidc.local", profile.Sub, strings.ReplaceAll(cfg.ProviderName, " ", "-"))
+		providerSlug := firstNonEmpty(strings.TrimSpace(provider.Name), strings.TrimSpace(provider.ID), "oidc")
+		profile.Email = fmt.Sprintf("%s@%s.oidc.local", profile.Sub, strings.ReplaceAll(providerSlug, " ", "-"))
 	}
 	if profile.Name == "" {
 		profile.Name = firstNonEmpty(profile.PreferredUsername, profile.Email, profile.Sub)
@@ -1631,38 +1592,23 @@ func (s *Service) reconcileExternalUser(ctx context.Context, provider domainsett
 	return s.loadPrincipal(ctx, user.ID)
 }
 
-func (s *Service) oidcConfig(ctx context.Context) (appconfig.OIDC, error) {
-	return s.cfg.OIDC, nil
-}
-
-func (s *Service) oidcRuntimeWithProvider(ctx context.Context, item domainsettings.LoginProviderSettings) (appconfig.OIDC, *oidc.Provider, *oidc.IDTokenVerifier, *oauth2.Config, error) {
-	oidcCfg := appconfig.OIDC{
-		Enabled:             item.Enabled,
-		ProviderName:        item.Name,
-		Issuer:              item.Issuer,
-		ClientID:            item.ClientID,
-		ClientSecret:        item.ClientSecret,
-		RedirectURL:         item.RedirectURL,
-		FrontendRedirectURL: item.FrontendRedirectURL,
-		Scopes:              append([]string(nil), item.Scopes...),
-		DefaultRoles:        append([]string(nil), item.DefaultRoles...),
+func (s *Service) oidcRuntimeWithProvider(ctx context.Context, item domainsettings.LoginProviderSettings) (*oidc.Provider, *oidc.IDTokenVerifier, *oauth2.Config, error) {
+	if !item.Enabled {
+		return nil, nil, nil, fmt.Errorf("%w: oidc is disabled", apperrors.ErrNotFound)
 	}
-	if !oidcCfg.Enabled {
-		return appconfig.OIDC{}, nil, nil, nil, fmt.Errorf("%w: oidc is disabled", apperrors.ErrNotFound)
-	}
-	provider, err := oidc.NewProvider(s.withOAuthHTTPClient(ctx), oidcCfg.Issuer)
+	provider, err := oidc.NewProvider(s.withOAuthHTTPClient(ctx), item.Issuer)
 	if err != nil {
-		return appconfig.OIDC{}, nil, nil, nil, fmt.Errorf("build oidc provider: %w", err)
+		return nil, nil, nil, fmt.Errorf("build oidc provider: %w", err)
 	}
-	verifier := provider.Verifier(&oidc.Config{ClientID: oidcCfg.ClientID})
+	verifier := provider.Verifier(&oidc.Config{ClientID: item.ClientID})
 	oauthConfig := &oauth2.Config{
-		ClientID:     oidcCfg.ClientID,
-		ClientSecret: oidcCfg.ClientSecret,
+		ClientID:     item.ClientID,
+		ClientSecret: item.ClientSecret,
 		Endpoint:     provider.Endpoint(),
-		RedirectURL:  oidcCfg.RedirectURL,
-		Scopes:       oidcCfg.Scopes,
+		RedirectURL:  item.RedirectURL,
+		Scopes:       append([]string(nil), item.Scopes...),
 	}
-	return oidcCfg, provider, verifier, oauthConfig, nil
+	return provider, verifier, oauthConfig, nil
 }
 
 func (s *Service) signAccessToken(principal domainidentity.Principal, sessionID string, authzVersion int64) (string, *tokenClaims, error) {
