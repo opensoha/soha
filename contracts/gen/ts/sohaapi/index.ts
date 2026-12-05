@@ -46343,9 +46343,7 @@ export type DockerOperationPage = components['schemas']['DockerOperationPage'];
 export type DockerOperationPageEnvelope = components['schemas']['DockerOperationPageEnvelope'];
 export type DockerOperationLog = components['schemas']['DockerOperationLog'];
 export type DockerOperationLogListEnvelope = components['schemas']['DockerOperationLogListEnvelope'];
-export type StructuredJSONValue = string | number | boolean | null | StructuredJSONValue[] | {
-            [key: string]: StructuredJSONValue;
-        };
+export type StructuredJSONValue = unknown;
 export type LLMRelayModelCacheStats = components['schemas']['LLMRelayModelCacheStats'];
 export type LLMRelayUpstreamCacheStats = components['schemas']['LLMRelayUpstreamCacheStats'];
 export type ResponseIdentityError = components['responses']['IdentityError'];

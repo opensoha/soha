@@ -188,12 +188,17 @@ async function patchTypeScriptEntrypoint(url) {
   patched = patched
     .replace(recursiveValue[0], "        TemplateParameterValue: TemplateParameterValue;\n        TemplateParameterValues:")
     .replace("export type TemplateParameterValue = components['schemas']['TemplateParameterValue'];", `export type TemplateParameterValue = ${valueType};`);
+  // Retain 0.1.x/0.2.x TypeScript SDK source compatibility for existing
+  // Record<string, unknown> consumers (mirroring Go's x-go-type: any);
+  // bounded scalar/array/object constraints remain enforced in openapi/soha-api.yaml.
   const recursiveJsonValue = patched.match(/        StructuredJSONValue: ([\s\S]*?\n        \});/);
   if (!recursiveJsonValue) throw new Error("generated StructuredJSONValue union is missing");
-  const jsonValueType = recursiveJsonValue[1].replaceAll('components["schemas"]["StructuredJSONValue"]', "StructuredJSONValue");
   patched = patched
     .replace(recursiveJsonValue[0], "        StructuredJSONValue: StructuredJSONValue;")
-    .replace("export type StructuredJSONValue = components['schemas']['StructuredJSONValue'];", `export type StructuredJSONValue = ${jsonValueType};`);
+    .replace(
+      "export type StructuredJSONValue = components['schemas']['StructuredJSONValue'];",
+      "export type StructuredJSONValue = unknown;",
+    );
   await writeFile(url, patched);
 }
 

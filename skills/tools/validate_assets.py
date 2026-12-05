@@ -757,9 +757,14 @@ def extract_gateway_prompt_names_from_source(path: Path) -> set[str]:
 
 def _load_contracts_resource_constants(platform_source_path: Path) -> dict[str, str]:
     constants: dict[str, str] = {}
-    soha_root = platform_source_path.resolve().parents[3]
-    resource_dir = soha_root / "contracts" / "resource"
-    if not resource_dir.is_dir():
+    resolved = platform_source_path.resolve()
+    resource_dir: Path | None = None
+    for ancestor in resolved.parents:
+        candidate = ancestor / "contracts" / "resource"
+        if candidate.is_dir():
+            resource_dir = candidate
+            break
+    if resource_dir is None:
         return constants
     for go_file in sorted(resource_dir.glob("*.go")):
         if go_file.name.endswith("_test.go"):

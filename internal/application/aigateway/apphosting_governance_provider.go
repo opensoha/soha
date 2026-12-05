@@ -37,7 +37,7 @@ func NewAppHostingGovernanceCapabilityProvider(service AppHostingGovernanceCapab
 		{
 			Name: "apphosting.approvals.list", Title: "List App Hosting Visibility Approvals",
 			Description: "List organization-wide visibility approval requests for hosted applications.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAppHostingAdminView},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{
 				"scope":  map[string]any{"type": "string", "enum": []any{"mine", "all"}},
@@ -50,7 +50,7 @@ func NewAppHostingGovernanceCapabilityProvider(service AppHostingGovernanceCapab
 		{
 			Name: "apphosting.approvals.decide", Title: "Decide App Hosting Visibility Approval",
 			Description: "Approve or reject a pending hosted application organization-wide visibility approval request.",
-			Action: "decide", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true, Execution: syncIdempotent,
+			Action:      "decide", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAppHostingAdminManage},
 			Effects:        []string{"apphosting.approval.decided"},
 			InputSchema: gatewayObjectSchema([]string{"approvalId", "decision"}, map[string]any{
@@ -62,7 +62,7 @@ func NewAppHostingGovernanceCapabilityProvider(service AppHostingGovernanceCapab
 		{
 			Name: "apphosting.apps.suspend", Title: "Suspend Hosted Application",
 			Description: "Administratively suspend a hosted application and immediately revoke visitor access.",
-			Action: "suspend", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true, Execution: syncIdempotent,
+			Action:      "suspend", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAppHostingAdminManage},
 			Effects:        []string{"apphosting.app.suspended"},
 			InputSchema: gatewayObjectSchema([]string{"appId"}, map[string]any{
@@ -73,7 +73,7 @@ func NewAppHostingGovernanceCapabilityProvider(service AppHostingGovernanceCapab
 		{
 			Name: "apphosting.apps.unsuspend", Title: "Unsuspend Hosted Application",
 			Description: "Lift administrative suspension on a hosted application.",
-			Action: "unsuspend", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true, Execution: syncIdempotent,
+			Action:      "unsuspend", RiskLevel: domainai.RiskLevelMutate, RequiresApproval: true, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAppHostingAdminManage},
 			Effects:        []string{"apphosting.app.unsuspended"},
 			InputSchema: gatewayObjectSchema([]string{"appId"}, map[string]any{
@@ -84,7 +84,7 @@ func NewAppHostingGovernanceCapabilityProvider(service AppHostingGovernanceCapab
 		{
 			Name: "apphosting.revisions.logs.read", Title: "Read Hosted App Revision Logs",
 			Description: "Read build and runtime diagnostic logs for a hosted application revision.",
-			Action: "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAppHostingAppsView},
 			InputSchema: gatewayObjectSchema([]string{"appId", "revisionId"}, map[string]any{
 				"appId":      appIDProp,
@@ -94,7 +94,7 @@ func NewAppHostingGovernanceCapabilityProvider(service AppHostingGovernanceCapab
 		{
 			Name: "apphosting.runtime_usage.read", Title: "Read Hosted App Runtime Usage",
 			Description: "Inspect dynamic runtime resource usage for a hosted application.",
-			Action: "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermAppHostingAppsView},
 			InputSchema:    gatewayObjectSchema([]string{"appId"}, map[string]any{"appId": appIDProp}),
 		},

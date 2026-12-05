@@ -32,7 +32,7 @@ func NewDeliveryOpsCapabilityProvider(service DeliveryOpsCapabilityService) (Cap
 		{
 			Name: "delivery.application_environments.runtime_summary", Title: "Read Application Environment Runtime Summary",
 			Description: "Inspect live workload health, rollout progress, and recent deployment summary for an application environment binding.",
-			Action: "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "read", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryApplicationsView},
 			RequiredScopes: []string{"application", "environment"},
 			InputSchema: gatewayObjectSchema([]string{"applicationId", "applicationEnvironmentId"}, map[string]any{
@@ -43,7 +43,7 @@ func NewDeliveryOpsCapabilityProvider(service DeliveryOpsCapabilityService) (Cap
 		{
 			Name: "delivery.application_environments.pods.list", Title: "List Application Service Pods",
 			Description: "Inspect live pods belonging to an application service in a specific environment binding.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryApplicationsView},
 			RequiredScopes: []string{"application", "environment"},
 			InputSchema: gatewayObjectSchema([]string{"applicationId", "applicationEnvironmentId", "serviceId"}, map[string]any{
@@ -55,7 +55,7 @@ func NewDeliveryOpsCapabilityProvider(service DeliveryOpsCapabilityService) (Cap
 		{
 			Name: "delivery.template_updates.targets.list", Title: "List Delivery Template Update Targets",
 			Description: "List applications and environments bound to delivery templates that have available updates.",
-			Action: "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
+			Action:      "list", RiskLevel: domainai.RiskLevelRead, Execution: syncIdempotent,
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryApplicationsView},
 			RequiredScopes: []string{"application", "environment"},
 			InputSchema: gatewayObjectSchema(nil, map[string]any{

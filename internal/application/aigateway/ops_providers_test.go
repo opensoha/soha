@@ -14,8 +14,8 @@ import (
 	domainbackup "github.com/opensoha/soha/internal/domain/backup"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
-	domaininbox "github.com/opensoha/soha/internal/domain/portalinbox"
 	domainplugin "github.com/opensoha/soha/internal/domain/plugin"
+	domaininbox "github.com/opensoha/soha/internal/domain/portalinbox"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 )
 
@@ -234,7 +234,7 @@ func TestHighFrequencyOpsCapabilityProvidersRegisterAndInvoke(t *testing.T) {
 	}
 
 	mustRequireApproval := map[string]bool{
-		"k8s.tls_certificates.retry": true,
+		"k8s.tls_certificates.retry":  true,
 		"apphosting.approvals.decide": true,
 		"apphosting.apps.suspend":     true,
 		"apphosting.apps.unsuspend":   true,
@@ -282,24 +282,28 @@ func TestHighFrequencyOpsCapabilityProvidersRegisterAndInvoke(t *testing.T) {
 	invoke(6, "assistant_mesh.inquiries.get", map[string]any{"inquiryId": "inq-1"})
 	invoke(7, "apphosting.approvals.decide", map[string]any{"approvalId": "apr-1", "decision": "approve"})
 
-	// Verify cancel tools require approval and proxy enrollment enum accepts proxy.
-	for _, tool := range defaultTools() {
-		if tool.Name == "docker.operations.cancel" && !tool.RequiresApproval {
-			t.Fatal("docker.operations.cancel must require approval")
-		}
-	}
-	for _, tool := range personalCommandCapabilities() {
-		if tool.Name == "personal.commands.cancel" && !tool.RequiresApproval {
-			t.Fatal("personal.commands.cancel must require approval")
-		}
-	}
+	assertCancelToolsRequireApproval(t)
+}
+
+func assertCancelToolsRequireApproval(t *testing.T) {
+	t.Helper()
 	vmTools, err := vmSSHCapabilities()
 	if err != nil {
 		t.Fatalf("vmSSHCapabilities: %v", err)
 	}
-	for _, tool := range vmTools {
-		if tool.Name == "virtualization.vm_ssh.cancel" && !tool.RequiresApproval {
-			t.Fatal("virtualization.vm_ssh.cancel must require approval")
+	checks := []struct {
+		tools []domainai.ToolCapability
+		name  string
+	}{
+		{defaultTools(), "docker.operations.cancel"},
+		{personalCommandCapabilities(), "personal.commands.cancel"},
+		{vmTools, "virtualization.vm_ssh.cancel"},
+	}
+	for _, check := range checks {
+		for _, tool := range check.tools {
+			if tool.Name == check.name && !tool.RequiresApproval {
+				t.Fatalf("%s must require approval", check.name)
+			}
 		}
 	}
 }

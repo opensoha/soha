@@ -174,7 +174,6 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
             permissionKeys: [
               'plugin.view',
               'plugin.install',
-              'plugin.manage',
               'plugin.configure',
               'plugin.lifecycle',
               'plugin.remove',

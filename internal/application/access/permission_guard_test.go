@@ -293,41 +293,45 @@ func scanRawPermissionLiterals(filename string, src any, activeKeys map[string]b
 			}
 			return true
 		}
-		switch node := n.(type) {
-		case *ast.CallExpr:
-			if name := selectorName(node.Fun); isDirectAuthzCall(node.Fun) || name == "AuthorizeRuntimePermission" || name == "AuthorizeAnyRuntimePermission" {
-				for _, arg := range node.Args {
-					if lit, ok := arg.(*ast.BasicLit); ok {
-						recordLiteral(lit, name)
-					}
-				}
-			}
-		case *ast.KeyValueExpr:
-			if ident, ok := node.Key.(*ast.Ident); ok && ident.Name == "PermissionKeys" {
-				ast.Inspect(node.Value, func(sub ast.Node) bool {
-					if lit, ok := sub.(*ast.BasicLit); ok {
-						recordLiteral(lit, "PermissionKeys")
-					}
-					return true
-				})
-			}
-		case *ast.AssignStmt:
-			for _, lhs := range node.Lhs {
-				if selectorName(lhs) == "PermissionKeys" {
-					for _, rhs := range node.Rhs {
-						ast.Inspect(rhs, func(sub ast.Node) bool {
-							if lit, ok := sub.(*ast.BasicLit); ok {
-								recordLiteral(lit, "PermissionKeys")
-							}
-							return true
-						})
-					}
-				}
-			}
-		}
+		scanPermissionNode(n, recordLiteral)
 		return true
 	})
 	return violations, nil
+}
+
+func scanPermissionNode(n ast.Node, recordLiteral func(*ast.BasicLit, string)) {
+	inspectLiterals := func(expr ast.Node, ctx string) {
+		ast.Inspect(expr, func(sub ast.Node) bool {
+			if lit, ok := sub.(*ast.BasicLit); ok {
+				recordLiteral(lit, ctx)
+			}
+			return true
+		})
+	}
+	switch node := n.(type) {
+	case *ast.CallExpr:
+		name := selectorName(node.Fun)
+		if isDirectAuthzCall(node.Fun) || name == "AuthorizeRuntimePermission" || name == "AuthorizeAnyRuntimePermission" {
+			for _, arg := range node.Args {
+				if lit, ok := arg.(*ast.BasicLit); ok {
+					recordLiteral(lit, name)
+				}
+			}
+		}
+	case *ast.KeyValueExpr:
+		if ident, ok := node.Key.(*ast.Ident); ok && ident.Name == "PermissionKeys" {
+			inspectLiterals(node.Value, "PermissionKeys")
+		}
+	case *ast.AssignStmt:
+		for _, lhs := range node.Lhs {
+			if selectorName(lhs) != "PermissionKeys" {
+				continue
+			}
+			for _, rhs := range node.Rhs {
+				inspectLiterals(rhs, "PermissionKeys")
+			}
+		}
+	}
 }
 
 func TestMenuAndAIGatewayUsePermissionConstants(t *testing.T) {

@@ -3,7 +3,6 @@ package routes
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -149,7 +148,7 @@ func TestLiveRoutesCoveredByOpenAPIOrExplicitExclusion(t *testing.T) {
 		}
 	}
 
-	snapshotPath := filepath.Join("testdata", "openapi_route_exclusions.json")
+	const snapshotPath = "testdata/openapi_route_exclusions.json"
 	if os.Getenv("UPDATE_OPENAPI_ROUTE_EXCLUSIONS") == "1" {
 		snapshot := buildOpenAPIRouteExclusionSnapshot(liveRoutes, openAPIRoutes)
 		encoded, err := json.MarshalIndent(snapshot, "", "  ")

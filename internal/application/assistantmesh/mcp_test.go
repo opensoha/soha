@@ -115,10 +115,10 @@ func TestAssistantMeshMCPReviewBindsProposalAudienceAndRound(t *testing.T) {
 }
 
 type multiToolTestGateway struct {
-	calls        []gateway.ToolInvocationRequest
-	callers      []identity.Principal
-	result       gateway.ToolInvocationResult
-	err          error
+	calls   []gateway.ToolInvocationRequest
+	callers []identity.Principal
+	result  gateway.ToolInvocationResult
+	err     error
 }
 
 func (m *multiToolTestGateway) InvokeTool(_ context.Context, caller identity.Principal, req gateway.ToolInvocationRequest) (gateway.ToolInvocationResult, error) {
@@ -143,24 +143,42 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 	s := NewMCPService(f.store, f.service.config, f.service.permissions, gw, f.audit, f.service.users)
 	author := employee("user-a", "team-1")
 	caller := employee("user-b", "team-1")
-	ctx := t.Context()
 
-	// Non-allowlisted and mutating tools are rejected at creation time.
+	assertDisallowedMCPToolsRejected(t, s, author)
+	id, approved := createAndApproveMCPProposal(t, f, s, author, "k8s.namespaces.list")
+	assertMCPInvokeAndRedaction(t, s, gw, caller, id, approved)
+	assertMCPFailClosedGuards(t, s, gw, caller, id, approved)
+	assertTypedStructOutputRedacted(t, s, gw, caller, id, approved)
+	assertInvalidMCPInputsRejected(t, s, author, caller, id, approved)
+	assertDirectOnlyToolRejectedForSessionRun(t, f, gw, author, caller)
+}
+
+func assertDisallowedMCPToolsRejected(t *testing.T, s *MCPService, author identity.Principal) {
+	t.Helper()
 	for _, disallowed := range []string{"docker.projects.create", "k8s.pods.exec", "delivery.actions.trigger", "unknown.tool"} {
-		if _, err := s.Create(ctx, author, domain.AssetInput{Kind: "mcp", Title: "Disallowed", Body: "No writes", ToolName: disallowed}); !errors.Is(err, apperrors.ErrInvalidArgument) {
+		if _, err := s.Create(t.Context(), author, domain.AssetInput{Kind: "mcp", Title: "Disallowed", Body: "No writes", ToolName: disallowed}); !errors.Is(err, apperrors.ErrInvalidArgument) {
 			t.Fatalf("tool %q should be rejected on create, got %v", disallowed, err)
 		}
 	}
+}
 
-	// Create, publish, and approve an allowlisted read-only tool proposal.
+func createAndApproveMCPProposal(t *testing.T, f *fixture, s *MCPService, author identity.Principal, toolName string) (string, mcpProposal) {
+	t.Helper()
+	ctx := t.Context()
 	asset, err := s.Create(ctx, author, domain.AssetInput{
-		Kind: "mcp", Title: "List cluster namespaces", Body: "Read namespaces via AI Gateway.", ToolName: "k8s.namespaces.list",
+		Kind: "mcp", Title: "List cluster namespaces", Body: "Read namespaces via AI Gateway.", ToolName: toolName,
 	})
 	if err != nil {
 		t.Fatalf("create allowlisted mcp proposal: %v", err)
 	}
-	id := asset["id"].(string)
-	draftDigest := asset["draftDigest"].(string)
+	id, ok := asset["id"].(string)
+	if !ok {
+		t.Fatalf("missing string id in asset: %+v", asset)
+	}
+	draftDigest, ok := asset["draftDigest"].(string)
+	if !ok {
+		t.Fatalf("missing string draftDigest in asset: %+v", asset)
+	}
 	if _, err := s.Act(ctx, author, id, "publish", ActionRequest{
 		ExpectedDigest: draftDigest, Audience: knowledge.AccessScope{Visibility: "teams", Teams: []string{"team-1"}},
 	}); err != nil {
@@ -173,8 +191,12 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 	}
 	rec, _ = f.store.Get(ctx, id)
 	approved, _ := decodeMCP(rec)
+	return id, approved
+}
 
-	// Unknown parameters are rejected fail-closed before calling gateway.
+func assertMCPInvokeAndRedaction(t *testing.T, s *MCPService, gw *multiToolTestGateway, caller identity.Principal, id string, approved mcpProposal) {
+	t.Helper()
+	ctx := t.Context()
 	if _, err := s.Act(ctx, caller, id, "invoke", ActionRequest{
 		ExpectedDigest: approved.approvalDigest(),
 		Parameters:     map[string]any{"clusterId": "cluster-1", "extra": "bad"},
@@ -182,7 +204,6 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 		t.Fatalf("unknown parameter must fail with invalid argument, got %v", err)
 	}
 
-	// Valid invocation delegates as caller with redacted summary.
 	res, err := s.Act(ctx, caller, id, "invoke", ActionRequest{
 		ExpectedDigest: approved.approvalDigest(),
 		Parameters:     map[string]any{"clusterId": "cluster-1"},
@@ -196,14 +217,17 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 	}
 	inv, _ := res["invocation"].(map[string]any)
 	summary, _ := inv["outputSummary"].(string)
-	if inv["toolName"] != "k8s.namespaces.list" || summary == "" || len(summary) == 0 {
+	if inv["toolName"] != "k8s.namespaces.list" || summary == "" {
 		t.Fatalf("missing invocation summary: %+v", res)
 	}
 	if containsSensitiveToken(summary, "secret-token-1234567890") || containsSensitiveToken(summary, "raw-api-key-1234") {
 		t.Fatalf("output summary leaked unredacted secret: %s", summary)
 	}
+}
 
-	// Approval-required or non-read gateway responses are strictly rejected.
+func assertMCPFailClosedGuards(t *testing.T, s *MCPService, gw *multiToolTestGateway, caller identity.Principal, id string, approved mcpProposal) {
+	t.Helper()
+	ctx := t.Context()
 	gw.result = gateway.ToolInvocationResult{ToolName: "k8s.namespaces.list", RiskLevel: gateway.RiskLevelRead, RequiresApproval: true, Output: map[string]any{"ok": true}}
 	if _, err := s.Act(ctx, caller, id, "invoke", ActionRequest{
 		ExpectedDigest: approved.approvalDigest(), Parameters: map[string]any{"clusterId": "cluster-1"},
@@ -218,7 +242,6 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 		t.Fatalf("non-read risk level must be rejected fail-closed, got %v", err)
 	}
 
-	// Even a tampered stored proposal with a disallowed tool fails closed on invoke.
 	tampered := mcpProposal{
 		Input:    domain.AssetInput{Kind: "mcp", Title: "Tampered", Body: "Tampered", ToolName: "k8s.pods.exec"},
 		Audience: knowledge.AccessScope{Visibility: "organization"}, Status: "approved", Revision: 1,
@@ -231,8 +254,10 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 	if _, err := tamperedSvc.invoke(ctx, caller, "tampered", ActionRequest{ExpectedDigest: tampered.approvalDigest()}); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("tampered disallowed tool must be denied, got %v", err)
 	}
+}
 
-	// Typed Go struct output with sensitive keys must be redacted after JSON normalization.
+func assertTypedStructOutputRedacted(t *testing.T, s *MCPService, gw *multiToolTestGateway, caller identity.Principal, id string, approved mcpProposal) {
+	t.Helper()
 	type nestedCred struct {
 		Token    string `json:"token"`
 		Password string `json:"password"`
@@ -246,9 +271,10 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 		ToolName:  "k8s.namespaces.list",
 		RiskLevel: gateway.RiskLevelRead,
 		Result:    "success",
-		Output:    typedStructOutput{Name: "default", APIKey: "struct-apikey-9999", Creds: nestedCred{Token: "struct-token-8888", Password: "struct-password-7777"}},
+		//nolint:gosec // synthetic fixture values verifying nested secret-field redaction
+		Output: typedStructOutput{Name: "default", APIKey: "struct-apikey-9999", Creds: nestedCred{Token: "struct-token-8888", Password: "struct-password-7777"}},
 	}
-	structRes, err := s.Act(ctx, caller, id, "invoke", ActionRequest{
+	structRes, err := s.Act(t.Context(), caller, id, "invoke", ActionRequest{
 		ExpectedDigest: approved.approvalDigest(), Parameters: map[string]any{"clusterId": "cluster-1"},
 	})
 	if err != nil {
@@ -261,8 +287,11 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 			t.Fatalf("typed struct output leaked secret %q: %s", secret, structSummary)
 		}
 	}
+}
 
-	// Non-MCP AssetInput fields (blockerReason, workStatus, skillRef) must be rejected on Create.
+func assertInvalidMCPInputsRejected(t *testing.T, s *MCPService, author, caller identity.Principal, id string, approved mcpProposal) {
+	t.Helper()
+	ctx := t.Context()
 	for _, badInput := range []domain.AssetInput{
 		{Kind: "mcp", Title: "Smuggled blocker", Body: "ok", BlockerReason: "secret-leak"},
 		{Kind: "mcp", Title: "Smuggled status", Body: "ok", WorkStatus: "blocked"},
@@ -272,8 +301,6 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 			t.Fatalf("smuggled field %+v must be rejected on Create, got %v", badInput, err)
 		}
 	}
-
-	// Wildcard resource identifier and oversized requestId must be rejected.
 	if _, err := s.Act(ctx, caller, id, "invoke", ActionRequest{
 		ExpectedDigest: approved.approvalDigest(), Parameters: map[string]any{"clusterId": "*"},
 	}); !errors.Is(err, apperrors.ErrInvalidArgument) {
@@ -281,27 +308,27 @@ func TestAssistantMeshMCPPolicyDelegationAndSecurityGuards(t *testing.T) {
 	}
 	if _, err := s.Act(ctx, caller, id, "invoke", ActionRequest{
 		ExpectedDigest: approved.approvalDigest(), Parameters: map[string]any{"clusterId": "cluster-1"},
-		RequestID:      string(make([]byte, 129)),
+		RequestID: string(make([]byte, 129)),
 	}); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("oversized requestId must be rejected, got %v", err)
 	}
-
-	// delivery.execution_tasks.list requires applicationEnvironmentId and rejects legacy environmentId.
 	if _, err := buildExecutionTasksListInput(ActionRequest{Parameters: map[string]any{"applicationId": "app-1", "environmentId": "env-1"}}); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("legacy environmentId param must be rejected, got %v", err)
 	}
 	if out, err := buildExecutionTasksListInput(ActionRequest{Parameters: map[string]any{"applicationId": "app-1", "applicationEnvironmentId": "env-1"}}); err != nil || out["applicationEnvironmentId"] != "env-1" {
 		t.Fatalf("applicationEnvironmentId param should pass: %+v, %v", out, err)
 	}
+}
 
-	// Direct-only unversioned tool is rejected for Copilot session runs via ResolveMCPTool.
+func assertDirectOnlyToolRejectedForSessionRun(t *testing.T, f *fixture, gw *multiToolTestGateway, author, caller identity.Principal) {
+	t.Helper()
 	directOnly := mcpProposal{
 		Input:    domain.AssetInput{Kind: "mcp", Title: "Manifest", Body: "Read manifest", ToolName: "gateway.manifest.read"},
 		Audience: knowledge.AccessScope{Visibility: "organization"}, Status: "approved", Revision: 1,
 	}
 	directRaw, _ := json.Marshal(directOnly)
 	directSvc := NewMCPService(mcpTestStore{record: domain.Record{ID: "direct-only", OwnerID: author.UserID, Kind: "mcp", Payload: directRaw}}, f.service.config, f.service.permissions, gw, f.audit, f.service.users)
-	if _, _, _, err := directSvc.ResolveMCPTool(ctx, caller, "direct-only", directOnly.approvalDigest()); !errors.Is(err, apperrors.ErrUnsupportedOperation) {
+	if _, _, _, err := directSvc.ResolveMCPTool(t.Context(), caller, "direct-only", directOnly.approvalDigest()); !errors.Is(err, apperrors.ErrUnsupportedOperation) {
 		t.Fatalf("unversioned direct-only tool must be rejected for session run, got %v", err)
 	}
 }

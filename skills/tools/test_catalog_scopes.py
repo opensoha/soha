@@ -105,6 +105,11 @@ class ValidatorAlignmentGuardTest(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "pod.exec.agent"):
                 validate_platform_catalog_source_drift(stale_catalog, source)
 
+    def test_load_contracts_resource_constants_handles_shallow_paths(self):
+        import validate_assets as va
+
+        self.assertEqual(va._load_contracts_resource_constants(Path("/tmp/capabilities.go")), {})
+
     def test_permission_validator_rejects_legacy_and_allows_active_manage(self):
         permission_catalog = {
             "permissions": [
