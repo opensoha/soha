@@ -142,25 +142,25 @@ type SettingsReader interface {
 }
 
 type Service struct {
-	cliState        CLIStateStore
-	cliSessions     CLISessionStore
-	cliMFA          CLIMFAStore
-	cliReceiptKeys  keyring.Ring
-	cliNow          func() time.Time
-	cfg             appconfig.Auth
-	accounts        UserAccountStore
-	passwords       PasswordStore
-	authorization   AuthorizationStore
-	roleBindings    RoleBindingStore
-	teamBindings    TeamBindingStore
-	identities      ExternalIdentityStore
-	sessions        SessionStore
-	sessionAdmin    SessionAdminStore
-	ephemeralTokens EphemeralTokenStore
-	audit           AuditRecorder
-	operations      OperationRecorder
-	settings        SettingsReader
-	saml            SAMLLoginRuntime
+	cliState            CLIStateStore
+	cliSessions         CLISessionStore
+	cliMFA              CLIMFAStore
+	cliReceiptKeys      keyring.Ring
+	cliNow              func() time.Time
+	cfg                 appconfig.Auth
+	accounts            UserAccountStore
+	passwords           PasswordStore
+	authorization       AuthorizationStore
+	roleBindings        RoleBindingStore
+	teamBindings        TeamBindingStore
+	identities          ExternalIdentityStore
+	sessions            SessionStore
+	sessionAdmin        SessionAdminStore
+	ephemeralTokens     EphemeralTokenStore
+	audit               AuditRecorder
+	operations          OperationRecorder
+	settings            SettingsReader
+	saml                SAMLLoginRuntime
 	permissions         *appaccess.PermissionResolver
 	gateway             GatewayTokenRepository
 	governedAIValidator func(context.Context, *domainidentity.GovernedAIBinding) error
@@ -170,24 +170,24 @@ type Service struct {
 }
 
 type Dependencies struct {
-	CLIState        CLIStateStore
-	CLISessions     CLISessionStore
-	CLIMFA          CLIMFAStore
-	CLIReceiptKeys  keyring.Ring
-	Config          appconfig.Auth
-	Accounts        UserAccountStore
-	Passwords       PasswordStore
-	Authorization   AuthorizationStore
-	RoleBindings    RoleBindingStore
-	TeamBindings    TeamBindingStore
-	Identities      ExternalIdentityStore
-	Sessions        SessionStore
-	SessionAdmin    SessionAdminStore
-	EphemeralTokens EphemeralTokenStore
-	Audit           AuditRecorder
-	Operations      OperationRecorder
-	Settings        SettingsReader
-	SAML            SAMLLoginRuntime
+	CLIState            CLIStateStore
+	CLISessions         CLISessionStore
+	CLIMFA              CLIMFAStore
+	CLIReceiptKeys      keyring.Ring
+	Config              appconfig.Auth
+	Accounts            UserAccountStore
+	Passwords           PasswordStore
+	Authorization       AuthorizationStore
+	RoleBindings        RoleBindingStore
+	TeamBindings        TeamBindingStore
+	Identities          ExternalIdentityStore
+	Sessions            SessionStore
+	SessionAdmin        SessionAdminStore
+	EphemeralTokens     EphemeralTokenStore
+	Audit               AuditRecorder
+	Operations          OperationRecorder
+	Settings            SettingsReader
+	SAML                SAMLLoginRuntime
 	Permissions         *appaccess.PermissionResolver
 	Gateway             GatewayTokenRepository
 	GovernedAIValidator func(context.Context, *domainidentity.GovernedAIBinding) error

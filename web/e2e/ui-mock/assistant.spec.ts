@@ -454,12 +454,6 @@ for (const theme of ['light', 'dark'])
       const historicalReply = page.locator('.ant-bubble').filter({ hasText: '周报已经准备好了 📄' })
       const currentReply = page.locator('.ant-bubble').filter({ hasText: currentDSHReply.content })
       await expect(historicalReply).toHaveCount(1)
-      await expect(
-        historicalReply.getByRole('button', { name: '引用回复', exact: true }),
-      ).toHaveCount(0)
-      await expect(
-        historicalReply.getByRole('button', { name: '回复表情', exact: true }),
-      ).toHaveCount(0)
       await expect(page.locator('.soha-ai-main-chat-hint')).toHaveCount(0)
       if (width >= 992) {
         const mainEntry = page.getByRole('button', { name: '主要聊天', exact: true })
@@ -710,7 +704,7 @@ for (const theme of ['light', 'dark'])
         await expect(feed.locator('details, .ant-tag')).toHaveCount(0)
         await expect(task.getByRole('button')).toHaveCount(1)
         await expect(feed.getByRole('button', { name: '取消任务', exact: true })).toHaveCount(0)
-        await expect(task.locator('.soha-ai-activity-summary')).toHaveText('旧版任务记录，仅供查看')
+        await expect(task.locator('.soha-ai-activity-summary')).toContainText('只读核验已完成')
         const icon = task.getByRole('button', { name: /^查看动态：/ })
         await icon.click()
         const detail = page

@@ -60,10 +60,10 @@ type CLIAuthOptions struct {
 }
 
 type CLIDeviceCreate struct {
-	ClientID            string   `json:"clientId"`
-	ClientVersion       string   `json:"clientVersion,omitempty"`
-	DeviceName          string   `json:"deviceName,omitempty"`
-	CodeChallenge       string   `json:"codeChallenge"`
+	ClientID            string             `json:"clientId"`
+	ClientVersion       string             `json:"clientVersion,omitempty"`
+	DeviceName          string             `json:"deviceName,omitempty"`
+	CodeChallenge       string             `json:"codeChallenge"`
 	CodeChallengeMethod string             `json:"codeChallengeMethod"`
 	PermissionKeys      []string           `json:"permissionKeys,omitempty"`
 	AccessMode          string             `json:"accessMode,omitempty"`
@@ -93,13 +93,13 @@ type CLIDeviceDecision struct {
 }
 
 type CLIDeviceConfirmation struct {
-	GrantID                  string    `json:"grantId"`
-	ConfirmationID           string    `json:"confirmationId"`
-	DeviceName               string    `json:"deviceName"`
-	ClientVersion            string    `json:"clientVersion"`
-	User                     Principal `json:"user"`
-	PermissionKeys           []string  `json:"permissionKeys"`
-	ExpiresAt                time.Time `json:"expiresAt"`
+	GrantID                  string             `json:"grantId"`
+	ConfirmationID           string             `json:"confirmationId"`
+	DeviceName               string             `json:"deviceName"`
+	ClientVersion            string             `json:"clientVersion"`
+	User                     Principal          `json:"user"`
+	PermissionKeys           []string           `json:"permissionKeys"`
+	ExpiresAt                time.Time          `json:"expiresAt"`
 	ConfirmationExpiresAt    time.Time          `json:"confirmationExpiresAt"`
 	SessionAbsoluteExpiresIn int                `json:"sessionAbsoluteExpiresIn"`
 	AccessMode               string             `json:"accessMode,omitempty"`
@@ -146,13 +146,13 @@ type CLIAuthContext struct {
 }
 
 type CLISession struct {
-	ID                string    `json:"id"`
-	DeviceName        string    `json:"deviceName"`
-	ClientVersion     string    `json:"clientVersion"`
-	CreatedAt         time.Time `json:"createdAt"`
-	LastSeenAt        time.Time `json:"lastSeenAt"`
-	ExpiresAt         time.Time `json:"expiresAt"`
-	AbsoluteExpiresAt time.Time `json:"absoluteExpiresAt"`
+	ID                string             `json:"id"`
+	DeviceName        string             `json:"deviceName"`
+	ClientVersion     string             `json:"clientVersion"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	LastSeenAt        time.Time          `json:"lastSeenAt"`
+	ExpiresAt         time.Time          `json:"expiresAt"`
+	AbsoluteExpiresAt time.Time          `json:"absoluteExpiresAt"`
 	Status            string             `json:"status"`
 	Current           bool               `json:"current"`
 	AccessMode        string             `json:"accessMode,omitempty"`

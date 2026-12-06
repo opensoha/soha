@@ -1484,6 +1484,7 @@ export const zhCN: Dictionary = {
   'route.heya.title': 'Heya 助手',
   'route.identity.title': '身份工作台',
   'route.internal-workbench.title': '内网工作台',
+  'route.auth-step-up.title': '二次安全验证',
   'route.login.title': '登录',
   'route.login-callback.title': '登录回调',
   'route.monitoring-workbench.title': '可观测性工作台',

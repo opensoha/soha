@@ -79648,6 +79648,9 @@
             "maxLength": 700000,
             "type": "string"
           },
+          "displayName": {
+            "type": "string"
+          },
           "email": {
             "type": "string"
           },
@@ -79656,6 +79659,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "phone": {
+            "type": "string"
           },
           "projects": {
             "items": {

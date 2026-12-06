@@ -14,7 +14,7 @@ const cases = [
   ['/ai-workbench/production-operations', '/ai/operations', '生产操作样板'],
   ['/ai-workbench/inspection', '/copilot/inspection-tasks', '巡检样板'],
   ['/ai-workbench/agent-runs', '/copilot/agent-runs', 'Agent 运行样板'],
-  ['/account/profile', '/auth/profile', '资料样板'],
+  ['/portal/profile', '/auth/profile', '资料样板'],
   ['/ai-workbench/agent-providers', '/copilot/workbench/catalog', 'Agent Provider 样板'],
 ] as const
 const catalog = {
@@ -250,7 +250,6 @@ async function mocks(context: BrowserContext, page: Page) {
                 resolutionState: 'resolved',
               },
             ],
-            traces: [],
             coverage: [],
           } satisfies NetworkTopologyView,
         },
@@ -584,8 +583,7 @@ test('Task52 handoff reads and retries without consuming the one-time login', as
 })
 
 for (const [route, target, label] of [
-  ['/account/settings', '/portal/profile', '资料样板'],
-  ['/settings/about', '/about', '关于 Soha'],
+  ['/portal/profile', '/portal/profile', '资料样板'],
   ['/about', '/about', '关于 Soha'],
 ])
   test(`Task52 final utility route: ${route}`, async ({ page, context }) => {

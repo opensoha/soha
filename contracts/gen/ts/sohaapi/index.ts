@@ -25488,7 +25488,9 @@ export interface components {
         Principal: {
             userId: string;
             userName: string;
+            displayName?: string;
             email: string;
+            phone?: string;
             avatarUrl?: string;
             /** @enum {string} */
             avatarFit?: "cover" | "contain" | "fill";

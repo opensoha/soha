@@ -14,11 +14,11 @@ import (
 )
 
 type snapshotTestRepository struct {
-	policyReads, grantReads          int
+	policyReads, grantReads           int
 	permissionReads, environmentReads int
-	permissions                      map[string][]string
-	grants                           []domainscopegrant.Record
-	err                              error
+	permissions                       map[string][]string
+	grants                            []domainscopegrant.Record
+	err                               error
 }
 
 func (r *snapshotTestRepository) ListRolePermissions(context.Context) (map[string][]string, error) {

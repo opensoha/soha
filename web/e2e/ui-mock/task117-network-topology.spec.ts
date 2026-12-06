@@ -17,7 +17,6 @@ const topology: NetworkTopologyView = {
     pendingRouteCount: 0,
     missingServiceCount: 0,
   },
-  traces: [],
   nodes: [
     {
       id: 'entry',

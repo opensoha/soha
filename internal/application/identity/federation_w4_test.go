@@ -363,7 +363,7 @@ func TestW4OIDCPKCEAZPUserInfoSubAndProviderCache(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"issuer": issuer, "authorization_endpoint": issuer + "/authorize",
 				"token_endpoint": issuer + "/token", "jwks_uri": issuer + "/keys",
-				"userinfo_endpoint": issuer + "/userinfo",
+				"userinfo_endpoint":        issuer + "/userinfo",
 				"response_types_supported": []string{"code"}, "subject_types_supported": []string{"public"},
 				"id_token_signing_alg_values_supported": []string{"RS256"},
 			})

@@ -105,7 +105,7 @@ func TestDataSourceCredentialsStayEncryptedAndCursorIsPrincipalBound(t *testing.
 			appaccess.ManagedActionPermission(appaccess.PermObserveLogDataSourcesManage, "update"),
 			appaccess.ManagedActionPermission(appaccess.PermObserveLogDataSourcesManage, "validate"),
 		}}),
-		Logs:        logs, Keys: keys,
+		Logs: logs, Keys: keys,
 	})
 	require.NoError(t, err)
 	service.now = func() time.Time { return now }
