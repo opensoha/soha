@@ -68,7 +68,7 @@ jobs:
           GOWORK: 'off'
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && -n "${PR_BASE_SHA:-}" ]] && git diff --name-only "${PR_BASE_SHA}"...HEAD -- 'contracts/*.go' 'contracts/**/*.go' | grep -q .; then
+          if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && -n "${PR_BASE_SHA:-}" ]] && git -C .. diff --name-only "${PR_BASE_SHA}"...HEAD -- 'contracts/*.go' 'contracts/**/*.go' | grep -q .; then
             echo "Skipping declared public SDK check because this PR modifies unpublished contracts Go source."
             exit 0
           fi

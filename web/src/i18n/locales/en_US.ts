@@ -1565,6 +1565,7 @@ export const enUS: Dictionary = {
   'route.heya.title': 'Heya Assistant',
   'route.identity.title': 'Identity',
   'route.internal-workbench.title': 'Internal Workbench',
+  'route.auth-step-up.title': 'MFA Step-Up Verification',
   'route.login.title': 'Sign In',
   'route.login-callback.title': 'Login Callback',
   'route.monitoring-workbench.title': 'Observability Workbench',

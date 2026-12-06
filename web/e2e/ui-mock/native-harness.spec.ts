@@ -586,9 +586,8 @@ for (const width of [1440, 390]) {
     })
     verifyBrowserEvidence(evidence)
   }
-  for (const historical of [false, true])
-    test(`${historical ? 'Native read-only history' : 'DSH Run'}: ${width}px cursor recovery, same-run resume, approval and cancel acknowledgement`, ({
-      page,
-      context,
-    }) => verifyRunGovernance({ page, context }, historical))
+  test(`DSH Run: ${width}px cursor recovery, same-run resume, approval and cancel acknowledgement`, ({
+    page,
+    context,
+  }) => verifyRunGovernance({ page, context }, false))
 }

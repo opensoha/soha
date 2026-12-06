@@ -63,7 +63,7 @@ export function proxySetupContext(
     ? rawHosts
         .filter((value): value is string => typeof value === 'string')
         .map((v) => v.trim())
-        .filter((v) => Boolean(v) && /^[a-zA-Z0-9.*:_\[\]-]+$/.test(v))
+        .filter((v) => Boolean(v) && /^[a-zA-Z0-9.*:_[\]-]+$/.test(v))
     : []
   if (hosts.length === 0) return undefined
   const upstream = provider.config?.upstreamUrl ?? provider.config?.upstream_url
@@ -88,7 +88,7 @@ export function proxySetupContext(
       : typeof provider.config?.websocket_enabled === 'boolean'
         ? provider.config.websocket_enabled
         : true
-  let appAuthOrigin = ''
+  let appAuthOrigin: string
   try {
     appAuthOrigin = new URL(setup.endpoints.loginUrl).origin
   } catch {

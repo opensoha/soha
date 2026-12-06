@@ -975,12 +975,12 @@ func TestCurrentAuthMethodsBuildBearerRequestsAndDecodeData(t *testing.T) {
 			body: map[string]any{
 				"data": map[string]any{
 					"branding": map[string]any{
-						"appTitle":        "OpenSoha",
-						"sidebarTitle":    "OpenSoha",
-						"loginLogoUrl":    "/logo.svg",
-						"expandedLogoUrl": "/logo.svg",
+						"appTitle":         "OpenSoha",
+						"sidebarTitle":     "OpenSoha",
+						"loginLogoUrl":     "/logo.svg",
+						"expandedLogoUrl":  "/logo.svg",
 						"collapsedLogoUrl": "/logo-mark.svg",
-						"faviconUrl":      "/favicon.ico",
+						"faviconUrl":       "/favicon.ico",
 					},
 					"currentUser": principalJSON("user-1"),
 					"permissionSnapshot": map[string]any{

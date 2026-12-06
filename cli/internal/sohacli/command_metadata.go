@@ -35,9 +35,9 @@ var topLevelCommandSpecs = []commandSpec{
 		Handler:  func(_ context.Context, args []string, rt Runtime) error { return runVersion(args, rt) },
 	},
 	{
-		Name:     "login",
-		Usage:    "soha login [options]",
-		Summary:  "Authenticate and store a local profile",
+		Name:    "login",
+		Usage:   "soha login [options]",
+		Summary: "Authenticate and store a local profile",
 		Examples: []string{
 			"soha login --server https://soha.example.com",
 			"soha login --profile codex --governed-ai --ai-client-id codex --skill-id soha --device-code --no-browser --credential-store file",
@@ -45,7 +45,7 @@ var topLevelCommandSpecs = []commandSpec{
 			"soha login --method password --login ada --password-stdin",
 			"soha login --with-token --credential-store file",
 		},
-		Handler:  runLogin,
+		Handler: runLogin,
 	},
 	{Name: "auth", Usage: "soha auth <status|sessions|revoke-session|mfa> [options]", Summary: "Inspect authentication and manage your CLI sessions", Subcommands: []commandSpec{
 		{Name: "mfa", Usage: "soha auth mfa <status|totp|verify> [options]", Summary: "Complete recent MFA in the current CLI session; Keys cannot borrow another session", Subcommands: []commandSpec{

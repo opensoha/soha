@@ -52285,7 +52285,11 @@ components:
           type: string
         userName:
           type: string
+        displayName:
+          type: string
         email:
+          type: string
+        phone:
           type: string
         avatarUrl:
           type: string

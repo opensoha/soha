@@ -128,9 +128,9 @@ type MFAStepUpService interface {
 }
 
 type mfaStepUpPayload struct {
-	Method      string                      `json:"method"`
-	Code        string                      `json:"code"`
-	ChallengeID string                      `json:"challengeId"`
+	Method      string                       `json:"method"`
+	Code        string                       `json:"code"`
+	ChallengeID string                       `json:"challengeId"`
 	WebAuthn    *sohaapi.MFAWebAuthnResponse `json:"webauthn"`
 }
 

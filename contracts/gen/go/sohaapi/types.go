@@ -41516,8 +41516,10 @@ type PortalSecuritySummaryEnvelope struct {
 type Principal struct {
 	AvatarFit      PrincipalAvatarFit `json:"avatarFit,omitempty"`
 	AvatarURL      string             `json:"avatarUrl,omitempty"`
+	DisplayName    string             `json:"displayName,omitempty"`
 	Email          string             `json:"email"`
 	PermissionKeys []string           `json:"permissionKeys,omitempty"`
+	Phone          string             `json:"phone,omitempty"`
 	Projects       []string           `json:"projects"`
 	Roles          []string           `json:"roles"`
 	Tags           []string           `json:"tags"`

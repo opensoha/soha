@@ -11,9 +11,9 @@ import (
 	"time"
 
 	appaccess "github.com/opensoha/soha/internal/application/access"
-	"github.com/opensoha/soha/internal/platform/appconfig"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainmfa "github.com/opensoha/soha/internal/domain/identitymfa"
+	"github.com/opensoha/soha/internal/platform/appconfig"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/keyring"
 )

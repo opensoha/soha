@@ -27,8 +27,8 @@ const (
 	EnvTrustedProxies           = "SOHA_APP_GATEWAY_TRUSTED_PROXIES"
 	EnvCoreURL                  = "SOHA_APP_GATEWAY_CORE_URL"
 	EnvPublicCoreURL            = "SOHA_APP_GATEWAY_PUBLIC_CORE_URL"
-	EnvTokenFile                = "SOHA_APP_GATEWAY_TOKEN_FILE"         //nolint:gosec // G101: environment variable name, not a credential
-	EnvToken                    = "SOHA_APP_GATEWAY_TOKEN"              //nolint:gosec // G101: environment variable name, not a credential
+	EnvTokenFile                = "SOHA_APP_GATEWAY_TOKEN_FILE"                  //nolint:gosec // G101: environment variable name, not a credential
+	EnvToken                    = "SOHA_APP_GATEWAY_TOKEN"                       //nolint:gosec // G101: environment variable name, not a credential
 	EnvCookieSecretFile         = "SOHA_APP_GATEWAY_COOKIE_SECRET_FILE"          //nolint:gosec // G101: environment variable name, not a credential
 	EnvCookieSecret             = "SOHA_APP_GATEWAY_COOKIE_SECRET"               //nolint:gosec // G101: environment variable name, not a credential
 	EnvPreviousCookieSecretFile = "SOHA_APP_GATEWAY_PREVIOUS_COOKIE_SECRET_FILE" //nolint:gosec // G101: environment variable name, not a credential
@@ -148,36 +148,36 @@ func LoadConfigFromLookup(lookup func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	cfg := Config{
-		ListenAddr:           defaultString(get(EnvListenAddr), DefaultListenAddr),
-		HTTPRedirectAddr:     get(EnvHTTPRedirectAddr),
-		HealthAddr:           defaultString(get(EnvHealthAddr), DefaultHealthAddr),
-		AppsDomain:           get(EnvAppsDomain),
-		PublicScheme:         defaultString(strings.ToLower(get(EnvPublicScheme)), DefaultPublicScheme),
-		TLSCertFile:          get(EnvTLSCertFile),
-		TLSKeyFile:           get(EnvTLSKeyFile),
-		TrustedProxies:       splitCSV(get(EnvTrustedProxies)),
-		CoreURL:              get(EnvCoreURL),
-		PublicCoreURL:        get(EnvPublicCoreURL),
-		TokenFile:            get(EnvTokenFile),
-		Token:                get(EnvToken),
+		ListenAddr:               defaultString(get(EnvListenAddr), DefaultListenAddr),
+		HTTPRedirectAddr:         get(EnvHTTPRedirectAddr),
+		HealthAddr:               defaultString(get(EnvHealthAddr), DefaultHealthAddr),
+		AppsDomain:               get(EnvAppsDomain),
+		PublicScheme:             defaultString(strings.ToLower(get(EnvPublicScheme)), DefaultPublicScheme),
+		TLSCertFile:              get(EnvTLSCertFile),
+		TLSKeyFile:               get(EnvTLSKeyFile),
+		TrustedProxies:           splitCSV(get(EnvTrustedProxies)),
+		CoreURL:                  get(EnvCoreURL),
+		PublicCoreURL:            get(EnvPublicCoreURL),
+		TokenFile:                get(EnvTokenFile),
+		Token:                    get(EnvToken),
 		CookieSecretFile:         get(EnvCookieSecretFile),
 		CookieSecret:             get(EnvCookieSecret),
 		PreviousCookieSecretFile: get(EnvPreviousCookieSecretFile),
 		PreviousCookieSecret:     get(EnvPreviousCookieSecret),
-		S3Endpoint:           get(EnvS3Endpoint),
-		S3Bucket:             get(EnvS3Bucket),
-		S3Region:             defaultString(get(EnvS3Region), DefaultS3Region),
-		S3Prefix:             get(EnvS3Prefix),
-		S3PathStyle:          pathStyle,
-		S3BucketEndpoint:     bucketEndpoint,
-		S3Insecure:           insecure,
-		S3AccessKeyFile:      get(EnvS3AccessKeyFile),
-		S3SecretKeyFile:      get(EnvS3SecretKeyFile),
-		S3AccessKeyID:        get(EnvS3AccessKeyID),
-		S3SecretAccessKey:    get(EnvS3SecretAccessKey),
-		DecisionCacheTTL:     ttl,
-		RuntimeNamespace:     get(EnvRuntimeNamespace),
-		RuntimeClusterDomain: get(EnvRuntimeClusterDomain),
+		S3Endpoint:               get(EnvS3Endpoint),
+		S3Bucket:                 get(EnvS3Bucket),
+		S3Region:                 defaultString(get(EnvS3Region), DefaultS3Region),
+		S3Prefix:                 get(EnvS3Prefix),
+		S3PathStyle:              pathStyle,
+		S3BucketEndpoint:         bucketEndpoint,
+		S3Insecure:               insecure,
+		S3AccessKeyFile:          get(EnvS3AccessKeyFile),
+		S3SecretKeyFile:          get(EnvS3SecretKeyFile),
+		S3AccessKeyID:            get(EnvS3AccessKeyID),
+		S3SecretAccessKey:        get(EnvS3SecretAccessKey),
+		DecisionCacheTTL:         ttl,
+		RuntimeNamespace:         get(EnvRuntimeNamespace),
+		RuntimeClusterDomain:     get(EnvRuntimeClusterDomain),
 	}
 	if err := cfg.NormalizeAndValidate(true); err != nil {
 		return Config{}, err

@@ -32,16 +32,16 @@ func (systemSecretKeyring) Get(s, u string) (string, error) { return keyring.Get
 func (systemSecretKeyring) Delete(s, u string) error        { return keyring.Delete(s, u) }
 
 type credentialEnvelope struct {
-	Version                  int                 `json:"version"`
-	Server                   string              `json:"server"`
-	Profile                  string              `json:"profile"`
-	Kind                     string              `json:"kind"`
-	ProtocolVersion          int                 `json:"protocolVersion,omitempty"`
-	AccessToken              string              `json:"accessToken"`
-	RefreshToken             string              `json:"refreshToken,omitempty"`
-	ExpiresAt                time.Time           `json:"expiresAt,omitempty"`
-	RefreshExpiresAt         *time.Time          `json:"refreshExpiresAt,omitempty"`
-	AbsoluteExpiresAt        *time.Time          `json:"absoluteExpiresAt,omitempty"`
+	Version                 int                 `json:"version"`
+	Server                  string              `json:"server"`
+	Profile                 string              `json:"profile"`
+	Kind                    string              `json:"kind"`
+	ProtocolVersion         int                 `json:"protocolVersion,omitempty"`
+	AccessToken             string              `json:"accessToken"`
+	RefreshToken            string              `json:"refreshToken,omitempty"`
+	ExpiresAt               time.Time           `json:"expiresAt,omitempty"`
+	RefreshExpiresAt        *time.Time          `json:"refreshExpiresAt,omitempty"`
+	AbsoluteExpiresAt       *time.Time          `json:"absoluteExpiresAt,omitempty"`
 	SessionID               string              `json:"sessionId,omitempty"`
 	Generation              int                 `json:"generation"`
 	PendingRefreshRequestID string              `json:"pendingRefreshRequestId,omitempty"`

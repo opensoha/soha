@@ -16,22 +16,22 @@ type authStatusError struct {
 	Retryable bool   `json:"retryable"`
 }
 type authStatusView struct {
-	Authenticated            *bool            `json:"authenticated"`
-	Verification             string           `json:"verification"`
-	Server                   string           `json:"server"`
-	Profile                  string           `json:"profile"`
+	Authenticated            *bool                           `json:"authenticated"`
+	Verification             string                          `json:"verification"`
+	Server                   string                          `json:"server"`
+	Profile                  string                          `json:"profile"`
 	CredentialSource         string                          `json:"credentialSource"`
 	CredentialKind           string                          `json:"credentialKind"`
 	AccessMode               string                          `json:"accessMode,omitempty"`
 	GovernedAI               *sohaapi.GovernedAITokenBinding `json:"governedAI,omitempty"`
 	SubjectType              string                          `json:"subjectType"`
-	SubjectID                string           `json:"subjectId"`
-	DisplayName              string           `json:"displayName"`
-	ExpiresAt                *time.Time       `json:"expiresAt"`
-	RefreshIdleExpiresAt     *time.Time       `json:"refreshIdleExpiresAt"`
-	SessionAbsoluteExpiresAt *time.Time       `json:"sessionAbsoluteExpiresAt"`
-	PermissionSummary        []string         `json:"permissionSummary"`
-	Error                    *authStatusError `json:"error"`
+	SubjectID                string                          `json:"subjectId"`
+	DisplayName              string                          `json:"displayName"`
+	ExpiresAt                *time.Time                      `json:"expiresAt"`
+	RefreshIdleExpiresAt     *time.Time                      `json:"refreshIdleExpiresAt"`
+	SessionAbsoluteExpiresAt *time.Time                      `json:"sessionAbsoluteExpiresAt"`
+	PermissionSummary        []string                        `json:"permissionSummary"`
+	Error                    *authStatusError                `json:"error"`
 }
 
 func runAuth(ctx context.Context, args []string, rt Runtime) error {

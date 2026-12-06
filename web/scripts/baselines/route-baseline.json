@@ -55,14 +55,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 289,
-    "metadataPaths": 289,
-    "overlappingPaths": 289,
+    "runtimePaths": 290,
+    "metadataPaths": 290,
+    "overlappingPaths": 290,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 254,
-    "lazySourceModules": 238
+    "lazyRouteLoads": 255,
+    "lazySourceModules": 239
   },
   "paths": {
     "runtime": [
@@ -113,6 +113,7 @@
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
+      "/auth/step-up",
       "/build-templates",
       "/builds/:buildId",
       "/cluster-resources",
@@ -404,6 +405,7 @@
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
+      "/auth/step-up",
       "/build-templates",
       "/builds/:buildId",
       "/cluster-resources",
@@ -695,6 +697,7 @@
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
+      "/auth/step-up",
       "/build-templates",
       "/builds/:buildId",
       "/cluster-resources",
@@ -2090,6 +2093,11 @@
         "source": "@/features/platform/workloads/statefulsets/detail-page"
       },
       {
+        "exportName": "StepUpPage",
+        "moduleExport": "StepUpPage",
+        "source": "@/features/auth/step-up-page"
+      },
+      {
         "exportName": "StorageClassDetailPage",
         "moduleExport": "StorageClassDetailPage",
         "source": "@/features/platform/storage/storage-classes/detail-page"
@@ -2226,6 +2234,7 @@
       "@/features/auth/cli-device-page",
       "@/features/auth/login-page",
       "@/features/auth/oidc-callback-page",
+      "@/features/auth/step-up-page",
       "@/features/auth/user-profile-page",
       "@/features/companion/settings-page",
       "@/features/companion/window-page",
@@ -2466,6 +2475,7 @@
       "@/features/auth/cli-device-page": ["CLIDevicePage"],
       "@/features/auth/login-page": ["LoginPage"],
       "@/features/auth/oidc-callback-page": ["OIDCCallbackPage", "OIDCCallbackPage"],
+      "@/features/auth/step-up-page": ["StepUpPage"],
       "@/features/auth/user-profile-page": ["UserProfilePage"],
       "@/features/companion/settings-page": ["CompanionSettingsPage"],
       "@/features/companion/window-page": ["CompanionWindowPage"],
@@ -2806,5 +2816,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-05T08:43:31.665Z"
+  "generatedAt": "2026-12-06T02:53:22.885Z"
 }

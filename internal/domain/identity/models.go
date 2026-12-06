@@ -210,15 +210,15 @@ type Provider struct {
 }
 
 type SessionRecord struct {
-	ID             string         `json:"id"`
-	UserID         string         `json:"userId"`
-	UserName       string         `json:"userName"`
-	Email          string         `json:"email"`
-	ProviderType   string         `json:"providerType"`
-	Status         string         `json:"status"`
-	ExpiresAt      time.Time      `json:"expiresAt"`
-	LastSeenAt     time.Time      `json:"lastSeenAt"`
-	CreatedAt      time.Time      `json:"createdAt"`
+	ID             string             `json:"id"`
+	UserID         string             `json:"userId"`
+	UserName       string             `json:"userName"`
+	Email          string             `json:"email"`
+	ProviderType   string             `json:"providerType"`
+	Status         string             `json:"status"`
+	ExpiresAt      time.Time          `json:"expiresAt"`
+	LastSeenAt     time.Time          `json:"lastSeenAt"`
+	CreatedAt      time.Time          `json:"createdAt"`
 	RefreshTokenID string             `json:"refreshTokenId"`
 	AccessMode     string             `json:"accessMode,omitempty"`
 	GovernedAI     *GovernedAIBinding `json:"governedAI,omitempty"`

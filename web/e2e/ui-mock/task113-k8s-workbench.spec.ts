@@ -32,7 +32,6 @@ const topology = {
     pendingRouteCount: 0,
     missingServiceCount: 0,
   },
-  traces: [],
   nodes: [
     {
       id: 'route',

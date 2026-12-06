@@ -34,20 +34,20 @@ var (
 )
 
 type Settings struct {
-	Enabled                      bool
-	AppsDomain                   string
-	PublicScheme                 string
-	StorageIntegrationID         string
-	StoragePrefix                string
-	AllowOrganizationVisibility  bool
-	OrganizationVisibilityPolicy sohaapi.AppHostingOrganizationVisibilityPolicy
-	PolicyVersion                int64
-	MaxBundleCompressedBytes     int64
-	MaxBundleUncompressedBytes   int64
-	MaxBundleFileCount           int32
-	MaxAppsPerOwner              int32
-	Governance                   *sohaapi.AppHostingGovernance
-	RetainedRevisionsPerApp      int32
+	Enabled                       bool
+	AppsDomain                    string
+	PublicScheme                  string
+	StorageIntegrationID          string
+	StoragePrefix                 string
+	AllowOrganizationVisibility   bool
+	OrganizationVisibilityPolicy  sohaapi.AppHostingOrganizationVisibilityPolicy
+	PolicyVersion                 int64
+	MaxBundleCompressedBytes      int64
+	MaxBundleUncompressedBytes    int64
+	MaxBundleFileCount            int32
+	MaxAppsPerOwner               int32
+	Governance                    *sohaapi.AppHostingGovernance
+	RetainedRevisionsPerApp       int32
 	GatewayTokenSHA256            string
 	GatewayTokenRotatedAt         *time.Time
 	PreviousGatewayTokenSHA256    string

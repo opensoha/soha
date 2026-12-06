@@ -1,11 +1,14 @@
+import { AdminTable } from '@/components/admin-table'
 import { StatusTag } from '@/components/status-tag'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
+import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
 import { DownloadOutlined, PlusOutlined, SafetyCertificateOutlined, SwapOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Descriptions, Popconfirm, Select, Space, Table, Typography } from 'antd'
+import { Button, Descriptions, Popconfirm, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { identityProviderMutations } from '../mutations'
 import { identityProviderQueries } from '../queries'
@@ -173,10 +176,11 @@ export function SAMLProviderPanel({
         size="small"
       />
       {certificates.length > 0 ? (
-        <Table<IdentitySAMLCertificateInfo>
+        <AdminTable
           rowKey="id"
-          size="small"
+          tableSize="small"
           pagination={false}
+          enableColumnSelection={false}
           dataSource={certificates}
           columns={[
             {
@@ -206,17 +210,21 @@ export function SAMLProviderPanel({
               render: (value: string) => formatDateTime(value),
             },
             {
+              ...tableColumnPresets.action,
               title: '操作',
               key: 'download',
-              width: 110,
               render: (_: unknown, record: IdentitySAMLCertificateInfo) => (
-                <Button
-                  icon={<DownloadOutlined />}
-                  size="small"
-                  onClick={() => downloadPEM(`soha-saml-${record.id}.pem`, record.certificatePem)}
-                >
-                  下载 PEM
-                </Button>
+                <TableRowActionMenu
+                  targetLabel={record.id}
+                  items={[
+                    {
+                      key: 'download-pem',
+                      label: '下载 PEM',
+                      icon: <DownloadOutlined />,
+                      onClick: () => downloadPEM(`soha-saml-${record.id}.pem`, record.certificatePem),
+                    },
+                  ]}
+                />
               ),
             },
           ]}

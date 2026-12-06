@@ -197,6 +197,23 @@ export const usePreferencesStore = create<PreferencesState>()(
     {
       name: 'soha-prefs',
       version: 5,
+      migrate: (persistedState, version) => {
+        const prev = (persistedState ?? {}) as Partial<PreferencesState> & {
+          dualRailStage?: string
+        }
+        if (version < 5) {
+          return {
+            ...prev,
+            overviewHeroStyle: prev.overviewHeroStyle ?? 'prism',
+            overviewGradientPreset: prev.overviewGradientPreset ?? 'workbench',
+            overviewGradientStops: prev.overviewGradientStops ?? DEFAULT_OVERVIEW_GRADIENT_STOPS,
+            drawerPresentation: prev.drawerPresentation ?? 'split-card',
+            dualRailStage: prev.dualRailStage === 'rail-only' ? 'rail-only' : 'expanded',
+            cornerRadius: DEFAULT_CORNER_RADIUS,
+          }
+        }
+        return prev as PreferencesState
+      },
     },
   ),
 )
