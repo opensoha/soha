@@ -112,7 +112,7 @@ func (p ssoPlatformTokenParser) ParseAccessToken(ctx context.Context, rawToken s
 
 func (f *ssoProtocolFixture) protocolCookie(t *testing.T, name string) *http.Cookie {
 	t.Helper()
-	return &http.Cookie{Name: apiMiddleware.ProtocolAccessCookieName, Value: f.login(t, name)}
+	return &http.Cookie{Name: apiMiddleware.ProtocolAccessCookieName, Value: f.login(t, name), Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode}
 }
 
 func (f *ssoProtocolFixture) onboard(t *testing.T, input appportal.OnboardingInput) appportal.OnboardingResult {

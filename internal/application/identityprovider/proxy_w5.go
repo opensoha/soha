@@ -560,7 +560,7 @@ func (s *Service) RevokeProxySession(ctx context.Context, input domainprovider.P
 		if claims, err := s.parseRawProxyJWTClaims(raw, now); err == nil {
 			exp := now.Add(proxySessionTTL)
 			if claims.ExpiresAt != nil {
-				exp = claims.ExpiresAt.Time.UTC()
+				exp = claims.ExpiresAt.UTC()
 			}
 			_ = s.proxyTickets().RevokeProxySessionJTI(ctx, claims.ID, provider.ID, exp, now)
 			if sourceSessionID == "" {

@@ -31,41 +31,26 @@ func (a *capturePortalAudit) Record(_ context.Context, entry domainaudit.Entry) 
 	return nil
 }
 
-func TestW7PortalRequiresStepUpDisabledProviderAuditAndRecentFiltering(t *testing.T) {
-	now := time.Date(2026, 12, 6, 4, 0, 0, 0, time.UTC)
+func newW7PortalTestFixture(now time.Time) (*Service, *capturePortalAudit) {
 	baseRepo := &memoryPortalRepo{
 		applications: map[string]domainportal.Application{
 			"app-mfa": {
-				ID:            "app-mfa",
-				Slug:          "vault",
-				Name:          "Vault",
-				ProviderType:  domainportal.ProviderTypeOIDC,
-				ProviderID:    "prov-enabled",
-				LaunchURL:     "https://vault.example.org/login",
-				PortalVisible: true,
-				Status:        domainportal.ApplicationStatusEnabled,
-				Metadata: map[string]any{
-					"accessPolicy": map[string]any{"requireMfa": true},
-				},
+				ID: "app-mfa", Slug: "vault", Name: "Vault",
+				ProviderType: domainportal.ProviderTypeOIDC, ProviderID: "prov-enabled",
+				LaunchURL: "https://vault.example.org/login", PortalVisible: true,
+				Status:   domainportal.ApplicationStatusEnabled,
+				Metadata: map[string]any{"accessPolicy": map[string]any{"requireMfa": true}},
 			},
 			"app-disabled-provider": {
-				ID:            "app-disabled-provider",
-				Slug:          "legacy",
-				Name:          "Legacy",
-				ProviderType:  domainportal.ProviderTypeOIDC,
-				ProviderID:    "prov-disabled",
-				LaunchURL:     "https://legacy.example.org/login",
-				PortalVisible: true,
-				Status:        domainportal.ApplicationStatusEnabled,
+				ID: "app-disabled-provider", Slug: "legacy", Name: "Legacy",
+				ProviderType: domainportal.ProviderTypeOIDC, ProviderID: "prov-disabled",
+				LaunchURL: "https://legacy.example.org/login", PortalVisible: true,
+				Status: domainportal.ApplicationStatusEnabled,
 			},
 			"app-open": {
-				ID:            "app-open",
-				Slug:          "docs",
-				Name:          "Docs",
-				ProviderType:  domainportal.ProviderTypeLink,
-				LaunchURL:     "https://docs.example.org",
-				PortalVisible: true,
-				Status:        domainportal.ApplicationStatusEnabled,
+				ID: "app-open", Slug: "docs", Name: "Docs",
+				ProviderType: domainportal.ProviderTypeLink, LaunchURL: "https://docs.example.org",
+				PortalVisible: true, Status: domainportal.ApplicationStatusEnabled,
 			},
 		},
 		launches: []domainportal.ApplicationLaunch{
@@ -75,41 +60,35 @@ func TestW7PortalRequiresStepUpDisabledProviderAuditAndRecentFiltering(t *testin
 	}
 	repo := &providerCheckedPortalRepo{
 		memoryPortalRepo: baseRepo,
-		enabledProviders: map[string]bool{
-			"prov-enabled":  true,
-			"prov-disabled": false,
-		},
+		enabledProviders: map[string]bool{"prov-enabled": true, "prov-disabled": false},
 	}
 	audit := &capturePortalAudit{}
-	svc := New(repo, nil, audit)
+	return New(repo, nil, audit), audit
+}
+
+func TestW7PortalRequiresStepUpDisabledProviderAuditAndRecentFiltering(t *testing.T) {
+	now := time.Date(2026, 12, 6, 4, 0, 0, 0, time.UTC)
+	svc, audit := newW7PortalTestFixture(now)
 	principal := domainidentity.Principal{UserID: "usr-1", UserName: "alice"}
 
-	// Without MFA: app-mfa stays visible with RequiresStepUp=true; app-disabled-provider is excluded!
 	noMFACtx := WithAccessPolicyContext(context.Background(), domainportal.AccessPolicyContext{
 		SourceIP: "10.0.0.1", MFAAuthenticated: false, Now: now,
 	})
 	items, err := svc.ListPortalApplications(noMFACtx, principal)
-	if err != nil {
-		t.Fatalf("ListPortalApplications err = %v", err)
-	}
-	if len(items) != 2 {
-		t.Fatalf("ListPortalApplications len = %d, want 2 (%#v)", len(items), items)
+	if err != nil || len(items) != 2 {
+		t.Fatalf("ListPortalApplications = (%d, %v), want 2", len(items), err)
 	}
 	byID := map[string]domainportal.Application{}
 	for _, item := range items {
 		byID[item.ID] = item
 	}
-	if !byID["app-mfa"].RequiresStepUp {
-		t.Fatal("expected app-mfa to have RequiresStepUp=true when MFA not completed")
-	}
-	if byID["app-open"].RequiresStepUp {
-		t.Fatal("expected app-open to have RequiresStepUp=false")
+	if !byID["app-mfa"].RequiresStepUp || byID["app-open"].RequiresStepUp {
+		t.Fatalf("unexpected RequiresStepUp flags: mfa=%v open=%v", byID["app-mfa"].RequiresStepUp, byID["app-open"].RequiresStepUp)
 	}
 	if _, found := byID["app-disabled-provider"]; found {
 		t.Fatal("app bound to disabled provider must not appear in portal")
 	}
 
-	// Launching app-mfa without MFA returns ErrMFARequired and records a denied audit entry!
 	if _, err := svc.Launch(noMFACtx, principal, "app-mfa"); !errors.Is(err, apperrors.ErrMFARequired) {
 		t.Fatalf("Launch app-mfa without MFA err = %v, want ErrMFARequired", err)
 	}
@@ -117,7 +96,6 @@ func TestW7PortalRequiresStepUpDisabledProviderAuditAndRecentFiltering(t *testin
 		t.Fatalf("expected denied portal.launch audit entry, got %#v", audit.entries)
 	}
 
-	// With MFA: app-mfa has RequiresStepUp=false and Launch succeeds.
 	mfaCtx := WithAccessPolicyContext(context.Background(), domainportal.AccessPolicyContext{
 		SourceIP: "10.0.0.1", MFAAuthenticated: true, Now: now,
 	})
@@ -125,13 +103,9 @@ func TestW7PortalRequiresStepUpDisabledProviderAuditAndRecentFiltering(t *testin
 	if err != nil || decision.Decision != "allow" || decision.Application.RequiresStepUp {
 		t.Fatalf("Launch app-mfa with MFA = (%#v, %v)", decision, err)
 	}
-
-	// Disabled provider denies GetPortalApplication and Launch.
 	if _, err := svc.GetPortalApplication(mfaCtx, principal, "app-disabled-provider"); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("GetPortalApplication disabled provider err = %v, want ErrAccessDenied", err)
 	}
-
-	// ListRecent filters out app-disabled-provider by live permissions.
 	recent, err := svc.ListRecent(noMFACtx, principal, 10)
 	if err != nil {
 		t.Fatalf("ListRecent err = %v", err)

@@ -647,8 +647,8 @@ func TestRefreshRejectsDuplicateRefreshCookie(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
-	ctx.Request.AddCookie(&http.Cookie{Name: refreshCookieName, Value: "attacker-refresh"})
-	ctx.Request.AddCookie(&http.Cookie{Name: refreshCookieName, Value: "victim-refresh"})
+	ctx.Request.AddCookie(&http.Cookie{Name: refreshCookieName, Value: "attacker-refresh", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	ctx.Request.AddCookie(&http.Cookie{Name: refreshCookieName, Value: "victim-refresh", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 
 	handler.Refresh(ctx)
 

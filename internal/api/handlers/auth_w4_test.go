@@ -99,7 +99,7 @@ func TestW4ProviderLoginAndCallbackBindBrowserTxCookieAndAcceptDingTalkAuthCode(
 	cbReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/dt-1/callback?state=st-1&authCode=dt-code-7", nil)
 	cbReq.RemoteAddr = "127.0.0.1:12345"
 	cbReq.Header.Set("X-Forwarded-Proto", "https")
-	cbReq.AddCookie(&http.Cookie{Name: hostFederationTxCookieName, Value: txCookie.Value})
+	cbReq.AddCookie(&http.Cookie{Name: hostFederationTxCookieName, Value: txCookie.Value, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	router.ServeHTTP(cbRec, cbReq)
 
 	if cbRec.Code != http.StatusTemporaryRedirect {

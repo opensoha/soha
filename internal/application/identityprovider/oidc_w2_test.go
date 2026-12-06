@@ -131,13 +131,9 @@ func TestW2OIDCTokenTypeIsolationAndStandardClaims(t *testing.T) {
 		Scope: "openid profile email groups offline_access", State: rawState, Nonce: rawNonce,
 		CodeChallenge: pkceChallenge(verifier), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
 	})
-	if err != nil {
-		t.Fatalf("Authorize: %v", err)
+	if err != nil || auth.State != rawState {
+		t.Fatalf("Authorize = (%+v, %v), want state %q", auth, err, rawState)
 	}
-	if auth.State != rawState {
-		t.Fatalf("state altered: got %q, want %q", auth.State, rawState)
-	}
-
 	tokens, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType: "authorization_code", Code: auth.Code, RedirectURI: "https://app.example/callback",
 		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: verifier,
@@ -145,49 +141,35 @@ func TestW2OIDCTokenTypeIsolationAndStandardClaims(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
+	assertW2TokenHeadersAndIDClaims(t, tokens, rawNonce, authAt)
+	assertW2TokenIsolationUserInfoAndRefresh(t, ctx, service, tokens)
+}
 
-	// Verify JWT headers: RFC 9068 typ="at+jwt" for access token vs "JWT" for ID token.
+func assertW2TokenHeadersAndIDClaims(t *testing.T, tokens domainprovider.TokenResponse, rawNonce string, authAt time.Time) {
+	t.Helper()
 	accessUnverified, _, err := jwt.NewParser().ParseUnverified(tokens.AccessToken, jwt.MapClaims{})
-	if err != nil {
-		t.Fatalf("parse access token header: %v", err)
-	}
-	if accessUnverified.Header["typ"] != "at+jwt" || accessUnverified.Header["alg"] != "RS256" {
-		t.Fatalf("access token header = %#v, want typ=at+jwt alg=RS256", accessUnverified.Header)
+	if err != nil || accessUnverified.Header["typ"] != "at+jwt" || accessUnverified.Header["alg"] != "RS256" {
+		t.Fatalf("access token header = %#v, err=%v", accessUnverified, err)
 	}
 	idClaimsMap := jwt.MapClaims{}
 	idUnverified, _, err := jwt.NewParser().ParseUnverified(tokens.IDToken, idClaimsMap)
-	if err != nil {
-		t.Fatalf("parse ID token header: %v", err)
-	}
-	if idUnverified.Header["typ"] != "JWT" || idUnverified.Header["alg"] != "RS256" {
-		t.Fatalf("ID token header = %#v, want typ=JWT alg=RS256", idUnverified.Header)
+	if err != nil || idUnverified.Header["typ"] != "JWT" || idUnverified.Header["alg"] != "RS256" {
+		t.Fatalf("ID token header = %#v, err=%v", idUnverified, err)
 	}
 	if _, hasNBF := idClaimsMap["nbf"]; hasNBF {
 		t.Fatalf("ID token must omit nbf claim, got %#v", idClaimsMap["nbf"])
 	}
-	if idClaimsMap["nonce"] != rawNonce {
-		t.Fatalf("ID token nonce = %q, want %q", idClaimsMap["nonce"], rawNonce)
-	}
-	if idClaimsMap["azp"] != "client-1" {
-		t.Fatalf("ID token azp = %v, want client-1", idClaimsMap["azp"])
-	}
-	if idClaimsMap["at_hash"] != computeOIDCATHash(tokens.AccessToken) {
-		t.Fatalf("ID token at_hash = %v, want %q", idClaimsMap["at_hash"], computeOIDCATHash(tokens.AccessToken))
-	}
-	if idClaimsMap["preferred_username"] != "ada.lovelace" {
-		t.Fatalf("preferred_username = %v, want ada.lovelace", idClaimsMap["preferred_username"])
-	}
-	if idClaimsMap["email_verified"] != true {
-		t.Fatalf("email_verified = %v, want true", idClaimsMap["email_verified"])
-	}
-	if idClaimsMap["acr"] != "urn:soha:acr:mfa" {
-		t.Fatalf("acr = %v, want urn:soha:acr:mfa", idClaimsMap["acr"])
-	}
-	if int64(idClaimsMap["auth_time"].(float64)) != authAt.Unix() {
+	authTimeFloat, ok := idClaimsMap["auth_time"].(float64)
+	if !ok || int64(authTimeFloat) != authAt.Unix() {
 		t.Fatalf("auth_time = %v, want %d (AuthenticatedAt)", idClaimsMap["auth_time"], authAt.Unix())
 	}
+	if idClaimsMap["nonce"] != rawNonce || idClaimsMap["azp"] != "client-1" || idClaimsMap["at_hash"] != computeOIDCATHash(tokens.AccessToken) || idClaimsMap["preferred_username"] != "ada.lovelace" || idClaimsMap["email_verified"] != true || idClaimsMap["acr"] != "urn:soha:acr:mfa" {
+		t.Fatalf("unexpected ID token claims: %#v", idClaimsMap)
+	}
+}
 
-	// Token confusion prevention: ID token rejected by UserInfo, access token rejected as id_token_hint.
+func assertW2TokenIsolationUserInfoAndRefresh(t *testing.T, ctx context.Context, service *Service, tokens domainprovider.TokenResponse) {
+	t.Helper()
 	if _, err := service.UserInfo(ctx, "https://soha.example", tokens.IDToken); err == nil {
 		t.Fatal("UserInfo accepted ID token")
 	}
@@ -196,23 +178,14 @@ func TestW2OIDCTokenTypeIsolationAndStandardClaims(t *testing.T) {
 	}); err == nil {
 		t.Fatal("EndSession accepted access token as id_token_hint")
 	}
-
-	// UserInfo includes preferred_username, email_verified, and groups.
 	info, err := service.UserInfo(ctx, "https://soha.example", tokens.AccessToken)
-	if err != nil {
-		t.Fatalf("UserInfo: %v", err)
+	if err != nil || info.PreferredUsername != "ada.lovelace" || info.EmailVerified == nil || !*info.EmailVerified || len(info.Groups) != 3 {
+		t.Fatalf("UserInfo = (%#v, %v)", info, err)
 	}
-	if info.PreferredUsername != "ada.lovelace" || info.EmailVerified == nil || !*info.EmailVerified || len(info.Groups) != 3 {
-		t.Fatalf("UserInfo = %#v", info)
-	}
-
-	// Refresh token introspection returns active=true with token_type="refresh_token".
 	intro, err := service.Introspect(ctx, "https://soha.example", tokens.RefreshToken, domainprovider.ClientAuthInput{ClientID: "client-1", ClientSecret: "secret-1"})
 	if err != nil || !intro.Active || intro.TokenType != "refresh_token" {
 		t.Fatalf("refresh Introspect = %+v, err=%v", intro, err)
 	}
-
-	// Refresh scope narrowing succeeds for subset and fails with invalid_scope for escalation.
 	narrowed, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType: "refresh_token", RefreshToken: tokens.RefreshToken, Scope: "openid email",
 		ClientID: "client-1", ClientSecret: "secret-1",
@@ -283,19 +256,12 @@ func TestW2OIDCES256AndRedirectValidationAndPublicRevokeAndSecretBounds(t *testi
 	ctx := context.Background()
 	repo := newMemoryRepo(t)
 	repo.provider.Config = map[string]any{"signingAlgorithm": "ES256"}
-	users := &w2Users{
-		authTime: time.Now().UTC().Add(-10 * time.Minute),
-		lastSeen: time.Now().UTC(), // fresh lastSeen, stale authTime
-	}
+	users := &w2Users{authTime: time.Now().UTC().Add(-10 * time.Minute), lastSeen: time.Now().UTC()}
 	service := New(repo, users, identityProviderTestPermissions(), nil, "test-encryption-key-32-bytes-long")
 
-	// ES256 signing algorithm honored when configured.
 	jwks, err := service.JWKS(ctx)
-	if err != nil {
-		t.Fatalf("JWKS: %v", err)
-	}
-	if len(jwks.Keys) != 0 {
-		t.Fatalf("expected 0 keys before key creation, got %d", len(jwks.Keys))
+	if err != nil || len(jwks.Keys) != 0 {
+		t.Fatalf("initial JWKS = (%d, %v), want 0", len(jwks.Keys), err)
 	}
 	if _, _, err := service.ensureSigningKey(ctx, repo.provider); err != nil {
 		t.Fatalf("ensureSigningKey ES256: %v", err)
@@ -305,7 +271,6 @@ func TestW2OIDCES256AndRedirectValidationAndPublicRevokeAndSecretBounds(t *testi
 		t.Fatalf("ES256 JWKS = %#v, err=%v", jwks.Keys, err)
 	}
 
-	// max_age checks AuthenticatedAt, NOT LastSeenAt.
 	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~MAXAGE0"
 	_, err = service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid",
@@ -316,7 +281,11 @@ func TestW2OIDCES256AndRedirectValidationAndPublicRevokeAndSecretBounds(t *testi
 		t.Fatalf("stale AuthenticatedAt with fresh LastSeenAt error = %v, want AuthorizeReauthError", err)
 	}
 
-	// Malformed redirect URIs rejected.
+	assertW2RedirectAndPKCEAndPublicRevoke(t, ctx, repo, users, service, verifier)
+}
+
+func assertW2RedirectAndPKCEAndPublicRevoke(t *testing.T, ctx context.Context, repo *memoryRepo, users *w2Users, service *Service, verifier string) {
+	t.Helper()
 	for _, bad := range []string{
 		"https://user:pass@app.example/cb",
 		"https://app.example/a\\b",
@@ -328,33 +297,24 @@ func TestW2OIDCES256AndRedirectValidationAndPublicRevokeAndSecretBounds(t *testi
 			t.Fatalf("validRedirectURI(%q) = true, want false", bad)
 		}
 	}
-
-	// RFC 8252 loopback dynamic ports allowed for public clients only.
 	pubClient := domainprovider.OIDCClient{ClientType: domainprovider.OIDCClientTypePublic, RedirectURIs: []string{"http://127.0.0.1/cb", "http://[::1]/cb"}}
 	confClient := domainprovider.OIDCClient{ClientType: domainprovider.OIDCClientTypeConfidential, RedirectURIs: []string{"http://127.0.0.1/cb"}}
-	if !redirectURIAllowed(pubClient, "http://127.0.0.1:49152/cb") || !redirectURIAllowed(pubClient, "http://[::1]:55555/cb") {
-		t.Fatal("public client should allow RFC 8252 dynamic loopback ports")
-	}
-	if redirectURIAllowed(confClient, "http://127.0.0.1:49152/cb") {
-		t.Fatal("confidential client must not allow dynamic loopback ports")
+	if !redirectURIAllowed(pubClient, "http://127.0.0.1:49152/cb") || !redirectURIAllowed(pubClient, "http://[::1]:55555/cb") || redirectURIAllowed(confClient, "http://127.0.0.1:49152/cb") {
+		t.Fatal("unexpected RFC 8252 loopback port redirect behavior")
 	}
 
-	// PKCE with RequirePKCE=false still validates code_challenge when sent (and rejects missing method / plain cleanly).
 	repo.client.RequirePKCE = false
 	users.authTime = time.Now().UTC()
-	_, err = service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
+	_, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid",
 		CodeChallenge: pkceChallenge(verifier), CodeChallengeMethod: "", PlatformSessionID: "platform-1",
 	})
 	var redirectErr *domainprovider.AuthorizeRedirectError
 	if !errors.As(err, &redirectErr) || redirectErr.Code != "invalid_request" {
-		t.Fatalf("plain PKCE when RequirePKCE=false error = %v, want invalid_request redirect error", err)
+		t.Fatalf("plain PKCE when RequirePKCE=false error = %v, want invalid_request", err)
 	}
 
-	// Public client can revoke its own token using client_id only.
-	repo.client.ClientType = domainprovider.OIDCClientTypePublic
-	repo.client.ClientSecretHash = ""
-	repo.client.RequirePKCE = true
+	repo.client.ClientType, repo.client.ClientSecretHash, repo.client.RequirePKCE = domainprovider.OIDCClientTypePublic, "", true
 	auth, err := service.Authorize(ctx, "https://soha.example", users.principal(), domainprovider.AuthorizeInput{
 		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid",
 		CodeChallenge: pkceChallenge(verifier), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
@@ -375,8 +335,6 @@ func TestW2OIDCES256AndRedirectValidationAndPublicRevokeAndSecretBounds(t *testi
 	if _, err := service.UserInfo(ctx, "https://soha.example", pubTokens.AccessToken); err == nil {
 		t.Fatal("public client revoked token remained active")
 	}
-
-	// Custom client secret > 72 bytes rejected cleanly as ErrInvalidArgument (400).
 	if err := validateOIDCClientSecretLength(strings.Repeat("a", 73)); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("secret > 72 bytes error = %v, want ErrInvalidArgument", err)
 	}

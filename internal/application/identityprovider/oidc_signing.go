@@ -10,7 +10,6 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -252,23 +251,27 @@ func computeOIDCATHash(accessToken string) string {
 }
 
 func ecPublicJWK(publicKey ecdsa.PublicKey, kid string) map[string]any {
+	raw, err := publicKey.Bytes()
+	var xPart, yPart []byte
+	if err == nil && len(raw) == 65 && raw[0] == 0x04 {
+		xPart = raw[1:33]
+		yPart = raw[33:65]
+	}
 	return map[string]any{
 		"kty": "EC",
 		"use": "sig",
 		"kid": kid,
 		"alg": domainprovider.OIDCSigningAlgES256,
 		"crv": "P-256",
-		"x":   base64urlUInt(publicKey.X),
-		"y":   base64urlUInt(publicKey.Y),
+		"x":   base64.RawURLEncoding.EncodeToString(xPart),
+		"y":   base64.RawURLEncoding.EncodeToString(yPart),
 	}
 }
 
 func rsaPublicJWK(publicKey *rsa.PublicKey, kid string) map[string]any {
-	eBuf := make([]byte, 8)
-	binary.BigEndian.PutUint64(eBuf, uint64(publicKey.E))
-	trimmedE := eBuf
-	for len(trimmedE) > 1 && trimmedE[0] == 0 {
-		trimmedE = trimmedE[1:]
+	trimmedE := big.NewInt(int64(publicKey.E)).Bytes()
+	if len(trimmedE) == 0 {
+		trimmedE = []byte{0}
 	}
 	return map[string]any{
 		"kty": "RSA",
@@ -309,14 +312,22 @@ func publicKeyFromJWK(jwk map[string]any) (crypto.PublicKey, string, error) {
 		xValue, _ := jwk["x"].(string)
 		yValue, _ := jwk["y"].(string)
 		xBytes, err := base64.RawURLEncoding.DecodeString(xValue)
-		if err != nil || len(xBytes) == 0 {
+		if err != nil || len(xBytes) == 0 || len(xBytes) > 32 {
 			return nil, "", errors.New("invalid ec jwk x")
 		}
 		yBytes, err := base64.RawURLEncoding.DecodeString(yValue)
-		if err != nil || len(yBytes) == 0 {
+		if err != nil || len(yBytes) == 0 || len(yBytes) > 32 {
 			return nil, "", errors.New("invalid ec jwk y")
 		}
-		return &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(xBytes), Y: new(big.Int).SetBytes(yBytes)}, domainprovider.OIDCSigningAlgES256, nil
+		uncompressed := make([]byte, 65)
+		uncompressed[0] = 0x04
+		copy(uncompressed[1+32-len(xBytes):33], xBytes)
+		copy(uncompressed[33+32-len(yBytes):65], yBytes)
+		pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), uncompressed)
+		if err != nil {
+			return nil, "", fmt.Errorf("invalid ec jwk public key: %w", err)
+		}
+		return pub, domainprovider.OIDCSigningAlgES256, nil
 	default:
 		return nil, "", fmt.Errorf("unsupported jwk key type: %s", kty)
 	}

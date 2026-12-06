@@ -1820,6 +1820,7 @@ func (r *Runner) prepareWorkspace(ctx context.Context, task ExecutionTask) (stri
 		return workspacePath, "", nil, logs, fmt.Errorf("create workspace: %w", err)
 	}
 	if workspacePath != absRoot {
+		// #nosec G302 -- Workspace directory requires owner execute (0700) for traversal.
 		if err := os.Chmod(workspacePath, 0o700); err != nil {
 			return workspacePath, "", nil, logs, fmt.Errorf("tighten workspace permissions: %w", err)
 		}

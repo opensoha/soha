@@ -78,6 +78,7 @@ func TestW4IdentifierOnlyRefusesSilentEmailMergeAndDisambiguatesUsername(t *test
 	repo.emailToID["ada@example.com"] = "local-1"
 	svc := newW4Service(repo)
 
+	// #nosec G101 -- Test fixture OAuth client settings, not real credentials.
 	provider := domainsettings.LoginProviderSettings{ID: "oidc-main", Type: "oidc", Enabled: true}
 	_, err := svc.reconcileOIDCUser(ctx, oidcProfile{
 		Sub: "oidc-sub-1", Email: "ada@example.com", EmailVerified: true, Name: "Ada OIDC",
@@ -104,6 +105,7 @@ func TestW4IdentifierOnlyRefusesSilentEmailMergeAndDisambiguatesUsername(t *test
 
 func TestW4EmailVerifiedLinkPolicyGuards(t *testing.T) {
 	ctx := context.Background()
+	// #nosec G101 -- Test fixture OAuth client settings, not real credentials.
 	provider := domainsettings.LoginProviderSettings{
 		ID: "oidc-main", Type: "oidc", Enabled: true,
 		UserMatchingMode: domainsettings.UserMatchingModeEmailVerifiedLink,
@@ -280,6 +282,7 @@ func TestW4RoleSyncAllowlistBlocksPrivilegedByDefault(t *testing.T) {
 func TestW4FederationTxBindingAndAccountLinkActorAndDefaultReturnTo(t *testing.T) {
 	ctx := context.Background()
 	repo := newW4FederationRepo()
+	// #nosec G101 -- Test fixture OAuth client settings, not real credentials.
 	provider := domainsettings.LoginProviderSettings{
 		ID: "oauth-main", Type: "oauth2", Enabled: true,
 		ClientID: "cid", ClientSecret: "csec",
@@ -331,10 +334,18 @@ func TestW4SafeOAuthHTTPClientBlocksPrivateAndRedirects(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := client.Get(srv.URL); err == nil || !strings.Contains(err.Error(), "blocked") {
+	resp1, err := client.Get(srv.URL)
+	if resp1 != nil {
+		_ = resp1.Body.Close()
+	}
+	if err == nil || !strings.Contains(err.Error(), "blocked") {
 		t.Fatalf("loopback request err = %v, want SSRF blocked error", err)
 	}
-	if _, err := client.Get("http://169.254.169.254/latest/meta-data/"); err == nil || !strings.Contains(err.Error(), "blocked") {
+	resp2, err := client.Get("http://169.254.169.254/latest/meta-data/")
+	if resp2 != nil {
+		_ = resp2.Body.Close()
+	}
+	if err == nil || !strings.Contains(err.Error(), "blocked") {
 		t.Fatalf("IMDS request err = %v, want SSRF blocked error", err)
 	}
 	if err := client.CheckRedirect(&http.Request{}, nil); !errors.Is(err, http.ErrUseLastResponse) {
@@ -342,28 +353,31 @@ func TestW4SafeOAuthHTTPClientBlocksPrivateAndRedirects(t *testing.T) {
 	}
 }
 
-func TestW4OIDCPKCEAZPUserInfoSubAndProviderCache(t *testing.T) {
+type w4OIDCMockState struct {
+	issuer          string
+	discoveryHits   atomic.Int32
+	gotCodeVerifier string
+	tokenAZP        string
+	userInfoSub     string
+	callbackNonce   string
+}
+
+func newW4OIDCMockServer(t *testing.T, state *w4OIDCMockState) *httptest.Server {
+	t.Helper()
 	signingKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
 	const kid = "w4-oidc-key"
-	var issuer string
-	var discoveryHits atomic.Int32
-	var gotCodeVerifier string
-	var tokenAZP string
-	var userInfoSub string
-	var callbackNonce string
-
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/.well-known/openid-configuration":
-			discoveryHits.Add(1)
+			state.discoveryHits.Add(1)
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"issuer": issuer, "authorization_endpoint": issuer + "/authorize",
-				"token_endpoint": issuer + "/token", "jwks_uri": issuer + "/keys",
-				"userinfo_endpoint":        issuer + "/userinfo",
+				"issuer": state.issuer, "authorization_endpoint": state.issuer + "/authorize",
+				"token_endpoint": state.issuer + "/token", "jwks_uri": state.issuer + "/keys",
+				"userinfo_endpoint":        state.issuer + "/userinfo",
 				"response_types_supported": []string{"code"}, "subject_types_supported": []string{"public"},
 				"id_token_signing_alg_values_supported": []string{"RS256"},
 			})
@@ -375,14 +389,14 @@ func TestW4OIDCPKCEAZPUserInfoSubAndProviderCache(t *testing.T) {
 			}}})
 		case "/token":
 			_ = r.ParseForm()
-			gotCodeVerifier = r.FormValue("code_verifier")
+			state.gotCodeVerifier = r.FormValue("code_verifier")
 			now := time.Now().UTC()
 			claims := jwt.MapClaims{
-				"iss": issuer, "sub": "real-sub", "aud": []string{"soha-client", "other-aud"},
-				"nonce": callbackNonce, "iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+				"iss": state.issuer, "sub": "real-sub", "aud": []string{"soha-client", "other-aud"},
+				"nonce": state.callbackNonce, "iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
 			}
-			if tokenAZP != "" {
-				claims["azp"] = tokenAZP
+			if state.tokenAZP != "" {
+				claims["azp"] = state.tokenAZP
 			}
 			tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 			tok.Header["kid"] = kid
@@ -392,19 +406,25 @@ func TestW4OIDCPKCEAZPUserInfoSubAndProviderCache(t *testing.T) {
 			})
 		case "/userinfo":
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"sub": userInfoSub, "email": "spoofed@example.com", "name": "Spoofed Name",
+				"sub": state.userInfoSub, "email": "spoofed@example.com", "name": "Spoofed Name",
 			})
 		default:
 			http.NotFound(w, r)
 		}
 	}))
+	state.issuer = srv.URL
+	return srv
+}
+
+func TestW4OIDCPKCEAZPUserInfoSubAndProviderCache(t *testing.T) {
+	state := &w4OIDCMockState{}
+	srv := newW4OIDCMockServer(t, state)
 	defer srv.Close()
-	issuer = srv.URL
 
 	provider := domainsettings.LoginProviderSettings{
 		ID: "oidc-w4", Name: "OIDC W4", Type: "oidc", Enabled: true,
-		ClientID: "soha-client", ClientSecret: "secret", Issuer: issuer,
-		RedirectURL: issuer + "/cb", FrontendRedirectURL: "/login/callback",
+		ClientID: "soha-client", ClientSecret: "secret", Issuer: state.issuer,
+		RedirectURL: state.issuer + "/cb", FrontendRedirectURL: "/login/callback",
 		Scopes: []string{"openid", "profile", "email"},
 	}
 	repo := newW4FederationRepo()
@@ -412,141 +432,144 @@ func TestW4OIDCPKCEAZPUserInfoSubAndProviderCache(t *testing.T) {
 	svc.httpClient = srv.Client()
 	svc.settings = loginProviderSettingsStub{providers: map[string]domainsettings.LoginProviderSettings{provider.ID: provider}}
 
-	// 1) azp mismatch rejected even with valid aud & signature.
-	tokenAZP = "wrong-client"
+	state.tokenAZP = "wrong-client"
 	authURL, err := svc.BeginProviderLogin(context.Background(), provider.ID, "/")
 	if err != nil {
 		t.Fatalf("BeginProviderLogin() error = %v", err)
 	}
-	state := queryValue(t, authURL, "state")
-	callbackNonce = queryValue(t, authURL, "nonce")
+	st := queryValue(t, authURL, "state")
+	state.callbackNonce = queryValue(t, authURL, "nonce")
 	if queryValue(t, authURL, "code_challenge_method") != "S256" {
 		t.Fatalf("missing PKCE S256 in %s", authURL)
 	}
-	if _, err := svc.HandleProviderCallback(context.Background(), provider.ID, state, "code-azp"); !errors.Is(err, apperrors.ErrUnauthorized) {
+	if _, err := svc.HandleProviderCallback(context.Background(), provider.ID, st, "code-azp"); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("azp mismatch error = %v, want ErrUnauthorized", err)
 	}
-	if gotCodeVerifier == "" {
+	if state.gotCodeVerifier == "" {
 		t.Fatal("expected outbound code_verifier on token exchange")
 	}
 
-	// 2) Valid azp + mismatched UserInfo sub ignores spoofed UserInfo email/name; discovery stays cached.
-	tokenAZP = "soha-client"
-	userInfoSub = "different-sub"
+	state.tokenAZP = "soha-client"
+	state.userInfoSub = "different-sub"
 	authURL2, err := svc.BeginProviderLogin(context.Background(), provider.ID, "/")
 	if err != nil {
 		t.Fatalf("second BeginProviderLogin() error = %v", err)
 	}
-	state2 := queryValue(t, authURL2, "state")
-	callbackNonce = queryValue(t, authURL2, "nonce")
-	if _, err := svc.HandleProviderCallback(context.Background(), provider.ID, state2, "code-ok"); err != nil {
+	st2 := queryValue(t, authURL2, "state")
+	state.callbackNonce = queryValue(t, authURL2, "nonce")
+	if _, err := svc.HandleProviderCallback(context.Background(), provider.ID, st2, "code-ok"); err != nil {
 		t.Fatalf("valid OIDC callback error = %v", err)
 	}
-	if discoveryHits.Load() != 1 {
-		t.Fatalf("OIDC discovery hits = %d, want 1 (cached)", discoveryHits.Load())
+	if state.discoveryHits.Load() != 1 {
+		t.Fatalf("OIDC discovery hits = %d, want 1 (cached)", state.discoveryHits.Load())
 	}
 	ident, ok := repo.identities["oidc|oidc-w4|real-sub"]
-	if !ok {
-		t.Fatal("expected persisted oidc identity")
-	}
-	if repo.usersByID[ident.UserID].Email == "spoofed@example.com" {
-		t.Fatal("UserInfo with mismatched sub was merged into user profile")
+	if !ok || repo.usersByID[ident.UserID].Email == "spoofed@example.com" {
+		t.Fatalf("unexpected persisted oidc identity: ok=%v user=%#v", ok, repo.usersByID[ident.UserID])
 	}
 }
 
 func TestW4DingTalkFeishuAndWeComFixes(t *testing.T) {
 	ctx := context.Background()
-
 	t.Run("DingTalk v1.0 JSON token exchange and x-acs header", func(t *testing.T) {
-		var gotAuthHeader string
-		var gotTokenReq map[string]any
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			switch r.URL.Path {
-			case "/v1.0/oauth2/userAccessToken":
-				_ = json.NewDecoder(r.Body).Decode(&gotTokenReq)
-				_ = json.NewEncoder(w).Encode(map[string]any{"accessToken": "dt-access-1", "expireIn": 7200})
-			case "/v1.0/contact/users/me":
-				gotAuthHeader = r.Header.Get("x-acs-dingtalk-access-token")
-				_ = json.NewEncoder(w).Encode(map[string]any{"unionId": "dt-u1", "nick": "DingUser", "email": "dt@example.com"})
-			default:
-				http.NotFound(w, r)
-			}
-		}))
-		defer srv.Close()
-
-		svc := &Service{httpClient: srv.Client()}
-		provider := domainsettings.LoginProviderSettings{
-			ID: "dt-1", Type: "dingtalk", ClientID: "app-key", ClientSecret: "app-sec",
-			TokenURL: srv.URL + "/v1.0/oauth2/userAccessToken", UserInfoURL: srv.URL + "/v1.0/contact/users/me",
-		}
-		tok, err := svc.exchangeDingTalkCode(ctx, provider, "auth-code-99")
-		if err != nil || tok.AccessToken != "dt-access-1" {
-			t.Fatalf("exchangeDingTalkCode() = %#v, %v", tok, err)
-		}
-		if gotTokenReq["clientId"] != "app-key" || gotTokenReq["code"] != "auth-code-99" || gotTokenReq["grantType"] != "authorization_code" {
-			t.Fatalf("unexpected DingTalk token payload: %#v", gotTokenReq)
-		}
-		profile, err := svc.fetchOAuth2Profile(ctx, provider, tok)
-		if err != nil {
-			t.Fatalf("fetchOAuth2Profile() error = %v", err)
-		}
-		if gotAuthHeader != "dt-access-1" || profile.ID != "dt-u1" || profile.Email != "dt@example.com" {
-			t.Fatalf("DingTalk profile = %#v, header = %q", profile, gotAuthHeader)
-		}
+		assertW4DingTalkExchange(t, ctx)
 	})
-
 	t.Run("Feishu non-zero code rejected and tenant token cached", func(t *testing.T) {
-		var tenantHits atomic.Int32
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			switch r.URL.Path {
-			case "/userinfo-err":
-				_ = json.NewEncoder(w).Encode(map[string]any{"code": 99991663, "msg": "invalid token"})
-			case "/userinfo-ok":
-				_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"open_id": "ou_1", "name": "Ada"}})
-			case "/open-apis/auth/v3/tenant_access_token/internal":
-				tenantHits.Add(1)
-				_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "tenant_access_token": "t-tok", "expire": 7200})
-			case "/open-apis/contact/v3/users/ou_1":
-				_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"user": map[string]any{"open_id": "ou_1", "department_ids": []string{"d1"}}}})
-			default:
-				http.NotFound(w, r)
-			}
-		}))
-		defer srv.Close()
-
-		svc := &Service{httpClient: srv.Client(), appTokens: newAppTokenCache()}
-		if _, err := svc.fetchOAuth2Profile(ctx, domainsettings.LoginProviderSettings{
-			ID: "fs-1", Type: "feishu", UserInfoURL: srv.URL + "/userinfo-err",
-		}, &oauth2.Token{AccessToken: "bad"}); err == nil {
-			t.Fatal("expected error for Feishu non-zero code response")
-		}
-
-		p := domainsettings.LoginProviderSettings{
-			ID: "fs-1", Type: "feishu", ClientID: "cid", ClientSecret: "csec",
-			UserInfoURL: srv.URL + "/userinfo-ok", SyncOrgsOnLogin: true, OrganizationField: "department_ids",
-		}
-		for i := 0; i < 2; i++ {
-			if _, err := svc.fetchOAuth2Profile(ctx, p, &oauth2.Token{AccessToken: "ok"}); err != nil {
-				t.Fatalf("fetchOAuth2Profile #%d error = %v", i, err)
-			}
-		}
-		if tenantHits.Load() != 1 {
-			t.Fatalf("Feishu tenant token hits = %d, want 1 (cached)", tenantHits.Load())
-		}
+		assertW4FeishuTenantTokenCache(t, ctx)
 	})
-
 	t.Run("WeCom authorize URL includes agentid", func(t *testing.T) {
-		raw := buildWecomAuthorizeURL(domainsettings.LoginProviderSettings{
-			ID: "wecom-1", Type: "wecom", ClientID: "corp-1", AgentID: "1000002",
-			AuthorizeURL: "https://open.weixin.qq.com/connect/oauth2/authorize",
-			RedirectURL:  "https://soha.example/api/v1/auth/login/wecom-1/callback",
-		}, "state-1")
-		parsed, err := url.Parse(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if parsed.Query().Get("agentid") != "1000002" {
-			t.Fatalf("WeCom authorize URL missing agentid: %s", raw)
-		}
+		assertW4WeComAgentID(t)
 	})
+}
+
+func assertW4DingTalkExchange(t *testing.T, ctx context.Context) {
+	t.Helper()
+	var gotAuthHeader string
+	var gotTokenReq map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1.0/oauth2/userAccessToken":
+			_ = json.NewDecoder(r.Body).Decode(&gotTokenReq)
+			_ = json.NewEncoder(w).Encode(map[string]any{"accessToken": "dt-access-1", "expireIn": 7200})
+		case "/v1.0/contact/users/me":
+			gotAuthHeader = r.Header.Get("x-acs-dingtalk-access-token")
+			_ = json.NewEncoder(w).Encode(map[string]any{"unionId": "dt-u1", "nick": "DingUser", "email": "dt@example.com"})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	svc := &Service{httpClient: srv.Client()}
+	provider := domainsettings.LoginProviderSettings{
+		ID: "dt-1", Type: "dingtalk", ClientID: "app-key", ClientSecret: "app-sec",
+		TokenURL: srv.URL + "/v1.0/oauth2/userAccessToken", UserInfoURL: srv.URL + "/v1.0/contact/users/me",
+	}
+	tok, err := svc.exchangeDingTalkCode(ctx, provider, "auth-code-99")
+	if err != nil || tok.AccessToken != "dt-access-1" {
+		t.Fatalf("exchangeDingTalkCode() = %#v, %v", tok, err)
+	}
+	if gotTokenReq["clientId"] != "app-key" || gotTokenReq["code"] != "auth-code-99" || gotTokenReq["grantType"] != "authorization_code" {
+		t.Fatalf("unexpected DingTalk token payload: %#v", gotTokenReq)
+	}
+	profile, err := svc.fetchOAuth2Profile(ctx, provider, tok)
+	if err != nil || gotAuthHeader != "dt-access-1" || profile.ID != "dt-u1" || profile.Email != "dt@example.com" {
+		t.Fatalf("DingTalk profile = %#v, header = %q, err = %v", profile, gotAuthHeader, err)
+	}
+}
+
+func assertW4FeishuTenantTokenCache(t *testing.T, ctx context.Context) {
+	t.Helper()
+	var tenantHits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/userinfo-err":
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 99991663, "msg": "invalid token"})
+		case "/userinfo-ok":
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"open_id": "ou_1", "name": "Ada"}})
+		case "/open-apis/auth/v3/tenant_access_token/internal":
+			tenantHits.Add(1)
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "tenant_access_token": "t-tok", "expire": 7200})
+		case "/open-apis/contact/v3/users/ou_1":
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"user": map[string]any{"open_id": "ou_1", "department_ids": []string{"d1"}}}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	svc := &Service{httpClient: srv.Client(), appTokens: newAppTokenCache()}
+	if _, err := svc.fetchOAuth2Profile(ctx, domainsettings.LoginProviderSettings{
+		ID: "fs-1", Type: "feishu", UserInfoURL: srv.URL + "/userinfo-err",
+	}, &oauth2.Token{AccessToken: "bad"}); err == nil {
+		t.Fatal("expected error for Feishu non-zero code response")
+	}
+	p := domainsettings.LoginProviderSettings{
+		ID: "fs-1", Type: "feishu", ClientID: "cid", ClientSecret: "csec",
+		UserInfoURL: srv.URL + "/userinfo-ok", SyncOrgsOnLogin: true, OrganizationField: "department_ids",
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := svc.fetchOAuth2Profile(ctx, p, &oauth2.Token{AccessToken: "ok"}); err != nil {
+			t.Fatalf("fetchOAuth2Profile #%d error = %v", i, err)
+		}
+	}
+	if tenantHits.Load() != 1 {
+		t.Fatalf("Feishu tenant token hits = %d, want 1 (cached)", tenantHits.Load())
+	}
+}
+
+func assertW4WeComAgentID(t *testing.T) {
+	t.Helper()
+	raw := buildWecomAuthorizeURL(domainsettings.LoginProviderSettings{
+		ID: "wecom-1", Type: "wecom", ClientID: "corp-1", AgentID: "1000002",
+		AuthorizeURL: "https://open.weixin.qq.com/connect/oauth2/authorize",
+		RedirectURL:  "https://soha.example/api/v1/auth/login/wecom-1/callback",
+	}, "state-1")
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Query().Get("agentid") != "1000002" {
+		t.Fatalf("WeCom authorize URL missing agentid: %s", raw)
+	}
 }

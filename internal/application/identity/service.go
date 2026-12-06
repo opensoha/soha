@@ -2466,7 +2466,7 @@ func (s *Service) syncExternalUserProfile(ctx context.Context, user *domainident
 	}
 	// Never replace a real email address with a synthetic *.login.local / *.oidc.local address.
 	if email := strings.ToLower(strings.TrimSpace(profile.Email)); email != "" && user.Email != email {
-		if !(isSyntheticFederationEmail(email) && strings.TrimSpace(user.Email) != "" && !isSyntheticFederationEmail(user.Email)) {
+		if !isSyntheticFederationEmail(email) || strings.TrimSpace(user.Email) == "" || isSyntheticFederationEmail(user.Email) {
 			user.Email = email
 			changed = true
 		}

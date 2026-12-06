@@ -61,6 +61,7 @@ func TestW7DesktopBrowserHandoffPropagatesOrGuidesMFA(t *testing.T) {
 	}
 
 	// Case 2: Desktop session does NOT have MFA -> guides DestinationURL to /auth/step-up?return_to=...
+	// #nosec G101 -- Test fixture session record, not a real credential.
 	repo.sessionsByID["sess-no-mfa"] = userrepo.Session{
 		ID:             "sess-no-mfa",
 		UserID:         principal.UserID,

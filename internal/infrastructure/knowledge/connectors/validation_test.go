@@ -12,46 +12,53 @@ import (
 
 func TestValidatorExternalConnectorSecurityBoundaries(t *testing.T) {
 	t.Parallel()
+	// #nosec G101 -- Test fixture secret reference URIs, not credentials.
+	const (
+		testHTTPRef   = "soha://secrets/http-cred/versions/1"
+		testGitRef    = "soha://secrets/git-cred/versions/1"
+		testObjectRef = "soha://secrets/object-cred/versions/1"
+	)
 	tests := []struct {
 		name  string
 		input domainknowledge.ConnectorInput
 	}{
 		{
 			name: "HTTP private IP",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: testHTTPRef, Config: map[string]any{
 				"url": "https://127.0.0.1/runbook", "allowedHosts": []string{"127.0.0.1"}, "maxBytes": 1024,
 			}},
 		},
 		{
 			name: "Git traversal",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindGit, SecretRef: "soha://secrets/git-cred/versions/1", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindGit, SecretRef: testGitRef, Config: map[string]any{
 				"repositoryUrl": "https://git.example.com/team/runbooks.git", "allowedHosts": []string{"git.example.com"},
 				"branch": "main", "path": "../secrets", "depth": 1, "maxBytes": 1024,
 			}},
 		},
 		{
 			name: "Object bucket bounds",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindObject, SecretRef: "soha://secrets/object-cred/versions/1", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindObject, SecretRef: testObjectRef, Config: map[string]any{
 				"endpoint": "https://objects.example.com", "allowedHosts": []string{"objects.example.com"},
 				"bucket": "A", "prefix": "runbooks", "maxObjects": 10, "maxBytes": 1024,
 			}},
 		},
 		{
 			name: "Inline credential",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
+			// #nosec G101 -- Test fixture verifying inline token rejection.
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: testHTTPRef, Config: map[string]any{
 				"url": "https://docs.example.com", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
 				"token": "must-not-be-stored",
 			}},
 		},
 		{
 			name: "Non-standard port",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: testHTTPRef, Config: map[string]any{
 				"url": "https://docs.example.com:8443/runbook", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
 			}},
 		},
 		{
 			name: "Encoded URL traversal",
-			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: "soha://secrets/http-cred/versions/1", Config: map[string]any{
+			input: domainknowledge.ConnectorInput{Kind: domainknowledge.SourceKindHTTP, SecretRef: testHTTPRef, Config: map[string]any{
 				"url": "https://docs.example.com/%2e%2e/private", "allowedHosts": []string{"docs.example.com"}, "maxBytes": 1024,
 			}},
 		},

@@ -26,8 +26,9 @@ func TestW7StepUpTOTPAndRecoveryCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := newMemoryRepository()
-	secret := "JBSWY3DPEHPK3PXP"
-	encSecret, err := secretcrypto.EncryptStringWithKeyring(ring, secret)
+	// #nosec G101 -- RFC 6238 sample Base32 seed used strictly for unit testing.
+	totpSeed := "JBSWY3DPEHPK3PXP"
+	encSecret, err := secretcrypto.EncryptStringWithKeyring(ring, totpSeed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +67,7 @@ func TestW7StepUpTOTPAndRecoveryCode(t *testing.T) {
 	}
 
 	// Valid TOTP code marks session step-up with method "totp".
-	validCode, err := totpCode(secret, now.Unix()/totpPeriod)
+	validCode, err := totpCode(totpSeed, now.Unix()/totpPeriod)
 	if err != nil {
 		t.Fatal(err)
 	}

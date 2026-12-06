@@ -133,6 +133,7 @@ func setHostOnlyProxyCookie(c *gin.Context, name, value string, maxAge int) {
 	if c == nil || strings.TrimSpace(name) == "" || value == "" || maxAge <= 0 {
 		return
 	}
+	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
 		Value:    value,
@@ -148,6 +149,7 @@ func clearHostOnlyProxyCookie(c *gin.Context, name string) {
 	if c == nil || strings.TrimSpace(name) == "" {
 		return
 	}
+	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
 		Value:    "",

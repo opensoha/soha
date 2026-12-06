@@ -712,6 +712,7 @@ func (h *AuthHandler) issueFederationTxContext(c *gin.Context, crossSitePost boo
 	if crossSitePost && isHTTPS {
 		sameSite = http.SameSiteNoneMode
 	}
+	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
 		Value:    raw,
@@ -733,6 +734,7 @@ func consumeFederationTxContext(c *gin.Context) context.Context {
 	}
 	raw, found, err := apiMiddleware.SingleCookieValue(c.Request, name)
 	if found {
+		// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 		http.SetCookie(c.Writer, &http.Cookie{
 			Name:     name,
 			Value:    "",
