@@ -39,6 +39,7 @@ func (r *Runner) executeGitDockerfileBuild(ctx context.Context, composeDir strin
 	if err := os.MkdirAll(buildRoot, 0o700); err != nil {
 		return nil, buildRoot, fmt.Errorf("create private git build root: %w", err)
 	}
+	// #nosec G302 -- Directory requires owner execute (0700) for traversal.
 	if err := os.Chmod(buildRoot, 0o700); err != nil {
 		return nil, buildRoot, fmt.Errorf("tighten private git build root: %w", err)
 	}

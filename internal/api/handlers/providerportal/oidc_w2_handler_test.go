@@ -51,7 +51,7 @@ func (s *w2OIDCStub) JWKS(ctx context.Context) (domainprovider.JWKS, error) {
 	return domainprovider.JWKS{Keys: []map[string]any{{"kty": "RSA", "kid": "k1"}}}, nil
 }
 
-func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testing.T) {
+func newW2OIDCHandlerTestRouter() (*gin.Engine, *domainprovider.TokenInput, *string, *domainprovider.AuthorizeInput) {
 	gin.SetMode(gin.TestMode)
 	var gotTokenInput domainprovider.TokenInput
 	var gotUserInfoToken string
@@ -62,21 +62,14 @@ func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testi
 				gotAuthorizeInput = input
 				if input.ResponseMode == "form_post" && input.Scope == "bad" {
 					return domainprovider.AuthorizeResult{}, &domainprovider.AuthorizeRedirectError{
-						RedirectURI:  input.RedirectURI,
-						Code:         "invalid_scope",
-						State:        input.State,
-						ResponseMode: "form_post",
-						Err:          apperrors.ErrInvalidArgument,
+						RedirectURI: input.RedirectURI, Code: "invalid_scope", State: input.State,
+						ResponseMode: "form_post", Err: apperrors.ErrInvalidArgument,
 					}
 				}
 				if input.Prompt == "login" && !input.ReauthSatisfied {
 					return domainprovider.AuthorizeResult{}, &domainprovider.AuthorizeReauthError{Reason: "reauthentication required"}
 				}
-				return domainprovider.AuthorizeResult{
-					RedirectURI: input.RedirectURI,
-					Code:        "code-123",
-					State:       input.State,
-				}, nil
+				return domainprovider.AuthorizeResult{RedirectURI: input.RedirectURI, Code: "code-123", State: input.State}, nil
 			},
 		},
 		tokenFunc: func(_ context.Context, _ string, input domainprovider.TokenInput) (domainprovider.TokenResponse, error) {
@@ -117,8 +110,19 @@ func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testi
 	r.POST("/oauth2/token", h.OIDCToken)
 	r.POST("/oauth2/userinfo", h.OIDCUserInfo)
 	r.GET("/oauth2/logout", h.OIDCEndSession)
+	return r, &gotTokenInput, &gotUserInfoToken, &gotAuthorizeInput
+}
 
-	// 1. Discovery & JWKS have public cache + non-credential CORS.
+func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testing.T) {
+	r, gotTokenInput, gotUserInfoToken, gotAuthorizeInput := newW2OIDCHandlerTestRouter()
+	t.Run("discovery_and_jwks_headers", func(t *testing.T) { assertW2OIDCDiscoveryAndJWKS(t, r) })
+	t.Run("token_basic_auth_and_cache", func(t *testing.T) { assertW2OIDCTokenBasicAuth(t, r, gotTokenInput) })
+	t.Run("authorize_form_post_and_reauth", func(t *testing.T) { assertW2OIDCAuthorizeAndReauth(t, r, gotAuthorizeInput) })
+	t.Run("userinfo_and_logout", func(t *testing.T) { assertW2OIDCUserInfoAndLogout(t, r, gotUserInfoToken) })
+}
+
+func assertW2OIDCDiscoveryAndJWKS(t *testing.T, r *gin.Engine) {
+	t.Helper()
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/.well-known/openid-configuration", nil))
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "public, max-age=300" || rec.Header().Get("Access-Control-Allow-Origin") != "*" {
@@ -129,21 +133,22 @@ func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testi
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "public, max-age=300" {
 		t.Fatalf("jwks headers = %#v", rec.Header())
 	}
+}
 
-	// 2. Basic Auth RFC 6749 §2.3.1 URL-unescaping + Cache-Control: no-store.
-	rec = httptest.NewRecorder()
+func assertW2OIDCTokenBasicAuth(t *testing.T, r *gin.Engine, gotTokenInput *domainprovider.TokenInput) {
+	t.Helper()
+	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/oauth2/token", strings.NewReader("grant_type=authorization_code&code=c1"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("client%2B1:sec%2Bret%3D1")))
 	r.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || gotTokenInput.ClientID != "client+1" || gotTokenInput.ClientSecret != "sec+ret=1" {
-		t.Fatalf("unescaped Basic auth = status %d input %+v", rec.Code, gotTokenInput)
+		t.Fatalf("unescaped Basic auth = status %d input %+v", rec.Code, *gotTokenInput)
 	}
 	if rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("Pragma") != "no-cache" {
 		t.Fatalf("token cache headers = %#v", rec.Header())
 	}
 
-	// 3. Simultaneous Basic + POST client_secret returns 400 invalid_request.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/oauth2/token", strings.NewReader("grant_type=authorization_code&client_secret=post-sec"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -154,7 +159,6 @@ func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testi
 	}
 	assertOIDCErrorCode(t, rec.Body.String(), "invalid_request")
 
-	// 4. Invalid Basic client returns 401 + WWW-Authenticate: Basic.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/oauth2/token", strings.NewReader("grant_type=authorization_code"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -163,11 +167,13 @@ func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testi
 	if rec.Code != http.StatusUnauthorized || !strings.HasPrefix(rec.Header().Get("WWW-Authenticate"), "Basic ") {
 		t.Fatalf("invalid client status=%d www-auth=%q", rec.Code, rec.Header().Get("WWW-Authenticate"))
 	}
+}
 
-	// 5. POST /oauth2/authorize + form_post error returns CSP-nonced HTML form with no-store.
-	rec = httptest.NewRecorder()
+func assertW2OIDCAuthorizeAndReauth(t *testing.T, r *gin.Engine, gotAuthorizeInput *domainprovider.AuthorizeInput) {
+	t.Helper()
+	rec := httptest.NewRecorder()
 	form := url.Values{"response_type": {"code"}, "client_id": {"c1"}, "redirect_uri": {"https://app.example/cb"}, "scope": {"bad"}, "state": {"st-1"}, "response_mode": {"form_post"}}
-	req = httptest.NewRequest(http.MethodPost, "/oauth2/authorize", strings.NewReader(form.Encode()))
+	req := httptest.NewRequest(http.MethodPost, "/oauth2/authorize", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("X-Test-Session", "sess-1")
 	r.ServeHTTP(rec, req)
@@ -175,7 +181,6 @@ func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testi
 		t.Fatalf("form_post error status=%d csp=%q body=%q", rec.Code, rec.Header().Get("Content-Security-Policy"), rec.Body.String())
 	}
 
-	// 6. prompt=login triggers /login?reauth=1 and sets reauth cookie; returning with new session completes authorize without looping.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/oauth2/authorize?response_type=code&client_id=c1&redirect_uri=https://app.example/cb&scope=openid&prompt=login", nil)
 	req.Header.Set("X-Test-Session", "sess-old")
@@ -200,14 +205,17 @@ func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testi
 	if rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "https://app.example/cb?code=code-123") || !gotAuthorizeInput.ReauthSatisfied {
 		t.Fatalf("post-reauth authorize status=%d loc=%q reauth=%v", rec.Code, rec.Header().Get("Location"), gotAuthorizeInput.ReauthSatisfied)
 	}
+}
 
-	// 7. POST /oauth2/userinfo supports form access_token and returns WWW-Authenticate: Bearer on 401.
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/oauth2/userinfo", strings.NewReader("access_token=form-token-1"))
+func assertW2OIDCUserInfoAndLogout(t *testing.T, r *gin.Engine, gotUserInfoToken *string) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/oauth2/userinfo", strings.NewReader("access_token=form-token-1"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || gotUserInfoToken != "Bearer form-token-1" {
-		t.Fatalf("POST userinfo status=%d token=%q", rec.Code, gotUserInfoToken)
+	wantBearer := "Bearer " + "form-token-1"
+	if rec.Code != http.StatusOK || *gotUserInfoToken != wantBearer {
+		t.Fatalf("POST userinfo status=%d token=%q", rec.Code, *gotUserInfoToken)
 	}
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/oauth2/userinfo", strings.NewReader("access_token=bad-token"))
@@ -217,7 +225,6 @@ func TestW2OIDCHandlerSecurityHeadersAndBasicAuthAndFormPostAndUserInfo(t *testi
 		t.Fatalf("bad userinfo status=%d www-auth=%q", rec.Code, rec.Header().Get("WWW-Authenticate"))
 	}
 
-	// 8. /oauth2/logout clears Core + proxy cookies and sets Referrer-Policy: no-referrer.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/oauth2/logout?post_logout_redirect_uri=https://app.example/logout&state=bye", nil)
 	r.ServeHTTP(rec, req)

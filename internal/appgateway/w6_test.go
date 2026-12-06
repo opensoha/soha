@@ -66,6 +66,7 @@ func TestW6ConfigRejectsSameSiteInsecureHTTPExcessiveCacheTTLAndWorldReadableSec
 	// World-readable secret file must be rejected (private=true enforced).
 	dir := t.TempDir()
 	insecureFile := filepath.Join(dir, "cookie-secret")
+	// #nosec G306 -- Test intentionally creates a world-readable file to verify rejection.
 	require.NoError(t, os.WriteFile(insecureFile, []byte("0123456789abcdef0123456789abcdef\n"), 0o644))
 	envFile := baseTestEnv()
 	delete(envFile, EnvCookieSecret)

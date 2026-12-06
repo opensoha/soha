@@ -162,33 +162,27 @@ func TestW5SingleAppCrossDomainTicketAEADCookieIdentityHeadersAndRevocation(t *t
 		"externalHosts": []string{"app.other-domain.test", "app2.other-domain.test"},
 		"skipAuthPaths": []string{"/public"},
 	})
-	principal := users.principal()
-	accessCtx := domainidentity.AccessContext{SessionID: "sess-w5"}
-
-	// Path traversal rejected fail-closed before skipAuthPaths evaluation!
 	for _, badPath := range []string{"/public/../admin", "/public/%2e%2e/admin", "/public;v=1/admin", "/public\\admin"} {
 		if _, err := svc.ProxyAuth(ctx, domainidentity.Principal{}, domainprovider.ProxyAuthInput{
-			ProviderID:  "proxy-w5",
-			RequestHost: "app.other-domain.test",
-			RequestPath: badPath,
+			ProviderID: "proxy-w5", RequestHost: "app.other-domain.test", RequestPath: badPath,
 		}); !errors.Is(err, apperrors.ErrInvalidArgument) {
 			t.Fatalf("traversal path %q err = %v, want ErrInvalidArgument", badPath, err)
 		}
 	}
+	exchanged := assertW5TicketIssueAndExchange(t, ctx, svc, users.principal())
+	assertW5AEADCookieHeadersAndLogout(t, ctx, svc, audit, exchanged)
+}
 
-	// Issue 30s atomic single-use ticket bound to host + state.
-	state := "high-entropy-app-domain-state-token-12345"
+func assertW5TicketIssueAndExchange(t *testing.T, ctx context.Context, svc *Service, principal domainidentity.Principal) domainprovider.ProxyTicketExchangeResult {
+	t.Helper()
+	accessCtx := domainidentity.AccessContext{SessionID: "sess-w5"}
+	const state = "high-entropy-app-domain-state-token-12345"
 	issued, err := svc.IssueProxyTicket(ctx, principal, accessCtx, domainprovider.ProxyTicketIssueInput{
-		ProviderID: "proxy-w5",
-		Host:       "app.other-domain.test",
-		ReturnPath: "/secret?tab=1",
-		State:      state,
+		ProviderID: "proxy-w5", Host: "app.other-domain.test", ReturnPath: "/secret?tab=1", State: state,
 	})
 	if err != nil {
 		t.Fatalf("IssueProxyTicket() error = %v", err)
 	}
-
-	// Wrong host fails exchange (consumes ticket atomically? Wait: check host after consume -> ticket burnt too!).
 	issuedBadState, err := svc.IssueProxyTicket(ctx, principal, accessCtx, domainprovider.ProxyTicketIssueInput{
 		ProviderID: "proxy-w5", Host: "app.other-domain.test", ReturnPath: "/secret", State: state,
 	})
@@ -200,79 +194,48 @@ func TestW5SingleAppCrossDomainTicketAEADCookieIdentityHeadersAndRevocation(t *t
 	}); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("wrong state exchange err = %v, want ErrUnauthorized", err)
 	}
-
-	// Valid exchange produces host-only __Host- AES-256-GCM cookie.
 	exchanged, err := svc.ExchangeProxyTicket(ctx, domainprovider.ProxyTicketExchangeInput{
-		ProviderID: "proxy-w5",
-		Host:       "app.other-domain.test",
-		Ticket:     issued.Ticket,
-		State:      state,
-		IsHTTPS:    true,
+		ProviderID: "proxy-w5", Host: "app.other-domain.test", Ticket: issued.Ticket, State: state, IsHTTPS: true,
 	})
-	if err != nil {
-		t.Fatalf("ExchangeProxyTicket() error = %v", err)
+	if err != nil || !strings.HasPrefix(exchanged.CookieName, "__Host-soha_proxy_") || !strings.HasPrefix(exchanged.CookieValue, "v1.") || exchanged.ReturnPath != "/secret?tab=1" {
+		t.Fatalf("unexpected exchanged cookie: (%#v, %v)", exchanged, err)
 	}
-	if !strings.HasPrefix(exchanged.CookieName, "__Host-soha_proxy_") || !strings.HasPrefix(exchanged.CookieValue, "v1.") || exchanged.ReturnPath != "/secret?tab=1" {
-		t.Fatalf("unexpected exchanged cookie: %#v", exchanged)
-	}
-
-	// Ticket replay rejected!
 	if _, err := svc.ExchangeProxyTicket(ctx, domainprovider.ProxyTicketExchangeInput{
 		ProviderID: "proxy-w5", Host: "app.other-domain.test", Ticket: issued.Ticket, State: state, IsHTTPS: true,
 	}); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("replayed ticket err = %v, want ErrUnauthorized", err)
 	}
+	return exchanged
+}
 
-	// ProxyAuth accepts AEAD cookie on matching host and emits immutable Username + RFC-safe X-Soha-Name, WITHOUT per-allow SQL audit spam!
+func assertW5AEADCookieHeadersAndLogout(t *testing.T, ctx context.Context, svc *Service, audit *captureProxyAudit, exchanged domainprovider.ProxyTicketExchangeResult) {
+	t.Helper()
 	audit.actions = nil
 	res, err := svc.ProxyAuth(ctx, domainidentity.Principal{}, domainprovider.ProxyAuthInput{
-		ProviderID:       "proxy-w5",
-		RequestHost:      "app.other-domain.test",
-		RequestPath:      "/secret",
-		Method:           "GET",
-		OriginalMethod:   "GET",
-		HostSessionToken: exchanged.CookieValue,
+		ProviderID: "proxy-w5", RequestHost: "app.other-domain.test", RequestPath: "/secret",
+		Method: "GET", OriginalMethod: "GET", HostSessionToken: exchanged.CookieValue,
 	})
-	if err != nil || res.Decision != domainprovider.ProxyDecisionAllow {
-		t.Fatalf("ProxyAuth with AEAD cookie = %#v, err = %v", res, err)
-	}
-	if res.Headers["X-Soha-User"] != "immutable_ada" {
-		t.Fatalf("X-Soha-User = %q, want immutable username immutable_ada", res.Headers["X-Soha-User"])
-	}
-	if !strings.HasPrefix(res.Headers["X-Soha-Name"], "=?utf-8?b?") {
-		t.Fatalf("X-Soha-Name = %q, want RFC-2047 UTF-8 encoded display name", res.Headers["X-Soha-Name"])
+	if err != nil || res.Decision != domainprovider.ProxyDecisionAllow || res.Headers["X-Soha-User"] != "immutable_ada" || !strings.HasPrefix(res.Headers["X-Soha-Name"], "=?utf-8?b?") {
+		t.Fatalf("ProxyAuth with AEAD cookie = (%#v, %v)", res, err)
 	}
 	if len(audit.actions) != 0 {
 		t.Fatalf("expected zero per-asset proxy.allow audit writes, got %#v", audit.actions)
 	}
-
-	// Replaying the AEAD cookie on another host of the SAME provider fails AAD authentication!
 	crossHost, err := svc.ProxyAuth(ctx, domainidentity.Principal{}, domainprovider.ProxyAuthInput{
-		ProviderID:       "proxy-w5",
-		RequestHost:      "app2.other-domain.test",
-		RequestPath:      "/secret",
-		HostSessionToken: exchanged.CookieValue,
+		ProviderID: "proxy-w5", RequestHost: "app2.other-domain.test", RequestPath: "/secret", HostSessionToken: exchanged.CookieValue,
 	})
 	if err != nil || crossHost.Decision != domainprovider.ProxyDecisionLogin {
 		t.Fatalf("cross-host AEAD cookie replay should require login, got %#v, %v", crossHost, err)
 	}
-
-	// Logout revokes JTI in identity_proxy_revoked_jtis -> subsequent ProxyAuth immediately rejects cookie!
 	logoutRes, err := svc.RevokeProxySession(ctx, domainprovider.ProxyLogoutInput{
-		ProviderID:       "proxy-w5",
-		RequestHost:      "app.other-domain.test",
-		HostSessionToken: exchanged.CookieValue,
-		ReturnTo:         "https://app.other-domain.test/goodbye",
-		IsHTTPS:          true,
+		ProviderID: "proxy-w5", RequestHost: "app.other-domain.test", HostSessionToken: exchanged.CookieValue,
+		ReturnTo: "https://app.other-domain.test/goodbye", IsHTTPS: true,
 	})
 	if err != nil || !logoutRes.Revoked || logoutRes.RedirectURL != "https://app.other-domain.test/goodbye" {
 		t.Fatalf("RevokeProxySession() = %#v, err = %v", logoutRes, err)
 	}
 	afterLogout, err := svc.ProxyAuth(ctx, domainidentity.Principal{}, domainprovider.ProxyAuthInput{
-		ProviderID:       "proxy-w5",
-		RequestHost:      "app.other-domain.test",
-		RequestPath:      "/secret",
-		HostSessionToken: exchanged.CookieValue,
+		ProviderID: "proxy-w5", RequestHost: "app.other-domain.test", RequestPath: "/secret", HostSessionToken: exchanged.CookieValue,
 	})
 	if err != nil || afterLogout.Decision != domainprovider.ProxyDecisionLogin {
 		t.Fatalf("revoked AEAD cookie was still accepted: %#v, %v", afterLogout, err)

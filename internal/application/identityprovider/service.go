@@ -11,7 +11,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"math/big"
 	"net/url"
 	"regexp"
 	"slices"
@@ -2882,16 +2881,6 @@ func randomToken(size int) (string, error) {
 		return "", fmt.Errorf("generate random token: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(raw), nil
-}
-
-func base64urlUInt(value *big.Int) string {
-	raw := value.Bytes()
-	if len(raw) < 32 {
-		padded := make([]byte, 32)
-		copy(padded[32-len(raw):], raw)
-		raw = padded
-	}
-	return base64.RawURLEncoding.EncodeToString(raw)
 }
 
 func containsString(values []string, value string) bool {

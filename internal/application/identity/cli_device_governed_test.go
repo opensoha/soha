@@ -232,128 +232,39 @@ func extractHandleFromVerificationURI(t *testing.T, rawURI string) string {
 	return handle
 }
 
-func TestGovernedAICLIDeviceFlowEndToEnd(t *testing.T) {
-	service, _, browserPrincipal, browserAccess := newGovernedCLIDeviceTestService(
-		t,
-		[]string{appaccess.PermAIGatewayInvoke, appaccess.PermPlatformPodsExec},
-		"codex",
-		"soha",
-	)
-	verifier := strings.Repeat("a", 64)
-	binding := &domainidentity.GovernedAIBinding{
-		Mode:       domainidentity.CredentialAccessModeGatewayOnly,
-		AIClientID: "codex",
-		SkillID:    "soha",
+func assertGovernedBinding(t *testing.T, label string, binding *domainidentity.GovernedAIBinding) {
+	t.Helper()
+	if binding == nil || binding.Mode != domainidentity.CredentialAccessModeGatewayOnly || binding.AIClientID != "codex" || binding.SkillID != "soha" {
+		t.Fatalf("%s missing governed binding: %+v", label, binding)
 	}
+}
 
-	// Unknown AI client/skill fails closed at creation time.
-	if _, err := service.CreateCLIDeviceAuthorization(t.Context(), domainidentity.CLIDeviceCreate{
-		ClientID:            "soha-cli",
-		ClientVersion:       "0.1.5",
-		DeviceName:          "linux-box",
-		CodeChallenge:       pkceChallengeForTest(verifier),
-		CodeChallengeMethod: "S256",
-		AccessMode:          domainidentity.CredentialAccessModeGatewayOnly,
-		GovernedAI:          &domainidentity.GovernedAIBinding{Mode: domainidentity.CredentialAccessModeGatewayOnly, AIClientID: "unknown", SkillID: "soha"},
-	}, "127.0.0.1"); !errors.Is(err, apperrors.ErrInvalidArgument) {
-		t.Fatalf("unknown AI client was accepted: %v", err)
-	}
-
-	// Missing governedAI binding on gateway_only mode fails closed.
-	if _, err := service.CreateCLIDeviceAuthorization(t.Context(), domainidentity.CLIDeviceCreate{
-		ClientID:            "soha-cli",
-		ClientVersion:       "0.1.5",
-		DeviceName:          "linux-box",
-		CodeChallenge:       pkceChallengeForTest(verifier),
-		CodeChallengeMethod: "S256",
-		AccessMode:          domainidentity.CredentialAccessModeGatewayOnly,
-	}, "127.0.0.1"); !errors.Is(err, apperrors.ErrInvalidArgument) {
-		t.Fatalf("gateway_only without governedAI binding was accepted: %v", err)
-	}
-
-	authz, err := service.CreateCLIDeviceAuthorization(t.Context(), domainidentity.CLIDeviceCreate{
-		ClientID:            "soha-cli",
-		ClientVersion:       "0.1.5",
-		DeviceName:          "headless-linux",
-		CodeChallenge:       pkceChallengeForTest(verifier),
-		CodeChallengeMethod: "S256",
-		AccessMode:          domainidentity.CredentialAccessModeGatewayOnly,
-		GovernedAI:          binding,
-	}, "127.0.0.1")
-	if err != nil {
-		t.Fatalf("CreateCLIDeviceAuthorization failed: %v", err)
-	}
-
-	handle := extractHandleFromVerificationURI(t, authz.VerificationURI)
-	confirmation, err := service.InspectCLIDeviceAuthorization(t.Context(), browserPrincipal, browserAccess, "https://soha.example", "127.0.0.1", domainidentity.CLIDeviceInspect{
-		VerificationHandle: handle,
-		UserCode:           authz.UserCode,
-	})
-	if err != nil {
-		t.Fatalf("InspectCLIDeviceAuthorization failed: %v", err)
-	}
-	if confirmation.AccessMode != domainidentity.CredentialAccessModeGatewayOnly || confirmation.GovernedAI == nil || confirmation.GovernedAI.AIClientID != "codex" || confirmation.GovernedAI.SkillID != "soha" {
-		t.Fatalf("confirmation missing governed binding: %+v", confirmation)
-	}
-
-	status, err := service.DecideCLIDeviceAuthorization(t.Context(), browserPrincipal, browserAccess, "https://soha.example", "127.0.0.1", domainidentity.CLIDeviceDecision{
-		VerificationHandle: handle,
-		UserCode:           authz.UserCode,
-		ConfirmationID:     confirmation.ConfirmationID,
-		Decision:           "approve",
-	})
-	if err != nil || status.Status != "approved" {
-		t.Fatalf("DecideCLIDeviceAuthorization = %+v, %v", status, err)
-	}
-
-	result, err := service.ExchangeCLIDeviceToken(t.Context(), domainidentity.CLIDeviceTokenRequest{
-		DeviceCode:     authz.DeviceCode,
-		CodeVerifier:   verifier,
-		ClaimRequestID: "11111111-1111-4111-8111-111111111111",
-	})
-	if err != nil {
-		t.Fatalf("ExchangeCLIDeviceToken failed: %v", err)
-	}
-	if result.User.GovernedAI == nil || result.User.GovernedAI.AIClientID != "codex" || result.User.GovernedAI.SkillID != "soha" {
-		t.Fatalf("issued CLI auth result missing governed binding: %+v", result.User)
-	}
-
-	// ParseAccessToken restores governed binding from typed session columns.
+func assertGovernedCLISessionContinuity(t *testing.T, service *Service, browserPrincipal domainidentity.Principal, browserAccess domainidentity.AccessContext, result domainidentity.AuthResult) {
+	t.Helper()
 	parsed, parsedAccess, err := service.ParseAccessToken(t.Context(), result.Tokens.AccessToken)
 	if err != nil {
 		t.Fatalf("ParseAccessToken failed: %v", err)
 	}
-	if parsed.GovernedAI == nil || parsed.GovernedAI.Mode != domainidentity.CredentialAccessModeGatewayOnly || parsed.GovernedAI.AIClientID != "codex" || parsed.GovernedAI.SkillID != "soha" {
-		t.Fatalf("parsed principal missing governed binding: %+v", parsed)
-	}
+	assertGovernedBinding(t, "parsed principal", parsed.GovernedAI)
 
-	// Auth context and CLI session listing expose accessMode + governedAI.
 	authCtx, err := service.GetAuthContext(t.Context(), parsed, parsedAccess)
-	if err != nil {
-		t.Fatalf("GetAuthContext failed: %v", err)
+	if err != nil || authCtx.AccessMode != domainidentity.CredentialAccessModeGatewayOnly {
+		t.Fatalf("GetAuthContext = (%+v, %v)", authCtx, err)
 	}
-	if authCtx.AccessMode != domainidentity.CredentialAccessModeGatewayOnly || authCtx.GovernedAI == nil || authCtx.GovernedAI.AIClientID != "codex" || authCtx.GovernedAI.SkillID != "soha" {
-		t.Fatalf("GetAuthContext missing governed binding: %+v", authCtx)
-	}
+	assertGovernedBinding(t, "GetAuthContext", authCtx.GovernedAI)
 
 	sessionPage, err := service.ListCLISessions(t.Context(), browserPrincipal, browserAccess, 20, "")
-	if err != nil || len(sessionPage.Items) != 1 {
-		t.Fatalf("ListCLISessions = %+v, %v", sessionPage, err)
+	if err != nil || len(sessionPage.Items) != 1 || sessionPage.Items[0].AccessMode != domainidentity.CredentialAccessModeGatewayOnly {
+		t.Fatalf("ListCLISessions = (%+v, %v)", sessionPage, err)
 	}
-	if sessionPage.Items[0].AccessMode != domainidentity.CredentialAccessModeGatewayOnly || sessionPage.Items[0].GovernedAI == nil || sessionPage.Items[0].GovernedAI.AIClientID != "codex" || sessionPage.Items[0].GovernedAI.SkillID != "soha" {
-		t.Fatalf("ListCLISessions missing governed binding: %+v", sessionPage.Items[0])
-	}
+	assertGovernedBinding(t, "ListCLISessions", sessionPage.Items[0].GovernedAI)
 
-	// Asynchronous execution replay preserves governed binding.
 	execPrincipal, err := service.CurrentExecutionPrincipal(t.Context(), parsed.UserID, parsed.AccessTokenID)
 	if err != nil {
 		t.Fatalf("CurrentExecutionPrincipal failed: %v", err)
 	}
-	if execPrincipal.GovernedAI == nil || execPrincipal.GovernedAI.AIClientID != "codex" || execPrincipal.GovernedAI.SkillID != "soha" {
-		t.Fatalf("CurrentExecutionPrincipal lost governed binding: %+v", execPrincipal)
-	}
+	assertGovernedBinding(t, "CurrentExecutionPrincipal", execPrincipal.GovernedAI)
 
-	// Refreshing CLI session preserves governed binding.
 	refreshed, err := service.RefreshCLISession(t.Context(), domainidentity.CLIRefreshRequest{
 		RefreshToken:     result.Tokens.RefreshToken,
 		RefreshRequestID: "22222222-2222-4222-8222-222222222222",
@@ -361,9 +272,65 @@ func TestGovernedAICLIDeviceFlowEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RefreshCLISession failed: %v", err)
 	}
-	if refreshed.User.GovernedAI == nil || refreshed.User.GovernedAI.AIClientID != "codex" || refreshed.User.GovernedAI.SkillID != "soha" {
-		t.Fatalf("refreshed CLI session lost governed binding: %+v", refreshed.User)
+	assertGovernedBinding(t, "refreshed CLI session", refreshed.User.GovernedAI)
+}
+
+func TestGovernedAICLIDeviceFlowEndToEnd(t *testing.T) {
+	service, _, browserPrincipal, browserAccess := newGovernedCLIDeviceTestService(
+		t, []string{appaccess.PermAIGatewayInvoke, appaccess.PermPlatformPodsExec}, "codex", "soha",
+	)
+	verifier := strings.Repeat("a", 64)
+	binding := &domainidentity.GovernedAIBinding{
+		Mode: domainidentity.CredentialAccessModeGatewayOnly, AIClientID: "codex", SkillID: "soha",
 	}
+
+	if _, err := service.CreateCLIDeviceAuthorization(t.Context(), domainidentity.CLIDeviceCreate{
+		ClientID: "soha-cli", ClientVersion: "0.1.5", DeviceName: "linux-box",
+		CodeChallenge: pkceChallengeForTest(verifier), CodeChallengeMethod: "S256",
+		AccessMode: domainidentity.CredentialAccessModeGatewayOnly,
+		GovernedAI: &domainidentity.GovernedAIBinding{Mode: domainidentity.CredentialAccessModeGatewayOnly, AIClientID: "unknown", SkillID: "soha"},
+	}, "127.0.0.1"); !errors.Is(err, apperrors.ErrInvalidArgument) {
+		t.Fatalf("unknown AI client was accepted: %v", err)
+	}
+	if _, err := service.CreateCLIDeviceAuthorization(t.Context(), domainidentity.CLIDeviceCreate{
+		ClientID: "soha-cli", ClientVersion: "0.1.5", DeviceName: "linux-box",
+		CodeChallenge: pkceChallengeForTest(verifier), CodeChallengeMethod: "S256",
+		AccessMode: domainidentity.CredentialAccessModeGatewayOnly,
+	}, "127.0.0.1"); !errors.Is(err, apperrors.ErrInvalidArgument) {
+		t.Fatalf("gateway_only without governedAI binding was accepted: %v", err)
+	}
+
+	authz, err := service.CreateCLIDeviceAuthorization(t.Context(), domainidentity.CLIDeviceCreate{
+		ClientID: "soha-cli", ClientVersion: "0.1.5", DeviceName: "headless-linux",
+		CodeChallenge: pkceChallengeForTest(verifier), CodeChallengeMethod: "S256",
+		AccessMode: domainidentity.CredentialAccessModeGatewayOnly, GovernedAI: binding,
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("CreateCLIDeviceAuthorization failed: %v", err)
+	}
+	handle := extractHandleFromVerificationURI(t, authz.VerificationURI)
+	confirmation, err := service.InspectCLIDeviceAuthorization(t.Context(), browserPrincipal, browserAccess, "https://soha.example", "127.0.0.1", domainidentity.CLIDeviceInspect{
+		VerificationHandle: handle, UserCode: authz.UserCode,
+	})
+	if err != nil || confirmation.AccessMode != domainidentity.CredentialAccessModeGatewayOnly {
+		t.Fatalf("InspectCLIDeviceAuthorization = (%+v, %v)", confirmation, err)
+	}
+	assertGovernedBinding(t, "confirmation", confirmation.GovernedAI)
+
+	status, err := service.DecideCLIDeviceAuthorization(t.Context(), browserPrincipal, browserAccess, "https://soha.example", "127.0.0.1", domainidentity.CLIDeviceDecision{
+		VerificationHandle: handle, UserCode: authz.UserCode, ConfirmationID: confirmation.ConfirmationID, Decision: "approve",
+	})
+	if err != nil || status.Status != "approved" {
+		t.Fatalf("DecideCLIDeviceAuthorization = (%+v, %v)", status, err)
+	}
+	result, err := service.ExchangeCLIDeviceToken(t.Context(), domainidentity.CLIDeviceTokenRequest{
+		DeviceCode: authz.DeviceCode, CodeVerifier: verifier, ClaimRequestID: "11111111-1111-4111-8111-111111111111",
+	})
+	if err != nil {
+		t.Fatalf("ExchangeCLIDeviceToken failed: %v", err)
+	}
+	assertGovernedBinding(t, "issued CLI auth result", result.User.GovernedAI)
+	assertGovernedCLISessionContinuity(t, service, browserPrincipal, browserAccess, result)
 }
 
 func TestGovernedAICLIDeviceFlowRequiresGatewayInvokePermission(t *testing.T) {

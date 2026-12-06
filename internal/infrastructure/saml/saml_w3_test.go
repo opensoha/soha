@@ -123,13 +123,17 @@ func TestW3ProviderRuntimeValidationHardeningAndECDSARedirectAndURISignatures(t 
 	}
 	rt := NewProviderRuntime()
 
-	// 1. RelayState > 4096 bytes rejected.
-	_, err = rt.ValidateRequest(material, appidentityprovider.SAMLRequestInput{
+	assertW3SAMLRequestBoundsAndACSIndex(t, rt, material, sp, now)
+	assertW3SAMLECDSARedirectAndPOSTEmptyURI(t, rt, material, sp, idpKey, idpCert, now)
+}
+
+func assertW3SAMLRequestBoundsAndACSIndex(t *testing.T, rt *ProviderRuntime, material appidentityprovider.SAMLSigningMaterial, sp domainprovider.SAMLServiceProvider, now time.Time) {
+	t.Helper()
+	_, err := rt.ValidateRequest(material, appidentityprovider.SAMLRequestInput{
 		Method: "POST", Encoded: "abc", RelayState: strings.Repeat("a", 4097), ServiceProvider: sp,
 	})
 	require.Error(t, err)
 
-	// 2. DEFLATE zip bomb > 1 MiB rejected before parsing.
 	var bombBuf bytes.Buffer
 	zw, err := flate.NewWriter(&bombBuf, flate.BestCompression)
 	require.NoError(t, err)
@@ -141,7 +145,6 @@ func TestW3ProviderRuntimeValidationHardeningAndECDSARedirectAndURISignatures(t 
 	})
 	require.Error(t, err)
 
-	// 3. 0-based AssertionConsumerServiceIndex="0" selects first ACS, ForceAuthn/IsPassive parsed, mutually exclusive ACSURL+ACSIndex rejected, bad ProtocolBinding rejected.
 	idxXML := fmt.Sprintf(`<samlp:AuthnRequest xmlns:samlp="%s" xmlns:saml="%s" ID="req-idx-0" Version="2.0" IssueInstant="%s" Destination="%s" AssertionConsumerServiceIndex="0" ForceAuthn="true" IsPassive="true"><saml:Issuer>%s</saml:Issuer></samlp:AuthnRequest>`,
 		protocolNamespace, assertionNamespace, now.Format(time.RFC3339), material.SSOURL, sp.EntityID)
 	validated, err := rt.ValidateRequest(material, appidentityprovider.SAMLRequestInput{
@@ -165,8 +168,10 @@ func TestW3ProviderRuntimeValidationHardeningAndECDSARedirectAndURISignatures(t 
 		Method: "POST", Encoded: base64.StdEncoding.EncodeToString([]byte(badBindingXML)), ServiceProvider: sp,
 	})
 	require.Error(t, err)
+}
 
-	// 4. ECDSA-SHA256 HTTP-Redirect signature + signed Destination enforcement.
+func assertW3SAMLECDSARedirectAndPOSTEmptyURI(t *testing.T, rt *ProviderRuntime, material appidentityprovider.SAMLSigningMaterial, sp domainprovider.SAMLServiceProvider, idpKey *rsa.PrivateKey, idpCert *x509.Certificate, now time.Time) {
+	t.Helper()
 	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	ecTmpl := &x509.Certificate{SerialNumber: big.NewInt(99), Subject: pkix.Name{CommonName: "sp-ec"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour)}
@@ -190,30 +195,22 @@ func TestW3ProviderRuntimeValidationHardeningAndECDSARedirectAndURISignatures(t 
 		return toSign + "&Signature=" + url.QueryEscape(base64.StdEncoding.EncodeToString(sig))
 	}
 
-	// Signed request missing Destination must be rejected.
 	noDestXML := fmt.Sprintf(`<samlp:AuthnRequest xmlns:samlp="%s" xmlns:saml="%s" ID="req-ec-nodest" Version="2.0" IssueInstant="%s"><saml:Issuer>%s</saml:Issuer></samlp:AuthnRequest>`,
 		protocolNamespace, assertionNamespace, now.Format(time.RFC3339), sp.EntityID)
-	_, err = rt.ValidateRequest(material, appidentityprovider.SAMLRequestInput{
-		Method: "GET", RawQuery: signRedirect(noDestXML), ServiceProvider: spEC,
-	})
+	_, err = rt.ValidateRequest(material, appidentityprovider.SAMLRequestInput{Method: "GET", RawQuery: signRedirect(noDestXML), ServiceProvider: spEC})
 	require.Error(t, err)
 
-	// Signed request with matching Destination passes ECDSA-SHA256 verification.
 	goodECXML := fmt.Sprintf(`<samlp:AuthnRequest xmlns:samlp="%s" xmlns:saml="%s" ID="req-ec-ok" Version="2.0" IssueInstant="%s" Destination="%s"><saml:Issuer>%s</saml:Issuer></samlp:AuthnRequest>`,
 		protocolNamespace, assertionNamespace, now.Format(time.RFC3339), material.SSOURL, sp.EntityID)
-	validated, err = rt.ValidateRequest(material, appidentityprovider.SAMLRequestInput{
-		Method: "GET", RawQuery: signRedirect(goodECXML), ServiceProvider: spEC,
-	})
+	validated, err := rt.ValidateRequest(material, appidentityprovider.SAMLRequestInput{Method: "GET", RawQuery: signRedirect(goodECXML), ServiceProvider: spEC})
 	require.NoError(t, err)
 	require.Equal(t, "req-ec-ok", validated.ID)
 
-	// 5. RSA-SHA512 HTTP-Redirect verification.
 	rsaDigest := sha512.Sum512([]byte("SAMLRequest=abc&SigAlg=" + url.QueryEscape(redirectRSASHA512)))
 	rsaSig, err := rsa.SignPKCS1v15(rand.Reader, idpKey, crypto.SHA512, rsaDigest[:])
 	require.NoError(t, err)
 	require.NoError(t, verifyRedirectSignature("SAMLRequest=abc&SigAlg="+url.QueryEscape(redirectRSASHA512)+"&Signature="+url.QueryEscape(base64.StdEncoding.EncodeToString(rsaSig)), idpCert))
 
-	// 6. POST signature with Reference URI="" passes inspectXML + verifyPOSTSignature.
 	postDoc := etree.NewDocument()
 	require.NoError(t, postDoc.ReadFromString(goodECXML))
 	signingCtx := dsig.NewDefaultSigningContext(dsig.TLSCertKeyStore(tls.Certificate{Certificate: [][]byte{idpCert.Raw}, PrivateKey: idpKey}))
@@ -222,7 +219,6 @@ func TestW3ProviderRuntimeValidationHardeningAndECDSARedirectAndURISignatures(t 
 	require.NoError(t, signingCtx.SetSignatureMethod(dsig.RSASHA256SignatureMethod))
 	signedEl, err := signingCtx.SignEnveloped(postDoc.Root())
 	require.NoError(t, err)
-	// Rewrite Reference URI to "" and re-verify XML shape acceptance (empty URI on root).
 	signedBytes, err := elementBytes(signedEl)
 	require.NoError(t, err)
 	_, err = inspectXML(bytes.Replace(signedBytes, []byte(`URI="#req-ec-ok"`), []byte(`URI=""`), 1), false)

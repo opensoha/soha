@@ -49,7 +49,7 @@ func (r *w3SAMLLifecycleRepo) GetLatestActiveSAMLSigningKey(_ context.Context, p
 			return k, nil
 		}
 	}
-	return r.memoryRepo.GetActiveSAMLSigningKey(context.Background(), providerID)
+	return r.GetActiveSAMLSigningKey(context.Background(), providerID)
 }
 
 func (r *w3SAMLLifecycleRepo) GetSAMLSigningKey(_ context.Context, id string) (domainprovider.SAMLSigningKey, error) {
@@ -137,25 +137,15 @@ func TestW3SAMLPendingBindingForceAuthnPassiveTransientAndCertLifecycle(t *testi
 	baseRepo := newMemoryRepo(t)
 	baseRepo.provider.Type = domainprovider.ProviderTypeSAML
 	baseRepo.samlSP = domainprovider.SAMLServiceProvider{
-		ProviderID:                   baseRepo.provider.ID,
-		EntityID:                     "urn:example:sp",
+		ProviderID: baseRepo.provider.ID, EntityID: "urn:example:sp",
 		AssertionConsumerServiceURLs: []string{"https://sp.example.test/acs"},
 		NameIDFormat:                 SAMLNameIDFormatTransient,
-		AttributeMappings: map[string]string{
-			"username": "uid",
-			"groups":   "memberOf",
-		},
+		AttributeMappings:            map[string]string{"username": "uid", "groups": "memberOf"},
 	}
 	repo := &w3SAMLLifecycleRepo{memoryRepo: baseRepo}
 	users := &w2Users{authTime: time.Now().UTC().Add(-4 * time.Minute).Truncate(time.Second), teams: []string{"secops"}}
 	rt := &w3SAMLRuntime{
-		validated: SAMLValidatedRequest{
-			ID:         "req-1",
-			Issuer:     "urn:example:sp",
-			ACSURL:     "https://sp.example.test/acs",
-			RelayState: "",
-			ForceAuthn: true,
-		},
+		validated: SAMLValidatedRequest{ID: "req-1", Issuer: "urn:example:sp", ACSURL: "https://sp.example.test/acs", ForceAuthn: true},
 	}
 	key, err := keyring.NewKey("active", "test-encryption-key-32-bytes-long", time.Now(), nil)
 	if err != nil {
@@ -173,51 +163,49 @@ func TestW3SAMLPendingBindingForceAuthnPassiveTransientAndCertLifecycle(t *testi
 	baseRepo.samlKey = initialKey
 	repo.samlKeys = []domainprovider.SAMLSigningKey{initialKey}
 
-	// 1. Browser-bound Prepare + Resume skips re-validating AuthnRequest (no 90s MaxIssueDelay failure) and enforces tx hash.
-	prepared, err := service.PrepareSAMLSSOLoginBound(ctx, "https://soha.example", baseRepo.provider.ID, "hash-browser-1", SAMLRequestInput{Method: "POST", Encoded: "req"})
+	resumed := assertW3SAMLPendingBindingAndForceAuthn(t, ctx, service, rt, users, baseRepo.provider.ID)
+	assertW3SAMLResumedAssertionAndPassive(t, ctx, service, rt, users, baseRepo.provider.ID, resumed)
+	assertW3SAMLCertSerialAndTwoStageRollover(t, ctx, service, repo, users, baseRepo.provider.ID, initialKey.ID)
+}
+
+func assertW3SAMLPendingBindingAndForceAuthn(t *testing.T, ctx context.Context, service *Service, rt *w3SAMLRuntime, users *w2Users, providerID string) SAMLRequestInput {
+	t.Helper()
+	prepared, err := service.PrepareSAMLSSOLoginBound(ctx, "https://soha.example", providerID, "hash-browser-1", SAMLRequestInput{Method: "POST", Encoded: "req"})
 	if err != nil || prepared.ResumeToken == "" || rt.validateCalls != 1 {
 		t.Fatalf("PrepareSAMLSSOLoginBound = %+v, calls=%d, err=%v", prepared, rt.validateCalls, err)
 	}
-	if _, err := service.ResumeSAMLSSOBound(ctx, baseRepo.provider.ID, prepared.ResumeToken, "wrong-hash"); !errors.Is(err, apperrors.ErrUnauthorized) {
+	if _, err := service.ResumeSAMLSSOBound(ctx, providerID, prepared.ResumeToken, "wrong-hash"); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("wrong browser binding error = %v, want ErrUnauthorized", err)
 	}
-	prepared, err = service.PrepareSAMLSSOLoginBound(ctx, "https://soha.example", baseRepo.provider.ID, "hash-browser-2", SAMLRequestInput{Method: "POST", Encoded: "req"})
+	prepared, err = service.PrepareSAMLSSOLoginBound(ctx, "https://soha.example", providerID, "hash-browser-2", SAMLRequestInput{Method: "POST", Encoded: "req"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := service.ResumeSAMLSSOBound(ctx, baseRepo.provider.ID, prepared.ResumeToken, "hash-browser-2")
+	resumed, err := service.ResumeSAMLSSOBound(ctx, providerID, prepared.ResumeToken, "hash-browser-2")
 	if err != nil || resumed.ValidatedRequest == nil || resumed.ValidatedRequest.ID != "req-1" {
 		t.Fatalf("ResumeSAMLSSOBound = %+v, err=%v", resumed, err)
 	}
-
-	// 2. ForceAuthn without ReauthSatisfied returns SAMLForceAuthnError.
-	_, err = service.SAMLSSO(ctx, "https://soha.example", baseRepo.provider.ID, "plat-1", users.principal(), resumed)
+	_, err = service.SAMLSSO(ctx, "https://soha.example", providerID, "plat-1", users.principal(), resumed)
 	var forceErr *domainprovider.SAMLForceAuthnError
 	if !errors.As(err, &forceErr) {
 		t.Fatalf("ForceAuthn error = %v, want SAMLForceAuthnError", err)
 	}
+	return resumed
+}
 
-	// 3. ReauthSatisfied completes without re-calling ValidateRequest, emits transient NameID, opaque SessionIndex, MFA AuthnContext, omits empty RelayState.
+func assertW3SAMLResumedAssertionAndPassive(t *testing.T, ctx context.Context, service *Service, rt *w3SAMLRuntime, users *w2Users, providerID string, resumed SAMLRequestInput) {
+	t.Helper()
 	resumed.ReauthSatisfied = true
 	beforeCalls := rt.validateCalls
-	res, err := service.SAMLSSO(ctx, "https://soha.example", baseRepo.provider.ID, "plat-1", users.principal(), resumed)
-	if err != nil {
-		t.Fatalf("SAMLSSO resumed: %v", err)
+	res, err := service.SAMLSSO(ctx, "https://soha.example", providerID, "plat-1", users.principal(), resumed)
+	if err != nil || rt.validateCalls != beforeCalls {
+		t.Fatalf("SAMLSSO resumed err=%v validateCalls=%d->%d", err, beforeCalls, rt.validateCalls)
 	}
-	if rt.validateCalls != beforeCalls {
-		t.Fatalf("ValidateRequest re-called after resume (%d -> %d)", beforeCalls, rt.validateCalls)
+	if !strings.HasPrefix(rt.lastResp.NameID, "_tr_") || !strings.HasPrefix(rt.lastResp.SessionIndex, "soha-") || rt.lastResp.SessionIndex == "plat-1" {
+		t.Fatalf("unexpected transient NameID/SessionIndex: %+v", rt.lastResp)
 	}
-	if !strings.HasPrefix(rt.lastResp.NameID, "_tr_") {
-		t.Fatalf("transient NameID = %q, want _tr_ prefix", rt.lastResp.NameID)
-	}
-	if !strings.HasPrefix(rt.lastResp.SessionIndex, "soha-") || rt.lastResp.SessionIndex == "plat-1" {
-		t.Fatalf("SessionIndex = %q, want opaque soha- prefix", rt.lastResp.SessionIndex)
-	}
-	if rt.lastResp.AuthnContextClassRef != samlAuthnContextMFA {
-		t.Fatalf("AuthnContextClassRef = %q, want MFA", rt.lastResp.AuthnContextClassRef)
-	}
-	if !rt.lastResp.AuthnInstant.Equal(users.authTime) {
-		t.Fatalf("AuthnInstant = %v, want %v", rt.lastResp.AuthnInstant, users.authTime)
+	if rt.lastResp.AuthnContextClassRef != samlAuthnContextMFA || !rt.lastResp.AuthnInstant.Equal(users.authTime) {
+		t.Fatalf("unexpected AuthnContext/AuthnInstant: %+v", rt.lastResp)
 	}
 	if len(rt.lastResp.Attributes["uid"]) != 1 || rt.lastResp.Attributes["uid"][0] != "ada.lovelace" || len(rt.lastResp.Attributes["memberOf"]) != 2 {
 		t.Fatalf("SAML attributes = %#v", rt.lastResp.Attributes)
@@ -226,22 +214,21 @@ func TestW3SAMLPendingBindingForceAuthnPassiveTransientAndCertLifecycle(t *testi
 	if strings.Contains(htmlStr, `name="RelayState"`) || !strings.Contains(htmlStr, `<noscript>`) || res.CSPNonce == "" {
 		t.Fatalf("SAML HTML form missing hardening: %q", htmlStr)
 	}
-
-	// 4. IsPassive when unauthenticated returns signed NoPassive response directly.
-	rt.validated.IsPassive = true
-	rt.validated.ForceAuthn = false
-	passivePrep, err := service.PrepareSAMLSSOLoginBound(ctx, "https://soha.example", baseRepo.provider.ID, "hash-p", SAMLRequestInput{Method: "POST", Encoded: "req"})
+	rt.validated.IsPassive, rt.validated.ForceAuthn = true, false
+	passivePrep, err := service.PrepareSAMLSSOLoginBound(ctx, "https://soha.example", providerID, "hash-p", SAMLRequestInput{Method: "POST", Encoded: "req"})
 	if err != nil || passivePrep.PassiveResult == nil || rt.lastErrResp.SubStatusCode != samlStatusNoPassive {
 		t.Fatalf("IsPassive prepare = %+v, lastErr=%+v, err=%v", passivePrep, rt.lastErrResp, err)
 	}
+}
 
-	// 5. 128-bit random serials + 2-stage rollover (stage -> promote) + expired cert rotation!
+func assertW3SAMLCertSerialAndTwoStageRollover(t *testing.T, ctx context.Context, service *Service, repo *w3SAMLLifecycleRepo, users *w2Users, providerID, initialKeyID string) {
+	t.Helper()
 	now := time.Now().UTC()
-	k1, err := service.generateSAMLSigningKey(baseRepo.provider.ID, now)
+	k1, err := service.generateSAMLSigningKey(providerID, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	k2, err := service.generateSAMLSigningKey(baseRepo.provider.ID, now)
+	k2, err := service.generateSAMLSigningKey(providerID, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,27 +239,24 @@ func TestW3SAMLPendingBindingForceAuthnPassiveTransientAndCertLifecycle(t *testi
 	if c1.SerialNumber.Cmp(c2.SerialNumber) == 0 {
 		t.Fatal("two SAML certs generated at same instant must not share SerialNumber")
 	}
-
-	staged, err := service.StageSAMLProviderCertificate(ctx, users.principal(), baseRepo.provider.ID)
+	staged, err := service.StageSAMLProviderCertificate(ctx, users.principal(), providerID)
 	if err != nil || staged.Stage != domainprovider.SAMLSigningKeyStageStaged || staged.Active {
 		t.Fatalf("StageSAMLProviderCertificate = %+v, err=%v", staged, err)
 	}
-	listed, err := service.ListSAMLProviderCertificates(ctx, users.principal(), baseRepo.provider.ID)
+	listed, err := service.ListSAMLProviderCertificates(ctx, users.principal(), providerID)
 	if err != nil || len(listed) != 2 {
 		t.Fatalf("ListSAMLProviderCertificates = %d, err=%v", len(listed), err)
 	}
-	promoted, err := service.PromoteSAMLProviderCertificate(ctx, users.principal(), baseRepo.provider.ID, staged.ID, sohaapi.SAMLCertificateRotateRequest{OverlapSeconds: 3600})
-	if err != nil || promoted.Active.ID != staged.ID || promoted.Retiring.ID != initialKey.ID {
+	promoted, err := service.PromoteSAMLProviderCertificate(ctx, users.principal(), providerID, staged.ID, sohaapi.SAMLCertificateRotateRequest{OverlapSeconds: 3600})
+	if err != nil || promoted.Active.ID != staged.ID || promoted.Retiring.ID != initialKeyID {
 		t.Fatalf("PromoteSAMLProviderCertificate = %+v, err=%v", promoted, err)
 	}
-
-	// Mark active cert as expired and verify RotateSAMLProviderCertificate still succeeds without deadlocking.
 	for i := range repo.samlKeys {
 		if repo.samlKeys[i].Active {
 			repo.samlKeys[i].NotAfter = time.Now().UTC().Add(-time.Hour)
 		}
 	}
-	rotated, err := service.RotateSAMLProviderCertificate(ctx, users.principal(), baseRepo.provider.ID, sohaapi.SAMLCertificateRotateRequest{OverlapSeconds: 600})
+	rotated, err := service.RotateSAMLProviderCertificate(ctx, users.principal(), providerID, sohaapi.SAMLCertificateRotateRequest{OverlapSeconds: 600})
 	if err != nil || rotated.Active.ID == staged.ID {
 		t.Fatalf("rotating expired active SAML cert failed: %+v, err=%v", rotated, err)
 	}

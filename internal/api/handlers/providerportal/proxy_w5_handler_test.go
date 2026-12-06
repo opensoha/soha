@@ -107,23 +107,17 @@ func TestW5ProxyAuthRejectsConflictingHeadersIgnoresReturnToAndHandlesCORSOption
 func TestW5SingleAppStartCallbackAndLogoutHTTPFlow(t *testing.T) {
 	stub := &stubW5ProxyTicketService{
 		exchangeResult: domainprovider.ProxyTicketExchangeResult{
-			CookieName:  "__Host-soha_proxy_deadbeef",
-			CookieValue: "v1.sealed-aead-value",
-			ExpiresAt:   time.Now().UTC().Add(time.Hour),
-			ReturnPath:  "/dashboard",
-			ProviderID:  "p-single",
+			CookieName: "__Host-soha_proxy_deadbeef", CookieValue: "v1.sealed-aead-value",
+			ExpiresAt: time.Now().UTC().Add(time.Hour), ReturnPath: "/dashboard", ProviderID: "p-single",
 		},
 		logoutResult: domainprovider.ProxyLogoutResult{
-			HostCookieName: "__Host-soha_proxy_deadbeef",
-			RedirectURL:    "/goodbye",
-			Revoked:        true,
+			HostCookieName: "__Host-soha_proxy_deadbeef", RedirectURL: "/goodbye", Revoked: true,
 		},
 	}
 	stub.proxyAuthFunc = func(_ context.Context, _ domainidentity.Principal, _ domainprovider.ProxyAuthInput) (domainprovider.ProxyAuthResult, error) {
 		return domainprovider.ProxyAuthResult{
-			Decision:  domainprovider.ProxyDecisionLogin,
-			ProxyMode: domainprovider.ProxyModeForwardAuthSingleApp,
-			Provider:  domainprovider.Provider{ID: "p-single"},
+			Decision: domainprovider.ProxyDecisionLogin, ProxyMode: domainprovider.ProxyModeForwardAuthSingleApp,
+			Provider: domainprovider.Provider{ID: "p-single"},
 		}, nil
 	}
 	h := New(Services{Proxy: stub})
@@ -133,14 +127,19 @@ func TestW5SingleAppStartCallbackAndLogoutHTTPFlow(t *testing.T) {
 	router.GET("/api/v1/provider/proxy/app/callback", h.ProxyAppCallback)
 	router.GET("/api/v1/provider/proxy/logout", h.ProxyLogout)
 
-	// 1) App start sets host-only __Host-soha_proxy_state_<hash> cookie and redirects to Core /start with state.
+	stateCookie, state := assertW5AppStartStateCookie(t, router)
+	assertW5AppCallbackSessionCookie(t, router, stub, stateCookie, state)
+	assertW5AppLogoutRedirect(t, router)
+}
+
+func assertW5AppStartStateCookie(t *testing.T, router *gin.Engine) (*http.Cookie, string) {
+	t.Helper()
 	startRec := httptest.NewRecorder()
 	startReq := httptest.NewRequest(http.MethodGet, "/api/v1/provider/proxy/app/start?provider_id=p-single&return_to=/dashboard", nil)
 	startReq.RemoteAddr = "127.0.0.1:12345"
 	startReq.Header.Set("X-Forwarded-Proto", "https")
 	startReq.Header.Set("X-Forwarded-Host", "app.cross.test")
 	router.ServeHTTP(startRec, startReq)
-
 	if startRec.Code != http.StatusFound {
 		t.Fatalf("ProxyAppStart status = %d", startRec.Code)
 	}
@@ -152,42 +151,40 @@ func TestW5SingleAppStartCallbackAndLogoutHTTPFlow(t *testing.T) {
 	if len(state) < 16 {
 		t.Fatalf("missing high-entropy state in %s", loc.String())
 	}
-	var stateCookie *http.Cookie
 	for _, c := range startRec.Result().Cookies() {
-		if strings.HasPrefix(c.Name, "__Host-soha_proxy_state_") {
-			stateCookie = c
+		if strings.HasPrefix(c.Name, "__Host-soha_proxy_state_") && c.HttpOnly && c.Secure && c.Domain == "" && c.Value == state {
+			return c, state
 		}
 	}
-	if stateCookie == nil || !stateCookie.HttpOnly || !stateCookie.Secure || stateCookie.Domain != "" || stateCookie.Value != state {
-		t.Fatalf("invalid host-only state cookie: %#v", stateCookie)
-	}
+	t.Fatalf("invalid host-only state cookie in %#v", startRec.Result().Cookies())
+	return nil, ""
+}
 
-	// 2) App callback verifies state cookie, exchanges ticket, sets host-only AEAD cookie, redirects to /dashboard.
+func assertW5AppCallbackSessionCookie(t *testing.T, router *gin.Engine, stub *stubW5ProxyTicketService, stateCookie *http.Cookie, state string) {
+	t.Helper()
 	cbRec := httptest.NewRecorder()
 	cbReq := httptest.NewRequest(http.MethodGet, "/api/v1/provider/proxy/app/callback?provider_id=p-single&ticket=t-1&state="+url.QueryEscape(state), nil)
 	cbReq.RemoteAddr = "127.0.0.1:12345"
 	cbReq.Header.Set("X-Forwarded-Proto", "https")
 	cbReq.Header.Set("X-Forwarded-Host", "app.cross.test")
-	cbReq.AddCookie(&http.Cookie{Name: stateCookie.Name, Value: state})
+	cbReq.AddCookie(&http.Cookie{Name: stateCookie.Name, Value: state, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	router.ServeHTTP(cbRec, cbReq)
-
 	if cbRec.Code != http.StatusFound || cbRec.Header().Get("Location") != "/dashboard" {
 		t.Fatalf("ProxyAppCallback status=%d loc=%q", cbRec.Code, cbRec.Header().Get("Location"))
 	}
 	if stub.gotExchange.Ticket != "t-1" || stub.gotExchange.Host != "app.cross.test" || !stub.gotExchange.IsHTTPS {
 		t.Fatalf("unexpected exchange input: %#v", stub.gotExchange)
 	}
-	foundSession := false
 	for _, c := range cbRec.Result().Cookies() {
 		if c.Name == "__Host-soha_proxy_deadbeef" && c.Value == "v1.sealed-aead-value" && c.HttpOnly && c.Secure && c.Domain == "" {
-			foundSession = true
+			return
 		}
 	}
-	if !foundSession {
-		t.Fatalf("missing host-only AEAD session cookie in %#v", cbRec.Result().Cookies())
-	}
+	t.Fatalf("missing host-only AEAD session cookie in %#v", cbRec.Result().Cookies())
+}
 
-	// 3) GET logout revokes JTI, clears host-only cookie, and redirects to validated rd.
+func assertW5AppLogoutRedirect(t *testing.T, router *gin.Engine) {
+	t.Helper()
 	outRec := httptest.NewRecorder()
 	outReq := httptest.NewRequest(http.MethodGet, "/api/v1/provider/proxy/logout?provider_id=p-single&rd=/goodbye", nil)
 	outReq.RemoteAddr = "127.0.0.1:12345"

@@ -992,6 +992,7 @@ func setSAMLTxCookie(c *gin.Context, value string) {
 	if isHTTPS {
 		name, path = hostSamlTxCookieName, "/"
 	}
+	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
 		Value:    value,
@@ -1010,6 +1011,7 @@ func consumeSAMLTxCookie(c *gin.Context) string {
 		name, path = hostSamlTxCookieName, "/"
 	}
 	val, found, err := apiMiddleware.SingleCookieValue(c.Request, name)
+	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
 		Value:    "",
@@ -1238,6 +1240,7 @@ func setReauthCookie(c *gin.Context, plainName, hostName, plainPath, sessionID s
 		name, path = hostName, "/"
 	}
 	val := strconv.FormatInt(time.Now().UTC().Unix(), 10) + "." + strings.TrimSpace(sessionID)
+	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
 		Value:    val,
@@ -1271,6 +1274,7 @@ func consumeReauthCookie(c *gin.Context, plainName, hostName, plainPath, current
 	if currentSessionID == "" || currentSessionID == prevSession {
 		return false
 	}
+	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
 		Value:    "",

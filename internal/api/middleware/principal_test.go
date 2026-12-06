@@ -387,7 +387,7 @@ func TestBuildPrincipalMiddlewareAcceptsProtocolCookieOnlyOnProtocolReturnPaths(
 			req := httptest.NewRequest(tc.method, tc.path, nil)
 			req.RemoteAddr = "127.0.0.1:12345"
 			req.Header.Set("X-Forwarded-Proto", "https")
-			req.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "valid-key"})
+			req.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "valid-key", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
 			if rec.Code != http.StatusOK || rec.Body.String() != "user-1" {
@@ -398,7 +398,7 @@ func TestBuildPrincipalMiddlewareAcceptsProtocolCookieOnlyOnProtocolReturnPaths(
 			plainReq := httptest.NewRequest(tc.method, tc.path, nil)
 			plainReq.RemoteAddr = "127.0.0.1:12345"
 			plainReq.Header.Set("X-Forwarded-Proto", "https")
-			plainReq.AddCookie(&http.Cookie{Name: ProtocolAccessCookieName, Value: "valid-key"})
+			plainReq.AddCookie(&http.Cookie{Name: ProtocolAccessCookieName, Value: "valid-key", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 			plainRec := httptest.NewRecorder()
 			router.ServeHTTP(plainRec, plainReq)
 			if plainRec.Code != http.StatusUnauthorized {
@@ -409,8 +409,8 @@ func TestBuildPrincipalMiddlewareAcceptsProtocolCookieOnlyOnProtocolReturnPaths(
 			dupReq := httptest.NewRequest(tc.method, tc.path, nil)
 			dupReq.RemoteAddr = "127.0.0.1:12345"
 			dupReq.Header.Set("X-Forwarded-Proto", "https")
-			dupReq.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "attacker-key"})
-			dupReq.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "valid-key"})
+			dupReq.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "attacker-key", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+			dupReq.AddCookie(&http.Cookie{Name: HostProtocolAccessCookieName, Value: "valid-key", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 			dupRec := httptest.NewRecorder()
 			router.ServeHTTP(dupRec, dupReq)
 			if dupRec.Code != http.StatusUnauthorized {

@@ -30,12 +30,14 @@ const (
 	SAMLNameIDFormatTransient   = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
 	SAMLNameIDFormatUnspecified = "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified"
 
+	// #nosec G101 -- SAML 2.0 standard AuthnContext / Status URN constants, not credentials.
 	samlAuthnContextPassword = "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport"
 	samlAuthnContextMFA      = "https://refeds.org/profile/mfa"
 	samlStatusResponder      = "urn:oasis:names:tc:SAML:2.0:status:Responder"
-	samlStatusNoPassive      = "urn:oasis:names:tc:SAML:2.0:status:NoPassive"
-	samlStatusAuthnFailed    = "urn:oasis:names:tc:SAML:2.0:status:AuthnFailed"
-	samlStatusRequestDenied  = "urn:oasis:names:tc:SAML:2.0:status:RequestDenied"
+	// #nosec G101 -- SAML 2.0 standard status URN constant, not a credential.
+	samlStatusNoPassive     = "urn:oasis:names:tc:SAML:2.0:status:NoPassive"
+	samlStatusAuthnFailed   = "urn:oasis:names:tc:SAML:2.0:status:AuthnFailed"
+	samlStatusRequestDenied = "urn:oasis:names:tc:SAML:2.0:status:RequestDenied"
 )
 
 type SAMLRequestInput struct {

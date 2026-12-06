@@ -113,7 +113,7 @@ func TestSAMLProtocolHTTPWithPostgres(t *testing.T) {
 	for _, rawSetCookie := range headers.Values("Set-Cookie") {
 		if name, rest, ok := strings.Cut(rawSetCookie, "="); ok {
 			val, _, _ := strings.Cut(rest, ";")
-			resumeReq.AddCookie(&http.Cookie{Name: name, Value: val})
+			resumeReq.AddCookie(&http.Cookie{Name: name, Value: val, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 		}
 	}
 	resumeBody, resumeHeaders := ssoHTTP(t, f.client, resumeReq, http.StatusOK)
