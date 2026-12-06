@@ -5,7 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="#live-demo">Live Demo</a>
+  <a href="https://opensoha.com/">Website</a>
+  · <a href="#live-demo">Live Demo</a>
   · <a href="https://docs.opensoha.com/">Documentation</a>
   · <a href="#quick-start">Quick Start</a>
   · <a href="./README-cn.md">简体中文</a>

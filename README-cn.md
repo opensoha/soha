@@ -18,9 +18,9 @@
 </p>
 
 <p align="center">
-  <a href="#概览">概览</a>
-  · <a href="#为什么选择-soha">为什么选择 soha</a>
-  · <a href="#功能特性">功能特性</a>
+  <a href="https://opensoha.com/">官网</a>
+  · <a href="#在线演示">在线演示</a>
+  · <a href="https://docs.opensoha.com/">公开文档</a>
   · <a href="#快速开始">快速开始</a>
   · <a href="#部署">部署</a>
   · <a href="#贡献">贡献</a>
@@ -29,6 +29,14 @@
 <p align="center">
   <a href="./README.md">English</a> | <a href="./README-cn.md">简体中文</a>
 </p>
+
+## 在线演示
+
+直接打开 [demo.opensoha.com](https://demo.opensoha.com/) 体验包含示例工作负载的控制台：
+
+| 用户名 | 密码 |
+| --- | --- |
+| `opensoha` | `opensoha` |
 
 ## 概览
 
@@ -113,9 +121,9 @@ Gin API Server (cmd/server)
 使用已发布的 Core 镜像（同时提供 API 与内嵌 Web 控制台）在本机启动体验栈：
 
 ```bash
-git clone --branch v0.1.13 --depth 1 https://github.com/opensoha/soha.git
+git clone --branch v0.1.16 --depth 1 https://github.com/opensoha/soha.git
 cd soha
-SOHA_IMAGE=ghcr.io/opensoha/soha:v0.1.13 \
+SOHA_IMAGE=ghcr.io/opensoha/soha:v0.1.16 \
   docker compose -f deploy/docker-compose.yaml up -d --no-build --wait soha
 ```
 
@@ -172,9 +180,11 @@ make deploy-image           # 从当前工作树构建本地 Core 镜像
 
 内部实验网拓扑与共享集群远程联调脚本随部署目录维护，见 [deploy/network-test/README.md](./deploy/network-test/README.md) 与 [deploy/remote-dev/README.md](./deploy/remote-dev/README.md)。
 
-## 文档
+## 文档与公开入口
 
-- [发布文档站](https://docs.opensoha.com/)（[文档源码](https://github.com/opensoha/soha-docs)）
+- [OpenSoha 官网](https://opensoha.com/)
+- [在线演示环境](https://demo.opensoha.com/)（账号 `opensoha` / `opensoha`）
+- [公开文档站](https://docs.opensoha.com/)（[文档源码](https://github.com/opensoha/soha-docs)）
 - [配置与系统密钥说明](https://docs.opensoha.com/zh/docs/operations/configuration)
 - [后端工程规则](./.agents/skills/soha-backend/SKILL.md)
 - [部署规则](./.agents/skills/soha-deploy/SKILL.md)
