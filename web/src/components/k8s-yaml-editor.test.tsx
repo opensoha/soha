@@ -19,6 +19,9 @@ const monaco = vi.hoisted(() => ({
   navigate: vi.fn(),
   reveal: vi.fn(),
   position: vi.fn(),
+  setValue: vi.fn(),
+  executeEdits: vi.fn(),
+  pushUndoStop: vi.fn(),
   editProps: {} as ComponentProps<typeof Editor>,
 }))
 
@@ -31,15 +34,23 @@ vi.mock('@monaco-editor/react', () => ({
   },
   DiffEditor: (props: ComponentProps<typeof DiffEditor>) => {
     monaco.props = props
-    monaco.modified = props.modified ?? ''
     useEffect(() => {
+      monaco.modified = props.modified ?? ''
       const subscribe = (listeners: Set<() => void>, callback: () => void) => {
         listeners.add(callback)
         return { dispose: () => listeners.delete(callback) }
       }
       const models = {
         original: { dispose: monaco.releaseOriginal },
-        modified: { dispose: monaco.releaseDraft },
+        modified: {
+          dispose: monaco.releaseDraft,
+          getFullModelRange: () => ({
+            startLineNumber: 1,
+            startColumn: 1,
+            endLineNumber: 1,
+            endColumn: 1,
+          }),
+        },
       }
       const editor = {
         getModel: () => models,
@@ -55,6 +66,17 @@ vi.mock('@monaco-editor/react', () => ({
         onDidUpdateDiff: (callback: () => void) => subscribe(monaco.diffs, callback),
         getModifiedEditor: () => ({
           getValue: () => monaco.modified,
+          getModel: () => models.modified,
+          setValue: (next: string) => {
+            monaco.setValue(next)
+            monaco.modified = next
+          },
+          executeEdits: (source: string, edits: Array<{ text: string }>) => {
+            monaco.executeEdits(source, edits)
+            monaco.modified = edits[0]?.text ?? ''
+            monaco.edits.forEach((notify) => notify())
+          },
+          pushUndoStop: monaco.pushUndoStop,
           onDidChangeModelContent: (callback: () => void) => subscribe(monaco.edits, callback),
           setPosition: monaco.position,
           revealLineInCenter: monaco.reveal,
@@ -107,6 +129,9 @@ beforeEach(() => {
   monaco.navigate.mockClear()
   monaco.reveal.mockClear()
   monaco.position.mockClear()
+  monaco.setValue.mockClear()
+  monaco.executeEdits.mockClear()
+  monaco.pushUndoStop.mockClear()
   props = {
     value: 'replicas: 1',
     original: 'replicas: 1',
@@ -230,11 +255,40 @@ describe('Kubernetes YAML diff editor', () => {
     expect(monaco.props.original).toBe('replicas: 1')
     expect(container.querySelector('[data-testid="diff-editor"]')).not.toBeNull()
     act(() => container.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click())
-    expect(monaco.props.modified).toBe('replicas: 2')
+    expect(monaco.modified).toBe('replicas: 2')
     expect(container.textContent).toContain('1 change')
     render({ value: 'replicas: 3' })
+    expect(monaco.modified).toBe('replicas: 3')
+    expect(monaco.executeEdits).toHaveBeenCalledTimes(1)
     expect(container.querySelector('.soha-k8s-yaml-change')).toBeNull()
     expect(container.textContent).toContain('Comparing…')
+  })
+
+  it('does not overwrite in-flight local edits when stale value echoes arrive, while still syncing external resets', () => {
+    render()
+    act(() => {
+      monaco.modified = '# replicas: 1'
+      monaco.edits.forEach((notify) => notify())
+      monaco.modified = '# preserved-ds-draft\nreplicas: 1'
+      monaco.edits.forEach((notify) => notify())
+    })
+    expect(props.onChange).toHaveBeenNthCalledWith(1, '# replicas: 1')
+    expect(props.onChange).toHaveBeenNthCalledWith(2, '# preserved-ds-draft\nreplicas: 1')
+    // Simulate React committing the first keystroke while the editor already has newer keystrokes.
+    render({ value: '# replicas: 1' })
+    expect(monaco.modified).toBe('# preserved-ds-draft\nreplicas: 1')
+    expect(monaco.executeEdits).not.toHaveBeenCalled()
+    expect(monaco.setValue).not.toHaveBeenCalled()
+    // Simulate React catching up to the latest keystroke.
+    render({ value: '# preserved-ds-draft\nreplicas: 1' })
+    expect(monaco.modified).toBe('# preserved-ds-draft\nreplicas: 1')
+    expect(monaco.executeEdits).not.toHaveBeenCalled()
+    // Simulate an external reset back to the baseline.
+    render({ value: 'replicas: 1' })
+    expect(monaco.modified).toBe('replicas: 1')
+    expect(monaco.executeEdits).toHaveBeenCalledTimes(1)
+    expect(monaco.pushUndoStop).toHaveBeenCalledTimes(1)
+    expect(props.onChange).toHaveBeenCalledTimes(2)
   })
 
   it('blocks conflicts and failed loads while allowing an explicit latest-version comparison', () => {

@@ -55,6 +55,26 @@ if (typeof window !== 'undefined') {
   loader.config({ monaco: await import('monaco-editor') })
 }
 
+function syncMonacoEditorValue(
+  editor: Monaco.editor.IStandaloneCodeEditor,
+  nextValue: string,
+  readOnly: boolean,
+) {
+  const model = editor.getModel?.()
+  if (readOnly || !model || !editor.executeEdits) {
+    editor.setValue?.(nextValue)
+    return
+  }
+  editor.executeEdits('', [
+    {
+      range: model.getFullModelRange(),
+      text: nextValue,
+      forceMoveMarkers: true,
+    },
+  ])
+  editor.pushUndoStop?.()
+}
+
 export function K8sYamlEditor({
   value,
   original,
@@ -137,9 +157,13 @@ export function K8sYamlEditor({
     [],
   )
   const changeRef = useRef(onChange)
-  const valueRef = useRef(value)
+  const lastNotifiedValueRef = useRef(value)
+  const initialModifiedRef = useRef(value)
+  const pendingLocalEditsRef = useRef<string[]>([])
+  const syncingModifiedRef = useRef(false)
   changeRef.current = onChange
-  valueRef.current = value
+  if (comparing && !diffEditor) initialModifiedRef.current = value
+  if (!comparing || !diffEditor) lastNotifiedValueRef.current = value
   const { token } = theme.useToken()
   const preference = usePreferencesStore((state) => state.themeMode)
   // useToken also rerenders this surface when a system theme changes.
@@ -242,6 +266,34 @@ export function K8sYamlEditor({
   }, [])
 
   useEffect(() => {
+    if (!comparing) setDiffEditor(null)
+  }, [comparing])
+
+  useLayoutEffect(() => {
+    if (!diffEditor || !comparing) return
+    const modifiedEditor = diffEditor.getModifiedEditor()
+    const pending = pendingLocalEditsRef.current
+    if (modifiedEditor.getValue() === value) {
+      pending.length = 0
+      lastNotifiedValueRef.current = value
+      return
+    }
+    const echoedIndex = pending.indexOf(value)
+    if (echoedIndex !== -1) {
+      pending.splice(0, echoedIndex + 1)
+      return
+    }
+    pending.length = 0
+    lastNotifiedValueRef.current = value
+    syncingModifiedRef.current = true
+    try {
+      syncMonacoEditorValue(modifiedEditor, value, busy || readOnly)
+    } finally {
+      syncingModifiedRef.current = false
+    }
+  }, [busy, comparing, diffEditor, readOnly, value])
+
+  useEffect(() => {
     if (!diffEditor || !comparing) return
     const countChanges = () => {
       const hunks = diffEditor.getLineChanges()
@@ -258,8 +310,13 @@ export function K8sYamlEditor({
     const subscriptions = [
       diffEditor.onDidUpdateDiff(countChanges),
       diffEditor.getModifiedEditor().onDidChangeModelContent(() => {
+        if (syncingModifiedRef.current) return
         const next = diffEditor.getModifiedEditor().getValue()
-        if (next !== valueRef.current) changeRef.current?.(next)
+        if (next !== lastNotifiedValueRef.current) {
+          lastNotifiedValueRef.current = next
+          pendingLocalEditsRef.current.push(next)
+          changeRef.current?.(next)
+        }
       }),
     ]
     countChanges()
@@ -613,7 +670,7 @@ export function K8sYamlEditor({
                       language="yaml"
                       theme={editorTheme}
                       original={original}
-                      modified={value}
+                      modified={initialModifiedRef.current}
                       originalModelPath={originalPath}
                       modifiedModelPath={editorPath}
                       keepCurrentOriginalModel
