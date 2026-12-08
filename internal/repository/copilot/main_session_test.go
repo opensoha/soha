@@ -3,13 +3,57 @@ package copilot
 import (
 	"context"
 	"fmt"
-	"github.com/google/uuid"
-	domain "github.com/opensoha/soha/internal/domain/copilot"
-	dbstore "github.com/opensoha/soha/internal/infrastructure/db"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
+	domain "github.com/opensoha/soha/internal/domain/copilot"
+	dbstore "github.com/opensoha/soha/internal/infrastructure/db"
 )
+
+func TestGetOrCreateMainSessionRestoresArchivedSession(t *testing.T) {
+	for _, test := range []struct {
+		name, metadata string
+		wantRestore    bool
+	}{
+		{name: "archive marker", metadata: `,"archivedAt":"2026-01-01T00:00:00Z"`, wantRestore: true},
+		{name: "legacy archive status", metadata: `,"status":"archived"`, wantRestore: true},
+		{name: "already active", metadata: `,"status":"active"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			repo, mock := newAgentRunRepository(t)
+			now := time.Now().UTC()
+			candidate := domain.Session{ID: "candidate", CreatedBy: "owner", Metadata: map[string]any{"conversationKind": "main"}}
+			mock.ExpectExec(`INSERT INTO ai_sessions .* ON CONFLICT DO NOTHING`).WillReturnResult(sqlmock.NewResult(0, 0))
+			mock.ExpectBegin()
+			metadata := `{"conversationKind":"main","agentProviderId":"hermes","runtimeProfileId":"profile"`
+			rows := func(payload string) *sqlmock.Rows {
+				return sqlmock.NewRows([]string{"id", "title", "created_by", "metadata", "created_at", "updated_at"}).
+					AddRow("existing", "Renamed", "owner", payload, now, now)
+			}
+			mock.ExpectQuery(`SELECT .* FROM ai_sessions .* FOR UPDATE`).WithArgs("owner", "main").WillReturnRows(rows(metadata + test.metadata + "}"))
+			if test.wantRestore {
+				mock.ExpectQuery(`UPDATE ai_sessions SET metadata = .* RETURNING id, title, created_by, metadata, created_at, updated_at`).
+					WithArgs("existing").WillReturnRows(rows(metadata + `,"status":"active"}`))
+			}
+			mock.ExpectCommit()
+
+			session, created, err := repo.GetOrCreateMainSession(t.Context(), candidate)
+			if err != nil || created || session.ID != "existing" || session.Title != "Renamed" {
+				t.Fatalf("main session = %+v, created = %t, err = %v", session, created, err)
+			}
+			if _, archived := session.Metadata["archivedAt"]; archived || session.Metadata["status"] != "active" ||
+				session.Metadata["agentProviderId"] != "hermes" || session.Metadata["runtimeProfileId"] != "profile" {
+				t.Fatalf("main session metadata = %v", session.Metadata)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 func TestMainSessionWithPostgres(t *testing.T) {
 	repo, store, ctx := newCopilotPostgresTestRepository(t)
@@ -58,12 +102,17 @@ func testMainSessionReopenAndOwner(t *testing.T, repo *Repository, store *dbstor
 	}
 	session.Title = "Renamed"
 	session.Metadata["agentProviderId"] = "hermes"
+	session.Metadata["status"] = "archived"
+	session.Metadata["archivedAt"] = time.Now().UTC().Format(time.RFC3339)
 	if _, err := repo.UpdateSession(ctx, owner, id, session); err != nil {
 		t.Fatal(err)
 	}
-	again, fresh, err := repo.GetOrCreateMainSession(context.Background(), candidate(owner, "main"))
+	again, fresh, err := repo.GetOrCreateMainSession(ctx, candidate(owner, "main"))
 	if err != nil || fresh || again.ID != id || again.Title != "Renamed" || again.Metadata["agentProviderId"] != "hermes" {
 		t.Fatalf("reopen reset preferences: %+v %v", again, err)
+	}
+	if _, archived := again.Metadata["archivedAt"]; archived || again.Metadata["status"] != "active" {
+		t.Fatalf("reopen left archived metadata: %v", again.Metadata)
 	}
 	other, _, err := repo.GetOrCreateMainSession(ctx, candidate(owner+"-other", "main"))
 	if err != nil || other.ID == id {

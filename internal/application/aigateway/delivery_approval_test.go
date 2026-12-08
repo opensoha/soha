@@ -105,6 +105,9 @@ func TestDeliveryActionTriggerOnApprovalRequiredEnvironment(t *testing.T) {
 	}
 	approvalID := mustMapFieldAs[string](t, held.RelatedIDs, "approvalRequestId")
 	req := repo.approvalRequests[0]
+	if req.RelatedIDs["deliveryApplicationId"] != "app-1" || req.RelatedIDs["deliveryApplicationEnvironmentId"] != "binding-prod" {
+		t.Fatalf("approval is missing its exact delivery target: %+v", req.RelatedIDs)
+	}
 
 	// 1. Self-approval must be denied even if requester has approve permission.
 	if approve, _ := service.ApprovalDecisionAvailability(t.Context(), actor, req); approve {
@@ -128,12 +131,121 @@ func TestDeliveryActionTriggerOnApprovalRequiredEnvironment(t *testing.T) {
 	if approve, reject := service.ApprovalDecisionAvailability(t.Context(), supervisor, req); !approve || !reject {
 		t.Fatalf("authorized release lead got approve=%v reject=%v", approve, reject)
 	}
+	for _, test := range []struct{ field, value string }{
+		{field: "applicationId", value: "other-app"},
+		{field: "applicationEnvironmentId", value: "other-env"},
+		{field: "ApplicationEnvironmentId", value: "other-env"},
+	} {
+		t.Run(test.field, func(t *testing.T) {
+			changed := req
+			changed.ToolInput = mergeAnyMaps(req.ToolInput, map[string]any{test.field: test.value})
+			repo.approvalRequests[0] = changed
+			if approve, _ := service.ApprovalDecisionAvailability(t.Context(), supervisor, changed); approve {
+				t.Fatal("approval was available for a modified delivery target")
+			}
+			_, err := service.ApproveApprovalRequest(t.Context(), supervisor, approvalID, domainaigateway.ApprovalDecisionInput{})
+			if !errors.Is(err, apperrors.ErrAccessDenied) || delivery.triggered || repo.approvalRequests[0].Status != "pending" {
+				t.Fatalf("changed approval target: err=%v triggered=%v status=%s", err, delivery.triggered, repo.approvalRequests[0].Status)
+			}
+		})
+	}
+	repo.approvalRequests[0] = req
 	decision, err := service.ApproveApprovalRequest(t.Context(), supervisor, approvalID, domainaigateway.ApprovalDecisionInput{Comment: "LGTM for prod"})
 	if err != nil {
 		t.Fatalf("supervisor approval failed: %v", err)
 	}
 	if decision.Request.Status != "executed" || !delivery.triggered || !delivery.lastActionInput.ApprovalGranted {
 		t.Fatalf("approved delivery trigger did not execute with ApprovalGranted=true: status=%s triggered=%v granted=%v", decision.Request.Status, delivery.triggered, delivery.lastActionInput.ApprovalGranted)
+	}
+}
+
+func TestDeliveryActionRejectsNoncanonicalInputKeys(t *testing.T) {
+	repo := &memoryGatewayRepository{}
+	delivery := &approvalRequiredDeliveryStub{fakeDeliveryService: &fakeDeliveryService{}, requiresApproval: true}
+	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
+		"developer": {appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryBuildsTrigger, appaccess.PermDeliveryReleasesTrigger},
+	}}), nil, repo)
+	service.SetDeliveryServices(&fakeApplicationService{}, delivery)
+	for _, test := range []struct {
+		name  string
+		input map[string]any
+	}{
+		{name: "application alias", input: map[string]any{"ApplicationId": "app-1", "applicationEnvironmentId": "prod"}},
+		{name: "environment alias", input: map[string]any{"applicationId": "app-1", "ApplicationEnvironmentId": "prod"}},
+		{name: "conflicting environments", input: map[string]any{"applicationId": "app-1", "applicationEnvironmentId": "dev", "applicationenvironmentid": "prod"}},
+		{name: "duplicate application key", input: map[string]any{"applicationId": "app-1", "applicationID": "app-1", "applicationEnvironmentId": "prod"}},
+		{name: "non-string application key", input: map[string]any{"applicationId": 42, "applicationEnvironmentId": "prod"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			test.input["action"] = "build"
+			actor := testPrincipal("developer")
+			_, err := service.InvokeTool(t.Context(), actor, domainaigateway.ToolInvocationRequest{ToolName: protectedDeliveryTriggerTool, Input: test.input})
+			if !errors.Is(err, apperrors.ErrInvalidArgument) || delivery.triggered || len(repo.approvalRequests) != 0 {
+				t.Fatalf("noncanonical delivery input: err=%v triggered=%v approvals=%d", err, delivery.triggered, len(repo.approvalRequests))
+			}
+			if _, _, err := service.invokeDeliveryRuntimeTool(t.Context(), actor, protectedDeliveryTriggerTool, test.input); !errors.Is(err, apperrors.ErrInvalidArgument) || delivery.triggered {
+				t.Fatalf("delivery decoder accepted noncanonical input: err=%v triggered=%v", err, delivery.triggered)
+			}
+		})
+	}
+}
+
+func TestDeliveryApprovalGrantIsBoundToRequestAndTarget(t *testing.T) {
+	grant := withGatewayDeliveryApprovalGranted(t.Context(), "approval-1", deliveryApprovalTarget{applicationID: "app-1", bindingID: "prod"})
+	for _, test := range []struct {
+		name, requestID, appID, bindingID string
+		want                              bool
+	}{
+		{name: "approved call", requestID: "approval-1", appID: "app-1", bindingID: "prod", want: true},
+		{name: "different approval", requestID: "approval-2", appID: "app-1", bindingID: "prod"},
+		{name: "different application", requestID: "approval-1", appID: "app-2", bindingID: "prod"},
+		{name: "different environment", requestID: "approval-1", appID: "app-1", bindingID: "dev"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := domainaigateway.WithExecutionAuthorization(grant, domainaigateway.ExecutionAuthorization{
+				ApprovalID: test.requestID,
+				Call: domainaigateway.ToolInvocationRequest{
+					ToolName: protectedDeliveryTriggerTool,
+					Input:    map[string]any{"applicationId": test.appID, "applicationEnvironmentId": test.bindingID},
+				},
+			})
+			if got := gatewayDeliveryApprovalGranted(ctx); got != test.want {
+				t.Fatalf("delivery approval grant = %t, want %t", got, test.want)
+			}
+		})
+	}
+}
+
+func TestDeliveryEnvironmentApprovalRejectsServiceAccountSelfApproval(t *testing.T) {
+	permissions := testGatewayApprovalsPermissions(appaccess.PermAIGatewayInvoke, appaccess.PermDeliveryBuildsTrigger, appaccess.PermDeliveryReleasesTrigger, appaccess.PermDeliveryApplicationEnvApprove)
+	repo := &memoryGatewayRepository{}
+	delivery := &approvalRequiredDeliveryStub{fakeDeliveryService: &fakeDeliveryService{}, requiresApproval: true, approverRoles: []string{"release"}}
+	service := newTestService(appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{"release": permissions}}), nil, repo)
+	service.SetDeliveryServices(&fakeApplicationService{}, delivery)
+	requester := domainidentity.Principal{UserID: "service_account:release-bot", AccessTokenID: "sat-requester", Roles: []string{"release"}, PermissionKeys: permissions}
+	held, err := service.InvokeTool(t.Context(), requester, domainaigateway.ToolInvocationRequest{
+		ToolName: protectedDeliveryTriggerTool,
+		Input:    map[string]any{"applicationId": "app-1", "applicationEnvironmentId": "prod", "action": "build"},
+	})
+	if err != nil || held.Result != "pending_approval" || len(repo.approvalRequests) != 1 {
+		t.Fatalf("service account invocation = %+v, err = %v", held, err)
+	}
+	request := repo.approvalRequests[0]
+	if request.ActorType != "service_account" || request.ActorID != "release-bot" || request.ActorTokenID != requester.AccessTokenID {
+		t.Fatalf("incorrect requester identity: %s/%s", request.ActorType, request.ActorID)
+	}
+	sameAccount := requester
+	sameAccount.AccessTokenID = "sat-approver"
+	if approve, reject := service.ApprovalDecisionAvailability(t.Context(), sameAccount, request); approve || !reject {
+		t.Fatalf("same account got approve=%t reject=%t", approve, reject)
+	}
+	_, err = service.ApproveApprovalRequest(t.Context(), sameAccount, request.ID, domainaigateway.ApprovalDecisionInput{})
+	if !errors.Is(err, apperrors.ErrAccessDenied) || delivery.triggered || repo.approvalRequests[0].Status != "pending" {
+		t.Fatalf("service account self-approval: err=%v triggered=%v status=%s", err, delivery.triggered, repo.approvalRequests[0].Status)
+	}
+	user := domainidentity.Principal{UserID: "release-bot", Roles: []string{"release"}}
+	if approve, _ := service.ApprovalDecisionAvailability(t.Context(), user, request); !approve {
+		t.Fatal("a user with the same plain ID is a different actor")
 	}
 }
 

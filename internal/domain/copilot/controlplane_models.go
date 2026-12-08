@@ -81,6 +81,7 @@ type WorkbenchSkill struct {
 	Description    string   `json:"description,omitempty"`
 	Enabled        bool     `json:"enabled"`
 	Scopes         []string `json:"scopes,omitempty"`
+	Source         string   `json:"source,omitempty"`
 	CapabilityRefs []string `json:"capabilityRefs,omitempty"`
 	BlueprintRefs  []string `json:"blueprintRefs,omitempty"`
 	ScopeRules     []string `json:"scopeRules,omitempty"`

@@ -84,7 +84,7 @@ func (s *Service) runLLMRelayHealthChecks(ctx context.Context, principal domaini
 			continue
 		}
 		result, checkErr := s.testRelayUpstream(ctx, upstream)
-		if checkErr != nil {
+		if checkErr != nil && result.Status != "failure" {
 			result = relayHealthCheckFailedResult(upstream, checkErr)
 		}
 		run.Checked++
@@ -179,7 +179,7 @@ func (s *Service) updateRelayHealthCheckState(ctx context.Context, principal dom
 		health["healthCheckConsecutiveFailures"] = failures
 		health["healthCheckConsecutiveSuccesses"] = 0
 		health["lastHealthErrorCode"] = relayHealthCheckErrorCode(result, checkErr)
-		health["lastHealthErrorMessage"] = relayHealthCheckErrorMessage(checkErr)
+		health["lastHealthErrorMessage"] = relayHealthCheckErrorMessage(result, checkErr)
 		if strings.EqualFold(strings.TrimSpace(upstream.Status), "active") && failures >= policy.degradeAfterFailures {
 			upstream.Status = "degraded"
 			health["degradedBy"] = "relay_health_check"
@@ -198,16 +198,52 @@ func (s *Service) updateRelayHealthCheckState(ctx context.Context, principal dom
 	return transition, nil
 }
 
+type llmUpstreamHealthStore interface {
+	GetLLMUpstream(context.Context, string) (domainaigateway.LLMUpstream, error)
+	UpdateLLMUpstreamHealth(context.Context, string, map[string]any, time.Time) error
+}
+
+func recordManualRelayUpstreamTestHealth(ctx context.Context, repo llmUpstreamHealthStore, upstreamID string, result domainaigateway.LLMUpstreamTestResult, checkErr error) error {
+	upstream, err := repo.GetLLMUpstream(ctx, upstreamID)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	checkedAt := result.CheckedAt
+	if checkedAt.IsZero() {
+		checkedAt = now
+	}
+	health := copyMap(upstream.Health)
+	success := relayHealthCheckSucceeded(result, checkErr)
+	health["lastHealthCheckAt"] = checkedAt.UTC().Format(time.RFC3339Nano)
+	health["lastHealthStatus"] = result.Status
+	health["lastHealthHTTPStatus"] = result.HTTPStatus
+	health["lastHealthLatencyMs"] = result.DurationMs
+	health["healthCheckUpdatedBy"] = "manual_test"
+	if success {
+		delete(health, "lastHealthErrorCode")
+		delete(health, "lastHealthErrorMessage")
+	} else {
+		health["lastHealthErrorCode"] = relayHealthCheckErrorCode(result, checkErr)
+		health["lastHealthErrorMessage"] = relayHealthCheckErrorMessage(result, checkErr)
+	}
+	return repo.UpdateLLMUpstreamHealth(ctx, upstreamID, health, now)
+}
+
 func relayHealthCheckManagedDegraded(health map[string]any) bool {
 	return strings.EqualFold(strings.TrimSpace(fmt.Sprint(health["degradedBy"])), "relay_health_check")
 }
 
 func relayHealthCheckErrorCode(result domainaigateway.LLMUpstreamTestResult, err error) string {
-	if result.HTTPStatus > 0 {
+	if result.HTTPStatus > 0 && !relayport.IsSuccessStatus(result.HTTPStatus) {
 		if code := relayErrorCodeForStatus(result.HTTPStatus); code != "" {
 			return code
 		}
 		return "upstream_unhealthy"
+	}
+	var bizErr *apperrors.BusinessError
+	if errors.As(err, &bizErr) && bizErr.Code() != "" {
+		return bizErr.Code()
 	}
 	if errors.Is(err, apperrors.ErrClusterUnready) {
 		return "upstream_unreachable"
@@ -215,14 +251,20 @@ func relayHealthCheckErrorCode(result domainaigateway.LLMUpstreamTestResult, err
 	if err != nil {
 		return "health_check_failed"
 	}
+	if result.HTTPStatus > 0 {
+		return "upstream_unhealthy"
+	}
 	return ""
 }
 
-func relayHealthCheckErrorMessage(err error) string {
-	if err == nil {
-		return ""
+func relayHealthCheckErrorMessage(result domainaigateway.LLMUpstreamTestResult, err error) string {
+	if err != nil {
+		return redactRelayText(err.Error())
 	}
-	return redactRelayText(err.Error())
+	if result.HTTPStatus > 0 && !relayport.IsSuccessStatus(result.HTTPStatus) {
+		return fmt.Sprintf("upstream returned HTTP %d", result.HTTPStatus)
+	}
+	return ""
 }
 
 func (s *Service) recordRelayHealthCheckTransition(ctx context.Context, principal domainidentity.Principal, upstream domainaigateway.LLMUpstream, result domainaigateway.LLMUpstreamTestResult, transition string) {

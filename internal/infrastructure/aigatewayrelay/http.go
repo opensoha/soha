@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"sort"
@@ -138,23 +140,76 @@ func (t *Adapter) Probe(ctx context.Context, target relayport.Target, apiKey str
 	started := time.Now().UTC()
 	resp, err := t.client.Do(req)
 	if err != nil {
-		return domainaigateway.LLMUpstreamTestResult{}, fmt.Errorf("%w: relay upstream test failed", apperrors.ErrClusterUnready)
+		return domainaigateway.LLMUpstreamTestResult{}, probeTransportError(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, relayMaxModelListResponseBytes))
+	result := domainaigateway.LLMUpstreamTestResult{
+		UpstreamID: target.ID, ProviderKind: providerKind, Status: "failure", HTTPStatus: resp.StatusCode, CheckedAt: checkedAt,
+	}
+	if !relayport.IsSuccessStatus(resp.StatusCode) {
+		result.DurationMs = time.Since(started).Milliseconds()
+		return result, nil
+	}
+	models, err := readRelayModelList(resp.Body)
+	result.DurationMs = time.Since(started).Milliseconds()
+	if err == nil {
+		result.Status = "success"
+		result.Models = models
+		result.ModelCount = len(models)
+	}
+	return result, err
+}
+
+func readRelayModelList(body io.Reader) ([]string, error) {
+	raw, err := io.ReadAll(io.LimitReader(body, relayMaxModelListResponseBytes+1))
 	if err != nil {
-		return domainaigateway.LLMUpstreamTestResult{}, fmt.Errorf("read relay upstream model list: %w", err)
+		return nil, apperrors.NewBusiness(errors.Join(apperrors.ErrClusterUnready, err), "relay_upstream_model_list_read_failed",
+			"could not read the complete model list from the model upstream", "无法完整读取模型上游返回的模型列表")
 	}
-	status := "failure"
-	var models []string
-	if relayport.IsSuccessStatus(resp.StatusCode) {
-		status = "success"
-		models = relayModelsFromResponse(body)
+	if len(raw) > relayMaxModelListResponseBytes {
+		return nil, apperrors.NewBusiness(apperrors.ErrClusterUnready, "relay_upstream_model_list_too_large",
+			"model upstream returned a model list larger than 1 MiB", "模型上游返回的模型列表超过 1 MiB")
 	}
-	return domainaigateway.LLMUpstreamTestResult{
-		UpstreamID: target.ID, ProviderKind: providerKind, Status: status, HTTPStatus: resp.StatusCode,
-		DurationMs: time.Since(started).Milliseconds(), ModelCount: len(models), Models: models, CheckedAt: checkedAt,
-	}, nil
+	models := relayModelsFromResponse(raw)
+	if models == nil {
+		return nil, apperrors.NewBusiness(apperrors.ErrClusterUnready, "relay_upstream_invalid_model_list",
+			"model upstream returned an invalid JSON model list", "模型上游返回的模型列表不是有效的 JSON 响应")
+	}
+	return models, nil
+}
+
+func probeTransportError(err error) error {
+	if errors.Is(err, apperrors.ErrInvalidArgument) {
+		if strings.Contains(err.Error(), "disallowed address") {
+			return apperrors.NewBusiness(
+				apperrors.ErrInvalidArgument,
+				"relay_upstream_host_disallowed",
+				"model upstream host resolved to a disallowed or private IP address (enable ai_gateway.relay.allow_private_upstream_hosts if using a private network or local Fake-IP proxy)",
+				"模型上游域名解析到了内网或受限代理 IP（如本机启用了 Fake-IP 代理或访问内网服务，请开启 ai_gateway.relay.allow_private_upstream_hosts）",
+			)
+		}
+		return apperrors.NewBusiness(
+			apperrors.ErrInvalidArgument,
+			"relay_upstream_host_invalid",
+			"model upstream host is invalid or could not be resolved",
+			"模型上游地址无效或域名无法解析，请检查接口地址与 DNS 配置",
+		)
+	}
+	var netErr net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()) {
+		return apperrors.NewBusiness(
+			apperrors.ErrClusterUnready,
+			"relay_upstream_timeout",
+			"timed out connecting to the model upstream",
+			"连接模型上游超时，请检查网络连通性或适当增大超时时间",
+		)
+	}
+	return apperrors.NewBusiness(
+		apperrors.ErrClusterUnready,
+		"relay_upstream_unreachable",
+		"failed to connect to the model upstream",
+		"无法连接到模型上游，请检查接口地址、TLS 证书与网络连通性",
+	)
 }
 
 func readResponse(resp *http.Response, result relayport.HTTPResult, writer io.Writer, idleTimeout time.Duration, cancel context.CancelFunc) relayport.HTTPResult {
@@ -229,15 +284,16 @@ func relayModelsFromResponse(body []byte) []string {
 		Data   []struct{ ID, Name, Model string } `json:"data"`
 		Models []struct{ ID, Name, Model string } `json:"models"`
 	}
-	if json.Unmarshal(body, &payload) != nil {
+	if err := json.Unmarshal(body, &payload); err != nil || (payload.Data == nil && payload.Models == nil) {
 		return nil
 	}
 	models := make([]string, 0, len(payload.Data)+len(payload.Models))
 	for _, item := range append(payload.Data, payload.Models...) {
 		model := strings.TrimSpace(strings.TrimPrefix(firstNonEmpty(item.ID, item.Name, item.Model), "models/"))
-		if model != "" {
-			models = append(models, model)
+		if model == "" {
+			return nil
 		}
+		models = append(models, model)
 	}
 	sort.Strings(models)
 	return slices.Compact(models)

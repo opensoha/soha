@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	appdocker "github.com/opensoha/soha/internal/application/docker"
@@ -330,15 +331,26 @@ func TestDefaultMenuSeedsCoverCanonicalRouteMenus(t *testing.T) {
 		"monitoring-workbench-metrics",
 		"monitoring-workbench-traces",
 		"monitoring-workbench-logs",
-		"ai-workbench-knowledge-pipelines",
-		"ai-workbench-evaluation-lifecycle",
-		"ai-workbench-memory",
-		"ai-workbench-provider-fleet",
-		"ai-workbench-environments",
-		"ai-workbench-production-operations",
+		"ai-workbench-knowledge",
+		"ai-workbench-evaluations",
+		"ai-workbench-tasks",
+		"ai-workbench-mcp",
+		"ai-workbench-tool-settings",
+		"ai-workbench-agent-providers",
+		"ai-workbench-companion",
+		"ai-gateway-relay",
+		"ai-gateway-governance",
+		"ai-gateway-call-logs",
+		"settings-service-accounts",
+		"settings-personal-tokens",
 	} {
 		if !slices.ContainsFunc(items, func(item menuSeed) bool { return item.ID == id && item.Enabled }) {
 			t.Fatalf("default menu seeds missing canonical route menu %s", id)
+		}
+	}
+	for _, retiredID := range retiredAIWorkbenchMenuIDs {
+		if slices.ContainsFunc(items, func(item menuSeed) bool { return item.ID == retiredID }) {
+			t.Fatalf("retired duplicate AI menu %s must not remain in default menu seeds", retiredID)
 		}
 	}
 	if slices.ContainsFunc(items, func(item menuSeed) bool {
@@ -443,23 +455,15 @@ func TestDefaultMenuSeedsIncludeUnifiedAIWorkbench(t *testing.T) {
 	}{
 		"ai-workbench-overview":        {path: "/ai-workbench/overview"},
 		"ai-workbench-chat":            {path: "/ai-workbench/chat", section: "ai-interaction"},
-		"ai-workbench-companion":       {path: "/ai-workbench/companion", section: "ai-interaction"},
 		"ai-workbench-knowledge":       {path: "/ai-workbench/knowledge", section: "ai-interaction"},
 		"ai-workbench-inspection":      {path: "/ai-workbench/inspection", section: "ai-interaction"},
 		"ai-workbench-tasks":           {path: "/ai-workbench/tasks", section: "ai-interaction"},
-		"ai-workbench-agent-runs":      {path: "/ai-workbench/agent-runs", section: "ai-interaction"},
 		"ai-workbench-evaluations":     {path: "/ai-workbench/evaluations", section: "ai-interaction"},
-		"ai-workbench-context":         {path: "/ai-workbench/context", section: "ai-engineering"},
 		"ai-workbench-mcp":             {path: "/ai-workbench/mcp", section: "ai-engineering"},
-		"ai-workbench-data-sources":    {path: "/ai-workbench/data-sources", section: "ai-engineering"},
-		"ai-workbench-skills":          {path: "/ai-workbench/skills", section: "ai-engineering"},
 		"ai-workbench-tool-settings":   {path: "/ai-workbench/tool-settings", section: "ai-engineering"},
 		"ai-workbench-agent-providers": {path: "/ai-workbench/agent-providers", section: "ai-engineering"},
-		"ai-workbench-model-settings":  {path: "/ai-workbench/model-settings", section: "ai-model-access"},
+		"ai-workbench-companion":       {path: "/ai-workbench/companion", section: "ai-engineering"},
 		"ai-gateway-relay":             {path: "/ai-gateway/relay", section: "ai-model-access"},
-		"ai-gateway-manifest":          {path: "/ai-gateway/manifest", section: "ai-governance"},
-		"ai-gateway-clients":           {path: "/ai-gateway/clients", section: "ai-model-access"},
-		"ai-gateway-tokens":            {path: "/ai-gateway/tokens", section: "ai-model-access"},
 		"ai-gateway-governance":        {path: "/ai-gateway/governance", section: "ai-governance"},
 		"ai-gateway-call-logs":         {path: "/ai-gateway/call-logs", section: "ai-governance"},
 	}
@@ -571,6 +575,8 @@ func TestDefaultMenuSeedsGroupSettingsCenterMenus(t *testing.T) {
 		"settings-secrets":               {section: "integrations", sortOrder: 20},
 		"menus":                          {section: "users", sortOrder: 50},
 		"settings-login":                 {section: "users", sortOrder: 60},
+		"settings-service-accounts":      {section: "operations", sortOrder: 65},
+		"settings-personal-tokens":       {section: "operations", sortOrder: 70},
 		"announcements":                  {section: "operations", sortOrder: 30},
 		"system-online-users":            {section: "operations", sortOrder: 40},
 		"operations":                     {section: "operations", sortOrder: 50},
@@ -611,7 +617,7 @@ func TestRuntimeConfigurationMenuSeedMatchesFrontendRoute(t *testing.T) {
 func TestBackupMenuSeedMatchesFrontendRoute(t *testing.T) {
 	for _, item := range defaultMenuSeeds() {
 		if item.ID == "settings-backup" {
-			if item.ParentID != "settings" || item.Path != "/settings/backup" || item.LabelZH != "备份与恢复" {
+			if item.ParentID != "settings" || item.Path != "/settings/backup" || item.LabelZH != "数据备份" {
 				t.Fatalf("backup menu = %#v", item)
 			}
 			return
@@ -816,9 +822,6 @@ func TestDisabledModuleMenuIDsIncludesAIGatewayWhenSeedVersionIsCurrent(t *testi
 
 	for _, id := range []string{
 		"ai-gateway-relay",
-		"ai-gateway-manifest",
-		"ai-gateway-clients",
-		"ai-gateway-tokens",
 		"ai-gateway-governance",
 		"ai-gateway-call-logs",
 	} {
@@ -846,9 +849,6 @@ func TestFilterSeedMenusByModulesKeepsAIGatewayWhenAIModuleDisabled(t *testing.T
 
 	foundGatewayIDs := map[string]bool{
 		"ai-gateway-relay":      false,
-		"ai-gateway-manifest":   false,
-		"ai-gateway-clients":    false,
-		"ai-gateway-tokens":     false,
 		"ai-gateway-governance": false,
 		"ai-gateway-call-logs":  false,
 	}
@@ -871,5 +871,58 @@ func TestFilterSeedMenusByModulesKeepsAIGatewayWhenAIModuleDisabled(t *testing.T
 		if !found {
 			t.Fatalf("AI Gateway menu %s should remain when AI module is disabled but AI Gateway is enabled", id)
 		}
+	}
+}
+
+func newMockBootstrapDB(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
+	t.Helper()
+	sqlDB, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("new sqlmock: %v", err)
+	}
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("open gorm postgres mock: %v", err)
+	}
+	return db, mock
+}
+
+func TestUpsertMenusUsesConflictDoNothingAcrossIDAndPath(t *testing.T) {
+	db, mock := newMockBootstrapDB(t)
+
+	mock.ExpectExec(`(?s)INSERT INTO menus .*ON CONFLICT DO NOTHING`).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := upsertMenus(context.Background(), db, []menuSeed{
+		{ID: "platform-resource-comparison", ParentID: "platform-workbench", Path: "/resource-comparison", LabelZH: "资源对比", LabelEN: "Resource Comparison", IconKey: "diff", SortOrder: 10, Enabled: true},
+	}, time.Now().UTC()); err != nil {
+		t.Fatalf("upsertMenus() error = %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet sql expectations: %v", err)
+	}
+}
+
+func TestReconcileConsolidatedAIMenusReparentsCustomChildrenBeforeDeletingRetiredParents(t *testing.T) {
+	db, mock := newMockBootstrapDB(t)
+
+	mock.ExpectExec(`(?s)UPDATE menus SET parent_id = \$1, updated_at = \$2 WHERE parent_id IN .* AND id NOT IN .*`).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`(?s)DELETE FROM menu_role_bindings WHERE menu_id IN`).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`(?s)DELETE FROM menus WHERE id IN`).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`(?s)UPDATE menus\s+SET label_zh = \$1, label_en = \$2, icon_key = \$3, section = \$4, sort_order = \$5, updated_at = \$6\s+WHERE id = \$7`).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := reconcileConsolidatedAIMenus(context.Background(), db, []menuSeed{
+		{ID: "ai-workbench-overview", ParentID: "ai-workbench", Path: "/ai-workbench/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "overview", SortOrder: 1, Enabled: true},
+		{ID: "ai-workbench-tasks", ParentID: "ai-workbench", Path: "/ai-workbench/tasks", LabelZH: "任务中心", LabelEN: "Tasks", IconKey: "tasks", SortOrder: 20, Enabled: true},
+	}, time.Now().UTC()); err != nil {
+		t.Fatalf("reconcileConsolidatedAIMenus() error = %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet sql expectations: %v", err)
 	}
 }

@@ -86,6 +86,7 @@ func (s *Service) GetWorkbenchCatalog(ctx context.Context, principal domainident
 				Description:    item.Description,
 				Enabled:        item.Enabled,
 				Scopes:         item.Scopes,
+				Source:         item.Source,
 				CapabilityRefs: item.CapabilityRefs,
 				BlueprintRefs:  item.BlueprintRefs,
 				ScopeRules:     item.ScopeRules,

@@ -79,6 +79,7 @@ import (
 	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
 	directorysyncdomain "github.com/opensoha/soha/internal/domain/directorysync"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	agentinfra "github.com/opensoha/soha/internal/infrastructure/agent"
 	"github.com/opensoha/soha/internal/infrastructure/aigatewayrelay"
 	companionartifactinfra "github.com/opensoha/soha/internal/infrastructure/companionartifact"
@@ -169,6 +170,7 @@ import (
 	userrepo "github.com/opensoha/soha/internal/repository/user"
 	virtualizationrepo "github.com/opensoha/soha/internal/repository/virtualization"
 	workflowrepo "github.com/opensoha/soha/internal/repository/workflow"
+	skillscatalog "github.com/opensoha/soha/skills"
 	"go.uber.org/zap"
 )
 
@@ -561,6 +563,9 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	menuService.SetModuleState(runtimeConfigService)
 	moduleService := appmodule.NewRuntime(runtimeConfigService)
 	settingsService := appsettings.New(repos.settingsRepository, permissionResolver, auditService, operationService)
+	if err := configureDefaultSkillsProvider(settingsService); err != nil {
+		return nil, err
+	}
 	settingsService.SetCredentialEncryptionKeys(cfg.Security.CredentialEncryptionKeys)
 	settingsService.SetAccessURL(runtimeConfigService.AccessURL)
 	settingsService.SetAssistantMeshSettingsDependencies(repos.settingsRepository, repos.identityRepository)
@@ -609,32 +614,18 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	accessCatalogService := appaccess.NewCatalog(repos.identityRepository, repos.policyRepository, accessService, menuService, permissionResolver)
 	accessManagementService := appaccess.NewManagement(repos.identityRepository, repos.policyRepository, permissionResolver, auditService, operationService)
 	accessConsoleService := appaccess.NewConsole(accessCatalogService, accessManagementService)
-	networkAccessService, networkEndpointOnboarding, err := newNetworkAccessServices(repos.networkAccessRepository, permissionResolver, accessService, auditService, operationService, cfg.Security.CredentialEncryptionKeys, cfg.EndpointOnboarding)
+	networkStack, err := newCoreNetworkStack(cfg, repos, permissionResolver, accessService, auditService, operationService, identityMFAService)
 	if err != nil {
 		infra.cancel()
 		return nil, err
 	}
-	networkEnrollmentService, err := appnetworkaccess.NewEnrollmentService(repos.networkRuntimeRepository, repos.networkProxyRepository, permissionResolver, auditService, operationService)
-	if err != nil {
-		infra.cancel()
-		return nil, fmt.Errorf("build network enrollment service: %w", err)
-	}
-	networkAccessGrantService, err := appnetworkaccess.NewAccessGrantService(repos.networkRuntimeRepository, repos.networkAccessRepository, identityMFAService, permissionResolver, auditService, operationService)
-	if err != nil {
-		infra.cancel()
-		return nil, fmt.Errorf("build network access grant service: %w", err)
-	}
-	networkVPNService, err := appnetworkaccess.NewVPNService(networkAccessService, repos.networkAccessRepository, repos.networkAccessRepository, repos.networkRuntimeRepository, accessService, identityMFAService)
-	if err != nil {
-		infra.cancel()
-		return nil, fmt.Errorf("build managed VPN service: %w", err)
-	}
-	networkIngestQuery, networkProxyManagement, err := newNetworkProxyServices(cfg, repos, permissionResolver, accessService, auditService, operationService)
-	if err != nil {
-		infra.cancel()
-		return nil, err
-	}
-	bindNetworkProxyMetrics(networkIngestQuery, networkVPNService)
+	networkAccessService := networkStack.access
+	networkEndpointOnboarding := networkStack.onboarding
+	networkEnrollmentService := networkStack.enrollment
+	networkAccessGrantService := networkStack.grants
+	networkVPNService := networkStack.vpn
+	networkIngestQuery := networkStack.ingestQuery
+	networkProxyManagement := networkStack.proxyManagement
 	directorySyncService := appdirectorysync.New(repos.directorySyncRepository, directorysyncrepo.NewDatabaseProjector(infra.databaseStore.DB()))
 	directoryConnections, err := appdirectorysync.NewConnectionService(repos.directorySyncRepository, directorySyncConnectors, permissionResolver, auditService, operationService)
 	if err != nil {
@@ -710,6 +701,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	}})
 
 	deliveryCore.providerPortal.SetMFACredentialReader(identityMFAService)
+	settingsService.SetPluginSkillsProvider(pluginSkillsCatalogProvider(deliveryCore.pluginExtensions))
 	contentSecurity, err := newContentSecurityServices(ctx, cfg.Database, infra, repos, accessService, permissionResolver, systemIntegrationService, secretService, auditService, identityMFAService, cfg.Security.CredentialEncryptionKeys, runtimeConfigService.AccessURL)
 	if err != nil {
 		infra.cancel()
@@ -1876,6 +1868,105 @@ func newAuthHandler(identity *appidentity.Service, access *appaccess.ConsoleServ
 	return apiHandlers.NewAuthHandlerWithServices(
 		identity, identity, identity, identity, identity, access, settings, cfg,
 	)
+}
+
+type coreNetworkStack struct {
+	access          *appnetworkaccess.Service
+	onboarding      *appnetworkaccess.EndpointOnboardingService
+	enrollment      *appnetworkaccess.EnrollmentService
+	grants          *appnetworkaccess.AccessGrantService
+	vpn             *appnetworkaccess.VPNService
+	ingestQuery     apiHandlers.NetworkTelemetryService
+	proxyManagement *appnetworkproxy.Management
+}
+
+func newCoreNetworkStack(
+	cfg cfgpkg.Config,
+	repos *repositories,
+	permissionResolver *appaccess.PermissionResolver,
+	accessService *appaccess.Service,
+	auditService *appaudit.Service,
+	operationService *appoperation.Service,
+	identityMFAService *appmfa.Service,
+) (*coreNetworkStack, error) {
+	networkAccessService, networkEndpointOnboarding, err := newNetworkAccessServices(repos.networkAccessRepository, permissionResolver, accessService, auditService, operationService, cfg.Security.CredentialEncryptionKeys, cfg.EndpointOnboarding)
+	if err != nil {
+		return nil, err
+	}
+	networkEnrollmentService, err := appnetworkaccess.NewEnrollmentService(repos.networkRuntimeRepository, repos.networkProxyRepository, permissionResolver, auditService, operationService)
+	if err != nil {
+		return nil, fmt.Errorf("build network enrollment service: %w", err)
+	}
+	networkAccessGrantService, err := appnetworkaccess.NewAccessGrantService(repos.networkRuntimeRepository, repos.networkAccessRepository, identityMFAService, permissionResolver, auditService, operationService)
+	if err != nil {
+		return nil, fmt.Errorf("build network access grant service: %w", err)
+	}
+	networkVPNService, err := appnetworkaccess.NewVPNService(networkAccessService, repos.networkAccessRepository, repos.networkAccessRepository, repos.networkRuntimeRepository, accessService, identityMFAService)
+	if err != nil {
+		return nil, fmt.Errorf("build managed VPN service: %w", err)
+	}
+	networkIngestQuery, networkProxyManagement, err := newNetworkProxyServices(cfg, repos, permissionResolver, accessService, auditService, operationService)
+	if err != nil {
+		return nil, err
+	}
+	bindNetworkProxyMetrics(networkIngestQuery, networkVPNService)
+	return &coreNetworkStack{
+		access:          networkAccessService,
+		onboarding:      networkEndpointOnboarding,
+		enrollment:      networkEnrollmentService,
+		grants:          networkAccessGrantService,
+		vpn:             networkVPNService,
+		ingestQuery:     networkIngestQuery,
+		proxyManagement: networkProxyManagement,
+	}, nil
+}
+
+func configureDefaultSkillsProvider(settingsService *appsettings.Service) error {
+	officialSkills, err := appsettings.ParseOfficialSkillsIndex(skillscatalog.IndexJSON)
+	if err != nil {
+		return fmt.Errorf("load official skills catalog: %w", err)
+	}
+	settingsService.SetDefaultSkillsProvider(func(context.Context) []domainsettings.AISkillSettings {
+		return append([]domainsettings.AISkillSettings(nil), officialSkills...)
+	})
+	return nil
+}
+
+func pluginSkillsCatalogProvider(registry *appplugin.ExtensionRegistry) appsettings.SkillsCatalogProvider {
+	return func(context.Context) []domainsettings.AISkillSettings {
+		if registry == nil {
+			return nil
+		}
+		extensions := registry.List("ai")
+		out := make([]domainsettings.AISkillSettings, 0)
+		for _, record := range extensions {
+			if record.Point != "ai.skillPacks" {
+				continue
+			}
+			id := strings.TrimSpace(record.ID)
+			if id == "" {
+				continue
+			}
+			name := strings.TrimSpace(record.Label)
+			if name == "" {
+				name = id
+			}
+			owner := strings.TrimSpace(record.PluginName)
+			if owner == "" {
+				owner = strings.TrimSpace(record.PluginID)
+			}
+			out = append(out, domainsettings.AISkillSettings{
+				ID:          id,
+				Name:        name,
+				Category:    "plugin",
+				OwnerModule: owner,
+				Description: strings.TrimSpace(record.Description),
+				Enabled:     true,
+				Source:      "plugin",
+			})
+		}
+		return out
+	}
 }
 
 func newHTTPServer(cfg cfgpkg.Config, logger *zap.Logger, handlers *handlerSet) *http.Server {

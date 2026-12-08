@@ -89,6 +89,7 @@ type SkillDefinition struct {
 	ScopeRules     []string       `json:"scopeRules,omitempty"`
 	Enabled        bool           `json:"enabled"`
 	Scopes         []string       `json:"scopes,omitempty"`
+	Source         string         `json:"source,omitempty"`
 }
 
 type AISkillSettings = SkillDefinition

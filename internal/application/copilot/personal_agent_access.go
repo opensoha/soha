@@ -106,6 +106,8 @@ func isPersonalSession(session domain.Session) bool {
 
 func isMainSessionKind(kind string) bool { return kind == "main" || kind == "personal_main" }
 
+func isProtectedMainSessionKind(kind string) bool { return kind == "personal_main" }
+
 func (s *Service) ownedSession(ctx context.Context, p identity.Principal, id string) (domain.Session, error) {
 	item, err := s.sessions.GetSession(ctx, p.UserID, id)
 	if err == nil && isPersonalSession(item) {

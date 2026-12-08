@@ -186,6 +186,7 @@ func TestCanonicalRouteMenusUseTheirRoutePermissions(t *testing.T) {
 		permission string
 	}{
 		{id: "platform-manifests", path: "/manifests", permission: appaccess.PermDeliveryApplicationsView},
+		{id: "resource-comparison", path: "/resource-comparison", permission: appaccess.PlatformActionPermission("workloads", "Deployment", "view")},
 		{id: "delivery-manifest-library", path: "/delivery/manifests", permission: appaccess.PermDeliveryApplicationsView},
 		{id: "release-board", path: "/release-board", permission: appaccess.PermDeliveryWorkflowsView},
 		{id: "monitoring-workbench-integrations", path: "/monitoring-workbench/integrations", permission: appaccess.PermObserveAlertIntegrationsView},
@@ -246,6 +247,23 @@ func TestAIGatewayTokenMenuRequiresAIWorkbenchEntryAndTokenPermission(t *testing
 	if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchAIView, appaccess.ManagedActionPermission(appaccess.PermAIGatewayTokensManage, "view")}) {
 		t.Fatalf("AI Gateway token menu should be visible when entry and token view permissions are both present")
 	}
+
+	for _, settingsItem := range []domainmenu.Record{
+		{ID: "settings-service-accounts", Path: "/settings/service-accounts"},
+		{ID: "settings-personal-tokens", Path: "/settings/personal-tokens"},
+	} {
+		if isVisibleByPermissions(settingsItem, []string{appaccess.PermWorkbenchSettingsView}) {
+			t.Fatalf("%s menu should require token view permission", settingsItem.ID)
+		}
+		if !isVisibleByPermissions(settingsItem, []string{appaccess.PermWorkbenchSettingsView, appaccess.PermAIGatewayTokensView}) {
+			t.Fatalf("%s menu should be visible when settings entry and token view permissions are present", settingsItem.ID)
+		}
+	}
+
+	callLogsItem := domainmenu.Record{ID: "ai-gateway-call-logs", Path: "/ai-gateway/call-logs"}
+	if !isVisibleByPermissions(callLogsItem, []string{appaccess.PermWorkbenchAIView, appaccess.PermAIGatewayRelayView}) {
+		t.Fatalf("ai-gateway-call-logs menu should be visible with relay view permission")
+	}
 }
 
 func TestCanonicalAIMenusUseExactReadPermissions(t *testing.T) {
@@ -272,30 +290,27 @@ func TestCanonicalAIMenusUseExactReadPermissions(t *testing.T) {
 
 func TestSkillsMCPAndDataSourceMenusUseIndependentPermissions(t *testing.T) {
 	entry := appaccess.PermWorkbenchAIView
-	mcp := domainmenu.Record{ID: "ai-workbench-mcp", Path: "/ai-workbench/mcp"}
+	capabilities := domainmenu.Record{ID: "ai-workbench-mcp", Path: "/ai-workbench/mcp"}
 	dataSources := domainmenu.Record{ID: "ai-workbench-data-sources", Path: "/ai-workbench/data-sources"}
 	skills := domainmenu.Record{ID: "ai-workbench-skills", Path: "/ai-workbench/skills"}
 
-	if !isVisibleByPermissions(mcp, []string{entry, appaccess.PermObserveAIView}) {
-		t.Fatal("MCP menu should accept AI observe permission")
+	if !isVisibleByPermissions(capabilities, []string{entry, appaccess.PermObserveAIView}) {
+		t.Fatal("Tools & Capabilities menu should accept AI observe permission")
 	}
-	if isVisibleByPermissions(mcp, []string{entry, appaccess.PermSettingsAIView}) {
-		t.Fatal("MCP menu must not borrow data-source visibility")
+	if !isVisibleByPermissions(capabilities, []string{entry, appaccess.PermAIDataSourcesView}) {
+		t.Fatal("Tools & Capabilities menu should accept data-source view permission")
+	}
+	if !isVisibleByPermissions(capabilities, []string{entry, appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "view")}) {
+		t.Fatal("Tools & Capabilities menu should accept skills view permission")
+	}
+	if !isVisibleByPermissions(capabilities, []string{entry, appaccess.PermSettingsAIView}) {
+		t.Fatal("Tools & Capabilities menu should retain settings AI compatibility")
 	}
 	if !isVisibleByPermissions(dataSources, []string{entry, appaccess.PermAIDataSourcesView}) {
-		t.Fatal("Data Sources menu should accept its view permission")
-	}
-	if !isVisibleByPermissions(dataSources, []string{entry, appaccess.PermSettingsAIView}) {
-		t.Fatal("Data Sources menu should retain settings AI compatibility")
-	}
-	if isVisibleByPermissions(skills, []string{entry, appaccess.PermObserveAIView}) {
-		t.Fatal("Skills menu must not borrow MCP visibility")
+		t.Fatal("legacy Data Sources menu rule should retain its view permission")
 	}
 	if !isVisibleByPermissions(skills, []string{entry, appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "view")}) {
-		t.Fatal("Skills menu should accept skills view permission")
-	}
-	if !isVisibleByPermissions(skills, []string{entry, appaccess.PermSettingsAIView}) {
-		t.Fatal("Skills menu should retain settings AI compatibility")
+		t.Fatal("legacy Skills menu rule should retain its view permission")
 	}
 }
 

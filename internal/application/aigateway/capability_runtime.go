@@ -125,6 +125,61 @@ func (s *Service) AdvanceCapabilityNode(ctx context.Context, principal domainide
 	return result, err
 }
 
+// ObserveCompletedCapabilityNode performs a strictly read-only check after a
+// run deadline has passed so already-completed approvals or domain tasks are
+// reconciled instead of being overwritten as deadline failures. It never
+// dispatches a new mutation or executes an approved-but-unexecuted request.
+func (s *Service) ObserveCompletedCapabilityNode(ctx context.Context, principal domainidentity.Principal, run domainworkflow.Run, node domainworkflow.NodeRun) (domainworkflow.NodeRun, bool, error) {
+	if node.PreparedCall == nil || !node.DispatchAttempted {
+		return node, false, nil
+	}
+	result, observed := node, false
+	err := s.withNativeCapabilityParent(ctx, run, true, func(boundedCtx context.Context) error {
+		var err error
+		result, observed, err = s.observeCompletedCapabilityNode(boundedCtx, principal, run, node)
+		return err
+	})
+	return result, observed, err
+}
+
+func (s *Service) observeCompletedCapabilityNode(ctx context.Context, principal domainidentity.Principal, run domainworkflow.Run, node domainworkflow.NodeRun) (domainworkflow.NodeRun, bool, error) {
+	ctx = withCapabilityExecution(ctx, run, node)
+	call := *node.PreparedCall
+	ctx, err := s.authorizeCapabilityCall(ctx, principal, call)
+	if err != nil {
+		return node, false, nil
+	}
+	if node.Invocation == nil || node.Invocation.Task == nil {
+		approval, found, err := s.capabilityNodeApproval(ctx, call)
+		if err != nil || !found || approval.Status == "pending" || approval.Status == "approved" {
+			return node, false, err
+		}
+		updated, err := s.observeCapabilityApproval(ctx, principal, node, approval)
+		if err != nil {
+			return node, false, err
+		}
+		if updated.Status == "completed" || updated.Status == "failed" {
+			return updated, true, nil
+		}
+		node = updated
+	}
+	if node.Invocation != nil && node.Invocation.Task != nil {
+		if !s.validCapabilityTaskResult(*node.PreparedCall, *node.Invocation) {
+			return node, false, nil
+		}
+		statusCall := capabilityInvocationCall(node.Invocation.Task.StatusCall, call)
+		inv, err := s.InvokeTool(context.WithValue(ctx, capabilityObservationKey{}, true), principal, statusCall)
+		if err != nil {
+			return node, false, err
+		}
+		updated := s.capabilityNodeResult(node, inv)
+		if updated.Status == "completed" || updated.Status == "failed" {
+			return updated, true, nil
+		}
+	}
+	return node, false, nil
+}
+
 func (s *Service) advanceCapabilityNode(ctx context.Context, principal domainidentity.Principal, run domainworkflow.Run, node domainworkflow.NodeRun) (domainworkflow.NodeRun, error) {
 	if node.PreparedCall == nil {
 		return node, apperrors.ErrInvalidArgument

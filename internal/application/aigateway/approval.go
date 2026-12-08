@@ -45,9 +45,14 @@ func (s *Service) holdToolInvocation(ctx context.Context, principal domainidenti
 	relatedIDs["capabilityVersion"] = tool.Version
 	if decision.DeliveryEnvironmentApprovalRequired {
 		relatedIDs["deliveryEnvironmentApprovalRequired"] = true
-		if bindingID := strings.TrimSpace(firstMapString(input.Input, "applicationEnvironmentId")); bindingID != "" {
-			relatedIDs["deliveryApplicationEnvironmentId"] = bindingID
+	}
+	if tool.Name == protectedDeliveryTriggerTool {
+		target, err := deliveryTargetFromInput(input.Input)
+		if err != nil {
+			return domainaigateway.ToolInvocationResult{}, err
 		}
+		relatedIDs["deliveryApplicationId"] = target.applicationID
+		relatedIDs["deliveryApplicationEnvironmentId"] = target.bindingID
 	}
 	if node, ok := capabilityExecutionFrom(ctx); ok && node.Scope == domainworkflow.ScopeCapabilityTask {
 		relatedIDs["capabilityTaskId"], relatedIDs["capabilityNodeId"] = node.RunID, node.NodeID
@@ -508,8 +513,12 @@ func (s *Service) prepareApprovedCapabilityExecution(ctx context.Context, princi
 	}
 	request.ToolInput = gatewayApprovalReplayInput(request)
 	ctx = withGatewayExecutionAuthorization(ctx, replayPrincipal, tool, domainaigateway.ToolInvocationRequest{ToolName: request.ToolName, Input: request.ToolInput, SecretRefs: request.SecretRefs, AIClientID: request.AIClientID, SkillID: request.SkillID, RequestID: request.RequestID, SessionID: request.ActorSessionID}, request.ID, decision)
-	if tool.Name == protectedDeliveryTriggerTool {
-		ctx = withGatewayDeliveryApprovalGranted(ctx)
+	if decision.DeliveryEnvironmentApprovalRequired {
+		target, err := deliveryApprovalRequestTarget(request)
+		if err != nil {
+			return preparedApprovedCapability{}, err
+		}
+		ctx = withGatewayDeliveryApprovalGranted(ctx, request.ID, target)
 	}
 	return preparedApprovedCapability{
 		ctx:              ctx,

@@ -3472,7 +3472,11 @@ func (r *inspectionAuthzTestRepository) UpdateSession(_ context.Context, _, _ st
 	return domaincopilot.Session{}, errors.New("unexpected session update")
 }
 
-func (r *inspectionAuthzTestRepository) DeleteSession(context.Context, string, string) error {
+func (r *inspectionAuthzTestRepository) DeleteSession(_ context.Context, _, sessionID string) error {
+	if r.session.ID != "" && r.session.ID == sessionID {
+		r.session = domaincopilot.Session{}
+		return nil
+	}
 	return errors.New("unexpected session delete")
 }
 

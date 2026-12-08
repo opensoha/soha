@@ -93,6 +93,19 @@ func (r *relayTestRepository) UpdateLLMUpstream(_ context.Context, item domainai
 	return domainaigateway.LLMUpstream{}, fmt.Errorf("%w: upstream not found", apperrors.ErrNotFound)
 }
 
+func (r *relayTestRepository) UpdateLLMUpstreamHealth(_ context.Context, upstreamID string, health map[string]any, updatedAt time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for index := range r.upstreams {
+		if r.upstreams[index].ID == upstreamID {
+			r.upstreams[index].Health = copyMap(health)
+			r.upstreams[index].UpdatedAt = updatedAt
+			return nil
+		}
+	}
+	return apperrors.ErrNotFound
+}
+
 func (r *relayTestRepository) ListLLMModelRoutes(_ context.Context, filter domainaigateway.LLMModelRouteFilter) ([]domainaigateway.LLMModelRoute, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -4975,6 +4988,147 @@ func TestTestLLMUpstreamDraftDiscoversModels(t *testing.T) {
 	}
 	if result.Status != "success" || result.ModelCount != 2 || !slices.Equal(result.Models, []string{"gpt-5.6-luna", "gpt-5.6-sol"}) {
 		t.Fatalf("result = %#v", result)
+	}
+}
+
+type relayProbeTestTransport struct {
+	relayport.Transport
+	result domainaigateway.LLMUpstreamTestResult
+	err    error
+}
+
+func (t relayProbeTestTransport) Probe(context.Context, relayport.Target, string, time.Duration) (domainaigateway.LLMUpstreamTestResult, error) {
+	return t.result, t.err
+}
+
+func TestTestLLMUpstreamRecordsHealthSnapshotOnSuccessAndFailure(t *testing.T) {
+	const upstreamID = "upstream-openai"
+	checkedAt := time.Now().UTC()
+	for _, test := range []struct {
+		name       string
+		status     string
+		httpStatus int
+		code       string
+		probeErr   error
+	}{
+		{name: "success", status: "success", httpStatus: http.StatusOK},
+		{name: "HTTP failure", status: "failure", httpStatus: http.StatusUnauthorized, code: "upstream_4xx"},
+		{name: "invalid model list", status: "failure", httpStatus: http.StatusOK, code: "relay_upstream_invalid_model_list",
+			probeErr: apperrors.NewBusiness(apperrors.ErrClusterUnready, "relay_upstream_invalid_model_list", "invalid model list", "")},
+		{name: "transport failure", status: "failure", code: "relay_upstream_unreachable",
+			probeErr: apperrors.NewBusiness(apperrors.ErrClusterUnready, "relay_upstream_unreachable", "failed to connect", "")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			repo, service := manualHealthProbeFixture(t)
+			repo.upstreams[0].Health = map[string]any{"lastHealthErrorCode": "previous_failure", "lastHealthErrorMessage": "previous error", "customHealth": "keep"}
+			transport := relayProbeTestTransport{err: test.probeErr}
+			if test.httpStatus != 0 {
+				transport.result = domainaigateway.LLMUpstreamTestResult{Status: test.status, HTTPStatus: test.httpStatus, CheckedAt: checkedAt}
+			}
+			service.relayTransport = transport
+
+			result, err := service.TestLLMUpstream(t.Context(), relayTestManagePrincipal(), upstreamID)
+			if !errors.Is(err, test.probeErr) || result.Status != test.status || result.HTTPStatus != test.httpStatus {
+				t.Fatalf("probe result = %+v, err = %v, want %s/%d, err = %v", result, err, test.status, test.httpStatus, test.probeErr)
+			}
+			updated, err := repo.GetLLMUpstream(t.Context(), upstreamID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if updated.Status != "active" || updated.Health["lastHealthStatus"] != test.status ||
+				updated.Health["lastHealthHTTPStatus"] != test.httpStatus || updated.Health["healthCheckUpdatedBy"] != "manual_test" ||
+				updated.Health["customHealth"] != "keep" {
+				t.Fatalf("unexpected upstream status=%s health=%+v", updated.Status, updated.Health)
+			}
+			storedAt, err := time.Parse(time.RFC3339Nano, mustMapFieldAs[string](t, updated.Health, "lastHealthCheckAt"))
+			if err != nil || !storedAt.Equal(result.CheckedAt) {
+				t.Fatalf("lastHealthCheckAt = %v, err = %v, want %v", storedAt, err, result.CheckedAt)
+			}
+			if test.code == "" {
+				if _, ok := updated.Health["lastHealthErrorCode"]; ok {
+					t.Fatal("successful probe retained the old error code")
+				}
+				if _, ok := updated.Health["lastHealthErrorMessage"]; ok {
+					t.Fatal("successful probe retained the old error message")
+				}
+				return
+			}
+			if code := mustMapFieldAs[string](t, updated.Health, "lastHealthErrorCode"); code != test.code {
+				t.Fatalf("health error code = %q, want %q", code, test.code)
+			}
+			if strings.TrimSpace(mustMapFieldAs[string](t, updated.Health, "lastHealthErrorMessage")) == "" {
+				t.Fatal("failed probe has no diagnostic message")
+			}
+		})
+	}
+}
+
+func manualHealthProbeFixture(t *testing.T) (*relayTestRepository, *Service) {
+	t.Helper()
+	repo := relayRepoForUpstream(t, "https://provider.example.com", "openai", "synthetic-key")
+	service := newRelayRuntimeTestService(repo)
+	service.relayTransport = relayProbeTestTransport{result: domainaigateway.LLMUpstreamTestResult{
+		Status: "success", HTTPStatus: http.StatusOK, CheckedAt: time.Now().UTC(),
+	}}
+	return repo, service
+}
+
+type relayManualHealthRepository struct {
+	*relayTestRepository
+	reads        int
+	readLatest   func(domainaigateway.LLMUpstream) (domainaigateway.LLMUpstream, error)
+	healthWrites int
+}
+
+func (r *relayManualHealthRepository) GetLLMUpstream(ctx context.Context, upstreamID string) (domainaigateway.LLMUpstream, error) {
+	upstream, err := r.relayTestRepository.GetLLMUpstream(ctx, upstreamID)
+	r.reads++
+	if err == nil && r.reads == 2 {
+		return r.readLatest(upstream)
+	}
+	return upstream, err
+}
+
+func (r *relayManualHealthRepository) UpdateLLMUpstreamHealth(ctx context.Context, upstreamID string, health map[string]any, updatedAt time.Time) error {
+	r.healthWrites++
+	return r.relayTestRepository.UpdateLLMUpstreamHealth(ctx, upstreamID, health, updatedAt)
+}
+
+func TestManualRelayProbeHealthWritePreservesConcurrentUpstreamChanges(t *testing.T) {
+	base, service := manualHealthProbeFixture(t)
+	const upstreamID = "upstream-openai"
+	const newCiphertext = "rotated-ciphertext"
+	repo := &relayManualHealthRepository{relayTestRepository: base, readLatest: func(snapshot domainaigateway.LLMUpstream) (domainaigateway.LLMUpstream, error) {
+		updated := snapshot
+		updated.Status = "disabled"
+		updated.MaxConcurrency = 3
+		updated.APIKeyCiphertext = newCiphertext
+		_, err := base.UpdateLLMUpstream(t.Context(), updated)
+		return snapshot, err
+	}}
+	service.llmRelayRepo = repo
+	result, err := service.TestLLMUpstream(t.Context(), relayTestManagePrincipal(), upstreamID)
+	if err != nil || result.Status != "success" || repo.healthWrites != 1 {
+		t.Fatalf("manual probe = %+v, err = %v, health writes = %d", result, err, repo.healthWrites)
+	}
+	updated, err := base.GetLLMUpstream(t.Context(), upstreamID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Status != "disabled" || updated.MaxConcurrency != 3 || updated.APIKeyCiphertext != newCiphertext || updated.Health["lastHealthStatus"] != "success" {
+		t.Fatalf("unexpected persisted upstream settings or health: status=%s concurrency=%d health=%v", updated.Status, updated.MaxConcurrency, updated.Health)
+	}
+}
+
+func TestManualRelayProbeDoesNotWriteWhenUpstreamReadFails(t *testing.T) {
+	base, service := manualHealthProbeFixture(t)
+	repo := &relayManualHealthRepository{relayTestRepository: base, readLatest: func(domainaigateway.LLMUpstream) (domainaigateway.LLMUpstream, error) {
+		return domainaigateway.LLMUpstream{}, apperrors.ErrNotFound
+	}}
+	service.llmRelayRepo = repo
+	_, err := service.TestLLMUpstream(t.Context(), relayTestManagePrincipal(), "upstream-openai")
+	if !errors.Is(err, apperrors.ErrNotFound) || repo.healthWrites != 0 {
+		t.Fatalf("manual probe err = %v, health writes = %d", err, repo.healthWrites)
 	}
 }
 

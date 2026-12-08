@@ -93,6 +93,10 @@ func (r *Repository) CreateSession(ctx context.Context, session domaincopilot.Se
 	return session, nil
 }
 
+const mainSessionByOwner = `SELECT id, title, created_by, metadata, created_at, updated_at FROM ai_sessions
+        WHERE created_by = ? AND deleted_at IS NULL AND metadata->>'conversationKind' = ?
+        LIMIT 1`
+
 // GetOrCreateMainSession relies on the partial unique index to serialize first entry across servers.
 func (r *Repository) GetOrCreateMainSession(ctx context.Context, session domaincopilot.Session) (domaincopilot.Session, bool, error) {
 	metadata, err := json.Marshal(session.Metadata)
@@ -107,13 +111,38 @@ func (r *Repository) GetOrCreateMainSession(ctx context.Context, session domainc
 	if result.Error != nil {
 		return domaincopilot.Session{}, false, fmt.Errorf("ensure main chat: %w", result.Error)
 	}
-	row := r.db.WithContext(ctx).Raw(`
-        SELECT id, title, created_by, metadata, created_at, updated_at FROM ai_sessions
-        WHERE created_by = ? AND deleted_at IS NULL AND metadata->>'conversationKind' = ?
-        LIMIT 1
-    `, session.CreatedBy, session.Metadata["conversationKind"]).Row()
+	kind := session.Metadata["conversationKind"]
+	if result.RowsAffected == 0 && kind == "main" {
+		item, err := r.reopenMainSession(ctx, session.CreatedBy, session.ID)
+		return item, false, err
+	}
+	row := r.db.WithContext(ctx).Raw(mainSessionByOwner, session.CreatedBy, kind).Row()
 	item, err := scanSessionRow(row, session.ID)
 	return item, result.RowsAffected > 0, err
+}
+
+func (r *Repository) reopenMainSession(ctx context.Context, owner, candidateID string) (domaincopilot.Session, error) {
+	var item domaincopilot.Session
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		item, err = scanSessionRow(tx.Raw(mainSessionByOwner+` FOR UPDATE`, owner, "main").Row(), candidateID)
+		if err != nil {
+			return err
+		}
+		archivedAt, _ := item.Metadata["archivedAt"].(string)
+		if archivedAt == "" && item.Metadata["status"] != "archived" {
+			return nil
+		}
+		item, err = scanSessionRow(tx.Raw(`
+			UPDATE ai_sessions
+			SET metadata = ((metadata::jsonb - 'archivedAt') || '{"status":"active"}'::jsonb)::json,
+			    updated_at = NOW()
+			WHERE id = ?
+			RETURNING id, title, created_by, metadata, created_at, updated_at
+		`, item.ID).Row(), item.ID)
+		return err
+	})
+	return item, err
 }
 
 func (r *Repository) UpdateSession(ctx context.Context, createdBy, sessionID string, session domaincopilot.Session) (domaincopilot.Session, error) {

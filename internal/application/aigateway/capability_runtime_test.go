@@ -406,3 +406,31 @@ func TestCapabilityTaskViewRechecksCurrentDenyPolicy(t *testing.T) {
 		t.Fatalf("historical task bypassed deny policy: %v", err)
 	}
 }
+
+func TestObserveCompletedCapabilityNodeReconcilesExecutedApprovalWithoutDispatchingPendingOrApproved(t *testing.T) {
+	service, repo, docker, guard, _ := capabilityApprovalFixture(t)
+	guard.run.NodeRuns[0].DispatchAttempted = true
+	guard.run.NodeRuns[0].Status = "waiting_approval"
+
+	// Pending approval must not be marked completed or dispatched.
+	node, observed, err := service.ObserveCompletedCapabilityNode(t.Context(), testPrincipal("developer"), guard.run, guard.run.NodeRuns[0])
+	if err != nil || observed || docker.calls != 0 || node.Status != "waiting_approval" {
+		t.Fatalf("pending approval unexpectedly changed: observed=%t err=%v calls=%d status=%s", observed, err, docker.calls, node.Status)
+	}
+
+	// Approved-but-not-executed approval must NOT be executed during post-deadline read-only observation.
+	repo.approvalRequests[0].Status = "approved"
+	node, observed, err = service.ObserveCompletedCapabilityNode(t.Context(), testPrincipal("developer"), guard.run, guard.run.NodeRuns[0])
+	if err != nil || observed || docker.calls != 0 || node.Status != "waiting_approval" {
+		t.Fatalf("approved-unexecuted approval unexpectedly executed: observed=%t err=%v calls=%d status=%s", observed, err, docker.calls, node.Status)
+	}
+
+	// Already-executed approval whose owning domain task completed must reconcile to completed via read-only status observation.
+	repo.approvalRequests[0].Status = "executed"
+	repo.approvalRequests[0].Output = map[string]any{"id": "operation-1", "status": "queued"}
+	docker.operation.Status = "completed"
+	node, observed, err = service.ObserveCompletedCapabilityNode(t.Context(), testPrincipal("developer"), guard.run, guard.run.NodeRuns[0])
+	if err != nil || !observed || docker.calls != 1 || node.Status != "completed" {
+		t.Fatalf("executed approval did not reconcile to completed: observed=%t err=%v calls=%d status=%s", observed, err, docker.calls, node.Status)
+	}
+}

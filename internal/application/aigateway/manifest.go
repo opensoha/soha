@@ -203,7 +203,18 @@ func (s *Service) recordManifestAudit(ctx context.Context, principal domainident
 		},
 	})
 }
+
+type deliveryTriggerInput = struct {
+	ApplicationID string `json:"applicationId"`
+	domaindelivery.ApplicationDeliveryActionInput
+}
+
 func mapInput(input map[string]any, out any) error {
+	if _, ok := out.(*deliveryTriggerInput); ok {
+		if _, err := deliveryTargetFromInput(input); err != nil {
+			return err
+		}
+	}
 	if input == nil {
 		input = map[string]any{}
 	}

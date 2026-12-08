@@ -53,6 +53,11 @@ func (s *Service) runCapabilityTick(parent context.Context, run domainworkflow.R
 	}
 	deadline := capabilityRunDeadline(intent, run)
 	if run.StopReason == "" && time.Now().After(deadline) {
+		var terminal bool
+		run, terminal = s.reconcileTerminalCapabilityRunAfterDeadline(ctx, repo, intent, run)
+		if terminal {
+			return
+		}
 		run, err = repo.StopManagedRun(ctx, run.ID, "failure", "capability task deadline exceeded")
 		if err != nil {
 			return
@@ -86,6 +91,47 @@ func (s *Service) resolveCapabilityExecutionPrincipal(ctx context.Context, inten
 		return principal, err
 	}
 	return appaccess.RuntimePrincipalWithin(ctx, s.permissions, principal, intent.PermissionCeiling)
+}
+
+type capabilityTerminalObserver interface {
+	ObserveCompletedCapabilityNode(context.Context, domainidentity.Principal, domainworkflow.Run, domainworkflow.NodeRun) (domainworkflow.NodeRun, bool, error)
+}
+
+func (s *Service) reconcileTerminalCapabilityRunAfterDeadline(ctx context.Context, repo CapabilityRepository, intent domainworkflow.CapabilityIntent, run domainworkflow.Run) (domainworkflow.Run, bool) {
+	if status := capabilityRunStatus(run, intent.Input.Plan); capabilityNodeTerminal(status) {
+		run.Status = status
+		_, _ = repo.SaveManagedRun(ctx, run, true)
+		return run, true
+	}
+	observer, ok := s.capabilityRuntime.(capabilityTerminalObserver)
+	if !ok {
+		return run, false
+	}
+	principal, err := s.resolveCapabilityExecutionPrincipal(ctx, intent)
+	if err != nil {
+		return run, false
+	}
+	for _, node := range run.NodeRuns {
+		if capabilityNodeTerminal(node.Status) || !node.DispatchAttempted {
+			continue
+		}
+		updated, updateErr := repo.UpdateCapabilityNode(ctx, run, node.NodeID, func(current domainworkflow.Run, entry domainworkflow.NodeRun) (domainworkflow.NodeRun, error) {
+			next, observed, err := observer.ObserveCompletedCapabilityNode(ctx, principal, current, entry)
+			if err != nil || !observed {
+				return entry, err
+			}
+			return next, nil
+		})
+		if updateErr == nil {
+			run = updated
+		}
+	}
+	if status := capabilityRunStatus(run, intent.Input.Plan); capabilityNodeTerminal(status) {
+		run.Status = status
+		_, _ = repo.SaveManagedRun(ctx, run, true)
+		return run, true
+	}
+	return run, false
 }
 
 func refreshCapabilityDeadlineAfterApproval(run *domainworkflow.Run, intent domainworkflow.CapabilityIntent, wasWaitingApproval bool) {
