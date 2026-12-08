@@ -183,26 +183,23 @@ func assertW5TicketIssueAndExchange(t *testing.T, ctx context.Context, svc *Serv
 	if err != nil {
 		t.Fatalf("IssueProxyTicket() error = %v", err)
 	}
-	issuedBadState, err := svc.IssueProxyTicket(ctx, principal, accessCtx, domainprovider.ProxyTicketIssueInput{
-		ProviderID: "proxy-w5", Host: "app.other-domain.test", ReturnPath: "/secret", State: state,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.ExchangeProxyTicket(ctx, domainprovider.ProxyTicketExchangeInput{
-		ProviderID: "proxy-w5", Host: "app.other-domain.test", Ticket: issuedBadState.Ticket, State: "wrong-state", IsHTTPS: true,
-	}); !errors.Is(err, apperrors.ErrUnauthorized) {
-		t.Fatalf("wrong state exchange err = %v, want ErrUnauthorized", err)
-	}
-	exchanged, err := svc.ExchangeProxyTicket(ctx, domainprovider.ProxyTicketExchangeInput{
+	input := domainprovider.ProxyTicketExchangeInput{
 		ProviderID: "proxy-w5", Host: "app.other-domain.test", Ticket: issued.Ticket, State: state, IsHTTPS: true,
-	})
+	}
+	for _, bad := range []domainprovider.ProxyTicketExchangeInput{
+		{ProviderID: "other-provider", Host: input.Host, Ticket: input.Ticket, State: input.State},
+		{ProviderID: input.ProviderID, Host: "other.example", Ticket: input.Ticket, State: input.State},
+		{ProviderID: input.ProviderID, Host: input.Host, Ticket: input.Ticket, State: "wrong-state"},
+	} {
+		if _, err := svc.ExchangeProxyTicket(ctx, bad); !errors.Is(err, apperrors.ErrUnauthorized) {
+			t.Fatalf("mismatched ticket binding exchange err = %v, want ErrUnauthorized", err)
+		}
+	}
+	exchanged, err := svc.ExchangeProxyTicket(ctx, input)
 	if err != nil || !strings.HasPrefix(exchanged.CookieName, "__Host-soha_proxy_") || !strings.HasPrefix(exchanged.CookieValue, "v1.") || exchanged.ReturnPath != "/secret?tab=1" {
 		t.Fatalf("unexpected exchanged cookie: (%#v, %v)", exchanged, err)
 	}
-	if _, err := svc.ExchangeProxyTicket(ctx, domainprovider.ProxyTicketExchangeInput{
-		ProviderID: "proxy-w5", Host: "app.other-domain.test", Ticket: issued.Ticket, State: state, IsHTTPS: true,
-	}); !errors.Is(err, apperrors.ErrUnauthorized) {
+	if _, err := svc.ExchangeProxyTicket(ctx, input); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("replayed ticket err = %v, want ErrUnauthorized", err)
 	}
 	return exchanged

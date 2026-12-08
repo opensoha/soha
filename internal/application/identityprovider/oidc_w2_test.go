@@ -2,7 +2,9 @@ package identityprovider
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 
 type w2Users struct {
 	memoryUsers
+	oidcTestProofStore
 	authTime time.Time
 	lastSeen time.Time
 	teams    []string
@@ -60,6 +63,16 @@ func (u *w2Users) GetByID(context.Context, string) (userrepo.User, error) {
 	}, nil
 }
 
+type staleCodeReadRepo struct {
+	*memoryRepo
+}
+
+func (r staleCodeReadRepo) GetAuthorizationCode(ctx context.Context, hash string, now time.Time) (domainprovider.AuthorizationCode, error) {
+	code, err := r.memoryRepo.GetAuthorizationCode(ctx, hash, now)
+	code.ConsumedAt = nil
+	return code, err
+}
+
 func TestW2OIDCCodeReplayRevokesSessionAndRefreshFamily(t *testing.T) {
 	ctx := context.Background()
 	repo := newMemoryRepo(t)
@@ -78,22 +91,48 @@ func TestW2OIDCCodeReplayRevokesSessionAndRefreshFamily(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Authorize: %v", err)
 	}
-	tokens, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
+	input := domainprovider.TokenInput{
 		GrantType: "authorization_code", Code: auth.Code, RedirectURI: "https://app.example/callback",
 		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: verifier,
-	})
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*domainprovider.TokenInput)
+	}{
+		{"client mismatch", func(i *domainprovider.TokenInput) { repo.client.ClientID, i.ClientID = "client-2", "client-2" }},
+		{"redirect mismatch", func(i *domainprovider.TokenInput) { i.RedirectURI = "https://app.example/other" }},
+		{"PKCE mismatch", func(i *domainprovider.TokenInput) { i.CodeVerifier = verifier + "x" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			defer func() { repo.client.ClientID = input.ClientID }()
+			bad := input
+			tc.change(&bad)
+			_, err := service.Token(ctx, "https://soha.example", bad)
+			assertW2OAuthError(t, err, "invalid_grant")
+			if repo.codes[hashToken(auth.Code)].ConsumedAt != nil || len(repo.sessions) != 0 || len(repo.refreshTokens) != 0 {
+				t.Fatal("invalid request consumed the code or created session state")
+			}
+		})
+	}
+	tokens, err := service.Token(ctx, "https://soha.example", input)
 	if err != nil {
 		t.Fatalf("initial Token: %v", err)
 	}
 
-	// Replaying the consumed authorization code must fail with invalid_grant and revoke the issued OIDC session + refresh token.
-	_, err = service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
-		GrantType: "authorization_code", Code: auth.Code, RedirectURI: "https://app.example/callback",
-		ClientID: "client-1", ClientSecret: "secret-1", CodeVerifier: verifier,
-	})
-	var oauthErr *domainprovider.OAuthError
-	if !errors.As(err, &oauthErr) || oauthErr.Code != "invalid_grant" || oauthErr.HTTPStatus != 400 {
-		t.Fatalf("replay error = %#v (%v), want 400 invalid_grant", oauthErr, err)
+	badReplay := input
+	badReplay.CodeVerifier += "x"
+	_, err = service.Token(ctx, "https://soha.example", badReplay)
+	assertW2OAuthError(t, err, "invalid_grant")
+	if _, err := service.UserInfo(ctx, "https://soha.example", tokens.AccessToken); err != nil {
+		t.Fatalf("invalid replay revoked the session: %v", err)
+	}
+
+	// A competing exchange can read the code before the first exchange commits.
+	contender := service.ForTransaction(staleCodeReadRepo{repo}, audit)
+	_, err = contender.Token(ctx, "https://soha.example", input)
+	assertW2OAuthError(t, err, "invalid_grant")
+	if len(repo.sessions) != 1 || len(repo.refreshTokens) != 1 {
+		t.Fatal("competing exchange created a second session or refresh token")
 	}
 	foundAudit := false
 	for _, entry := range audit.entries {
@@ -111,6 +150,39 @@ func TestW2OIDCCodeReplayRevokesSessionAndRefreshFamily(t *testing.T) {
 	info, err := service.Introspect(ctx, "https://soha.example", tokens.RefreshToken, domainprovider.ClientAuthInput{ClientID: "client-1", ClientSecret: "secret-1"})
 	if err != nil || info.Active {
 		t.Fatalf("refresh token introspect after code replay = %+v, err=%v; want inactive", info, err)
+	}
+	_, err = service.Token(ctx, "https://soha.example", input)
+	assertW2OAuthError(t, err, "invalid_grant")
+}
+
+func assertW2OAuthError(t *testing.T, err error, code string) {
+	t.Helper()
+	var oauthErr *domainprovider.OAuthError
+	if !errors.As(err, &oauthErr) || oauthErr.Code != code || oauthErr.HTTPStatus != 400 {
+		t.Fatalf("OAuth error = %v, want 400 %s", err, code)
+	}
+}
+
+func TestW2OIDCPKCERejectsVerifierWithoutChallenge(t *testing.T) {
+	const verifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~PKCE"
+	for _, input := range []string{verifier, " "} {
+		assertW2OAuthError(t, verifyPKCE(domainprovider.AuthorizationCode{}, input), "invalid_grant")
+	}
+	if err := verifyPKCE(domainprovider.AuthorizationCode{}, ""); err != nil {
+		t.Fatalf("verifyPKCE without a challenge or verifier: %v", err)
+	}
+}
+
+func TestW2OIDCLogoutConfirmationValidity(t *testing.T) {
+	service := New(nil, nil, nil, nil, "test-encryption-key-32-bytes-long")
+	const session = "platform-1"
+	for _, issuedAt := range []time.Time{time.Now().Add(-6 * time.Minute), time.Now().Add(time.Minute)} {
+		timestamp := strconv.FormatInt(issuedAt.Unix(), 10)
+		mac := service.SignReauthCookie(oidcLogoutConfirmationFlow, timestamp+"|"+session)
+		token := timestamp + "." + base64.RawURLEncoding.EncodeToString(mac)
+		if service.VerifyOIDCLogoutConfirmation(session, token) {
+			t.Fatalf("accepted confirmation issued at %s", issuedAt)
+		}
 	}
 }
 
@@ -200,6 +272,13 @@ func assertW2TokenIsolationUserInfoAndRefresh(t *testing.T, ctx context.Context,
 	var scopeErr *domainprovider.OAuthError
 	if !errors.As(err, &scopeErr) || scopeErr.Code != "invalid_scope" {
 		t.Fatalf("scope escalation error = %#v (%v), want invalid_scope", scopeErr, err)
+	}
+	retried, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
+		GrantType: "refresh_token", RefreshToken: narrowed.RefreshToken, Scope: "openid",
+		ClientID: "client-1", ClientSecret: "secret-1",
+	})
+	if err != nil || retried.RefreshToken == "" || retried.RefreshToken == narrowed.RefreshToken {
+		t.Fatalf("retry after invalid_scope: scope=%q, err=%v", retried.Scope, err)
 	}
 }
 

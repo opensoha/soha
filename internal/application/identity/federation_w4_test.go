@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
@@ -31,6 +32,12 @@ import (
 type w4FederationRepo struct {
 	*loginMappingUserRepo
 	suppressions map[string]bool
+}
+
+type federationRolePermissions map[string][]string
+
+func (permissions federationRolePermissions) ListRolePermissions(context.Context) (map[string][]string, error) {
+	return permissions, nil
 }
 
 func newW4FederationRepo() *w4FederationRepo {
@@ -111,6 +118,22 @@ func TestW4EmailVerifiedLinkPolicyGuards(t *testing.T) {
 		UserMatchingMode: domainsettings.UserMatchingModeEmailVerifiedLink,
 	}
 
+	t.Run("unverified external email cannot link", func(t *testing.T) {
+		for _, providerType := range []string{"feishu", "dingtalk", "wecom", "saml"} {
+			t.Run(providerType, func(t *testing.T) {
+				repo := newW4FederationRepo()
+				repo.usersByID["u1"] = userrepo.User{ID: "u1", Email: "owner@example.com", Status: "active"}
+				repo.emailToID["owner@example.com"] = "u1"
+				external := provider
+				external.Type = providerType
+				_, err := newW4Service(repo).reconcileExternalUser(ctx, external, genericProfile{ID: "external", Email: "owner@example.com"})
+				if !errors.Is(err, apperrors.ErrConflict) || len(repo.identities) != 0 {
+					t.Fatalf("unverified email was accepted: %v", err)
+				}
+			})
+		}
+	})
+
 	t.Run("unverified OIDC email cannot link", func(t *testing.T) {
 		repo := newW4FederationRepo()
 		repo.usersByID["u1"] = userrepo.User{ID: "u1", Username: "alice", Email: "alice@example.com", Status: "active", Preferences: map[string]any{}}
@@ -183,6 +206,8 @@ func TestW4EmailVerifiedLinkPolicyGuards(t *testing.T) {
 		repo.emailToID["carol@example.com"] = "u1"
 		repo.roleBindings["u1"] = map[string]loginMappingBinding{"viewer": {source: "local"}}
 		svc := newW4Service(repo)
+		svc.permissions = appaccess.NewPermissionResolver(federationRolePermissions{"viewer": {appaccess.PermAccessUsersView}})
+		t.Cleanup(func() { appaccess.SetRolePermissionMatrix(nil) })
 
 		principal, err := svc.reconcileOIDCUser(ctx, oidcProfile{
 			Sub: "sub-carol", Email: "carol@example.com", EmailVerified: true, Name: "Carol",
@@ -192,6 +217,22 @@ func TestW4EmailVerifiedLinkPolicyGuards(t *testing.T) {
 		}
 		if principal.UserID != "u1" {
 			t.Fatalf("principal.UserID = %q, want u1", principal.UserID)
+		}
+	})
+
+	t.Run("admin permission in a custom role blocks automatic linking", func(t *testing.T) {
+		repo := newW4FederationRepo()
+		repo.usersByID["u1"] = userrepo.User{ID: "u1", Email: "admin@example.com", Status: "active"}
+		repo.emailToID["admin@example.com"] = "u1"
+		repo.roleBindings["u1"] = map[string]loginMappingBinding{"custom": {source: "local"}}
+		svc := newW4Service(repo)
+		svc.permissions = appaccess.NewPermissionResolver(federationRolePermissions{
+			"custom": {appaccess.ManagedActionPermission(appaccess.PermAccessRolesManage, "update")},
+		})
+		t.Cleanup(func() { appaccess.SetRolePermissionMatrix(nil) })
+		_, err := svc.reconcileOIDCUser(ctx, oidcProfile{Sub: "external", Email: "admin@example.com", EmailVerified: true}, provider)
+		if !errors.Is(err, apperrors.ErrAccessDenied) || len(repo.identities) != 0 {
+			t.Fatalf("custom administrative role was eligible for automatic linking: %v", err)
 		}
 	})
 }
@@ -329,24 +370,37 @@ func TestW4FederationTxBindingAndAccountLinkActorAndDefaultReturnTo(t *testing.T
 
 func TestW4SafeOAuthHTTPClientBlocksPrivateAndRedirects(t *testing.T) {
 	client := newSafeOAuthHTTPClient()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	httpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
-	defer srv.Close()
+	defer httpSrv.Close()
 
-	resp1, err := client.Get(srv.URL)
+	respHTTP, err := client.Get(httpSrv.URL)
+	if respHTTP != nil {
+		_ = respHTTP.Body.Close()
+	}
+	if err == nil || !strings.Contains(err.Error(), "HTTPS") {
+		t.Fatalf("plain HTTP loopback request err = %v, want HTTPS required error", err)
+	}
+
+	tlsSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer tlsSrv.Close()
+
+	resp1, err := client.Get(tlsSrv.URL)
 	if resp1 != nil {
 		_ = resp1.Body.Close()
 	}
 	if err == nil || !strings.Contains(err.Error(), "blocked") {
-		t.Fatalf("loopback request err = %v, want SSRF blocked error", err)
+		t.Fatalf("loopback HTTPS request err = %v, want SSRF blocked error", err)
 	}
-	resp2, err := client.Get("http://169.254.169.254/latest/meta-data/")
+	resp2, err := client.Get("https://169.254.169.254/latest/meta-data/")
 	if resp2 != nil {
 		_ = resp2.Body.Close()
 	}
 	if err == nil || !strings.Contains(err.Error(), "blocked") {
-		t.Fatalf("IMDS request err = %v, want SSRF blocked error", err)
+		t.Fatalf("IMDS HTTPS request err = %v, want SSRF blocked error", err)
 	}
 	if err := client.CheckRedirect(&http.Request{}, nil); !errors.Is(err, http.ErrUseLastResponse) {
 		t.Fatalf("CheckRedirect err = %v, want ErrUseLastResponse", err)

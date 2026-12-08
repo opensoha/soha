@@ -234,7 +234,6 @@ func (h *proxyHandler) ProxyAppCallback(c *gin.Context) {
 	isHTTPS := requestIsHTTPS(c)
 	stateCookieName := appidentityprovider.ProxyStateCookieName(providerID, isHTTPS)
 	cookieState, found, cookieErr := apiMiddleware.SingleCookieValue(c.Request, stateCookieName)
-	clearHostOnlyProxyCookie(c, stateCookieName)
 	if cookieErr != nil || !found || len(cookieState) != len(state) || subtle.ConstantTimeCompare([]byte(cookieState), []byte(state)) != 1 {
 		writeProxyError(c, http.StatusUnauthorized, "proxy state verification failed")
 		return
@@ -251,6 +250,7 @@ func (h *proxyHandler) ProxyAppCallback(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
+	clearHostOnlyProxyCookie(c, stateCookieName)
 	maxAge := int(time.Until(exchanged.ExpiresAt) / time.Second)
 	if maxAge < 1 {
 		maxAge = 1

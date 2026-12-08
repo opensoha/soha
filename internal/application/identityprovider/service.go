@@ -3,6 +3,7 @@ package identityprovider
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -38,6 +39,8 @@ const (
 	defaultOIDCIDTokenTTLSeconds      = 300
 	defaultOIDCRefreshTokenTTLSeconds = 30 * 24 * 60 * 60
 	authorizationCodeTTL              = 5 * time.Minute
+	oidcLogoutConfirmationTTL         = 5 * time.Minute
+	oidcLogoutConfirmationFlow        = "oidc-logout-confirmation"
 	proxySessionTTL                   = 12 * time.Hour
 	proxySessionIssuer                = "soha-proxy-provider"
 	proxySessionAudience              = "soha-proxy"
@@ -60,6 +63,10 @@ type UserRepository interface {
 	ListProjects(context.Context, string) ([]string, error)
 	GetAuthSessionByID(context.Context, string) (domainidentity.Session, error)
 	RevokeSessionByID(context.Context, string) error
+}
+
+type oidcValidatedRefreshRepository interface {
+	RotateOIDCRefreshTokenValidated(context.Context, string, domainprovider.OIDCRefreshToken, time.Time, func(domainprovider.OIDCSession) error) (domainprovider.OIDCSession, error)
 }
 
 type Service struct {
@@ -420,30 +427,29 @@ func (s *Service) tokenAuthorizationCode(ctx context.Context, issuer string, inp
 		return domainprovider.TokenResponse{}, oauthInvalidRequestError("code is required")
 	}
 	now := time.Now().UTC()
-	codeHash := hashToken(rawCode)
-	code, err := s.repo.ConsumeAuthorizationCode(ctx, codeHash, now)
+	code, err := s.repo.GetAuthorizationCode(ctx, hashToken(rawCode), now)
 	if err != nil {
-		if errors.Is(err, apperrors.ErrConflict) {
-			s.recordAudit(ctx, domainidentity.Principal{UserID: code.UserID}, "oidc.code.replay", "deny", provider, client, map[string]any{
-				"authorizationCodeId": code.ID,
-			})
-			return domainprovider.TokenResponse{}, oauthInvalidGrantError("authorization code replay detected", apperrors.ErrUnauthorized)
-		}
 		return domainprovider.TokenResponse{}, oauthInvalidGrantError("authorization code is invalid or expired", apperrors.ErrUnauthorized)
 	}
-	if err := validateConsumedAuthorizationCode(code, client, provider, input); err != nil {
+	if err := validateAuthorizationCodeBinding(code, client, provider, input); err != nil {
 		return domainprovider.TokenResponse{}, err
 	}
-	if err := verifyPKCE(code, input.CodeVerifier); err != nil {
-		return domainprovider.TokenResponse{}, err
+	if code.ConsumedAt != nil {
+		if err := s.repo.RevokeOIDCSessionsByAuthorizationCode(ctx, code.ID, now); err != nil {
+			return domainprovider.TokenResponse{}, fmt.Errorf("revoke oidc sessions after authorization code replay: %w", err)
+		}
+		return domainprovider.TokenResponse{}, s.authorizationCodeReplay(ctx, code, provider, client)
 	}
+	return s.exchangeValidatedAuthorizationCode(ctx, normalizeIssuer(issuer), client, provider, code, now)
+}
+
+func (s *Service) exchangeValidatedAuthorizationCode(ctx context.Context, issuer string, client domainprovider.OIDCClient, provider domainprovider.Provider, code domainprovider.AuthorizationCode, now time.Time) (domainprovider.TokenResponse, error) {
 	platformSessionID := metadataStringFromMap(code.Metadata, "platformSessionId")
 	authorizationSourceIP := canonicalAuthorizationSource(metadataStringFromMap(code.Metadata, oidcAuthorizationSourceKey))
 	principal, err := s.currentOIDCAccess(ctx, client.ClientID, provider.ID, code.UserID, platformSessionID, authorizationSourceIP)
 	if err != nil {
 		return domainprovider.TokenResponse{}, oauthInvalidGrantError(err.Error(), nonInteractiveAuthorizationError(err))
 	}
-	issuer = normalizeIssuer(issuer)
 	accessTTL := ttlSeconds(client.AccessTokenTTLSeconds, defaultOIDCAccessTokenTTLSeconds)
 	sessionID := uuid.NewString()
 	sessionExpiry := now.Add(time.Duration(accessTTL) * time.Second)
@@ -464,7 +470,7 @@ func (s *Service) tokenAuthorizationCode(ctx context.Context, issuer string, inp
 	}
 	authTime := authorizationCodeAuthTime(code.Metadata, now)
 	amr := authorizationCodeAMR(code.Metadata)
-	if err := s.repo.CreateOIDCSession(ctx, domainprovider.OIDCSession{
+	if err := s.createOIDCSession(ctx, domainprovider.OIDCSession{
 		ID:                    sessionID,
 		ProviderID:            provider.ID,
 		ClientID:              client.ClientID,
@@ -479,8 +485,14 @@ func (s *Service) tokenAuthorizationCode(ctx context.Context, issuer string, inp
 		ExpiresAt:             sessionExpiry,
 		LastSeenAt:            now,
 		CreatedAt:             now,
-	}, refreshToken); err != nil {
-		return domainprovider.TokenResponse{}, fmt.Errorf("create oidc session: %w", err)
+	}, refreshToken, amr); err != nil {
+		if errors.Is(err, apperrors.ErrConflict) {
+			return domainprovider.TokenResponse{}, s.authorizationCodeReplay(ctx, code, provider, client)
+		}
+		if errors.Is(err, apperrors.ErrUnauthorized) {
+			return domainprovider.TokenResponse{}, oauthInvalidGrantError("authorization code is invalid or expired", err)
+		}
+		return domainprovider.TokenResponse{}, err
 	}
 	response, err := s.issueOIDCTokenResponse(ctx, issuer, provider, client, principal, sessionID, code.Scopes, code.Nonce, authTime, amr, now)
 	if err != nil {
@@ -500,6 +512,13 @@ func (s *Service) tokenAuthorizationCode(ctx context.Context, issuer string, inp
 		"platformSessionId": platformSessionID,
 	})
 	return response, nil
+}
+
+func (s *Service) authorizationCodeReplay(ctx context.Context, code domainprovider.AuthorizationCode, provider domainprovider.Provider, client domainprovider.OIDCClient) error {
+	s.recordAudit(ctx, domainidentity.Principal{UserID: code.UserID}, "oidc.code.replay", "deny", provider, client, map[string]any{
+		"authorizationCodeId": code.ID,
+	})
+	return oauthInvalidGrantError("authorization code replay detected", apperrors.ErrUnauthorized)
 }
 
 func (s *Service) authenticateTokenClient(ctx context.Context, input domainprovider.TokenInput, requiredGrant string) (domainprovider.OIDCClient, domainprovider.Provider, error) {
@@ -524,7 +543,7 @@ func (s *Service) authenticateTokenClient(ctx context.Context, input domainprovi
 	return client, provider, nil
 }
 
-func validateConsumedAuthorizationCode(code domainprovider.AuthorizationCode, client domainprovider.OIDCClient, provider domainprovider.Provider, input domainprovider.TokenInput) error {
+func validateAuthorizationCodeBinding(code domainprovider.AuthorizationCode, client domainprovider.OIDCClient, provider domainprovider.Provider, input domainprovider.TokenInput) error {
 	if code.ProviderID != provider.ID || code.ClientID != client.ClientID {
 		return oauthInvalidGrantError("authorization code does not belong to this client", apperrors.ErrUnauthorized)
 	}
@@ -534,7 +553,7 @@ func validateConsumedAuthorizationCode(code domainprovider.AuthorizationCode, cl
 	if !redirectURIAllowed(client, input.RedirectURI) {
 		return oauthInvalidGrantError("redirect_uri is no longer registered", apperrors.ErrUnauthorized)
 	}
-	return nil
+	return verifyPKCE(code, input.CodeVerifier)
 }
 
 func (s *Service) tokenRefresh(ctx context.Context, issuer string, input domainprovider.TokenInput) (domainprovider.TokenResponse, error) {
@@ -546,38 +565,42 @@ func (s *Service) tokenRefresh(ctx context.Context, issuer string, input domainp
 	if rawToken == "" {
 		return domainprovider.TokenResponse{}, oauthInvalidRequestError("refresh_token is required")
 	}
+	repository, ok := s.repo.(oidcValidatedRefreshRepository)
+	if !ok {
+		return domainprovider.TokenResponse{}, fmt.Errorf("%w: validated OIDC refresh rotation is not configured", apperrors.ErrUnsupportedOperation)
+	}
 	nextValue, err := randomToken(48)
 	if err != nil {
 		return domainprovider.TokenResponse{}, err
 	}
 	now := time.Now().UTC()
-	session, err := s.repo.RotateOIDCRefreshToken(ctx, hashToken(rawToken), client.ClientID, domainprovider.OIDCRefreshToken{
+	var scopes []string
+	session, err := repository.RotateOIDCRefreshTokenValidated(ctx, hashToken(rawToken), domainprovider.OIDCRefreshToken{
 		ID: uuid.NewString(), TokenHash: hashToken(nextValue), CreatedAt: now,
-	}, now)
+	}, now, func(session domainprovider.OIDCSession) error {
+		if session.ClientID != client.ClientID || session.ProviderID != provider.ID {
+			return oauthInvalidGrantError("refresh token client mismatch", apperrors.ErrUnauthorized)
+		}
+		narrowed, err := narrowRefreshScopes(input.Scope, session.Scopes)
+		if err != nil {
+			return oauthInvalidScopeError(err.Error())
+		}
+		scopes = narrowed
+		return nil
+	})
 	if err != nil {
+		var oauthErr *domainprovider.OAuthError
+		if errors.As(err, &oauthErr) {
+			return domainprovider.TokenResponse{}, err
+		}
 		return domainprovider.TokenResponse{}, oauthInvalidGrantError(err.Error(), err)
 	}
-	if session.ClientID != client.ClientID || session.ProviderID != provider.ID {
-		return domainprovider.TokenResponse{}, oauthInvalidGrantError("refresh token client mismatch", apperrors.ErrUnauthorized)
-	}
-	scopes, err := narrowRefreshScopes(input.Scope, session.Scopes)
-	if err != nil {
-		return domainprovider.TokenResponse{}, oauthInvalidScopeError(err.Error())
-	}
-	platformSessionID := session.PlatformSessionID
-	if session.PlatformSessionBound && strings.TrimSpace(platformSessionID) == "" {
-		_ = s.repo.RevokeOIDCSession(ctx, session.ID, session.ClientID, now)
-		return domainprovider.TokenResponse{}, oauthInvalidGrantError("platform session is invalid", apperrors.ErrUnauthorized)
-	}
-	if session.OfflineAccess && !session.PlatformSessionBound {
-		platformSessionID = ""
-	}
-	principal, err := s.currentOIDCAccess(ctx, client.ClientID, provider.ID, session.UserID, platformSessionID, session.AuthorizationSourceIP)
+	principal, amr, err := s.currentOIDCSessionAccess(ctx, session)
 	if err != nil {
 		_ = s.repo.RevokeOIDCSession(ctx, session.ID, session.ClientID, now)
 		return domainprovider.TokenResponse{}, oauthInvalidGrantError(err.Error(), nonInteractiveAuthorizationError(err))
 	}
-	response, err := s.issueOIDCTokenResponse(ctx, normalizeIssuer(issuer), provider, client, principal, session.ID, scopes, "", session.AuthTime, []string{"pwd"}, now)
+	response, err := s.issueOIDCTokenResponse(ctx, normalizeIssuer(issuer), provider, client, principal, session.ID, scopes, "", session.AuthTime, amr, now)
 	if err != nil {
 		_ = s.repo.RevokeOIDCSession(ctx, session.ID, session.ClientID, now)
 		return domainprovider.TokenResponse{}, err
@@ -885,12 +908,49 @@ func (s *Service) EndSession(ctx context.Context, issuer string, input domainpro
 
 func (s *Service) endSessionWithoutHint(ctx context.Context, redirectURI, currentSessionID string) (domainprovider.EndSessionResult, error) {
 	if redirectURI != "" {
-		return domainprovider.EndSessionResult{}, fmt.Errorf("%w: id_token_hint is required with post_logout_redirect_uri", apperrors.ErrInvalidArgument)
+		return domainprovider.EndSessionResult{}, oauthInvalidRequestError("id_token_hint is required with post_logout_redirect_uri")
 	}
 	if err := s.revokePlatformSessionIfPresent(ctx, currentSessionID); err != nil {
 		return domainprovider.EndSessionResult{}, err
 	}
 	return domainprovider.EndSessionResult{ClearCookies: true}, nil
+}
+
+func (s *Service) IssueOIDCLogoutConfirmation(sessionID string) string {
+	if sessionID == "" {
+		return ""
+	}
+	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+	signature := s.SignReauthCookie(oidcLogoutConfirmationFlow, timestamp+"|"+sessionID)
+	if len(signature) == 0 {
+		return ""
+	}
+	return timestamp + "." + base64.RawURLEncoding.EncodeToString(signature)
+}
+
+func (s *Service) VerifyOIDCLogoutConfirmation(sessionID, token string) bool {
+	if sessionID == "" || (s.encryptionKeys.Active().ID() == "" && s.encryptionKey == "") {
+		return false
+	}
+	timestamp, encodedSignature, ok := strings.Cut(token, ".")
+	if !ok {
+		return false
+	}
+	issuedUnix, err := strconv.ParseInt(timestamp, 10, 64)
+	now := time.Now()
+	if err != nil || issuedUnix > now.Unix() || issuedUnix <= now.Add(-oidcLogoutConfirmationTTL).Unix() {
+		return false
+	}
+	signature, err := base64.RawURLEncoding.DecodeString(encodedSignature)
+	if err != nil {
+		return false
+	}
+	for _, key := range s.proxySessionVerificationKeys(now) {
+		if hmac.Equal(signature, reauthCookieMAC(key, oidcLogoutConfirmationFlow, timestamp+"|"+sessionID)) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) revokeOwnedEndSession(ctx context.Context, clientID string, claims *oidcTokenClaims, callerUser, callerSession string) (bool, error) {
@@ -2068,6 +2128,32 @@ func (s *Service) proxySessionVerificationKeys(now time.Time) [][]byte {
 func proxySessionKey(secret string) []byte {
 	sum := sha256.Sum256([]byte("soha-proxy-session:" + strings.TrimSpace(secret)))
 	return sum[:]
+}
+
+func (s *Service) SignReauthCookie(flow, payload string) []byte {
+	if s.encryptionKeys.Active().ID() == "" && s.encryptionKey == "" {
+		return nil
+	}
+	return reauthCookieMAC(s.proxySessionSigningKey(), flow, payload)
+}
+
+func (s *Service) VerifyReauthCookie(ctx context.Context, flow, payload string, signature []byte, userID, sessionID string, issuedAt time.Time) bool {
+	if s.users == nil || userID == "" || (s.encryptionKeys.Active().ID() == "" && s.encryptionKey == "") {
+		return false
+	}
+	for _, key := range s.proxySessionVerificationKeys(time.Now().UTC()) {
+		if hmac.Equal(signature, reauthCookieMAC(key, flow, payload)) {
+			session, err := s.validateActiveBrowserSession(ctx, sessionID, userID)
+			return err == nil && session.AuthenticatedAt.After(issuedAt)
+		}
+	}
+	return false
+}
+
+func reauthCookieMAC(key []byte, flow, payload string) []byte {
+	mac := hmac.New(sha256.New, key)
+	_, _ = mac.Write([]byte("soha-reauth:" + flow + "|" + payload))
+	return mac.Sum(nil)
 }
 
 func normalizeOIDCTokenValue(value string) string {

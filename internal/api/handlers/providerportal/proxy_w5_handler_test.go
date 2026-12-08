@@ -13,12 +13,14 @@ import (
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainprovider "github.com/opensoha/soha/internal/domain/identityprovider"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 type stubW5ProxyTicketService struct {
 	stubProviderPortalIdentityProvider
 	issueTicketResult domainprovider.ProxyTicketIssueResult
 	exchangeResult    domainprovider.ProxyTicketExchangeResult
+	exchangeErr       error
 	logoutResult      domainprovider.ProxyLogoutResult
 	gotExchange       domainprovider.ProxyTicketExchangeInput
 	gotLogout         domainprovider.ProxyLogoutInput
@@ -30,7 +32,7 @@ func (s *stubW5ProxyTicketService) IssueProxyTicket(_ context.Context, _ domaini
 
 func (s *stubW5ProxyTicketService) ExchangeProxyTicket(_ context.Context, input domainprovider.ProxyTicketExchangeInput) (domainprovider.ProxyTicketExchangeResult, error) {
 	s.gotExchange = input
-	return s.exchangeResult, nil
+	return s.exchangeResult, s.exchangeErr
 }
 
 func (s *stubW5ProxyTicketService) IssueProxySessionForProvider(ctx context.Context, principal domainidentity.Principal, accessCtx domainidentity.AccessContext, _ string) (domainprovider.ProxySession, error) {
@@ -162,25 +164,50 @@ func assertW5AppStartStateCookie(t *testing.T, router *gin.Engine) (*http.Cookie
 
 func assertW5AppCallbackSessionCookie(t *testing.T, router *gin.Engine, stub *stubW5ProxyTicketService, stateCookie *http.Cookie, state string) {
 	t.Helper()
-	cbRec := httptest.NewRecorder()
-	cbReq := httptest.NewRequest(http.MethodGet, "/api/v1/provider/proxy/app/callback?provider_id=p-single&ticket=t-1&state="+url.QueryEscape(state), nil)
-	cbReq.RemoteAddr = "127.0.0.1:12345"
-	cbReq.Header.Set("X-Forwarded-Proto", "https")
-	cbReq.Header.Set("X-Forwarded-Host", "app.cross.test")
-	cbReq.AddCookie(&http.Cookie{Name: stateCookie.Name, Value: state, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
-	router.ServeHTTP(cbRec, cbReq)
+	callback := func(queryState string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/provider/proxy/app/callback?provider_id=p-single&ticket=t-1&state="+url.QueryEscape(queryState), nil)
+		req.RemoteAddr = "127.0.0.1:12345"
+		req.Header.Set("X-Forwarded-Proto", "https")
+		req.Header.Set("X-Forwarded-Host", "app.cross.test")
+		req.AddCookie(stateCookie)
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	assertW5FailedCallbackPreservesState(t, stub, callback, state)
+	cbRec := callback(state)
 	if cbRec.Code != http.StatusFound || cbRec.Header().Get("Location") != "/dashboard" {
 		t.Fatalf("ProxyAppCallback status=%d loc=%q", cbRec.Code, cbRec.Header().Get("Location"))
 	}
 	if stub.gotExchange.Ticket != "t-1" || stub.gotExchange.Host != "app.cross.test" || !stub.gotExchange.IsHTTPS {
 		t.Fatalf("unexpected exchange input: %#v", stub.gotExchange)
 	}
+	var clearedState, setSession bool
 	for _, c := range cbRec.Result().Cookies() {
+		if c.Name == stateCookie.Name && c.MaxAge < 0 {
+			clearedState = true
+		}
 		if c.Name == "__Host-soha_proxy_deadbeef" && c.Value == "v1.sealed-aead-value" && c.HttpOnly && c.Secure && c.Domain == "" {
-			return
+			setSession = true
 		}
 	}
-	t.Fatalf("missing host-only AEAD session cookie in %#v", cbRec.Result().Cookies())
+	if !clearedState || !setSession {
+		t.Fatalf("successful exchange: cleared state=%t, set host-only session=%t", clearedState, setSession)
+	}
+}
+
+func assertW5FailedCallbackPreservesState(t *testing.T, stub *stubW5ProxyTicketService, callback func(string) *httptest.ResponseRecorder, state string) {
+	t.Helper()
+	badState := callback(state + "x")
+	if badState.Code != http.StatusUnauthorized || len(badState.Result().Cookies()) != 0 || stub.gotExchange.Ticket != "" {
+		t.Fatalf("bad callback state: status=%d, cookie writes=%d, exchange called=%t", badState.Code, len(badState.Result().Cookies()), stub.gotExchange.Ticket != "")
+	}
+	stub.exchangeErr = apperrors.ErrUnauthorized
+	rejected := callback(state)
+	stub.exchangeErr = nil
+	if rejected.Code != http.StatusUnauthorized || len(rejected.Result().Cookies()) != 0 {
+		t.Fatalf("rejected exchange: status=%d, cookie writes=%d", rejected.Code, len(rejected.Result().Cookies()))
+	}
 }
 
 func assertW5AppLogoutRedirect(t *testing.T, router *gin.Engine) {

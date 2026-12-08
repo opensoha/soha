@@ -160,7 +160,8 @@ BEGIN
   policy_id := OLD.id;
   policy_version := OLD.version;
  END IF;
- UPDATE ai_memory_records m SET revision=revision+1
+ UPDATE ai_memory_records m SET revision=revision+1,
+   status=CASE WHEN m.expires_at<=now() THEN 'expired' ELSE m.status END
  WHERE m.status='active'
    AND EXISTS(SELECT 1 FROM ai_memory_sync_outbox o WHERE o.record_id=m.id AND o.revision=m.revision AND o.kind='retain')
    AND (
@@ -5335,7 +5336,7 @@ CREATE TABLE public.identity_mfa_challenges (
     consumed_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT identity_mfa_challenges_attempts_check CHECK ((attempts >= 0)),
-    CONSTRAINT identity_mfa_challenges_challenge_type_check CHECK ((challenge_type = ANY (ARRAY['totp_enrollment'::text, 'totp_step_up'::text, 'webauthn_enrollment'::text, 'webauthn_authentication'::text]))),
+    CONSTRAINT identity_mfa_challenges_challenge_type_check CHECK ((challenge_type = ANY (ARRAY['totp_enrollment'::text, 'totp_step_up'::text, 'recovery_code'::text, 'webauthn_enrollment'::text, 'webauthn_authentication'::text]))),
     CONSTRAINT identity_mfa_challenges_max_attempts_check CHECK ((max_attempts > 0))
 );
 

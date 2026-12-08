@@ -2,8 +2,10 @@ package identityprovider
 
 import (
 	"context"
+	"crypto/x509"
 	"database/sql"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"strings"
@@ -258,6 +260,9 @@ func (r *Repository) PromoteStagedSAMLSigningKey(ctx context.Context, providerID
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		if err := validateStagedSAMLCertificate(promoted, time.Now().UTC()); err != nil {
+			return err
+		}
 		if retiring.ID != "" {
 			if err := tx.Exec(`UPDATE identity_saml_signing_keys SET active = FALSE, stage = ?, retire_after = ? WHERE id = ?`,
 				domainprovider.SAMLSigningKeyStageRetiring, retireAfter.UTC(), retiring.ID).Error; err != nil {
@@ -284,6 +289,22 @@ func (r *Repository) PromoteStagedSAMLSigningKey(ctx context.Context, providerID
 		return domainprovider.SAMLSigningKey{}, domainprovider.SAMLSigningKey{}, err
 	}
 	return retiring, promoted, nil
+}
+
+func validateStagedSAMLCertificate(key domainprovider.SAMLSigningKey, now time.Time) error {
+	block, _ := pem.Decode([]byte(key.CertificatePEM))
+	if block == nil || block.Type != "CERTIFICATE" {
+		return fmt.Errorf("%w: staged SAML certificate has invalid PEM", apperrors.ErrInvalidArgument)
+	}
+	certificate, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return fmt.Errorf("%w: staged SAML certificate could not be parsed", apperrors.ErrInvalidArgument)
+	}
+	if now.Before(key.NotBefore) || !now.Before(key.NotAfter) ||
+		now.Before(certificate.NotBefore) || !now.Before(certificate.NotAfter) {
+		return fmt.Errorf("%w: staged SAML certificate is outside its validity period", apperrors.ErrInvalidArgument)
+	}
+	return nil
 }
 
 func (r *Repository) RotateSAMLSigningKey(ctx context.Context, certificateID string, next domainprovider.SAMLSigningKey, retireAfter time.Time) (domainprovider.SAMLSigningKey, domainprovider.SAMLSigningKey, error) {

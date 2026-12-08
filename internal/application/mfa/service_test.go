@@ -26,11 +26,70 @@ func TestTOTPCodeRFC6238Vector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code != "287082" || !verifyTOTP(secret, code, time.Unix(59, 0)) {
+	if step, ok := verifyTOTP(secret, code, time.Unix(59, 0)); code != "287082" || !ok || step != 1 {
 		t.Fatalf("code = %q, want 287082", code)
 	}
-	if verifyTOTP(secret, code, time.Unix(59+2*totpPeriod, 0)) {
+	if _, ok := verifyTOTP(secret, code, time.Unix(59+2*totpPeriod, 0)); ok {
 		t.Fatal("code outside the one-step clock skew window was accepted")
+	}
+}
+
+func TestTOTPReplayAndAttemptLimitAcrossSessions(t *testing.T) {
+	now := time.Date(2026, 7, 27, 8, 0, 0, 0, time.UTC)
+	repo := newMemoryRepository()
+	service := testService(t, repo, now)
+	service.now = func() time.Time { return now }
+	ctx := t.Context()
+	principal := domainidentity.Principal{UserID: "user-1", UserName: "alice"}
+	enrollment, err := service.BeginTOTPEnrollment(ctx, principal, "session-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	uri, err := url.Parse(enrollment.ProvisioningURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := uri.Query().Get("secret")
+	accepted, err := totpCode(secret, now.Unix()/totpPeriod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.VerifyChallenge(ctx, principal, "session-1", enrollment.ChallengeID, accepted); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.StepUp(ctx, principal, "session-2", StepUpRequest{Method: "totp", Code: accepted}); !errors.Is(err, apperrors.ErrUnauthorized) {
+		t.Fatalf("enrollment code reused by direct step-up: %v", err)
+	}
+	now = now.Add(totpPeriod * time.Second)
+	next, err := totpCode(secret, now.Unix()/totpPeriod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.StepUp(ctx, principal, "session-2", StepUpRequest{Method: "totp", Code: next}); err != nil {
+		t.Fatalf("next time step rejected: %v", err)
+	}
+	challenge, err := service.BeginTOTPEnrollment(ctx, principal, "session-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.VerifyChallenge(ctx, principal, "session-1", challenge.ChallengeID, next); !errors.Is(err, apperrors.ErrUnauthorized) {
+		t.Fatalf("direct step-up code reused by challenge: %v", err)
+	}
+	for range 3 {
+		if _, err := service.VerifyChallenge(ctx, principal, "session-1", challenge.ChallengeID, "invalid"); !errors.Is(err, apperrors.ErrUnauthorized) {
+			t.Fatalf("invalid code: %v", err)
+		}
+	}
+	if _, err := service.StepUp(ctx, principal, "session-2", StepUpRequest{Method: "totp", Code: "invalid"}); !errors.Is(err, apperrors.ErrConflict) {
+		t.Fatalf("new session bypassed the account attempt limit: %v", err)
+	}
+	now = now.Add(11 * time.Minute)
+	later, err := totpCode(secret, now.Unix()/totpPeriod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.StepUp(ctx, principal, "session-2", StepUpRequest{Method: "totp", Code: later}); err != nil {
+		t.Fatalf("TOTP remained blocked after the attempt window: %v", err)
 	}
 }
 
@@ -311,6 +370,55 @@ func (r *memoryRepository) CompleteChallenge(_ context.Context, challenge domain
 	if credential != nil {
 		r.credentials = append(r.credentials, *credential)
 	}
+	r.recentStepUp = true
+	return nil
+}
+
+func (r *memoryRepository) ReserveTOTPAttempt(_ context.Context, challenge domainmfa.Challenge, now time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	attempts := 0
+	for _, item := range r.challenges {
+		if item.UserID == challenge.UserID && item.ExpiresAt.After(now.Add(-5*time.Minute)) &&
+			(item.Type == domainmfa.ChallengeTypeTOTPEnrollment || item.Type == domainmfa.ChallengeTypeTOTPStepUp) {
+			attempts += item.Attempts
+		}
+	}
+	current := r.challenges[challenge.ID]
+	if attempts >= 5 || current.ConsumedAt != nil || !current.ExpiresAt.After(now) || current.Attempts >= current.MaxAttempts {
+		return fmtError(apperrors.ErrConflict)
+	}
+	current.Attempts++
+	r.challenges[challenge.ID] = current
+	return nil
+}
+
+func (r *memoryRepository) CompleteTOTPChallenge(_ context.Context, challenge domainmfa.Challenge, credential domainmfa.Credential, step uint32, now time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	current := r.challenges[challenge.ID]
+	if current.ConsumedAt != nil || current.Attempts < 1 {
+		return fmtError(apperrors.ErrConflict)
+	}
+	credential.SignCount, credential.LastUsedAt = step, &now
+	if challenge.Type == domainmfa.ChallengeTypeTOTPEnrollment {
+		r.credentials = append(r.credentials, credential)
+	} else {
+		updated := false
+		for i, old := range r.credentials {
+			if old.ID == credential.ID && old.RevokedAt == nil && old.SignCount < step {
+				r.credentials[i] = credential
+				updated = true
+				break
+			}
+		}
+		if !updated {
+			return fmtError(apperrors.ErrUnauthorized)
+		}
+	}
+	current.ConsumedAt = &now
+	current.Attempts--
+	r.challenges[challenge.ID] = current
 	r.recentStepUp = true
 	return nil
 }

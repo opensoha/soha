@@ -43,10 +43,12 @@ jobs:
           SOHA_APPLICATION_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
           SOHA_CATALOG_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
           SOHA_MANIFEST_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          SOHA_SSO_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "$SOHA_APPLICATION_TEST_POSTGRES_PORT"
+          test -n "$SOHA_SSO_TEST_POSTGRES_PORT"
           git rev-parse HEAD
           go test -json -count=1 -race -timeout=10m \
             -run '^TestApplicationAndClusterDeletionWithPostgres$' \
@@ -71,6 +73,7 @@ jobs:
           go test -json -count=1 -race -timeout=10m -run '^TestDeliverySnapshotWithPostgres$' ./internal/repository/manifest | tee manifest-migration-test.json
           python3 scripts/check-go-test-evidence.py manifest-migration-test.json --exit-code 0 --manifest-migration
           python3 scripts/check-go-test-evidence.py manifest-migration-test.json --exit-code 0 --manifest-control
+          go test -count=1 -race -timeout=10m ./internal/api/handlers/providerportal ./internal/repository/identitymfa
       - name: Evidence validator counterexamples
         run: python3 -m unittest discover -s scripts -p 'test_go_test_evidence.py'
       - name: OCR integrity counterexamples without models

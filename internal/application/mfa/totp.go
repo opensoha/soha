@@ -8,6 +8,7 @@ import (
 	"encoding/base32"
 	"encoding/binary"
 	"fmt"
+	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -39,24 +40,28 @@ func provisioningURI(issuer, account, secret string) string {
 	return "otpauth://totp/" + label + "?" + values.Encode()
 }
 
-func verifyTOTP(secret, code string, now time.Time) bool {
+func verifyTOTP(secret, code string, now time.Time) (uint32, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != totpDigits {
-		return false
+		return 0, false
 	}
 	for _, digit := range code {
 		if digit < '0' || digit > '9' {
-			return false
+			return 0, false
 		}
 	}
 	counter := now.Unix() / totpPeriod
-	for offset := int64(-1); offset <= 1; offset++ {
-		candidate, err := totpCode(secret, counter+offset)
+	for offset := int64(1); offset >= -1; offset-- {
+		step := counter + offset
+		if step <= 0 || step > math.MaxUint32 {
+			continue
+		}
+		candidate, err := totpCode(secret, step)
 		if err == nil && subtle.ConstantTimeCompare([]byte(candidate), []byte(code)) == 1 {
-			return true
+			return uint32(step), true
 		}
 	}
-	return false
+	return 0, false
 }
 
 func totpCode(secret string, counter int64) (string, error) {

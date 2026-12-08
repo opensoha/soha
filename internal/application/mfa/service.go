@@ -36,6 +36,8 @@ type Repository interface {
 	GetChallenge(context.Context, string, string, string, time.Time) (domainmfa.Challenge, error)
 	IncrementChallengeAttempt(context.Context, string, string, string) error
 	CompleteChallenge(context.Context, domainmfa.Challenge, *domainmfa.Credential, string, time.Time) error
+	ReserveTOTPAttempt(context.Context, domainmfa.Challenge, time.Time) error
+	CompleteTOTPChallenge(context.Context, domainmfa.Challenge, domainmfa.Credential, uint32, time.Time) error
 	CompleteWebAuthnChallenge(context.Context, domainmfa.Challenge, domainmfa.Credential, []byte, uint32, string, time.Time) error
 	RevokeCredential(context.Context, string, string, time.Time) error
 	ResetMFA(context.Context, string, bool, time.Time) (domainmfa.AdminResetCounts, error)
@@ -198,11 +200,11 @@ func (s *Service) VerifyChallenge(ctx context.Context, principal domainidentity.
 	if err != nil {
 		return sohaapi.MFAChallengeResult{}, err
 	}
-	if len(strings.TrimSpace(response)) > 128 {
-		_ = s.repository.IncrementChallengeAttempt(ctx, challenge.ID, challenge.UserID, challenge.SessionID)
-		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: invalid MFA response", apperrors.ErrInvalidArgument)
-	}
 	if challenge.Type == domainmfa.ChallengeTypeRecoveryCode {
+		if len(strings.TrimSpace(response)) > 128 {
+			_ = s.repository.IncrementChallengeAttempt(ctx, challenge.ID, challenge.UserID, challenge.SessionID)
+			return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: invalid MFA response", apperrors.ErrInvalidArgument)
+		}
 		return s.verifyRecoveryChallenge(ctx, principal, sessionID, challenge, response, now)
 	}
 	if challenge.Type == domainmfa.ChallengeTypeTOTPEnrollment {
@@ -210,29 +212,39 @@ func (s *Service) VerifyChallenge(ctx context.Context, principal domainidentity.
 			return sohaapi.MFAChallengeResult{}, err
 		}
 	}
-	secret, credential, method, err := s.challengeSecret(ctx, challenge)
+	return s.verifyTOTPChallenge(ctx, principal, challenge, response, "identity.mfa.challenge.verify", true, now)
+}
+
+func (s *Service) verifyTOTPChallenge(ctx context.Context, principal domainidentity.Principal, challenge domainmfa.Challenge, response, action string, allowRecovery bool, now time.Time) (sohaapi.MFAChallengeResult, error) {
+	secret, credential, err := s.totpChallengeCredential(ctx, challenge, now)
 	if err != nil {
 		return sohaapi.MFAChallengeResult{}, err
 	}
-	if !verifyTOTP(secret, response, now) {
-		if challenge.Type == domainmfa.ChallengeTypeTOTPStepUp {
+	if err := s.repository.ReserveTOTPAttempt(ctx, challenge, now); err != nil {
+		return sohaapi.MFAChallengeResult{}, err
+	}
+	if len(strings.TrimSpace(response)) > 128 {
+		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: invalid MFA response", apperrors.ErrInvalidArgument)
+	}
+	step, valid := verifyTOTP(secret, response, now)
+	if !valid {
+		if allowRecovery && challenge.Type == domainmfa.ChallengeTypeTOTPStepUp {
 			if codeID, ok := s.matchRecoveryCode(ctx, principal.UserID, response); ok {
-				if err := s.repository.ConsumeRecoveryCodeAndStepUp(ctx, challenge.ID, codeID, principal.UserID, sessionID, now); err != nil {
+				if err := s.repository.ConsumeRecoveryCodeAndStepUp(ctx, challenge.ID, codeID, principal.UserID, challenge.SessionID, now); err != nil {
 					return sohaapi.MFAChallengeResult{}, err
 				}
-				s.record(ctx, principal, "identity.mfa.challenge.verify", "success", challenge.ID, map[string]any{"method": "recovery_code"})
+				s.record(ctx, principal, action, "success", challenge.ID, map[string]any{"method": "recovery_code"})
 				return challengeResult(now, "recovery_code"), nil
 			}
 		}
-		_ = s.repository.IncrementChallengeAttempt(ctx, challenge.ID, challenge.UserID, challenge.SessionID)
-		s.record(ctx, principal, "identity.mfa.challenge.verify", "deny", challenge.ID, map[string]any{"method": method})
+		s.record(ctx, principal, action, "deny", challenge.ID, map[string]any{"method": domainmfa.CredentialTypeTOTP})
 		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: invalid MFA response", apperrors.ErrUnauthorized)
 	}
-	if err := s.repository.CompleteChallenge(ctx, challenge, credential, method, now); err != nil {
+	if err := s.repository.CompleteTOTPChallenge(ctx, challenge, credential, step, now); err != nil {
 		return sohaapi.MFAChallengeResult{}, err
 	}
-	s.record(ctx, principal, "identity.mfa.challenge.verify", "success", challenge.ID, map[string]any{"method": method})
-	return challengeResult(now, method), nil
+	s.record(ctx, principal, action, "success", challenge.ID, map[string]any{"method": domainmfa.CredentialTypeTOTP})
+	return challengeResult(now, domainmfa.CredentialTypeTOTP), nil
 }
 
 func (s *Service) verifyRecoveryChallenge(ctx context.Context, principal domainidentity.Principal, sessionID string, challenge domainmfa.Challenge, response string, now time.Time) (sohaapi.MFAChallengeResult, error) {
@@ -482,31 +494,31 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, principal domaini
 	return sohaapi.MFARecoveryCodeSet{Codes: plain, GeneratedAt: now}, nil
 }
 
-func (s *Service) challengeSecret(ctx context.Context, challenge domainmfa.Challenge) (string, *domainmfa.Credential, string, error) {
+func (s *Service) totpChallengeCredential(ctx context.Context, challenge domainmfa.Challenge, now time.Time) (string, domainmfa.Credential, error) {
 	if challenge.Type == domainmfa.ChallengeTypeTOTPEnrollment {
 		secret, err := secretcrypto.DecryptStringWithKeyring(s.keys, challenge.SecretCiphertext)
 		if err != nil {
-			return "", nil, "", fmt.Errorf("decrypt TOTP enrollment: %w", err)
+			return "", domainmfa.Credential{}, fmt.Errorf("decrypt TOTP enrollment: %w", err)
 		}
-		credential := &domainmfa.Credential{
+		credential := domainmfa.Credential{
 			ID: uuid.NewString(), UserID: challenge.UserID, Type: domainmfa.CredentialTypeTOTP,
 			DisplayName: "Authenticator app", SecretCiphertext: challenge.SecretCiphertext,
-			CreatedAt: s.now().UTC(),
+			CreatedAt: now,
 		}
-		return secret, credential, domainmfa.CredentialTypeTOTP, nil
+		return secret, credential, nil
 	}
 	if challenge.Type != domainmfa.ChallengeTypeTOTPStepUp {
-		return "", nil, "", fmt.Errorf("%w: challenge type mismatch", apperrors.ErrInvalidArgument)
+		return "", domainmfa.Credential{}, fmt.Errorf("%w: challenge type mismatch", apperrors.ErrInvalidArgument)
 	}
 	credential, err := s.repository.ActiveCredential(ctx, challenge.UserID, domainmfa.CredentialTypeTOTP)
 	if err != nil {
-		return "", nil, "", err
+		return "", domainmfa.Credential{}, err
 	}
 	secret, err := secretcrypto.DecryptStringWithKeyring(s.keys, credential.SecretCiphertext)
 	if err != nil {
-		return "", nil, "", fmt.Errorf("decrypt TOTP credential: %w", err)
+		return "", domainmfa.Credential{}, fmt.Errorf("decrypt TOTP credential: %w", err)
 	}
-	return secret, nil, domainmfa.CredentialTypeTOTP, nil
+	return secret, credential, nil
 }
 
 func (s *Service) matchRecoveryCode(ctx context.Context, userID, response string) (string, bool) {
@@ -574,14 +586,6 @@ func (s *Service) stepUpTOTP(ctx context.Context, principal domainidentity.Princ
 	if code == "" || len(code) > 128 {
 		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: verification code is required", apperrors.ErrInvalidArgument)
 	}
-	credential, err := s.repository.ActiveCredential(ctx, principal.UserID, domainmfa.CredentialTypeTOTP)
-	if err != nil {
-		return sohaapi.MFAChallengeResult{}, err
-	}
-	secret, err := secretcrypto.DecryptStringWithKeyring(s.keys, credential.SecretCiphertext)
-	if err != nil {
-		return sohaapi.MFAChallengeResult{}, fmt.Errorf("decrypt TOTP credential: %w", err)
-	}
 	now := s.now().UTC()
 	challenge := domainmfa.Challenge{
 		ID: uuid.NewString(), UserID: principal.UserID, SessionID: strings.TrimSpace(sessionID),
@@ -591,16 +595,7 @@ func (s *Service) stepUpTOTP(ctx context.Context, principal domainidentity.Princ
 	if err := s.repository.CreateChallenge(ctx, challenge); err != nil {
 		return sohaapi.MFAChallengeResult{}, err
 	}
-	if !verifyTOTP(secret, code, now) {
-		_ = s.repository.IncrementChallengeAttempt(ctx, challenge.ID, challenge.UserID, challenge.SessionID)
-		s.record(ctx, principal, "identity.mfa.step_up", "deny", challenge.ID, map[string]any{"method": domainmfa.CredentialTypeTOTP})
-		return sohaapi.MFAChallengeResult{}, fmt.Errorf("%w: invalid MFA response", apperrors.ErrUnauthorized)
-	}
-	if err := s.repository.CompleteChallenge(ctx, challenge, nil, domainmfa.CredentialTypeTOTP, now); err != nil {
-		return sohaapi.MFAChallengeResult{}, err
-	}
-	s.record(ctx, principal, "identity.mfa.step_up", "success", challenge.ID, map[string]any{"method": domainmfa.CredentialTypeTOTP})
-	return challengeResult(now, domainmfa.CredentialTypeTOTP), nil
+	return s.verifyTOTPChallenge(ctx, principal, challenge, code, "identity.mfa.step_up", false, now)
 }
 
 func (s *Service) stepUpRecoveryCode(ctx context.Context, principal domainidentity.Principal, sessionID, code string) (sohaapi.MFAChallengeResult, error) {

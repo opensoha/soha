@@ -59,6 +59,10 @@ type identitySAMLPostFormService interface {
 	ConsumeSAMLPostLoginForm(context.Context, string, string) (domainidentity.SAMLPostLoginForm, error)
 }
 
+type identitySAMLLinkService interface {
+	CompleteSAMLAccountLink(context.Context, string, string, domainidentity.Principal) (string, error)
+}
+
 type IdentityDesktopAuthService interface {
 	CreateDesktopAuthAttempt(context.Context, domainidentity.DesktopAuthAttemptCreate) (domainidentity.DesktopAuthAttempt, error)
 	BeginDesktopAuthAttempt(context.Context, string) (string, error)
@@ -650,6 +654,10 @@ func (h *AuthHandler) ProviderLink(c *gin.Context) {
 
 func (h *AuthHandler) ProviderCallback(c *gin.Context) {
 	setBrowserHandoffResponseHeaders(c)
+	if tickets, ok := c.Request.URL.Query()["saml_link_ticket"]; ok {
+		h.completeSAMLAccountLink(c, tickets)
+		return
+	}
 	ctx := consumeFederationTxContext(c)
 	code := firstNonEmpty(c.Query("code"), c.Query("authCode"))
 	redirectURL, err := h.federation.HandleProviderCallback(ctx, c.Param("providerID"), c.Query("state"), code)
@@ -658,6 +666,30 @@ func (h *AuthHandler) ProviderCallback(c *gin.Context) {
 		return
 	}
 	c.Redirect(http.StatusTemporaryRedirect, redirectURL)
+}
+
+func (h *AuthHandler) completeSAMLAccountLink(c *gin.Context, tickets []string) {
+	service, ok := h.saml.(identitySAMLLinkService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: SAML account linking is unavailable", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	if len(tickets) != 1 || strings.TrimSpace(tickets[0]) == "" {
+		writeError(c, fmt.Errorf("%w: invalid SAML link ticket", apperrors.ErrInvalidArgument))
+		return
+	}
+	access := apiMiddleware.AccessContextFromContext(c)
+	principal := apiMiddleware.PrincipalFromContext(c)
+	if access.TokenKind != "session_access" || access.SessionID == "" || principal.UserID == "" {
+		writeError(c, fmt.Errorf("%w: sign in to complete SAML account linking", apperrors.ErrUnauthorized))
+		return
+	}
+	redirect, err := service.CompleteSAMLAccountLink(c.Request.Context(), c.Param("providerID"), tickets[0], principal)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.Redirect(http.StatusSeeOther, redirect)
 }
 
 func (h *AuthHandler) SAMLACS(c *gin.Context) {

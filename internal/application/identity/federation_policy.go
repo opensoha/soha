@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -90,7 +91,7 @@ func (s *Service) resolveFederatedAccount(ctx context.Context, provider domainse
 	if matchingMode == "" {
 		matchingMode = domainsettings.UserMatchingModeIdentifierOnly
 	}
-	if matchingMode == domainsettings.UserMatchingModeEmailVerifiedLink && canAttemptVerifiedEmailLink(cand.ProviderType, email, cand.EmailVerified) {
+	if matchingMode == domainsettings.UserMatchingModeEmailVerifiedLink && canAttemptVerifiedEmailLink(email, cand.EmailVerified) {
 		user, matched, linkErr := s.tryVerifiedEmailLink(ctx, cand, email)
 		if linkErr != nil {
 			return domainidentity.User{}, linkErr
@@ -118,16 +119,8 @@ func requireActiveUserAccount(user domainidentity.User) error {
 	return nil
 }
 
-func canAttemptVerifiedEmailLink(providerType, email string, emailVerified bool) bool {
-	if email == "" || isSyntheticFederationEmail(email) {
-		return false
-	}
-	switch strings.ToLower(strings.TrimSpace(providerType)) {
-	case "feishu", "dingtalk", "wecom", "saml":
-		return true
-	default:
-		return emailVerified
-	}
+func canAttemptVerifiedEmailLink(email string, emailVerified bool) bool {
+	return emailVerified && email != "" && !isSyntheticFederationEmail(email)
 }
 
 func (s *Service) tryVerifiedEmailLink(ctx context.Context, cand federatedAccountCandidate, email string) (domainidentity.User, bool, error) {
@@ -171,7 +164,33 @@ func (s *Service) userHasPrivilegedRole(ctx context.Context, userID string) (boo
 			return true, nil
 		}
 	}
+	if len(roles) == 0 {
+		return false, nil
+	}
+	keys, err := appaccess.RuntimePermissionKeys(ctx, s.permissions, domainidentity.Principal{UserID: userID, Roles: roles})
+	if err != nil {
+		return false, fmt.Errorf("resolve candidate user permissions: %w", err)
+	}
+	for _, key := range keys {
+		if isPrivilegedFederationPermission(key) {
+			return true, nil
+		}
+	}
 	return false, nil
+}
+
+func isPrivilegedFederationPermission(key string) bool {
+	switch key {
+	case "*", appaccess.PermAccessDirectorySync, appaccess.PermAccessUsersInheritHeyaAssets:
+		return true
+	}
+	action := key[strings.LastIndexByte(key, '.')+1:]
+	switch action {
+	case "*", "admin", "manage", "write", "create", "update", "delete", "patch", "apply", "exec", "approve", "sync", "deploy", "execute":
+		return true
+	default:
+		return false
+	}
 }
 
 func isPrivilegedRoleID(roleID string) bool {

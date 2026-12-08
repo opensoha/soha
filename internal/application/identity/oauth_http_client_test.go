@@ -3,12 +3,14 @@ package identity
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/coreos/go-oidc/v3/oidc"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	"golang.org/x/oauth2"
@@ -32,6 +34,69 @@ func (s stubOIDCEphemeralStore) ConsumeEphemeralToken(context.Context, string, s
 
 type stubOIDCSettingsReader struct {
 	provider domainsettings.LoginProviderSettings
+}
+
+func TestFederationHTTPTransportRequiresHTTPS(t *testing.T) {
+	for _, target := range []string{"http://example.test/profile", "http://127.0.0.1/profile", "http://[::1]/profile"} {
+		t.Run(target, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := newSafeOAuthHTTPClient().Do(req)
+			if resp != nil {
+				_ = resp.Body.Close()
+			}
+			if err == nil || !strings.Contains(err.Error(), "must use HTTPS") {
+				t.Fatalf("production transport did not reject plaintext before dialing: %v", err)
+			}
+		})
+	}
+}
+
+type userInfoTestTransport func(*http.Request) (*http.Response, error)
+
+func (f userInfoTestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestOIDCUserInfoRequiresExactNonemptySubject(t *testing.T) {
+	const issuer = "https://issuer.example"
+	for _, tc := range []struct {
+		name, claims string
+		accept       bool
+	}{
+		{"missing", `{"email":"upstream@example.com","email_verified":true}`, false},
+		{"blank", `{"sub":" ","email":"upstream@example.com","email_verified":true}`, false},
+		{"different", `{"sub":"subject ","email":"upstream@example.com","email_verified":true}`, false},
+		{"exact", `{"sub":"subject","email":"upstream@example.com","email_verified":true}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := userInfoTestTransport(func(req *http.Request) (*http.Response, error) {
+				body := tc.claims
+				if req.URL.Path == "/.well-known/openid-configuration" {
+					body = `{"issuer":"https://issuer.example","userinfo_endpoint":"https://issuer.example/userinfo"}`
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
+					Body: io.NopCloser(strings.NewReader(body)),
+				}, nil
+			})
+			svc := &Service{httpClient: &http.Client{Transport: transport}}
+			ctx := svc.withOAuthHTTPClient(t.Context())
+			provider, err := oidc.NewProvider(ctx, issuer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			profile := enrichOIDCProfile(ctx, provider, &oauth2.Token{AccessToken: "test-token"}, domainsettings.LoginProviderSettings{}, oidcProfile{Sub: "subject"})
+			if tc.accept && (profile.Email != "upstream@example.com" || !profile.EmailVerified) {
+				t.Fatalf("matching UserInfo claims were ignored: %#v", profile)
+			}
+			if !tc.accept && (profile.Email != "" || profile.EmailVerified || len(profile.Raw) != 0) {
+				t.Fatalf("UserInfo claims with an invalid subject were accepted: %#v", profile)
+			}
+		})
+	}
 }
 
 func (s stubOIDCSettingsReader) ResolveLoginProviders(context.Context) ([]domainsettings.LoginProviderSettings, string, error) {

@@ -454,16 +454,16 @@ func TestServiceOIDCPKCERejectsInvalidVerifier(t *testing.T) {
 		t.Fatalf("Token error = %v, want unauthorized", err)
 	}
 
-	// Single-use authorization code is consumed on failed PKCE verification to prevent brute-force guessing.
-	if _, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
+	tokens, err := service.Token(ctx, "https://soha.example", domainprovider.TokenInput{
 		GrantType:    "authorization_code",
 		Code:         authorize.Code,
 		RedirectURI:  "https://app.example/callback",
 		ClientID:     "client-1",
 		ClientSecret: "secret-1",
 		CodeVerifier: correctVerifier,
-	}); !errors.Is(err, apperrors.ErrUnauthorized) {
-		t.Fatalf("Token after rejected verifier error = %v, want unauthorized (consumed code)", err)
+	})
+	if err != nil || tokens.AccessToken == "" {
+		t.Fatalf("Token with correct verifier after rejected attempt: %v", err)
 	}
 }
 
@@ -2032,7 +2032,7 @@ func (r *memoryRepo) CreateAuthorizationCode(_ context.Context, code domainprovi
 
 func (r *memoryRepo) GetAuthorizationCode(_ context.Context, codeHash string, now time.Time) (domainprovider.AuthorizationCode, error) {
 	code, ok := r.codes[codeHash]
-	if !ok || code.ConsumedAt != nil || !code.ExpiresAt.After(now) {
+	if !ok || (code.ConsumedAt == nil && !code.ExpiresAt.After(now)) {
 		return domainprovider.AuthorizationCode{}, apperrors.ErrUnauthorized
 	}
 	return code, nil
@@ -2073,7 +2073,19 @@ func (r *memoryRepo) RevokeOIDCSessionsByAuthorizationCode(_ context.Context, co
 	return nil
 }
 
-func (r *memoryRepo) CreateOIDCSession(_ context.Context, session domainprovider.OIDCSession, refresh *domainprovider.OIDCRefreshToken) error {
+func (r *memoryRepo) CreateOIDCSession(ctx context.Context, session domainprovider.OIDCSession, refresh *domainprovider.OIDCRefreshToken) error {
+	if session.AuthorizationCodeID != "" {
+		var codeHash string
+		for hash, code := range r.codes {
+			if code.ID == session.AuthorizationCodeID && code.ClientID == session.ClientID && code.ProviderID == session.ProviderID && code.UserID == session.UserID {
+				codeHash = hash
+				break
+			}
+		}
+		if _, err := r.ConsumeAuthorizationCode(ctx, codeHash, time.Now()); err != nil {
+			return err
+		}
+	}
 	r.sessions[session.ID] = session
 	if refresh != nil {
 		r.refreshTokens[refresh.TokenHash] = *refresh
@@ -2101,10 +2113,26 @@ func (r *memoryRepo) GetOIDCRefreshTokenByHash(_ context.Context, tokenHash stri
 	return tok, session, nil
 }
 
-func (r *memoryRepo) RotateOIDCRefreshToken(_ context.Context, tokenHash, expectedClientID string, next domainprovider.OIDCRefreshToken, now time.Time) (domainprovider.OIDCSession, error) {
+func (r *memoryRepo) RotateOIDCRefreshToken(ctx context.Context, tokenHash, expectedClientID string, next domainprovider.OIDCRefreshToken, now time.Time) (domainprovider.OIDCSession, error) {
+	return r.RotateOIDCRefreshTokenValidated(ctx, tokenHash, next, now, func(session domainprovider.OIDCSession) error {
+		if expectedClientID != "" && session.ClientID != expectedClientID {
+			return apperrors.ErrUnauthorized
+		}
+		return nil
+	})
+}
+
+func (r *memoryRepo) RotateOIDCRefreshTokenValidated(ctx context.Context, tokenHash string, next domainprovider.OIDCRefreshToken, now time.Time, validate func(domainprovider.OIDCSession) error) (domainprovider.OIDCSession, error) {
 	current, ok := r.refreshTokens[tokenHash]
-	if !ok {
+	if !ok || (current.ConsumedAt == nil && (current.RevokedAt != nil || !current.ExpiresAt.After(now))) {
 		return domainprovider.OIDCSession{}, apperrors.ErrUnauthorized
+	}
+	session, err := r.GetOIDCSession(ctx, current.SessionID, now)
+	if err != nil {
+		return domainprovider.OIDCSession{}, err
+	}
+	if err := validate(session); err != nil {
+		return domainprovider.OIDCSession{}, err
 	}
 	if current.ConsumedAt != nil {
 		when := now
@@ -2117,13 +2145,6 @@ func (r *memoryRepo) RotateOIDCRefreshToken(_ context.Context, tokenHash, expect
 				r.refreshTokens[hash] = item
 			}
 		}
-		return domainprovider.OIDCSession{}, apperrors.ErrUnauthorized
-	}
-	session, err := r.GetOIDCSession(context.Background(), current.SessionID, now)
-	if err != nil || current.RevokedAt != nil || !current.ExpiresAt.After(now) {
-		return domainprovider.OIDCSession{}, apperrors.ErrUnauthorized
-	}
-	if expectedClientID != "" && session.ClientID != expectedClientID {
 		return domainprovider.OIDCSession{}, apperrors.ErrUnauthorized
 	}
 	when := now

@@ -466,6 +466,54 @@ func TestHandleSAMLResponseRejectsAssertionReplay(t *testing.T) {
 	}
 }
 
+func TestSAMLAccountLinkCompletesWithInitiatingUserAfterCrossSitePOST(t *testing.T) {
+	store := newLoginMappingUserRepo()
+	store.usersByID["initiator"] = userrepo.User{ID: "initiator", Status: "active"}
+	provider := domainsettings.LoginProviderSettings{ID: "saml-main", Type: "saml", Enabled: true}
+	deps := testDependenciesWithUserStore(store)
+	deps.Settings = loginProviderSettingsStub{providers: map[string]domainsettings.LoginProviderSettings{provider.ID: provider}}
+	deps.SAML = samlRuntimeStub{
+		request:   SAMLAuthnRequest{ID: "request-1", RedirectURL: "https://idp.example/sso"},
+		assertion: SAMLAssertion{ID: "assertion-1", Subject: "external-user"},
+	}
+	service, err := New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	txCtx := domainidentity.WithFederationTxHash(ctx, "browser-hash")
+	if _, err := service.beginSAMLLogin(txCtx, provider, "/portal/profile", "initiator", nil); err != nil {
+		t.Fatal(err)
+	}
+	state := ephemeralTokenValue(t, store, samlStateKind)
+	if _, err := service.HandleSAMLResponse(ctx, provider.ID, "response", state); !errors.Is(err, apperrors.ErrUnauthorized) {
+		t.Fatalf("ACS without transaction cookie: %v", err)
+	}
+	if _, err := service.beginSAMLLogin(txCtx, provider, "/portal/profile", "initiator", nil); err != nil {
+		t.Fatal(err)
+	}
+	callback, err := service.HandleSAMLResponse(txCtx, provider.ID, "response", ephemeralTokenValue(t, store, samlStateKind))
+	if err != nil || !strings.HasPrefix(callback, "/api/v1/auth/login/saml-main/callback?") || len(store.identities) != 0 {
+		t.Fatalf("ACS must defer linking: callback=%q, err=%v", callback, err)
+	}
+	ticket := queryValue(t, callback, "saml_link_ticket")
+	if _, err := service.CompleteSAMLAccountLink(ctx, provider.ID, ticket, domainidentity.Principal{}); !errors.Is(err, apperrors.ErrUnauthorized) {
+		t.Fatalf("anonymous completion: %v", err)
+	}
+	if _, err := service.CompleteSAMLAccountLink(ctx, provider.ID, ticket, domainidentity.Principal{UserID: "other"}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("different account completion: %v", err)
+	}
+	actor := domainidentity.Principal{UserID: "initiator"}
+	redirect, err := service.CompleteSAMLAccountLink(ctx, provider.ID, ticket, actor)
+	link, linkErr := store.FindIdentity(ctx, "saml", provider.ID, "external-user")
+	if err != nil || redirect != "/portal/profile?linked=saml-main" || linkErr != nil || link.UserID != actor.UserID {
+		t.Fatalf("SAML link completion: redirect=%q, err=%v, owner=%q, lookup=%v", redirect, err, link.UserID, linkErr)
+	}
+	if _, err := service.CompleteSAMLAccountLink(ctx, provider.ID, ticket, actor); !errors.Is(err, apperrors.ErrUnauthorized) {
+		t.Fatalf("ticket replay: %v", err)
+	}
+}
+
 type samlRuntimeStub struct {
 	request   SAMLAuthnRequest
 	assertion SAMLAssertion
@@ -1225,6 +1273,10 @@ func (r *loginMappingUserRepo) CreateEphemeralToken(_ context.Context, token use
 	}
 	r.ephemeral[key] = token
 	return nil
+}
+
+func (r *loginMappingUserRepo) WithinCLITransaction(ctx context.Context, apply func(context.Context) error) error {
+	return apply(ctx)
 }
 
 func (r *loginMappingUserRepo) GetEphemeralToken(_ context.Context, token, kind string) (userrepo.EphemeralToken, error) {

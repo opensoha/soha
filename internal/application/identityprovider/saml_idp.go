@@ -307,8 +307,12 @@ func (s *Service) SAMLSSO(ctx context.Context, issuer, providerID, sessionID str
 }
 
 func (s *Service) resolveSAMLRequest(material SAMLSigningMaterial, serviceProvider domainprovider.SAMLServiceProvider, input SAMLRequestInput) (SAMLValidatedRequest, error) {
-	if input.ValidatedRequest != nil && input.ValidatedRequest.ID != "" {
-		return *input.ValidatedRequest, nil
+	if request := input.ValidatedRequest; request != nil {
+		if request.ID == "" || request.Issuer == "" || request.Issuer != serviceProvider.EntityID ||
+			request.ACSURL == "" || !containsString(serviceProvider.AssertionConsumerServiceURLs, request.ACSURL) {
+			return SAMLValidatedRequest{}, fmt.Errorf("%w: resumed SAML request no longer matches the service provider", apperrors.ErrInvalidArgument)
+		}
+		return *request, nil
 	}
 	input.MetadataURL, input.SSOURL, input.ServiceProvider = material.MetadataURL, material.SSOURL, serviceProvider
 	request, err := s.saml.ValidateRequest(material, input)
