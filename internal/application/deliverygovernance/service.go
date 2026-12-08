@@ -59,6 +59,8 @@ type Request struct {
 	Action                   string
 	ReleaseBundleID          string
 	RequiresValidation       bool
+	RequiredTestPlanIDs      []string
+	RequireSignedBundle      bool
 	RequiresApproval         bool
 	ApprovalStatus           string
 	AIStatus                 string
@@ -106,9 +108,13 @@ func (s *Service) Evaluate(ctx context.Context, principal domainidentity.Princip
 	if req.RequiresApproval && !strings.EqualFold(strings.TrimSpace(req.ApprovalStatus), "approved") {
 		decision.block("approval is required before execution")
 	}
-	if req.RequiresValidation {
+	if req.RequiresValidation || len(req.RequiredTestPlanIDs) > 0 || req.RequireSignedBundle {
 		if strings.TrimSpace(req.ReleaseBundleID) == "" {
 			decision.block("releaseBundleId is required for a governed release")
+			decision.requireTestPlans(req.RequiredTestPlanIDs, nil)
+			if req.RequireSignedBundle {
+				decision.block("release bundle has no signature evidence")
+			}
 		} else if err := s.evaluateCandidate(ctx, &decision, req); err != nil {
 			return Decision{}, err
 		}
@@ -136,15 +142,33 @@ func (s *Service) evaluateCandidate(ctx context.Context, decision *Decision, req
 		decision.block("release bundle has no immutable artifact digest")
 	}
 
-	if err := s.evaluateValidationTasks(ctx, decision, req); err != nil {
-		return err
+	passed := make(map[string]bool, len(req.RequiredTestPlanIDs))
+	if req.RequiresValidation || len(req.RequiredTestPlanIDs) > 0 {
+		if err := s.evaluateValidationTasks(ctx, decision, req, bundle.ArtifactDigest, passed); err != nil {
+			return err
+		}
 	}
-
 	artifacts, err := s.evidence.ListArtifacts(ctx, domaindelivery.ArtifactFilter{ReleaseBundleID: req.ReleaseBundleID, Limit: 500})
 	if err != nil {
 		return fmt.Errorf("list release validation artifacts: %w", err)
 	}
+	evaluateCandidateArtifacts(decision, req, bundle, artifacts, passed)
+	return nil
+}
+
+func evaluateCandidateArtifacts(decision *Decision, req Request, bundle domaindelivery.ReleaseBundle, artifacts []domaindelivery.ExecutionArtifact, passed map[string]bool) {
+	signed := hasSignatureMetadata(bundle.Metadata)
 	for _, artifact := range artifacts {
+		if !matchesEvidenceScope(req, artifact.ReleaseBundleID, artifact.ApplicationID, artifact.ApplicationEnvironmentID) {
+			continue
+		}
+		if digest := evidenceString(artifact.Metadata, "bundleArtifactDigest"); digest != "" && digest != bundle.ArtifactDigest {
+			continue
+		}
+		if isSignatureArtifact(artifact) {
+			signed = true
+			decision.Evidence.ArtifactIDs = appendReason(decision.Evidence.ArtifactIDs, artifact.ID)
+		}
 		if !isValidationArtifact(artifact.Kind) {
 			continue
 		}
@@ -153,12 +177,17 @@ func (s *Service) evaluateCandidate(ctx context.Context, decision *Decision, req
 		}
 		if isArtifactFailure(artifact) {
 			decision.block(fmt.Sprintf("validation artifact %s reports failure", firstNonEmpty(artifact.Name, artifact.ID, artifact.Kind)))
+		} else if id := evidenceString(artifact.Metadata, "testPlanId"); id != "" && artifactPassed(artifact) && isPromotionEligibleEvidence(artifact.Metadata, bundle.ArtifactDigest) {
+			passed[id] = true
 		}
 	}
-	return nil
+	decision.requireTestPlans(req.RequiredTestPlanIDs, passed)
+	if req.RequireSignedBundle && !signed {
+		decision.block("release bundle has no signature evidence")
+	}
 }
 
-func (s *Service) evaluateValidationTasks(ctx context.Context, decision *Decision, req Request) error {
+func (s *Service) evaluateValidationTasks(ctx context.Context, decision *Decision, req Request, bundleDigest string, passed map[string]bool) error {
 	tasks, err := s.evidence.ListExecutionTasks(ctx, domaindelivery.ExecutionTaskFilter{ReleaseBundleID: req.ReleaseBundleID, Limit: 500})
 	if err != nil {
 		return fmt.Errorf("list release validation tasks: %w", err)
@@ -170,14 +199,18 @@ func (s *Service) evaluateValidationTasks(ctx context.Context, decision *Decisio
 	}
 	validationCount := len(decision.Evidence.ValidationTaskIDs)
 	for _, task := range tasks {
-		if !isValidationTask(task.TaskKind) {
+		if !isValidationTask(task.TaskKind) || !matchesEvidenceScope(req, task.ReleaseBundleID, task.ApplicationID, task.ApplicationEnvironmentID) {
+			continue
+		}
+		completed := isCompletedStatus(task.Status)
+		if completed && !acceptCompletedValidationTask(decision, task, bundleDigest, passed) {
 			continue
 		}
 		validationCount++
 		if task.ID != "" {
 			decision.Evidence.ValidationTaskIDs = append(decision.Evidence.ValidationTaskIDs, task.ID)
 		}
-		if isCompletedStatus(task.Status) {
+		if completed {
 			continue
 		}
 		if task.ID != "" {
@@ -189,11 +222,97 @@ func (s *Service) evaluateValidationTasks(ctx context.Context, decision *Decisio
 			decision.pending(fmt.Sprintf("validation task %s is still %s", task.ID, firstNonEmpty(task.Status, "pending")))
 		}
 	}
-	if validationCount == 0 {
+	if validationCount == 0 && len(req.RequiredTestPlanIDs) == 0 {
 		decision.block("no completed validation task is attached to the release bundle")
 	}
 
 	return nil
+}
+
+func acceptCompletedValidationTask(decision *Decision, task domaindelivery.ExecutionTask, bundleDigest string, passed map[string]bool) bool {
+	id := evidenceString(task.Payload, "testPlanId")
+	if reportedFailure(task.Result) {
+		reason := fmt.Sprintf("validation task %s reports failure", task.ID)
+		if id != "" {
+			reason += fmt.Sprintf(" for testPlanId %q", id)
+		}
+		decision.block(reason)
+		return false
+	}
+	if !isPromotionEligibleEvidence(task.Payload, bundleDigest) || !isPromotionEligibleEvidence(task.Result, bundleDigest) {
+		return false
+	}
+	if id != "" {
+		passed[id] = true
+	}
+	return true
+}
+
+func (d *Decision) requireTestPlans(ids []string, passed map[string]bool) {
+	for _, id := range ids {
+		if !passed[id] {
+			d.block(fmt.Sprintf("missing passing evidence for testPlanId %q", id))
+		}
+	}
+}
+
+func matchesEvidenceScope(req Request, bundleID, applicationID, environmentID string) bool {
+	return (bundleID == "" || bundleID == req.ReleaseBundleID) &&
+		(applicationID == "" || applicationID == req.ApplicationID) &&
+		(environmentID == "" || environmentID == req.ApplicationEnvironmentID)
+}
+
+func artifactPassed(artifact domaindelivery.ExecutionArtifact) bool {
+	if isCompletedStatus(artifact.Status) {
+		return true
+	}
+	for _, key := range []string{"status", "conclusion", "result", "outcome"} {
+		if isCompletedStatus(evidenceString(artifact.Metadata, key)) {
+			return true
+		}
+	}
+	return false
+}
+
+func isSignatureArtifact(artifact domaindelivery.ExecutionArtifact) bool {
+	switch strings.ToLower(strings.TrimSpace(artifact.Kind)) {
+	case "signature", "bundle_signature", "signed_bundle":
+		return !isArtifactFailure(artifact) && (artifactPassed(artifact) || artifact.Status == "ready") &&
+			(strings.TrimSpace(artifact.Ref) != "" || strings.TrimSpace(artifact.Digest) != "" || hasSignatureMetadata(artifact.Metadata))
+	default:
+		return false
+	}
+}
+
+func hasSignatureMetadata(metadata map[string]any) bool {
+	return evidenceString(metadata, "signature") != "" || evidenceString(metadata, "signatureRef") != ""
+}
+
+func evidenceString(metadata map[string]any, key string) string {
+	value, _ := metadata[key].(string)
+	return strings.TrimSpace(value)
+}
+
+func isPromotionEligibleEvidence(metadata map[string]any, expectedDigest string) bool {
+	if value, present := metadata["promotionEligible"]; present {
+		if eligible, ok := value.(bool); !ok || !eligible {
+			return false
+		}
+	}
+	if value, present := metadata["verdictScope"]; present {
+		if scope, ok := value.(string); !ok || strings.EqualFold(strings.TrimSpace(scope), "diagnostic_only") {
+			return false
+		}
+	}
+	for _, key := range []string{"bundleArtifactDigest", "observedArtifactDigest"} {
+		if _, present := metadata[key]; present {
+			digest := evidenceString(metadata, key)
+			if digest == "" || expectedDigest != "" && digest != expectedDigest {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (d *Decision) block(reason string) {
@@ -246,6 +365,8 @@ func (s *Service) recordDecision(ctx context.Context, principal domainidentity.P
 			"action":                   req.Action,
 			"releaseBundleId":          req.ReleaseBundleID,
 			"requiresValidation":       req.RequiresValidation,
+			"requiredTestPlanIds":      req.RequiredTestPlanIDs,
+			"requireSignedBundle":      req.RequireSignedBundle,
 			"requiresApproval":         req.RequiresApproval,
 			"approvalStatus":           req.ApprovalStatus,
 			"aiStatus":                 req.AIStatus,
@@ -257,7 +378,7 @@ func (s *Service) recordDecision(ctx context.Context, principal domainidentity.P
 
 func isValidationTask(kind string) bool {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "verify", "check", "check_http", "check_k8s_event", "smoke_test", "test", "validation":
+	case "verify", "check", "check_http", "check_k8s_event", "smoke_test", "test", "test_plan", "validation":
 		return true
 	default:
 		return false
@@ -292,11 +413,12 @@ func isTerminalFailure(status string) bool {
 }
 
 func isArtifactFailure(artifact domaindelivery.ExecutionArtifact) bool {
-	if isTerminalFailure(artifact.Status) {
-		return true
-	}
+	return isTerminalFailure(artifact.Status) || reportedFailure(artifact.Metadata)
+}
+
+func reportedFailure(metadata map[string]any) bool {
 	for _, key := range []string{"status", "conclusion", "result", "outcome"} {
-		if value, ok := artifact.Metadata[key]; ok && isTerminalFailure(fmt.Sprint(value)) {
+		if isTerminalFailure(evidenceString(metadata, key)) {
 			return true
 		}
 	}

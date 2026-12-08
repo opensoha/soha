@@ -8713,6 +8713,16 @@
             ],
             "type": "string"
           },
+          "serviceRole": {
+            "description": "Optional orthogonal service role. Derived from serviceKind when omitted.",
+            "enum": [
+              "service",
+              "job",
+              "artifact_package",
+              "external"
+            ],
+            "type": "string"
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -8991,6 +9001,16 @@
               "helm_release",
               "external_service",
               "job"
+            ],
+            "type": "string"
+          },
+          "serviceRole": {
+            "description": "Optional orthogonal service role. Derived from serviceKind when omitted.",
+            "enum": [
+              "service",
+              "job",
+              "artifact_package",
+              "external"
             ],
             "type": "string"
           }
@@ -12509,6 +12529,15 @@
           "name": {
             "type": "string"
           },
+          "outputKind": {
+            "description": "Optional immutable artifact output kind. Defaults to oci_image when omitted.",
+            "enum": [
+              "oci_image",
+              "file_artifact",
+              "app_package"
+            ],
+            "type": "string"
+          },
           "type": {
             "enum": [
               "repo_dockerfile",
@@ -12644,6 +12673,15 @@
             "type": "boolean"
           },
           "name": {
+            "type": "string"
+          },
+          "outputKind": {
+            "description": "Optional immutable artifact output kind. Defaults to oci_image when omitted.",
+            "enum": [
+              "oci_image",
+              "file_artifact",
+              "app_package"
+            ],
             "type": "string"
           },
           "type": {
@@ -17977,7 +18015,7 @@
       },
       "DeliveryBatchTemplateDefinition": {
         "additionalProperties": false,
-        "description": "Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy.",
+        "description": "Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies.",
         "properties": {
           "executionMode": {
             "enum": [
@@ -17999,23 +18037,30 @@
           },
           "schemaVersion": {
             "enum": [
-              1
+              1,
+              2
             ],
             "type": "integer"
           },
           "stages": {
-            "description": "Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan.",
+            "description": "Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.",
             "items": {
               "enum": [
                 "build",
                 "plan",
+                "preflight",
+                "test_plan",
+                "manual_approval",
                 "deploy",
-                "health"
+                "publish",
+                "health",
+                "notify",
+                "rollback"
               ],
               "type": "string"
             },
-            "maxItems": 4,
-            "minItems": 4,
+            "maxItems": 8,
+            "minItems": 1,
             "type": "array"
           },
           "stopOnFailure": {
@@ -19743,6 +19788,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "floorPolicy": {
+            "$ref": "#/components/schemas/DeliveryFloorPolicy"
+          },
           "id": {
             "type": "string"
           },
@@ -19868,6 +19916,31 @@
         "required": [
           "items"
         ],
+        "type": "object"
+      },
+      "DeliveryFloorPolicy": {
+        "additionalProperties": false,
+        "description": "Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.",
+        "properties": {
+          "requireApproval": {
+            "type": "boolean"
+          },
+          "requiredTestPlanIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "requirePreflight": {
+            "type": "boolean"
+          },
+          "requireSignedBundle": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "DeliveryGitLabPushEvent": {
@@ -21907,6 +21980,27 @@
             "maxLength": 160,
             "minLength": 1,
             "type": "string"
+          },
+          "stages": {
+            "description": "Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.",
+            "items": {
+              "enum": [
+                "build",
+                "plan",
+                "preflight",
+                "test_plan",
+                "manual_approval",
+                "deploy",
+                "publish",
+                "health",
+                "notify",
+                "rollback"
+              ],
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
           },
           "stopOnFailure": {
             "default": true,
@@ -40007,6 +40101,23 @@
         ],
         "type": "object"
       },
+      "KubernetesCronJobTriggerInput": {
+        "additionalProperties": false,
+        "description": "Optional preconditions and name override for triggering a one-off Job from a CronJob.",
+        "properties": {
+          "expectedUid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "jobName": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "KubernetesCustomResource": {
         "additionalProperties": false,
         "properties": {
@@ -43516,6 +43627,23 @@
         "required": [
           "items"
         ],
+        "type": "object"
+      },
+      "KubernetesJobRerunInput": {
+        "additionalProperties": false,
+        "description": "Optional preconditions and name override for rerunning a Job as a new Job instance.",
+        "properties": {
+          "expectedUid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "jobName": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "KubernetesLease": {
@@ -80472,6 +80600,9 @@
           },
           "autoRollback": {
             "type": "boolean"
+          },
+          "floorPolicy": {
+            "$ref": "#/components/schemas/DeliveryFloorPolicy"
           },
           "requiresApproval": {
             "type": "boolean"
@@ -125351,6 +125482,74 @@
         }
       }
     },
+    "/clusters/{clusterID}/workloads/cronjobs/{cronJobName}/trigger": {
+      "post": {
+        "operationId": "triggerKubernetesCronJob",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesCronJobName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesCronJobTriggerInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesJobDetailEnvelope"
+                }
+              }
+            },
+            "description": "Created one-off Kubernetes Job detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Trigger a one-off Kubernetes Job from a CronJob",
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.workloads.cron-jobs.view",
+            "platform.workloads.jobs.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/clusters/{clusterID}/workloads/cronjobs/{cronJobName}/yaml": {
       "get": {
         "operationId": "getKubernetesCronJobYaml",
@@ -126199,6 +126398,74 @@
         "x-soha-implementation-status": "implemented",
         "x-soha-permissions": {
           "keys": [
+            "platform.workloads.jobs.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/workloads/jobs/{jobName}/rerun": {
+      "post": {
+        "operationId": "rerunKubernetesJob",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesJobName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesJobRerunInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesJobDetailEnvelope"
+                }
+              }
+            },
+            "description": "Created rerun Kubernetes Job detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a new Kubernetes Job cloning an existing Job pod template",
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.workloads.jobs.create",
             "platform.workloads.jobs.view"
           ],
           "mode": "all"

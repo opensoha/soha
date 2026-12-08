@@ -8,7 +8,14 @@ import {
 } from '@/features/platform/workloads/shared/api'
 import { buildWorkloadItemPath } from '@/features/platform/workloads/shared/paths'
 import type { WorkloadEvent } from '@/features/platform/workloads/shared/types'
-import type { CronJob, CronJobDetail, CronJobTarget, SuspendCronJobVariables } from './types'
+import type { JobDetail } from '@/features/platform/workloads/jobs/types'
+import type {
+  CronJob,
+  CronJobDetail,
+  CronJobTarget,
+  SuspendCronJobVariables,
+  TriggerCronJobVariables,
+} from './types'
 
 const cronJobKind = 'cronjobs' as const
 
@@ -18,7 +25,7 @@ function normalizedCronJobName(name: string) {
   return normalized
 }
 
-function cronJobSubresourcePath(target: CronJobTarget, subresource: 'suspend') {
+function cronJobSubresourcePath(target: CronJobTarget, subresource: 'suspend' | 'trigger') {
   const itemPath = buildWorkloadItemPath(cronJobKind, target.scope, target.name)
   const queryIndex = itemPath.indexOf('?')
   const item = queryIndex === -1 ? itemPath : itemPath.slice(0, queryIndex)
@@ -52,6 +59,22 @@ export async function suspendCronJob({
   const response = await api.post<ApiResponse<CronJobDetail>>(
     cronJobSubresourcePath({ scope, name }, 'suspend'),
     { suspend },
+  )
+  return response.data
+}
+
+export async function triggerCronJob({
+  scope,
+  name,
+  expectedUid,
+  jobName,
+}: TriggerCronJobVariables): Promise<JobDetail> {
+  const payload: { expectedUid?: string; jobName?: string } = {}
+  if (expectedUid?.trim()) payload.expectedUid = expectedUid.trim()
+  if (jobName?.trim()) payload.jobName = jobName.trim()
+  const response = await api.post<ApiResponse<JobDetail>>(
+    cronJobSubresourcePath({ scope, name }, 'trigger'),
+    payload,
   )
   return response.data
 }

@@ -28,6 +28,9 @@ const APPLICATION_PATH_PREFIXES = [
   '/deployment-templates',
   '/delivery/overview',
   '/delivery/testing',
+  '/delivery/templates',
+  '/delivery/infrastructure',
+  '/delivery/environments',
   '/delivery/analysis',
   '/delivery/blueprints',
   '/builds',
@@ -312,6 +315,8 @@ export function getRouteScopeMode(route: RouteMeta): NonNullable<RouteMeta['scop
     pathname.startsWith('/build-templates') ||
     pathname.startsWith('/deployment-templates') ||
     pathname.startsWith('/delivery/blueprints') ||
+    pathname.startsWith('/delivery/templates') ||
+    pathname.startsWith('/delivery/infrastructure') ||
     pathname.startsWith('/builds') ||
     pathname.startsWith('/delivery/release-bundles') ||
     pathname.startsWith('/delivery/execution-tasks') ||
@@ -507,11 +512,13 @@ const APPLICATION_SECTION_ORDER: Record<string, number> = {
   'delivery-overview': 0,
   builds: 10,
   applications: 10,
-  'release-board': 50,
-  'execution-history': 5,
-  'delivery-testing': 60,
+  'release-board': 20,
+  'delivery-testing': 30,
+  'execution-history': 10,
+  'release-bundles': 20,
+  'delivery-templates': 10,
+  'delivery-infrastructure': 20,
   'delivery-analysis': 70,
-  'release-bundles': 10,
   releases: 40,
   'delivery-blueprints': 10,
   'build-templates': 20,
@@ -530,6 +537,8 @@ const APPLICATION_MENU_SECTION_OVERRIDES: Record<string, string> = {
   'delivery-testing': 'delivery',
   'delivery-analysis': 'delivery',
   'release-bundles': 'delivery-records',
+  'delivery-templates': 'delivery-platform',
+  'delivery-infrastructure': 'delivery-platform',
   releases: 'delivery-records',
   'delivery-blueprints': 'delivery-platform',
   'build-templates': 'delivery-platform',

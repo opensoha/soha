@@ -2,7 +2,10 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,6 +16,7 @@ import (
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
@@ -405,6 +409,59 @@ func (h *jobResourceHandler) ApplyJobYAML(c *gin.Context) {
 	}
 	apiresponse.Item(c, http.StatusOK, item)
 }
+
+type jobRerunService interface {
+	RerunJob(context.Context, domainidentity.Principal, string, string, string, string, string) (domainresource.JobDetailView, error)
+}
+
+type cronJobTriggerService interface {
+	TriggerCronJob(context.Context, domainidentity.Principal, string, string, string, string, string) (domainresource.JobDetailView, error)
+}
+
+func decodeBatchJobTriggerBody(c *gin.Context) (expectedUID, jobName string, ok bool) {
+	if c.Request.Body == nil || c.Request.ContentLength == 0 {
+		return "", "", true
+	}
+	var req struct {
+		ExpectedUID string `json:"expectedUid"`
+		JobName     string `json:"jobName"`
+	}
+	decoder := json.NewDecoder(c.Request.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
+		if errors.Is(err, io.EOF) {
+			return "", "", true
+		}
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid batch job action payload")
+		return "", "", false
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid batch job action payload")
+		return "", "", false
+	}
+	return req.ExpectedUID, req.JobName, true
+}
+
+func (h *jobResourceHandler) RerunJob(c *gin.Context) {
+	expectedUID, jobName, ok := decodeBatchJobTriggerBody(c)
+	if !ok {
+		return
+	}
+	runner, ok := h.service.(jobRerunService)
+	if !ok {
+		writeError(c, apperrors.ErrUnsupportedOperation)
+		return
+	}
+	principal := apiMiddleware.PrincipalFromContext(c)
+	namespace := c.DefaultQuery("namespace", "default")
+	item, err := runner.RerunJob(c.Request.Context(), principal, c.Param("clusterID"), namespace, c.Param("jobName"), expectedUID, jobName)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusCreated, item)
+}
 func (h *cronJobResourceHandler) ListCronJobs(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
 	namespace := c.Query("namespace")
@@ -466,6 +523,25 @@ func (h *cronJobResourceHandler) SetCronJobSuspend(c *gin.Context) {
 		return
 	}
 	apiresponse.Item(c, http.StatusOK, item)
+}
+func (h *cronJobResourceHandler) TriggerCronJob(c *gin.Context) {
+	expectedUID, jobName, ok := decodeBatchJobTriggerBody(c)
+	if !ok {
+		return
+	}
+	triggerer, ok := h.service.(cronJobTriggerService)
+	if !ok {
+		writeError(c, apperrors.ErrUnsupportedOperation)
+		return
+	}
+	principal := apiMiddleware.PrincipalFromContext(c)
+	namespace := c.DefaultQuery("namespace", "default")
+	item, err := triggerer.TriggerCronJob(c.Request.Context(), principal, c.Param("clusterID"), namespace, c.Param("cronJobName"), expectedUID, jobName)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusCreated, item)
 }
 func (h *workloadInventoryResourceHandler) ListReplicaSets(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)

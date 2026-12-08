@@ -34,7 +34,7 @@ func TestListBuildSourcesProjectsLegacyWithoutWriting(t *testing.T) {
 	mock.ExpectQuery(legacyBuildSourcesSelectPattern()).
 		WithArgs("app-1").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "source_name", "source_type", "enabled", "is_default", "build_image", "default_tag", "config", "created_at", "updated_at",
+			"id", "source_name", "source_type", "enabled", "is_default", "build_image", "default_tag", "config", "created_at", "updated_at", "output_kind",
 		}))
 
 	items, err := repo.listBuildSources(context.Background(), app.ID, app)
@@ -59,7 +59,7 @@ func TestListBuildSourcesUsesExistingRowsWithoutMigration(t *testing.T) {
 	repo, mock := newApplicationRepository(t)
 
 	rows := sqlmock.NewRows([]string{
-		"id", "source_name", "source_type", "enabled", "is_default", "build_image", "default_tag", "config", "created_at", "updated_at",
+		"id", "source_name", "source_type", "enabled", "is_default", "build_image", "default_tag", "config", "created_at", "updated_at", "output_kind",
 	}).AddRow(
 		"source-1",
 		"Repo Dockerfile",
@@ -71,7 +71,8 @@ func TestListBuildSourcesUsesExistingRowsWithoutMigration(t *testing.T) {
 		`{"builderKind":"docker","contextDir":".","dockerfilePath":"Dockerfile"}`,
 		time.Date(2026, 6, 21, 12, 0, 0, 0, time.UTC),
 		time.Date(2026, 6, 21, 12, 0, 0, 0, time.UTC),
-	)
+		"app_package",
+	).AddRow("source-2", "Legacy", "repo_buildpacks", true, false, nil, nil, "{}", time.Now(), time.Now(), nil)
 	mock.ExpectQuery(legacyBuildSourcesSelectPattern()).
 		WithArgs("app-1").
 		WillReturnRows(rows)
@@ -80,8 +81,11 @@ func TestListBuildSourcesUsesExistingRowsWithoutMigration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listBuildSources returned error: %v", err)
 	}
-	if len(items) != 1 {
-		t.Fatalf("len(items) = %d, want 1", len(items))
+	if len(items) != 2 {
+		t.Fatalf("len(items) = %d, want 2", len(items))
+	}
+	if items[0].OutputKind != "app_package" || items[1].OutputKind != "" || items[1].EffectiveOutputKind() != "oci_image" {
+		t.Fatalf("unexpected output kinds: %#v", items)
 	}
 	if items[0].ID != "source-1" || items[0].DefaultTag != "stable" {
 		t.Fatalf("unexpected build source item: %#v", items[0])
@@ -92,7 +96,7 @@ func TestListBuildSourcesUsesExistingRowsWithoutMigration(t *testing.T) {
 }
 
 func legacyBuildSourcesSelectPattern() string {
-	return `(?s)^SELECT\s+id,\s+source_name,\s+source_type,\s+enabled,\s+is_default,\s+build_image,\s+default_tag,\s+config,\s+created_at,\s+updated_at\s+FROM\s+application_build_sources\s+WHERE\s+application_id\s+=\s+\$1\s+ORDER\s+BY\s+is_default\s+DESC,\s+created_at\s+ASC$`
+	return `(?s)^SELECT\s+id,\s+source_name,\s+source_type,\s+enabled,\s+is_default,\s+build_image,\s+default_tag,\s+config,\s+created_at,\s+updated_at,\s+output_kind\s+FROM\s+application_build_sources\s+WHERE\s+application_id\s+=\s+\$1\s+ORDER\s+BY\s+is_default\s+DESC,\s+created_at\s+ASC$`
 }
 
 func newApplicationRepository(t *testing.T) (*Repository, sqlmock.Sqlmock) {

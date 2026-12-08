@@ -10,6 +10,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import { DeliveryTable } from '../delivery-table'
 import { deliveryQueries } from '../queries'
 import type { DeliveryEnvironment } from '../types'
+import { EnvironmentFloorPolicyTags } from './floor-policy'
 
 const { Text } = Typography
 
@@ -67,6 +68,13 @@ export function EnvironmentCatalogPage() {
       title: '审批',
       dataIndex: 'requiresApproval',
       render: (required: boolean) => (required ? '需要审批' : '无需审批'),
+    },
+    {
+      title: '安全下限',
+      dataIndex: 'floorPolicy',
+      render: (_: DeliveryEnvironment['floorPolicy'], item) => (
+        <EnvironmentFloorPolicyTags policy={item.floorPolicy} environment={item} />
+      ),
     },
     {
       title: '应用使用',

@@ -1,0 +1,17 @@
+{
+  "name": "Invalid stage workflow",
+  "mode": "service_serial",
+  "stages": [
+    "build",
+    "unknown_stage"
+  ],
+  "targets": [
+    {
+      "id": "api-dev",
+      "applicationId": "app-1",
+      "serviceId": "svc-api",
+      "applicationEnvironmentId": "env-dev",
+      "action": "build_deploy"
+    }
+  ]
+}

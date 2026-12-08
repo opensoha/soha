@@ -31,6 +31,11 @@ export interface SuspendCronJobVariables extends CronJobTarget {
   readonly suspend: boolean
 }
 
+export interface TriggerCronJobVariables extends CronJobTarget {
+  readonly expectedUid?: string
+  readonly jobName?: string
+}
+
 export interface CronJobChildJob extends JobExecution {
   name: string
   namespace: string

@@ -300,7 +300,7 @@ func (s *Service) SaveRevision(ctx context.Context, principal domainidentity.Pri
 	if err := s.validateBindings(ctx, principal, domainaccess.ActionUpdate, &item, app); err != nil {
 		return domainmanifest.Package{}, err
 	}
-	if err := validateRenderableFiles(item); err != nil {
+	if err := s.validateConfigurationRevision(ctx, item); err != nil {
 		return domainmanifest.Package{}, err
 	}
 	saved, err := s.saveRevision(ctx, principal, item, input.Note)
@@ -309,6 +309,23 @@ func (s *Service) SaveRevision(ctx context.Context, principal domainidentity.Pri
 	}
 	s.record(ctx, principal, "delivery.manifest.revision.save", saved, fmt.Sprintf("saved manifest configuration v%d", saved.CurrentRevision))
 	return saved, nil
+}
+
+func (s *Service) validateConfigurationRevision(ctx context.Context, item domainmanifest.Package) error {
+	if len(item.Files) == 0 {
+		if reader, ok := s.repository.(interface {
+			GetSource(context.Context, string) (domainmanifest.Source, error)
+		}); ok {
+			source, err := reader.GetSource(ctx, item.ID)
+			if err != nil && !errors.Is(err, apperrors.ErrNotFound) {
+				return err
+			}
+			if err == nil && source.Mode == domainmanifest.SourceModeGitSynced {
+				return nil
+			}
+		}
+	}
+	return validateRenderableFiles(item)
 }
 
 func (s *Service) saveRevision(ctx context.Context, principal domainidentity.Principal, item domainmanifest.Package, note string) (domainmanifest.Package, error) {

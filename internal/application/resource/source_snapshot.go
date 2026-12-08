@@ -18,8 +18,16 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-func (r *Runtime) AuthorizeImportManagement(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) error {
-	_, _, err := r.Workloads.authorize(ctx, principal, clusterID, namespace, "Deployment", domainaccess.ActionUpdate)
+func (r *Runtime) AuthorizeImportManagement(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, workloadKind, name string) error {
+	switch workloadKind {
+	case "Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob":
+	default:
+		return fmt.Errorf("%w: unsupported import kind", apperrors.ErrInvalidArgument)
+	}
+	if name != "" {
+		ctx = namedResourceReadContext(ctx, name)
+	}
+	_, _, err := r.Workloads.authorize(ctx, principal, clusterID, namespace, workloadKind, domainaccess.ActionUpdate)
 	return err
 }
 

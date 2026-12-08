@@ -41,6 +41,10 @@ export type WorkflowCatalogEntry = SohaAPISchemas['WorkflowCatalogEntry']
 export type WorkflowCatalogPage = SohaAPISchemas['WorkflowCatalogPage']
 export type DeliveryExecutionHistoryPage = SohaAPISchemas['DeliveryExecutionHistoryPage']
 export type DeliveryExecutionHistoryEntry = SohaAPISchemas['DeliveryExecutionHistoryEntry']
+export type DeliveryFloorPolicy = SohaAPISchemas['DeliveryFloorPolicy']
+export type DeliveryWorkflowDefinition = SohaAPISchemas['DeliveryWorkflowDefinition']
+export type DeliveryBatchTemplateDefinition = SohaAPISchemas['DeliveryBatchTemplateDefinition']
+export type ApplicationService = SohaAPISchemas['ApplicationService']
 export type DeliveryExecutionHistoryParams = NonNullable<
   SohaAPIOperations['listDeliveryExecutionHistory']['parameters']['query']
 >
@@ -90,6 +94,7 @@ export interface DeliveryEnvironment {
   sortOrder: number
   isProduction: boolean
   requiresApproval: boolean
+  floorPolicy?: DeliveryFloorPolicy
   enabled: boolean
   createdAt: string
   updatedAt: string

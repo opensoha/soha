@@ -46,7 +46,7 @@ var platformWorkbenchMenuPrefixes = []string{
 var deliveryWorkbenchMenuPrefixes = []string{
 	"/delivery/workflows", "/delivery/batches",
 	"/applications", "/application-environments", "/build-templates", "/deployment-templates", "/delivery/overview", "/delivery/onboarding",
-	"/delivery/manifests", "/delivery/testing", "/delivery/analysis", "/delivery/blueprints", "/delivery/release-bundles",
+	"/delivery/manifests", "/delivery/testing", "/delivery/templates", "/delivery/infrastructure", "/delivery/analysis", "/delivery/blueprints", "/delivery/environments", "/delivery/release-bundles",
 	"/delivery/execution-tasks", "/workflow-templates", "/release-board", "/execution-history", "/workflows", "/releases", "/registries",
 }
 
@@ -80,49 +80,40 @@ func HasPermissionRule(menuID string) bool {
 	return ok
 }
 
+var coreDeliveryMenuRules = map[string]visibilityRule{
+	"home-workbench":                 {permissions: []string{appaccess.PermIdentityPortalView}},
+	"dashboard":                      {permissions: []string{appaccess.PermOverviewView}},
+	"cluster-resources-nodes":        {permissions: []string{appaccess.PermPlatformNodesView}},
+	"cluster-resources-namespaces":   {permissions: []string{appaccess.PermPlatformNamespacesView}},
+	"extensions":                     {permissions: []string{appaccess.PermPlatformExtensionsView}},
+	"clusters":                       {permissions: []string{appaccess.PermPlatformClustersView}},
+	"builds":                         {permissions: []string{appaccess.PermDeliveryApplicationsView}},
+	"delivery-blueprints":            {permissions: []string{appaccess.PermDeliveryApplicationsView}},
+	"delivery-onboarding":            {permissions: []string{appaccess.PermDeliveryApplicationsView}},
+	"delivery-manifest-library":      {permissions: []string{appaccess.PermDeliveryApplicationsView}},
+	"platform-manifests":             {permissions: []string{appaccess.PermDeliveryApplicationsView}},
+	"delivery-overview":              {permissions: []string{appaccess.PermDeliveryApplicationsView, appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryReleaseBoardView, appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView}},
+	"delivery-testing":               {permissions: []string{appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryReleaseBoardView}},
+	"delivery-analysis":              {permissions: []string{appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryReleaseBoardView, appaccess.PermDeliveryReleaseBundlesView}},
+	"deployment-templates":           {permissions: []string{appaccess.PermDeliveryDeploymentTemplatesView}},
+	"build-templates":                {permissions: []string{appaccess.PermDeliveryBuildTemplatesView}},
+	"release-bundles":                {permissions: []string{appaccess.PermDeliveryReleaseBundlesView}},
+	"workflow-templates":             {permissions: []string{appaccess.PermDeliveryWorkflowTemplatesView}},
+	"delivery-workflows":             {permissions: []string{appaccess.PermDeliveryWorkflowsView}},
+	"delivery-batches":               {permissions: []string{appaccess.PermDeliveryWorkflowsView}},
+	"release-board":                  {permissions: []string{appaccess.PermDeliveryWorkflowsView, appaccess.PermDeliveryApplicationsView}},
+	"execution-history":              {permissions: []string{appaccess.PermDeliveryWorkflowsView, appaccess.PermDeliveryApplicationsView, appaccess.PermDeliveryReleasesView, appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryReleaseBoardView, appaccess.PermDeliveryReleaseBundlesView}},
+	"delivery-templates":             {permissions: []string{appaccess.PermDeliveryBuildTemplatesView, appaccess.PermDeliveryDeploymentTemplatesView, appaccess.PermDeliveryWorkflowTemplatesView, appaccess.PermDeliveryApplicationsView}},
+	"delivery-infrastructure":        {permissions: []string{appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryRegistriesView}},
+	"application-environments":       {permissions: []string{appaccess.PermDeliveryApplicationEnvView}},
+	"delivery-environment-directory": {permissions: []string{appaccess.PermDeliveryApplicationEnvView}},
+	"releases":                       {permissions: []string{appaccess.PermDeliveryReleasesView}},
+	"registries":                     {permissions: []string{appaccess.PermDeliveryRegistriesView}},
+}
+
 func coreDeliveryMenuRule(id string) (visibilityRule, bool) {
-	switch id {
-	case "home-workbench":
-		return visibilityRule{permissions: []string{appaccess.PermIdentityPortalView}}, true
-	case "dashboard":
-		return visibilityRule{permissions: []string{appaccess.PermOverviewView}}, true
-	case "cluster-resources-nodes":
-		return visibilityRule{permissions: []string{appaccess.PermPlatformNodesView}}, true
-	case "cluster-resources-namespaces":
-		return visibilityRule{permissions: []string{appaccess.PermPlatformNamespacesView}}, true
-	case "extensions":
-		return visibilityRule{permissions: []string{appaccess.PermPlatformExtensionsView}}, true
-	case "clusters":
-		return visibilityRule{permissions: []string{appaccess.PermPlatformClustersView}}, true
-	case "builds", "delivery-blueprints", "delivery-onboarding", "delivery-manifest-library", "platform-manifests":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryApplicationsView}}, true
-	case "delivery-overview":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryApplicationsView, appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryReleaseBoardView, appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView}}, true
-	case "delivery-testing":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryReleaseBoardView}}, true
-	case "delivery-analysis":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryReleaseBoardView, appaccess.PermDeliveryReleaseBundlesView}}, true
-	case "deployment-templates":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryDeploymentTemplatesView}}, true
-	case "build-templates":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryBuildTemplatesView}}, true
-	case "release-bundles":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryReleaseBundlesView}}, true
-	case "workflow-templates":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryWorkflowTemplatesView}}, true
-	case "delivery-workflows", "delivery-batches":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryWorkflowsView}}, true
-	case "release-board", "execution-history":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryWorkflowsView, appaccess.PermDeliveryApplicationsView}}, true
-	case "application-environments", "delivery-environment-directory":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryApplicationEnvView}}, true
-	case "releases":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryReleasesView}}, true
-	case "registries":
-		return visibilityRule{permissions: []string{appaccess.PermDeliveryRegistriesView}}, true
-	default:
-		return visibilityRule{}, false
-	}
+	rule, ok := coreDeliveryMenuRules[id]
+	return rule, ok
 }
 
 func observabilityAIMenuRule(id string) (visibilityRule, bool) {

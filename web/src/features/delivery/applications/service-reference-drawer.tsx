@@ -17,6 +17,7 @@ import { deliveryKeys } from '../keys'
 import { deliveryQueries } from '../queries'
 import type { ApplicationEnvironment, DeliveryEnvironment, ReleaseTarget } from '../types'
 import { environmentReferenceKey, serviceReferenceApi } from './service-reference-api'
+import { CrossEnvEndpointHints } from './service-addresses'
 
 type Write =
   | { kind: 'save'; input: EnvironmentServiceReferenceCandidateInput }
@@ -106,6 +107,7 @@ function ServiceReferenceDrawer({
   applicationId,
   bindingId,
   serviceId,
+  serviceKey,
   serviceName,
   canEditReference,
   onClose,
@@ -115,12 +117,14 @@ function ServiceReferenceDrawer({
   applicationId: string
   bindingId: string
   serviceId: string
+  serviceKey?: string
   serviceName: string
   canEditReference: boolean
   onClose: () => void
   onConfigureLocal: (binding: ApplicationEnvironment) => void
   onOpenSource: (bindingId: string) => void
 }) {
+  const hintServiceKey = serviceKey?.trim() || serviceName.trim()
   const queryClient = useQueryClient()
   const [sourceId, setSourceId] = useState<string>()
   const slotKey = deliveryKeys.environments.serviceReference(bindingId, serviceId)
@@ -435,6 +439,17 @@ function ServiceReferenceDrawer({
                 {active ? (
                   <>
                     <SourceTargets preview={active.preview} />
+                    <CrossEnvEndpointHints
+                      sourceEnvKey={active.preview.source.environmentKey}
+                      serviceKey={hintServiceKey}
+                      hasExposedEndpoints={
+                        !active.preview.targets.length ||
+                        active.preview.targets.some(
+                          (item) => !['CronJob', 'Job'].includes(item.workloadKind),
+                        )
+                      }
+                      multiEndpoint={active.preview.targets.length > 1}
+                    />
                     <Button
                       onClick={() => onOpenSource(active.preview.source.applicationEnvironmentId)}
                     >
@@ -557,6 +572,17 @@ function ServiceReferenceDrawer({
               {preview ? (
                 <>
                   <SourceTargets preview={preview} />
+                  <CrossEnvEndpointHints
+                    sourceEnvKey={preview.source.environmentKey}
+                    serviceKey={hintServiceKey}
+                    hasExposedEndpoints={
+                      !preview.targets.length ||
+                      preview.targets.some(
+                        (item) => !['CronJob', 'Job'].includes(item.workloadKind),
+                      )
+                    }
+                    multiEndpoint={preview.targets.length > 1}
+                  />
                   <Button
                     type="primary"
                     disabled={!writeReady || previewQuery.isFetching}

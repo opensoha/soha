@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	"github.com/opensoha/soha/internal/application/deliverygovernance"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
@@ -192,6 +193,49 @@ type batchGovernanceAudit struct{}
 
 func (batchGovernanceAudit) Record(context.Context, domainaudit.Entry) error { return nil }
 
+func TestFreezeDeliveryTargetEnforcesEnvironmentFloor(t *testing.T) {
+	service, _, _, _, catalog, _, batch := batchRuntimeCheck(t)
+	target := batch.Targets[0].Target
+	catalog.bindings[0].ReleasePolicy = domaincatalog.ReleasePolicy{FloorPolicy: &sohaapi.DeliveryFloorPolicy{}}
+	catalog.envs[0].IsProduction = true
+	catalog.envs[0].FloorPolicy = &sohaapi.DeliveryFloorPolicy{RequirePreflight: true}
+	target.Stages = []string{"build", "deploy"}
+	_, err := service.FreezeDeliveryTarget(t.Context(), deliveryActionPrincipal(), target)
+	var policyError *apperrors.BusinessError
+	if !errors.As(err, &policyError) || policyError.Code() != "floor_policy_violation" {
+		t.Fatalf("freeze error = %v, want floor_policy_violation", err)
+	}
+	target.Stages = []string{"build", "preflight", "deploy"}
+	snapshot, err := service.FreezeDeliveryTarget(t.Context(), deliveryActionPrincipal(), target)
+	if err != nil || !snapshot.RequiresApproval || !snapshot.RequiresPreflight {
+		t.Fatalf("freeze gates = approval %v, preflight %v, error %v", snapshot.RequiresApproval, snapshot.RequiresPreflight, err)
+	}
+}
+
+func TestDeliveryGovernanceRequestSkipsValidationOnlyWithoutGates(t *testing.T) {
+	service, _, _, _, catalog, _, _ := batchRuntimeCheck(t)
+	catalog.bindings[0].ReleasePolicy = domaincatalog.ReleasePolicy{}
+	plan := domaindelivery.DeliveryPlan{ID: "plan", ApplicationID: "app", ApplicationEnvironmentID: "env", Source: domainworkflow.ScopeDeliveryBatch, Action: domaindelivery.ApplicationDeliveryActionDeploy}
+	request, err := service.deliveryGovernanceRequest(t.Context(), deliveryActionPrincipal(), plan)
+	if err != nil || request.RequiresValidation || request.RequiresApproval {
+		t.Fatalf("fast development request = %+v, error = %v", request, err)
+	}
+	catalog.envs[0].FloorPolicy = &sohaapi.DeliveryFloorPolicy{RequiredTestPlanIDs: []string{"smoke"}, RequireSignedBundle: true}
+	request, err = service.deliveryGovernanceRequest(t.Context(), deliveryActionPrincipal(), plan)
+	if err != nil || !request.RequiresValidation || !request.RequireSignedBundle || len(request.RequiredTestPlanIDs) != 1 || request.RequiredTestPlanIDs[0] != "smoke" {
+		t.Fatalf("governed request = %+v, error = %v", request, err)
+	}
+	if err := service.validateDeliveryPlanGovernance(t.Context(), deliveryActionPrincipal(), plan); !errors.Is(err, apperrors.ErrInvalidArgument) {
+		t.Fatalf("missing bundle passed floor policy: %v", err)
+	}
+	catalog.envs[0].FloorPolicy = nil
+	catalog.envs[0].IsProduction = true
+	var policyError *apperrors.BusinessError
+	if err := service.validateDeliveryPlanGovernance(t.Context(), deliveryActionPrincipal(), plan); !errors.As(err, &policyError) || policyError.Code() != "floor_policy_violation" {
+		t.Fatalf("unapproved production plan reached dispatch: %v", err)
+	}
+}
+
 func (e batchRuntimeExecution) CancelExecutionTask(_ context.Context, id string, _ domaindelivery.ExecutionTaskActionInput) (domaindelivery.ExecutionTask, error) {
 	task := e.repo.tasks[id]
 	if task.Status != "completed" && task.Status != "canceled" {
@@ -359,5 +403,73 @@ func TestGovernancePreflightEvidenceComesOnlyFromRevalidatedBatchSnapshots(t *te
 	request, err = service.deliveryGovernanceRequest(ctx, deliveryActionPrincipal(), plan)
 	if err != nil || len(request.ValidatedPreflightTaskIDs) != 0 {
 		t.Fatal("legacy plan accepted caller-supplied validation evidence")
+	}
+}
+
+func TestValidateDeliveryActionFloorReportsExactTightenedEvidence(t *testing.T) {
+	plan := domaindelivery.DeliveryPlan{
+		ID:                       "plan-1",
+		ApplicationID:            "app",
+		ApplicationEnvironmentID: "env",
+		Action:                   domaindelivery.ApplicationDeliveryActionDeploy,
+		Impact: map[string]any{
+			"floorPolicy": sohaapi.DeliveryFloorPolicy{RequireApproval: true},
+		},
+	}
+	ctx := context.WithValue(t.Context(), referenceExecutionPlanKey{}, plan)
+	env := domaincatalog.Environment{
+		ID:           "prod",
+		IsProduction: true,
+		FloorPolicy: &sohaapi.DeliveryFloorPolicy{
+			RequirePreflight:    true,
+			RequireSignedBundle: true,
+			RequiredTestPlanIDs: []string{"smoke-prod"},
+		},
+	}
+	binding := domaincatalog.ApplicationEnvironment{ID: "env", ApplicationID: "app", EnvironmentID: "prod"}
+	err := validateDeliveryActionFloor(ctx, binding, env, domaindelivery.ApplicationDeliveryActionInput{ApprovalGranted: true}, domaindelivery.ApplicationDeliveryActionDeploy)
+	if !errors.Is(err, apperrors.ErrInvalidArgument) {
+		t.Fatalf("error = %v, want ErrInvalidArgument", err)
+	}
+	msg := err.Error()
+	for _, needle := range []string{"preflight", "signed bundle", "smoke-prod"} {
+		if !strings.Contains(msg, needle) {
+			t.Fatalf("tightened floor error %q missing %q", msg, needle)
+		}
+	}
+}
+
+func TestValidateDeliveryActionFloorRejectsPlanFrozenBeforeApprovalGate(t *testing.T) {
+	plan := domaindelivery.DeliveryPlan{
+		ApplicationID: "app", ApplicationEnvironmentID: "env", Action: domaindelivery.ApplicationDeliveryActionDeploy,
+	}
+	ctx := context.WithValue(t.Context(), referenceExecutionPlanKey{}, plan)
+	binding := domaincatalog.ApplicationEnvironment{ID: "env", ApplicationID: "app"}
+	env := domaincatalog.Environment{FloorPolicy: &sohaapi.DeliveryFloorPolicy{RequireApproval: true}}
+	err := validateDeliveryActionFloor(ctx, binding, env, domaindelivery.ApplicationDeliveryActionInput{ApprovalGranted: true}, plan.Action)
+	if !errors.Is(err, apperrors.ErrInvalidArgument) || !strings.Contains(err.Error(), "approval") {
+		t.Fatalf("tightened approval gate error = %v", err)
+	}
+}
+
+func TestDeliveryGovernanceRequestRejectsMissingPreflightForMixedTargets(t *testing.T) {
+	binding := domaincatalog.ApplicationEnvironment{ID: "env", ApplicationID: "app", EnvironmentID: "dev"}
+	env := domaincatalog.Environment{ID: "dev", FloorPolicy: &sohaapi.DeliveryFloorPolicy{RequirePreflight: true}}
+	svc := &Service{catalog: stubCatalogReader{bindings: []domaincatalog.ApplicationEnvironment{binding}, envs: []domaincatalog.Environment{env}}}
+	plan := domaindelivery.DeliveryPlan{
+		ID: "plan", ApplicationID: "app", ApplicationEnvironmentID: "env", Action: domaindelivery.ApplicationDeliveryActionDeploy,
+		TargetID: "manifest", TargetIDs: []string{"manifest", "helm", "docker", "native"},
+		ManifestSnapshots: []domainmanifest.DeliverySnapshot{{TargetID: "manifest"}},
+		HelmSnapshots:     []sohaapi.HelmDeliverySnapshot{{TargetID: "helm"}},
+		DockerSnapshots:   []sohaapi.DockerDeliverySnapshot{{TargetID: "docker"}},
+	}
+	_, err := svc.deliveryGovernanceRequest(t.Context(), domainidentity.Principal{}, plan)
+	var business *apperrors.BusinessError
+	if !errors.As(err, &business) || business.Code() != "floor_policy_violation" {
+		t.Fatalf("missing target preflight error = %v", err)
+	}
+	plan.TargetIDs = []string{"manifest", "helm", "docker"}
+	if !preflightCoversPlanTargets(plan) {
+		t.Fatal("expected each snapshot kind to cover its target")
 	}
 }

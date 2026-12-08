@@ -3,9 +3,11 @@ package workflow
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
+	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -26,6 +28,11 @@ func normalizeDeliveryDefinition(input domainworkflow.DeliveryWorkflowDefinition
 	}
 	if input.MaxConcurrency < 1 || input.MaxConcurrency > 32 {
 		return input, fmt.Errorf("%w: maxConcurrency must be between 1 and 32", apperrors.ErrInvalidArgument)
+	}
+	if len(input.Stages) > 0 {
+		if err := domaincatalog.ValidateDeliveryStages(input.Stages); err != nil {
+			return input, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+		}
 	}
 	stop := input.StopsOnFailure()
 	input.StopOnFailure = &stop
@@ -121,6 +128,7 @@ func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, ta
 	dag := dagWorkflowDefinition{SchemaVersion: 3, Mode: domainworkflow.ScopeDeliveryBatch}
 	first, last := map[string]string{}, map[string]string{}
 	builds := map[string]bool{}
+	includeHealth := len(definition.Stages) == 0 || slices.Contains(definition.Stages, "health")
 	policy := "continue"
 	if definition.StopsOnFailure() {
 		policy = "stop"
@@ -145,20 +153,7 @@ func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, ta
 			last[target.ID] = id
 		}
 		if target.Action != "build" {
-			stages := []string{"plan", "deploy", "health"}
-			if target.TemplateCandidateID != "" {
-				stages = []string{"plan", "deploy"}
-			}
-			for _, stage := range stages {
-				id := target.ID + ":" + stage
-				dag.Nodes = append(dag.Nodes, deliveryStageNode(id, target.ID, stage, policy))
-				if previous := last[target.ID]; previous != "" {
-					deliveryDAGEdge(&dag, previous, id, "success")
-				} else {
-					first[target.ID] = id
-				}
-				last[target.ID] = id
-			}
+			first[target.ID], last[target.ID] = appendDeliveryDeployment(&dag, target, first[target.ID], last[target.ID], policy, includeHealth)
 		}
 	}
 	if definition.Mode == domainworkflow.DeliveryModeBuildAll {
@@ -183,6 +178,24 @@ func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, ta
 		}
 	}
 	return dag, validateDeliveryDAG(dag)
+}
+
+func appendDeliveryDeployment(dag *dagWorkflowDefinition, target domainworkflow.DeliveryTargetInput, first, last, policy string, includeHealth bool) (string, string) {
+	stages := []string{"plan", "deploy"}
+	if target.TemplateCandidateID == "" && includeHealth {
+		stages = append(stages, "health")
+	}
+	for _, stage := range stages {
+		id := target.ID + ":" + stage
+		dag.Nodes = append(dag.Nodes, deliveryStageNode(id, target.ID, stage, policy))
+		if last != "" {
+			deliveryDAGEdge(dag, last, id, "success")
+		} else {
+			first = id
+		}
+		last = id
+	}
+	return first, last
 }
 
 func deliveryStageNode(id, targetID, stage, policy string) dagWorkflowNode {

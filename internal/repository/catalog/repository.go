@@ -27,7 +27,7 @@ func New(db *gorm.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const environmentSelect = `SELECT id, environment_key, name, tier, stage_level, sort_order, is_production, requires_approval, enabled, created_at, updated_at
+const environmentSelect = `SELECT id, environment_key, name, tier, stage_level, sort_order, is_production, requires_approval, enabled, created_at, updated_at, floor_policy
 	FROM delivery_environments`
 
 func (r *Repository) ListEnvironments(ctx context.Context) ([]domaincatalog.Environment, error) {
@@ -64,7 +64,7 @@ func (r *Repository) ListEnvironmentNavigation(ctx context.Context, applicationI
 		SELECT ae.id, ae.application_id, COALESCE(a.business_line_id, ''), COALESCE(a.app_group, ''), ae.environment_id,
 			COALESCE(e.environment_key, ae.environment_id), COALESCE(e.name, ae.environment_id),
 			COALESCE(e.is_production, false), COALESCE(e.requires_approval, false),
-			COALESCE(ae.cluster_id, ''), COALESCE(ae.namespace, ''), ae.release_policy
+			COALESCE(ae.cluster_id, ''), COALESCE(ae.namespace, ''), ae.release_policy, e.floor_policy
 		FROM application_environments ae
 		JOIN applications a ON a.id = ae.application_id
 		LEFT JOIN delivery_environments e ON e.id = ae.environment_id
@@ -78,14 +78,17 @@ func (r *Repository) ListEnvironmentNavigation(ctx context.Context, applicationI
 	items := make([]domaincatalog.EnvironmentNavigationRow, 0)
 	for rows.Next() {
 		var item domaincatalog.EnvironmentNavigationRow
-		var policy []byte
+		var policy, floor []byte
 		b, e := &item.Binding, &item.Environment
 		if err := rows.Scan(&b.ID, &b.ApplicationID, &b.BusinessLineID, &b.ApplicationGroup,
 			&b.EnvironmentID, &b.EnvironmentKey, &e.Name, &e.IsProduction, &e.RequiresApproval,
-			&b.ClusterID, &b.Namespace, &policy); err != nil {
+			&b.ClusterID, &b.Namespace, &policy, &floor); err != nil {
 			return nil, fmt.Errorf("scan environment navigation: %w", err)
 		}
 		e.ID, e.Key = b.EnvironmentID, b.EnvironmentKey
+		if err := decodeEnvironmentFloor(e, floor); err != nil {
+			return nil, err
+		}
 		if len(policy) > 0 {
 			if err := json.Unmarshal(policy, &b.ReleasePolicy); err != nil {
 				return nil, fmt.Errorf("decode environment release policy: %w", err)
@@ -158,7 +161,7 @@ func (r *Repository) GetApplicationEnvironment(ctx context.Context, id string) (
 		WHERE ae.id = ?
 		LIMIT 1
 	`, strings.TrimSpace(id)).Row()
-	item, err := scanApplicationEnvironmentRow(row)
+	item, err := scanApplicationEnvironment(row)
 	if err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
@@ -501,50 +504,28 @@ func replaceReleaseTargetsTx(tx *gorm.DB, applicationEnvironmentID string, input
 func scanEnvironment(row interface{ Scan(...any) error }) (domaincatalog.Environment, error) {
 	var item domaincatalog.Environment
 	var tier sql.NullString
-	if err := row.Scan(&item.ID, &item.Key, &item.Name, &tier, &item.StageLevel, &item.SortOrder, &item.IsProduction, &item.RequiresApproval, &item.Enabled, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	var floor []byte
+	if err := row.Scan(&item.ID, &item.Key, &item.Name, &tier, &item.StageLevel, &item.SortOrder, &item.IsProduction, &item.RequiresApproval, &item.Enabled, &item.CreatedAt, &item.UpdatedAt, &floor); err != nil {
 		return domaincatalog.Environment{}, fmt.Errorf("scan environment: %w", err)
 	}
 	item.Tier = tier.String
-	return item, nil
-}
-
-func scanApplicationEnvironment(rows *sql.Rows) (domaincatalog.ApplicationEnvironment, error) {
-	var item domaincatalog.ApplicationEnvironment
-	var businessLineID sql.NullString
-	var applicationGroup sql.NullString
-	var environmentKey sql.NullString
-	var alias sql.NullString
-	var clusterID sql.NullString
-	var namespace sql.NullString
-	var registryID sql.NullString
-	var strategyProfileID sql.NullString
-	var promotionPolicyID sql.NullString
-	var artifactPolicyID sql.NullString
-	var workflowTemplateID sql.NullString
-	var buildPolicy []byte
-	var releasePolicy []byte
-	var resourceSelector []byte
-	if err := rows.Scan(&item.ID, &item.ApplicationID, &businessLineID, &applicationGroup, &item.EnvironmentID, &environmentKey, &alias, &clusterID, &namespace, &registryID, &strategyProfileID, &promotionPolicyID, &artifactPolicyID, &workflowTemplateID, &item.WorkflowTemplateVersion, &buildPolicy, &releasePolicy, &resourceSelector, &item.CreatedAt, &item.UpdatedAt); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("scan application environment: %w", err)
+	if err := decodeEnvironmentFloor(&item, floor); err != nil {
+		return domaincatalog.Environment{}, err
 	}
-	item.BusinessLineID = businessLineID.String
-	item.ApplicationGroup = applicationGroup.String
-	item.EnvironmentKey = environmentKey.String
-	item.Alias = alias.String
-	item.ClusterID = clusterID.String
-	item.Namespace = namespace.String
-	item.RegistryID = registryID.String
-	item.StrategyProfileID = strategyProfileID.String
-	item.PromotionPolicyID = promotionPolicyID.String
-	item.ArtifactPolicyID = artifactPolicyID.String
-	item.WorkflowTemplateID = workflowTemplateID.String
-	_ = json.Unmarshal(buildPolicy, &item.BuildPolicy)
-	_ = json.Unmarshal(releasePolicy, &item.ReleasePolicy)
-	_ = json.Unmarshal(resourceSelector, &item.ResourceSelector)
 	return item, nil
 }
 
-func scanApplicationEnvironmentRow(row *sql.Row) (domaincatalog.ApplicationEnvironment, error) {
+func decodeEnvironmentFloor(item *domaincatalog.Environment, floor []byte) error {
+	if len(floor) == 0 || string(floor) == "{}" {
+		return nil
+	}
+	if err := json.Unmarshal(floor, &item.FloorPolicy); err != nil {
+		return fmt.Errorf("decode environment floor policy: %w", err)
+	}
+	return nil
+}
+
+func scanApplicationEnvironment(row interface{ Scan(...any) error }) (domaincatalog.ApplicationEnvironment, error) {
 	var item domaincatalog.ApplicationEnvironment
 	var businessLineID sql.NullString
 	var applicationGroup sql.NullString
@@ -578,7 +559,9 @@ func scanApplicationEnvironmentRow(row *sql.Row) (domaincatalog.ApplicationEnvir
 	item.ArtifactPolicyID = artifactPolicyID.String
 	item.WorkflowTemplateID = workflowTemplateID.String
 	_ = json.Unmarshal(buildPolicy, &item.BuildPolicy)
-	_ = json.Unmarshal(releasePolicy, &item.ReleasePolicy)
+	if err := json.Unmarshal(releasePolicy, &item.ReleasePolicy); err != nil {
+		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("decode environment release policy: %w", err)
+	}
 	_ = json.Unmarshal(resourceSelector, &item.ResourceSelector)
 	return item, nil
 }

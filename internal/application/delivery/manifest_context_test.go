@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -12,8 +13,46 @@ import (
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
+	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
+
+func TestManifestPublicationContextForManagedNativeImport(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		savedOwner bool
+		editLive   func(*domainresource.ResourceSourceSnapshot)
+		want       error
+	}{
+		{name: "matching UID"},
+		{name: "stored external controller", savedOwner: true, want: apperrors.ErrConflict},
+		{name: "recreated target", editLive: func(live *domainresource.ResourceSourceSnapshot) { live.Resource.UID = "replacement" }, want: apperrors.ErrConflict},
+		{name: "new controller", editLive: func(live *domainresource.ResourceSourceSnapshot) { live.ExternallyManaged = true }, want: apperrors.ErrConflict},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := manifestContextFixture(t)
+			binding := f.catalog.bindings["test-b"]
+			target := &binding.Targets[0]
+			source := identityImportSource(target.WorkloadKind)
+			source.Resource.ClusterID, source.Resource.Namespace, source.Resource.Name = target.ClusterID, target.Namespace, target.WorkloadName
+			source.ExternallyManaged = test.savedOwner
+			encoded, err := json.Marshal(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			target.Metadata["importSource"], target.Metadata["ownershipMode"], target.Metadata["resourceSource"] = "kubernetes", managedOwnershipMode, string(encoded)
+			f.catalog.bindings[binding.ID] = binding
+			if test.editLive != nil {
+				test.editLive(&source)
+			}
+			f.service.targets = stubTargetReader{importSources: map[string]domainresource.ResourceSourceSnapshot{target.WorkloadKind + "/" + target.WorkloadName: source}}
+			_, err = f.service.CurrentManifestExecutionContext(t.Context(), deliveryActionPrincipal(), "app", binding.ID, target.ID)
+			if !errors.Is(err, test.want) {
+				t.Fatalf("execution context error = %v, want %v", err, test.want)
+			}
+		})
+	}
+}
 
 func TestManifestApprovalChecksCurrentControlWithoutRequiringPublisherRole(t *testing.T) {
 	for _, scenario := range []string{"approve", "stale", "reject-stale"} {

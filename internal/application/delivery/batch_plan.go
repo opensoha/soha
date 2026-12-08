@@ -2,11 +2,14 @@ package delivery
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"github.com/opensoha/soha/internal/application/deliverygovernance"
+	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
@@ -29,10 +32,11 @@ func (s *Service) executeBatchPlan(ctx context.Context, principal domainidentity
 		if bundleErr != nil {
 			return node, bundleErr
 		}
-		plan, err = s.CreateDeliveryPlan(ctx, principal, domaindelivery.DeliveryPlanInput{ID: planID, Source: domainworkflow.ScopeDeliveryBatch,
+		plan, err = s.createDeliveryPlan(ctx, principal, domaindelivery.DeliveryPlanInput{ID: planID, Source: domainworkflow.ScopeDeliveryBatch,
 			ApplicationID: snapshot.Target.ApplicationID, ApplicationEnvironmentID: snapshot.Target.ApplicationEnvironmentID,
 			Action: domaindelivery.ApplicationDeliveryActionDeploy, TargetID: snapshot.Target.ReleaseTargetID,
-			ReleaseBundleID: bundleID, ManifestRevision: snapshot.ManifestRevision, HelmRevision: snapshot.Target.HelmRevision, FrozenHelmCiphertext: snapshot.FrozenHelmCiphertext, FrozenDockerCiphertext: frozenDockerCiphertext(snapshot)})
+			ReleaseBundleID: bundleID, ManifestRevision: snapshot.ManifestRevision, HelmRevision: snapshot.Target.HelmRevision, FrozenHelmCiphertext: snapshot.FrozenHelmCiphertext, FrozenDockerCiphertext: frozenDockerCiphertext(snapshot)},
+			&sohaapi.DeliveryFloorPolicy{RequireApproval: snapshot.RequiresApproval, RequirePreflight: snapshot.RequiresPreflight})
 	}
 	if err != nil {
 		return node, err
@@ -181,43 +185,121 @@ func requireBatchPlanWorker(ctx context.Context, plan domaindelivery.DeliveryPla
 }
 
 func (s *Service) deliveryGovernanceRequest(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) (deliverygovernance.Request, error) {
+	floor, err := s.deliveryPlanFloor(ctx, principal, plan)
+	if err != nil {
+		return deliverygovernance.Request{}, err
+	}
+	hasSnapshots := len(plan.ManifestSnapshots)+len(plan.HelmSnapshots)+len(plan.DockerSnapshots) > 0
 	request := deliverygovernance.Request{
 		PlanID: plan.ID, ApplicationID: plan.ApplicationID, ApplicationEnvironmentID: plan.ApplicationEnvironmentID,
-		Action: string(plan.Action), ReleaseBundleID: plan.ReleaseBundleID, RequiresValidation: true,
-		RequiresApproval: plan.RequiresApproval, ApprovalStatus: approvalStatus(plan), AIStatus: "available",
+		Action: string(plan.Action), ReleaseBundleID: plan.ReleaseBundleID,
+		RequiresValidation: floor.RequirePreflight || len(floor.RequiredTestPlanIDs) > 0 || floor.RequireApproval || hasSnapshots,
+		RequiresApproval:   floor.RequireApproval, ApprovalStatus: approvalStatus(plan), AIStatus: "available",
+		RequiredTestPlanIDs: floor.RequiredTestPlanIDs, RequireSignedBundle: floor.RequireSignedBundle,
 	}
-	if plan.Source != domainworkflow.ScopeDeliveryBatch && len(plan.HelmSnapshots) == 0 {
+	if floor.RequirePreflight && !preflightCoversPlanTargets(plan) {
+		return request, apperrors.NewBusiness(apperrors.ErrInvalidArgument, "floor_policy_violation", "Every delivery target requires a final preflight result.", "每个交付目标都要求最终预检结果。")
+	}
+	if !hasSnapshots || !floor.RequirePreflight && plan.Source != domainworkflow.ScopeDeliveryBatch && len(plan.HelmSnapshots) == 0 {
 		return request, nil
 	}
 	if err := requireBatchPlanWorker(ctx, plan); err != nil {
 		return request, err
 	}
-	if len(plan.ManifestSnapshots)+len(plan.HelmSnapshots)+len(plan.DockerSnapshots) == 0 || len(plan.ManifestSnapshots) > 0 && s.manifestDelivery == nil {
-		return request, fmt.Errorf("%w: final deployment preflight is missing", apperrors.ErrInvalidArgument)
+	request.ValidatedPreflightTaskIDs, err = s.deliveryPreflightEvidence(ctx, principal, plan)
+	return request, err
+}
+
+func preflightCoversPlanTargets(plan domaindelivery.DeliveryPlan) bool {
+	targets := uniqueStrings(append(append([]string(nil), plan.TargetIDs...), plan.TargetID))
+	if len(targets) == 0 {
+		return false
 	}
+	covered := make(map[string]bool, len(targets))
+	for _, snapshot := range plan.ManifestSnapshots {
+		covered[snapshot.TargetID] = true
+	}
+	for _, snapshot := range plan.HelmSnapshots {
+		covered[snapshot.TargetID] = true
+	}
+	for _, snapshot := range plan.DockerSnapshots {
+		covered[snapshot.TargetID] = true
+	}
+	for _, id := range targets {
+		if !covered[id] {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Service) deliveryPlanFloor(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) (sohaapi.DeliveryFloorPolicy, error) {
+	binding, err := s.catalog.GetApplicationEnvironment(ctx, principal, plan.ApplicationEnvironmentID)
+	if err != nil {
+		return sohaapi.DeliveryFloorPolicy{}, err
+	}
+	if binding.ApplicationID != plan.ApplicationID {
+		return sohaapi.DeliveryFloorPolicy{}, apperrors.ErrConflict
+	}
+	environment, err := s.loadDeliveryEnvironment(ctx, principal, binding)
+	if err != nil {
+		return sohaapi.DeliveryFloorPolicy{}, err
+	}
+	current := domaincatalog.EffectiveFloorPolicy(environment, binding)
+	frozen, err := recordedDeliveryPlanFloor(plan)
+	if err != nil {
+		return current, err
+	}
+	return domaincatalog.EffectiveFloorPolicy(domaincatalog.Environment{FloorPolicy: &current}, domaincatalog.ApplicationEnvironment{
+		ReleasePolicy: domaincatalog.ReleasePolicy{RequiresApproval: plan.RequiresApproval, FloorPolicy: &frozen},
+	}), nil
+}
+
+func recordedDeliveryPlanFloor(plan domaindelivery.DeliveryPlan) (sohaapi.DeliveryFloorPolicy, error) {
+	var floor sohaapi.DeliveryFloorPolicy
+	policy, ok := plan.Impact["floorPolicy"]
+	if !ok {
+		return floor, nil
+	}
+	data, err := json.Marshal(policy)
+	if err != nil {
+		return floor, fmt.Errorf("encode frozen delivery floor policy: %w", err)
+	}
+	err = json.Unmarshal(data, &floor)
+	if err != nil {
+		return floor, fmt.Errorf("decode frozen delivery floor policy: %w", err)
+	}
+	return floor, nil
+}
+
+func (s *Service) deliveryPreflightEvidence(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) ([]string, error) {
+	if len(plan.ManifestSnapshots) > 0 && s.manifestDelivery == nil {
+		return nil, fmt.Errorf("%w: final deployment preflight is missing", apperrors.ErrInvalidArgument)
+	}
+	var taskIDs []string
 	for _, snapshot := range plan.ManifestSnapshots {
 		if snapshot.DeliveryPlanID != plan.ID || snapshot.ApplicationEnvironmentID != plan.ApplicationEnvironmentID || snapshot.PreflightTaskID == "" {
-			return request, fmt.Errorf("%w: preflight does not belong to the final plan", apperrors.ErrConflict)
+			return nil, fmt.Errorf("%w: preflight does not belong to the final plan", apperrors.ErrConflict)
 		}
 		if err := s.manifestDelivery.ValidateDeliverySnapshot(ctx, principal, snapshot); err != nil {
-			return request, err
+			return nil, err
 		}
-		request.ValidatedPreflightTaskIDs = append(request.ValidatedPreflightTaskIDs, snapshot.PreflightTaskID)
+		taskIDs = append(taskIDs, snapshot.PreflightTaskID)
 	}
 	for _, snapshot := range plan.HelmSnapshots {
 		if snapshot.DeliveryPlanID != plan.ID || snapshot.ApplicationID != plan.ApplicationID || snapshot.ApplicationEnvironmentID != plan.ApplicationEnvironmentID || snapshot.PreflightTaskID == "" {
-			return request, apperrors.ErrConflict
+			return nil, apperrors.ErrConflict
 		}
 		if err := s.validateHelmSnapshot(ctx, principal, snapshot, true); err != nil {
-			return request, err
+			return nil, err
 		}
-		request.ValidatedPreflightTaskIDs = append(request.ValidatedPreflightTaskIDs, snapshot.PreflightTaskID)
+		taskIDs = append(taskIDs, snapshot.PreflightTaskID)
 	}
 	for _, snapshot := range plan.DockerSnapshots {
 		if err := s.validateDockerSnapshot(ctx, principal, snapshot, plan.DockerPrepared[snapshot.TargetID], true); err != nil {
-			return request, err
+			return nil, err
 		}
-		request.ValidatedPreflightTaskIDs = append(request.ValidatedPreflightTaskIDs, snapshot.PreflightOperationID)
+		taskIDs = append(taskIDs, snapshot.PreflightOperationID)
 	}
-	return request, nil
+	return taskIDs, nil
 }

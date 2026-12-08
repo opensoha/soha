@@ -73,6 +73,9 @@ func (s *Service) pinBuildTemplates(ctx context.Context, input *domainapp.Upsert
 }
 
 func validateBuildSourceConfiguration(source domainapp.BuildSourceInput) error {
+	if err := source.ValidateOutputKind(); err != nil {
+		return err
+	}
 	switch source.Type {
 	case domainapp.BuildSourceTypeExternalPipeline:
 		_, err := domainapp.ExternalPipelineConfiguration(source.Config)

@@ -13,7 +13,7 @@ type ResourceOwnerReference struct {
 // ResourceSourceSnapshot deliberately excludes configuration values and raw YAML.
 type ResourceSourceSnapshot struct {
 	Replicas          *SourceReplicaObservation `json:"-"`
-	ExternallyManaged bool                      `json:"-"`
+	ExternallyManaged bool                      `json:"externallyManaged,omitempty"`
 	Resource          ResourceRef               `json:"resource"`
 	SpecDigest        string                    `json:"specDigest"`
 	Generation        int64                     `json:"generation,omitempty"`

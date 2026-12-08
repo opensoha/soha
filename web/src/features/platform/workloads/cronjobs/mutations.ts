@@ -1,7 +1,7 @@
 import { mutationOptions, type QueryClient } from '@tanstack/react-query'
 import { workloadKeys } from '@/features/platform/workloads/shared/keys'
-import { deleteCronJob, suspendCronJob } from './api'
-import type { CronJobTarget, SuspendCronJobVariables } from './types'
+import { deleteCronJob, suspendCronJob, triggerCronJob } from './api'
+import type { CronJobTarget, SuspendCronJobVariables, TriggerCronJobVariables } from './types'
 
 async function invalidateCronJobCaches(queryClient: QueryClient, target: CronJobTarget) {
   await Promise.all([
@@ -27,6 +27,12 @@ export const cronJobMutations = {
       mutationFn: suspendCronJob,
       onSuccess: (_data, variables) => invalidateCronJobCaches(queryClient, variables),
     }),
+  trigger: (queryClient: QueryClient) =>
+    mutationOptions<TriggerCronJobResult, Error, TriggerCronJobVariables>({
+      mutationKey: [...workloadKeys.resource('cronjobs'), 'trigger'] as const,
+      mutationFn: triggerCronJob,
+      onSuccess: (_data, variables) => invalidateCronJobCaches(queryClient, variables),
+    }),
   remove: (queryClient: QueryClient) =>
     mutationOptions({
       mutationKey: [...workloadKeys.resource('cronjobs'), 'delete'] as const,
@@ -36,3 +42,4 @@ export const cronJobMutations = {
 }
 
 type CronJobDetailResult = Awaited<ReturnType<typeof suspendCronJob>>
+type TriggerCronJobResult = Awaited<ReturnType<typeof triggerCronJob>>

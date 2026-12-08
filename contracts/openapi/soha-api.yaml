@@ -26989,6 +26989,88 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
+  /clusters/{clusterID}/workloads/cronjobs/{cronJobName}/trigger:
+    post:
+      tags:
+        - Platform
+      operationId: triggerKubernetesCronJob
+      summary: Trigger a one-off Kubernetes Job from a CronJob
+      x-soha-permissions:
+        mode: all
+        keys:
+          - platform.workloads.cron-jobs.view
+          - platform.workloads.jobs.create
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+        - $ref: "#/components/parameters/KubernetesCronJobName"
+        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KubernetesCronJobTriggerInput"
+      responses:
+        "201":
+          description: Created one-off Kubernetes Job detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KubernetesJobDetailEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "501":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /clusters/{clusterID}/workloads/jobs/{jobName}/rerun:
+    post:
+      tags:
+        - Platform
+      operationId: rerunKubernetesJob
+      summary: Create a new Kubernetes Job cloning an existing Job pod template
+      x-soha-permissions:
+        mode: all
+        keys:
+          - platform.workloads.jobs.create
+          - platform.workloads.jobs.view
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+        - $ref: "#/components/parameters/KubernetesJobName"
+        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KubernetesJobRerunInput"
+      responses:
+        "201":
+          description: Created rerun Kubernetes Job detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KubernetesJobDetailEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "501":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
   /clusters/{clusterID}/network/httproutes/{name}:
     delete:
       tags: [ Platform ]
@@ -53157,6 +53239,10 @@ components:
         type:
           type: string
           enum: [ repo_dockerfile, platform_build_template, external_pipeline, repo_buildpacks ]
+        outputKind:
+          type: string
+          enum: [ oci_image, file_artifact, app_package ]
+          description: Optional immutable artifact output kind. Defaults to oci_image when omitted.
         enabled:
           type: boolean
         isDefault:
@@ -53185,6 +53271,10 @@ components:
         type:
           type: string
           enum: [ repo_dockerfile, platform_build_template, external_pipeline, repo_buildpacks ]
+        outputKind:
+          type: string
+          enum: [ oci_image, file_artifact, app_package ]
+          description: Optional immutable artifact output kind. Defaults to oci_image when omitted.
         enabled:
           type: boolean
         isDefault:
@@ -53651,6 +53741,10 @@ components:
         serviceKind:
           type: string
           enum: [ kubernetes_workload, helm_release, external_service, job ]
+        serviceRole:
+          type: string
+          enum: [ service, job, artifact_package, external ]
+          description: Optional orthogonal service role. Derived from serviceKind when omitted.
         ownerTeam:
           type: string
         repositoryId:
@@ -53698,6 +53792,10 @@ components:
         serviceKind:
           type: string
           enum: [ kubernetes_workload, helm_release, external_service, job ]
+        serviceRole:
+          type: string
+          enum: [ service, job, artifact_package, external ]
+          description: Optional orthogonal service role. Derived from serviceKind when omitted.
         ownerTeam:
           type: string
         repositoryId:
@@ -53750,6 +53848,24 @@ components:
           additionalProperties:
             type: string
       additionalProperties: false
+    DeliveryFloorPolicy:
+      type: object
+      description: Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
+      properties:
+        requirePreflight:
+          type: boolean
+        requireApproval:
+          type: boolean
+        requiredTestPlanIds:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+        requireSignedBundle:
+          type: boolean
+      additionalProperties: false
     ReleasePolicy:
       type: object
       properties:
@@ -53767,6 +53883,8 @@ components:
           type: integer
         verificationMode:
           type: string
+        floorPolicy:
+          $ref: "#/components/schemas/DeliveryFloorPolicy"
       additionalProperties: false
     DeliveryEnvironment:
       type: object
@@ -53788,6 +53906,8 @@ components:
           type: boolean
         requiresApproval:
           type: boolean
+        floorPolicy:
+          $ref: "#/components/schemas/DeliveryFloorPolicy"
         enabled:
           type: boolean
         createdAt:
@@ -56377,6 +56497,12 @@ components:
         maxConcurrency: { type: integer, minimum: 1, maximum: 32, default: 4 }
         workflowTemplateId: { type: string }
         workflowTemplateVersion: { type: integer, minimum: 1 }
+        stages:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: { type: string, enum: [ build, plan, preflight, test_plan, manual_approval, deploy, publish, health, notify, rollback ] }
+          description: Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.
         targets:
           type: array
           minItems: 1
@@ -56449,17 +56575,17 @@ components:
       additionalProperties: false
     DeliveryBatchTemplateDefinition:
       type: object
-      description: Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy.
+      description: Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies.
       required: [ mode, schemaVersion, stages, executionMode, stopOnFailure, maxConcurrency ]
       properties:
         mode: { type: string, enum: [ delivery_batch ] }
-        schemaVersion: { type: integer, enum: [ 1 ] }
+        schemaVersion: { type: integer, enum: [ 1, 2 ] }
         stages:
           type: array
-          minItems: 4
-          maxItems: 4
-          items: { type: string, enum: [ build, plan, deploy, health ] }
-          description: Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan.
+          minItems: 1
+          maxItems: 8
+          items: { type: string, enum: [ build, plan, preflight, test_plan, manual_approval, deploy, publish, health, notify, rollback ] }
+          description: Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.
         executionMode: { type: string, enum: [ service_serial, build_all_then_deploy ] }
         stopOnFailure: { type: boolean, x-go-pointer: true }
         maxConcurrency: { type: integer, minimum: 1, maximum: 32 }
@@ -64006,6 +64132,32 @@ components:
       properties:
         suspend:
           type: boolean
+      additionalProperties: false
+    KubernetesCronJobTriggerInput:
+      type: object
+      description: Optional preconditions and name override for triggering a one-off Job from a CronJob.
+      properties:
+        expectedUid:
+          type: string
+          minLength: 1
+          maxLength: 128
+        jobName:
+          type: string
+          minLength: 1
+          maxLength: 63
+      additionalProperties: false
+    KubernetesJobRerunInput:
+      type: object
+      description: Optional preconditions and name override for rerunning a Job as a new Job instance.
+      properties:
+        expectedUid:
+          type: string
+          minLength: 1
+          maxLength: 128
+        jobName:
+          type: string
+          minLength: 1
+          maxLength: 63
       additionalProperties: false
     KubernetesSecretDetail:
       type: object

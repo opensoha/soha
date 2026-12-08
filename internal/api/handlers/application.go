@@ -115,8 +115,13 @@ func applicationResponseFor(item domainapp.App) applicationResponse {
 	return response
 }
 
+type applicationRequest struct {
+	dto.UpsertApplicationRequest
+	BuildSources []domainapp.BuildSourceInput `json:"buildSources"`
+}
+
 func (h *ApplicationHandler) CreateApplication(c *gin.Context) {
-	var req dto.UpsertApplicationRequest
+	var req applicationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid application payload")
 		return
@@ -131,7 +136,7 @@ func (h *ApplicationHandler) CreateApplication(c *gin.Context) {
 }
 
 func (h *ApplicationHandler) UpdateApplication(c *gin.Context) {
-	var req dto.UpsertApplicationRequest
+	var req applicationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid application payload")
 		return
@@ -195,8 +200,13 @@ func (h *ApplicationHandler) GetApplicationService(c *gin.Context) {
 	apiresponse.Item(c, http.StatusOK, item)
 }
 
+type applicationServiceRequest struct {
+	dto.UpsertApplicationServiceRequest
+	ServiceRole string `json:"serviceRole"`
+}
+
 func (h *ApplicationHandler) CreateApplicationService(c *gin.Context) {
-	var req dto.UpsertApplicationServiceRequest
+	var req applicationServiceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid application service payload")
 		return
@@ -211,7 +221,7 @@ func (h *ApplicationHandler) CreateApplicationService(c *gin.Context) {
 }
 
 func (h *ApplicationHandler) UpdateApplicationService(c *gin.Context) {
-	var req dto.UpsertApplicationServiceRequest
+	var req applicationServiceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid application service payload")
 		return
@@ -332,20 +342,7 @@ func mapSourceRepositoryInput(req dto.UpsertSourceRepositoryRequest) domainapp.S
 	return domainapp.SourceRepositoryInput{SourceConnectionID: req.SourceConnectionID, ProviderRepositoryID: req.ProviderRepositoryID, Name: req.Name, Provider: req.Provider, URL: req.URL, Protocol: req.Protocol, GitLabProjectID: req.GitLabProjectID, Path: req.Path, CredentialRef: req.CredentialRef, DefaultBranch: req.DefaultBranch, ApplicationIDs: req.ApplicationIDs}
 }
 
-func mapApplicationInput(req dto.UpsertApplicationRequest) domainapp.UpsertInput {
-	buildSources := make([]domainapp.BuildSourceInput, 0, len(req.BuildSources))
-	for _, item := range req.BuildSources {
-		buildSources = append(buildSources, domainapp.BuildSourceInput{
-			ID:         item.ID,
-			Name:       item.Name,
-			Type:       domainapp.BuildSourceType(item.Type),
-			Enabled:    item.Enabled,
-			IsDefault:  item.IsDefault,
-			BuildImage: item.BuildImage,
-			DefaultTag: item.DefaultTag,
-			Config:     item.Config,
-		})
-	}
+func mapApplicationInput(req applicationRequest) domainapp.UpsertInput {
 	return domainapp.UpsertInput{
 		ExpectedVersion:     req.ExpectedVersion,
 		ID:                  req.ID,
@@ -367,11 +364,11 @@ func mapApplicationInput(req dto.UpsertApplicationRequest) domainapp.UpsertInput
 		DockerfilePath:      req.DockerfilePath,
 		Enabled:             req.Enabled,
 		Metadata:            req.Metadata,
-		BuildSources:        buildSources,
+		BuildSources:        append([]domainapp.BuildSourceInput{}, req.BuildSources...),
 	}
 }
 
-func mapApplicationServiceInput(req dto.UpsertApplicationServiceRequest) domainapp.ServiceInput {
+func mapApplicationServiceInput(req applicationServiceRequest) domainapp.ServiceInput {
 	containers := make([]domainapp.ServiceContainerInput, 0, len(req.Containers))
 	for _, item := range req.Containers {
 		containers = append(containers, domainapp.ServiceContainerInput{
@@ -389,6 +386,7 @@ func mapApplicationServiceInput(req dto.UpsertApplicationServiceRequest) domaina
 		})
 	}
 	return domainapp.ServiceInput{
+		ServiceRole:         req.ServiceRole,
 		ExpectedVersion:     req.ExpectedVersion,
 		DeploymentTemplate:  req.DeploymentTemplate,
 		ID:                  req.ID,

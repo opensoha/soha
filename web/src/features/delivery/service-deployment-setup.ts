@@ -86,15 +86,16 @@ export async function saveServiceDeployment(
     checkpoint.deploymentComplete = true
     return
   }
-  if (!template || template.source.git || !template.source.files?.length)
+  if (!template || (!template.source.git && !template.source.files?.length))
     throw new Error('此部署来源尚未接入服务配置保存。')
+  const files = template.source.files ?? []
   const input: ManifestPackageInput = {
     name: originalPackage?.name || `${String(draft.service.name)} 部署配置`,
     description: originalPackage?.description,
     applicationId: draft.applicationId,
     serviceId,
     renderer: template.source.renderer,
-    files: template.source.files,
+    files,
     expectedUpdatedAt: originalPackage?.updatedAt,
     bindings: environments.map(({ environment, parameters }) => ({
       ...originalPackage?.bindings.find(
@@ -140,9 +141,11 @@ export async function saveServiceDeployment(
       }
     }
   }
+  await bindGitManifestSource(checkpoint.manifestPackage, template.source.git)
   if (
-    checkpoint.manifestPackage.status !== 'published' ||
-    checkpoint.manifestPackage.currentRevision < 1
+    files.length > 0 &&
+    (checkpoint.manifestPackage.status !== 'published' ||
+      checkpoint.manifestPackage.currentRevision < 1)
   ) {
     const currentPackage = await manifestApi.get(checkpoint.manifestPackage.id)
     if (
@@ -175,6 +178,33 @@ export async function saveServiceDeployment(
   }
   await saveServiceReleaseTargets(draft, checkpoint)
   checkpoint.deploymentComplete = true
+}
+
+async function bindGitManifestSource(
+  manifestPackage: ManifestPackage,
+  git: ServiceDeploymentTemplate['source']['git'],
+) {
+  if (!git) return
+  const currentSource = await manifestApi.source(manifestPackage.id)
+  if (
+    currentSource.mode === 'git_synced' &&
+    currentSource.repositoryId === git.repositoryId &&
+    currentSource.refType === 'commit' &&
+    currentSource.refValue === git.commit &&
+    currentSource.path === git.path
+  )
+    return
+  await manifestApi.updateSource(manifestPackage.id, {
+    mode: 'git_synced',
+    repositoryId: git.repositoryId,
+    refType: 'commit',
+    refValue: git.commit,
+    path: git.path,
+    syncPolicy: 'manual',
+    autoPublish: false,
+    autoDeploy: false,
+    expectedGeneration: currentSource.generation,
+  })
 }
 
 async function saveServiceReleaseTargets(

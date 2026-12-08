@@ -23,6 +23,10 @@ const routePages = vi.hoisted(() => ({
   executionTaskDetail: () => null,
   workflowTemplates: () => null,
   releaseBoard: () => null,
+  deliveryRecordsHub: () => null,
+  artifactCenterHub: () => null,
+  templateCenterHub: () => null,
+  infrastructureHub: () => null,
   executionHistory: () => null,
   workflowDetail: () => null,
   releases: () => null,
@@ -38,6 +42,10 @@ vi.mock('./batches/detail-page', () => ({
 vi.mock('./deployment-templates/page', () => ({
   DeploymentTemplatesPage: routePages.deploymentTemplates,
 }))
+vi.mock('./hubs/delivery-records-hub', () => ({ DeliveryRecordsHub: routePages.deliveryRecordsHub }))
+vi.mock('./hubs/artifact-center-hub', () => ({ ArtifactCenterHub: routePages.artifactCenterHub }))
+vi.mock('./hubs/template-center-hub', () => ({ TemplateCenterHub: routePages.templateCenterHub }))
+vi.mock('./hubs/infrastructure-hub', () => ({ InfrastructureHub: routePages.infrastructureHub }))
 vi.mock('./applications/list-page', () => ({ ApplicationsPage: routePages.applications }))
 vi.mock('./workbench/overview-page', () => ({ DeliveryOverviewPage: routePages.overview }))
 vi.mock('./applications/workspace-page', () => ({
@@ -91,17 +99,19 @@ describe('delivery route manifest', () => {
       ['application-workflow-designer', routePages.workflowDesigner],
       ['application-environments', routePages.environments],
       ['delivery-environments', routePages.environmentCatalog],
+      ['delivery-infrastructure', routePages.infrastructureHub],
       ['build-templates', routePages.buildTemplates],
       ['delivery-blueprints', routePages.blueprints],
       ['delivery-testing', routePages.testing],
       ['delivery-analysis', routePages.analysis],
-      ['release-bundles', routePages.releaseBundles],
+      ['release-bundles', routePages.artifactCenterHub],
       ['release-bundles-detail', routePages.releaseBundleDetail],
       ['execution-tasks', routePages.executionTasks],
       ['execution-tasks-detail', routePages.executionTaskDetail],
       ['workflow-templates', routePages.workflowTemplates],
+      ['delivery-templates', routePages.templateCenterHub],
       ['release-board', routePages.releaseBoard],
-      ['execution-history', routePages.executionHistory],
+      ['execution-history', routePages.deliveryRecordsHub],
       ['workflows-detail', routePages.workflowDetail],
       ['releases', routePages.releases],
       ['releases-detail', routePages.releaseDetail],
@@ -206,15 +216,23 @@ describe('delivery route manifest', () => {
       {
         id: 'delivery-environments',
         menuId: 'delivery-environment-directory',
-        navVisible: true,
+        navVisible: false,
         path: '/delivery/environments',
         permissionKey: 'delivery.application-environments.view',
         permissionKeysAny: undefined,
       },
       {
+        id: 'delivery-infrastructure',
+        menuId: 'delivery-infrastructure',
+        navVisible: true,
+        path: '/delivery/infrastructure',
+        permissionKey: undefined,
+        permissionKeysAny: ['delivery.application-environments.view', 'delivery.registries.view'],
+      },
+      {
         id: 'deployment-templates',
         menuId: 'deployment-templates',
-        navVisible: true,
+        navVisible: false,
         path: '/deployment-templates',
         permissionKey: 'delivery.deployment-templates.view',
         permissionKeysAny: undefined,
@@ -222,7 +240,7 @@ describe('delivery route manifest', () => {
       {
         id: 'build-templates',
         menuId: 'build-templates',
-        navVisible: true,
+        navVisible: false,
         path: '/build-templates',
         permissionKey: 'delivery.build-templates.view',
         permissionKeysAny: undefined,
@@ -230,7 +248,7 @@ describe('delivery route manifest', () => {
       {
         id: 'delivery-blueprints',
         menuId: 'delivery-blueprints',
-        navVisible: true,
+        navVisible: false,
         path: '/delivery/blueprints',
         permissionKey: 'delivery.applications.view',
         permissionKeysAny: undefined,
@@ -250,7 +268,7 @@ describe('delivery route manifest', () => {
       {
         id: 'delivery-analysis',
         menuId: 'delivery-analysis',
-        navVisible: true,
+        navVisible: false,
         path: '/delivery/analysis',
         permissionKey: undefined,
         permissionKeysAny: [
@@ -294,10 +312,23 @@ describe('delivery route manifest', () => {
       {
         id: 'workflow-templates',
         menuId: 'workflow-templates',
-        navVisible: true,
+        navVisible: false,
         path: '/workflow-templates',
         permissionKey: 'delivery.workflow-templates.view',
         permissionKeysAny: undefined,
+      },
+      {
+        id: 'delivery-templates',
+        menuId: 'delivery-templates',
+        navVisible: true,
+        path: '/delivery/templates',
+        permissionKey: undefined,
+        permissionKeysAny: [
+          'delivery.build-templates.view',
+          'delivery.deployment-templates.view',
+          'delivery.workflow-templates.view',
+          'delivery.applications.view',
+        ],
       },
       {
         id: 'release-board',
@@ -313,7 +344,14 @@ describe('delivery route manifest', () => {
         navVisible: true,
         path: '/execution-history',
         permissionKey: undefined,
-        permissionKeysAny: ['delivery.workflows.view', 'delivery.applications.view'],
+        permissionKeysAny: [
+          'delivery.workflows.view',
+          'delivery.applications.view',
+          'delivery.releases.view',
+          'delivery.execution-tasks.view',
+          'delivery.release-board.view',
+          'delivery.release-bundles.view',
+        ],
       },
       {
         id: 'workflows-detail',
@@ -326,7 +364,7 @@ describe('delivery route manifest', () => {
       {
         id: 'releases',
         menuId: 'releases',
-        navVisible: true,
+        navVisible: false,
         path: '/releases',
         permissionKey: 'delivery.releases.view',
         permissionKeysAny: undefined,
@@ -350,7 +388,7 @@ describe('delivery route manifest', () => {
       {
         id: 'registries',
         menuId: 'registries',
-        navVisible: true,
+        navVisible: false,
         path: '/registries',
         permissionKey: 'delivery.registries.view',
         permissionKeysAny: undefined,

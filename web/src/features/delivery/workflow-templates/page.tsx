@@ -1,7 +1,13 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { App, Button, Card, Descriptions, Popconfirm, Space, Steps, Tabs, Typography } from 'antd'
-import { CopyOutlined, EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
+import {
+  CopyOutlined,
+  EditOutlined,
+  LockOutlined,
+  PlusOutlined,
+  UploadOutlined,
+} from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -19,7 +25,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { deliveryQueries } from '../queries'
 import { deliveryMutations } from '../mutations'
-import { deliveryModeLabels, deliveryStageLabels } from '../batches/model'
+import { deliveryModeLabels } from '../batches/model'
 import { TemplateUpdateEntry } from '../template-updates/entry'
 import { TemplatePublicationStatus } from '../template-versions'
 import { TemplateUsageImpactPanel } from '../template-usage-impact'
@@ -28,6 +34,7 @@ import './styles.css'
 import { workflowTemplateDocument } from '../documents/model'
 import { TemplateSourcesButton } from '../template-sources/entry'
 import { DocumentSourcePanel } from '../template-sources/source-panel'
+import { recipeStepItems } from './recipe'
 
 const ImportDialog = lazy(() =>
   import('../documents/import-dialog').then((module) => ({
@@ -238,16 +245,22 @@ export function WorkflowTemplatesPage() {
               <Space orientation="vertical" size={24} style={{ width: '100%' }}>
                 {recipe ? (
                   <>
-                    <Steps
-                      current={-1}
-                      items={recipe.stages.map((stage) => ({
-                        title: deliveryStageLabels[stage],
-                        status: 'wait',
-                      }))}
+                    <ContextFeedback
+                      type="warning"
+                      showIcon
+                      icon={<LockOutlined />}
+                      title="环境安全下限不可跳过"
+                      description="高风险环境已启用的最低安全下限不可由模板跳过；执行时会追加或提升必需阶段。"
                     />
+                    <Steps current={-1} items={recipeStepItems(recipe.stages)} />
                     <Descriptions
                       column={1}
                       items={[
+                        {
+                          key: 'schema',
+                          label: '阶段编排版本',
+                          children: `v${recipe.schemaVersion}`,
+                        },
                         {
                           key: 'mode',
                           label: '执行方式',

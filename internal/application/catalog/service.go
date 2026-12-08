@@ -268,6 +268,9 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 	}
 	input = prepared
 	validation := validationTargets(input, current)
+	if err := validateRelationRuleRevision(validation, current); err != nil {
+		return domaincatalog.ApplicationEnvironment{}, err
+	}
 	if err := validateTemplateAdoptionUpdate(ctx, current, validation); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
@@ -281,9 +284,6 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
 	if err := validateRelationTargets(validation.Targets); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
-	if err := validateRelationRuleRevision(validation, current); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
 	item, err := s.repo.UpdateApplicationEnvironment(ctx, id, input)

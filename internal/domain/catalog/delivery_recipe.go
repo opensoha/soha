@@ -32,13 +32,44 @@ func ParseDeliveryRecipe(definition map[string]any) (DeliveryRecipe, error) {
 	if err := decoder.Decode(&recipe); err != nil {
 		return recipe, err
 	}
-	if recipe.Mode != "delivery_batch" || recipe.SchemaVersion != 1 || !slices.Equal(recipe.Stages, []string{"build", "plan", "deploy", "health"}) {
-		return recipe, fmt.Errorf("delivery recipe requires schema 1 and build, plan, deploy, health stages in that order")
+	if recipe.Mode != "delivery_batch" {
+		return recipe, fmt.Errorf("delivery recipe requires delivery_batch mode")
+	}
+	switch recipe.SchemaVersion {
+	case 1:
+		if !slices.Equal(recipe.Stages, []string{"build", "plan", "deploy", "health"}) {
+			return recipe, fmt.Errorf("delivery recipe requires schema 1 and build, plan, deploy, health stages in that order")
+		}
+	case 2:
+		if err := ValidateDeliveryStages(recipe.Stages); err != nil {
+			return recipe, err
+		}
+	default:
+		return recipe, fmt.Errorf("unsupported delivery recipe schema version %d", recipe.SchemaVersion)
 	}
 	if recipe.ExecutionMode != "service_serial" && recipe.ExecutionMode != "build_all_then_deploy" || recipe.MaxConcurrency < 1 || recipe.MaxConcurrency > 32 {
 		return recipe, fmt.Errorf("delivery recipe requires a supported execution mode and 1-32 concurrent nodes")
 	}
 	return recipe, nil
+}
+
+func ValidateDeliveryStages(stages []string) error {
+	if len(stages) == 0 || len(stages) > 8 {
+		return fmt.Errorf("delivery stages must contain between 1 and 8 stages")
+	}
+	order := map[string]int{
+		"build": 1, "plan": 2, "preflight": 2, "test_plan": 3, "manual_approval": 4,
+		"deploy": 5, "publish": 5, "health": 6, "notify": 7, "rollback": 8,
+	}
+	previous := 0
+	for _, stage := range stages {
+		rank := order[stage]
+		if rank <= previous {
+			return fmt.Errorf("unsupported, duplicate or out-of-order delivery stage %q", stage)
+		}
+		previous = rank
+	}
+	return nil
 }
 
 func BuiltinDeliveryRecipes() []WorkflowTemplateInput {

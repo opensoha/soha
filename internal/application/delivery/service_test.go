@@ -2700,7 +2700,7 @@ func (s stubTargetReader) GetImportSource(_ context.Context, _ domainidentity.Pr
 	}
 	return domainresource.ResourceSourceSnapshot{Resource: domainresource.ResourceRef{ClusterID: clusterID, Namespace: namespace, APIVersion: "apps/v1", Kind: kind, Name: name, UID: "uid-" + name}, SpecDigest: strings.Repeat("a", 64)}, nil
 }
-func (s stubTargetReader) AuthorizeImportManagement(context.Context, domainidentity.Principal, string, string, string) error {
+func (s stubTargetReader) AuthorizeImportManagement(context.Context, domainidentity.Principal, string, string, string, string) error {
 	return s.importManagementErr
 }
 func (s stubTargetReader) ListJobs(_ context.Context, _ domainidentity.Principal, clusterID, namespace string) ([]domainresource.JobView, error) {

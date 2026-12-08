@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
+	"strings"
 
 	cr "github.com/opensoha/soha/contracts/resource"
 	dc "github.com/opensoha/soha/internal/domain/catalog"
@@ -71,18 +73,29 @@ func validateRelationRuleRevision(input dc.ApplicationEnvironmentInput, current 
 }
 
 func validateImportedRootIdentity(input dc.ApplicationEnvironmentInput, current dc.ApplicationEnvironment) error {
+	imported := make(map[string]dc.ReleaseTarget, len(current.Targets))
 	for _, old := range current.Targets {
-		if old.WorkloadKind != "CustomResource" || old.Metadata["importSource"] != "kubernetes" {
-			continue
+		if old.Metadata["importSource"] == "kubernetes" {
+			imported[old.ID] = old
 		}
-		for _, next := range input.Targets {
-			if next.ID != old.ID {
-				continue
+	}
+	for _, next := range input.Targets {
+		if old, exists := imported[strings.TrimSpace(next.ID)]; exists {
+			if changesImportedTarget(old, next) {
+				return fmt.Errorf("%w: imported target identity and ownership are immutable through a binding update", apperrors.ErrConflict)
 			}
-			if next.ClusterID != old.ClusterID || next.Namespace != old.Namespace || next.WorkloadKind != old.WorkloadKind || next.WorkloadName != old.WorkloadName || next.Metadata["importSource"] != "kubernetes" || next.Metadata["resourceSource"] != old.Metadata["resourceSource"] {
-				return fmt.Errorf("%w: imported root identity is immutable; unlink and explicitly import a replacement", apperrors.ErrConflict)
-			}
+		} else if next.Metadata["importSource"] == "kubernetes" && next.Metadata["ownershipMode"] == "managed" {
+			return fmt.Errorf("%w: managed Kubernetes targets require an explicit import or handoff", apperrors.ErrConflict)
 		}
 	}
 	return nil
+}
+
+func changesImportedTarget(old dc.ReleaseTarget, next dc.ReleaseTargetInput) bool {
+	return next.ClusterID != old.ClusterID || next.Namespace != old.Namespace ||
+		next.WorkloadKind != old.WorkloadKind || next.WorkloadName != old.WorkloadName ||
+		next.Metadata["importSource"] != "kubernetes" ||
+		!reflect.DeepEqual(next.Metadata["resourceSource"], old.Metadata["resourceSource"]) ||
+		!reflect.DeepEqual(next.Metadata["ownershipMode"], old.Metadata["ownershipMode"]) ||
+		old.ExecutorKind == "observe_only" && strings.TrimSpace(next.ExecutorKind) != "observe_only"
 }

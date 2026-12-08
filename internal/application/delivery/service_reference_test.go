@@ -57,6 +57,10 @@ func (c *referenceCatalogStub) ListEnvironments(context.Context, domainidentity.
 	return c.environments, nil
 }
 
+func (c *referenceCatalogStub) GetEnvironment(ctx context.Context, principal domainidentity.Principal, id string) (domaincatalog.Environment, error) {
+	return (stubCatalogReader{envs: c.environments}).GetEnvironment(ctx, principal, id)
+}
+
 type referenceTargetsStub struct {
 	stubTargetReader
 	mu          sync.Mutex

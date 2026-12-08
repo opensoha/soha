@@ -71,7 +71,7 @@ func TestListLoadsApplicationRelationsWithoutPerItemQueries(t *testing.T) {
 	})
 	now := time.Date(2026, 9, 16, 1, 2, 3, 0, time.UTC)
 	for _, fixture := range []struct{ id, image, sources, repositories string }{
-		{"configured", "", `[{"id":"source-1","name":"Build","type":"repo_buildpacks","enabled":false,"isDefault":true,"config":{"flag":false,"count":0}}]`, `["repo-1","repo-2"]`},
+		{"configured", "", `[{"id":"source-1","name":"Build","type":"repo_buildpacks","outputKind":"file_artifact","enabled":false,"isDefault":true,"config":{"flag":false,"count":0}}]`, `["repo-1","repo-2"]`},
 		{"legacy", "registry.local/legacy", `[]`, `[]`},
 		{"empty", "", `[]`, `[]`},
 	} {
@@ -79,7 +79,7 @@ func TestListLoadsApplicationRelationsWithoutPerItemQueries(t *testing.T) {
 			fixture.image, nil, nil, true, `{}`, now, now, 3, fixture.sources, fixture.repositories)
 	}
 	mock.ExpectBegin()
-	mock.ExpectQuery(`(?s)^SELECT .*FROM applications`).WithArgs(100).WillReturnRows(rows).RowsWillBeClosed()
+	mock.ExpectQuery(`(?s)^SELECT .*'outputKind', b\.output_kind.*FROM applications`).WithArgs(100).WillReturnRows(rows).RowsWillBeClosed()
 	mock.ExpectCommit()
 	items, err := repo.List(context.Background(), domainapp.Filter{})
 	if err != nil || len(items) != 3 {
@@ -88,6 +88,9 @@ func TestListLoadsApplicationRelationsWithoutPerItemQueries(t *testing.T) {
 	configured := items[0]
 	if len(configured.BuildSources) != 1 || configured.BuildSources[0].Enabled || !configured.BuildSources[0].IsDefault || configured.BuildSources[0].Config["flag"] != false || configured.BuildSources[0].Config["count"] != float64(0) {
 		t.Fatalf("build source values lost: %#v", configured.BuildSources)
+	}
+	if configured.BuildSources[0].OutputKind != "file_artifact" {
+		t.Fatalf("list output kind = %q", configured.BuildSources[0].OutputKind)
 	}
 	if !slices.Equal(configured.RepositoryIDs, []string{"repo-1", "repo-2"}) || configured.Version != 3 {
 		t.Fatalf("repository links or version lost: %#v", configured)
@@ -109,12 +112,19 @@ func TestListServicesBatchesContainersAndPreservesOrder(t *testing.T) {
 	services := sqlmock.NewRows([]string{
 		"id", "application_id", "service_key", "service_name", "description", "service_kind", "owner_team",
 		"repository_provider", "repository_id", "repository_project_id", "repository_path", "default_branch",
-		"build_source_id", "enabled", "metadata", "created_at", "updated_at", "version", "deployment_template",
+		"build_source_id", "enabled", "metadata", "created_at", "updated_at", "version", "deployment_template", "service_role",
 	})
-	for _, id := range []string{"api", "cache", "worker"} {
-		services.AddRow(id, "app", id, id, nil, "kubernetes_workload", nil, nil, nil, nil, nil, nil, nil, true, "{}", now, now, 1, nil)
+	for _, svc := range []struct {
+		id, kind string
+		role     any
+	}{
+		{"api", "kubernetes_workload", "artifact_package"},
+		{"cache", "external_service", nil},
+		{"worker", "job", nil},
+	} {
+		services.AddRow(svc.id, "app", svc.id, svc.id, nil, svc.kind, nil, nil, nil, nil, nil, nil, nil, true, "{}", now, now, 1, nil, svc.role)
 	}
-	mock.ExpectQuery(`(?s)^SELECT .*FROM application_services\s+WHERE application_id = \$1`).
+	mock.ExpectQuery(`(?s)^SELECT .*service_role FROM application_services\s+WHERE application_id = \$1`).
 		WithArgs("app").WillReturnRows(services).RowsWillBeClosed()
 
 	containers := sqlmock.NewRows([]string{
@@ -132,6 +142,9 @@ func TestListServicesBatchesContainersAndPreservesOrder(t *testing.T) {
 	got, err := repo.ListServices(t.Context(), "app")
 	if err != nil || len(got) != 3 {
 		t.Fatalf("list services = %+v, %v", got, err)
+	}
+	if got[0].ServiceRole != "artifact_package" || got[1].ServiceRole != "" || got[1].EffectiveServiceRole() != "external" || got[2].EffectiveServiceRole() != "job" {
+		t.Fatalf("incorrect service roles: %+v", got)
 	}
 	if len(got[0].Containers) != 2 || got[0].Containers[0].Name != "http" || got[0].Containers[1].Name != "sidecar" ||
 		got[1].Containers == nil || len(got[1].Containers) != 0 ||

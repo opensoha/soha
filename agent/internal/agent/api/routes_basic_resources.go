@@ -1,6 +1,9 @@
 package api
 
 import (
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -52,6 +55,12 @@ func registerBasicResourceMutationRoutes(platform *gin.RouterGroup, client *k8sa
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
 		c.Next()
 	})
+	registerBasicConfigurationMutationRoutes(platform, client, actions)
+	registerBasicInventoryMutationRoutes(platform, client, actions)
+	registerBatchWorkloadMutationRoutes(platform, client, actions)
+}
+
+func registerBasicConfigurationMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
 	platform.PUT("/configuration/configmaps/:name/data", actions.Require(actionPlatformResourcesApply), func(c *gin.Context) {
 		var req struct {
 			Data       map[string]string `json:"data"`
@@ -83,6 +92,9 @@ func registerBasicResourceMutationRoutes(platform *gin.RouterGroup, client *k8sa
 		}
 		apiresponse.Item(c, http.StatusOK, item)
 	})
+}
+
+func registerBasicInventoryMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
 	platform.POST("/namespaces", actions.Require(actionPlatformResourcesCreate), func(c *gin.Context) {
 		var req domainresource.NamespaceUpsertInput
 		if c.ShouldBindJSON(&req) != nil {
@@ -166,6 +178,9 @@ func registerBasicResourceMutationRoutes(platform *gin.RouterGroup, client *k8sa
 		}
 		c.Status(http.StatusNoContent)
 	})
+}
+
+func registerBatchWorkloadMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
 	platform.POST("/workloads/cronjobs/:name/suspend", actions.Require(actionPlatformResourcesApply), func(c *gin.Context) {
 		var req struct {
 			Suspend *bool `json:"suspend"`
@@ -181,4 +196,63 @@ func registerBasicResourceMutationRoutes(platform *gin.RouterGroup, client *k8sa
 		}
 		apiresponse.Item(c, http.StatusOK, item)
 	})
+	platform.POST("/workloads/cronjobs/:name/trigger", actions.Require(actionPlatformResourcesCreate), func(c *gin.Context) {
+		if c.Query("namespace") == "" {
+			apiresponse.Error(c, 400, "invalid_argument", "namespace is required")
+			return
+		}
+		req, ok := decodeOptionalBatchActionInput(c)
+		if !ok {
+			return
+		}
+		item, err := client.TriggerCronJob(c.Request.Context(), c.Query("namespace"), c.Param("name"), req.ExpectedUID, req.JobName)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+		apiresponse.Item(c, http.StatusCreated, item)
+	})
+	platform.POST("/workloads/jobs/:name/rerun", actions.Require(actionPlatformResourcesCreate), func(c *gin.Context) {
+		if c.Query("namespace") == "" {
+			apiresponse.Error(c, 400, "invalid_argument", "namespace is required")
+			return
+		}
+		req, ok := decodeOptionalBatchActionInput(c)
+		if !ok {
+			return
+		}
+		item, err := client.RerunJob(c.Request.Context(), c.Query("namespace"), c.Param("name"), req.ExpectedUID, req.JobName)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+		apiresponse.Item(c, http.StatusCreated, item)
+	})
+}
+
+type optionalBatchActionInput struct {
+	ExpectedUID string `json:"expectedUid"`
+	JobName     string `json:"jobName"`
+}
+
+func decodeOptionalBatchActionInput(c *gin.Context) (optionalBatchActionInput, bool) {
+	var req optionalBatchActionInput
+	if c.Request.Body == nil || c.Request.ContentLength == 0 {
+		return req, true
+	}
+	decoder := json.NewDecoder(c.Request.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
+		if errors.Is(err, io.EOF) {
+			return req, true
+		}
+		apiresponse.Error(c, 400, "invalid_argument", "invalid batch job action payload")
+		return req, false
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		apiresponse.Error(c, 400, "invalid_argument", "invalid batch job action payload")
+		return req, false
+	}
+	return req, true
 }

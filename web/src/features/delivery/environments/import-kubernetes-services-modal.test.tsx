@@ -202,4 +202,128 @@ describe('logical service import', () => {
       }),
     )
   })
+
+  it('allows managed handoff for unowned native workloads and locks externally owned targets', async () => {
+    const app = { id: 'app', key: 'shop', name: 'Shop', enabled: true } as DeliveryApplication
+    vi.mocked(api.get).mockImplementation(
+      async (path) =>
+        ({
+          data:
+            path === '/clusters'
+              ? [{ id: 'c', name: 'Lab' }]
+              : path.includes('/namespaces')
+                ? [{ name: 'orders' }]
+                : [],
+        }) as never,
+    )
+    vi.mocked(api.getEnvelope).mockResolvedValue({
+      items: [
+        {
+          clusterId: 'c',
+          namespace: 'orders',
+          workloadKind: 'StatefulSet',
+          workloadName: 'db',
+          desiredReplicas: 1,
+          readyReplicas: 1,
+          relatedResources: [],
+          source: {
+            resource: { uid: 'sts-uid', kind: 'StatefulSet' },
+            specDigest: 'sts-digest',
+            owners: [],
+          },
+        },
+        {
+          clusterId: 'c',
+          namespace: 'orders',
+          workloadKind: 'Deployment',
+          workloadName: 'argocd-app',
+          desiredReplicas: 1,
+          readyReplicas: 1,
+          relatedResources: [],
+          source: {
+            resource: { uid: 'argo-uid', kind: 'Deployment' },
+            specDigest: 'argo-digest',
+            owners: [{ kind: 'Rollout', name: 'argocd-app', uid: 'rollout-uid', apiVersion: 'argoproj.io/v1alpha1' }],
+          },
+        },
+      ],
+      truncated: false,
+    } as never)
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        application: { created: false },
+        environment: { created: false },
+        services: [],
+        targets: [],
+        ownershipMode: 'managed',
+      },
+    } as never)
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    await act(async () => {
+      root.render(
+        <App>
+          <QueryClientProvider client={client}>
+            <ImportKubernetesServicesModal
+              applications={[app]}
+              bindings={[{ environmentId: 'test', environmentKey: 'test-b' } as never]}
+              open
+              onClose={() => {}}
+              canCreateApplication
+              canCreateService
+            />
+          </QueryClientProvider>
+        </App>,
+      )
+      await pause()
+      await pause()
+    })
+    await select('集群', 'Lab')
+    await select('命名空间', 'orders')
+    await button('下一步')
+    await vi.waitFor(async () => {
+      await act(async () => {
+        await pause()
+      })
+      expect(document.querySelectorAll('tbody tr.ant-table-row').length).toBe(2)
+    })
+    const rows = Array.from(document.querySelectorAll('tbody tr.ant-table-row'))
+    await click(rows[1].querySelector('.ant-checkbox-wrapper'))
+    await button('下一步')
+    const lockedManagedOption = Array.from(document.querySelectorAll('.ant-segmented-item')).find(
+      (node) => node.textContent?.includes('托管发布'),
+    )
+    expect(lockedManagedOption?.classList.contains('ant-segmented-item-disabled')).toBe(true)
+    await button('上一步')
+    const refreshedRows = Array.from(document.querySelectorAll('tbody tr.ant-table-row'))
+    await click(refreshedRows[1].querySelector('.ant-checkbox-wrapper'))
+    await click(refreshedRows[0].querySelector('.ant-checkbox-wrapper'))
+    await button('下一步')
+    await select('应用', 'Shop')
+    await select('环境', 'test-b')
+    const managedOption = Array.from(document.querySelectorAll('.ant-segmented-item')).find(
+      (node) => node.textContent?.includes('托管发布'),
+    )
+    expect(managedOption?.classList.contains('ant-segmented-item-disabled')).toBe(false)
+    await click(managedOption?.querySelector('input') ?? managedOption)
+    await button('导入1个服务')
+    expect(api.post).toHaveBeenCalledWith(
+      '/application-environments/imports',
+      expect.objectContaining({
+        ownershipMode: 'managed',
+        workloads: [
+          expect.objectContaining({
+            workloadKind: 'StatefulSet',
+            workloadName: 'db',
+            expectedUid: 'sts-uid',
+            expectedSpecDigest: 'sts-digest',
+          }),
+        ],
+      }),
+    )
+  })
 })

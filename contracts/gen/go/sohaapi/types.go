@@ -1011,6 +1011,30 @@ func (e ApplicationServiceServiceKind) Valid() bool {
 	}
 }
 
+// Defines values for ApplicationServiceServiceRole.
+const (
+	ApplicationServiceServiceRoleArtifactPackage ApplicationServiceServiceRole = "artifact_package"
+	ApplicationServiceServiceRoleExternal        ApplicationServiceServiceRole = "external"
+	ApplicationServiceServiceRoleJob             ApplicationServiceServiceRole = "job"
+	ApplicationServiceServiceRoleService         ApplicationServiceServiceRole = "service"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationServiceServiceRole enum.
+func (e ApplicationServiceServiceRole) Valid() bool {
+	switch e {
+	case ApplicationServiceServiceRoleArtifactPackage:
+		return true
+	case ApplicationServiceServiceRoleExternal:
+		return true
+	case ApplicationServiceServiceRoleJob:
+		return true
+	case ApplicationServiceServiceRoleService:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationServiceDirectoryItemServiceKind.
 const (
 	ApplicationServiceDirectoryItemServiceKindExternalService    ApplicationServiceDirectoryItemServiceKind = "external_service"
@@ -1053,6 +1077,30 @@ func (e ApplicationServiceInputServiceKind) Valid() bool {
 	case ApplicationServiceInputServiceKindJob:
 		return true
 	case ApplicationServiceInputServiceKindKubernetesWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApplicationServiceInputServiceRole.
+const (
+	ApplicationServiceInputServiceRoleArtifactPackage ApplicationServiceInputServiceRole = "artifact_package"
+	ApplicationServiceInputServiceRoleExternal        ApplicationServiceInputServiceRole = "external"
+	ApplicationServiceInputServiceRoleJob             ApplicationServiceInputServiceRole = "job"
+	ApplicationServiceInputServiceRoleService         ApplicationServiceInputServiceRole = "service"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationServiceInputServiceRole enum.
+func (e ApplicationServiceInputServiceRole) Valid() bool {
+	switch e {
+	case ApplicationServiceInputServiceRoleArtifactPackage:
+		return true
+	case ApplicationServiceInputServiceRoleExternal:
+		return true
+	case ApplicationServiceInputServiceRoleJob:
+		return true
+	case ApplicationServiceInputServiceRoleService:
 		return true
 	default:
 		return false
@@ -1593,6 +1641,27 @@ func (e BuildRepositoryRefInputRefType) Valid() bool {
 	}
 }
 
+// Defines values for BuildSourceOutputKind.
+const (
+	BuildSourceOutputKindAppPackage   BuildSourceOutputKind = "app_package"
+	BuildSourceOutputKindFileArtifact BuildSourceOutputKind = "file_artifact"
+	BuildSourceOutputKindOciImage     BuildSourceOutputKind = "oci_image"
+)
+
+// Valid indicates whether the value is a known member of the BuildSourceOutputKind enum.
+func (e BuildSourceOutputKind) Valid() bool {
+	switch e {
+	case BuildSourceOutputKindAppPackage:
+		return true
+	case BuildSourceOutputKindFileArtifact:
+		return true
+	case BuildSourceOutputKindOciImage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BuildSourceType.
 const (
 	BuildSourceTypeExternalPipeline      BuildSourceType = "external_pipeline"
@@ -1632,6 +1701,27 @@ func (e BuildSourceConfigBuilderKind) Valid() bool {
 	case BuildSourceConfigBuilderKindDocker:
 		return true
 	case BuildSourceConfigBuilderKindKaniko:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BuildSourceInputOutputKind.
+const (
+	BuildSourceInputOutputKindAppPackage   BuildSourceInputOutputKind = "app_package"
+	BuildSourceInputOutputKindFileArtifact BuildSourceInputOutputKind = "file_artifact"
+	BuildSourceInputOutputKindOciImage     BuildSourceInputOutputKind = "oci_image"
+)
+
+// Valid indicates whether the value is a known member of the BuildSourceInputOutputKind enum.
+func (e BuildSourceInputOutputKind) Valid() bool {
+	switch e {
+	case BuildSourceInputOutputKindAppPackage:
+		return true
+	case BuildSourceInputOutputKindFileArtifact:
+		return true
+	case BuildSourceInputOutputKindOciImage:
 		return true
 	default:
 		return false
@@ -3162,12 +3252,15 @@ func (e DeliveryBatchTemplateDefinitionMode) Valid() bool {
 // Defines values for DeliveryBatchTemplateDefinitionSchemaVersion.
 const (
 	DeliveryBatchTemplateDefinitionSchemaVersionN1 DeliveryBatchTemplateDefinitionSchemaVersion = 1
+	DeliveryBatchTemplateDefinitionSchemaVersionN2 DeliveryBatchTemplateDefinitionSchemaVersion = 2
 )
 
 // Valid indicates whether the value is a known member of the DeliveryBatchTemplateDefinitionSchemaVersion enum.
 func (e DeliveryBatchTemplateDefinitionSchemaVersion) Valid() bool {
 	switch e {
 	case DeliveryBatchTemplateDefinitionSchemaVersionN1:
+		return true
+	case DeliveryBatchTemplateDefinitionSchemaVersionN2:
 		return true
 	default:
 		return false
@@ -3176,10 +3269,16 @@ func (e DeliveryBatchTemplateDefinitionSchemaVersion) Valid() bool {
 
 // Defines values for DeliveryBatchTemplateDefinitionStages.
 const (
-	DeliveryBatchTemplateDefinitionStagesBuild  DeliveryBatchTemplateDefinitionStages = "build"
-	DeliveryBatchTemplateDefinitionStagesDeploy DeliveryBatchTemplateDefinitionStages = "deploy"
-	DeliveryBatchTemplateDefinitionStagesHealth DeliveryBatchTemplateDefinitionStages = "health"
-	DeliveryBatchTemplateDefinitionStagesPlan   DeliveryBatchTemplateDefinitionStages = "plan"
+	DeliveryBatchTemplateDefinitionStagesBuild          DeliveryBatchTemplateDefinitionStages = "build"
+	DeliveryBatchTemplateDefinitionStagesDeploy         DeliveryBatchTemplateDefinitionStages = "deploy"
+	DeliveryBatchTemplateDefinitionStagesHealth         DeliveryBatchTemplateDefinitionStages = "health"
+	DeliveryBatchTemplateDefinitionStagesManualApproval DeliveryBatchTemplateDefinitionStages = "manual_approval"
+	DeliveryBatchTemplateDefinitionStagesNotify         DeliveryBatchTemplateDefinitionStages = "notify"
+	DeliveryBatchTemplateDefinitionStagesPlan           DeliveryBatchTemplateDefinitionStages = "plan"
+	DeliveryBatchTemplateDefinitionStagesPreflight      DeliveryBatchTemplateDefinitionStages = "preflight"
+	DeliveryBatchTemplateDefinitionStagesPublish        DeliveryBatchTemplateDefinitionStages = "publish"
+	DeliveryBatchTemplateDefinitionStagesRollback       DeliveryBatchTemplateDefinitionStages = "rollback"
+	DeliveryBatchTemplateDefinitionStagesTestPlan       DeliveryBatchTemplateDefinitionStages = "test_plan"
 )
 
 // Valid indicates whether the value is a known member of the DeliveryBatchTemplateDefinitionStages enum.
@@ -3191,7 +3290,19 @@ func (e DeliveryBatchTemplateDefinitionStages) Valid() bool {
 		return true
 	case DeliveryBatchTemplateDefinitionStagesHealth:
 		return true
+	case DeliveryBatchTemplateDefinitionStagesManualApproval:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesNotify:
+		return true
 	case DeliveryBatchTemplateDefinitionStagesPlan:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesPreflight:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesPublish:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesRollback:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesTestPlan:
 		return true
 	default:
 		return false
@@ -4215,6 +4326,48 @@ func (e DeliveryWorkflowDefinitionMode) Valid() bool {
 	case DeliveryWorkflowDefinitionModeBuildAllThenDeploy:
 		return true
 	case DeliveryWorkflowDefinitionModeServiceSerial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryWorkflowDefinitionStages.
+const (
+	DeliveryWorkflowDefinitionStagesBuild          DeliveryWorkflowDefinitionStages = "build"
+	DeliveryWorkflowDefinitionStagesDeploy         DeliveryWorkflowDefinitionStages = "deploy"
+	DeliveryWorkflowDefinitionStagesHealth         DeliveryWorkflowDefinitionStages = "health"
+	DeliveryWorkflowDefinitionStagesManualApproval DeliveryWorkflowDefinitionStages = "manual_approval"
+	DeliveryWorkflowDefinitionStagesNotify         DeliveryWorkflowDefinitionStages = "notify"
+	DeliveryWorkflowDefinitionStagesPlan           DeliveryWorkflowDefinitionStages = "plan"
+	DeliveryWorkflowDefinitionStagesPreflight      DeliveryWorkflowDefinitionStages = "preflight"
+	DeliveryWorkflowDefinitionStagesPublish        DeliveryWorkflowDefinitionStages = "publish"
+	DeliveryWorkflowDefinitionStagesRollback       DeliveryWorkflowDefinitionStages = "rollback"
+	DeliveryWorkflowDefinitionStagesTestPlan       DeliveryWorkflowDefinitionStages = "test_plan"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryWorkflowDefinitionStages enum.
+func (e DeliveryWorkflowDefinitionStages) Valid() bool {
+	switch e {
+	case DeliveryWorkflowDefinitionStagesBuild:
+		return true
+	case DeliveryWorkflowDefinitionStagesDeploy:
+		return true
+	case DeliveryWorkflowDefinitionStagesHealth:
+		return true
+	case DeliveryWorkflowDefinitionStagesManualApproval:
+		return true
+	case DeliveryWorkflowDefinitionStagesNotify:
+		return true
+	case DeliveryWorkflowDefinitionStagesPlan:
+		return true
+	case DeliveryWorkflowDefinitionStagesPreflight:
+		return true
+	case DeliveryWorkflowDefinitionStagesPublish:
+		return true
+	case DeliveryWorkflowDefinitionStagesRollback:
+		return true
+	case DeliveryWorkflowDefinitionStagesTestPlan:
 		return true
 	default:
 		return false
@@ -15689,13 +15842,13 @@ func (e TokenRotationRecordTokenKind) Valid() bool {
 
 // Defines values for TokenSetCredentialKind.
 const (
-	Session TokenSetCredentialKind = "session"
+	TokenSetCredentialKindSession TokenSetCredentialKind = "session"
 )
 
 // Valid indicates whether the value is a known member of the TokenSetCredentialKind enum.
 func (e TokenSetCredentialKind) Valid() bool {
 	switch e {
-	case Session:
+	case TokenSetCredentialKindSession:
 		return true
 	default:
 		return false
@@ -16127,16 +16280,16 @@ func (e VirtualizationWorkerPoolSpecOwner) Valid() bool {
 
 // Defines values for WorkbenchAgentRunExecutionOwner.
 const (
-	External WorkbenchAgentRunExecutionOwner = "external"
-	Native   WorkbenchAgentRunExecutionOwner = "native"
+	WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = "external"
+	WorkbenchAgentRunExecutionOwnerNative   WorkbenchAgentRunExecutionOwner = "native"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentRunExecutionOwner enum.
 func (e WorkbenchAgentRunExecutionOwner) Valid() bool {
 	switch e {
-	case External:
+	case WorkbenchAgentRunExecutionOwnerExternal:
 		return true
-	case Native:
+	case WorkbenchAgentRunExecutionOwnerNative:
 		return true
 	default:
 		return false
@@ -21149,12 +21302,18 @@ type ApplicationService struct {
 	RepositoryProjectID string                            `json:"repositoryProjectId,omitempty"`
 	RepositoryProvider  string                            `json:"repositoryProvider,omitempty"`
 	ServiceKind         ApplicationServiceServiceKind     `json:"serviceKind"`
-	UpdatedAt           time.Time                         `json:"updatedAt"`
-	Version             int64                             `json:"version,omitempty"`
+
+	// ServiceRole Optional orthogonal service role. Derived from serviceKind when omitted.
+	ServiceRole ApplicationServiceServiceRole `json:"serviceRole,omitempty"`
+	UpdatedAt   time.Time                     `json:"updatedAt"`
+	Version     int64                         `json:"version,omitempty"`
 }
 
 // ApplicationServiceServiceKind defines model for ApplicationService.ServiceKind.
 type ApplicationServiceServiceKind string
+
+// ApplicationServiceServiceRole Optional orthogonal service role. Derived from serviceKind when omitted.
+type ApplicationServiceServiceRole string
 
 // ApplicationServiceContainer defines model for ApplicationServiceContainer.
 type ApplicationServiceContainer struct {
@@ -21231,10 +21390,16 @@ type ApplicationServiceInput struct {
 	RepositoryProjectID string                             `json:"repositoryProjectId,omitempty"`
 	RepositoryProvider  string                             `json:"repositoryProvider,omitempty"`
 	ServiceKind         ApplicationServiceInputServiceKind `json:"serviceKind"`
+
+	// ServiceRole Optional orthogonal service role. Derived from serviceKind when omitted.
+	ServiceRole ApplicationServiceInputServiceRole `json:"serviceRole,omitempty"`
 }
 
 // ApplicationServiceInputServiceKind defines model for ApplicationServiceInput.ServiceKind.
 type ApplicationServiceInputServiceKind string
+
+// ApplicationServiceInputServiceRole Optional orthogonal service role. Derived from serviceKind when omitted.
+type ApplicationServiceInputServiceRole string
 
 // ApplicationServiceListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
 type ApplicationServiceListEnvelope struct {
@@ -22333,9 +22498,15 @@ type BuildSource struct {
 	ID         string             `json:"id"`
 	IsDefault  bool               `json:"isDefault"`
 	Name       string             `json:"name"`
-	Type       BuildSourceType    `json:"type"`
-	UpdatedAt  *time.Time         `json:"updatedAt,omitempty"`
+
+	// OutputKind Optional immutable artifact output kind. Defaults to oci_image when omitted.
+	OutputKind BuildSourceOutputKind `json:"outputKind,omitempty"`
+	Type       BuildSourceType       `json:"type"`
+	UpdatedAt  *time.Time            `json:"updatedAt,omitempty"`
 }
+
+// BuildSourceOutputKind Optional immutable artifact output kind. Defaults to oci_image when omitted.
+type BuildSourceOutputKind string
 
 // BuildSourceType defines model for BuildSource.Type.
 type BuildSourceType string
@@ -22397,15 +22568,21 @@ type BuildSourceConfig_Variables_AdditionalProperties struct {
 
 // BuildSourceInput defines model for BuildSourceInput.
 type BuildSourceInput struct {
-	BuildImage string               `json:"buildImage,omitempty"`
-	Config     *BuildSourceConfig   `json:"config,omitempty"`
-	DefaultTag string               `json:"defaultTag,omitempty"`
-	Enabled    bool                 `json:"enabled"`
-	ID         string               `json:"id,omitempty"`
-	IsDefault  bool                 `json:"isDefault"`
-	Name       string               `json:"name"`
-	Type       BuildSourceInputType `json:"type"`
+	BuildImage string             `json:"buildImage,omitempty"`
+	Config     *BuildSourceConfig `json:"config,omitempty"`
+	DefaultTag string             `json:"defaultTag,omitempty"`
+	Enabled    bool               `json:"enabled"`
+	ID         string             `json:"id,omitempty"`
+	IsDefault  bool               `json:"isDefault"`
+	Name       string             `json:"name"`
+
+	// OutputKind Optional immutable artifact output kind. Defaults to oci_image when omitted.
+	OutputKind BuildSourceInputOutputKind `json:"outputKind,omitempty"`
+	Type       BuildSourceInputType       `json:"type"`
 }
+
+// BuildSourceInputOutputKind Optional immutable artifact output kind. Defaults to oci_image when omitted.
+type BuildSourceInputOutputKind string
 
 // BuildSourceInputType defines model for BuildSourceInput.Type.
 type BuildSourceInputType string
@@ -24147,14 +24324,14 @@ type DeliveryBatchListEnvelope struct {
 	Data []DeliveryBatch `json:"data"`
 }
 
-// DeliveryBatchTemplateDefinition Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy.
+// DeliveryBatchTemplateDefinition Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies.
 type DeliveryBatchTemplateDefinition struct {
 	ExecutionMode  DeliveryBatchTemplateDefinitionExecutionMode `json:"executionMode"`
 	MaxConcurrency int                                          `json:"maxConcurrency"`
 	Mode           DeliveryBatchTemplateDefinitionMode          `json:"mode"`
 	SchemaVersion  DeliveryBatchTemplateDefinitionSchemaVersion `json:"schemaVersion"`
 
-	// Stages Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan.
+	// Stages Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.
 	Stages        []DeliveryBatchTemplateDefinitionStages `json:"stages"`
 	StopOnFailure bool                                    `json:"stopOnFailure"`
 }
@@ -24740,17 +24917,20 @@ type DeliveryDraftServiceServiceKind string
 
 // DeliveryEnvironment defines model for DeliveryEnvironment.
 type DeliveryEnvironment struct {
-	CreatedAt        time.Time `json:"createdAt"`
-	Enabled          bool      `json:"enabled"`
-	ID               string    `json:"id"`
-	IsProduction     bool      `json:"isProduction"`
-	Key              string    `json:"key"`
-	Name             string    `json:"name"`
-	RequiresApproval bool      `json:"requiresApproval"`
-	SortOrder        int       `json:"sortOrder"`
-	StageLevel       int       `json:"stageLevel"`
-	Tier             string    `json:"tier,omitempty"`
-	UpdatedAt        time.Time `json:"updatedAt"`
+	CreatedAt time.Time `json:"createdAt"`
+	Enabled   bool      `json:"enabled"`
+
+	// FloorPolicy Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
+	FloorPolicy      *DeliveryFloorPolicy `json:"floorPolicy,omitempty"`
+	ID               string               `json:"id"`
+	IsProduction     bool                 `json:"isProduction"`
+	Key              string               `json:"key"`
+	Name             string               `json:"name"`
+	RequiresApproval bool                 `json:"requiresApproval"`
+	SortOrder        int                  `json:"sortOrder"`
+	StageLevel       int                  `json:"stageLevel"`
+	Tier             string               `json:"tier,omitempty"`
+	UpdatedAt        time.Time            `json:"updatedAt"`
 }
 
 // DeliveryEnvironmentListEnvelope Authorized delivery environments in the canonical data array.
@@ -24782,6 +24962,14 @@ type DeliveryExecutionHistoryPage struct {
 
 	// NextCursor Cursor after the last returned authorized record. Omitted when no later page exists. Changing filters starts a new traversal.
 	NextCursor string `json:"nextCursor,omitempty"`
+}
+
+// DeliveryFloorPolicy Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
+type DeliveryFloorPolicy struct {
+	RequireApproval     bool     `json:"requireApproval,omitempty"`
+	RequirePreflight    bool     `json:"requirePreflight,omitempty"`
+	RequireSignedBundle bool     `json:"requireSignedBundle,omitempty"`
+	RequiredTestPlanIDs []string `json:"requiredTestPlanIds,omitempty"`
 }
 
 // DeliveryGitLabPushEvent External GitLab push/tag push webhook payload. Provider extension fields are retained only for signature verification and are never persisted or interpreted as trigger configuration.
@@ -25380,17 +25568,23 @@ type DeliveryWorkflow struct {
 
 // DeliveryWorkflowDefinition defines model for DeliveryWorkflowDefinition.
 type DeliveryWorkflowDefinition struct {
-	MaxConcurrency          int                            `json:"maxConcurrency,omitempty"`
-	Mode                    DeliveryWorkflowDefinitionMode `json:"mode,omitempty"`
-	Name                    string                         `json:"name"`
-	StopOnFailure           *bool                          `json:"stopOnFailure,omitempty"`
-	Targets                 []DeliveryTargetInput          `json:"targets"`
-	WorkflowTemplateID      string                         `json:"workflowTemplateId,omitempty"`
-	WorkflowTemplateVersion int                            `json:"workflowTemplateVersion,omitempty"`
+	MaxConcurrency int                            `json:"maxConcurrency,omitempty"`
+	Mode           DeliveryWorkflowDefinitionMode `json:"mode,omitempty"`
+	Name           string                         `json:"name"`
+
+	// Stages Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.
+	Stages                  []DeliveryWorkflowDefinitionStages `json:"stages,omitempty"`
+	StopOnFailure           *bool                              `json:"stopOnFailure,omitempty"`
+	Targets                 []DeliveryTargetInput              `json:"targets"`
+	WorkflowTemplateID      string                             `json:"workflowTemplateId,omitempty"`
+	WorkflowTemplateVersion int                                `json:"workflowTemplateVersion,omitempty"`
 }
 
 // DeliveryWorkflowDefinitionMode defines model for DeliveryWorkflowDefinition.Mode.
 type DeliveryWorkflowDefinitionMode string
+
+// DeliveryWorkflowDefinitionStages defines model for DeliveryWorkflowDefinition.Stages.
+type DeliveryWorkflowDefinitionStages string
 
 // DeliveryWorkflowDocument defines model for DeliveryWorkflowDocument.
 type DeliveryWorkflowDocument struct {
@@ -30744,6 +30938,12 @@ type KubernetesCronJobSuspendInput struct {
 	Suspend bool `json:"suspend"`
 }
 
+// KubernetesCronJobTriggerInput Optional preconditions and name override for triggering a one-off Job from a CronJob.
+type KubernetesCronJobTriggerInput struct {
+	ExpectedUID string `json:"expectedUid,omitempty"`
+	JobName     string `json:"jobName,omitempty"`
+}
+
 // KubernetesCustomResource defines model for KubernetesCustomResource.
 type KubernetesCustomResource struct {
 	AgeSeconds     int64                `json:"ageSeconds"`
@@ -31762,6 +31962,12 @@ type KubernetesJobDetailEnvelope struct {
 // KubernetesJobListEnvelope defines model for KubernetesJobListEnvelope.
 type KubernetesJobListEnvelope struct {
 	Items []KubernetesJob `json:"items"`
+}
+
+// KubernetesJobRerunInput Optional preconditions and name override for rerunning a Job as a new Job instance.
+type KubernetesJobRerunInput struct {
+	ExpectedUID string `json:"expectedUid,omitempty"`
+	JobName     string `json:"jobName,omitempty"`
 }
 
 // KubernetesLease defines model for KubernetesLease.
@@ -41819,12 +42025,15 @@ type ReleaseBundleListEnvelope struct {
 
 // ReleasePolicy defines model for ReleasePolicy.
 type ReleasePolicy struct {
-	ActionKind            string   `json:"actionKind,omitempty"`
-	ApproverRoles         []string `json:"approverRoles,omitempty"`
-	AutoRollback          bool     `json:"autoRollback,omitempty"`
-	RequiresApproval      bool     `json:"requiresApproval,omitempty"`
-	RolloutTimeoutSeconds int      `json:"rolloutTimeoutSeconds,omitempty"`
-	VerificationMode      string   `json:"verificationMode,omitempty"`
+	ActionKind    string   `json:"actionKind,omitempty"`
+	ApproverRoles []string `json:"approverRoles,omitempty"`
+	AutoRollback  bool     `json:"autoRollback,omitempty"`
+
+	// FloorPolicy Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
+	FloorPolicy           *DeliveryFloorPolicy `json:"floorPolicy,omitempty"`
+	RequiresApproval      bool                 `json:"requiresApproval,omitempty"`
+	RolloutTimeoutSeconds int                  `json:"rolloutTimeoutSeconds,omitempty"`
+	VerificationMode      string               `json:"verificationMode,omitempty"`
 }
 
 // ReleaseRecord defines model for ReleaseRecord.
@@ -48909,6 +49118,12 @@ type SetKubernetesCronJobSuspendParams struct {
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
+// TriggerKubernetesCronJobParams defines parameters for TriggerKubernetesCronJob.
+type TriggerKubernetesCronJobParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
 // GetKubernetesCronJobYamlParams defines parameters for GetKubernetesCronJobYaml.
 type GetKubernetesCronJobYamlParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
@@ -49015,6 +49230,12 @@ type GetKubernetesJobMetricsParams struct {
 
 	// StepSeconds Requested step. The server may increase it to keep the response below 1440 points per series.
 	StepSeconds KubernetesMetricsStepSecondsQuery `form:"stepSeconds,omitempty" json:"stepSeconds,omitempty"`
+}
+
+// RerunKubernetesJobParams defines parameters for RerunKubernetesJob.
+type RerunKubernetesJobParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
 // GetKubernetesJobYamlParams defines parameters for GetKubernetesJobYaml.
@@ -51193,6 +51414,12 @@ type PreflightKubernetesResourceYamlConditionalJSONRequestBody = KubernetesCondi
 
 // SetKubernetesCronJobSuspendJSONRequestBody defines body for SetKubernetesCronJobSuspend for application/json ContentType.
 type SetKubernetesCronJobSuspendJSONRequestBody = KubernetesCronJobSuspendInput
+
+// TriggerKubernetesCronJobJSONRequestBody defines body for TriggerKubernetesCronJob for application/json ContentType.
+type TriggerKubernetesCronJobJSONRequestBody = KubernetesCronJobTriggerInput
+
+// RerunKubernetesJobJSONRequestBody defines body for RerunKubernetesJob for application/json ContentType.
+type RerunKubernetesJobJSONRequestBody = KubernetesJobRerunInput
 
 // ExecuteKubernetesPodArgvJSONRequestBody defines body for ExecuteKubernetesPodArgv for application/json ContentType.
 type ExecuteKubernetesPodArgvJSONRequestBody = KubernetesPodArgvInput

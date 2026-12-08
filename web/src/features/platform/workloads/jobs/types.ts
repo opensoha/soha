@@ -34,4 +34,9 @@ export interface JobTarget {
   readonly name: string
 }
 
+export interface RerunJobVariables extends JobTarget {
+  readonly expectedUid?: string
+  readonly jobName?: string
+}
+
 export type { Pod, WorkloadRelation }

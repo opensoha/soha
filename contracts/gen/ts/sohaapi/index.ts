@@ -14118,6 +14118,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clusters/{clusterID}/workloads/cronjobs/{cronJobName}/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger a one-off Kubernetes Job from a CronJob */
+        post: operations["triggerKubernetesCronJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/workloads/jobs/{jobName}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a new Kubernetes Job cloning an existing Job pod template */
+        post: operations["rerunKubernetesJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clusters/{clusterID}/network/httproutes/{name}": {
         parameters: {
             query?: never;
@@ -25888,6 +25922,11 @@ export interface components {
             name: string;
             /** @enum {string} */
             type: "repo_dockerfile" | "platform_build_template" | "external_pipeline" | "repo_buildpacks";
+            /**
+             * @description Optional immutable artifact output kind. Defaults to oci_image when omitted.
+             * @enum {string}
+             */
+            outputKind?: "oci_image" | "file_artifact" | "app_package";
             enabled: boolean;
             isDefault: boolean;
             buildImage?: string;
@@ -25903,6 +25942,11 @@ export interface components {
             name: string;
             /** @enum {string} */
             type: "repo_dockerfile" | "platform_build_template" | "external_pipeline" | "repo_buildpacks";
+            /**
+             * @description Optional immutable artifact output kind. Defaults to oci_image when omitted.
+             * @enum {string}
+             */
+            outputKind?: "oci_image" | "file_artifact" | "app_package";
             enabled: boolean;
             isDefault: boolean;
             buildImage?: string;
@@ -26173,6 +26217,11 @@ export interface components {
             description?: string;
             /** @enum {string} */
             serviceKind: "kubernetes_workload" | "helm_release" | "external_service" | "job";
+            /**
+             * @description Optional orthogonal service role. Derived from serviceKind when omitted.
+             * @enum {string}
+             */
+            serviceRole?: "service" | "job" | "artifact_package" | "external";
             ownerTeam?: string;
             repositoryId?: string;
             repositoryProvider?: string;
@@ -26200,6 +26249,11 @@ export interface components {
             description?: string;
             /** @enum {string} */
             serviceKind: "kubernetes_workload" | "helm_release" | "external_service" | "job";
+            /**
+             * @description Optional orthogonal service role. Derived from serviceKind when omitted.
+             * @enum {string}
+             */
+            serviceRole?: "service" | "job" | "artifact_package" | "external";
             ownerTeam?: string;
             repositoryId?: string;
             repositoryProvider?: string;
@@ -26231,6 +26285,13 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates. */
+        DeliveryFloorPolicy: {
+            requirePreflight?: boolean;
+            requireApproval?: boolean;
+            requiredTestPlanIds?: string[];
+            requireSignedBundle?: boolean;
+        };
         ReleasePolicy: {
             actionKind?: string;
             requiresApproval?: boolean;
@@ -26238,6 +26299,7 @@ export interface components {
             autoRollback?: boolean;
             rolloutTimeoutSeconds?: number;
             verificationMode?: string;
+            floorPolicy?: components["schemas"]["DeliveryFloorPolicy"];
         };
         DeliveryEnvironment: {
             id: string;
@@ -26248,6 +26310,7 @@ export interface components {
             sortOrder: number;
             isProduction: boolean;
             requiresApproval: boolean;
+            floorPolicy?: components["schemas"]["DeliveryFloorPolicy"];
             enabled: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -27883,6 +27946,8 @@ export interface components {
             maxConcurrency?: number;
             workflowTemplateId?: string;
             workflowTemplateVersion?: number;
+            /** @description Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed. */
+            stages?: ("build" | "plan" | "preflight" | "test_plan" | "manual_approval" | "deploy" | "publish" | "health" | "notify" | "rollback")[];
             targets: components["schemas"]["DeliveryTargetInput"][];
         };
         DeliveryWorkflowInput: {
@@ -27926,14 +27991,14 @@ export interface components {
             manifestBindingId?: string;
             manifestRevision?: number;
         };
-        /** @description Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy. */
+        /** @description Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies. */
         DeliveryBatchTemplateDefinition: {
             /** @enum {string} */
             mode: "delivery_batch";
             /** @enum {integer} */
-            schemaVersion: 1;
-            /** @description Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan. */
-            stages: ("build" | "plan" | "deploy" | "health")[];
+            schemaVersion: 1 | 2;
+            /** @description Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies. */
+            stages: ("build" | "plan" | "preflight" | "test_plan" | "manual_approval" | "deploy" | "publish" | "health" | "notify" | "rollback")[];
             /** @enum {string} */
             executionMode: "service_serial" | "build_all_then_deploy";
             stopOnFailure: boolean;
@@ -32242,6 +32307,16 @@ export interface components {
         };
         KubernetesCronJobSuspendInput: {
             suspend: boolean;
+        };
+        /** @description Optional preconditions and name override for triggering a one-off Job from a CronJob. */
+        KubernetesCronJobTriggerInput: {
+            expectedUid?: string;
+            jobName?: string;
+        };
+        /** @description Optional preconditions and name override for rerunning a Job as a new Job instance. */
+        KubernetesJobRerunInput: {
+            expectedUid?: string;
+            jobName?: string;
         };
         KubernetesSecretDetail: {
             name: string;
@@ -44006,6 +44081,7 @@ export type ApplicationService = components['schemas']['ApplicationService'];
 export type ApplicationServiceInput = components['schemas']['ApplicationServiceInput'];
 export type BuildPolicy = components['schemas']['BuildPolicy'];
 export type ResourceSelector = components['schemas']['ResourceSelector'];
+export type DeliveryFloorPolicy = components['schemas']['DeliveryFloorPolicy'];
 export type ReleasePolicy = components['schemas']['ReleasePolicy'];
 export type DeliveryEnvironment = components['schemas']['DeliveryEnvironment'];
 export type ResourceRelationSource = components['schemas']['ResourceRelationSource'];
@@ -44626,6 +44702,8 @@ export type KubernetesResourceYamlInput = components['schemas']['KubernetesResou
 export type KubernetesConfigMapDataInput = components['schemas']['KubernetesConfigMapDataInput'];
 export type KubernetesSecretDataInput = components['schemas']['KubernetesSecretDataInput'];
 export type KubernetesCronJobSuspendInput = components['schemas']['KubernetesCronJobSuspendInput'];
+export type KubernetesCronJobTriggerInput = components['schemas']['KubernetesCronJobTriggerInput'];
+export type KubernetesJobRerunInput = components['schemas']['KubernetesJobRerunInput'];
 export type KubernetesSecretDetail = components['schemas']['KubernetesSecretDetail'];
 export type KubernetesSecretDetailEnvelope = components['schemas']['KubernetesSecretDetailEnvelope'];
 export type KubernetesConfigMapDetail = components['schemas']['KubernetesConfigMapDetail'];
@@ -75778,6 +75856,78 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    triggerKubernetesCronJob: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                cronJobName: components["parameters"]["KubernetesCronJobName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["KubernetesCronJobTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description Created one-off Kubernetes Job detail. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesJobDetailEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            501: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rerunKubernetesJob: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                jobName: components["parameters"]["KubernetesJobName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["KubernetesJobRerunInput"];
+            };
+        };
+        responses: {
+            /** @description Created rerun Kubernetes Job detail. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesJobDetailEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            501: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

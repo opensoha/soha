@@ -1,4 +1,5 @@
 import { api } from '@/services/api-client'
+import type { ApiResponse } from '@/types'
 import { buildWorkloadItemPath } from '@/features/platform/workloads/shared/paths'
 import {
   getWorkloadDetail,
@@ -8,7 +9,7 @@ import {
   listWorkloads,
 } from '@/features/platform/workloads/shared/api'
 import type { WorkloadEvent } from '@/features/platform/workloads/shared/types'
-import type { Job, JobDetail, JobTarget } from './types'
+import type { Job, JobDetail, JobTarget, RerunJobVariables } from './types'
 
 const jobKind = 'jobs' as const
 
@@ -34,6 +35,30 @@ export async function listJobEvents(target: JobTarget): Promise<WorkloadEvent[]>
       event.involvedName === name &&
       (!event.involvedKind || event.involvedKind.toLowerCase() === 'job'),
   )
+}
+
+function jobSubresourcePath(target: JobTarget, subresource: 'rerun') {
+  const itemPath = buildWorkloadItemPath(jobKind, target.scope, target.name)
+  const queryIndex = itemPath.indexOf('?')
+  const item = queryIndex === -1 ? itemPath : itemPath.slice(0, queryIndex)
+  const query = queryIndex === -1 ? '' : itemPath.slice(queryIndex)
+  return `${item}/${subresource}${query}`
+}
+
+export async function rerunJob({
+  scope,
+  name,
+  expectedUid,
+  jobName,
+}: RerunJobVariables): Promise<JobDetail> {
+  const payload: { expectedUid?: string; jobName?: string } = {}
+  if (expectedUid?.trim()) payload.expectedUid = expectedUid.trim()
+  if (jobName?.trim()) payload.jobName = jobName.trim()
+  const response = await api.post<ApiResponse<JobDetail>>(
+    jobSubresourcePath({ scope, name }, 'rerun'),
+    payload,
+  )
+  return response.data
 }
 
 export async function deleteJob(target: JobTarget): Promise<void> {

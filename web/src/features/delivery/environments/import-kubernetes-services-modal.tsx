@@ -65,6 +65,26 @@ function workloadKey(item: DeliveryTargetCandidate) {
   ].join('/')
 }
 
+const MANAGED_NATIVE_IMPORT_KINDS = new Set<string>([
+  'Deployment',
+  'StatefulSet',
+  'DaemonSet',
+  'CronJob',
+  'Job',
+])
+
+function isEligibleForManagedHandoff(item: DeliveryTargetCandidate) {
+  const externallyManaged = (item.source as { externallyManaged?: boolean } | undefined)
+    ?.externallyManaged
+  return (
+    MANAGED_NATIVE_IMPORT_KINDS.has(item.workloadKind) &&
+    Boolean(item.source?.resource.uid) &&
+    Boolean(item.source?.specDigest) &&
+    !externallyManaged &&
+    !(item.source?.owners?.length)
+  )
+}
+
 function singleTag(value?: string[]) {
   return String(value?.[0] ?? '').trim()
 }
@@ -158,7 +178,13 @@ export function ImportKubernetesServicesModal({
     return helmReleases.filter((item) => keys.has(item.name))
   }, [helmReleases, selectedKeys])
   const selectedCount = source === 'helm' ? selectedHelmReleases.length : selectedWorkloads.length
-  const managedKubernetesAllowed = false
+  const managedKubernetesAllowed =
+    selectedWorkloads.length > 0 && selectedWorkloads.every(isEligibleForManagedHandoff)
+  const effectiveOwnershipMode: OwnershipMode =
+    ownershipMode === 'managed' &&
+    (mappedServices || (source === 'kubernetes' && !managedKubernetesAllowed))
+      ? 'observe_only'
+      : ownershipMode
 
   const environmentOptions = useMemo(
     () =>
@@ -319,7 +345,7 @@ export function ImportKubernetesServicesModal({
       applicationName,
       environmentKey,
       environmentName: environmentKey,
-      ownershipMode,
+      ownershipMode: effectiveOwnershipMode,
     }
     if (source === 'helm') {
       helmImportMutation.mutate(
@@ -575,12 +601,12 @@ export function ImportKubernetesServicesModal({
                 <ContextFeedback
                   type="info"
                   showIcon
-                  title={ownershipMode === 'managed' ? '托管发布' : '仅观察模式'}
+                  title={effectiveOwnershipMode === 'managed' ? '托管发布' : '仅观察模式'}
                   description={
-                    ownershipMode === 'managed'
+                    effectiveOwnershipMode === 'managed'
                       ? source === 'helm'
                         ? '导入后可通过完整 Values YAML 发布 Helm Release。'
-                        : '导入后可更新 Deployment 镜像并执行回滚。'
+                        : '导入前将实时核验 live UID 与 specDigest，并确认无外部控制器归属后再开启托管发布。'
                       : '导入后目标禁用，不会修改集群资源。'
                   }
                 />
@@ -612,13 +638,15 @@ export function ImportKubernetesServicesModal({
                 ) : null}
                 {source === 'kubernetes' ? (
                   <Typography.Text type="secondary">
-                    先建立观察关联。托管发布需另行确认控制权并完成资源身份预检。
+                    {managedKubernetesAllowed
+                      ? '所选工作负载均无外部控制器归属，可直接选择“托管发布”（服务端将强校验 live UID 与 specDigest），或保持“只读观察”。'
+                      : '含外部控制器归属或自定义资源时仅支持只读观察，防止双写冲突。'}
                   </Typography.Text>
                 ) : null}
                 <Form.Item label="管理方式">
                   <Segmented
                     block
-                    value={ownershipMode}
+                    value={effectiveOwnershipMode}
                     options={[
                       { value: 'observe_only', label: '只读观察' },
                       {

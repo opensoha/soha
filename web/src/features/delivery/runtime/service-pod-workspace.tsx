@@ -29,6 +29,10 @@ import {
   podQueries,
   podKeys,
   deploymentMutations,
+  statefulSetMutations,
+  daemonSetMutations,
+  cronJobMutations,
+  jobMutations,
   useClusterCapabilityForCluster,
   useRealtimeSessionDock,
   buildClusterScopedPath,
@@ -331,6 +335,14 @@ export function ServiceRuntimeSummary({
   )
 }
 
+const NATIVE_ACTION_WORKLOAD_KINDS = new Set([
+  'Deployment',
+  'StatefulSet',
+  'DaemonSet',
+  'CronJob',
+  'Job',
+])
+
 export function ServiceRuntimeActions({
   applicationId,
   workloads: inputWorkloads,
@@ -341,7 +353,9 @@ export function ServiceRuntimeActions({
   workloads: ApplicationRuntimeWorkload[]
 }) {
   const workloads = inputWorkloads.filter(
-    (workload) => workload.workloadKind === 'Deployment' && !workload.sourceStatus,
+    (workload) =>
+      NATIVE_ACTION_WORKLOAD_KINDS.has(workload.workloadKind) &&
+      (!workload.sourceStatus || ['linked', 'changed'].includes(workload.sourceStatus)),
   )
   const text = useText()
   const { localeCode } = useI18n()
@@ -355,10 +369,30 @@ export function ServiceRuntimeActions({
   )
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const canReadRuntime = hasPermission(permissions, 'delivery.applications.view')
-  const canRestart = hasPermission(permissions, 'delivery.application.update')
+  const canRestartDeployment = hasPermission(permissions, 'delivery.application.update')
+  const canRestartStatefulSet = hasPermission(permissions, 'platform.workloads.stateful-sets.restart')
+  const canScaleStatefulSet = hasPermission(permissions, 'platform.workloads.stateful-sets.scale')
+  const canRestartDaemonSet = hasPermission(permissions, 'platform.workloads.daemon-sets.restart')
+  const canSuspendCronJob = hasPermission(permissions, 'platform.workloads.cron-jobs.suspend')
+  const canTriggerCronJob =
+    hasPermission(permissions, 'platform.workloads.cron-jobs.view') &&
+    hasPermission(permissions, 'platform.workloads.jobs.create')
+  const canRerunJob =
+    hasPermission(permissions, 'platform.workloads.jobs.view') &&
+    hasPermission(permissions, 'platform.workloads.jobs.create')
   const client = useQueryClient()
+  const invalidateDelivery = () => {
+    void client.invalidateQueries({ queryKey: deliveryKeys.workloads.all })
+    void client.invalidateQueries({ queryKey: deliveryKeys.applications.all })
+  }
   const restart = useMutation(deliveryMutations.workloads.restart(client))
   const scale = useMutation(deploymentMutations.scale(client))
+  const restartStatefulSet = useMutation(statefulSetMutations.restart(client))
+  const scaleStatefulSet = useMutation(statefulSetMutations.scale(client))
+  const restartDaemonSet = useMutation(daemonSetMutations.restart(client))
+  const suspendCronJob = useMutation(cronJobMutations.suspend(client))
+  const triggerCronJob = useMutation(cronJobMutations.trigger(client))
+  const rerunJob = useMutation(jobMutations.rerun(client))
   const queries = useQueries({
     queries: workloads.map((workload) =>
       deliveryQueries.workloads.runtime(
@@ -371,88 +405,232 @@ export function ServiceRuntimeActions({
       ),
     ),
   })
+  const mutationError =
+    restart.error ??
+    restartStatefulSet.error ??
+    restartDaemonSet.error ??
+    suspendCronJob.error ??
+    triggerCronJob.error ??
+    rerunJob.error
+  const activeScale = scaleTarget?.workloadKind === 'StatefulSet' ? scaleStatefulSet : scale
   if (!canReadRuntime || !workloads.length) return null
   return (
     <div className="soha-service-runtime-actions">
-      {workloads.map((workload, index) => (
-        <div
-          key={[workload.clusterId, workload.namespace, workload.workloadName].join('/')}
-          className="soha-service-runtime-action-group"
-        >
-          {canRestart && workload.workloadKind === 'Deployment' ? (
-            <Popconfirm
-              title={
-                (queries[index].data?.environment?.isProduction
-                  ? text('确认重启生产实例 ', 'Restart production workload ')
-                  : text('确认重启 ', 'Restart ')) +
-                workload.workloadName +
-                '？'
-              }
-              description={
-                (queries[index].data?.environment?.isProduction ? 'PROD · ' : '') +
-                (queries[index].data?.environment?.name || workload.applicationEnvironmentId) +
-                ' · ' +
-                workload.clusterId +
-                '/' +
-                workload.namespace
-              }
-              okText={
-                queries[index].data?.environment?.isProduction
-                  ? text('重启生产实例', 'Restart production workload')
-                  : text('重启', 'Restart')
-              }
-              onConfirm={() =>
-                restart.mutate({
-                  clusterId: workload.clusterId,
-                  namespace: workload.namespace,
-                  workloadName: workload.workloadName,
-                })
-              }
-            >
-              <Button
-                icon={<ReloadOutlined />}
-                loading={restart.isPending}
-                disabled={queries[index].isPending || queries[index].isError}
+      {workloads.map((workload, index) => {
+        const detail = queries[index].data
+        const allowedActions = detail?.deployment?.allowedActions ?? []
+        const isProduction = Boolean(detail?.environment?.isProduction)
+        const targetScope = toScopeKey(workload.clusterId, workload.namespace)
+        const targetDesc =
+          (isProduction ? 'PROD · ' : '') +
+          (detail?.environment?.name || workload.applicationEnvironmentId) +
+          ' · ' +
+          workload.clusterId +
+          '/' +
+          workload.namespace
+        const suffix = labelTargets || workloads.length > 1 ? ` ${workload.workloadName}` : ''
+        const isDeployment = workload.workloadKind === 'Deployment'
+        const isStatefulSet = workload.workloadKind === 'StatefulSet'
+        const isDaemonSet = workload.workloadKind === 'DaemonSet'
+        const isCronJob = workload.workloadKind === 'CronJob'
+        const isJob = workload.workloadKind === 'Job'
+        const allowDeploymentLegacy = isDeployment && !workload.sourceStatus
+        const showRestart =
+          (allowDeploymentLegacy && canRestartDeployment) ||
+          (isDeployment &&
+            Boolean(workload.sourceStatus) &&
+            canRestartDeployment &&
+            allowedActions.includes('restart')) ||
+          (isStatefulSet && canRestartStatefulSet && allowedActions.includes('restart')) ||
+          (isDaemonSet && canRestartDaemonSet && allowedActions.includes('restart'))
+        const showScale =
+          (allowDeploymentLegacy && canRestartDeployment) ||
+          (isDeployment &&
+            Boolean(workload.sourceStatus) &&
+            canRestartDeployment &&
+            allowedActions.includes('scale')) ||
+          (isStatefulSet && canScaleStatefulSet && allowedActions.includes('scale'))
+        const showCronSuspend =
+          isCronJob && canSuspendCronJob && allowedActions.includes('suspend')
+        const showCronTrigger =
+          isCronJob && canTriggerCronJob && allowedActions.includes('trigger')
+        const showJobRerun = isJob && canRerunJob && allowedActions.includes('rerun')
+        const cronSuspended = detail?.deployment?.strategy === 'Suspended'
+        return (
+          <div
+            key={[workload.clusterId, workload.namespace, workload.workloadName].join('/')}
+            className="soha-service-runtime-action-group"
+          >
+            {showRestart ? (
+              <Popconfirm
+                title={
+                  (isProduction
+                    ? text('确认重启生产实例 ', 'Restart production workload ')
+                    : text('确认重启 ', 'Restart ')) +
+                  workload.workloadName +
+                  '？'
+                }
+                description={targetDesc}
+                okText={
+                  isProduction
+                    ? text('重启生产实例', 'Restart production workload')
+                    : text('重启', 'Restart')
+                }
+                onConfirm={() => {
+                  if (isStatefulSet) {
+                    restartStatefulSet.mutate(
+                      { scope: targetScope, name: workload.workloadName },
+                      { onSuccess: invalidateDelivery },
+                    )
+                    return
+                  }
+                  if (isDaemonSet) {
+                    restartDaemonSet.mutate(
+                      { scope: targetScope, name: workload.workloadName },
+                      { onSuccess: invalidateDelivery },
+                    )
+                    return
+                  }
+                  restart.mutate({
+                    clusterId: workload.clusterId,
+                    namespace: workload.namespace,
+                    workloadName: workload.workloadName,
+                  })
+                }}
               >
-                {text('重启', 'Restart')}
-                {labelTargets || workloads.length > 1 ? ` ${workload.workloadName}` : ''}
-              </Button>
-            </Popconfirm>
-          ) : null}
-          {canRestart && workload.workloadKind === 'Deployment' ? (
-            <Button
-              disabled={
-                queries[index].isPending ||
-                queries[index].isError ||
-                !queries[index].data?.deployment?.allowedActions?.includes('scale')
-              }
-              onClick={() => {
-                setScaleIndex(index)
-                setReplicas(
-                  queries[index].data?.deployment?.desiredReplicas ?? workload.desiredReplicas,
-                )
-                scale.reset()
-              }}
-            >
-              {text('扩缩容', 'Scale')}
-              {labelTargets || workloads.length > 1 ? ` ${workload.workloadName}` : ''}
-            </Button>
-          ) : null}
-          {queries[index].isError ? (
-            <ManagementState
-              compact
-              kind="error"
-              actions={
-                <Button onClick={() => void queries[index].refetch()}>
-                  {text('重试', 'Retry')}
+                <Button
+                  icon={<ReloadOutlined />}
+                  loading={
+                    restart.isPending || restartStatefulSet.isPending || restartDaemonSet.isPending
+                  }
+                  disabled={queries[index].isPending || queries[index].isError}
+                >
+                  {text('重启', 'Restart')}
+                  {suffix}
                 </Button>
-              }
-            />
-          ) : null}
-        </div>
-      ))}
-      {restart.isError ? (
-        <ManagementState compact kind="error" description={restart.error.message} />
+              </Popconfirm>
+            ) : null}
+            {showScale ? (
+              <Button
+                disabled={
+                  queries[index].isPending ||
+                  queries[index].isError ||
+                  !allowedActions.includes('scale')
+                }
+                onClick={() => {
+                  setScaleIndex(index)
+                  setReplicas(detail?.deployment?.desiredReplicas ?? workload.desiredReplicas)
+                  scale.reset()
+                  scaleStatefulSet.reset()
+                }}
+              >
+                {text('扩缩容', 'Scale')}
+                {suffix}
+              </Button>
+            ) : null}
+            {showCronSuspend ? (
+              <Popconfirm
+                title={
+                  cronSuspended
+                    ? text(`确认恢复定时任务 ${workload.workloadName}？`, `Resume ${workload.workloadName}?`)
+                    : text(`确认暂停定时任务 ${workload.workloadName}？`, `Suspend ${workload.workloadName}?`)
+                }
+                description={targetDesc}
+                okText={cronSuspended ? text('恢复调度', 'Resume') : text('暂停调度', 'Suspend')}
+                onConfirm={() =>
+                  suspendCronJob.mutate(
+                    { scope: targetScope, name: workload.workloadName, suspend: !cronSuspended },
+                    { onSuccess: invalidateDelivery },
+                  )
+                }
+              >
+                <Button
+                  loading={suspendCronJob.isPending}
+                  disabled={queries[index].isPending || queries[index].isError}
+                >
+                  {cronSuspended ? text('恢复调度', 'Resume') : text('暂停调度', 'Suspend')}
+                  {suffix}
+                </Button>
+              </Popconfirm>
+            ) : null}
+            {showCronTrigger ? (
+              <Popconfirm
+                title={
+                  (isProduction
+                    ? text('确认立即触发生产定时任务 ', 'Trigger production CronJob ')
+                    : text('确认立即触发定时任务 ', 'Trigger CronJob ')) +
+                  workload.workloadName +
+                  '？'
+                }
+                description={targetDesc}
+                okText={text('立即触发', 'Trigger now')}
+                onConfirm={() =>
+                  triggerCronJob.mutate(
+                    {
+                      scope: targetScope,
+                      name: workload.workloadName,
+                      expectedUid: workload.source?.resource?.uid,
+                    },
+                    { onSuccess: invalidateDelivery },
+                  )
+                }
+              >
+                <Button
+                  loading={triggerCronJob.isPending}
+                  disabled={queries[index].isPending || queries[index].isError}
+                >
+                  {text('立即触发一次', 'Trigger once')}
+                  {suffix}
+                </Button>
+              </Popconfirm>
+            ) : null}
+            {showJobRerun ? (
+              <Popconfirm
+                title={
+                  (isProduction
+                    ? text('确认重新运行生产任务 ', 'Rerun production Job ')
+                    : text('确认重新运行任务 ', 'Rerun Job ')) +
+                  workload.workloadName +
+                  '？'
+                }
+                description={targetDesc}
+                okText={text('重新运行', 'Rerun')}
+                onConfirm={() =>
+                  rerunJob.mutate(
+                    {
+                      scope: targetScope,
+                      name: workload.workloadName,
+                      expectedUid: workload.source?.resource?.uid,
+                    },
+                    { onSuccess: invalidateDelivery },
+                  )
+                }
+              >
+                <Button
+                  loading={rerunJob.isPending}
+                  disabled={queries[index].isPending || queries[index].isError}
+                >
+                  {text('重新运行', 'Rerun')}
+                  {suffix}
+                </Button>
+              </Popconfirm>
+            ) : null}
+            {queries[index].isError ? (
+              <ManagementState
+                compact
+                kind="error"
+                actions={
+                  <Button onClick={() => void queries[index].refetch()}>
+                    {text('重试', 'Retry')}
+                  </Button>
+                }
+              />
+            ) : null}
+          </div>
+        )
+      })}
+      {mutationError ? (
+        <ManagementState compact kind="error" description={mutationError.message} />
       ) : null}
       <Modal
         title={
@@ -462,7 +640,7 @@ export function ServiceRuntimeActions({
         }
         open={scaleIndex !== null}
         onCancel={() => setScaleIndex(null)}
-        confirmLoading={scale.isPending}
+        confirmLoading={activeScale.isPending}
         okText={text('确认扩缩容', 'Confirm scale')}
         okButtonProps={{
           disabled:
@@ -487,7 +665,7 @@ export function ServiceRuntimeActions({
             !queries[scaleIndex].data?.deployment?.allowedActions?.includes('scale')
           )
             return
-          scale.mutate(
+          activeScale.mutate(
             {
               scope: toScopeKey(scaleTarget.clusterId, scaleTarget.namespace),
               name: scaleTarget.workloadName,
@@ -496,8 +674,7 @@ export function ServiceRuntimeActions({
             {
               onSuccess: () => {
                 setScaleIndex(null)
-                void client.invalidateQueries({ queryKey: deliveryKeys.workloads.all })
-                void client.invalidateQueries({ queryKey: deliveryKeys.applications.all })
+                invalidateDelivery()
               },
             },
           )
@@ -525,8 +702,8 @@ export function ServiceRuntimeActions({
           </p>
         ) : null}
         {capability.disabled ? <p>{capability.reason}</p> : null}
-        {scale.isError ? (
-          <ManagementState compact kind="error" description={scale.error.message} />
+        {activeScale.isError ? (
+          <ManagementState compact kind="error" description={activeScale.error.message} />
         ) : null}
       </Modal>
     </div>

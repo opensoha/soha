@@ -92,6 +92,12 @@ func visibleDeliveryDependencies(dependencies []string, visible map[string]bool)
 }
 
 func deliveryVisibleStatus(nodes []domainworkflow.NodeRun) string {
+	hasHealth := make(map[string]bool)
+	for _, node := range nodes {
+		if node.Stage == "health" {
+			hasHealth[node.TargetID] = true
+		}
+	}
 	completed, failed, canceled := 0, false, false
 	for _, node := range nodes {
 		switch node.Status {
@@ -104,7 +110,7 @@ func deliveryVisibleStatus(nodes []domainworkflow.NodeRun) string {
 		case "canceled":
 			canceled = true
 		case "completed":
-			if node.Stage == "health" || node.Stage == "barrier" {
+			if node.Stage == "health" || node.Stage == "barrier" || node.Stage == "deploy" && !hasHealth[node.TargetID] {
 				completed++
 			}
 		}

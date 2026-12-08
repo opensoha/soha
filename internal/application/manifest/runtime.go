@@ -79,6 +79,9 @@ func (s *DeclarativeService) Preflight(ctx context.Context, principal domainiden
 	if err != nil {
 		return domaindelivery.ExecutionTask{}, err
 	}
+	if err := s.validateStatefulSetPreflight(ctx, principal, binding, rendered.Documents); err != nil {
+		return domaindelivery.ExecutionTask{}, err
+	}
 	generation := int64(rendered.Revision)
 	if generation < 1 {
 		generation = 1

@@ -21,6 +21,26 @@ func deliveryTestTargets(count int) []domainworkflow.DeliveryTargetSnapshot {
 	return items
 }
 
+func TestDynamicDeliveryDAGRetainsPlanWithoutHealth(t *testing.T) {
+	targets := deliveryTestTargets(1)
+	definition := domainworkflow.DeliveryWorkflowDefinition{Name: "fast", Stages: []string{"build", "deploy"}, Targets: []domainworkflow.DeliveryTargetInput{targets[0].Target}}
+	definition, err := normalizeDeliveryDefinition(definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dag, err := compileDeliveryDAG(definition, targets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dag.Nodes) != 3 || dag.Nodes[0].Stage != "build" || dag.Nodes[1].Stage != "plan" || dag.Nodes[2].Stage != "deploy" {
+		t.Fatalf("DAG nodes = %+v", dag.Nodes)
+	}
+	definition.Stages = []string{"deploy", "preflight"}
+	if _, err := normalizeDeliveryDefinition(definition); err == nil {
+		t.Fatal("explicit stages accepted out of order")
+	}
+}
+
 func TestTemplateAdoptionUsesWaveDAGWithoutBuildOrHealth(t *testing.T) {
 	targets := deliveryTestTargets(4)
 	definition := domainworkflow.DeliveryWorkflowDefinition{Name: "adopt", Mode: domainworkflow.DeliveryModeBuildAll}
