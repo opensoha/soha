@@ -6,7 +6,13 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 import { tableRowActionMenuRule } from './scripts/eslint-rules/table-row-action-menu.mjs'
-import { noToolbarSmallControlsRule } from './scripts/eslint-rules/layout-safety.mjs'
+import { tableCellFormatRule } from './scripts/eslint-rules/table-cell-format.mjs'
+import {
+  noCardWrappedStandaloneTableRule,
+  noToolbarSmallControlsRule,
+  standardPageShellRule,
+} from './scripts/eslint-rules/layout-safety.mjs'
+import { restrainedExplanatoryCopyRule } from './scripts/eslint-rules/restrained-explanatory-copy.mjs'
 
 const ROW_ACTION_MENU_ENFORCED_FILES = [
   'src/utils/table-columns.ts',
@@ -116,111 +122,12 @@ const sohaStylePlugin = {
 
 const sohaUiPlugin = {
   rules: {
-    'restrained-explanatory-copy': {
-      meta: {
-        type: 'problem',
-        docs: {
-          description:
-            'Keep page/section titles and action menus restrained; present optional inline explanations via a ? (QuestionCircleOutlined) trigger.',
-        },
-        schema: [],
-      },
-      create(context) {
-        const DECO_CLASS_RE =
-          /\bsoha-[a-z0-9-]*(?:masthead|subaccent|page-subtitle|page-description|editorial-eyebrow)\b/
-
-        function hasHelpOverlayAncestor(node) {
-          let current = node.parent
-          while (current) {
-            if (
-              current.type === 'JSXElement' &&
-              current.openingElement.name.type === 'JSXIdentifier'
-            ) {
-              const tag = current.openingElement.name.name
-              if (tag === 'Tooltip' || tag === 'Popover') return true
-              if (
-                tag === 'ManagementIconButton' &&
-                current.openingElement.attributes.some(
-                  (attr) => attr.type === 'JSXAttribute' && attr.name?.name === 'tooltip',
-                )
-              ) {
-                return true
-              }
-            }
-            current = current.parent
-          }
-          return false
-        }
-
-        return {
-          JSXAttribute(node) {
-            const attrName = node.name?.name
-            if (
-              attrName === 'className' &&
-              node.value?.type === 'Literal' &&
-              typeof node.value.value === 'string' &&
-              DECO_CLASS_RE.test(node.value.value)
-            ) {
-              context.report({
-                node,
-                message:
-                  'Avoid decorative title mastheads or inline subtitle annotations; keep headings restrained and place optional context behind a ? (QuestionCircleOutlined) trigger.',
-              })
-            }
-
-            if (
-              (attrName === 'subtitle' || attrName === 'description') &&
-              node.parent?.type === 'JSXOpeningElement' &&
-              node.parent.name?.type === 'JSXIdentifier' &&
-              /PageHeader$/.test(node.parent.name.name)
-            ) {
-              context.report({
-                node,
-                message:
-                  'Do not attach inline subtitle/description commentary to page headers; use a ? (QuestionCircleOutlined) Tooltip or Popover when extra explanation is necessary.',
-              })
-            }
-          },
-
-          JSXOpeningElement(node) {
-            if (
-              node.name.type === 'JSXIdentifier' &&
-              node.name.name === 'InfoCircleOutlined' &&
-              hasHelpOverlayAncestor(node)
-            ) {
-              context.report({
-                node,
-                message:
-                  'Use QuestionCircleOutlined (?) instead of InfoCircleOutlined (i) for inline help/explanation Tooltip and Popover triggers.',
-              })
-            }
-          },
-
-          Property(node) {
-            const keyName =
-              node.key.type === 'Identifier'
-                ? node.key.name
-                : node.key.type === 'Literal'
-                  ? node.key.value
-                  : null
-            if (
-              keyName === 'label' &&
-              node.value.type === 'CallExpression' &&
-              node.value.callee.type === 'Identifier' &&
-              node.value.callee.name === 'actionLabel'
-            ) {
-              context.report({
-                node: node.value,
-                message:
-                  'Keep enabled menu item labels concise; only wrap with actionLabel(..., reason) inside a disabled/blocked conditional branch.',
-              })
-            }
-          },
-        }
-      },
-    },
+    'restrained-explanatory-copy': restrainedExplanatoryCopyRule,
     'table-row-action-menu': tableRowActionMenuRule,
+    'table-cell-format': tableCellFormatRule,
     'no-toolbar-small-controls': noToolbarSmallControlsRule,
+    'no-card-wrapped-standalone-table': noCardWrappedStandaloneTableRule,
+    'standard-page-shell': standardPageShellRule,
   },
 }
 
@@ -266,6 +173,9 @@ export default tseslint.config(
     rules: {
       'soha-ui/restrained-explanatory-copy': 'error',
       'soha-ui/no-toolbar-small-controls': 'error',
+      'soha-ui/no-card-wrapped-standalone-table': 'error',
+      'soha-ui/standard-page-shell': 'error',
+      'soha-ui/table-cell-format': 'error',
       'no-restricted-imports': [
         'error',
         {
