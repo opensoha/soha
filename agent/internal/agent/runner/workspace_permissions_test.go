@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,7 +123,11 @@ func (info fixtureDirectoryOwner) Sys() any {
 }
 
 func TestOwnedByCurrentUIDRejectsForeignOwner(t *testing.T) {
-	uid := uint32(os.Getuid())
+	rawUID := os.Getuid()
+	if rawUID < 0 || rawUID > math.MaxUint32 {
+		t.Skip("process UID is outside uint32 range")
+	}
+	uid := uint32(rawUID)
 	if ownedByCurrentUID(fixtureDirectoryOwner{uid: uid + 1}) {
 		t.Fatal("another UID was treated as the current process owner")
 	}

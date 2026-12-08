@@ -12,10 +12,12 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	contractsopenapi "github.com/opensoha/soha/contracts/openapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
@@ -156,11 +158,24 @@ func ssoTestDatabase(t *testing.T) *gorm.DB {
 	}
 	port, err := strconv.Atoi(portText)
 	ssoNoError(t, err)
-	store, err := dbstore.New(testpostgres.Configure(t, config.DatabaseConfig{Driver: "postgres", Host: "127.0.0.1", Port: port, Name: "soha", User: "pgsql", Password: "test-only", SSLMode: "disable", MaxOpenConns: 4, MaxIdleConns: 2, ConnMaxLifetime: time.Minute}), zap.NewNop())
+	cfg := testpostgres.Configure(t, config.DatabaseConfig{Driver: "postgres", Host: "127.0.0.1", Port: port, Name: "postgres", User: "pgsql", Password: "test-only", SSLMode: "disable", MaxOpenConns: 4, MaxIdleConns: 2, ConnMaxLifetime: time.Minute})
+	admin, err := dbstore.New(cfg, zap.NewNop())
 	ssoNoError(t, err)
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = admin.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
+	cfg.Name = "sso_protocol_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	ssoNoError(t, admin.Exec(ctx, "CREATE DATABASE "+cfg.Name))
+	store, err := dbstore.New(cfg, zap.NewNop())
+	ssoNoError(t, err)
+	t.Cleanup(func() {
+		if closeErr := store.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+		if dropErr := admin.Exec(context.Background(), "DROP DATABASE "+cfg.Name); dropErr != nil {
+			t.Error(dropErr)
+		}
+	})
 	ssoNoError(t, store.MigrateFromFile(ctx, filepath.Join("..", "..", "..", "..", "migrations", "postgres")))
 
 	return store.DB()

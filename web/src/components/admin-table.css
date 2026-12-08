@@ -876,6 +876,10 @@
   overflow: hidden !important;
 }
 
+.soha-admin-table-shell.is-panel.is-virtual > .soha-admin-table .ant-table-header {
+  margin-bottom: 5px !important;
+}
+
 :root[data-theme-mode='dark']
   .soha-admin-table-shell.is-panel
   > .soha-admin-table
@@ -1129,8 +1133,8 @@
   box-shadow: none !important;
 }
 
-/* 2B. Virtual table row spacing: padding-bottom stays inside each row's measured
-   offsetHeight so rc-virtual-list scroll math, scrollTo anchors and sticky columns remain exact. */
+/* 2B. Virtual table row spacing: symmetric vertical padding stays inside each row's measured
+   offsetHeight so rc-virtual-list scroll math, cell centering, scrollTo anchors and sticky columns remain exact. */
 .soha-admin-table-shell.is-panel.is-virtual
   > .soha-admin-table.ant-table-wrapper
   .ant-table-tbody-virtual {
@@ -1142,7 +1146,8 @@
   .ant-table-tbody-virtual
   .ant-table-row:not(.ant-table-expanded-row) {
   box-sizing: border-box;
-  padding-bottom: 6px;
+  padding-top: 3px;
+  padding-bottom: 3px;
   background: transparent !important;
 }
 

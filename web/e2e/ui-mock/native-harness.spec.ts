@@ -196,7 +196,7 @@ for (const width of [1440, 390]) {
       })
     })
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/ai-workbench/chat')
+    await page.goto(`/ai-workbench/chat?session=${session.id}`)
     await expect(page).toHaveURL(/session=mixed-session/)
     const composer = page.getByPlaceholder('消息', { exact: true })
     await composer.fill('/analysis')

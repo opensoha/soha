@@ -153,7 +153,7 @@ for (const width of [1440, 390])
         body: `data: ${JSON.stringify({ id: 'done', type: 'message.done', sequence: 1, sessionId: 'main-chat', messageId: reply.id, role: 'assistant', content: reply.content, metadata: reply.metadata })}\n\ndata: ${JSON.stringify({ id: 'status', type: 'agent.status', sequence: 2, sessionId: 'main-chat', status: 'succeeded' })}\n\n`,
       })
     })
-    await page.goto('/ai-workbench/chat')
+    await page.goto(`/ai-workbench/chat?session=${session.id}`)
     const composer = page.getByPlaceholder('消息')
     await expect(composer).toBeVisible()
     await composer.fill('分析这张图片')

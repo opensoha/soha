@@ -1454,6 +1454,9 @@ export function AIWorkbenchController() {
           tags: [],
         })
         const nextSession = created.data
+        if (!nextSession?.id) {
+          throw new Error('新建对话返回了无效会话标识')
+        }
         if (
           !liveSubmissionContextRef.current.mounted ||
           liveSubmissionContextRef.current.sessionId !== submittedSessionId ||

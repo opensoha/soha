@@ -240,7 +240,13 @@ func assertW2OIDCAuthorizeAndReauth(t *testing.T, r *gin.Engine, gotAuthorizeInp
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, "/oauth2/authorize?response_type=code&client_id=c1&redirect_uri=https://app.example/cb&scope=openid&prompt=login", nil)
 			req.Header.Set("X-Test-Session", tc.session)
-			req.AddCookie(&http.Cookie{Name: reauthCookie.Name, Value: tc.cookie})
+			req.AddCookie(&http.Cookie{
+				Name:     reauthCookie.Name,
+				Value:    tc.cookie,
+				Secure:   true,
+				HttpOnly: true,
+				SameSite: http.SameSiteLaxMode,
+			})
 			r.ServeHTTP(rec, req)
 			if gotAuthorizeInput.ReauthSatisfied || !strings.Contains(rec.Header().Get("Location"), "/login?reauth=1") {
 				t.Fatalf("reauthentication bypassed: status=%d, location=%q", rec.Code, rec.Header().Get("Location"))
