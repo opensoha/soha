@@ -291,6 +291,32 @@ describe('Kubernetes YAML diff editor', () => {
     expect(props.onChange).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['busy', { applying: true }, { applying: false }],
+    ['read-only', { readOnly: true, comparisonMode: true }, { readOnly: false }],
+  ] as const)(
+    'preserves in-flight edits when %s changes before the value prop updates, then accepts an external reset',
+    (_label, changed, restored) => {
+      render()
+      act(() => {
+        monaco.modified = '# in-flight edit\nreplicas: 1'
+        monaco.edits.forEach((notify) => notify())
+      })
+      expect(props.onChange).toHaveBeenCalledWith('# in-flight edit\nreplicas: 1')
+      expect(monaco.modified).toBe('# in-flight edit\nreplicas: 1')
+
+      render(changed)
+      expect(monaco.modified).toBe('# in-flight edit\nreplicas: 1')
+      expect(monaco.executeEdits).not.toHaveBeenCalled()
+      expect(monaco.setValue).not.toHaveBeenCalled()
+
+      render({ ...restored, value: 'replicas: 2' })
+      expect(monaco.modified).toBe('replicas: 2')
+      expect(monaco.executeEdits).toHaveBeenCalledOnce()
+      expect(monaco.pushUndoStop).toHaveBeenCalledOnce()
+    },
+  )
+
   it('blocks conflicts and failed loads while allowing an explicit latest-version comparison', () => {
     const compare = vi.fn()
     render({ value: 'edited', serverChanged: true, onCompareLatest: compare })

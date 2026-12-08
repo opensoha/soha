@@ -446,9 +446,13 @@ export function TemplateAdoptionDrawer({
                   width: 220,
                   render: (_: unknown, target: TemplateUpdateTarget) => (
                     <Space orientation="vertical" size={2}>
-                      <Typography.Text strong>{target.applicationName}</Typography.Text>
-                      <Typography.Text>{target.serviceName || '环境发布流程'}</Typography.Text>
-                      <Typography.Text type="secondary">
+                      <Typography.Text ellipsis={{ tooltip: true }} strong>
+                        {target.applicationName}
+                      </Typography.Text>
+                      <Typography.Text ellipsis={{ tooltip: true }}>
+                        {target.serviceName || '环境发布流程'}
+                      </Typography.Text>
+                      <Typography.Text ellipsis={{ tooltip: true }} type="secondary">
                         {target.scope === 'application'
                           ? '本应用全部环境'
                           : target.environmentName || target.applicationEnvironmentId}
@@ -462,7 +466,9 @@ export function TemplateAdoptionDrawer({
                   width: 240,
                   render: (_: unknown, target: TemplateUpdateTarget) => (
                     <Space orientation="vertical" size={4}>
-                      <Typography.Text>v{target.fromVersion}</Typography.Text>
+                      <Typography.Text ellipsis={{ tooltip: true }}>
+                        v{target.fromVersion}
+                      </Typography.Text>
                       <StatusTag
                         value={
                           target.requiresApproval
@@ -480,10 +486,12 @@ export function TemplateAdoptionDrawer({
                         }
                       />
                       {target.reason ? (
-                        <Typography.Text type="secondary">{target.reason}</Typography.Text>
+                        <Typography.Text ellipsis={{ tooltip: true }} type="secondary">
+                          {target.reason}
+                        </Typography.Text>
                       ) : null}
                       {target.independentOverrides.length ? (
-                        <Typography.Text type="secondary">
+                        <Typography.Text ellipsis={{ tooltip: true }} type="secondary">
                           保留覆盖：{target.independentOverrides.join('、')}
                         </Typography.Text>
                       ) : null}

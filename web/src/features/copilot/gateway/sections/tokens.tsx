@@ -1,171 +1,260 @@
-import { PlusOutlined, StopOutlined } from '@ant-design/icons'
+import { KeyOutlined, PlusOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Button, Space, Tabs } from 'antd'
+import { Button, Card, Descriptions, Drawer, Input, Space, Typography } from 'antd'
 import { AdminTable } from '@/components/admin-table'
-import { ManagementTableToolbar, ManagementToolbarSearch } from '@/components/management-list'
-import type {
-  GatewayTabKey,
-  PersonalAccessToken,
-  ServiceAccount,
-  ServiceAccountToken,
-} from '../types'
+import {
+  ManagementKeywordField,
+  ManagementQueryActions,
+  ManagementQueryPanel,
+  ManagementRefreshButton,
+  ManagementState,
+  ManagementTableToolbar,
+} from '@/components/management-list'
+import { StatusTag } from '@/components/status-tag'
+import { compactList } from '../presentation'
+import type { PersonalAccessToken, ServiceAccount, ServiceAccountToken } from '../types'
+
+const { Text } = Typography
 
 export interface GatewayTokensSectionProps {
-  activeTab: GatewayTabKey
-  onTabChange: (tab: GatewayTabKey) => void
+  view: 'service-accounts' | 'personal-tokens'
   tokenColumns: TableColumnsType<PersonalAccessToken>
   personalTokens: PersonalAccessToken[]
   personalTokensLoading: boolean
+  personalTokensFetching?: boolean
+  onRefreshPersonalTokens: () => void
   serviceAccountColumns: TableColumnsType<ServiceAccount>
   serviceAccounts: ServiceAccount[]
   serviceAccountsLoading: boolean
+  serviceAccountsFetching?: boolean
+  onRefreshServiceAccounts: () => void
+  managedServiceAccount: ServiceAccount | null
+  onCloseManagedServiceAccount: () => void
   serviceTokenColumns: TableColumnsType<ServiceAccountToken>
-  serviceTokens: ServiceAccountToken[]
+  managedServiceTokens: ServiceAccountToken[]
   serviceTokensLoading: boolean
-  canViewAll: boolean
+  serviceTokensFetching?: boolean
+  onRefreshServiceTokens: () => void
   canCreate: boolean
-  canRevoke: boolean
-  canInvoke: boolean
   tokenFilter: string
+  serviceAccountFilter: string
   serviceTokenFilter: string
   onTokenFilterChange: (value: string) => void
+  onServiceAccountFilterChange: (value: string) => void
   onServiceTokenFilterChange: (value: string) => void
-  onCreatePersonalToken: () => void
   onCreateServiceAccount: () => void
-  onRevokeServiceToken: () => void
+  onIssueServiceToken: (account: ServiceAccount) => void
 }
 
 export function GatewayTokensSection({
-  activeTab,
-  onTabChange,
+  view,
   tokenColumns,
   personalTokens,
   personalTokensLoading,
+  personalTokensFetching,
+  onRefreshPersonalTokens,
   serviceAccountColumns,
   serviceAccounts,
   serviceAccountsLoading,
+  serviceAccountsFetching,
+  onRefreshServiceAccounts,
+  managedServiceAccount,
+  onCloseManagedServiceAccount,
   serviceTokenColumns,
-  serviceTokens,
+  managedServiceTokens,
   serviceTokensLoading,
-  canViewAll,
+  serviceTokensFetching,
+  onRefreshServiceTokens,
   canCreate,
-  canRevoke,
-  canInvoke,
   tokenFilter,
+  serviceAccountFilter,
   serviceTokenFilter,
   onTokenFilterChange,
+  onServiceAccountFilterChange,
   onServiceTokenFilterChange,
-  onCreatePersonalToken,
   onCreateServiceAccount,
-  onRevokeServiceToken,
+  onIssueServiceToken,
 }: GatewayTokensSectionProps) {
-  return (
-    <Tabs
-      activeKey={activeTab}
-      className="soha-resource-tabs"
-      onChange={(key) => onTabChange(key as GatewayTabKey)}
-      destroyOnHidden
-      items={[
-        {
-          key: 'tokens',
-          label: '个人密钥 (PAT)',
-          children: (
-            <AdminTable
-              shellClassName="soha-management-table-shell"
-              columnSettingIconOnly
-              columnSettingPlacement="header"
-              rowKey="id"
-              tableSize="small"
-              columns={tokenColumns}
-              dataSource={personalTokens}
-              loading={personalTokensLoading}
-              scroll={{ x: 1520 }}
-              title={canViewAll ? '全部个人密钥 (PAT)' : '我的个人密钥 (PAT)'}
-              headerExtra={
-                <ManagementTableToolbar>
-                  <Button
-                    type="primary"
-                    size="small"
-                    icon={<PlusOutlined />}
-                    disabled={!canInvoke}
-                    onClick={onCreatePersonalToken}
-                  >
-                    生成个人密钥
-                  </Button>
-                  <ManagementToolbarSearch
-                    placeholder="过滤 PAT / owner"
-                    value={tokenFilter}
-                    onChange={onTokenFilterChange}
-                  />
-                </ManagementTableToolbar>
-              }
+  if (view === 'personal-tokens') {
+    return (
+      <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+        <ManagementQueryPanel
+          collapsible={false}
+          onFinish={onRefreshPersonalTokens}
+          actions={
+            <ManagementQueryActions
+              disabledReset={!tokenFilter}
+              loading={personalTokensFetching}
+              onReset={() => onTokenFilterChange('')}
             />
-          ),
-        },
-        {
-          key: 'service-accounts',
-          label: '服务账号与 SAT',
-          children: (
-            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-              <AdminTable
-                shellClassName="soha-management-table-shell"
-                columnSettingIconOnly
-                columnSettingPlacement="header"
-                rowKey="id"
-                tableSize="small"
-                columns={serviceAccountColumns}
-                dataSource={serviceAccounts}
-                loading={serviceAccountsLoading}
-                scroll={{ x: 860 }}
-                title="Service Accounts"
-                headerExtra={
-                  <ManagementTableToolbar>
-                    <Button
-                      type="primary"
-                      size="small"
-                      icon={<PlusOutlined />}
-                      disabled={!canCreate}
-                      onClick={onCreateServiceAccount}
-                    >
-                      新增服务账号
-                    </Button>
-                  </ManagementTableToolbar>
-                }
+          }
+        >
+          <ManagementKeywordField
+            placeholder="搜索密钥名称 / 前缀 / 所属用户"
+            value={tokenFilter}
+            onChange={onTokenFilterChange}
+          />
+        </ManagementQueryPanel>
+        <AdminTable
+          shellClassName="soha-management-table-shell"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          enableDensity
+          onRefresh={onRefreshPersonalTokens}
+          refreshing={personalTokensFetching}
+          rowKey="id"
+          tableSize="small"
+          columns={tokenColumns}
+          dataSource={personalTokens}
+          loading={personalTokensLoading}
+          scroll={{ x: 1520 }}
+        />
+      </Space>
+    )
+  }
+
+  return (
+    <>
+      <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+        <ManagementQueryPanel
+          collapsible={false}
+          onFinish={onRefreshServiceAccounts}
+          actions={
+            <ManagementQueryActions
+              disabledReset={!serviceAccountFilter}
+              loading={serviceAccountsFetching}
+              onReset={() => onServiceAccountFilterChange('')}
+            />
+          }
+        >
+          <ManagementKeywordField
+            placeholder="搜索服务账号名称 / ID / 状态"
+            value={serviceAccountFilter}
+            onChange={onServiceAccountFilterChange}
+          />
+        </ManagementQueryPanel>
+        <AdminTable
+          shellClassName="soha-management-table-shell"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          enableDensity
+          onRefresh={onRefreshServiceAccounts}
+          refreshing={serviceAccountsFetching}
+          rowKey="id"
+          tableSize="small"
+          columns={serviceAccountColumns}
+          dataSource={serviceAccounts}
+          loading={serviceAccountsLoading}
+          scroll={{ x: 960 }}
+          headerExtra={
+            <ManagementTableToolbar>
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                disabled={!canCreate}
+                onClick={onCreateServiceAccount}
+              >
+                新增服务账号
+              </Button>
+            </ManagementTableToolbar>
+          }
+        />
+      </Space>
+      <Drawer
+        destroyOnHidden
+        size="large"
+        open={Boolean(managedServiceAccount)}
+        onClose={onCloseManagedServiceAccount}
+        title={
+          managedServiceAccount
+            ? `服务账号密钥 · ${managedServiceAccount.name}`
+            : '服务账号密钥'
+        }
+        extra={
+          managedServiceAccount ? (
+            <Space size={8}>
+              <ManagementRefreshButton
+                aria-label="刷新服务账号密钥"
+                size="small"
+                tooltip="刷新服务账号密钥"
+                loading={serviceTokensFetching}
+                onClick={onRefreshServiceTokens}
               />
+              <Button
+                type="primary"
+                size="small"
+                icon={<KeyOutlined />}
+                disabled={!canCreate || managedServiceAccount.status !== 'active'}
+                onClick={() => onIssueServiceToken(managedServiceAccount)}
+              >
+                签发密钥
+              </Button>
+            </Space>
+          ) : null
+        }
+      >
+        {managedServiceAccount ? (
+          <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+            <Descriptions
+              size="small"
+              bordered
+              column={2}
+              items={[
+                {
+                  key: 'id',
+                  label: '账号 ID',
+                  children: <Text copyable>{managedServiceAccount.id}</Text>,
+                },
+                {
+                  key: 'status',
+                  label: '状态',
+                  children: <StatusTag value={managedServiceAccount.status} />,
+                },
+                {
+                  key: 'roles',
+                  label: '角色',
+                  children: compactList(managedServiceAccount.roleIds, 4),
+                },
+                {
+                  key: 'teams',
+                  label: '组织',
+                  children: compactList(managedServiceAccount.teamIds, 4),
+                },
+              ]}
+            />
+            <Input
+              allowClear
+              placeholder="筛选当前服务账号下的密钥名称 / 前缀 / 权限"
+              value={serviceTokenFilter}
+              onChange={(event) => onServiceTokenFilterChange(event.target.value)}
+            />
+            <Card
+              size="small"
+              className="soha-management-panel-card soha-management-panel-card--table"
+              title={`已签发密钥 (SAT)（${managedServiceTokens.length}）`}
+            >
               <AdminTable
-                shellClassName="soha-management-table-shell"
-                columnSettingIconOnly
-                columnSettingPlacement="header"
+                enableColumnSelection={false}
                 rowKey="id"
                 tableSize="small"
                 columns={serviceTokenColumns}
-                dataSource={serviceTokens}
+                dataSource={managedServiceTokens}
                 loading={serviceTokensLoading}
-                scroll={{ x: 1620 }}
-                title="服务账号密钥 (SAT)"
-                headerExtra={
-                  <ManagementTableToolbar>
-                    <Button
-                      size="small"
-                      danger
-                      icon={<StopOutlined />}
-                      disabled={!canRevoke}
-                      onClick={onRevokeServiceToken}
-                    >
-                      吊销服务密钥
-                    </Button>
-                    <ManagementToolbarSearch
-                      placeholder="过滤 SAT"
-                      value={serviceTokenFilter}
-                      onChange={onServiceTokenFilterChange}
-                    />
-                  </ManagementTableToolbar>
+                pagination={false}
+                scroll={{ x: 1180 }}
+                empty={
+                  <ManagementState
+                    bordered={false}
+                    compact
+                    title="暂无已签发密钥"
+                    description="点击右上角「签发密钥」为该服务账号创建自动化调用凭据。"
+                  />
                 }
               />
-            </Space>
-          ),
-        },
-      ]}
-    />
+            </Card>
+          </Space>
+        ) : null}
+      </Drawer>
+    </>
   )
 }

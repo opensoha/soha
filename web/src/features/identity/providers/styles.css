@@ -92,7 +92,7 @@
   border: 1px solid var(--soha-border-color);
   border-radius: var(--soha-radius-panel, var(--soha-radius-lg, 12px));
   background: var(--soha-bg-surface);
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 .soha-identity-providers-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav::before {

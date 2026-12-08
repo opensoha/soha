@@ -37,7 +37,25 @@ function buildScopeSummary(scope?: WorkbenchSessionScope) {
   )
 }
 
-export function AIToolsPage() {
+function formatSessionModeLabel(mode?: string) {
+  switch ((mode || '').trim().toLowerCase()) {
+    case 'root_cause':
+      return '根因分析'
+    case 'performance':
+      return '性能分析'
+    case 'trace':
+      return '链路分析'
+    case 'inspection_review':
+      return '巡检复盘'
+    case 'general':
+    case '':
+      return '通用对话'
+    default:
+      return mode || '通用对话'
+  }
+}
+
+export function AIToolsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedSessionId = searchParams.get('session') || undefined
   const queryClient = useQueryClient()
@@ -226,19 +244,34 @@ export function AIToolsPage() {
     setSearchParams(next)
   }
 
-  return (
-    <div className="soha-page">
+  const enabledSkillsCount = skills.filter((item) => item.enabled).length
+  const budgetOverrideCount = countObjectKeys(cleanedBudgetOverrides)
+  const scopeOverrideCount = countObjectKeys(cleanedScopeOverrides as Record<string, unknown>)
+
+  const content = (
+    <>
       <ReadFeedback query={catalogQuery} label="工具目录" />
       <ReadFeedback query={sessionsQuery} label="会话列表" />
       {!sessionDrawerOpen && patchSessionMutation.feedback}
-      <Card className="soha-session-assembly-card" size="small">
+      <Card
+        className="soha-session-assembly-card"
+        size="small"
+        title={embedded ? '会话生效快照与排障覆盖' : undefined}
+        extra={
+          embedded ? (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              日常对话默认自动匹配技能，无需手动装配
+            </Text>
+          ) : undefined
+        }
+      >
         <Flex align="center" gap={12} justify="space-between" wrap="wrap">
           <Select
             disabled={blocked}
             allowClear
             showSearch={{ optionFilterProp: 'label' }}
             loading={sessionsQuery.isLoading}
-            placeholder="选择会话"
+            placeholder="选择会话查看生效能力与上下文"
             className="soha-session-assembly-card__select"
             value={requestedSessionId}
             options={(readableQueryData(sessionsQuery) ?? []).map((session) => ({
@@ -250,21 +283,41 @@ export function AIToolsPage() {
           <Flex align="center" gap={8} wrap="wrap">
             {currentSession ? (
               <>
-                <MetadataTag label={currentSession.metadata?.mode || 'general'} />
+                <MetadataTag label={formatSessionModeLabel(currentSession.metadata?.mode)} />
                 <MetadataTag label={buildScopeSummary(currentSession.metadata?.scope)} />
                 <MetadataTag
                   tone="blue"
-                  label={`${selectedAdapterIds.length || 'auto'} adapters / ${selectedSkillIds.length || 'global'} skills`}
+                  label={
+                    selectedSkillIds.length > 0
+                      ? `技能：已限定 ${selectedSkillIds.length} 项`
+                      : `技能：自动匹配（${enabledSkillsCount} 项可用）`
+                  }
                 />
+                <MetadataTag
+                  label={
+                    selectedAdapterIds.length > 0
+                      ? `Adapters：已限定 ${selectedAdapterIds.length} 项`
+                      : 'Adapters：自动选择'
+                  }
+                />
+                {disabledToolNames.length > 0 ? (
+                  <MetadataTag tone="orange" label={`屏蔽 ${disabledToolNames.length} 工具`} />
+                ) : null}
+                {budgetOverrideCount > 0 ? (
+                  <MetadataTag tone="gold" label={`预算覆盖 ${budgetOverrideCount}`} />
+                ) : null}
+                {scopeOverrideCount > 0 ? (
+                  <MetadataTag tone="purple" label={`范围覆盖 ${scopeOverrideCount}`} />
+                ) : null}
               </>
             ) : null}
             <Button
-              type="primary"
+              size="small"
               disabled={blocked || !requestedSessionId}
               loading={sessionDetailQuery.isLoading}
               onClick={() => setSessionDrawerOpen(true)}
             >
-              配置装配
+              高级调试覆盖
             </Button>
           </Flex>
         </Flex>
@@ -276,7 +329,7 @@ export function AIToolsPage() {
         closable={!blocked}
         keyboard={!blocked}
         mask={{ closable: !blocked }}
-        title="会话级工具装配"
+        title="高级调试覆盖"
         size={720}
         loading={sessionDetailQuery.isLoading}
         onClose={() => {
@@ -302,7 +355,7 @@ export function AIToolsPage() {
                 loading={patchSessionMutation.isPending}
                 onClick={saveToolset}
               >
-                保存会话级装配
+                保存会话级覆盖
               </Button>
             </Flex>
           ) : null
@@ -324,17 +377,23 @@ export function AIToolsPage() {
               description={
                 sessionDetailQuery.isError
                   ? '无法读取当前会话，请稍后重试。'
-                  : '先从左侧菜单进入一个会话，再配置工具装配。'
+                  : '先选择一个会话，再配置高级调试覆盖。'
               }
             />
           ) : (
             <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+              <ContextFeedback
+                type="info"
+                showIcon
+                title="此抽屉仅用于单会话排障覆盖"
+                description="日常对话默认依据提问意图和用户权限自动匹配技能与工具；如需调整全局可用技能，请前往「能力中心 → Skills」。"
+              />
               <Space size={[8, 8]} wrap>
                 <MetadataTag
                   tone="blue"
                   label={displayWorkbenchSessionTitle(currentSession.title)}
                 />
-                <MetadataTag label={currentSession.metadata?.mode || 'general'} />
+                <MetadataTag label={formatSessionModeLabel(currentSession.metadata?.mode)} />
                 <MetadataTag label={buildScopeSummary(currentSession.metadata?.scope)} />
                 <MetadataTag
                   label={
@@ -344,7 +403,7 @@ export function AIToolsPage() {
                   }
                 />
                 <MetadataTag label={`${disabledToolNames.length} disabled tools`} />
-                <MetadataTag label={`${countObjectKeys(cleanedBudgetOverrides)} budgets`} />
+                <MetadataTag label={`${budgetOverrideCount} budgets`} />
               </Space>
 
               {unavailableSelectedAdapterIds.length > 0 ? (
@@ -503,6 +562,8 @@ export function AIToolsPage() {
           )}
         </div>
       </Drawer>
-    </div>
+    </>
   )
+
+  return embedded ? content : <div className="soha-page">{content}</div>
 }

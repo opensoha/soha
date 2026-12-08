@@ -1,7 +1,7 @@
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { useMemo, useRef, useState } from 'react'
-import { App, Button, Modal, Space, Tag, Tooltip } from 'antd'
+import { App, Button, Card, Modal, Space, Tag, Tooltip } from 'antd'
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -406,6 +406,32 @@ function ScopeGrantSession({
     actionColumn,
   ]
 
+  const actionsToolbar = (
+    <ManagementTableToolbar>
+      <ManagementRefreshButton
+        aria-label="刷新授权记录"
+        tooltip="刷新授权记录"
+        loading={grantsQuery.isFetching}
+        onClick={() => void grantsQuery.refetch()}
+      />
+      {canCreateScopeGrants ? (
+        <Tooltip title={canUseEditor ? undefined : '需要主体、角色及应用环境目录查看权限'}>
+          <span>
+            <Button
+              size={inline ? 'small' : undefined}
+              disabled={!canUseEditor}
+              icon={<PlusOutlined />}
+              type="primary"
+              onClick={() => openEditor(null)}
+            >
+              {inline ? '新增授权' : '新建授权项'}
+            </Button>
+          </span>
+        </Tooltip>
+      ) : null}
+    </ManagementTableToolbar>
+  )
+
   const table = (
     <>
       <ReadFeedback query={applicationsQuery} label="应用目录" />
@@ -413,53 +439,60 @@ function ScopeGrantSession({
       <ReadFeedback query={usersQuery} label="用户目录" />
       <ReadFeedback query={teamsQuery} label="组织目录" />
       <ReadFeedback query={applicationEnvironmentsQuery} label="环境目录" />
-      <AdminTable
-        columnSettingIconOnly
-        columnSettingPlacement="header"
-        shellClassName="soha-management-table-shell"
-        title={inline ? title : '授权项'}
-        headerExtra={
-          <ManagementTableToolbar>
-            <ManagementRefreshButton
-              aria-label="刷新授权记录"
-              tooltip="刷新授权记录"
-              loading={grantsQuery.isFetching}
-              onClick={() => void grantsQuery.refetch()}
-            />
-            {canCreateScopeGrants ? (
-              <Tooltip title={canUseEditor ? undefined : '需要主体、角色及应用环境目录查看权限'}>
-                <span>
-                  <Button
-                    disabled={!canUseEditor}
-                    icon={<PlusOutlined />}
-                    type="primary"
-                    onClick={() => openEditor(null)}
-                  >
-                    {inline ? '新增授权' : '新建授权项'}
-                  </Button>
-                </span>
-              </Tooltip>
-            ) : null}
-          </ManagementTableToolbar>
-        }
-        columns={columns}
-        dataSource={grants}
-        error={grantsQuery.error}
-        hasReadData={grantsQuery.data !== undefined}
-        onRetry={() => grantsQuery.refetch()}
-        empty={
-          <ManagementState
-            bordered={false}
-            compact
-            title={inline ? '暂无额外授权' : '未设置额外范围'}
-            description="未设置时仅使用角色与访问策略。"
+      {inline ? (
+        <Card
+          size="small"
+          className="soha-management-panel-card soha-management-panel-card--table"
+          title={title}
+          extra={actionsToolbar}
+        >
+          <AdminTable
+            enableColumnSelection={false}
+            tableSize="small"
+            columns={columns}
+            dataSource={grants}
+            error={grantsQuery.error}
+            hasReadData={grantsQuery.data !== undefined}
+            onRetry={() => grantsQuery.refetch()}
+            empty={
+              <ManagementState
+                bordered={false}
+                compact
+                title="暂无额外授权"
+                description="未设置时仅使用角色与访问策略。"
+              />
+            }
+            rowKey="id"
+            loading={grantsQuery.isLoading}
+            localSorting
+            scroll={{ x: 'max-content' }}
           />
-        }
-        rowKey="id"
-        loading={grantsQuery.isLoading}
-        localSorting
-        scroll={{ x: 'max-content' }}
-      />
+        </Card>
+      ) : (
+        <AdminTable
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          headerExtra={actionsToolbar}
+          columns={columns}
+          dataSource={grants}
+          error={grantsQuery.error}
+          hasReadData={grantsQuery.data !== undefined}
+          onRetry={() => grantsQuery.refetch()}
+          empty={
+            <ManagementState
+              bordered={false}
+              compact
+              title="未设置额外范围"
+              description="未设置时仅使用角色与访问策略。"
+            />
+          }
+          rowKey="id"
+          loading={grantsQuery.isLoading}
+          localSorting
+          scroll={{ x: 'max-content' }}
+        />
+      )}
     </>
   )
 

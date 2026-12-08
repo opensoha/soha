@@ -321,7 +321,7 @@ export function VirtualizationImagesPage({
             query={imagesQuery}
             label={localeText(
               localeCode,
-              imageCategory === 'storage' ? '存储与卷' : '镜像与模板',
+              imageCategory === 'storage' ? '存储卷' : '镜像模板',
               imageCategory === 'storage' ? 'Storage' : 'Images',
             )}
           />

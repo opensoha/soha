@@ -158,7 +158,9 @@ export function ExecutionTasksPage() {
                   </Button>
                   {record.id === focusedExecutionTaskId ? <Tag color="blue">已定位</Tag> : null}
                 </Space>
-                <Text type="secondary">{record.id}</Text>
+                <Text ellipsis={{ tooltip: true }} type="secondary">
+                  {record.id}
+                </Text>
               </Space>
             ),
           },
@@ -169,8 +171,10 @@ export function ExecutionTasksPage() {
             dataIndex: 'applicationId',
             render: (value: string, record: ExecutionTask) => (
               <Space orientation="vertical" size={0}>
-                <Text>{value}</Text>
-                <Text type="secondary">{record.applicationEnvironmentId || '-'}</Text>
+                <Text ellipsis={{ tooltip: true }}>{value}</Text>
+                <Text ellipsis={{ tooltip: true }} type="secondary">
+                  {record.applicationEnvironmentId || '-'}
+                </Text>
               </Space>
             ),
           },

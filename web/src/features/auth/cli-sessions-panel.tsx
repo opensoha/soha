@@ -44,8 +44,10 @@ export function CLISessionsPanel() {
       key: 'device',
       render: (value, row) => (
         <Space orientation="vertical" size={0}>
-          <Typography.Text>{value}</Typography.Text>
-          <Typography.Text type="secondary">{row.clientVersion}</Typography.Text>
+          <Typography.Text ellipsis={{ tooltip: true }}>{value}</Typography.Text>
+          <Typography.Text ellipsis={{ tooltip: true }} type="secondary">
+            {row.clientVersion}
+          </Typography.Text>
         </Space>
       ),
     },
@@ -56,7 +58,7 @@ export function CLISessionsPanel() {
         row.accessMode === 'gateway_only' && row.governedAI ? (
           <Space orientation="vertical" size={0}>
             <Tag color="blue">仅 AI 网关</Tag>
-            <Typography.Text type="secondary">
+            <Typography.Text ellipsis={{ tooltip: true }} type="secondary">
               {row.governedAI.aiClientId} / {row.governedAI.skillId}
             </Typography.Text>
           </Space>

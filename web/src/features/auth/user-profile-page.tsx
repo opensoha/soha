@@ -692,8 +692,14 @@ export function UserProfilePage() {
         width: 220,
         render: (_: unknown, record) => (
           <Space orientation="vertical" size={0}>
-            <Text>{valueOrUnset(record.displayName || record.email)}</Text>
-            {record.email ? <Text type="secondary">{record.email}</Text> : null}
+            <Text ellipsis={{ tooltip: true }}>
+              {valueOrUnset(record.displayName || record.email)}
+            </Text>
+            {record.email ? (
+              <Text ellipsis={{ tooltip: true }} type="secondary">
+                {record.email}
+              </Text>
+            ) : null}
           </Space>
         ),
       },
@@ -746,8 +752,10 @@ export function UserProfilePage() {
         width: 170,
         render: (value: string) => (
           <Space orientation="vertical" size={0}>
-            <Text>{formatDateTime(value)}</Text>
-            <Text type="secondary">{formatRelativeTime(value)}</Text>
+            <Text ellipsis={{ tooltip: true }}>{formatDateTime(value)}</Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              {formatRelativeTime(value)}
+            </Text>
           </Space>
         ),
       },
@@ -770,8 +778,14 @@ export function UserProfilePage() {
         ellipsis: true,
         render: (_: string, record) => (
           <Space orientation="vertical" size={0}>
-            <Text strong>{record.name || record.id}</Text>
-            <Text type="secondary" copyable={{ text: record.tokenPrefix }}>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {record.name || record.id}
+            </Text>
+            <Text
+              ellipsis={{ tooltip: true }}
+              type="secondary"
+              copyable={{ text: record.tokenPrefix }}
+            >
               {record.tokenPrefix}
             </Text>
           </Space>
@@ -785,7 +799,7 @@ export function UserProfilePage() {
           record.accessMode === 'gateway_only' && record.governedAI ? (
             <Space orientation="vertical" size={0}>
               <Tag color="blue">仅 AI 网关</Tag>
-              <Text type="secondary">
+              <Text ellipsis={{ tooltip: true }} type="secondary">
                 {record.governedAI.aiClientId} / {record.governedAI.skillId}
               </Text>
             </Space>
@@ -813,8 +827,12 @@ export function UserProfilePage() {
         width: 135,
         render: (value: string) => (
           <Space orientation="vertical" size={0}>
-            <Text>{formatDateTime(value)}</Text>
-            {value ? <Text type="secondary">{formatRelativeTime(value)}</Text> : null}
+            <Text ellipsis={{ tooltip: true }}>{formatDateTime(value)}</Text>
+            {value ? (
+              <Text ellipsis={{ tooltip: true }} type="secondary">
+                {formatRelativeTime(value)}
+              </Text>
+            ) : null}
           </Space>
         ),
       },

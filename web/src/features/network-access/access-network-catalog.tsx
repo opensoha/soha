@@ -243,7 +243,6 @@ export function AccessNetworkCatalog({
               {canManage && (
                 <Button
                   type="primary"
-                  size="small"
                   icon={<PlusOutlined />}
                   disabled={blocked}
                   onClick={() => openEditor(null)}
@@ -251,7 +250,7 @@ export function AccessNetworkCatalog({
                   {text('新增接入网络', 'Add access network')}
                 </Button>
               )}
-              <Button size="small" disabled={catalog.isLoading} onClick={() => setPreview({})}>
+              <Button disabled={catalog.isLoading} onClick={() => setPreview({})}>
                 {previewLabel}
               </Button>
               <ManagementIconButton

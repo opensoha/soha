@@ -13,3 +13,8 @@
 .soha-settings-table-shell.soha-management-table-shell.soha-admin-table-shell.is-panel {
   border-radius: calc(var(--soha-radius-lg, 12px) + 5px);
 }
+
+[data-workbench='ai']
+  .soha-settings-table-shell.soha-management-table-shell.soha-admin-table-shell.is-panel {
+  border-radius: var(--soha-radius-lg, 12px);
+}

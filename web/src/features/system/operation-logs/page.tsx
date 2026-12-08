@@ -237,7 +237,9 @@ function OperationLogsPageContent({
       width: 170,
       render: (_: string, record: OperationLog) => (
         <Space className="soha-log-actor-cell" orientation="vertical" size={0}>
-          <Text strong>{record.actorName || record.actorId || '-'}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.actorName || record.actorId || '-'}
+          </Text>
           {record.actorId && record.actorId !== record.actorName ? (
             <Text
               className="soha-log-actor-id"

@@ -39,8 +39,8 @@ describe('compute workbench navigation', () => {
     expect(result[2].children?.map((node) => node.labelZh)).toEqual([
       '虚拟机',
       '集群',
-      '镜像与模板',
-      '存储与卷',
+      '镜像模板',
+      '存储卷',
       '规格',
     ])
     expect(result[3].children?.map((node) => node.labelZh)).toEqual([

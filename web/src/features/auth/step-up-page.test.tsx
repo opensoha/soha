@@ -2,7 +2,7 @@
 
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StepUpPage } from './step-up-page'
 import { providerPortalMFA } from '@/features/provider-portal'
@@ -51,16 +51,22 @@ async function renderStepUp(initialPath: string) {
         <Routes>
           <Route path="/auth/step-up" element={<StepUpPage />} />
           <Route path="/portal" element={<div data-testid="portal-home">Portal Home</div>} />
-          <Route
-            path="/portal/security"
-            element={<div data-testid="portal-security">Portal Security</div>}
-          />
+          <Route path="/portal/security" element={<PortalSecurityRoute />} />
         </Routes>
       </MemoryRouter>,
     )
   })
   await flushReact()
   return container
+}
+
+function PortalSecurityRoute() {
+  const [searchParams] = useSearchParams()
+  return (
+    <div data-testid="portal-security" data-return-to={searchParams.get('return_to') ?? ''}>
+      Portal Security
+    </div>
+  )
 }
 
 beforeAll(() => {
@@ -98,9 +104,11 @@ afterEach(async () => {
 })
 
 describe('StepUpPage', () => {
-  it('guides users without bound MFA factors to /portal/security', async () => {
+  it('guides users without bound MFA factors to security with the original return target', async () => {
     vi.mocked(providerPortalMFA.credentials).mockResolvedValueOnce([])
-    const container = await renderStepUp('/auth/step-up?return_to=%2Fportal')
+    const container = await renderStepUp(
+      '/auth/step-up?return_to=%2Fportal%2Fmy-apps%3Ftab%3Dactive',
+    )
     expect(container.textContent).toContain('尚未绑定多因素认证方式')
     const enrollBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('前往绑定多因素认证'),
@@ -110,7 +118,33 @@ describe('StepUpPage', () => {
       enrollBtn?.click()
     })
     await flushReact()
-    expect(container.querySelector('[data-testid="portal-security"]')).toBeTruthy()
+    expect(
+      container.querySelector('[data-testid="portal-security"]')?.getAttribute('data-return-to'),
+    ).toBe('/portal/my-apps?tab=active')
+  })
+
+  it('distinguishes a credentials load failure from having no bound factors and retries', async () => {
+    vi.mocked(providerPortalMFA.credentials)
+      .mockRejectedValueOnce(new Error('身份服务暂时不可用'))
+      .mockResolvedValueOnce([])
+    const container = await renderStepUp('/auth/step-up?return_to=%2Fportal')
+
+    expect(container.textContent).toContain('无法加载安全验证方式')
+    expect(container.textContent).toContain('身份服务暂时不可用')
+    expect(container.textContent).not.toContain('尚未绑定多因素认证方式')
+
+    const retryBtn = Array.from(container.querySelectorAll('button')).find((candidate) =>
+      candidate.textContent?.includes('重试'),
+    )
+    expect(retryBtn).toBeTruthy()
+    await act(async () => {
+      retryBtn?.click()
+    })
+    await flushReact()
+
+    expect(providerPortalMFA.credentials).toHaveBeenCalledTimes(2)
+    expect(container.textContent).not.toContain('无法加载安全验证方式')
+    expect(container.textContent).toContain('尚未绑定多因素认证方式')
   })
 
   it('submits TOTP code to stepUp and navigates to safe SPA return_to', async () => {

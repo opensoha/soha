@@ -450,7 +450,6 @@ export function EndpointMaintenance({ can, filters }: PaneProps) {
             />
             {can('network_access.endpoint_response_events.maintenance') && (
               <Button
-                size="small"
                 type="primary"
                 icon={<PlusOutlined />}
                 disabled={pending}

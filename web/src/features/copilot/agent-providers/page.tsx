@@ -1,19 +1,34 @@
 import { ManagementDataPage } from '@/components/management-data-page'
-import { ManagementState, ManagementTableToolbar } from '@/components/management-list'
+import {
+  ManagementKeywordField,
+  ManagementQueryActions,
+  ManagementState,
+  ManagementTableToolbar,
+  useManagementTextFilter,
+} from '@/components/management-list'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { readableQueryData } from '@/utils/query-feedback'
-import { AppstoreAddOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AppstoreAddOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Space } from 'antd'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { workbenchQueries } from '../workbench/queries'
 import type { WorkbenchAgentProvider } from '../workbench/types'
 
 export function AgentProvidersPage() {
   const navigate = useNavigate()
+  const [keyword, setKeyword] = useState('')
   const catalogQuery = useQuery(workbenchQueries.catalog())
   const providers = readableQueryData(catalogQuery)?.data.agentProviders ?? []
+  const filteredProviders = useManagementTextFilter(providers, keyword, (provider) => [
+    provider.id,
+    provider.name,
+    provider.kind,
+    provider.runtimeStatus?.state,
+    ...(provider.capabilities ?? []),
+  ])
 
   const columns: TableColumnsType<WorkbenchAgentProvider> = [
     { title: 'Provider', dataIndex: 'name', key: 'name' },
@@ -56,19 +71,34 @@ export function AgentProvidersPage() {
 
   return (
     <ManagementDataPage
+      query={{
+        collapsible: false,
+        onFinish: () => void catalogQuery.refetch(),
+        actions: (
+          <ManagementQueryActions
+            disabledReset={!keyword}
+            loading={catalogQuery.isFetching}
+            onReset={() => setKeyword('')}
+          />
+        ),
+        children: (
+          <ManagementKeywordField
+            placeholder="搜索 Provider 名称 / 类型 / 能力"
+            value={keyword}
+            onChange={setKeyword}
+          />
+        ),
+      }}
       table={{
-        title: 'Agent Providers',
+        title: `Agent Providers（${filteredProviders.length}）`,
         columnSettingIconOnly: true,
         columnSettingPlacement: 'header',
+        enableDensity: true,
+        onRefresh: () => catalogQuery.refetch(),
+        refreshing: catalogQuery.isFetching,
+        tableSize: 'small',
         headerExtra: (
           <ManagementTableToolbar>
-            <Button
-              icon={<ReloadOutlined />}
-              loading={catalogQuery.isFetching}
-              onClick={() => void catalogQuery.refetch()}
-            >
-              刷新
-            </Button>
             <Button
               type="primary"
               icon={<AppstoreAddOutlined />}
@@ -79,7 +109,7 @@ export function AgentProvidersPage() {
           </ManagementTableToolbar>
         ),
         columns,
-        dataSource: providers,
+        dataSource: filteredProviders,
         loading: catalogQuery.isLoading,
         error: catalogQuery.error,
         hasReadData: catalogQuery.data !== undefined,

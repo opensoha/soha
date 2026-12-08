@@ -101,8 +101,12 @@ export function ServicesTable({
       width: 180,
       render: (value, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{value}</Text>
-          <Text type="secondary">{record.containerId || record.id}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {value}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.containerId || record.id}
+          </Text>
         </Space>
       ),
     },

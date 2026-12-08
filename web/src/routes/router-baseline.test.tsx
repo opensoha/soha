@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -9,10 +10,29 @@ import { AppRouter } from './index'
 vi.mock('@/features/auth/permission-snapshot', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/auth/permission-snapshot')>()),
   usePermissionSnapshot: () => ({
-    data: { data: { permissionKeys: ['platform.network.topology.view'] } },
+    data: {
+      data: {
+        permissionKeys: [
+          'platform.network.topology.view',
+          'observe.ai.view',
+          'ai.context.inspect',
+          'ai.memory.view',
+          'ai.gateway.skills.view',
+          'ai.data-sources.view',
+          'settings.ai.view',
+          'ai.gateway.relay.view',
+        ],
+      },
+    },
     isLoading: false,
     error: null,
   }),
+}))
+
+vi.mock('@/features/modules', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/modules')>()),
+  useModuleStatuses: () => ({ data: undefined, isLoading: false, error: null }),
+  areWorkbenchModuleFeaturesEnabled: () => true,
 }))
 
 vi.mock('@/features/auth/auth-guard', async () => {
@@ -87,7 +107,9 @@ vi.mock('@/features/copilot/observe/mcp/page', mockRoutePage('AIMCPPage'))
 vi.mock('@/features/copilot/observe/data-sources/page', mockRoutePage('AIDataSourcesPage'))
 vi.mock('@/features/copilot/observe/skills/page', mockRoutePage('AISkillsPage'))
 vi.mock('@/features/copilot/observe/tools/page', mockRoutePage('AIToolsPage'))
+vi.mock('@/features/copilot/context/page', mockRoutePage('ContextInspectorPage'))
 vi.mock('@/features/copilot/observe/model-settings/page', mockRoutePage('AIModelSettingsPage'))
+vi.mock('@/features/copilot/gateway/pages/relay-page', mockRoutePage('AIGatewayRelayPage'))
 vi.mock('@/features/companion/settings-page', mockRoutePage('CompanionSettingsPage'))
 vi.mock('@/features/copilot/observe/overview/page', mockRoutePage('AIObserveOverviewPage'))
 vi.mock(
@@ -201,12 +223,15 @@ async function renderRoute(path: string) {
   const root = createRoot(container)
   mountedRoots.push(root)
 
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await act(async () => {
     root.render(
-      <MemoryRouter initialEntries={[path]}>
-        <AppRouter />
-        <LocationProbe />
-      </MemoryRouter>,
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppRouter />
+          <LocationProbe />
+        </MemoryRouter>
+      </QueryClientProvider>,
     )
   })
   return container
@@ -247,17 +272,17 @@ describe('router deep-link baseline', () => {
     ['/ai-workbench/chat', 'AIWorkbenchChatPage'],
     ['/ai-workbench/root-cause', 'AIWorkbenchRootCausePage'],
     ['/ai-workbench/performance', 'AIWorkbenchPerformancePage'],
-  ])('opens %s without the management shell and preserves context', async (path, page) => {
+  ])('opens %s inside the management shell and preserves context', async (path, page) => {
     const target = `${path}?session=session-1&clusterId=prod#evidence`
     const container = await renderRoute(target)
     expect(await waitForRoutePage(container, page)).not.toBeNull()
-    expect(container.querySelector('[data-app-shell]')).toBeNull()
+    expect(container.querySelector('[data-app-shell]')).not.toBeNull()
     expect(await waitForLocation(container, target)).toBe(target)
   })
 
   it('keeps the management shell for AI settings', async () => {
     const container = await renderRoute('/ai-workbench/model-settings')
-    expect(await waitForRoutePage(container, 'AIModelSettingsPage')).not.toBeNull()
+    expect(await waitForRoutePage(container, 'AIGatewayRelayPage')).not.toBeNull()
     expect(container.querySelector('[data-app-shell]')).not.toBeNull()
   })
 
@@ -338,12 +363,29 @@ describe('router deep-link baseline', () => {
     ['/ai-workbench/mcp', 'AIMCPPage'],
     ['/ai-workbench/data-sources', 'AIDataSourcesPage'],
     ['/ai-workbench/skills', 'AISkillsPage'],
-    ['/ai-workbench/tool-settings', 'AIToolsPage'],
-    ['/ai-workbench/model-settings', 'AIModelSettingsPage'],
+    ['/ai-workbench/tool-settings', 'ContextInspectorPage'],
+    ['/ai-workbench/model-settings', 'AIGatewayRelayPage'],
     ['/storage', 'StoragePvcPage'],
     ['/not-a-real-route', 'OverviewPage'],
   ])('resolves %s to %s', async (path, page) => {
     const container = await renderRoute(path)
     expect(await waitForRoutePage(container, page), container.innerHTML).not.toBeNull()
+  })
+
+  it('preserves repeated query parameters and incoming overrides on RouteRedirect with default query', async () => {
+    const container = await renderRoute('/ai-gateway/manifest?tag=alpha&tag=beta')
+    expect(
+      await waitForLocation(container, '/ai-gateway/governance?tab=manifest&tag=alpha&tag=beta'),
+    ).toBe('/ai-gateway/governance?tab=manifest&tag=alpha&tag=beta')
+
+    const overrideContainer = await renderRoute(
+      '/ai-gateway/manifest?tab=approvals&tag=alpha&tag=beta',
+    )
+    expect(
+      await waitForLocation(
+        overrideContainer,
+        '/ai-gateway/governance?tab=approvals&tag=alpha&tag=beta',
+      ),
+    ).toBe('/ai-gateway/governance?tab=approvals&tag=alpha&tag=beta')
   })
 })

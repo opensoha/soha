@@ -26,13 +26,21 @@ import type {
 } from '@opensoha/contracts/gen/ts/sohaapi'
 
 export type GatewayTimeRangeValue =
-  readonly [{ toISOString: () => string } | null, { toISOString: () => string } | null] | null
+  | readonly [{ toISOString: () => string } | null, { toISOString: () => string } | null]
+  | null
 
 export type RiskLevel = ContractRiskLevel
 export type GatewayEffect = 'allow' | 'deny'
 export type GatewaySectionKey =
-  'relay' | 'manifest' | 'clients' | 'tokens' | 'governance' | 'call-logs'
+  | 'relay'
+  | 'manifest'
+  | 'clients'
+  | 'tokens'
+  | 'personal-tokens'
+  | 'governance'
+  | 'call-logs'
 export type GatewayTabKey =
+  | 'default-model'
   | 'relay'
   | 'upstreams'
   | 'model-routes'
@@ -47,8 +55,15 @@ export type GatewayTabKey =
   | 'approvals'
   | 'model-calls'
   | 'audit'
+  | 'operations'
+  | 'operations-evidence'
 export type ApprovalStrategy =
-  'none' | 'allow' | 'deny' | 'require_approval' | 'require_human_confirm' | 'dry_run_only'
+  | 'none'
+  | 'allow'
+  | 'deny'
+  | 'require_approval'
+  | 'require_human_confirm'
+  | 'dry_run_only'
 export type ApprovalRoutingMode = 'all' | 'any'
 
 export interface GatewayResourceScopes {
@@ -362,17 +377,21 @@ export interface GatewayDrawerFormValues extends AccessPolicyFormValues {
 }
 
 export const gatewayMenuMeta: Record<GatewayTabKey, { description: string; title: string }> = {
+  'default-model': {
+    title: '默认模型',
+    description: '配置 AI 工作台默认对外模型、绑定路由与默认接口协议。',
+  },
   relay: {
-    title: '模型中转',
-    description: '查看模型中转请求、成功率、延迟、token 速度、缓存与错误摘要。',
+    title: '概览与监控',
+    description: '查看模型调用量、成功率、响应延迟、吞吐、缓存命中与异常调用。',
   },
   upstreams: {
-    title: '上游管理',
-    description: '管理 OpenAI、Anthropic 和 OpenAI-compatible 上游、模型列表、权重与健康状态。',
+    title: '上游服务',
+    description: '管理 OpenAI、Anthropic 及兼容协议上游、模型列表、权重与健康状态。',
   },
   'model-routes': {
     title: '模型路由',
-    description: '配置对外模型名到上游模型的映射、权重、优先级、fallback 与缓存策略。',
+    description: '配置对外模型名到上游模型的映射、优先级、权重、回退与缓存策略。',
   },
   manifest: {
     title: 'Manifest',
@@ -387,8 +406,8 @@ export const gatewayMenuMeta: Record<GatewayTabKey, { description: string; title
     description: '用户 login key、服务账号 token 与一次性明文创建流程。',
   },
   'service-accounts': {
-    title: 'Service Accounts',
-    description: '服务账号、服务账号 token 和自动化调用身份。',
+    title: '服务账号',
+    description: '管理平台服务账号与自动化调用密钥 (SAT)。',
   },
   grants: {
     title: 'Tool Grants',
@@ -418,13 +437,21 @@ export const gatewayMenuMeta: Record<GatewayTabKey, { description: string; title
     title: 'Tool Calls',
     description: '按调用者、入口 client、调用内容、结果和 request 追踪 Gateway 调用。',
   },
+  operations: {
+    title: '容量与 SLO',
+    description: '采集 queue age、吞吐、成本与 deletion lag 指标快照。',
+  },
+  'operations-evidence': {
+    title: '运维证据',
+    description: '记录备份恢复、索引重建与演练的审计证据。',
+  },
 }
 
 export const gatewaySectionMeta: Record<GatewaySectionKey, { description: string; title: string }> =
   {
     relay: {
-      title: '模型中转',
-      description: '管理 AI Gateway 面向外部 SDK 的模型中转、上游、模型路由与模型调用日志。',
+      title: '模型管理',
+      description: '统一管理模型中转监控、上游服务、模型路由与工作台默认模型。',
     },
     manifest: {
       title: '能力清单',
@@ -435,8 +462,12 @@ export const gatewaySectionMeta: Record<GatewaySectionKey, { description: string
       description: '管理外部 IDE、CI、Agent 平台和 MCP 客户端注册入口。',
     },
     tokens: {
-      title: 'Tokens',
-      description: '聚合管理用户 login key、service accounts 与自动化调用 token。',
+      title: '服务账号',
+      description: '管理平台服务账号与自动化调用密钥 (SAT)。',
+    },
+    'personal-tokens': {
+      title: '个人密钥管理',
+      description: '查看全平台个人密钥 (PAT) 使用状态并执行紧急吊销。',
     },
     governance: {
       title: 'Governance',
@@ -449,33 +480,38 @@ export const gatewaySectionMeta: Record<GatewaySectionKey, { description: string
   }
 
 export const gatewayTabSectionMap: Record<GatewayTabKey, GatewaySectionKey> = {
+  'default-model': 'relay',
   relay: 'relay',
   upstreams: 'relay',
   'model-routes': 'relay',
-  manifest: 'manifest',
-  clients: 'clients',
-  tokens: 'tokens',
+  manifest: 'governance',
+  clients: 'tokens',
+  tokens: 'personal-tokens',
   'service-accounts': 'tokens',
   grants: 'governance',
   policies: 'governance',
   bindings: 'governance',
   governance: 'governance',
   approvals: 'governance',
-  'model-calls': 'relay',
+  'model-calls': 'call-logs',
   audit: 'call-logs',
+  operations: 'call-logs',
+  'operations-evidence': 'call-logs',
 }
 
 export const gatewaySectionPaths: Record<GatewaySectionKey, string> = {
   relay: '/ai-gateway/relay',
-  manifest: '/ai-gateway/manifest',
-  clients: '/ai-gateway/clients',
-  tokens: '/ai-gateway/tokens',
+  manifest: '/ai-gateway/governance',
+  clients: '/ai-gateway/governance',
+  tokens: '/settings/service-accounts',
+  'personal-tokens': '/settings/personal-tokens',
   governance: '/ai-gateway/governance',
   'call-logs': '/ai-gateway/call-logs',
 }
 
 export function normalizeGatewayTabKey(value: string | null): GatewayTabKey | null {
   if (!value) return null
+  if (value === 'service-tokens') return 'service-accounts'
   return Object.prototype.hasOwnProperty.call(gatewayTabSectionMap, value)
     ? (value as GatewayTabKey)
     : null
@@ -489,13 +525,15 @@ export function defaultGatewayTabForSection(
   if (section === 'manifest') return 'manifest'
   if (section === 'relay') return 'relay'
   if (section === 'clients') return 'clients'
-  if (section === 'tokens') return 'tokens'
+  if (section === 'tokens') return 'service-accounts'
+  if (section === 'personal-tokens') return 'tokens'
   if (section === 'call-logs') return 'audit'
   return 'governance'
 }
 
 export function gatewayTabBelongsToSection(tab: GatewayTabKey, section: GatewaySectionKey) {
-  if (section === 'call-logs' && tab === 'model-calls') return true
+  if (section === 'manifest' && tab === 'manifest') return true
+  if (section === 'clients' && tab === 'clients') return true
   return gatewayTabSectionMap[tab] === section
 }
 
@@ -1003,9 +1041,9 @@ export const relayProviderKindOptions = [
 ]
 
 export const relayUpstreamStatusOptions = [
-  { label: 'active', value: 'active' },
-  { label: 'disabled', value: 'disabled' },
-  { label: 'degraded', value: 'degraded' },
+  { label: '已启用', value: 'active' },
+  { label: '已降级', value: 'degraded' },
+  { label: '已停用', value: 'disabled' },
 ]
 
 export const relayCallStatusOptions = [
@@ -2172,8 +2210,11 @@ export function governanceQueueDrilldown(
   const value = ref.trim()
   if (row.key === 'pending_clients') {
     return {
-      tab: 'clients',
-      clientFilter: value,
+      tab: 'approvals',
+      approvalFilters: {
+        ...approvalDrilldownFilters(''),
+        aiClientId: value,
+      },
     }
   }
   return {
@@ -2348,4 +2389,123 @@ export function governanceFindingDrilldownActions(
     })
   }
   return actions
+}
+
+export type UpstreamHealthCategory = 'healthy' | 'untested' | 'issue' | 'disabled'
+
+export interface UpstreamHealthPresentation {
+  category: UpstreamHealthCategory
+  tagValue: string
+  tagLabel?: string
+  lastCheckedAt?: string
+  latencyMs?: number
+  statusHint?: string
+  tooltip?: string
+}
+
+export function resolveUpstreamHealth(record: LLMUpstream): UpstreamHealthPresentation {
+  const health = asRecord(record.health)
+  const recordStatus = (record.status || '').trim().toLowerCase()
+  const circuitState = (
+    firstString(health, 'circuitState', 'circuit_state', 'circuitBreaker', 'circuit_breaker') ?? ''
+  ).toLowerCase()
+  const lastHealthStatus = (
+    firstString(health, 'lastHealthStatus', 'last_health_status', 'status', 'state') ?? ''
+  ).toLowerCase()
+  const lastCheckedAt =
+    firstString(
+      health,
+      'lastHealthCheckAt',
+      'last_health_check_at',
+      'lastCheckedAt',
+      'checkedAt',
+      'lastSuccessAt',
+      'lastFailureAt',
+      'updatedAt',
+    ) || undefined
+  const lastErrorCode =
+    firstString(
+      health,
+      'lastHealthErrorCode',
+      'last_health_error_code',
+      'lastErrorCode',
+      'last_error_code',
+    ) || undefined
+  const lastErrorMessage =
+    firstString(
+      health,
+      'lastHealthErrorMessage',
+      'last_health_error_message',
+      'lastErrorMessage',
+      'last_error_message',
+    ) || undefined
+  const latencyValue = firstNumber(
+    health,
+    'lastHealthLatencyMs',
+    'last_health_latency_ms',
+    'latencyMs',
+  )
+  const latencyMs = latencyValue !== undefined && latencyValue > 0 ? latencyValue : undefined
+  const tooltip = lastErrorMessage || lastErrorCode
+
+  if (recordStatus === 'disabled') {
+    return {
+      category: 'disabled',
+      tagValue: 'disabled',
+      lastCheckedAt,
+      tooltip,
+    }
+  }
+
+  if (circuitState === 'open' || circuitState === 'circuit_open') {
+    return {
+      category: 'issue',
+      tagValue: 'unavailable',
+      tagLabel: '已熔断',
+      lastCheckedAt,
+      statusHint: !lastCheckedAt ? lastErrorCode : undefined,
+      tooltip,
+    }
+  }
+
+  if (recordStatus === 'degraded') {
+    return {
+      category: 'issue',
+      tagValue: 'degraded',
+      lastCheckedAt,
+      statusHint: !lastCheckedAt ? lastErrorCode : undefined,
+      tooltip,
+    }
+  }
+
+  if (['failure', 'failed', 'error', 'unhealthy', 'unavailable'].includes(lastHealthStatus)) {
+    return {
+      category: 'issue',
+      tagValue: 'unhealthy',
+      tagLabel: '检测异常',
+      lastCheckedAt,
+      statusHint: !lastCheckedAt ? lastErrorCode : undefined,
+      tooltip,
+    }
+  }
+
+  if (
+    ['success', 'succeeded', 'healthy', 'ok', 'ready'].includes(lastHealthStatus) ||
+    recordStatus === 'healthy'
+  ) {
+    return {
+      category: 'healthy',
+      tagValue: 'healthy',
+      lastCheckedAt,
+      latencyMs,
+    }
+  }
+
+  return {
+    category: 'untested',
+    tagValue: 'unknown',
+    tagLabel: '未检测',
+    lastCheckedAt,
+    statusHint: recordStatus === 'active' || !recordStatus ? '已启用' : undefined,
+  }
 }

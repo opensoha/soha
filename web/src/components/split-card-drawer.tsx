@@ -15,6 +15,7 @@ export interface SplitCardDrawerPayload {
   width?: number
   onSwitchToFloating?: () => void
   onClose?: () => void
+  canClose?: () => boolean
 }
 
 interface SplitCardDrawerState {
@@ -42,6 +43,7 @@ export const useSplitCardDrawerStore = create<SplitCardDrawerState>((set, get) =
     }),
   closeSplitCard: () => {
     const prev = get().payload
+    if (prev?.canClose?.() === false) return
     set({ open: false, sessionGeneration: null, payload: null })
     prev?.onClose?.()
   },

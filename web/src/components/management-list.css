@@ -20,7 +20,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   .soha-management-query-card.ant-card {
   min-height: 48px;
@@ -36,7 +38,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   .soha-management-query-card.ant-card
   .ant-card-body {
@@ -53,7 +57,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   .soha-management-query-field.ant-form-item
   .ant-form-item-label {
@@ -68,7 +74,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   .soha-management-query-form
   :is(.ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-segmented) {
@@ -80,7 +88,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   :is(.soha-management-query-form, .soha-management-table-toolbar-actions)
   .ant-segmented {
@@ -92,7 +102,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   :is(.soha-management-query-form, .soha-management-table-toolbar-actions)
   .ant-segmented-group {
@@ -103,7 +115,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   :is(.soha-management-query-form, .soha-management-table-toolbar-actions)
   .ant-segmented-item-label {
@@ -291,11 +305,11 @@
 }
 
 .soha-management-table-shell .soha-admin-table-header-main {
-  font-family: var(--soha-font-serif);
-  font-size: 17px;
+  font-family: inherit;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 24px;
+  letter-spacing: 0;
+  line-height: 22px;
 }
 
 .soha-management-table-shell .soha-admin-table-header-extra {
@@ -447,6 +461,21 @@
 
 .soha-management-panel-card.ant-card .ant-card-body {
   padding: 16px;
+}
+
+.soha-management-panel-card--table.ant-card .ant-card-body {
+  padding: 0;
+}
+
+.soha-management-panel-card--table .soha-admin-table .ant-table-container {
+  border: 0;
+  border-radius: 0;
+}
+
+.soha-management-panel-card--table .soha-admin-table .ant-table-pagination {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--soha-hairline);
 }
 
 .soha-management-detail-header {

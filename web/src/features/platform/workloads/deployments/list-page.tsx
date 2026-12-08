@@ -1,4 +1,3 @@
-import { ResourceComparisonEntry } from '../../resource-comparison/entry'
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
 import {
   ResourceNameLink,
@@ -902,7 +901,6 @@ export function WorkloadsDeploymentsPage() {
   const deploymentToolbarExtra = (
     <ManagementTableToolbar>
       <WorkloadCreateEntry kind="Deployment" />
-      <ResourceComparisonEntry kind="deployments" />
       {workloadMutationDisabled && workloadMutationCapability.reason ? (
         <Text type="danger" style={{ fontSize: 12 }}>
           {workloadMutationCapability.reason}

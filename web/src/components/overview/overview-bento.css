@@ -97,6 +97,7 @@
 
 /* Double-Bezel Outer Tray for Signature Panoramic 3D Workspace */
 .soha-overview-hero-shell {
+  box-sizing: border-box;
   position: relative;
   display: flex;
   min-width: 0;
@@ -183,8 +184,27 @@
     inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
+.soha-overview-page:has(.soha-overview-hero-shell.is-full-spatial-dashboard) {
+  flex: 1 1 auto;
+  min-height: 100%;
+}
+
+.soha-overview-bento-top:has(.soha-overview-hero-shell.is-full-spatial-dashboard),
+.soha-compute-snapshot:has(.soha-overview-hero-shell.is-full-spatial-dashboard) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.soha-overview-hero-shell.is-full-spatial-dashboard {
+  flex: 1 1 auto;
+  min-height: 580px;
+}
+
 .soha-overview-hero-shell.is-full-spatial-dashboard .soha-overview-hero-card {
-  min-height: calc(100dvh - 88px);
+  flex: 1 1 auto;
+  min-height: 100%;
   height: auto;
 }
 
@@ -1278,7 +1298,8 @@
  * ============================================================================ */
 
 .soha-overview-hero-shell.is-graphic-cockpit .soha-overview-hero-card {
-  min-height: calc(100dvh - 88px);
+  flex: 1 1 auto;
+  min-height: 100%;
   justify-content: space-between;
   gap: 18px;
   padding: 22px 24px;
@@ -1763,6 +1784,8 @@
  * ============================================================================ */
 
 .soha-overview-page:has(.soha-overview-hero-shell.is-one-screen-spatial) {
+  flex: 1 1 auto;
+  min-height: 100%;
   padding-bottom: 0 !important;
   gap: 0 !important;
 }
@@ -1783,9 +1806,10 @@
 }
 
 .soha-overview-hero-shell.is-one-screen-spatial {
-  height: calc(100dvh - 88px);
+  flex: 1 1 auto;
+  height: 100%;
   min-height: 580px;
-  max-height: calc(100dvh - 88px);
+  max-height: none;
 }
 
 .soha-overview-hero-shell.is-one-screen-spatial .soha-overview-hero-card {

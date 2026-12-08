@@ -35,6 +35,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { MonitoringChart } from './chart'
 import { MonitoringDashboard } from './dashboard'
+import { MonitoringHighlights } from './dashboard-highlights'
 import {
   latestMetric,
   monitoringNodeLimit,
@@ -115,24 +116,34 @@ function Trend({
     [panel, names],
   )
   return (
-    <Card className="soha-detail-card" title={title}>
+    <Card
+      className="soha-detail-card soha-monitoring-trend-card"
+      title={
+        <span className="soha-monitoring-trend-title">
+          <span>{title}</span>
+          {panel && panel.quality !== 'valid' && <Quality value={panel.quality} />}
+        </span>
+      }
+      extra={
+        panel ? (
+          <div className="soha-monitoring-trend-controls">
+            <Select
+              size="small"
+              aria-label={`${title} ${localeText(localeCode, '指标', 'metric')}`}
+              className="soha-monitoring-trend-select"
+              value={panel.key}
+              onChange={setChosen}
+              options={panels.map((panel) => ({ value: panel.key, label: panel.label }))}
+            />
+            <Button size="small" onClick={() => setSamplesOpen(true)}>
+              {localeText(localeCode, '采样数据', 'Samples')}
+            </Button>
+          </div>
+        ) : null
+      }
+    >
       {panel && (
-        <Space wrap className="soha-monitoring-trend-controls">
-          <Quality value={panel.quality} />
-          <Select
-            aria-label={`${title} ${localeText(localeCode, '指标', 'metric')}`}
-            style={{ width: 240, maxWidth: '100%' }}
-            value={panel.key}
-            onChange={setChosen}
-            options={panels.map((panel) => ({ value: panel.key, label: panel.label }))}
-          />
-          <Button onClick={() => setSamplesOpen(true)}>
-            {localeText(localeCode, '采样数据', 'Samples')}
-          </Button>
-        </Space>
-      )}
-      {panel && (
-        <Text type="secondary">
+        <Text type="secondary" className="soha-monitoring-trend-note">
           {t(
             `resourceMonitoring.reason.${panel.reasonCode}`,
             reasonLabels[panel.reasonCode || ''] || '',
@@ -369,93 +380,100 @@ export function ResourceMonitoringRuntimePage() {
           )}
         />
       ) : null}
-      <div className="soha-monitoring-bezel">
-        <Card
-          className="soha-detail-card soha-monitoring-toolbar-card"
-          styles={{ body: { padding: '14px 18px' } }}
-        >
+      <header className="soha-monitoring-header">
+        <div className="soha-monitoring-header-surface">
           <div className="soha-monitoring-toolbar">
-            <Select
-              aria-label={localeText(localeCode, '监控节点', 'Monitored node')}
-              showSearch={{ optionFilterProp: 'label' }}
-              value={input.node || ''}
-              onChange={(value) => {
-                selectNames([])
-                update({ node: value || undefined })
-              }}
-              options={[
-                { value: '', label: localeText(localeCode, '全部节点', 'All nodes') },
-                ...(data?.nodeOptions ?? nodes.map((node) => node.nodeRef)).map((node) => ({
-                  value: node.name,
-                  label: node.name,
-                })),
-              ]}
-            />
-            <Select
-              aria-label={localeText(localeCode, '时间范围', 'Time range')}
-              value={input.from ? 'custom' : String(input.rangeMinutes)}
-              onChange={(value) => {
-                if (value === 'custom') {
-                  const end = dayjs()
-                  update({
-                    from: end.subtract(input.rangeMinutes || 60, 'minute').toISOString(),
-                    to: end.toISOString(),
-                  })
-                } else update({ rangeMinutes: value, from: undefined, to: undefined })
-              }}
-              options={[
-                { value: '15', label: localeText(localeCode, '最近 15 分钟', 'Last 15 minutes') },
-                { value: '60', label: localeText(localeCode, '最近 1 小时', 'Last hour') },
-                { value: '360', label: localeText(localeCode, '最近 6 小时', 'Last 6 hours') },
-                { value: '1440', label: localeText(localeCode, '最近 24 小时', 'Last 24 hours') },
-                { value: 'custom', label: localeText(localeCode, '自定义时间', 'Custom time') },
-              ]}
-            />
-            {input.from && (
-              <DatePicker.RangePicker
-                aria-label={localeText(
-                  localeCode,
-                  '固定历史时间窗口',
-                  'Fixed historical time window',
-                )}
-                showTime
-                value={input.from && input.to ? [dayjs(input.from), dayjs(input.to)] : null}
-                onChange={(dates) =>
-                  update({ from: dates?.[0]?.toISOString(), to: dates?.[1]?.toISOString() })
-                }
+            <div className="soha-monitoring-filters">
+              <Select
+                aria-label={localeText(localeCode, '监控节点', 'Monitored node')}
+                showSearch={{ optionFilterProp: 'label' }}
+                value={input.node || ''}
+                onChange={(value) => {
+                  selectNames([])
+                  update({ node: value || undefined })
+                }}
+                options={[
+                  { value: '', label: localeText(localeCode, '全部节点', 'All nodes') },
+                  ...(data?.nodeOptions ?? nodes.map((node) => node.nodeRef)).map((node) => ({
+                    value: node.name,
+                    label: node.name,
+                  })),
+                ]}
               />
-            )}
+              <Select
+                aria-label={localeText(localeCode, '时间范围', 'Time range')}
+                value={input.from ? 'custom' : String(input.rangeMinutes)}
+                onChange={(value) => {
+                  if (value === 'custom') {
+                    const end = dayjs()
+                    update({
+                      from: end.subtract(input.rangeMinutes || 60, 'minute').toISOString(),
+                      to: end.toISOString(),
+                    })
+                  } else update({ rangeMinutes: value, from: undefined, to: undefined })
+                }}
+                options={[
+                  {
+                    value: '15',
+                    label: localeText(localeCode, '最近 15 分钟', 'Last 15 minutes'),
+                  },
+                  { value: '60', label: localeText(localeCode, '最近 1 小时', 'Last hour') },
+                  { value: '360', label: localeText(localeCode, '最近 6 小时', 'Last 6 hours') },
+                  {
+                    value: '1440',
+                    label: localeText(localeCode, '最近 24 小时', 'Last 24 hours'),
+                  },
+                  { value: 'custom', label: localeText(localeCode, '自定义时间', 'Custom time') },
+                ]}
+              />
+              {input.from && (
+                <DatePicker.RangePicker
+                  aria-label={localeText(
+                    localeCode,
+                    '固定历史时间窗口',
+                    'Fixed historical time window',
+                  )}
+                  showTime
+                  value={input.from && input.to ? [dayjs(input.from), dayjs(input.to)] : null}
+                  onChange={(dates) =>
+                    update({ from: dates?.[0]?.toISOString(), to: dates?.[1]?.toISOString() })
+                  }
+                />
+              )}
+            </div>
             <div className="soha-monitoring-toolbar-actions">
-              <Tooltip title={refreshLabel} trigger={['hover', 'focus']}>
-                <Button
-                  type="text"
-                  size="small"
-                  role="switch"
-                  aria-checked={autoRefresh && !input.to}
-                  aria-label={`${localeText(localeCode, '自动刷新', 'Auto-refresh')}：${refreshLabel}`}
-                  disabled={Boolean(input.to) || !clusterId || !canRead}
-                  data-refresh-state={refreshState}
-                  className="soha-monitoring-refresh-dot"
-                  onClick={() => {
-                    const next = !autoRefresh
-                    setAutoRefresh(next)
-                    try {
-                      localStorage.setItem('soha-resource-monitoring-auto', next ? '1' : '0')
-                    } catch {
-                      // Ignore storage restrictions for non-essential UI preference.
-                    }
-                  }}
-                >
-                  <span aria-hidden />
-                </Button>
-              </Tooltip>
-              <ManagementRefreshButton
-                aria-label={localeText(localeCode, '刷新资源监控', 'Refresh resource monitoring')}
-                tooltip={localeText(localeCode, '刷新资源监控', 'Refresh resource monitoring')}
-                loading={views.some((item) => item.query.isFetching)}
-                disabled={!clusterId || !canRead}
-                onClick={() => void Promise.all(views.map((item) => item.query.refetch()))}
-              />
+              <div className="soha-monitoring-refresh-group">
+                <Tooltip title={refreshLabel} trigger={['hover', 'focus']}>
+                  <Button
+                    type="text"
+                    size="small"
+                    role="switch"
+                    aria-checked={autoRefresh && !input.to}
+                    aria-label={`${localeText(localeCode, '自动刷新', 'Auto-refresh')}：${refreshLabel}`}
+                    disabled={Boolean(input.to) || !clusterId || !canRead}
+                    data-refresh-state={refreshState}
+                    className="soha-monitoring-refresh-dot"
+                    onClick={() => {
+                      const next = !autoRefresh
+                      setAutoRefresh(next)
+                      try {
+                        localStorage.setItem('soha-resource-monitoring-auto', next ? '1' : '0')
+                      } catch {
+                        // Ignore storage restrictions for non-essential UI preference.
+                      }
+                    }}
+                  >
+                    <span aria-hidden />
+                  </Button>
+                </Tooltip>
+                <ManagementRefreshButton
+                  aria-label={localeText(localeCode, '刷新资源监控', 'Refresh resource monitoring')}
+                  tooltip={localeText(localeCode, '刷新资源监控', 'Refresh resource monitoring')}
+                  loading={views.some((item) => item.query.isFetching)}
+                  disabled={!clusterId || !canRead}
+                  onClick={() => void Promise.all(views.map((item) => item.query.refetch()))}
+                />
+              </div>
               <Button disabled={!data} onClick={() => setCoverageOpen(true)}>
                 {localeText(localeCode, '来源与覆盖', 'Sources and coverage')}
               </Button>
@@ -480,8 +498,8 @@ export function ResourceMonitoringRuntimePage() {
               <Quality value={data.snapshotQuality} />
             </div>
           )}
-        </Card>
-      </div>
+        </div>
+      </header>
       <Tabs
         className="soha-monitoring-tabs"
         size="small"
@@ -723,7 +741,6 @@ function MonitoringSection({
                 unit={unit}
                 quality={panel?.quality}
               />
-              {panel && panel.quality !== 'valid' && <Quality value={panel.quality} />}
             </div>
           )
         },
@@ -1005,6 +1022,9 @@ function MonitoringSection({
       )}
       {data && (
         <section id={`monitoring-${view}`} className="soha-monitoring-section" aria-label={title}>
+          {view !== 'overview' && (
+            <MonitoringHighlights data={data} view={view} names={activeNames} />
+          )}
           {unavailable && (
             <ContextFeedback
               showIcon

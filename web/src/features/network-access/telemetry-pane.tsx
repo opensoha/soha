@@ -337,24 +337,38 @@ export function NetworkTelemetryPane({ proxyOnly = false }: NetworkTelemetryPane
           </Card>
         ))}
       </div>
-      <AdminTable
-        columns={producerColumns}
-        dataSource={summary?.producers ?? []}
-        loading={telemetry.isLoading}
-        localSorting
-        rowKey="producerId"
+      <Card
+        size="small"
+        className="soha-management-panel-card soha-management-panel-card--table"
         title={t('networkAccess.telemetry.producers', '遥测生产者')}
-      />
-      <AdminTable
-        columns={proxyColumns}
-        dataSource={summary?.proxyFlows ?? []}
-        loading={telemetry.isLoading}
-        localSorting
-        rowKey={(item) =>
-          `${item.producerId}:${item.engine}:${item.profileId}:${item.profileRevision}:${item.mode}:${item.selectedProxy}`
-        }
+      >
+        <AdminTable
+          columns={producerColumns}
+          dataSource={summary?.producers ?? []}
+          enableColumnSelection={false}
+          loading={telemetry.isLoading}
+          localSorting
+          rowKey="producerId"
+          tableSize="small"
+        />
+      </Card>
+      <Card
+        size="small"
+        className="soha-management-panel-card soha-management-panel-card--table"
         title={t('networkAccess.telemetry.proxyFlows', '代理流量组')}
-      />
+      >
+        <AdminTable
+          columns={proxyColumns}
+          dataSource={summary?.proxyFlows ?? []}
+          enableColumnSelection={false}
+          loading={telemetry.isLoading}
+          localSorting
+          rowKey={(item) =>
+            `${item.producerId}:${item.engine}:${item.profileId}:${item.profileRevision}:${item.mode}:${item.selectedProxy}`
+          }
+          tableSize="small"
+        />
+      </Card>
     </Space>
   )
 }

@@ -58,19 +58,19 @@
 }
 
 .soha-platform-table .ant-table-thead > tr > th,
-.soha-platform-table .ant-table-tbody > tr > td {
+.soha-platform-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td {
   padding-left: 12px;
   padding-right: 12px;
   white-space: nowrap;
 }
 
 .soha-platform-table .ant-table-thead > tr > th:first-child,
-.soha-platform-table .ant-table-tbody > tr > td:first-child {
+.soha-platform-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td:first-child {
   padding-left: 10px;
 }
 
 .soha-platform-table .ant-table-thead > tr > th:last-child,
-.soha-platform-table .ant-table-tbody > tr > td:last-child {
+.soha-platform-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td:last-child {
   padding-right: 10px;
 }
 
@@ -250,10 +250,19 @@
   table-layout: auto;
 }
 
-.soha-platform-table .ant-table-tbody > tr > td .ant-btn,
-.soha-platform-table .ant-table-tbody > tr > td .ant-typography,
-.soha-platform-table .ant-table-tbody > tr > td .soha-resource-cell-copy,
-.soha-platform-table .ant-table-tbody > tr > td .soha-resource-cell-copy .ant-typography {
+.soha-platform-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td .ant-btn,
+.soha-platform-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td .ant-typography,
+.soha-platform-table
+  .ant-table-tbody
+  > tr:not(.ant-table-placeholder)
+  > td
+  .soha-resource-cell-copy,
+.soha-platform-table
+  .ant-table-tbody
+  > tr:not(.ant-table-placeholder)
+  > td
+  .soha-resource-cell-copy
+  .ant-typography {
   white-space: nowrap;
 }
 

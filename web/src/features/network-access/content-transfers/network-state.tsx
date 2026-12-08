@@ -98,7 +98,9 @@ export function NetworkStateDialog({
                   render: (_: unknown, t: DockerVolumeDLPNetworkTarget) => (
                     <Space orientation="vertical" size={2}>
                       <span>{t.kind}</span>
-                      <Typography.Text>{t.runtimeId ?? t.sessionId ?? '—'}</Typography.Text>
+                      <Typography.Text ellipsis={{ tooltip: true }}>
+                        {t.runtimeId ?? t.sessionId ?? '—'}
+                      </Typography.Text>
                     </Space>
                   ),
                 },

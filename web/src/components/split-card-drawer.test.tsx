@@ -118,6 +118,41 @@ describe('SplitCardDrawerHost', () => {
     expect(useSplitCardDrawerStore.getState().payload).toBeNull()
   })
 
+  it('keeps the payload mounted when canClose vetoes a close request', async () => {
+    const canClose = vi.fn(() => false)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/']}>
+          <RouteHarness />
+        </MemoryRouter>,
+      )
+    })
+
+    await act(async () => {
+      useSplitCardDrawerStore.getState().openSplitCard({
+        title: '操作中',
+        body: <div>对象存储操作进行中</div>,
+        canClose,
+      })
+    })
+
+    const closeBtn = container.querySelector<HTMLButtonElement>('button[aria-label="关闭右侧卡片"]')
+    expect(closeBtn).not.toBeNull()
+
+    await act(async () => {
+      closeBtn!.click()
+    })
+
+    expect(canClose).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('对象存储操作进行中')
+    expect(useSplitCardDrawerStore.getState().open).toBe(true)
+    expect(useSplitCardDrawerStore.getState().payload?.title).toBe('操作中')
+  })
+
   it('never leaks drawer content across auth sessionGeneration transitions', async () => {
     container = document.createElement('div')
     document.body.appendChild(container)

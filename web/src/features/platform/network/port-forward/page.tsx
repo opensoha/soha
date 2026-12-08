@@ -306,7 +306,6 @@ export function NetworkPortForwardPage() {
                       <span>
                         <Button
                           autoInsertSpace={false}
-                          size="small"
                           type="primary"
                           icon={<PlusOutlined />}
                           disabled={!clusterId || capability.disabled || blocked}

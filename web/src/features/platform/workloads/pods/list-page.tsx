@@ -1,4 +1,3 @@
-import { ResourceComparisonEntry } from '../../resource-comparison/entry'
 import { ContextFeedback } from '@/components/context-feedback'
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
 import {
@@ -895,7 +894,6 @@ export function WorkloadsPodsPage() {
 
   const podToolbarExtra = (
     <ManagementTableToolbar batchBar={podBatchBar}>
-      <ResourceComparisonEntry kind="pods" />
       <div className="soha-refresh-controls">
         <Text className="soha-refresh-meta" type="secondary">
           {localeCode === 'zh_CN' ? '自动刷新' : 'Auto refresh'}
@@ -908,7 +906,6 @@ export function WorkloadsPodsPage() {
         />
         <Select
           className="soha-platform-compact-field"
-          size="small"
           value={autoRefreshIntervalSeconds}
           onChange={(value) => setAutoRefreshIntervalSeconds(Number(value))}
           disabled={!clusterId || podStream.live || !autoRefreshEnabled}

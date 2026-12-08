@@ -106,7 +106,7 @@
   margin-top: 0;
 }
 .soha-crd-kind-panel > .soha-resource-tabs > .ant-tabs-nav {
-  margin: 12px 0;
+  margin: 12px 0 0;
   padding: 0 16px;
   min-height: 44px;
   border: 1px solid var(--soha-hairline-strong);

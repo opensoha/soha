@@ -6,7 +6,6 @@ import { podContainerTerminated } from './container-status'
 import { PodResourceCell } from './pod-resource-cell'
 import { PodDetailStorage } from './pod-detail-storage'
 import { PodContainerDetails } from './pod-container-details'
-import { KubernetesResourceActionsMenu } from '@/features/platform/shared/kubernetes-resource-actions-menu'
 import './pod-detail.css'
 import { StatusTag } from '@/components/status-tag'
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -438,11 +437,19 @@ export function PodDetailPage() {
             label="Pod 指标"
           />
           {visiblePodMetricsQueryData?.configured === false && (
-            <Text type="secondary">
+            <Text type="secondary" className="soha-pod-detail-usage-note">
               {localeCode === 'zh_CN' ? '尚未接入监控' : 'Monitoring is not configured'}
             </Text>
           )}
-          <div className="soha-pod-detail-usage">
+          <div
+            className={`soha-pod-detail-usage${
+              visiblePodMetricsQueryData?.configured === false &&
+              usagePod.cpu === undefined &&
+              usagePod.memory === undefined
+                ? ' is-compact'
+                : ''
+            }`}
+          >
             {(['cpu', 'memory'] as const).map((resource) => (
               <div key={resource}>
                 <Text>
@@ -697,43 +704,38 @@ export function PodDetailPage() {
             }}
           />
           {podDelete.button}
-          <KubernetesResourceActionsMenu
-            resourceLabel="Pod"
-            name={podName}
-            localeCode={localeCode}
-            items={[
-              ...(canViewPodLogs
-                ? [
-                    {
-                      key: 'logs',
-                      label: (
-                        <Tooltip title={logsDisabled ? logsDisabledReason : undefined}>
-                          {localeCode === 'zh_CN' ? '查看日志' : 'View logs'}
-                        </Tooltip>
-                      ),
-                      disabled: logsDisabled,
-                    },
-                  ]
-                : []),
-              ...(canExecPod
-                ? [
-                    {
-                      key: 'terminal',
-                      label: (
-                        <Tooltip title={terminalDisabled ? terminalDisabledReason : undefined}>
-                          {localeCode === 'zh_CN' ? '打开终端' : 'Open terminal'}
-                        </Tooltip>
-                      ),
-                      disabled: terminalDisabled,
-                    },
-                  ]
-                : []),
-              { key: 'yaml', label: 'YAML' },
-            ]}
-            onSelect={setActiveTabKey}
-          />
         </>
       }
+      overflowMenuItems={[
+        ...(canViewPodLogs
+          ? [
+              {
+                key: 'logs',
+                label: (
+                  <Tooltip title={logsDisabled ? logsDisabledReason : undefined}>
+                    {localeCode === 'zh_CN' ? '查看日志' : 'View logs'}
+                  </Tooltip>
+                ),
+                disabled: logsDisabled,
+              },
+            ]
+          : []),
+        ...(canExecPod
+          ? [
+              {
+                key: 'terminal',
+                label: (
+                  <Tooltip title={terminalDisabled ? terminalDisabledReason : undefined}>
+                    {localeCode === 'zh_CN' ? '打开终端' : 'Open terminal'}
+                  </Tooltip>
+                ),
+                disabled: terminalDisabled,
+              },
+            ]
+          : []),
+        { key: 'yaml', label: 'YAML' },
+      ]}
+      onOverflowMenuSelect={setActiveTabKey}
       facts={
         <>
           <span className="soha-pod-detail-squares">

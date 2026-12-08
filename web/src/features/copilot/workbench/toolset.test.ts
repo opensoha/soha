@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   canonicalDisabledToolNames,
   cleanToolsetPayload,
+  detectActiveRolePresetId,
   recommendedAdapterIds,
+  resolveRolePresetToolset,
   validateWorkbenchToolsetPayload,
 } from './toolset'
 import type { WorkbenchAdapter, WorkbenchDataSource } from './types'
@@ -112,5 +114,41 @@ describe('workbench toolset helpers', () => {
         budgetOverrides: { customBudget: 1 },
       }),
     ).toThrow()
+  })
+
+  it('resolves and detects role presets cleanly against enabled skills', () => {
+    const skills = [
+      { id: 'k8s-sre', name: 'K8s SRE', enabled: true },
+      { id: 'observability', name: 'Observability', enabled: true },
+      { id: 'compute-sre', name: 'Compute SRE', enabled: false },
+    ]
+    const resolved = resolveRolePresetToolset('k8s-readonly', skills, adapters, [
+      {
+        id: 'ds-1',
+        name: 'Prometheus',
+        sourceKind: 'metrics',
+        backendType: 'prometheus',
+        enabled: true,
+        mcpAdapter: 'metrics.v1',
+      },
+    ])
+    expect(resolved).toEqual({
+      enabledSkillIds: ['k8s-sre', 'observability'],
+      enabledAdapterIds: ['metrics.v1'],
+    })
+    expect(detectActiveRolePresetId([], [], [], {}, {}, skills)).toBe('auto')
+    expect(
+      detectActiveRolePresetId(['k8s-sre', 'observability'], ['metrics.v1'], [], {}, {}, skills),
+    ).toBe('k8s-readonly')
+    expect(
+      detectActiveRolePresetId(
+        ['k8s-sre', 'observability'],
+        ['metrics.v1'],
+        ['metrics.v1.metrics.anomaly_summary'],
+        {},
+        {},
+        skills,
+      ),
+    ).toBe('custom')
   })
 })

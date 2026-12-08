@@ -42,41 +42,41 @@
   border-radius: var(--soha-radius-panel);
   overflow: hidden;
 }
-.soha-pod-detail .soha-pod-detail-card > .ant-card-head {
-  min-height: 46px;
-  padding-inline: 18px;
+.soha-pod-detail .soha-workload-overview-stack > .soha-pod-detail-card > .ant-card-head {
+  min-height: 0;
+  padding: 15px 20px 6px;
 }
-.soha-pod-detail .soha-pod-detail-card > .ant-card-body {
-  padding: 16px 18px;
+.soha-pod-detail .soha-workload-overview-stack > .soha-pod-detail-card > .ant-card-body {
+  padding: 6px 20px 18px;
+}
+.soha-pod-detail aside.soha-workload-overview-stack > .soha-pod-detail-card > .ant-card-head {
+  padding: 14px 18px 4px;
+}
+.soha-pod-detail aside.soha-workload-overview-stack > .soha-pod-detail-card > .ant-card-body {
+  padding: 6px 18px 16px;
 }
 .soha-pod-detail-health {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 13px 18px;
-  background: var(--soha-bg-surface);
-  border: 1px solid var(--soha-border-color);
-  border-radius: var(--soha-radius-panel);
+  gap: 10px;
+  padding: 11px 20px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 .soha-pod-detail-health.is-healthy {
-  border-color: color-mix(in srgb, var(--soha-success) 26%, var(--soha-border-color));
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--soha-success) 6%, transparent),
-      transparent 55%
-    ),
-    var(--soha-bg-surface);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--soha-success) 7%, transparent),
+    transparent 55%
+  );
 }
 .soha-pod-detail-health.is-attention {
-  border-color: color-mix(in srgb, var(--soha-warning) 30%, var(--soha-border-color));
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--soha-warning) 7%, transparent),
-      transparent 55%
-    ),
-    var(--soha-bg-surface);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--soha-warning) 8%, transparent),
+    transparent 55%
+  );
 }
 .soha-pod-detail-health > .anticon {
   font-size: 19px;
@@ -147,6 +147,11 @@
 .soha-pod-detail-condition-summary .is-warning > .anticon {
   color: var(--soha-warning);
 }
+.soha-pod-detail-usage-note {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
 .soha-pod-detail-usage {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -160,6 +165,28 @@
   padding: 12px 14px;
   border-radius: var(--soha-radius-control);
   background: var(--soha-fill-weak);
+}
+.soha-pod-detail-usage.is-compact {
+  gap: 10px;
+}
+.soha-pod-detail-usage.is-compact > div {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.soha-pod-detail-usage.is-compact > div > .ant-typography {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--soha-text-secondary);
+}
+.soha-pod-detail-usage.is-compact .soha-pod-resource-limit-cell {
+  width: auto;
+  flex: 1 1 auto;
+  max-width: 180px;
 }
 .soha-pod-container-collapse > .ant-collapse-item {
   margin-bottom: 8px;

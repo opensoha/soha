@@ -1,6 +1,5 @@
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
-  ManagementIconButton,
   ManagementQueryActions,
   ManagementQueryField,
   ManagementState,
@@ -13,13 +12,7 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  DeleteOutlined,
-  EyeOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  SyncOutlined,
-} from '@ant-design/icons'
+import { DeleteOutlined, EyeOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -303,6 +296,13 @@ export function KnowledgeCenterPage() {
         </>
       }
       table={{
+        title: `知识库（${bases.length}）`,
+        columnSettingIconOnly: true,
+        columnSettingPlacement: 'header',
+        enableDensity: true,
+        onRefresh: () => basesQuery.refetch(),
+        refreshing: basesQuery.isFetching,
+        tableSize: 'small',
         columns,
         dataSource: bases,
         loading: basesQuery.isLoading,
@@ -310,31 +310,22 @@ export function KnowledgeCenterPage() {
         hasReadData: readableQueryData(basesQuery) !== undefined,
         onRetry: () => basesQuery.refetch(),
         rowKey: 'id',
-        toolbarExtra: (
+        headerExtra: canCreateBase ? (
           <ManagementTableToolbar>
-            <ManagementIconButton
-              tooltip="刷新"
-              aria-label="刷新知识库"
-              icon={<ReloadOutlined />}
-              loading={basesQuery.isFetching}
-              onClick={() => void basesQuery.refetch()}
-            />
-            {canCreateBase ? (
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                disabled={blocked}
-                onClick={() => {
-                  createMutation.reset()
-                  createForm.resetFields()
-                  setCreateOpen(true)
-                }}
-              >
-                新建知识库
-              </Button>
-            ) : null}
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              disabled={blocked}
+              onClick={() => {
+                createMutation.reset()
+                createForm.resetFields()
+                setCreateOpen(true)
+              }}
+            >
+              新建知识库
+            </Button>
           </ManagementTableToolbar>
-        ),
+        ) : undefined,
         empty: (
           <ManagementState title="暂无知识库" description="创建知识库后可添加来源并构建索引。" />
         ),

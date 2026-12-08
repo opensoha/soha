@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
 
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App as AntdApp } from 'antd'
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SoftwareLibraryPage } from './page'
 
@@ -144,6 +146,7 @@ afterEach(async () => {
   await act(async () => {
     for (const root of roots.splice(0)) root.unmount()
   })
+  useSplitCardDrawerStore.getState().resetSplitCard()
   document.body.innerHTML = ''
 })
 
@@ -546,5 +549,40 @@ describe('SoftwareLibraryPage', () => {
     ).find((item) => item.textContent?.includes('编辑 Storage'))
     expect(editStorage).toBeDefined()
     expect(document.body.textContent).not.toContain('对象存储配置冲突')
+  })
+
+  it('opens object storage inside the right-side SplitCardDrawerHost island when mounted', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/internal-workbench/software']}>
+          <AntdApp>
+            <QueryClientProvider client={client}>
+              <SoftwareLibraryPage />
+              <SplitCardDrawerHost />
+            </QueryClientProvider>
+          </AntdApp>
+        </MemoryRouter>,
+      )
+    })
+    await flush()
+
+    await openObjectStorageDrawer(container)
+
+    const splitCard = container.querySelector('.soha-split-card-drawer')
+    expect(splitCard).not.toBeNull()
+    expect(document.body.querySelector('.ant-drawer-open')).toBeNull()
+    expect(splitCard?.textContent).toContain('对象存储')
+    expect(splitCard?.textContent).toContain('软件包存储（S3 兼容）')
+    expect(splitCard?.textContent).toContain('新增存储')
+
+    const closeBtn = splitCard?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__close-btn')
+    await act(async () => closeBtn?.click())
+    await flush()
+    expect(container.querySelector('.soha-split-card-drawer')).toBeNull()
   })
 })

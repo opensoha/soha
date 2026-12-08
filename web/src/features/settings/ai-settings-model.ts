@@ -179,6 +179,7 @@ export interface AISettings {
     description?: string
     enabled: boolean
     scopes?: string[]
+    source?: 'builtin' | 'plugin' | 'custom' | string
     capabilityRefs?: string[]
     blueprintRefs?: string[]
     scopeRules?: string[]
@@ -202,6 +203,7 @@ export interface AISkillSetting {
   description?: string
   enabled: boolean
   scopes?: string[]
+  source?: 'builtin' | 'plugin' | 'custom' | string
   capabilityRefs?: string[]
   blueprintRefs?: string[]
   scopeRules?: string[]

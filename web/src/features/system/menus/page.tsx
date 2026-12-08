@@ -315,14 +315,18 @@ export function MenusPage() {
                   {value}
                 </Button>
               ) : (
-                <Text strong>{value}</Text>
+                <Text ellipsis={{ tooltip: true }} strong>
+                  {value}
+                </Text>
               )}
               <Tag>{record.parentId ? '子菜单' : '顶级'}</Tag>
               {countDirectMenuChildren(record) > 0 ? (
                 <Tag color="blue">{`${countDirectMenuChildren(record)} 个子项`}</Tag>
               ) : null}
             </Space>
-            <Text type="secondary">{record.labelEn || '-'}</Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              {record.labelEn || '-'}
+            </Text>
           </Space>
         ),
     },
@@ -551,7 +555,6 @@ export function MenusPage() {
             <ManagementTableToolbar>
               {canCreateMenu ? (
                 <Button
-                  size="small"
                   icon={<PlusOutlined />}
                   disabled={blocked}
                   type="primary"

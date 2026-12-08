@@ -1,19 +1,19 @@
 @import '../styles/base.css';
 
 .soha-pods-table .ant-table-thead > tr > th,
-.soha-pods-table .ant-table-tbody > tr > td {
+.soha-pods-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td {
   padding-left: 12px;
   padding-right: 12px;
   white-space: nowrap;
 }
 
 .soha-pods-table .ant-table-thead > tr > th:first-child,
-.soha-pods-table .ant-table-tbody > tr > td:first-child {
+.soha-pods-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td:first-child {
   padding-left: 10px;
 }
 
 .soha-pods-table .ant-table-thead > tr > th:last-child,
-.soha-pods-table .ant-table-tbody > tr > td:last-child {
+.soha-pods-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td:last-child {
   padding-right: 10px;
 }
 

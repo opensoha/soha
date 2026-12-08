@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { AppLayout } from './app-layout'
 import { I18nProvider } from '@/i18n'
 import { WORKBENCH_ENTRY_PERMISSION_KEYS } from '@/routes/meta'
+import { api } from '@/services/api-client'
 import type { PermissionSnapshot } from '@/types'
 
 const workbenchEntryPermissions = Object.values(WORKBENCH_ENTRY_PERMISSION_KEYS)
@@ -29,7 +30,7 @@ vi.mock('@/features/delivery/api', async (importOriginal) => {
 const testState = vi.hoisted(() => ({
   auth: {
     clearAuth: vi.fn(),
-    user: { userName: 'Admin', email: 'admin@example.com', roles: ['ops'] },
+    user: { userId: 'user-admin', userName: 'Admin', email: 'admin@example.com', roles: ['ops'] },
   },
   prefs: {
     currentWorkspace: 'resource' as string | null,
@@ -307,7 +308,12 @@ describe('app layout workspace navigation', () => {
 
   beforeEach(() => {
     testState.auth.clearAuth.mockClear()
-    testState.auth.user = { userName: 'Admin', email: 'admin@example.com', roles: ['ops'] }
+    testState.auth.user = {
+      userId: 'user-admin',
+      userName: 'Admin',
+      email: 'admin@example.com',
+      roles: ['ops'],
+    }
     testState.prefs.currentWorkspace = 'resource'
     testState.prefs.dualRailStage = 'expanded'
     testState.prefs.localeCode = 'zh_CN'
@@ -928,7 +934,9 @@ describe('app layout workspace navigation', () => {
     expect(container.textContent).toContain('菜单管理')
     expect(container.textContent).not.toContain('概览')
     expect(container.querySelector('.soha-dual-rail__subnav')).not.toBeNull()
-    expect(container.querySelector('.soha-dual-rail__top > button.soha-dual-rail__brand')).not.toBeNull()
+    expect(
+      container.querySelector('.soha-dual-rail__top > button.soha-dual-rail__brand'),
+    ).not.toBeNull()
     expect(container.querySelector('button[aria-label="系统设置"]')).toBeNull()
     expect(testState.prefs.setCurrentWorkspace).not.toHaveBeenCalled()
   })
@@ -989,18 +997,18 @@ describe('app layout workspace navigation', () => {
     expect(portalContainer.querySelector('.soha-dual-rail__subnav')?.textContent).toContain(
       '个人设置',
     )
-    expect(portalContainer.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
-      '个人设置',
-    )
+    expect(
+      portalContainer.querySelector('.soha-header-main .ant-breadcrumb')?.textContent,
+    ).toContain('个人设置')
 
     const aboutContainer = await renderWithProviders('/about')
     expect(aboutContainer.querySelector('.soha-sider')).not.toBeNull()
-    expect(
-      aboutContainer.querySelector('.soha-rail-grouped-nav__bottom')?.textContent,
-    ).toContain('关于')
-    expect(aboutContainer.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
+    expect(aboutContainer.querySelector('.soha-rail-grouped-nav__bottom')?.textContent).toContain(
       '关于',
     )
+    expect(
+      aboutContainer.querySelector('.soha-header-main .ant-breadcrumb')?.textContent,
+    ).toContain('关于')
     expect(testState.prefs.setCurrentWorkspace).not.toHaveBeenCalled()
   })
 
@@ -1430,9 +1438,9 @@ describe('app layout workspace navigation', () => {
       )
       if (chat) testState.snapshot.permissionKeys.push('observe.ai.chat')
       const container = await renderWithProviders('/')
-      const labels = Array.from(
-        container.querySelectorAll('.soha-dual-rail__wb-list button'),
-      ).map((item) => item.getAttribute('aria-label') ?? '')
+      const labels = Array.from(container.querySelectorAll('.soha-dual-rail__wb-list button')).map(
+        (item) => item.getAttribute('aria-label') ?? '',
+      )
       expect(labels.some((label) => label.includes('Heya'))).toBe(chat)
       expect(labels.some((label) => label.includes('AI工作台'))).toBe(true)
       if (chat)
@@ -1832,58 +1840,36 @@ describe('app layout workspace navigation', () => {
           enabled: true,
         },
         {
-          id: 'ai-workbench-model-settings',
+          id: 'ai-gateway-relay',
           parentId: 'ai-workbench',
-          path: '/ai-workbench/model-settings',
-          labelZh: '模型设置',
-          labelEn: 'Model Settings',
-          iconKey: 'bot',
-          section: 'ops',
-          sortOrder: 20,
-          enabled: true,
-        },
-        {
-          id: 'ai-gateway-manifest',
-          parentId: 'ai-workbench',
-          path: '/ai-gateway/manifest',
-          labelZh: '能力清单',
-          labelEn: 'Manifest',
-          iconKey: 'shield',
-          section: 'ops',
-          sortOrder: 23,
-          enabled: true,
-        },
-        {
-          id: 'ai-gateway-clients',
-          parentId: 'ai-workbench',
-          path: '/ai-gateway/clients',
-          labelZh: 'AI Clients',
-          labelEn: 'AI Clients',
+          path: '/ai-gateway/relay',
+          labelZh: '模型管理',
+          labelEn: 'Models & Routes',
           iconKey: 'link',
-          section: 'ops',
-          sortOrder: 24,
+          section: 'ai-model-access',
+          sortOrder: 10,
           enabled: true,
         },
         {
           id: 'ai-gateway-tokens',
           parentId: 'ai-workbench',
           path: '/ai-gateway/tokens',
-          labelZh: 'Tokens',
-          labelEn: 'Tokens',
+          labelZh: '接入与凭证',
+          labelEn: 'Clients & Tokens',
           iconKey: 'key',
-          section: 'ops',
-          sortOrder: 25,
+          section: 'ai-model-access',
+          sortOrder: 20,
           enabled: true,
         },
         {
           id: 'ai-gateway-governance',
           parentId: 'ai-workbench',
           path: '/ai-gateway/governance',
-          labelZh: 'Governance',
-          labelEn: 'Governance',
+          labelZh: '治理策略',
+          labelEn: 'Governance Policies',
           iconKey: 'shield',
-          section: 'ops',
-          sortOrder: 26,
+          section: 'ai-governance',
+          sortOrder: 10,
           enabled: true,
         },
         {
@@ -1893,8 +1879,8 @@ describe('app layout workspace navigation', () => {
           labelZh: '调用日志',
           labelEn: 'Call Logs',
           iconKey: 'history',
-          section: 'ops',
-          sortOrder: 27,
+          section: 'ai-governance',
+          sortOrder: 20,
           enabled: true,
         },
         {
@@ -1947,9 +1933,9 @@ describe('app layout workspace navigation', () => {
     expect(businessMenu).not.toBeNull()
     expect(businessMenu?.querySelector('.ant-menu-submenu')).toBeNull()
     expect(businessMenu?.textContent).not.toContain('AI Gateway')
-    expect(businessMenu?.textContent).toContain('能力清单')
-    expect(businessMenu?.textContent).toContain('Tokens')
-    expect(businessMenu?.textContent).toContain('Governance')
+    expect(businessMenu?.textContent).toContain('模型管理')
+    expect(businessMenu?.textContent).not.toContain('接入与凭证')
+    expect(businessMenu?.textContent).toContain('治理策略')
     expect(businessMenu?.textContent).toContain('调用日志')
     expect(container.textContent).not.toContain('AI Gateway')
     expect(container.textContent).toContain('通用聊天')
@@ -2395,29 +2381,32 @@ describe('app layout workspace navigation', () => {
   })
 
   it('unifies portal inside dual-rail sidebar with global Heya shortcut, group sub-menu, and header breadcrumb', async () => {
-    const container = await renderWithProviders('/portal?tag=AI%20%E4%B8%8E%E5%A4%A7%E6%A8%A1%E5%9E%8B', {
-      permissionKeys: [
-        ...testState.snapshot.permissionKeys,
-        'identity.portal.view',
-        'apphosting.apps.publish',
-        'observe.ai.view',
-        'observe.ai.chat',
-      ],
-      visibleMenuIds: [...testState.snapshot.visibleMenuIds, 'home-workbench'],
-      visibleMenus: [
-        ...testState.snapshot.visibleMenus,
-        {
-          id: 'home-workbench',
-          path: '/portal',
-          labelZh: '门户',
-          labelEn: 'Portal',
-          iconKey: 'home',
-          section: '',
-          sortOrder: 1,
-          enabled: true,
-        },
-      ],
-    })
+    const container = await renderWithProviders(
+      '/portal?tag=AI%20%E4%B8%8E%E5%A4%A7%E6%A8%A1%E5%9E%8B',
+      {
+        permissionKeys: [
+          ...testState.snapshot.permissionKeys,
+          'identity.portal.view',
+          'apphosting.apps.publish',
+          'observe.ai.view',
+          'observe.ai.chat',
+        ],
+        visibleMenuIds: [...testState.snapshot.visibleMenuIds, 'home-workbench'],
+        visibleMenus: [
+          ...testState.snapshot.visibleMenus,
+          {
+            id: 'home-workbench',
+            path: '/portal',
+            labelZh: '门户',
+            labelEn: 'Portal',
+            iconKey: 'home',
+            section: '',
+            sortOrder: 1,
+            enabled: true,
+          },
+        ],
+      },
+    )
 
     const masterLabels = Array.from(
       container.querySelectorAll('.soha-dual-rail__wb-list button'),
@@ -2442,9 +2431,7 @@ describe('app layout workspace navigation', () => {
     expect(breadcrumbText).toContain('AI 与大模型')
     expect(container.querySelector('[data-testid="announcement-bell"]')).not.toBeNull()
 
-    const shortcut = container.querySelector<HTMLButtonElement>(
-      'button[aria-label^="待办收件箱"]',
-    )
+    const shortcut = container.querySelector<HTMLButtonElement>('button[aria-label^="待办收件箱"]')
     expect(shortcut).not.toBeNull()
     await act(async () => shortcut?.click())
     expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
@@ -2478,11 +2465,16 @@ describe('app layout workspace navigation', () => {
     'opens assistant visits with the Portal and %s permissions',
     async (assistantPermission) => {
       const container = await renderWithProviders('/space/office', {
-        permissionKeys: [...testState.snapshot.permissionKeys, 'identity.portal.view', assistantPermission],
+        permissionKeys: [
+          ...testState.snapshot.permissionKeys,
+          'identity.portal.view',
+          assistantPermission,
+        ],
       })
       const subnav = container.querySelector('.soha-dual-rail__subnav')
-      const item = Array.from(subnav?.querySelectorAll('button') ?? [])
-        .find((button) => button.textContent?.includes('个人助手'))
+      const item = Array.from(subnav?.querySelectorAll('button') ?? []).find((button) =>
+        button.textContent?.includes('个人助手'),
+      )
       expect(item).toBeDefined()
       await act(async () => item?.click())
       expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
@@ -2490,4 +2482,73 @@ describe('app layout workspace navigation', () => {
       )
     },
   )
+
+  it('merges historical Chat message search into the global command palette (⌘K)', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path.startsWith('/copilot/messages/search?')) {
+        return {
+          data: {
+            items: [
+              {
+                sessionId: 'session-42',
+                sessionTitle: '集群 502 排障',
+                messageId: 'msg-hit-1',
+                role: 'assistant',
+                snippet: 'ingress-nginx upstream timeout 排查步骤',
+                createdAt: '2026-12-06T12:00:00Z',
+              },
+            ],
+          },
+        }
+      }
+      return { data: {} }
+    })
+    try {
+      const container = await renderWithProviders('/ai-workbench/chat', {
+        permissionKeys: [
+          ...testState.snapshot.permissionKeys,
+          'observe.ai.view',
+          'observe.ai.chat',
+        ],
+      })
+      const trigger = container.querySelector<HTMLButtonElement>('.soha-cmdk-trigger')
+      expect(trigger).not.toBeNull()
+      await act(async () => {
+        trigger!.click()
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+      const input = document.body.querySelector<HTMLInputElement>('.soha-cmdk-input')
+      expect(input).not.toBeNull()
+      expect(input?.placeholder).toContain('历史对话')
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+          input,
+          'ingress',
+        )
+        input!.dispatchEvent(new Event('input', { bubbles: true }))
+        await new Promise((resolve) => setTimeout(resolve, 320))
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 40))
+      })
+      expect(getSpy).toHaveBeenCalledWith(
+        expect.stringContaining('/copilot/messages/search?q=ingress&workspace=chat'),
+      )
+      const hitButton = Array.from(
+        document.body.querySelectorAll<HTMLButtonElement>('.soha-cmdk-item'),
+      ).find((button) => button.textContent?.includes('集群 502 排障'))
+      expect(hitButton).toBeDefined()
+      expect(hitButton?.textContent).toContain('ingress-nginx upstream timeout')
+      await act(async () => {
+        hitButton!.click()
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      const pageProbe = container.querySelector('[data-testid="page"]')
+      expect(pageProbe?.getAttribute('data-pathname')).toBe('/ai-workbench/chat')
+      expect(pageProbe?.getAttribute('data-search')).toContain('session=session-42')
+      expect(pageProbe?.getAttribute('data-search')).toContain('message=msg-hit-1')
+    } finally {
+      getSpy.mockRestore()
+    }
+  })
 })

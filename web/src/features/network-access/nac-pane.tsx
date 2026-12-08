@@ -109,11 +109,13 @@ export function NetworkNASBindingsPane({
     !listedTarget &&
     (hasPermission(permission, 'network_access.sites.view') ||
       hasPermission(permission, 'network_access.nas_bindings.view'))
-  const targetQuery = useQuery(networkAccessQueries.nasBinding(requestedBindingId ?? '', loadTarget))
-  const bindingDetail = requestedBindingId && loadTarget ? readableQueryData(targetQuery) : undefined
-  const detailTarget = bindingDetail && (!siteId || bindingDetail.siteId === siteId)
-    ? bindingDetail
-    : undefined
+  const targetQuery = useQuery(
+    networkAccessQueries.nasBinding(requestedBindingId ?? '', loadTarget),
+  )
+  const bindingDetail =
+    requestedBindingId && loadTarget ? readableQueryData(targetQuery) : undefined
+  const detailTarget =
+    bindingDetail && (!siteId || bindingDetail.siteId === siteId) ? bindingDetail : undefined
   const target = listedTarget ?? detailTarget
   const create = useOperationMutation(networkAccessMutations.nasBindings.create(queryClient), {
     label: ['创建 NAS绑定', 'Create NAS binding'],
@@ -988,7 +990,11 @@ export function NetworkSessionsPane({ canManage }: { canManage: boolean }) {
         <Space orientation="vertical" size={0}>
           <span>{value}</span>
           {row.admissionAttributeVersion && (
-            <Typography.Text type="secondary" title={row.admissionAttributeVersion}>
+            <Typography.Text
+              ellipsis={{ tooltip: true }}
+              type="secondary"
+              title={row.admissionAttributeVersion}
+            >
               {text('入网版本', 'Admission version')} {row.admissionPolicyVersion} ·{' '}
               {row.admissionAttributeVersion.slice(7, 19)}
             </Typography.Text>

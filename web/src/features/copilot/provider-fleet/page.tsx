@@ -14,15 +14,27 @@ import { ProductionOperationsPage } from '../production/operations-page'
 import { providerFleetMutations } from './mutations'
 import { providerFleetQueries } from './queries'
 import type { CreateRolloutInput } from './types'
-export function ProviderFleetPage() {
+export function ProviderFleetPage({
+  embedded = false,
+  switcherStyle = 'tabs',
+}: {
+  embedded?: boolean
+  switcherStyle?: 'tabs' | 'scope'
+} = {}) {
   return (
     <AIWorkbenchFeatureGate features={['agent.fleet_rollout', 'agent.conformance_suite']}>
-      <ProviderFleetPageContent />
+      <ProviderFleetPageContent embedded={embedded} switcherStyle={switcherStyle} />
     </AIWorkbenchFeatureGate>
   )
 }
 
-function ProviderFleetPageContent() {
+function ProviderFleetPageContent({
+  embedded,
+  switcherStyle,
+}: {
+  embedded: boolean
+  switcherStyle: 'tabs' | 'scope'
+}) {
   const { modal } = App.useApp()
   const c = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -63,6 +75,8 @@ function ProviderFleetPageContent() {
   }
   return (
     <ProductionOperationsPage
+      embedded={embedded}
+      switcherStyle={switcherStyle}
       feedback={
         <>
           {' '}
@@ -75,6 +89,7 @@ function ProviderFleetPageContent() {
       actions={
         <Button
           disabled={blocked}
+          size="small"
           type="primary"
           icon={<PlusOutlined />}
           onClick={() => {
@@ -85,13 +100,13 @@ function ProviderFleetPageContent() {
             }
           }}
         >
-          新建 Rollout
+          新建发布计划
         </Button>
       }
       tabs={[
         {
           key: 'rollouts',
-          label: 'Rollouts',
+          label: '发布计划',
           records: readableQueryData(rollouts)?.data ?? [],
           loading: rollouts.isLoading,
           error: rollouts.error,
@@ -132,7 +147,8 @@ function ProviderFleetPageContent() {
         },
         {
           key: 'conformance',
-          label: 'Conformance',
+          label: '一致性校验',
+          actions: null,
           records: readableQueryData(runs)?.data ?? [],
           loading: runs.isLoading,
           error: runs.error,

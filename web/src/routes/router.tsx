@@ -8,7 +8,18 @@ const lazyComponents = new Map<string, ComponentType>()
 
 function RouteRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation()
-  return <Navigate to={{ pathname: to, search, hash }} replace />
+  const [pathname, targetSearch = ''] = to.split('?')
+  if (!targetSearch) {
+    return <Navigate to={{ pathname, search, hash }} replace />
+  }
+  const incoming = new URLSearchParams(search)
+  const merged = new URLSearchParams()
+  for (const [key, value] of new URLSearchParams(targetSearch)) {
+    if (!incoming.has(key)) merged.append(key, value)
+  }
+  for (const [key, value] of incoming) merged.append(key, value)
+  const nextSearch = merged.toString()
+  return <Navigate to={{ pathname, search: nextSearch ? `?${nextSearch}` : '', hash }} replace />
 }
 
 function getLazyRouteComponent(definition: ResolvedAppRouteDefinition) {

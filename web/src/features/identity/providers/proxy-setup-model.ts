@@ -74,7 +74,8 @@ export function proxySetupContext(
     provider.config?.cookieDomain ?? provider.config?.cookie_domain ?? '',
   ).trim()
   const proxyMode: 'forward_auth_single_app' | 'forward_auth_domain' =
-    rawMode === 'forward_auth_domain' || (rawMode !== 'forward_auth_single_app' && Boolean(cookieDomain))
+    rawMode === 'forward_auth_domain' ||
+    (rawMode !== 'forward_auth_single_app' && Boolean(cookieDomain))
       ? 'forward_auth_domain'
       : 'forward_auth_single_app'
   const pathPrefix = normalizePathPrefix(
@@ -120,6 +121,15 @@ function authURL(context: ProxySetupContext, nginx: boolean) {
 
 function nginxQuote(value: string) {
   return JSON.stringify(value).replace(/\$/g, '\\$')
+}
+
+function appAuthBackend(appAuthOrigin: string) {
+  const url = new URL(appAuthOrigin)
+  return {
+    externalName: url.hostname,
+    port: Number(url.port || (url.protocol === 'https:' ? 443 : 80)),
+    protocol: url.protocol === 'https:' ? 'HTTPS' : 'HTTP',
+  }
 }
 
 function nginxLocations(context: ProxySetupContext) {
@@ -245,9 +255,9 @@ export function proxySetupSnippet(target: ProxySetupTarget, context: ProxySetupC
   const configMapName = `soha-outpost-auth-${providerSlug}`
 
   switch (target) {
-    case 'nginx-ingress':
-      return (
-        stringify({
+    case 'nginx-ingress': {
+      const documents: unknown[] = [
+        {
           apiVersion: 'v1',
           kind: 'ConfigMap',
           metadata: { name: configMapName, namespace: 'default' },
@@ -257,9 +267,8 @@ export function proxySetupSnippet(target: ProxySetupTarget, context: ProxySetupC
             'X-Soha-Proxy-Session': '',
             Authorization: '',
           },
-        }) +
-        '---\n' +
-        stringify({
+        },
+        {
           apiVersion: 'networking.k8s.io/v1',
           kind: 'Ingress',
           metadata: {
@@ -267,7 +276,10 @@ export function proxySetupSnippet(target: ProxySetupTarget, context: ProxySetupC
             namespace: 'default',
             annotations: {
               'nginx.ingress.kubernetes.io/auth-url': authURL(context, true),
-              'nginx.ingress.kubernetes.io/auth-signin': `${context.loginURL}&return_to=$scheme://$host$escaped_request_uri`,
+              'nginx.ingress.kubernetes.io/auth-signin':
+                context.proxyMode === 'forward_auth_single_app'
+                  ? `$scheme://$host/_soha/auth/start?provider_id=${encodeURIComponent(context.providerId)}&return_to=$scheme://$host$escaped_request_uri`
+                  : `${context.loginURL}&return_to=$scheme://$host$escaped_request_uri`,
               'nginx.ingress.kubernetes.io/auth-response-headers': [
                 ...identityHeaders,
                 'X-Soha-Outpost-Token',
@@ -293,8 +305,58 @@ export function proxySetupSnippet(target: ProxySetupTarget, context: ProxySetupC
               },
             })),
           },
-        })
-      )
+        },
+      ]
+      if (context.proxyMode === 'forward_auth_single_app') {
+        const backend = appAuthBackend(appAuthOrigin)
+        documents.push(
+          {
+            apiVersion: 'v1',
+            kind: 'Service',
+            metadata: { name: `soha-core-auth-${providerSlug}`, namespace: 'default' },
+            spec: {
+              type: 'ExternalName',
+              externalName: backend.externalName,
+              ports: [{ name: 'https', port: backend.port, protocol: 'TCP' }],
+            },
+          },
+          {
+            apiVersion: 'networking.k8s.io/v1',
+            kind: 'Ingress',
+            metadata: {
+              name: `soha-app-auth-${providerSlug}`,
+              namespace: 'default',
+              annotations: {
+                'nginx.ingress.kubernetes.io/backend-protocol': backend.protocol,
+                'nginx.ingress.kubernetes.io/upstream-vhost': backend.externalName,
+                'nginx.ingress.kubernetes.io/rewrite-target': '/api/v1/provider/proxy/app/$2',
+                'nginx.ingress.kubernetes.io/use-regex': 'true',
+              },
+            },
+            spec: {
+              rules: hosts.map((h) => ({
+                host: h,
+                http: {
+                  paths: [
+                    {
+                      path: '/_soha/auth(/|$)(.*)',
+                      pathType: 'ImplementationSpecific',
+                      backend: {
+                        service: {
+                          name: `soha-core-auth-${providerSlug}`,
+                          port: { number: backend.port },
+                        },
+                      },
+                    },
+                  ],
+                },
+              })),
+            },
+          },
+        )
+      }
+      return documents.map((document) => stringify(document)).join('---\n')
+    }
     case 'nginx-proxy-manager':
       return `# Paste into Proxy Host > Advanced ONLY when using Custom Location override (avoid duplicating NPM's default location /).
 # For single-app / cross-domain mode, /_soha/auth/ proxies the app-domain callback directly to Soha Core.
@@ -306,30 +368,90 @@ server {
   server_name ${hosts.join(' ')};
 ${nginxLocations(context)}
 }`
-    case 'traefik-ingress':
+    case 'traefik-ingress': {
+      const documents: unknown[] = [
+        {
+          name: `soha-auth-input-${providerSlug}`,
+          spec: { headers: { customRequestHeaders: traefikHeaders(context) } },
+        },
+        { name: `soha-forward-auth-${providerSlug}`, spec: { forwardAuth } },
+        {
+          name: `soha-auth-cleanup-${providerSlug}`,
+          spec: { headers: { customRequestHeaders: clearToken } },
+        },
+      ].map(({ name, spec }) => ({
+        apiVersion: 'traefik.io/v1alpha1',
+        kind: 'Middleware',
+        metadata: { name, namespace: 'default' },
+        spec,
+      }))
+      let appAuthNote = ''
+      if (context.proxyMode === 'forward_auth_single_app') {
+        const middlewareName = `soha-app-auth-rewrite-${providerSlug}`
+        const serviceName = `soha-core-auth-${providerSlug}`
+        const backend = appAuthBackend(appAuthOrigin)
+        documents.push(
+          {
+            apiVersion: 'traefik.io/v1alpha1',
+            kind: 'Middleware',
+            metadata: { name: middlewareName, namespace: 'default' },
+            spec: {
+              replacePathRegex: {
+                regex: '^/_soha/auth/(.*)',
+                replacement: '/api/v1/provider/proxy/app/$1',
+              },
+            },
+          },
+          {
+            apiVersion: 'v1',
+            kind: 'Service',
+            metadata: {
+              name: serviceName,
+              namespace: 'default',
+              annotations: {
+                'traefik.ingress.kubernetes.io/service.passhostheader': 'false',
+              },
+            },
+            spec: {
+              type: 'ExternalName',
+              externalName: backend.externalName,
+              ports: [{ name: 'https', port: backend.port, protocol: 'TCP' }],
+            },
+          },
+          {
+            apiVersion: 'networking.k8s.io/v1',
+            kind: 'Ingress',
+            metadata: {
+              name: `soha-app-auth-${providerSlug}`,
+              namespace: 'default',
+              annotations: {
+                'traefik.ingress.kubernetes.io/router.middlewares': `default-${middlewareName}@kubernetescrd`,
+                'traefik.ingress.kubernetes.io/router.priority': '1000',
+              },
+            },
+            spec: {
+              rules: hosts.map((h) => ({
+                host: h,
+                http: {
+                  paths: [
+                    {
+                      path: '/_soha/auth',
+                      pathType: 'Prefix',
+                      backend: { service: { name: serviceName, port: { number: backend.port } } },
+                    },
+                  ],
+                },
+              })),
+            },
+          },
+        )
+        appAuthNote = `\n# Companion Ingress for the app-domain auth callback; this route intentionally has no forwardAuth middleware.`
+      }
       return (
-        [
-          {
-            name: `soha-auth-input-${providerSlug}`,
-            spec: { headers: { customRequestHeaders: traefikHeaders(context) } },
-          },
-          { name: `soha-forward-auth-${providerSlug}`, spec: { forwardAuth } },
-          {
-            name: `soha-auth-cleanup-${providerSlug}`,
-            spec: { headers: { customRequestHeaders: clearToken } },
-          },
-        ]
-          .map(({ name, spec }) =>
-            stringify({
-              apiVersion: 'traefik.io/v1alpha1',
-              kind: 'Middleware',
-              metadata: { name, namespace: 'default' },
-              spec,
-            }),
-          )
-          .join('---\n') +
-        `# Protected Ingress annotation:\n# traefik.ingress.kubernetes.io/router.middlewares: default-soha-auth-input-${providerSlug}@kubernetescrd,default-soha-forward-auth-${providerSlug}@kubernetescrd,default-soha-auth-cleanup-${providerSlug}@kubernetescrd`
+        documents.map((document) => stringify(document)).join('---\n') +
+        `# Protected Ingress annotation:\n# traefik.ingress.kubernetes.io/router.middlewares: default-soha-auth-input-${providerSlug}@kubernetescrd,default-soha-forward-auth-${providerSlug}@kubernetescrd,default-soha-auth-cleanup-${providerSlug}@kubernetescrd${appAuthNote}`
       )
+    }
     case 'traefik-compose': {
       const labels: Record<string, string> = {
         'traefik.enable': 'true',
@@ -353,6 +475,20 @@ ${nginxLocations(context)}
             value,
           ]),
         ),
+      }
+      if (context.proxyMode === 'forward_auth_single_app') {
+        Object.assign(labels, {
+          'traefik.http.middlewares.soha-app-auth-rewrite.replacepathregex.regex':
+            '^/_soha/auth/(.*)',
+          'traefik.http.middlewares.soha-app-auth-rewrite.replacepathregex.replacement':
+            '/api/v1/provider/proxy/app/$1',
+          'traefik.http.routers.soha-app-auth.rule': appAuthRule,
+          'traefik.http.routers.soha-app-auth.priority': '1000',
+          'traefik.http.routers.soha-app-auth.middlewares': 'soha-app-auth-rewrite',
+          'traefik.http.routers.soha-app-auth.service': 'soha-core-auth',
+          'traefik.http.services.soha-core-auth.loadbalancer.passhostheader': 'false',
+          'traefik.http.services.soha-core-auth.loadbalancer.server.url': appAuthOrigin,
+        })
       }
       return (
         '# Merge into the protected service; configure its image, port and network.\n' +

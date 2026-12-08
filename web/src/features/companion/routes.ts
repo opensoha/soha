@@ -5,7 +5,7 @@ export const companionRoutes = defineRoutes([
     meta: {
       id: 'ai-workbench-companion',
       path: '/ai-workbench/companion',
-      title: 'Companion',
+      title: '桌面伴侣',
       description: '配置桌面悬浮形态、Live2D 模型与对话反馈',
       icon: 'IconRobot',
       group: 'ai',

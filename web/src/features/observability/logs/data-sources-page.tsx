@@ -297,9 +297,13 @@ export function LogDataSourcesPage() {
               {name}
             </Button>
           ) : (
-            <Text strong>{name}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {name}
+            </Text>
           )}
-          <Text type="secondary">{item.config.endpoint}</Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {item.config.endpoint}
+          </Text>
         </Space>
       ),
     },
@@ -315,8 +319,12 @@ export function LogDataSourcesPage() {
       width: 280,
       render: (_, item) => (
         <Space orientation="vertical" size={2}>
-          <Text>{item.scope.clusterIds?.join(', ') || '全部集群'}</Text>
-          <Text type="secondary">{item.scope.namespaces?.join(', ') || '全部命名空间'}</Text>
+          <Text ellipsis={{ tooltip: true }}>
+            {item.scope.clusterIds?.join(', ') || '全部集群'}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {item.scope.namespaces?.join(', ') || '全部命名空间'}
+          </Text>
         </Space>
       ),
     },
@@ -337,7 +345,9 @@ export function LogDataSourcesPage() {
           {!isRetiredLogSource(item) &&
           item.validationStatus !== 'healthy' &&
           item.validationMessage ? (
-            <Text type="secondary">{item.validationMessage}</Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              {item.validationMessage}
+            </Text>
           ) : null}
         </Space>
       ),

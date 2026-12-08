@@ -199,7 +199,8 @@ export function validateRouteDefinitions(
       targetId = definitionsById.get(targetId)?.inheritMetaFrom
     }
 
-    if (definition.redirectTo && !allPaths.has(definition.redirectTo)) {
+    const redirectPathname = definition.redirectTo?.split('?')[0]
+    if (redirectPathname && !allPaths.has(redirectPathname)) {
       issues.push({
         code: 'missing-redirect-target',
         message: `Redirect target does not exist: ${definition.redirectTo}`,

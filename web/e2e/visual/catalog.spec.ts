@@ -49,6 +49,12 @@ for (const variant of [
         }
       })
       measurements.push({ width, ...boxes })
+      if (width === 1440) {
+        expect(
+          Math.abs(boxes.main.height - boxes.actions.height),
+          'left and right header capsules share exact height at 1440px',
+        ).toBeLessThanOrEqual(1)
+      }
       if (
         [990, 1020, 1132, 1141, 1200].includes(width) ||
         (width === 714 && variant.localeCode === 'zh_CN')
@@ -59,7 +65,7 @@ for (const variant of [
           ),
           `scope and tools share second row at ${width}px`,
         ).toBeLessThanOrEqual(1)
-        expect(boxes.actions.height, `one tools row at ${width}px`).toBeLessThanOrEqual(34)
+        expect(boxes.actions.height, `one tools row at ${width}px`).toBeLessThanOrEqual(38)
         expect(
           boxes.firstAction.x - boxes.scope.x - boxes.scope.width,
           'shared 6px action gap',

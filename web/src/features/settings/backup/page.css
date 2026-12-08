@@ -1,43 +1,6 @@
-.soha-backup-page {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.soha-backup-page--loading {
-  align-items: center;
-  justify-content: center;
-  min-height: 180px;
-}
-
-.soha-backup-page__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-}
-
-.soha-backup-page__header > div:first-child {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.soha-backup-page__header .ant-typography {
-  margin: 0;
-}
-
-.soha-backup-page__eyebrow.ant-typography {
-  color: var(--soha-primary);
-  font-size: var(--soha-font-size-supporting);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
 .soha-backup-form-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 14px;
 }
 
@@ -52,7 +15,7 @@
 }
 
 .soha-backup-test-result {
-  margin-top: 12px;
+  margin-top: 4px;
 }
 
 .soha-backup-cell-stack {
@@ -66,17 +29,7 @@
   margin-top: 12px;
 }
 
-@media (max-width: 1080px) {
-  .soha-backup-form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 680px) {
-  .soha-backup-page__header {
-    flex-direction: column;
-  }
-
   .soha-backup-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }

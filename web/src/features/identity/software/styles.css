@@ -15,9 +15,9 @@
   column-gap: 16px;
 }
 
-.soha-software-object-storage-config {
-  display: grid;
-  gap: 12px;
+.soha-software-object-storage-summary {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--soha-hairline);
 }
 
 .soha-software-modal-footer {

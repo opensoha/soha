@@ -104,7 +104,9 @@ describe('role permission tree model', () => {
   it('normalizes role permissions without inferring workbench entry access', () => {
     expect(normalizeRolePermissionKeys(['platform.pods.view'])).toEqual(['platform.pods.view'])
     expect(normalizeRolePermissionKeys(['docker.projects.view'])).toEqual(['docker.projects.view'])
-    expect(normalizeRolePermissionKeys(['docker.dlp-policy.update'])).toEqual(['docker.dlp-policy.update'])
+    expect(normalizeRolePermissionKeys(['docker.dlp-policy.update'])).toEqual([
+      'docker.dlp-policy.update',
+    ])
     expect(normalizeRolePermissionKeys(['workspace.resource.view', 'platform.pods.view'])).toEqual([
       'platform.pods.view',
       'workspace.resource.view',
@@ -307,7 +309,7 @@ describe('role permission tree model', () => {
     expect(findNode(tree, 'route:ai-workbench-agent-providers')?.title).toBe('Agent 提供方')
   })
 
-  it('places Skills permissions under the independent Skills page', () => {
+  it('places Skills permissions under the consolidated Tools & Capabilities page', () => {
     for (const permissionKey of [
       'ai.gateway.skills.view',
       'ai.gateway.skills.create',
@@ -316,11 +318,11 @@ describe('role permission tree model', () => {
     ]) {
       expect(
         nodePath(buildRolePermissionTreeData(definitions), `permission:${permissionKey}`),
-      ).toContain('route:ai-workbench-skills')
+      ).toContain('route:ai-workbench-mcp')
     }
   })
 
-  it('places Data Sources permissions under the independent Data Sources page', () => {
+  it('places Data Sources permissions under the consolidated Tools & Capabilities page', () => {
     for (const permissionKey of [
       'ai.data-sources.view',
       'ai.data-sources.create',
@@ -329,7 +331,7 @@ describe('role permission tree model', () => {
     ]) {
       expect(
         nodePath(buildRolePermissionTreeData(definitions), `permission:${permissionKey}`),
-      ).toContain('route:ai-workbench-data-sources')
+      ).toContain('route:ai-workbench-mcp')
     }
   })
 

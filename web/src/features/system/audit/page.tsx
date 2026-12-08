@@ -255,7 +255,9 @@ function AuditLogsPageContent({
       width: 170,
       render: (_: string, record: AuditLog) => (
         <Space className="soha-log-actor-cell" orientation="vertical" size={0}>
-          <Text strong>{record.actorName || record.actorId || '-'}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.actorName || record.actorId || '-'}
+          </Text>
           {record.actorId && record.actorId !== record.actorName ? (
             <Text
               className="soha-log-actor-id"
@@ -458,7 +460,6 @@ function AuditLogsPageContent({
           <ManagementTableToolbar>
             {canReadInquiry ? (
               <Button
-                size="small"
                 onClick={() => setInquiryAudit({ id: '', session: sessionGeneration })}
               >
                 查看问询正文

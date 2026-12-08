@@ -1,13 +1,27 @@
+import { createElement } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
 import { defineRoutes } from '@/routes/definitions'
 import { copilotObserveRouteManifests } from './observe/routes'
+
+function LegacyGatewayTokensRedirect() {
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  const target = params.get('tab') === 'tokens' ? '/settings/personal-tokens' : '/settings/service-accounts'
+  params.delete('tab')
+  const nextSearch = params.toString()
+  return createElement(Navigate, {
+    replace: true,
+    to: { pathname: target, search: nextSearch ? `?${nextSearch}` : '' },
+  })
+}
 
 export const copilotGatewayRoutes = defineRoutes([
   {
     meta: {
       id: 'ai-gateway-relay',
       path: '/ai-gateway/relay',
-      title: '模型中转',
-      description: '管理 AI Gateway 模型中转、上游、模型路由与模型调用日志',
+      title: '模型管理',
+      description: '管理模型概览、上游服务、模型路由与默认模型',
       icon: 'IconLink',
       group: 'ai-gateway',
       workbenchId: 'ai',
@@ -16,7 +30,7 @@ export const copilotGatewayRoutes = defineRoutes([
       navVisible: true,
       parentId: 'ai-workbench',
       menuId: 'ai-gateway-relay',
-      permissionKeysAny: ['ai.gateway.relay.view', 'ai.gateway.relay.invoke'],
+      permissionKeysAny: ['ai.gateway.relay.view', 'ai.gateway.relay.invoke', 'settings.ai.view'],
       scopeMode: 'passive',
     },
     shell: 'app',
@@ -35,71 +49,67 @@ export const copilotGatewayRoutes = defineRoutes([
       group: 'ai-gateway',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-gateway-manifest',
+      menuId: 'ai-gateway-governance',
       permissionKey: 'ai.gateway.view',
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('./gateway/pages/manifest-page')
-      return { default: module.AIGatewayManifestPage }
-    },
+    redirectTo: '/ai-gateway/governance?tab=manifest',
   },
   {
     meta: {
       id: 'ai-gateway-clients',
       path: '/ai-gateway/clients',
-      title: 'AI Clients',
-      description: '管理外部 AI 客户端注册入口',
+      title: 'AI 客户端',
+      description: '重定向至治理策略',
       icon: 'IconShield',
       group: 'ai-gateway',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-gateway-clients',
-      permissionKey: 'ai.gateway.clients.view',
+      menuId: 'ai-gateway-governance',
+      permissionKeysAny: [
+        'ai.gateway.view',
+        'ai.gateway.approvals.view',
+        'ai.gateway.grants.view',
+        'ai.gateway.policies.view',
+      ],
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('./gateway/pages/clients-page')
-      return { default: module.AIGatewayClientsPage }
-    },
+    redirectTo: '/ai-gateway/governance',
   },
   {
     meta: {
       id: 'ai-gateway-tokens',
       path: '/ai-gateway/tokens',
-      title: 'Tokens',
-      description: '管理 personal access tokens 与服务账号 token',
+      title: '服务账号与密钥',
+      description: '已迁移至设置中心服务账号与密钥',
       icon: 'IconShield',
       group: 'ai-gateway',
-      workbenchId: 'ai',
+      workbenchId: 'settings',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-gateway-tokens',
-      permissionKeysAny: ['ai.gateway.tokens.view', 'ai.gateway.invoke'],
+      menuId: 'settings-service-accounts',
+      permissionKey: 'ai.gateway.tokens.view',
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('./gateway/pages/tokens-page')
-      return { default: module.AIGatewayTokensPage }
-    },
+    load: async () => ({ default: LegacyGatewayTokensRedirect }),
   },
   {
     meta: {
       id: 'ai-gateway-governance',
       path: '/ai-gateway/governance',
-      title: 'Governance',
-      description: '管理 Gateway 授权、策略与审批治理',
+      title: '治理策略',
+      description: '管理能力清单、工具授权、访问策略、治理状态与审批中心',
       icon: 'IconShield',
       group: 'ai-gateway',
       workbenchId: 'ai',
@@ -127,7 +137,7 @@ export const copilotGatewayRoutes = defineRoutes([
       id: 'ai-gateway-call-logs',
       path: '/ai-gateway/call-logs',
       title: '调用日志',
-      description: '查看 AI Gateway 调用者、调用内容与结果',
+      description: '查看模型调用日志、工具调用审计与 AI 生产运维',
       icon: 'IconShield',
       group: 'ai-gateway',
       workbenchId: 'ai',
@@ -136,7 +146,7 @@ export const copilotGatewayRoutes = defineRoutes([
       navVisible: true,
       parentId: 'ai-workbench',
       menuId: 'ai-gateway-call-logs',
-      permissionKey: 'ai.gateway.view',
+      permissionKeysAny: ['ai.gateway.view', 'ai.operations.view', 'ai.gateway.relay.view'],
       scopeMode: 'passive',
     },
     shell: 'app',

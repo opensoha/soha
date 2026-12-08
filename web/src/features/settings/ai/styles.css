@@ -46,69 +46,114 @@
   gap: 12px;
 }
 
-.soha-skill-registry__toolbar {
-  min-height: 32px;
-  gap: 12px;
+.soha-skill-registry__summary {
+  padding: 0 2px;
+  font-size: 12px;
 }
 
 .soha-skill-card-list {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
 }
 
 .soha-skill-card.ant-card {
   border-color: var(--soha-border-color);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
+  transition: border-color 140ms ease, opacity 140ms ease;
 }
 
 .soha-skill-card.ant-card:hover {
   border-color: var(--soha-border-color-strong);
 }
 
-.soha-skill-card.ant-card .ant-card-body {
-  display: grid;
-  min-height: 92px;
-  grid-template-columns: minmax(180px, 0.8fr) minmax(280px, 2fr) auto;
-  align-items: center;
-  gap: 16px;
-  padding: 12px;
+.soha-skill-card.ant-card.is-disabled {
+  opacity: 0.72;
 }
 
-.soha-skill-card__identity,
-.soha-skill-card__content {
+.soha-skill-card.ant-card .ant-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  height: 100%;
+  padding: 14px;
+}
+
+.soha-skill-card__head,
+.soha-skill-card__identity {
   min-width: 0;
 }
 
 .soha-skill-card__identity {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  flex: 1 1 auto;
 }
 
-.soha-skill-card__content .ant-typography {
-  margin-bottom: 8px;
+.soha-skill-card__id {
+  font-size: 12px;
+  font-family: var(--soha-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.soha-skill-card__desc.ant-typography {
+  margin-bottom: 0;
+  min-height: 40px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.soha-skill-card__footer {
+  padding-top: 8px;
+  border-top: 1px solid var(--soha-border-color);
 }
 
 .soha-skill-card__actions {
-  align-self: center;
+  flex-shrink: 0;
+}
+
+.soha-gateway-default-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-control, 8px);
+  background: color-mix(in srgb, var(--soha-bg-layout) 42%, var(--soha-bg-surface));
+}
+
+.soha-gateway-default-summary__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.soha-gateway-default-summary__label {
+  font-size: 12px;
+  color: var(--soha-text-secondary);
+}
+
+@media (max-width: 960px) {
+  .soha-gateway-default-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 760px) {
+  .soha-gateway-default-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .soha-companion-settings-grid {
     grid-template-columns: 1fr;
   }
 
-  .soha-skill-registry__toolbar {
-    align-items: stretch !important;
-    flex-direction: column;
-  }
-
-  .soha-skill-card.ant-card .ant-card-body {
+  .soha-skill-card-list {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .soha-skill-card__actions {
-    justify-self: end;
   }
 }

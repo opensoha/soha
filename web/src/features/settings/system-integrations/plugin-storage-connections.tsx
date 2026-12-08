@@ -250,6 +250,7 @@ export function PluginStorageConnections({
           </Typography.Title>
           {canCreate && (
             <Button
+              size="small"
               disabled={blocked || !connections || drivers.length === 0}
               icon={<PlusOutlined />}
               onClick={() => setEditor('create')}
@@ -290,6 +291,7 @@ export function PluginStorageConnections({
             loading={listQuery.isLoading || driversQuery.isLoading}
             pagination={false}
             rowKey="id"
+            scroll={{ x: 460 }}
             tableSize="small"
           />
         )}

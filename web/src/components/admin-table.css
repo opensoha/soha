@@ -68,10 +68,22 @@
   gap: 8px;
   min-width: 0;
   color: var(--soha-text-primary);
-  font-family: var(--soha-font-serif);
-  font-size: 16.5px;
+  font-family: inherit;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  line-height: 22px;
+  letter-spacing: 0;
+}
+
+.soha-table-header-summary {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--soha-text-secondary);
+  font-size: var(--soha-font-size-supporting, 12px);
+  font-weight: 400;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
 }
 
 .soha-admin-table-header-extra {
@@ -99,7 +111,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   .soha-admin-table-shell.is-panel
   :is(.soha-admin-table-header, .soha-admin-table-toolbar) {
@@ -113,7 +127,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   .soha-admin-table-header-main:empty {
   display: none;
@@ -123,7 +139,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   .soha-admin-table-header-extra {
   margin-inline-start: auto;
@@ -133,7 +151,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   :is(.soha-admin-table-header, .soha-admin-table-toolbar)
   :is(.ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-segmented) {
@@ -145,7 +165,9 @@
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
-    [data-workbench='delivery']
+    [data-workbench='delivery'],
+    [data-workbench='ai'],
+    [data-workbench='security']
   )
   :is(.soha-admin-table-header, .soha-admin-table-toolbar)
   .ant-btn-icon-only {
@@ -364,7 +386,7 @@
 }
 
 .soha-admin-table .ant-table-thead > tr > th,
-.soha-admin-table .ant-table-tbody > tr > td,
+.soha-admin-table .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
 .soha-admin-table .ant-table-tbody-virtual .ant-table-cell {
   padding-left: 12px;
   padding-right: 12px;
@@ -377,23 +399,101 @@
 
 /* Normalize inline cell widgets so plain text, Typography, StatusTag, links & action icons share one vertical axis */
 .soha-admin-table
-  :is(.ant-table-tbody > tr > td, .ant-table-tbody-virtual .ant-table-row .ant-table-cell)
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
   :is(.ant-typography, .ant-tag, .soha-status-tag, .ant-space, .ant-badge, .soha-table-cell-text) {
   vertical-align: middle;
 }
 
 .soha-admin-table
-  :is(.ant-table-tbody > tr > td, .ant-table-tbody-virtual .ant-table-row .ant-table-cell)
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
   :is(.ant-typography, .soha-table-cell-text) {
   line-height: 22px;
 }
 
 .soha-admin-table
-  :is(.ant-table-tbody > tr > td, .ant-table-tbody-virtual .ant-table-row .ant-table-cell)
-  .ant-space {
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
+  .ant-space:not(.ant-space-vertical) {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
   line-height: 22px;
+}
+
+.soha-admin-table
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
+  .ant-space
+  > .ant-space-item {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.soha-admin-table
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
+  .ant-space.ant-space-vertical {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 22px;
+}
+
+.soha-admin-table
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
+  .ant-space.ant-space-vertical
+  > .ant-space-item
+  > span.ant-typography:not(.ant-typography-ellipsis-multiple-line):not(
+    :has(.ant-typography-copy)
+  ) {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soha-admin-table
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
+  .ant-space.ant-space-vertical
+  > .ant-space-item
+  > .ant-btn:is(.ant-btn-link, .ant-btn-text) {
+  max-width: 100%;
+}
+
+.soha-admin-table
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
+  .ant-space.ant-space-vertical
+  > .ant-space-item
+  > .ant-btn:is(.ant-btn-link, .ant-btn-text)
+  > span:not(.ant-btn-icon) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .soha-admin-table .soha-table-cell-link.ant-btn,
@@ -415,13 +515,19 @@
 }
 
 .soha-admin-table
-  :is(.ant-table-tbody > tr > td, .ant-table-tbody-virtual .ant-table-row .ant-table-cell)
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
   :is(.ant-tag, .soha-status-tag, .ant-typography, .ant-space, .ant-badge, .soha-table-cell-text) {
   vertical-align: top;
 }
 
 .soha-admin-table
-  :is(.ant-table-tbody > tr > td, .ant-table-tbody-virtual .ant-table-row .ant-table-cell)
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
   .ant-btn-icon-only {
   display: inline-flex;
   align-items: center;
@@ -542,7 +648,7 @@
 .soha-admin-table th.ant-table-cell-fix-left,
 .soha-admin-table th.ant-table-cell-fix-end,
 .soha-admin-table th.ant-table-cell-fix-right {
-  background: var(--soha-bg-surface-muted) !important;
+  background: var(--soha-bg-surface) !important;
 }
 
 .soha-admin-table .ant-table-cell-fix-end-shadow::before,
@@ -597,7 +703,7 @@
 .soha-admin-table .ant-table-thead > tr > th.ant-table-cell-fix-end,
 .soha-admin-table .ant-table-thead > tr > th.ant-table-cell-fix-right-first,
 .soha-admin-table .ant-table-thead > tr > th.ant-table-cell-fix-right-last {
-  background: var(--soha-bg-surface-muted) !important;
+  background: var(--soha-bg-surface) !important;
 }
 
 .soha-admin-table .ant-table-tbody > tr:hover > td.ant-table-cell-fix-end,
@@ -710,9 +816,10 @@
   gap: 8px;
 }
 
-/* Capsule surfaces apply to standard tables. Antd's virtual engine owns its
-   viewport, spacer and row geometry for reliable scrolling and focus. */
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual)) {
+/* Unified panel table surfaces: standard paginated tables and continuous virtual
+   tables share the concentric recessed well, slate capsule header, and floating row
+   islands while keeping Antd's virtual viewport/spacer/transform geometry untouched. */
+.soha-admin-table-shell.is-panel {
   --soha-table-island-r: var(--soha-radius-panel, 10px);
   --soha-stage-well-bg: color-mix(
     in srgb,
@@ -727,7 +834,7 @@
   --soha-row-island-hover-border: rgba(var(--soha-primary-rgb), 0.38);
 }
 
-:root[data-theme-mode='dark'] .soha-admin-table-shell.is-panel:where(:not(.is-virtual)) {
+:root[data-theme-mode='dark'] .soha-admin-table-shell.is-panel {
   --soha-stage-well-bg: color-mix(in srgb, var(--soha-bg-base) 62%, var(--soha-bg-surface));
   --soha-capsule-head-bg: color-mix(in srgb, var(--soha-primary) 16%, #1b2231);
   --soha-capsule-head-border: color-mix(in srgb, var(--soha-primary) 32%, rgba(148, 163, 184, 0.2));
@@ -737,24 +844,29 @@
   --soha-row-island-hover-border: rgba(var(--soha-primary-rgb), 0.48);
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual)) > .soha-admin-table.ant-table-wrapper {
+.soha-admin-table-shell.is-panel > .soha-admin-table.ant-table-wrapper {
   padding: 10px 12px 12px !important;
   background: var(--soha-stage-well-bg) !important;
   overflow: hidden;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual)) > .soha-admin-table .ant-table-container,
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual)) > .soha-admin-table .ant-table-content,
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual)) > .soha-admin-table .ant-table-body {
+.soha-admin-table-shell.is-panel > .soha-admin-table .ant-table {
+  background: transparent !important;
+}
+
+.soha-admin-table-shell.is-panel > .soha-admin-table .ant-table-container,
+.soha-admin-table-shell.is-panel > .soha-admin-table .ant-table-content,
+.soha-admin-table-shell.is-panel > .soha-admin-table .ant-table-body {
   border-radius: var(--soha-table-island-r) !important;
+  background: transparent !important;
 }
 
 .soha-admin-table-shell.is-panel:where(:not(.is-virtual)) > .soha-admin-table .ant-table-container {
   overflow: visible !important;
 }
 
-/* 1. Concentric Slate Header Capsule */
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual)) > .soha-admin-table .ant-table-header {
+/* 1. Concentric Slate Header Capsule (Shared: Standard & Virtual) */
+.soha-admin-table-shell.is-panel > .soha-admin-table .ant-table-header {
   margin: 0 0 8px !important;
   border-radius: var(--soha-table-island-r) !important;
   background: var(--soha-capsule-head-bg) !important;
@@ -765,7 +877,7 @@
 }
 
 :root[data-theme-mode='dark']
-  .soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+  .soha-admin-table-shell.is-panel
   > .soha-admin-table
   .ant-table-header {
   box-shadow:
@@ -773,11 +885,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
-  > .soha-admin-table.ant-table-wrapper
-  .ant-table-thead
-  > tr
-  > th {
+.soha-admin-table-shell.is-panel > .soha-admin-table.ant-table-wrapper .ant-table-thead > tr > th {
   height: 40px;
   padding-top: 9px !important;
   padding-bottom: 9px !important;
@@ -795,7 +903,7 @@
 }
 
 :root[data-theme-mode='dark']
-  .soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+  .soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr
@@ -803,7 +911,7 @@
   color: #f1f5f9 !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr
@@ -811,7 +919,7 @@
   background: color-mix(in srgb, var(--soha-primary) 16%, var(--soha-capsule-head-bg)) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr
@@ -823,9 +931,10 @@
   ) {
   z-index: 4 !important;
   background: var(--soha-capsule-head-bg) !important;
+  border-right: none !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr:first-child
@@ -840,7 +949,7 @@
   border-end-start-radius: var(--soha-table-island-r) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr:first-child
@@ -855,7 +964,7 @@
   border-end-end-radius: var(--soha-table-island-r) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr:first-child
@@ -864,7 +973,7 @@
   z-index: 4 !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr:first-child
@@ -874,7 +983,7 @@
   z-index: 4 !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr:first-child
@@ -906,7 +1015,7 @@
       no-repeat !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-thead
   > tr:first-child
@@ -938,7 +1047,10 @@
       no-repeat !important;
 }
 
-.soha-admin-table .ant-table-tbody-virtual:has(> .ant-table-tbody-virtual-scrollbar-horizontal:not([style*='display: none'])) {
+.soha-admin-table
+  .ant-table-tbody-virtual:has(
+    > .ant-table-tbody-virtual-scrollbar-horizontal:not([style*='display: none'])
+  ) {
   padding-bottom: 14px !important;
 }
 
@@ -957,7 +1069,7 @@
   padding-bottom: 10px !important;
 }
 
-/* 2. Standard table row spacing */
+/* 2A. Standard table row spacing */
 .soha-admin-table-shell.is-panel:where(:not(.is-virtual))
   > .soha-admin-table
   .ant-table:not(.ant-table-virtual)
@@ -1000,6 +1112,13 @@
 .soha-admin-table-shell.is-panel:where(:not(.is-virtual))
   > .soha-admin-table
   .ant-table-tbody
+  > tr.ant-table-measure-row {
+  visibility: collapse;
+}
+
+.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+  > .soha-admin-table
+  .ant-table-tbody
   > tr.ant-table-measure-row
   > td {
   height: 0 !important;
@@ -1010,15 +1129,33 @@
   box-shadow: none !important;
 }
 
-/* 3. Row surfaces */
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+/* 2B. Virtual table row spacing: padding-bottom stays inside each row's measured
+   offsetHeight so rc-virtual-list scroll math, scrollTo anchors and sticky columns remain exact. */
+.soha-admin-table-shell.is-panel.is-virtual
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
-  > td {
+  .ant-table-tbody-virtual {
+  background: transparent !important;
+}
+
+.soha-admin-table-shell.is-panel.is-virtual
+  > .soha-admin-table.ant-table-wrapper
+  .ant-table-tbody-virtual
+  .ant-table-row:not(.ant-table-expanded-row) {
+  box-sizing: border-box;
+  padding-bottom: 6px;
+  background: transparent !important;
+}
+
+/* 3. Floating Row Island Cell Surfaces (Shared: Standard & Virtual) */
+.soha-admin-table-shell.is-panel
+  > .soha-admin-table.ant-table-wrapper
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row:not(.ant-table-expanded-row) > .ant-table-cell
+  ) {
   position: relative;
   box-sizing: border-box;
-  height: 46px;
+  min-height: 46px;
   padding-top: 11px !important;
   padding-bottom: 11px !important;
   line-height: 22px !important;
@@ -1037,33 +1174,53 @@
 
 .soha-admin-table-shell.is-panel:where(:not(.is-virtual))
   > .soha-admin-table.ant-table-wrapper
+  .ant-table-tbody
+  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
+  > td {
+  height: 46px;
+}
+
+.soha-admin-table-shell.is-panel
+  > .soha-admin-table.ant-table-wrapper
   .ant-table-small
   :is(
-    .ant-table-tbody-virtual .ant-table-row .ant-table-cell,
-    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row:not(.ant-table-expanded-row) > .ant-table-cell
   ) {
   min-height: 40px !important;
-  height: 40px !important;
   padding-top: 8px !important;
   padding-bottom: 8px !important;
   line-height: 22px !important;
 }
 
-:root[data-theme-mode='dark']
-  .soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
   > .soha-admin-table.ant-table-wrapper
+  .ant-table-small
   .ant-table-tbody
   > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
   > td {
+  height: 40px !important;
+}
+
+:root[data-theme-mode='dark']
+  .soha-admin-table-shell.is-panel
+  > .soha-admin-table.ant-table-wrapper
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row:not(.ant-table-expanded-row) > .ant-table-cell
+  ) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045) !important;
 }
 
 /* Left End-Cap: Concentric Left Radius + Inverse-Corner Mask When Pinned */
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
-  > td:first-child {
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td:first-child,
+    .ant-table-tbody-virtual
+      .ant-table-row:not(.ant-table-expanded-row)
+      > .ant-table-cell:first-child
+  ) {
   overflow: visible !important;
   clip-path: inset(-2px 0 -2px -2px);
   padding-left: 12px !important;
@@ -1074,11 +1231,14 @@
   border-end-start-radius: var(--soha-table-island-r) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
-  > td:first-child:is(.ant-table-cell-fix-start, .ant-table-cell-fix-left)::before {
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td:first-child,
+    .ant-table-tbody-virtual
+      .ant-table-row:not(.ant-table-expanded-row)
+      > .ant-table-cell:first-child
+  ):is(.ant-table-cell-fix-start, .ant-table-cell-fix-left)::before {
   content: '' !important;
   display: block !important;
   opacity: 1 !important;
@@ -1107,17 +1267,19 @@
 }
 
 /* Pinned Left Columns (e.g. Resource Name) */
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
-  > td:is(.ant-table-cell-fix-start, .ant-table-cell-fix-left) {
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row:not(.ant-table-expanded-row) > .ant-table-cell
+  ):is(.ant-table-cell-fix-start, .ant-table-cell-fix-left) {
   position: sticky !important;
   z-index: 3 !important;
   background: var(--soha-row-island-bg) !important;
+  border-right: none !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   :is(.ant-table-ping-start, .ant-table-ping-left)
   :is(.ant-table-cell-fix-start-shadow, .ant-table-cell-fix-left-last) {
@@ -1125,11 +1287,14 @@
 }
 
 /* Right End-Cap (`...` Action Column or Last Cell): Concentric Right Radius + Inverse-Corner Mask When Pinned */
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
-  > td:last-child {
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td:last-child,
+    .ant-table-tbody-virtual
+      .ant-table-row:not(.ant-table-expanded-row)
+      > .ant-table-cell:last-child
+  ) {
   overflow: visible !important;
   clip-path: inset(-2px -2px -2px 0);
   padding-right: 10px !important;
@@ -1140,15 +1305,13 @@
   border-end-end-radius: var(--soha-table-island-r) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
-  > .soha-admin-table.ant-table-wrapper
-  .soha-table-actions-column {
+.soha-admin-table-shell.is-panel > .soha-admin-table.ant-table-wrapper .soha-table-actions-column {
   padding-inline: 8px !important;
   text-overflow: clip !important;
   text-align: center;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   :is(.ant-table-selection-column, .ant-table-row-expand-icon-cell) {
   padding-inline: 8px !important;
@@ -1156,22 +1319,35 @@
   text-align: center;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
-  > td:last-child:is(.ant-table-cell-fix-end, .ant-table-cell-fix-right) {
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td:last-child,
+    .ant-table-tbody-virtual
+      .ant-table-row:not(.ant-table-expanded-row)
+      > .ant-table-cell:last-child
+  ):is(.ant-table-cell-fix-end, .ant-table-cell-fix-right) {
   position: sticky !important;
   right: 0 !important;
   z-index: 4 !important;
   border-left: 1px solid var(--soha-hairline) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder)
-  > td:last-child:is(.ant-table-cell-fix-end, .ant-table-cell-fix-right)::after {
+  :is(.ant-table-ping-end, .ant-table-ping-right)
+  :is(.ant-table-cell-fix-end-shadow, .ant-table-cell-fix-right-first) {
+  border-left: 1px solid var(--soha-hairline-strong) !important;
+}
+
+.soha-admin-table-shell.is-panel
+  > .soha-admin-table.ant-table-wrapper
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-measure-row):not(.ant-table-placeholder) > td:last-child,
+    .ant-table-tbody-virtual
+      .ant-table-row:not(.ant-table-expanded-row)
+      > .ant-table-cell:last-child
+  ):is(.ant-table-cell-fix-end, .ant-table-cell-fix-right)::after {
   content: '' !important;
   display: block !important;
   opacity: 1 !important;
@@ -1200,56 +1376,131 @@
 }
 
 /* Empty Placeholder Card & Pagination Footer Inside Stage */
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-tbody
   > tr.ant-table-placeholder
   > td {
-  border: 1px solid var(--soha-row-island-border) !important;
-  border-radius: var(--soha-radius-panel, 12px) !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--soha-table-island-r) !important;
   background: var(--soha-row-island-bg) !important;
+  box-shadow: inset 0 0 0 1px var(--soha-row-island-border) !important;
+  white-space: normal;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
+  > .soha-admin-table.ant-table-wrapper
+  .ant-table-tbody
+  > tr.ant-table-placeholder
+  > td:not(:has(.ant-table-expanded-row-fixed)) {
+  padding: 16px 12px !important;
+}
+
+.soha-admin-table-shell.is-panel
+  > .soha-admin-table.ant-table-wrapper
+  .ant-table-tbody
+  > tr.ant-table-placeholder
+  .ant-table-expanded-row-fixed {
+  margin: 0 !important;
+  padding: 16px 12px !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.soha-admin-table-shell.is-panel.is-virtual
+  > .soha-admin-table.ant-table-wrapper
+  .ant-table-placeholder
+  .ant-table-cell {
+  border: 0 !important;
+  border-radius: var(--soha-table-island-r) !important;
+  background: var(--soha-row-island-bg) !important;
+  box-shadow: inset 0 0 0 1px var(--soha-row-island-border) !important;
+}
+
+.soha-admin-table .ant-table-placeholder .soha-management-state {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.soha-admin-table .ant-table-placeholder .soha-management-state-empty-copy.ant-space-vertical {
+  align-items: center;
+  text-align: center;
+}
+
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-pagination.ant-pagination {
   margin: 8px 4px 2px !important;
 }
 
-/* Hover and selected row surfaces */
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+/* Hover and selected row surfaces (Shared: Standard & Virtual) */
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder):hover
-  > td {
+  :is(
+    .ant-table-tbody
+      > tr:not(.ant-table-measure-row):not(.ant-table-placeholder):not(.ant-table-row-selected):hover
+      > td,
+    .ant-table-tbody-virtual
+      .ant-table-row:not(.ant-table-expanded-row):not(.ant-table-row-selected):hover
+      > .ant-table-cell
+  ) {
   background: var(--soha-row-island-hover-bg) !important;
   border-top-color: var(--soha-row-island-hover-border) !important;
   border-bottom-color: var(--soha-row-island-hover-border) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder):hover
-  > td:first-child {
+  :is(
+    .ant-table-tbody
+      > tr:not(.ant-table-measure-row):not(.ant-table-placeholder):hover
+      > td:first-child,
+    .ant-table-tbody-virtual
+      .ant-table-row:not(.ant-table-expanded-row):hover
+      > .ant-table-cell:first-child
+  ) {
   border-left-color: var(--soha-primary) !important;
   box-shadow: inset 3px 0 0 var(--soha-primary) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
-  .ant-table-tbody
-  > tr:not(.ant-table-measure-row):not(.ant-table-placeholder):hover
-  > td:last-child {
+  :is(
+    .ant-table-tbody
+      > tr:not(.ant-table-measure-row):not(.ant-table-placeholder):hover
+      > td:last-child,
+    .ant-table-tbody-virtual
+      .ant-table-row:not(.ant-table-expanded-row):hover
+      > .ant-table-cell:last-child
+  ) {
   border-right-color: var(--soha-row-island-hover-border) !important;
 }
 
-.soha-admin-table-shell.is-panel:where(:not(.is-virtual))
+.soha-admin-table-shell.is-panel
+  > .soha-admin-table.ant-table-wrapper
+  :is(
+    .ant-table-tbody > tr.ant-table-row-selected > td,
+    .ant-table-tbody-virtual .ant-table-row.ant-table-row-selected > .ant-table-cell
+  ) {
+  background: var(--soha-table-row-selected-bg) !important;
+  border-top-color: var(--soha-row-island-hover-border) !important;
+  border-bottom-color: var(--soha-row-island-hover-border) !important;
+}
+
+.soha-admin-table-shell.is-panel
   > .soha-admin-table.ant-table-wrapper
   .ant-table-tbody
-  > tr.ant-table-row-selected
-  > td {
-  background: var(--soha-table-row-selected-bg) !important;
+  > tr.ant-table-row-selected:hover
+  > td,
+.soha-admin-table-shell.is-panel
+  > .soha-admin-table.ant-table-wrapper
+  .ant-table-tbody-virtual
+  .ant-table-row.ant-table-row-selected:hover
+  > .ant-table-cell {
+  background: var(--soha-table-row-selected-hover-bg) !important;
   border-top-color: var(--soha-row-island-hover-border) !important;
   border-bottom-color: var(--soha-row-island-hover-border) !important;
 }

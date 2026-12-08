@@ -40,6 +40,7 @@
       "src/features/platform/extensions/routes.ts",
       "src/features/platform/manifests/routes.ts",
       "src/features/platform/network/routes.ts",
+      "src/features/platform/resource-comparison/routes.ts",
       "src/features/platform/resource-creation/routes.ts",
       "src/features/platform/resource-monitoring/routes.ts",
       "src/features/platform/routes.ts",
@@ -55,14 +56,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 290,
-    "metadataPaths": 290,
-    "overlappingPaths": 290,
+    "runtimePaths": 293,
+    "metadataPaths": 293,
+    "overlappingPaths": 293,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 255,
-    "lazySourceModules": 239
+    "lazyRouteLoads": 246,
+    "lazySourceModules": 229
   },
   "paths": {
     "runtime": [
@@ -301,6 +302,7 @@
       "/release-board",
       "/releases",
       "/releases/:releaseId",
+      "/resource-comparison",
       "/resource-creation",
       "/resource-monitoring",
       "/resource-monitoring/conntrack",
@@ -314,8 +316,10 @@
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
+      "/settings/personal-tokens",
       "/settings/runtime-configuration",
       "/settings/secrets",
+      "/settings/service-accounts",
       "/settings/source-control",
       "/settings/source-control/:integrationId",
       "/settings/source-control/new",
@@ -593,6 +597,7 @@
       "/release-board",
       "/releases",
       "/releases/:releaseId",
+      "/resource-comparison",
       "/resource-creation",
       "/resource-monitoring",
       "/resource-monitoring/conntrack",
@@ -606,8 +611,10 @@
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
+      "/settings/personal-tokens",
       "/settings/runtime-configuration",
       "/settings/secrets",
+      "/settings/service-accounts",
       "/settings/source-control",
       "/settings/source-control/:integrationId",
       "/settings/source-control/new",
@@ -885,6 +892,7 @@
       "/release-board",
       "/releases",
       "/releases/:releaseId",
+      "/resource-comparison",
       "/resource-creation",
       "/resource-monitoring",
       "/resource-monitoring/conntrack",
@@ -898,8 +906,10 @@
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
+      "/settings/personal-tokens",
       "/settings/runtime-configuration",
       "/settings/secrets",
+      "/settings/service-accounts",
       "/settings/source-control",
       "/settings/source-control/:integrationId",
       "/settings/source-control/new",
@@ -973,19 +983,9 @@
         "source": "@/features/access/users/page"
       },
       {
-        "exportName": "AgentProvidersPage",
-        "moduleExport": "AgentProvidersPage",
-        "source": "@/features/copilot/agent-providers/page"
-      },
-      {
-        "exportName": "AgentRunsPage",
-        "moduleExport": "AgentRunsPage",
-        "source": "@/features/copilot/agent-runs/page"
-      },
-      {
-        "exportName": "AIDataSourcesPage",
-        "moduleExport": "AIDataSourcesPage",
-        "source": "@/features/copilot/observe/data-sources/page"
+        "exportName": "AgentRuntimeHubPage",
+        "moduleExport": "AgentRuntimeHubPage",
+        "source": "@/features/copilot/hubs/agent-runtime-hub-page"
       },
       {
         "exportName": "AIGatewayCallLogsPage",
@@ -993,39 +993,14 @@
         "source": "@/features/copilot/gateway/pages/call-logs-page"
       },
       {
-        "exportName": "AIGatewayClientsPage",
-        "moduleExport": "AIGatewayClientsPage",
-        "source": "@/features/copilot/gateway/pages/clients-page"
-      },
-      {
         "exportName": "AIGatewayGovernancePage",
         "moduleExport": "AIGatewayGovernancePage",
         "source": "@/features/copilot/gateway/pages/governance-page"
       },
       {
-        "exportName": "AIGatewayManifestPage",
-        "moduleExport": "AIGatewayManifestPage",
-        "source": "@/features/copilot/gateway/pages/manifest-page"
-      },
-      {
         "exportName": "AIGatewayRelayPage",
         "moduleExport": "AIGatewayRelayPage",
         "source": "@/features/copilot/gateway/pages/relay-page"
-      },
-      {
-        "exportName": "AIGatewayTokensPage",
-        "moduleExport": "AIGatewayTokensPage",
-        "source": "@/features/copilot/gateway/pages/tokens-page"
-      },
-      {
-        "exportName": "AIMCPPage",
-        "moduleExport": "AIMCPPage",
-        "source": "@/features/copilot/observe/mcp/page"
-      },
-      {
-        "exportName": "AIModelSettingsPage",
-        "moduleExport": "AIModelSettingsPage",
-        "source": "@/features/copilot/observe/model-settings/page"
       },
       {
         "exportName": "AIObserveOverviewPage",
@@ -1036,21 +1011,6 @@
         "exportName": "AIOperationsPage",
         "moduleExport": "AIOperationsPage",
         "source": "@/features/copilot/observe/operations/page"
-      },
-      {
-        "exportName": "AIProductionOperationsPage",
-        "moduleExport": "AIProductionOperationsPage",
-        "source": "@/features/copilot/production-operations/page"
-      },
-      {
-        "exportName": "AISkillsPage",
-        "moduleExport": "AISkillsPage",
-        "source": "@/features/copilot/observe/skills/page"
-      },
-      {
-        "exportName": "AIToolsPage",
-        "moduleExport": "AIToolsPage",
-        "source": "@/features/copilot/observe/tools/page"
       },
       {
         "exportName": "AIWorkbenchChatPage",
@@ -1143,9 +1103,9 @@
         "source": "@/features/delivery/build-templates/page"
       },
       {
-        "exportName": "CapabilityTasksPage",
-        "moduleExport": "CapabilityTasksPage",
-        "source": "@/features/copilot/capability-tasks/page"
+        "exportName": "CapabilitiesHubPage",
+        "moduleExport": "CapabilitiesHubPage",
+        "source": "@/features/copilot/hubs/capabilities-hub-page"
       },
       {
         "exportName": "CLIDevicePage",
@@ -1308,11 +1268,6 @@
         "source": "@/features/platform/configuration/validatingwebhookconfigurations/list-page"
       },
       {
-        "exportName": "ContextInspectorPage",
-        "moduleExport": "ContextInspectorPage",
-        "source": "@/features/copilot/context/page"
-      },
-      {
         "exportName": "ControlPlaneBackupSettingsPage",
         "moduleExport": "ControlPlaneBackupSettingsPage",
         "source": "@/features/settings/backup/page"
@@ -1413,19 +1368,9 @@
         "source": "@/features/delivery/environments/catalog-page"
       },
       {
-        "exportName": "EnvironmentsPage",
-        "moduleExport": "EnvironmentsPage",
-        "source": "@/features/copilot/environments/page"
-      },
-      {
-        "exportName": "EvaluationLifecyclePage",
-        "moduleExport": "EvaluationLifecyclePage",
-        "source": "@/features/copilot/evaluation-lifecycle/page"
-      },
-      {
-        "exportName": "EvaluationStudioPage",
-        "moduleExport": "EvaluationStudioPage",
-        "source": "@/features/copilot/evaluation/page"
+        "exportName": "EvaluationHubPage",
+        "moduleExport": "EvaluationHubPage",
+        "source": "@/features/copilot/hubs/evaluation-hub-page"
       },
       {
         "exportName": "EventsPage",
@@ -1548,14 +1493,19 @@
         "source": "@/features/platform/workloads/jobs/detail-page"
       },
       {
-        "exportName": "KnowledgeCenterPage",
-        "moduleExport": "KnowledgeCenterPage",
-        "source": "@/features/copilot/knowledge/page"
+        "exportName": "KnowledgeHubPage",
+        "moduleExport": "KnowledgeHubPage",
+        "source": "@/features/copilot/hubs/knowledge-hub-page"
       },
       {
-        "exportName": "KnowledgeProductionPage",
-        "moduleExport": "KnowledgeProductionPage",
-        "source": "@/features/copilot/knowledge-production/page"
+        "exportName": "LegacyModelSettingsRedirectPage",
+        "moduleExport": "LegacyModelSettingsRedirectPage",
+        "source": "@/features/copilot/hubs/legacy-tab-redirect"
+      },
+      {
+        "exportName": "LegacyProductionOperationsRedirectPage",
+        "moduleExport": "LegacyProductionOperationsRedirectPage",
+        "source": "@/features/copilot/hubs/legacy-tab-redirect"
       },
       {
         "exportName": "LogDataSourcesPage",
@@ -1581,11 +1531,6 @@
         "exportName": "ManifestLibraryPage",
         "moduleExport": "ManifestLibraryPage",
         "source": "@/features/delivery/manifests/library-page"
-      },
-      {
-        "exportName": "MemoryPoliciesPage",
-        "moduleExport": "MemoryPoliciesPage",
-        "source": "@/features/copilot/memory/page"
       },
       {
         "exportName": "MenusPage",
@@ -1938,11 +1883,6 @@
         "source": "@/features/space-map/page"
       },
       {
-        "exportName": "ProviderFleetPage",
-        "moduleExport": "ProviderFleetPage",
-        "source": "@/features/copilot/provider-fleet/page"
-      },
-      {
         "exportName": "ReferenceGrantDetailPage",
         "moduleExport": "ReferenceGrantDetailPage",
         "source": "@/features/platform/network/gateway-api/reference-grant-detail-page"
@@ -1981,6 +1921,11 @@
         "exportName": "ReplicationControllerDetailPage",
         "moduleExport": "ReplicationControllerDetailPage",
         "source": "@/features/platform/workloads/replicationcontrollers/detail-page"
+      },
+      {
+        "exportName": "ResourceComparisonPage",
+        "moduleExport": "ResourceComparisonPage",
+        "source": "@/features/platform/resource-comparison/page"
       },
       {
         "exportName": "ResourceCreationModalRedirect",
@@ -2038,9 +1983,24 @@
         "source": "@/features/platform/network/services/detail-page"
       },
       {
+        "exportName": "SessionContextHubPage",
+        "moduleExport": "SessionContextHubPage",
+        "source": "@/features/copilot/hubs/session-context-hub-page"
+      },
+      {
         "exportName": "SettingsOverviewPage",
         "moduleExport": "SettingsOverviewPage",
         "source": "@/features/settings/overview/page"
+      },
+      {
+        "exportName": "SettingsPersonalTokensPage",
+        "moduleExport": "SettingsPersonalTokensPage",
+        "source": "@/features/settings/personal-tokens/page"
+      },
+      {
+        "exportName": "SettingsServiceAccountsPage",
+        "moduleExport": "SettingsServiceAccountsPage",
+        "source": "@/features/settings/service-accounts/page"
       },
       {
         "exportName": "SoftwareLibraryPage",
@@ -2126,6 +2086,11 @@
         "exportName": "StoragePvPage",
         "moduleExport": "StoragePvPage",
         "source": "@/features/platform/storage/persistent-volumes/list-page"
+      },
+      {
+        "exportName": "TasksHubPage",
+        "moduleExport": "TasksHubPage",
+        "source": "@/features/copilot/hubs/tasks-hub-page"
       },
       {
         "exportName": "UserProfilePage",
@@ -2242,31 +2207,18 @@
       "@/features/compute/tasks/build-page",
       "@/features/compute/tasks/operations-page",
       "@/features/compute/tasks/sync-page",
-      "@/features/copilot/agent-providers/page",
-      "@/features/copilot/agent-runs/page",
-      "@/features/copilot/capability-tasks/page",
-      "@/features/copilot/context/page",
-      "@/features/copilot/environments/page",
-      "@/features/copilot/evaluation-lifecycle/page",
-      "@/features/copilot/evaluation/page",
       "@/features/copilot/gateway/pages/call-logs-page",
-      "@/features/copilot/gateway/pages/clients-page",
       "@/features/copilot/gateway/pages/governance-page",
-      "@/features/copilot/gateway/pages/manifest-page",
       "@/features/copilot/gateway/pages/relay-page",
-      "@/features/copilot/gateway/pages/tokens-page",
-      "@/features/copilot/knowledge-production/page",
-      "@/features/copilot/knowledge/page",
-      "@/features/copilot/memory/page",
-      "@/features/copilot/observe/data-sources/page",
-      "@/features/copilot/observe/mcp/page",
-      "@/features/copilot/observe/model-settings/page",
+      "@/features/copilot/hubs/agent-runtime-hub-page",
+      "@/features/copilot/hubs/capabilities-hub-page",
+      "@/features/copilot/hubs/evaluation-hub-page",
+      "@/features/copilot/hubs/knowledge-hub-page",
+      "@/features/copilot/hubs/legacy-tab-redirect",
+      "@/features/copilot/hubs/session-context-hub-page",
+      "@/features/copilot/hubs/tasks-hub-page",
       "@/features/copilot/observe/operations/page",
       "@/features/copilot/observe/overview/page",
-      "@/features/copilot/observe/skills/page",
-      "@/features/copilot/observe/tools/page",
-      "@/features/copilot/production-operations/page",
-      "@/features/copilot/provider-fleet/page",
       "@/features/copilot/workbench/pages/chat-page",
       "@/features/copilot/workbench/pages/heya-page",
       "@/features/copilot/workbench/pages/performance-page",
@@ -2408,6 +2360,7 @@
       "@/features/platform/network/tls-certificates/page",
       "@/features/platform/network/topology/page",
       "@/features/platform/overview-page",
+      "@/features/platform/resource-comparison/page",
       "@/features/platform/resource-creation/modal-redirect",
       "@/features/platform/resource-monitoring/page",
       "@/features/platform/storage/persistent-volume-claims/detail-page",
@@ -2448,7 +2401,9 @@
       "@/features/settings/branding/page",
       "@/features/settings/identity/page",
       "@/features/settings/overview/page",
+      "@/features/settings/personal-tokens/page",
       "@/features/settings/runtime-configuration/page",
+      "@/features/settings/service-accounts/page",
       "@/features/settings/system-integrations/source-detail-page",
       "@/features/settings/system-integrations/source-list-page",
       "@/features/space-map/assistant-preview/page",
@@ -2483,31 +2438,21 @@
       "@/features/compute/tasks/build-page": ["ComputeBuildTasksPage"],
       "@/features/compute/tasks/operations-page": ["ComputeOperationRecordsPage"],
       "@/features/compute/tasks/sync-page": ["ComputeSyncTasksPage"],
-      "@/features/copilot/agent-providers/page": ["AgentProvidersPage"],
-      "@/features/copilot/agent-runs/page": ["AgentRunsPage"],
-      "@/features/copilot/capability-tasks/page": ["CapabilityTasksPage"],
-      "@/features/copilot/context/page": ["ContextInspectorPage"],
-      "@/features/copilot/environments/page": ["EnvironmentsPage"],
-      "@/features/copilot/evaluation-lifecycle/page": ["EvaluationLifecyclePage"],
-      "@/features/copilot/evaluation/page": ["EvaluationStudioPage"],
       "@/features/copilot/gateway/pages/call-logs-page": ["AIGatewayCallLogsPage"],
-      "@/features/copilot/gateway/pages/clients-page": ["AIGatewayClientsPage"],
       "@/features/copilot/gateway/pages/governance-page": ["AIGatewayGovernancePage"],
-      "@/features/copilot/gateway/pages/manifest-page": ["AIGatewayManifestPage"],
       "@/features/copilot/gateway/pages/relay-page": ["AIGatewayRelayPage"],
-      "@/features/copilot/gateway/pages/tokens-page": ["AIGatewayTokensPage"],
-      "@/features/copilot/knowledge-production/page": ["KnowledgeProductionPage"],
-      "@/features/copilot/knowledge/page": ["KnowledgeCenterPage"],
-      "@/features/copilot/memory/page": ["MemoryPoliciesPage"],
-      "@/features/copilot/observe/data-sources/page": ["AIDataSourcesPage"],
-      "@/features/copilot/observe/mcp/page": ["AIMCPPage"],
-      "@/features/copilot/observe/model-settings/page": ["AIModelSettingsPage"],
+      "@/features/copilot/hubs/agent-runtime-hub-page": ["AgentRuntimeHubPage"],
+      "@/features/copilot/hubs/capabilities-hub-page": ["CapabilitiesHubPage"],
+      "@/features/copilot/hubs/evaluation-hub-page": ["EvaluationHubPage"],
+      "@/features/copilot/hubs/knowledge-hub-page": ["KnowledgeHubPage"],
+      "@/features/copilot/hubs/legacy-tab-redirect": [
+        "LegacyModelSettingsRedirectPage",
+        "LegacyProductionOperationsRedirectPage"
+      ],
+      "@/features/copilot/hubs/session-context-hub-page": ["SessionContextHubPage"],
+      "@/features/copilot/hubs/tasks-hub-page": ["TasksHubPage"],
       "@/features/copilot/observe/operations/page": ["AIOperationsPage"],
       "@/features/copilot/observe/overview/page": ["AIObserveOverviewPage"],
-      "@/features/copilot/observe/skills/page": ["AISkillsPage"],
-      "@/features/copilot/observe/tools/page": ["AIToolsPage"],
-      "@/features/copilot/production-operations/page": ["AIProductionOperationsPage"],
-      "@/features/copilot/provider-fleet/page": ["ProviderFleetPage"],
       "@/features/copilot/workbench/pages/chat-page": ["AIWorkbenchChatPage"],
       "@/features/copilot/workbench/pages/heya-page": ["HeyaPage", "HeyaPage"],
       "@/features/copilot/workbench/pages/performance-page": ["AIWorkbenchPerformancePage"],
@@ -2741,6 +2686,7 @@
       "@/features/platform/network/tls-certificates/page": ["NetworkTLSCertificatesPage"],
       "@/features/platform/network/topology/page": ["NetworkTopologyPage"],
       "@/features/platform/overview-page": ["OverviewPage"],
+      "@/features/platform/resource-comparison/page": ["ResourceComparisonPage"],
       "@/features/platform/resource-creation/modal-redirect": ["ResourceCreationModalRedirect"],
       "@/features/platform/resource-monitoring/page": [
         "ResourceMonitoringConntrackPage",
@@ -2792,7 +2738,9 @@
       "@/features/settings/branding/page": ["BrandingSettingsPage"],
       "@/features/settings/identity/page": ["LoginSettingsPage"],
       "@/features/settings/overview/page": ["SettingsOverviewPage"],
+      "@/features/settings/personal-tokens/page": ["SettingsPersonalTokensPage"],
       "@/features/settings/runtime-configuration/page": ["RuntimeConfigurationPage"],
+      "@/features/settings/service-accounts/page": ["SettingsServiceAccountsPage"],
       "@/features/settings/system-integrations/source-detail-page": [
         "SourceConnectionDetailPage",
         "SourceConnectionDetailPage"
@@ -2816,5 +2764,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-06T02:53:22.885Z"
+  "generatedAt": "2026-12-07T10:54:33.939Z"
 }

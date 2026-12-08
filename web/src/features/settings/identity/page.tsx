@@ -731,7 +731,6 @@ export function LoginSettingsPage({ embedded = false }: SettingsPageProps = {}) 
             {canManageLoginSettings ? (
               <Button
                 icon={<PlusOutlined />}
-                size="small"
                 type="primary"
                 disabled={blocked}
                 onClick={() => {

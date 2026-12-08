@@ -350,8 +350,12 @@ export function ComputeTasksPage() {
           </button>
         ) : (
           <Space orientation="vertical" size={0}>
-            <Text strong>{taskKindLabel(record.kind, localeCode)}</Text>
-            <Text type="secondary">{record.id}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {taskKindLabel(record.kind, localeCode)}
+            </Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              {record.id}
+            </Text>
           </Space>
         ),
     },
@@ -746,7 +750,9 @@ export function ComputeTasksPage() {
                 <Descriptions.Item label={localeText(localeCode, '心跳', 'Heartbeat')}>
                   <StatusTag value={selectedTask.heartbeat?.status || 'unknown'} />
                 </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '结果验证', 'Result verification')}>
+                <Descriptions.Item
+                  label={localeText(localeCode, '结果验证', 'Result verification')}
+                >
                   <StatusTag value={selectedTask.verification?.status || 'unknown'} />
                 </Descriptions.Item>
                 <Descriptions.Item

@@ -1,8 +1,10 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import {
-  ManagementIconButton,
+  ManagementKeywordField,
+  ManagementQueryActions,
+  ManagementQueryPanel,
   ManagementState,
-  ManagementToolbarSearch,
+  ManagementTableToolbar,
 } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -25,25 +27,19 @@ import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
 import {
-  ArrowDownOutlined,
-  ArrowUpOutlined,
   CheckCircleOutlined,
-  DeleteOutlined,
   EditOutlined,
   FolderOpenOutlined,
   LinkOutlined,
   PlusOutlined,
   PoweroffOutlined,
-  SaveOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
   App,
   Button,
-  Card,
   Col,
-  Flex,
   Form,
   Input,
   InputNumber,
@@ -92,8 +88,9 @@ import './styles.css'
 import { RuntimeAssetsSettings } from './runtime-assets'
 import { RuntimeProfilesSettings } from './runtime-profiles'
 import { AssistantMeshSettings } from './assistant-mesh-settings'
+import { SkillsCatalogSection } from './skills-catalog-section'
 
-const { Paragraph, Text } = Typography
+const { Text } = Typography
 
 export function AISettingsPage({ embedded = false, section = 'model' }: AISettingsPageProps = {}) {
   const { message, modal } = App.useApp()
@@ -107,11 +104,8 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
   const [profileModalVisible, setProfileModalVisible] = useState(false)
   const [editingDataSource, setEditingDataSource] = useState<DataSource | null>(null)
   const [editingProfile, setEditingProfile] = useState<AnalysisProfile | null>(null)
-  const [skillsModalVisible, setSkillsModalVisible] = useState(false)
-  const [editingSkill, setEditingSkill] = useState<AISkillSetting | null>(null)
-  const [skillsRegistryDraft, setSkillsRegistryDraft] = useState<AISkillSetting[]>([])
-  const [skillsDirty, setSkillsDirty] = useState(false)
-  const [skillsFilter, setSkillsFilter] = useState('')
+  const [dataSourceFilter, setDataSourceFilter] = useState('')
+  const [profileFilter, setProfileFilter] = useState('')
   const [dataSourceForm] = Form.useForm()
   const [dataSourceSourceKind, setDataSourceSourceKind] = useState('logs')
   const canViewAISettings = hasPermission(
@@ -149,6 +143,9 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
     'plugin.view',
   )
   const showModel = section === 'model'
+  const showRuntimeProfiles = section === 'runtime-profiles'
+  const showRuntimeAssets = section === 'runtime-assets'
+  const showAssistantMesh = section === 'assistant-mesh'
   const showCompanion = section === 'companion'
   const showSkills = section === 'skills'
   const showDataSources = section === 'data-sources'
@@ -159,7 +156,9 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
       ? canViewSkills
       : showDataSources
         ? canViewDataSources
-        : canViewAISettings
+        : showAssistantMesh
+          ? canManageAISettings
+          : canViewAISettings
   const companionMode = usePreferencesStore((state) => state.companionMode)
   const companionBubbleEnabled = usePreferencesStore((state) => state.companionBubbleEnabled)
   const selectedCompanionPluginId = usePreferencesStore((state) => state.selectedCompanionPluginId)
@@ -177,7 +176,9 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
   const settingsQuery = useQuery(settingsQueries.ai.detail(canViewAISettings && showModel))
   const data = settingsQuery.isEnabled ? readableQueryData(settingsQuery) : undefined
   const skillsQuery = useQuery(settingsQueries.ai.skills(canViewSkills && showSkills))
-  const modelRoutesQuery = useQuery(settingsQueries.ai.modelRoutes(canViewAISettings && showModel))
+  const modelRoutesQuery = useQuery(
+    settingsQueries.ai.modelRoutes(canViewAISettings && (showModel || showRuntimeProfiles)),
+  )
   const dataSourcesQuery = useQuery(
     settingsQueries.ai.dataSources(
       (canViewDataSources && showDataSources) || (canViewAISettings && showProfiles),
@@ -196,7 +197,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
     permissionSnapshotQuery.isLoading ||
     (showModel && settingsQuery.isLoading) ||
     (showSkills && skillsQuery.isLoading) ||
-    (showModel && modelRoutesQuery.isLoading) ||
+    ((showModel || showRuntimeProfiles) && modelRoutesQuery.isLoading) ||
     ((showDataSources || showProfiles) && dataSourcesQuery.isLoading) ||
     (showProfiles && profilesQuery.isLoading) ||
     (showDataSources && capabilitiesQuery.isLoading) ||
@@ -289,20 +290,10 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
       setEditingProfile(null)
     }
   }, [profileDenied])
-  useEffect(() => {
-    if (skillsDenied) {
-      setSkillsModalVisible(false)
-      setEditingSkill(null)
-      setSkillsRegistryDraft([])
-      setSkillsDirty(false)
-    }
-  }, [skillsDenied])
   const saveWorkbenchModel = (values: AIWorkbenchModelSettings) =>
     saveWorkbenchModelMutation.mutate(values, {})
-  const saveSkills = () =>
-    saveSkillsMutation.mutate(skillsRegistryDraft, {
-      onSuccess: () => setSkillsDirty(false),
-    })
+  const saveSkills = (nextSkills: AISkillSetting[]) =>
+    saveSkillsMutation.mutateAsync(nextSkills)
   const saveDataSource = (input: { id?: string; values: Record<string, unknown> }) =>
     dataSourceMutation.mutate(
       { ...input, values: buildDataSourcePayload(input.values) },
@@ -347,16 +338,16 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
   )
 
   const loadedSkills = readableQueryData(skillsQuery)
-  useEffect(() => {
-    if (!showSkills || !loadedSkills || skillsDirty) return
-    setSkillsRegistryDraft(
-      loadedSkills.map((item) => ({
+  const normalizedSkills = useMemo<AISkillSetting[]>(
+    () =>
+      (loadedSkills ?? []).map((item) => ({
         id: item.id,
         name: item.name,
         category: item.category,
         ownerModule: item.ownerModule,
         description: item.description,
         enabled: item.enabled,
+        source: item.source,
         scopes: item.scopes ?? [],
         capabilityRefs: item.capabilityRefs ?? [],
         blueprintRefs: item.blueprintRefs ?? [],
@@ -364,18 +355,8 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
         inputSchema: item.inputSchema ?? {},
         outputSchema: item.outputSchema ?? {},
       })),
-    )
-  }, [showSkills, loadedSkills, skillsDirty])
-
-  const visibleSkills = useMemo(() => {
-    const keyword = skillsFilter.trim().toLowerCase()
-    if (!keyword) return skillsRegistryDraft
-    return skillsRegistryDraft.filter((item) =>
-      [item.id, item.name, item.category, item.ownerModule, item.description]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(keyword)),
-    )
-  }, [skillsFilter, skillsRegistryDraft])
+    [loadedSkills],
+  )
 
   if (isPageLoading) {
     return (
@@ -406,6 +387,22 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
 
   const dataSources = readableQueryData(dataSourcesQuery) ?? []
   const profiles = readableQueryData(profilesQuery) ?? []
+  const normalizedDataSourceFilter = dataSourceFilter.trim().toLowerCase()
+  const filteredDataSources = normalizedDataSourceFilter
+    ? dataSources.filter((item) =>
+        [item.id, item.name, item.sourceKind, item.backendType, item.mcpAdapter]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(normalizedDataSourceFilter)),
+      )
+    : dataSources
+  const normalizedProfileFilter = profileFilter.trim().toLowerCase()
+  const filteredProfiles = normalizedProfileFilter
+    ? profiles.filter((item) =>
+        [item.id, item.name, item.mode, item.remediationPolicy, ...(item.enabledPlaybooks ?? [])]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(normalizedProfileFilter)),
+      )
+    : profiles
   const capabilityOptions = readableQueryData(capabilitiesQuery) ?? []
   const dataSourceBackendType = AI_DATA_SOURCE_BACKENDS.get(dataSourceSourceKind)
   const filteredCapabilityOptions = capabilityOptions.filter(
@@ -463,9 +460,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
           <div className="soha-stack-xs" style={{ maxWidth: 240 }}>
             <StatusTag value={normalized} label={label} />
             {record.validationMessage && normalized === 'error' ? (
-              <div className="soha-secondary-caption">
-                {record.validationMessage}
-              </div>
+              <div className="soha-secondary-caption">{record.validationMessage}</div>
             ) : null}
           </div>
         )
@@ -640,16 +635,18 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
   const workbenchModelCard = (
     <section data-testid="ai-workbench-model-section" className="soha-settings-table-section">
       <SettingsCard
-        title="Workbench 默认模型"
+        title="工作台默认模型"
         extra={
-          <Space>
+          <Space size={8} wrap>
             <Button
+              size="small"
               icon={<LinkOutlined />}
               onClick={() => navigate('/ai-gateway/relay?tab=upstreams')}
             >
-              上游管理
+              上游服务
             </Button>
             <Button
+              size="small"
               icon={<LinkOutlined />}
               onClick={() => navigate('/ai-gateway/relay?tab=model-routes')}
             >
@@ -658,12 +655,32 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
           </Space>
         }
       >
-        <ContextFeedback
-          showIcon
-          type="info"
-          style={{ marginBottom: 16 }}
-          title="模型 Provider 在 AI Gateway 管理。这里仅选择 AI Workbench 使用的默认模型与路由。"
-        />
+        <div className="soha-gateway-default-summary">
+          <div className="soha-gateway-default-summary__item">
+            <span className="soha-gateway-default-summary__label">启用状态</span>
+            <StatusTag value={settings?.workbenchModel?.enabled ? 'enabled' : 'disabled'} />
+          </div>
+          <div className="soha-gateway-default-summary__item">
+            <span className="soha-gateway-default-summary__label">当前默认模型</span>
+            <MetadataTag
+              label={settings?.workbenchModel?.defaultPublicModel || '未配置'}
+              tone={settings?.workbenchModel?.defaultPublicModel ? 'blue' : 'default'}
+            />
+          </div>
+          <div className="soha-gateway-default-summary__item">
+            <span className="soha-gateway-default-summary__label">绑定路由</span>
+            <MetadataTag
+              label={
+                selectedRoute ? `${selectedRoute.publicModel} (${selectedRoute.id})` : '自动匹配'
+              }
+              tone={selectedRoute ? 'cyan' : 'default'}
+            />
+          </div>
+          <div className="soha-gateway-default-summary__item">
+            <span className="soha-gateway-default-summary__label">可用活跃路由</span>
+            <MetadataTag label={`${enabledModelRoutes.length} 条`} tone="purple" />
+          </div>
+        </div>
         <Form
           disabled={blocked}
           data-testid="ai-workbench-model-form"
@@ -676,31 +693,31 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
         >
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="defaultPublicModel" label="默认 public model">
+              <Form.Item name="defaultPublicModel" label="默认对外模型">
                 <Select
                   allowClear
                   showSearch={{ optionFilterProp: 'label' }}
                   loading={modelRoutesQuery.isLoading}
                   options={publicModelOptions}
-                  placeholder="从 Gateway model routes 选择"
+                  placeholder="选择 AI Gateway 已发布的对外模型"
                 />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="defaultRouteId" label="默认 route">
+              <Form.Item name="defaultRouteId" label="默认绑定路由">
                 <Select
                   allowClear
                   showSearch={{ optionFilterProp: 'label' }}
                   loading={modelRoutesQuery.isLoading}
                   options={routeOptions}
-                  placeholder="优先使用稳定 route id"
+                  placeholder="可选，优先固定到指定路由 ID"
                 />
               </Form.Item>
             </Col>
           </Row>
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="defaultEndpoint" label="默认 endpoint">
+              <Form.Item name="defaultEndpoint" label="默认接口协议">
                 <Select
                   options={[
                     { value: 'chat/completions', label: 'chat/completions' },
@@ -711,22 +728,11 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="enabled" label="启用 Workbench 模型" valuePropName="checked">
+              <Form.Item name="enabled" label="启用工作台默认模型" valuePropName="checked">
                 <Switch disabled={blocked} />
               </Form.Item>
             </Col>
           </Row>
-          <div className="soha-mb-lg soha-inline-wrap">
-            <MetadataTag
-              label={selectedRoute ? `route: ${selectedRoute.id}` : '未选择 route'}
-              tone={selectedRoute ? 'cyan' : 'default'}
-            />
-            <MetadataTag
-              label={settings?.workbenchModel?.defaultPublicModel || '未选择 public model'}
-              tone={settings?.workbenchModel?.defaultPublicModel ? 'blue' : 'default'}
-            />
-            <MetadataTag label={`${enabledModelRoutes.length} active routes`} tone="purple" />
-          </div>
           {canManageAISettings ? (
             <div className="soha-form-actions">
               <Button
@@ -772,7 +778,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
 
   const companionCard = (
     <section data-testid="ai-companion-section" className="soha-settings-table-section">
-      <SettingsCard title="桌面宠物">
+      <SettingsCard title="桌面伴侣">
         <div className="soha-companion-settings-grid">
           <label>
             <span>悬浮模式</span>
@@ -902,17 +908,17 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
       {!dataSourceModalVisible ? dataSourceMutation.feedback : null}
       {!profileModalVisible ? profileMutation.feedback : null}
       {showModel ? workbenchModelCard : null}
-      {showModel && canManageAISettings && companionOwner && (
+      {showAssistantMesh && canManageAISettings && companionOwner && (
         <AssistantMeshSettings key={companionOwner} owner={companionOwner} />
       )}
-      {showModel && canViewAISettings && companionOwner && (
+      {showRuntimeAssets && canViewAISettings && companionOwner && (
         <RuntimeAssetsSettings
           key={`runtime-assets:${companionOwner}`}
           owner={companionOwner}
           canManage={canManageAISettings}
         />
       )}
-      {showModel && canViewAISettings && (
+      {showRuntimeProfiles && canViewAISettings && (
         <RuntimeProfilesSettings
           key={`runtime-profiles:${companionOwner}`}
           owner={companionOwner}
@@ -922,348 +928,125 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
       )}
       {showCompanion ? companionCard : null}
       {showSkills ? (
-        <section className="soha-skill-registry">
-          <Flex className="soha-skill-registry__toolbar" align="center" justify="space-between">
-            <ManagementToolbarSearch
-              placeholder="搜索 Skills"
-              size={280}
-              value={skillsFilter}
-              onChange={setSkillsFilter}
-            />
-            {canManageSkills ? (
-              <Space size={8}>
-                <Button
-                  disabled={blocked}
-                  icon={<PlusOutlined />}
-                  size="small"
-                  onClick={() => {
-                    setEditingSkill(null)
-                    setSkillsModalVisible(true)
-                  }}
-                >
-                  新增
-                </Button>
-                <Button
-                  disabled={blocked}
-                  type="primary"
-                  icon={<SaveOutlined />}
-                  size="small"
-                  loading={saveSkillsMutation.isPending}
-                  onClick={() => saveSkills()}
-                >
-                  保存 Skills
-                </Button>
-              </Space>
-            ) : null}
-          </Flex>
-
-          {visibleSkills.length === 0 ? (
-            <ManagementState
-              compact
-              title={skillsRegistryDraft.length === 0 ? '暂无全局 Skills' : '没有匹配的 Skills'}
-            />
-          ) : (
-            <div className="soha-skill-card-list" role="list">
-              {visibleSkills.map((record) => (
-                <Card className="soha-skill-card" key={record.id} role="listitem" size="small">
-                  <div className="soha-skill-card__identity">
-                    <Flex align="center" gap={8} wrap>
-                      <Text strong>{record.name}</Text>
-                      <StatusTag value={record.enabled ? 'enabled' : 'disabled'} />
-                    </Flex>
-                    <Text type="secondary" copyable={{ text: record.id }}>
-                      {record.id}
-                    </Text>
-                  </div>
-
-                  <div className="soha-skill-card__content">
-                    <Paragraph type="secondary" ellipsis={{ rows: 2 }}>
-                      {record.description || '暂无说明'}
-                    </Paragraph>
-                    <Flex gap={6} wrap>
-                      {record.category ? <MetadataTag label={record.category} /> : null}
-                      {record.ownerModule ? <MetadataTag label={record.ownerModule} /> : null}
-                      {(record.scopes ?? []).map((item) => (
-                        <MetadataTag key={`scope:${item}`} label={item} />
-                      ))}
-                      {(record.capabilityRefs ?? []).slice(0, 3).map((item) => (
-                        <MetadataTag key={`capability:${item}`} tone="blue" label={item} />
-                      ))}
-                    </Flex>
-                  </div>
-
-                  {canManageSkills ? (
-                    <Space className="soha-skill-card__actions" size={2}>
-                      <ManagementIconButton
-                        aria-label="上移 Skill"
-                        tooltip="上移"
-                        icon={<ArrowUpOutlined />}
-                        size="small"
-                        disabled={blocked || skillsRegistryDraft[0]?.id === record.id}
-                        onClick={() => {
-                          setSkillsDirty(true)
-                          setSkillsRegistryDraft((current) => {
-                            const index = current.findIndex((item) => item.id === record.id)
-                            if (index <= 0) return current
-                            const next = [...current]
-                            ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
-                            return next
-                          })
-                        }}
-                      />
-                      <ManagementIconButton
-                        aria-label="下移 Skill"
-                        tooltip="下移"
-                        icon={<ArrowDownOutlined />}
-                        size="small"
-                        disabled={
-                          blocked ||
-                          skillsRegistryDraft[skillsRegistryDraft.length - 1]?.id === record.id
-                        }
-                        onClick={() => {
-                          setSkillsDirty(true)
-                          setSkillsRegistryDraft((current) => {
-                            const index = current.findIndex((item) => item.id === record.id)
-                            if (index < 0 || index >= current.length - 1) return current
-                            const next = [...current]
-                            ;[next[index], next[index + 1]] = [next[index + 1], next[index]]
-                            return next
-                          })
-                        }}
-                      />
-                      <ManagementIconButton
-                        disabled={blocked}
-                        aria-label="编辑 Skill"
-                        tooltip="编辑"
-                        icon={<EditOutlined />}
-                        size="small"
-                        onClick={() => {
-                          setEditingSkill(record)
-                          setSkillsModalVisible(true)
-                        }}
-                      />
-                      <Popconfirm
-                        disabled={blocked}
-                        title="确认删除 Skill？"
-                        description="保存设置后生效。"
-                        okButtonProps={{ danger: true }}
-                        onConfirm={() => {
-                          setSkillsDirty(true)
-                          setSkillsRegistryDraft((current) =>
-                            current.filter((item) => item.id !== record.id),
-                          )
-                        }}
-                      >
-                        <ManagementIconButton
-                          disabled={blocked}
-                          aria-label="删除 Skill"
-                          tooltip="删除"
-                          danger
-                          icon={<DeleteOutlined />}
-                          size="small"
-                        />
-                      </Popconfirm>
-                    </Space>
-                  ) : null}
-                </Card>
-              ))}
-            </div>
-          )}
-        </section>
+        <SkillsCatalogSection
+          skills={normalizedSkills}
+          loading={skillsQuery.isLoading}
+          fetching={skillsQuery.isFetching}
+          saving={saveSkillsMutation.isPending}
+          blocked={blocked}
+          canManage={canManageSkills}
+          denied={skillsDenied}
+          onRefresh={() => void skillsQuery.refetch()}
+          onSaveSkills={saveSkills}
+        />
       ) : null}
       {showDataSources ? (
-        <div className="soha-settings-table-section">
+        <Space
+          orientation="vertical"
+          size={12}
+          className="soha-settings-table-section"
+          style={{ width: '100%' }}
+        >
+          <ManagementQueryPanel
+            collapsible={false}
+            onFinish={() => void dataSourcesQuery.refetch()}
+            actions={
+              <ManagementQueryActions
+                disabledReset={!dataSourceFilter}
+                loading={dataSourcesQuery.isFetching}
+                onReset={() => setDataSourceFilter('')}
+              />
+            }
+          >
+            <ManagementKeywordField
+              placeholder="搜索数据源名称 / 类型 / 后端"
+              value={dataSourceFilter}
+              onChange={setDataSourceFilter}
+            />
+          </ManagementQueryPanel>
           <SettingsAdminTable
+            enableDensity
+            onRefresh={() => dataSourcesQuery.refetch()}
+            refreshing={dataSourcesQuery.isFetching}
             headerExtra={
               canCreateDataSources ? (
-                <Button
-                  disabled={blocked}
-                  type="primary"
-                  onClick={() => {
-                    setEditingDataSource(null)
-                    setDataSourceSourceKind('logs')
-                    dataSourceMutation.reset()
-                    setDataSourceModalVisible(true)
-                  }}
-                >
-                  新增
-                </Button>
-              ) : null
+                <ManagementTableToolbar>
+                  <Button
+                    disabled={blocked}
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setEditingDataSource(null)
+                      setDataSourceSourceKind('logs')
+                      dataSourceMutation.reset()
+                      setDataSourceModalVisible(true)
+                    }}
+                  >
+                    新增
+                  </Button>
+                </ManagementTableToolbar>
+              ) : undefined
             }
             columns={dataSourceColumns}
-            dataSource={dataSources}
+            dataSource={filteredDataSources}
             rowKey="id"
             loading={dataSourcesQuery.isLoading}
           />
-        </div>
+        </Space>
       ) : null}
       {showProfiles ? (
-        <div className="soha-settings-table-section">
+        <Space
+          orientation="vertical"
+          size={12}
+          className="soha-settings-table-section"
+          style={{ width: '100%' }}
+        >
+          <ManagementQueryPanel
+            collapsible={false}
+            onFinish={() => void profilesQuery.refetch()}
+            actions={
+              <ManagementQueryActions
+                disabledReset={!profileFilter}
+                loading={profilesQuery.isFetching}
+                onReset={() => setProfileFilter('')}
+              />
+            }
+          >
+            <ManagementKeywordField
+              placeholder="搜索分析模板名称 / ID / 模式"
+              value={profileFilter}
+              onChange={setProfileFilter}
+            />
+          </ManagementQueryPanel>
           <SettingsAdminTable
+            enableDensity
+            onRefresh={() => profilesQuery.refetch()}
+            refreshing={profilesQuery.isFetching}
             headerExtra={
               canManageAISettings ? (
-                <Button
-                  disabled={blocked}
-                  type="primary"
-                  onClick={() => {
-                    setEditingProfile(null)
-                    profileMutation.reset()
-                    setProfileModalVisible(true)
-                  }}
-                >
-                  新增
-                </Button>
-              ) : null
+                <ManagementTableToolbar>
+                  <Button
+                    disabled={blocked}
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setEditingProfile(null)
+                      profileMutation.reset()
+                      setProfileModalVisible(true)
+                    }}
+                  >
+                    新增
+                  </Button>
+                </ManagementTableToolbar>
+              ) : undefined
             }
             columns={profileColumns}
-            dataSource={profiles}
+            dataSource={filteredProfiles}
             rowKey="id"
             loading={profilesQuery.isLoading}
           />
-        </div>
+        </Space>
       ) : null}
-      {showSkills ? (
-        <Modal
-          title={editingSkill ? '编辑 Skill' : '新增 Skill'}
-          open={skillsModalVisible && !skillsDenied}
-          closable={!blocked}
-          keyboard={!blocked}
-          mask={{ closable: !blocked }}
-          footer={null}
-          onCancel={() => {
-            if (blocked) return
-            setSkillsModalVisible(false)
-            setEditingSkill(null)
-          }}
-          destroyOnHidden
-        >
-          <Form
-            disabled={blocked}
-            {...DEFAULT_FORM_LAYOUT}
-            initialValues={{
-              id: editingSkill?.id ?? '',
-              name: editingSkill?.name ?? '',
-              category: editingSkill?.category ?? '',
-              ownerModule: editingSkill?.ownerModule ?? '',
-              description: editingSkill?.description ?? '',
-              enabled: editingSkill?.enabled ?? true,
-              scopes: editingSkill?.scopes ?? [],
-              capabilityRefs: editingSkill?.capabilityRefs ?? [],
-              blueprintRefs: editingSkill?.blueprintRefs ?? [],
-              scopeRules: editingSkill?.scopeRules ?? [],
-              inputSchemaText: JSON.stringify(editingSkill?.inputSchema ?? {}, null, 2),
-              outputSchemaText: JSON.stringify(editingSkill?.outputSchema ?? {}, null, 2),
-            }}
-            onFinish={(values) => {
-              let inputSchema: Record<string, unknown>
-              let outputSchema: Record<string, unknown>
-              try {
-                inputSchema = values.inputSchemaText
-                  ? JSON.parse(String(values.inputSchemaText))
-                  : {}
-                outputSchema = values.outputSchemaText
-                  ? JSON.parse(String(values.outputSchemaText))
-                  : {}
-              } catch {
-                void message.error('Input/Output Schema 需要是合法 JSON')
-                return
-              }
-              const next: AISkillSetting = {
-                id: String(values.id ?? '').trim(),
-                name: String(values.name ?? '').trim(),
-                category: String(values.category ?? '').trim(),
-                ownerModule: String(values.ownerModule ?? '').trim(),
-                description: String(values.description ?? '').trim(),
-                enabled: Boolean(values.enabled),
-                scopes: Array.isArray(values.scopes) ? (values.scopes as string[]) : [],
-                capabilityRefs: Array.isArray(values.capabilityRefs)
-                  ? (values.capabilityRefs as string[])
-                  : [],
-                blueprintRefs: Array.isArray(values.blueprintRefs)
-                  ? (values.blueprintRefs as string[])
-                  : [],
-                scopeRules: Array.isArray(values.scopeRules) ? (values.scopeRules as string[]) : [],
-                inputSchema,
-                outputSchema,
-              }
-              if (!next.id || !next.name) {
-                void message.error('Skill ID 和名称不能为空')
-                return
-              }
-              const duplicate = skillsRegistryDraft.find(
-                (item) => item.id === next.id && item.id !== editingSkill?.id,
-              )
-              if (duplicate) {
-                void message.error(`Skill ID 已存在: ${next.id}`)
-                return
-              }
-              setSkillsDirty(true)
-              setSkillsRegistryDraft((current) => {
-                const rest = current.filter((item) => item.id !== next.id)
-                return [...rest, next]
-              })
-              setSkillsModalVisible(false)
-              setEditingSkill(null)
-            }}
-          >
-            <Form.Item name="id" label="ID" rules={[{ required: true, message: '请输入 ID' }]}>
-              <Input />
-            </Form.Item>
-            <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
-              <Input />
-            </Form.Item>
-            <Form.Item name="category" label="分类">
-              <Input placeholder="delivery / observability / platform" />
-            </Form.Item>
-            <Form.Item name="ownerModule" label="归属模块">
-              <Input placeholder="delivery / ai / monitoring" />
-            </Form.Item>
-            <Form.Item name="description" label="说明">
-              <Input.TextArea rows={3} />
-            </Form.Item>
-            <Form.Item name="scopes" label="作用域">
-              <TagSelect mode="tags" />
-            </Form.Item>
-            <Form.Item name="capabilityRefs" label="能力引用">
-              <TagSelect mode="tags" />
-            </Form.Item>
-            <Form.Item name="blueprintRefs" label="蓝图引用">
-              <TagSelect mode="tags" />
-            </Form.Item>
-            <Form.Item name="scopeRules" label="范围规则">
-              <TagSelect mode="tags" />
-            </Form.Item>
-            <Form.Item name="inputSchemaText" label="Input Schema(JSON)">
-              <Input.TextArea rows={4} spellCheck={false} />
-            </Form.Item>
-            <Form.Item name="outputSchemaText" label="Output Schema(JSON)">
-              <Input.TextArea rows={4} spellCheck={false} />
-            </Form.Item>
-            <Form.Item name="enabled" label="启用" valuePropName="checked">
-              <Switch disabled={blocked} />
-            </Form.Item>
-            <div className="soha-secondary-note">
-              ID 需要在全局 registry 中唯一；作用域用于提示这个 skill
-              主要服务于哪些工作区或资源，不直接替代权限判断。
-            </div>
-            <div className="soha-form-actions">
-              <Button
-                disabled={blocked}
-                onClick={() => {
-                  setSkillsModalVisible(false)
-                  setEditingSkill(null)
-                }}
-              >
-                取消
-              </Button>
-              <Button disabled={blocked} htmlType="submit" type="primary">
-                保存
-              </Button>
-            </div>
-          </Form>
-        </Modal>
-      ) : null}
-
       {showDataSources ? (
         <Modal
           title={editingDataSource ? '编辑数据源' : '新增数据源'}

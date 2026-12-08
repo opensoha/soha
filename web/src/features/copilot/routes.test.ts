@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { validateRouteDefinitions } from '@/routes/definitions'
+import { settingsRoutes } from '@/features/settings/routes'
 import { copilotGatewayRoutes, copilotRouteManifests } from './routes'
 
 const routePages = vi.hoisted(() => ({
@@ -26,18 +27,29 @@ vi.mock('./gateway/pages/call-logs-page', () => ({
   AIGatewayCallLogsPage: routePages.callLogs,
 }))
 describe('Copilot route manifests', () => {
-  it('loads every Gateway UI route from its own leaf module', async () => {
+  it('loads canonical Gateway UI routes from leaf modules and redirects merged legacy routes', async () => {
     const expectedPages = new Map([
       ['/ai-gateway/relay', routePages.relay],
-      ['/ai-gateway/manifest', routePages.manifest],
-      ['/ai-gateway/clients', routePages.clients],
-      ['/ai-gateway/tokens', routePages.tokens],
       ['/ai-gateway/governance', routePages.governance],
       ['/ai-gateway/call-logs', routePages.callLogs],
     ])
+    const expectedRedirects = new Map([
+      ['/ai-gateway/manifest', '/ai-gateway/governance?tab=manifest'],
+      ['/ai-gateway/clients', '/ai-gateway/governance'],
+    ])
 
     for (const route of copilotGatewayRoutes) {
-      expect((await route.load()).default).toBe(expectedPages.get(route.meta.path))
+      if ('redirectTo' in route && route.redirectTo) {
+        expect(route.redirectTo).toBe(expectedRedirects.get(route.meta.path))
+      } else if ('load' in route && route.load) {
+        const loaded = (await route.load()).default
+        if (route.meta.path === '/ai-gateway/tokens') {
+          expect(typeof loaded).toBe('function')
+          expect(loaded.name).toBe('LegacyGatewayTokensRedirect')
+        } else {
+          expect(loaded).toBe(expectedPages.get(route.meta.path))
+        }
+      }
     }
   })
 
@@ -67,17 +79,22 @@ describe('Copilot route manifests', () => {
     }
   })
 
-  it('gates Agent Providers with its exact view permission', () => {
+  it('gates Agent Runtime with provider, fleet, environment, and AI settings view permissions', () => {
     const routes = copilotRouteManifests.flatMap((manifest) => [...manifest])
     const route = routes.find((item) => item.meta.id === 'ai-workbench-agent-providers')
-    const meta = route?.meta as { permissionKey?: string } | undefined
+    const meta = route?.meta as { permissionKeysAny?: readonly string[] } | undefined
 
-    expect(meta?.permissionKey).toBe('ai.agent-providers.view')
+    expect(meta?.permissionKeysAny).toEqual([
+      'ai.agent-providers.view',
+      'ai.agent-fleet.view',
+      'ai.environments.view',
+      'settings.ai.view',
+    ])
   })
 
   it('forms one valid Copilot registry', () => {
     const routes = copilotRouteManifests.flatMap((manifest) => [...manifest])
     expect(routes).toHaveLength(31)
-    expect(validateRouteDefinitions(routes)).toEqual([])
+    expect(validateRouteDefinitions([...routes, ...settingsRoutes])).toEqual([])
   })
 })

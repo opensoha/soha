@@ -51,19 +51,29 @@ export function MonitoringDashboard({
             localeCode === 'zh_CN' ? 'label' : 'englishLabel'
           ]
           const canOpen = views.some((view) => view.key === metric.view)
+          const ratio = summary?.ratio
+          const ratioTone =
+            ratio == null ? '' : ratio >= 95 ? ' is-danger' : ratio >= 80 ? ' is-warning' : ''
+          const hasTrend = Boolean(summary?.points.some((point) => point.value != null))
           return (
-            <Card key={metric.view} className={`soha-monitoring-summary-card is-${metric.tone}`}>
+            <Card
+              key={metric.view}
+              className={`soha-monitoring-summary-card is-${metric.tone}${hasTrend ? '' : ' is-no-trend'}`}
+            >
               <div className="soha-monitoring-metric-heading">
                 {canOpen ? (
-                  <Link to={`/resource-monitoring${location.search}#monitoring-${metric.view}`}>
+                  <Link
+                    className="soha-monitoring-metric-link"
+                    to={`/resource-monitoring${location.search}#monitoring-${metric.view}`}
+                  >
                     {label}
                   </Link>
                 ) : (
                   <Typography.Text strong>{label}</Typography.Text>
                 )}
-                <Typography.Text type="secondary">
-                  {summary?.ratio == null ? '—' : `${summary.ratio.toFixed(1)}%`}
-                </Typography.Text>
+                <span className={`soha-monitoring-ratio-pill${ratioTone}`}>
+                  {ratio == null ? '—' : `${ratio.toFixed(1)}%`}
+                </span>
               </div>
               <div className="soha-monitoring-metric-value">
                 {summary?.value == null ? '—' : formatMetricValue(summary.value, metric.unit)}
@@ -90,7 +100,7 @@ export function MonitoringDashboard({
                   />
                 )}
               </div>
-              {summary?.points.some((point) => point.value != null) ? (
+              {hasTrend && summary ? (
                 <MonitoringSparkline
                   key={`${source.clusterId}:${location.search}`}
                   points={summary.points}
@@ -105,7 +115,7 @@ export function MonitoringDashboard({
                 </div>
               )}
               {view.query.isError && (
-                <Typography.Text type="warning">
+                <Typography.Text type="warning" className="soha-monitoring-card-error">
                   {localeText(
                     localeCode,
                     '刷新失败 · 上次结果',

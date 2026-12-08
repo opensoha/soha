@@ -75,8 +75,8 @@ export const copilotObserveRoutes = defineRoutes([
     meta: {
       id: 'ai-workbench-knowledge',
       path: '/ai-workbench/knowledge',
-      title: 'Knowledge Center',
-      description: '知识库、来源、索引与检索验证',
+      title: '知识库',
+      description: '知识库、文档索引、连接器与同步流水线',
       icon: 'IconBook',
       group: 'knowledge',
       workbenchId: 'ai',
@@ -85,21 +85,25 @@ export const copilotObserveRoutes = defineRoutes([
       navVisible: true,
       parentId: 'ai-workbench',
       menuId: 'ai-workbench-knowledge',
-      permissionKey: 'ai.knowledge.view',
+      permissionKeysAny: [
+        'ai.knowledge.view',
+        'ai.knowledge.connectors.view',
+        'ai.knowledge.ingestion.operate',
+      ],
       scopeMode: 'passive',
     },
     shell: 'app',
     load: async () => {
-      const module = await import('../knowledge/page')
-      return { default: module.KnowledgeCenterPage }
+      const module = await import('../hubs/knowledge-hub-page')
+      return { default: module.KnowledgeHubPage }
     },
   },
   {
     meta: {
       id: 'ai-workbench-chat',
       path: '/ai-workbench/chat',
-      title: '对话与分析',
-      description: '通用会话与问答排障',
+      title: 'Chat',
+      description: '多会话 AI 对话与排障分析',
       icon: 'IconComment',
       group: 'observe',
       workbenchId: 'ai',
@@ -111,7 +115,7 @@ export const copilotObserveRoutes = defineRoutes([
       permissionKey: 'observe.ai.chat',
       scopeMode: 'passive',
     },
-    shell: 'focus',
+    shell: 'app',
     load: async () => {
       const module = await import('../workbench/pages/chat-page')
       return { default: module.AIWorkbenchChatPage }
@@ -134,7 +138,7 @@ export const copilotObserveRoutes = defineRoutes([
       permissionKey: 'observe.ai.chat',
       scopeMode: 'passive',
     },
-    shell: 'focus',
+    shell: 'app',
     load: async () => {
       const module = await import('../workbench/pages/root-cause-page')
       return { default: module.AIWorkbenchRootCausePage }
@@ -157,7 +161,7 @@ export const copilotObserveRoutes = defineRoutes([
       permissionKey: 'observe.ai.chat',
       scopeMode: 'passive',
     },
-    shell: 'focus',
+    shell: 'app',
     load: async () => {
       const module = await import('../workbench/pages/performance-page')
       return { default: module.AIWorkbenchPerformancePage }
@@ -167,7 +171,7 @@ export const copilotObserveRoutes = defineRoutes([
     meta: {
       id: 'ai-workbench-inspection',
       path: '/ai-workbench/inspection',
-      title: '巡检与自动化',
+      title: '智能巡检',
       description: '巡检任务、运行记录、分析模板与自动化策略',
       icon: 'IconComment',
       group: 'observe',
@@ -190,8 +194,8 @@ export const copilotObserveRoutes = defineRoutes([
     meta: {
       id: 'ai-workbench-tasks',
       path: '/ai-workbench/tasks',
-      title: '目标任务',
-      description: '跨工作台目标、计划、执行证据与续接',
+      title: '任务中心',
+      description: '跨工作台目标任务与 Agent 运行记录',
       icon: 'IconHistory',
       group: 'observe',
       workbenchId: 'ai',
@@ -200,67 +204,61 @@ export const copilotObserveRoutes = defineRoutes([
       navVisible: true,
       parentId: 'ai-workbench',
       menuId: 'ai-workbench-tasks',
-      permissionKey: 'ai.gateway.invoke',
+      permissionKeysAny: ['ai.gateway.invoke', 'observe.ai.view'],
       scopeMode: 'passive',
     },
     shell: 'app',
     load: async () => {
-      const module = await import('../capability-tasks/page')
-      return { default: module.CapabilityTasksPage }
+      const module = await import('../hubs/tasks-hub-page')
+      return { default: module.TasksHubPage }
     },
   },
   {
     meta: {
       id: 'ai-workbench-agent-runs',
       path: '/ai-workbench/agent-runs',
-      title: 'Agent Runs',
+      title: 'Agent 运行记录',
       description: 'Agent 运行记录、状态与能力绑定',
       icon: 'IconHistory',
       group: 'observe',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-agent-runs',
+      menuId: 'ai-workbench-tasks',
       permissionKey: 'observe.ai.view',
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('../agent-runs/page')
-      return { default: module.AgentRunsPage }
-    },
+    redirectTo: '/ai-workbench/tasks?tab=runs',
   },
   {
     meta: {
       id: 'ai-workbench-context',
       path: '/ai-workbench/context',
-      title: 'Context Inspector',
+      title: '上下文预览',
       description: '检查 Prompt、RAG、工具、环境与预算组成',
       icon: 'IconInspect',
       group: 'context',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-context',
+      menuId: 'ai-workbench-tool-settings',
       permissionKey: 'ai.context.inspect',
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('../context/page')
-      return { default: module.ContextInspectorPage }
-    },
+    redirectTo: '/ai-workbench/tool-settings?tab=context',
   },
   {
     meta: {
       id: 'ai-workbench-evaluations',
       path: '/ai-workbench/evaluations',
-      title: 'Evaluation',
-      description: '固定数据集、候选版本与确定性评测指标',
+      title: '评测中心',
+      description: '评测数据集、运行结果、隔离回放与发布门禁',
       icon: 'IconInspect',
       group: 'evaluation',
       workbenchId: 'ai',
@@ -274,16 +272,16 @@ export const copilotObserveRoutes = defineRoutes([
     },
     shell: 'app',
     load: async () => {
-      const module = await import('../evaluation/page')
-      return { default: module.EvaluationStudioPage }
+      const module = await import('../hubs/evaluation-hub-page')
+      return { default: module.EvaluationHubPage }
     },
   },
   {
     meta: {
       id: 'ai-workbench-mcp',
       path: '/ai-workbench/mcp',
-      title: 'MCP',
-      description: 'MCP Adapter 与工具能力目录',
+      title: '能力中心',
+      description: 'MCP Adapter、Skills 与数据源能力目录',
       icon: 'IconLink',
       group: 'observe',
       workbenchId: 'ai',
@@ -292,37 +290,39 @@ export const copilotObserveRoutes = defineRoutes([
       navVisible: true,
       parentId: 'ai-workbench',
       menuId: 'ai-workbench-mcp',
-      permissionKey: 'observe.ai.view',
+      permissionKeysAny: [
+        'observe.ai.view',
+        'ai.gateway.skills.view',
+        'ai.data-sources.view',
+        'settings.ai.view',
+      ],
       scopeMode: 'passive',
     },
     shell: 'app',
     load: async () => {
-      const module = await import('./mcp/page')
-      return { default: module.AIMCPPage }
+      const module = await import('../hubs/capabilities-hub-page')
+      return { default: module.CapabilitiesHubPage }
     },
   },
   {
     meta: {
       id: 'ai-workbench-data-sources',
       path: '/ai-workbench/data-sources',
-      title: 'Data Sources',
+      title: '数据源',
       description: '管理 AI 分析数据源、连接校验与能力映射',
       icon: 'IconServer',
       group: 'observe',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-data-sources',
+      menuId: 'ai-workbench-mcp',
       permissionKeysAny: ['ai.data-sources.view', 'settings.ai.view'],
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('./data-sources/page')
-      return { default: module.AIDataSourcesPage }
-    },
+    redirectTo: '/ai-workbench/mcp?tab=data-sources',
   },
   {
     meta: {
@@ -334,25 +334,22 @@ export const copilotObserveRoutes = defineRoutes([
       group: 'observe',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-skills',
+      menuId: 'ai-workbench-mcp',
       permissionKeysAny: ['ai.gateway.skills.view', 'settings.ai.view'],
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('./skills/page')
-      return { default: module.AISkillsPage }
-    },
+    redirectTo: '/ai-workbench/mcp?tab=skills',
   },
   {
     meta: {
       id: 'ai-workbench-tool-settings',
       path: '/ai-workbench/tool-settings',
-      title: '会话装配',
-      description: '为 AI 会话绑定 MCP、Skills、预算与作用域',
+      title: '会话记忆',
+      description: '检查会话上下文与生效能力、管理长期记忆策略与记忆记录',
       icon: 'IconComment',
       group: 'observe',
       workbenchId: 'ai',
@@ -361,13 +358,13 @@ export const copilotObserveRoutes = defineRoutes([
       navVisible: true,
       parentId: 'ai-workbench',
       menuId: 'ai-workbench-tool-settings',
-      permissionKey: 'observe.ai.view',
+      permissionKeysAny: ['observe.ai.view', 'ai.context.inspect', 'ai.memory.view'],
       scopeMode: 'passive',
     },
     shell: 'app',
     load: async () => {
-      const module = await import('./tools/page')
-      return { default: module.AIToolsPage }
+      const module = await import('../hubs/session-context-hub-page')
+      return { default: module.SessionContextHubPage }
     },
   },
   {
@@ -380,25 +377,25 @@ export const copilotObserveRoutes = defineRoutes([
       group: 'observe',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-model-settings',
+      menuId: 'ai-gateway-relay',
       permissionKey: 'settings.ai.view',
       scopeMode: 'passive',
     },
     shell: 'app',
     load: async () => {
-      const module = await import('./model-settings/page')
-      return { default: module.AIModelSettingsPage }
+      const module = await import('../hubs/legacy-tab-redirect')
+      return { default: module.LegacyModelSettingsRedirectPage }
     },
   },
   {
     meta: {
       id: 'ai-workbench-agent-providers',
       path: '/ai-workbench/agent-providers',
-      title: 'Agent Providers',
-      description: 'Provider Adapter、运行状态与插件市场接入',
+      title: 'Agent 运行时',
+      description: '管理 Agent Providers、灰度发布、执行环境与运行配置资产',
       icon: 'IconPlugin',
       group: 'agent',
       workbenchId: 'ai',
@@ -407,151 +404,141 @@ export const copilotObserveRoutes = defineRoutes([
       navVisible: true,
       parentId: 'ai-workbench',
       menuId: 'ai-workbench-agent-providers',
-      permissionKey: 'ai.agent-providers.view',
+      permissionKeysAny: [
+        'ai.agent-providers.view',
+        'ai.agent-fleet.view',
+        'ai.environments.view',
+        'settings.ai.view',
+      ],
       scopeMode: 'passive',
     },
     shell: 'app',
     load: async () => {
-      const module = await import('../agent-providers/page')
-      return { default: module.AgentProvidersPage }
+      const module = await import('../hubs/agent-runtime-hub-page')
+      return { default: module.AgentRuntimeHubPage }
     },
   },
   {
     meta: {
       id: 'ai-workbench-knowledge-pipelines',
       path: '/ai-workbench/knowledge-pipelines',
-      title: 'Knowledge Pipelines',
+      title: '连接器与流水线',
       description: 'Connector、异步 Ingestion、Revision 与 Retrieval Playground',
       icon: 'IconBook',
       group: 'knowledge',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-knowledge-pipelines',
+      menuId: 'ai-workbench-knowledge',
       permissionKeysAny: ['ai.knowledge.connectors.view', 'ai.knowledge.ingestion.operate'],
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('../knowledge-production/page')
-      return { default: module.KnowledgeProductionPage }
-    },
+    redirectTo: '/ai-workbench/knowledge?tab=pipelines',
   },
   {
     meta: {
       id: 'ai-workbench-environments',
       path: '/ai-workbench/environments',
-      title: 'Agent Environments',
+      title: '执行环境',
       description: 'Environment Template、Lease、Quota、Snapshot 与 GC',
       icon: 'IconPlugin',
       group: 'agent',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-environments',
+      menuId: 'ai-workbench-agent-providers',
       permissionKey: 'ai.environments.view',
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('../environments/page')
-      return { default: module.EnvironmentsPage }
-    },
+    redirectTo: '/ai-workbench/agent-providers?tab=environments',
   },
   {
     meta: {
       id: 'ai-workbench-provider-fleet',
       path: '/ai-workbench/provider-fleet',
-      title: 'Provider Fleet',
+      title: '灰度发布',
       description: 'Fleet rollout、canary、LKG 与 conformance',
       icon: 'IconPlugin',
       group: 'agent',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-provider-fleet',
+      menuId: 'ai-workbench-agent-providers',
       permissionKey: 'ai.agent-fleet.view',
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('../provider-fleet/page')
-      return { default: module.ProviderFleetPage }
-    },
+    redirectTo: '/ai-workbench/agent-providers?tab=fleet',
   },
   {
     meta: {
       id: 'ai-workbench-evaluation-lifecycle',
       path: '/ai-workbench/evaluation-lifecycle',
-      title: 'Evaluation Lifecycle',
+      title: '回放与发布门禁',
       description: 'Candidate Executor、Replay、Feedback 与 Release Gate',
       icon: 'IconInspect',
       group: 'evaluation',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-evaluation-lifecycle',
+      menuId: 'ai-workbench-evaluations',
       permissionKey: 'ai.evaluations.view',
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('../evaluation-lifecycle/page')
-      return { default: module.EvaluationLifecyclePage }
-    },
+    redirectTo: '/ai-workbench/evaluations?tab=lifecycle',
   },
   {
     meta: {
       id: 'ai-workbench-memory',
       path: '/ai-workbench/memory',
-      title: 'Memory Policies',
+      title: '记忆策略',
       description: '长期 Memory 的同意、TTL、来源与删除传播',
       icon: 'IconInspect',
       group: 'context',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-memory',
+      menuId: 'ai-workbench-tool-settings',
       permissionKey: 'ai.memory.view',
       scopeMode: 'passive',
     },
     shell: 'app',
-    load: async () => {
-      const module = await import('../memory/page')
-      return { default: module.MemoryPoliciesPage }
-    },
+    redirectTo: '/ai-workbench/tool-settings?tab=memory',
   },
   {
     meta: {
       id: 'ai-workbench-production-operations',
       path: '/ai-workbench/production-operations',
-      title: 'AI Operations',
+      title: 'AI 生产运维',
       description: '容量、SLO、备份恢复、重建与 runbook evidence',
       icon: 'IconGauge',
       group: 'observe',
       workbenchId: 'ai',
       requiresAuth: true,
-      tabbar: true,
-      navVisible: true,
+      tabbar: false,
+      navVisible: false,
       parentId: 'ai-workbench',
-      menuId: 'ai-workbench-production-operations',
+      menuId: 'ai-gateway-call-logs',
       permissionKey: 'ai.operations.view',
       scopeMode: 'passive',
     },
     shell: 'app',
     load: async () => {
-      const module = await import('../production-operations/page')
-      return { default: module.AIProductionOperationsPage }
+      const module = await import('../hubs/legacy-tab-redirect')
+      return { default: module.LegacyProductionOperationsRedirectPage }
     },
   },
   {

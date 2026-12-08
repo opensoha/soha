@@ -260,9 +260,11 @@ function ComparisonSide({
 export default function ComparisonPanel({
   initialKind,
   initialTarget,
+  editorHeight = 'clamp(280px, 45vh, 580px)',
 }: {
   initialKind: ComparisonKind
   initialTarget?: ComparisonTarget
+  editorHeight?: string
 }) {
   const { localeCode } = useI18n()
   const [kind, setKind] = useState(initialKind)
@@ -272,6 +274,7 @@ export default function ComparisonPanel({
       kind={kind}
       onKindChange={setKind}
       initialTarget={kind === initialKind ? initialTarget : undefined}
+      editorHeight={editorHeight}
       zh={localeCode === 'zh_CN'}
     />
   )
@@ -281,11 +284,13 @@ function ComparisonWorkspace({
   kind,
   onKindChange,
   initialTarget,
+  editorHeight,
   zh,
 }: {
   kind: ComparisonKind
   onKindChange: (kind: ComparisonKind) => void
   initialTarget?: ComparisonTarget
+  editorHeight: string
   zh: boolean
 }) {
   const snapshot = usePermissionSnapshot()
@@ -363,7 +368,7 @@ function ComparisonWorkspace({
                 comparisonMode
                 original={left.result.content}
                 value={right.result.content}
-                editorHeight="clamp(280px, 45vh, 580px)"
+                editorHeight={editorHeight}
               />
             </Suspense>
           )}

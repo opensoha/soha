@@ -230,7 +230,9 @@ export function Destinations() {
                 >
                   {d.draft.name}
                 </Button>
-                <Typography.Text copyable>{d.id}</Typography.Text>
+                <Typography.Text ellipsis={{ tooltip: true }} copyable>
+                  {d.id}
+                </Typography.Text>
               </Space>
             ),
           },

@@ -46,10 +46,10 @@ describe('menu section schema helpers', () => {
     expect(resolveMenuSectionLabel('vpn', 'en_US')).toBe('Zero Trust Network & VPN')
     expect(resolveMenuSectionLabel('proxy')).toBe('代理')
     expect(resolveMenuSectionLabel('control')).toBe('control')
-    expect(resolveMenuSectionLabel('ai-interaction')).toBe('交互')
-    expect(resolveMenuSectionLabel('ai-engineering')).toBe('AI 工程')
-    expect(resolveMenuSectionLabel('ai-model-access')).toBe('模型与接入')
-    expect(resolveMenuSectionLabel('ai-governance')).toBe('治理与可观测')
+    expect(resolveMenuSectionLabel('ai-interaction')).toBe('对话与任务')
+    expect(resolveMenuSectionLabel('ai-engineering')).toBe('能力与运行时')
+    expect(resolveMenuSectionLabel('ai-model-access')).toBe('模型与网关')
+    expect(resolveMenuSectionLabel('ai-governance')).toBe('治理与运维')
   })
 
   it('only keeps active section options and removes duplicate aliases', () => {

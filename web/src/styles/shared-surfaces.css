@@ -65,7 +65,11 @@
 }
 
 .soha-resource-tabs:not(.is-header-only) > :is(.ant-tabs-body-holder, .ant-tabs-content-holder) {
-  padding-top: 16px;
+  padding-top: 12px;
+}
+
+.soha-resource-tabs .soha-page {
+  gap: 12px;
 }
 
 .soha-workload-detail-tabs .soha-detail-card {
@@ -612,7 +616,10 @@
 .soha-management-table-shell .ant-table-tbody .ant-tag,
 .soha-management-table-shell .ant-table-tbody .soha-status-tag.ant-tag,
 .soha-admin-table
-  :is(.ant-table-tbody > tr > td, .ant-table-tbody-virtual .ant-table-row .ant-table-cell)
+  :is(
+    .ant-table-tbody > tr:not(.ant-table-placeholder) > td,
+    .ant-table-tbody-virtual .ant-table-row .ant-table-cell
+  )
   .ant-tag {
   display: inline-flex;
   align-items: center;

@@ -115,8 +115,15 @@ export function VisibilityApprovalsPanel({
         width: 220,
         render: (_, record) => (
           <Space orientation="vertical" size={2}>
-            <Text strong>{record.appName}</Text>
-            <Text type="secondary" code className="soha-identity-app-hosting-subtext">
+            <Text ellipsis={{ tooltip: true }} strong>
+              {record.appName}
+            </Text>
+            <Text
+              ellipsis={{ tooltip: true }}
+              type="secondary"
+              code
+              className="soha-identity-app-hosting-subtext"
+            >
               {record.appDnsLabel}
             </Text>
           </Space>
@@ -131,8 +138,12 @@ export function VisibilityApprovalsPanel({
           const departments = record.requesterProfile?.teamNames ?? []
           return (
             <Space orientation="vertical" size={2}>
-              <Text>{displayName}</Text>
-              <Text type="secondary" className="soha-identity-app-hosting-subtext">
+              <Text ellipsis={{ tooltip: true }}>{displayName}</Text>
+              <Text
+                ellipsis={{ tooltip: true }}
+                type="secondary"
+                className="soha-identity-app-hosting-subtext"
+              >
                 {departments.length > 0 ? departments.join('、') : '未标注部门'}
               </Text>
             </Space>
@@ -168,9 +179,13 @@ export function VisibilityApprovalsPanel({
         width: 170,
         render: (value: string, record) => (
           <Space orientation="vertical" size={2}>
-            <Text>{formatDateTime(value)}</Text>
+            <Text ellipsis={{ tooltip: true }}>{formatDateTime(value)}</Text>
             {record.decidedAt ? (
-              <Text type="secondary" className="soha-identity-app-hosting-subtext">
+              <Text
+                ellipsis={{ tooltip: true }}
+                type="secondary"
+                className="soha-identity-app-hosting-subtext"
+              >
                 {`处置：${formatDateTime(record.decidedAt)}`}
               </Text>
             ) : null}

@@ -11,7 +11,13 @@ import { evaluationLifecycleMutations } from './mutations'
 import { evaluationLifecycleQueries } from './queries'
 import type { CreateFeedbackInput, CreateGatePolicyInput, CreateReplayInput } from './types'
 type Mode = 'replay' | 'policy' | 'feedback' | 'gate'
-export function EvaluationLifecyclePage() {
+export function EvaluationLifecyclePage({
+  embedded = false,
+  tab,
+}: {
+  embedded?: boolean
+  tab?: 'replays' | 'feedback' | 'gates'
+} = {}) {
   return (
     <AIWorkbenchFeatureGate
       features={[
@@ -21,15 +27,22 @@ export function EvaluationLifecyclePage() {
         'evaluation.feedback_sampling',
       ]}
     >
-      <EvaluationLifecyclePageContent />
+      <EvaluationLifecyclePageContent embedded={embedded} tab={tab} />
     </AIWorkbenchFeatureGate>
   )
 }
 
-function EvaluationLifecyclePageContent() {
+function EvaluationLifecyclePageContent({
+  embedded,
+  tab,
+}: {
+  embedded: boolean
+  tab?: 'replays' | 'feedback' | 'gates'
+}) {
   const c = useQueryClient()
   const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState<Mode>('replay')
+  const defaultMode: Mode = tab === 'feedback' ? 'feedback' : tab === 'gates' ? 'policy' : 'replay'
+  const [mode, setMode] = useState<Mode>(defaultMode)
   const [form] = Form.useForm<Record<string, string | number>>()
   const replays = useQuery(evaluationLifecycleQueries.replays())
   const policies = useQuery(evaluationLifecycleQueries.policies())
@@ -89,6 +102,8 @@ function EvaluationLifecyclePageContent() {
   }
   return (
     <ProductionOperationsPage
+      embedded={embedded}
+      activeTabKey={tab}
       feedback={
         <>
           {' '}
@@ -111,10 +126,12 @@ function EvaluationLifecyclePageContent() {
       actions={
         <Button
           disabled={blocked}
+          size="small"
           type="primary"
           icon={<PlusOutlined />}
           onClick={() => {
             if (!blocked) {
+              setMode(defaultMode)
               form.resetFields()
               replay.reset()
               policy.reset()
@@ -124,13 +141,19 @@ function EvaluationLifecyclePageContent() {
             }
           }}
         >
-          新建任务
+          {tab === 'replays'
+            ? '新建回放'
+            : tab === 'feedback'
+              ? '新增反馈样本'
+              : tab === 'gates'
+                ? '新建门禁策略'
+                : '新建任务'}
         </Button>
       }
       tabs={[
         {
           key: 'replays',
-          label: 'Replays',
+          label: '隔离回放',
           records: readableQueryData(replays)?.data ?? [],
           loading: replays.isLoading,
           error: replays.error,
@@ -139,7 +162,7 @@ function EvaluationLifecyclePageContent() {
         },
         {
           key: 'feedback',
-          label: 'Feedback',
+          label: '反馈样本',
           records: readableQueryData(feedback)?.data ?? [],
           loading: feedback.isLoading,
           error: feedback.error,
@@ -148,7 +171,7 @@ function EvaluationLifecyclePageContent() {
         },
         {
           key: 'gates',
-          label: 'Release Gates',
+          label: '发布门禁',
           records: readableQueryData(policies)?.data ?? [],
           loading: policies.isLoading,
           error: policies.error,

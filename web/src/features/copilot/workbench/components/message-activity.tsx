@@ -27,6 +27,7 @@ export function MessageActivity({
   hasArtifact,
   onSource,
   onBranch,
+  branchLabel = '从此处开旁聊',
   branchBlocked,
   onSaveMemory,
   onFeedback,
@@ -40,6 +41,7 @@ export function MessageActivity({
   onSource?: (source: WorkbenchSource) => void
   branchBlocked?: boolean
   onBranch?: () => void
+  branchLabel?: string
   onSaveMemory?: () => void
   feedbackBlocked?: boolean
   onFeedback?: (disposition: 'accepted' | 'rejected') => void
@@ -152,7 +154,7 @@ export function MessageActivity({
             <Button
               size="small"
               type="text"
-              aria-label="从此处开旁聊"
+              aria-label={branchLabel}
               disabled={branchBlocked}
               icon={<BranchesOutlined />}
               onClick={onBranch}
