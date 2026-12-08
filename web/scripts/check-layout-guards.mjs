@@ -8,6 +8,28 @@
  * 2. Hardcoded stacked `position: absolute` HUD / building-bar overlays using `top: 40..90px`
  *    instead of a single flex overlay container (causes overlapping bars when HUD wraps).
  * 3. Legacy hardcoded `max-height: min(76vh, 50rem)` caps on full-screen workspace panels.
+ * 4. Mismatched desktop bottom inset between `.soha-sider` and `.soha-workspace-body`
+ *    (causes right-side full-height cards / drawers to misalign with the dual-rail sidebar bottom).
+ * 5. Non-zero padding on `.soha-content:has(...is-embedded...)` inside `.soha-workspace-body`
+ *    (causes double outer inset that lifts embedded panels above the dual-rail sidebar bottom).
+ * 6. Missing `[data-workbench='ai']` in global list/query normalization blocks that target
+ *    `[data-workbench='platform']` and `[data-workbench='compute']`.
+ * 7. Loose `.soha-gateway-inline-summary` strips detached above tables instead of `AdminTable.title`.
+ * 8. `align-items: center` on `.ant-space` inside `.soha-admin-table` / `.ant-table` without
+ *    excluding `.ant-space-vertical` (horizontally centers stacked table cell text!).
+ * 9. `--soha-font-serif` used on `.soha-admin-table-header*` or management list headings
+ *    (causes jarring Songti/Serif vs Antd Sans-serif table header mismatches).
+ * 10. Hardcoded `calc(100dvh - Npx)` / `calc(100vh - Npx)` viewport offsets on full-height
+ *    overview/workspace shells instead of flex height inheritance from `.soha-content`
+ *    (causes right-side cards to drift out of alignment with the dual-rail sidebar bottom).
+ * 11. Non-zero bottom margin on `.soha-resource-tabs > .ant-tabs-nav` (stacks on top of
+ *    `.ant-tabs-content-holder { padding-top: 12px }` and creates oversized double gaps
+ *    above query cards).
+ * 12. `.ant-table-tbody > tr > td` data-cell alignment/nowrap rules without excluding
+ *    `:not(.ant-table-placeholder)` (pushes empty-state text left-aligned or clips it).
+ * 13. Non-zero physical `border` on `.soha-admin-table-shell.is-panel ... tr.ant-table-placeholder > td`
+ *    (adds +2px onto Antd's inline-width `.ant-table-expanded-row-fixed`, causing horizontal overflow
+ *    and clipping the right border radius; use `border: 0` + inset `box-shadow` instead).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -36,6 +58,141 @@ function lineNumberAt(text, index) {
     if (text.charCodeAt(i) === 10) line += 1
   }
   return line
+}
+
+function extractBottomPadding(body) {
+  let bottom = null
+  const declRe = /(?:^|;)\s*(padding(?:-bottom|-block(?:-end)?)?)\s*:\s*([^;]+)/gi
+  let m
+  while ((m = declRe.exec(body)) !== null) {
+    const prop = m[1].toLowerCase()
+    const raw = m[2].replace(/!important/gi, '').trim()
+    const tokens = raw.split(/\s+/).filter(Boolean)
+    if (prop === 'padding-bottom' || prop === 'padding-block-end') {
+      bottom = tokens[0] ?? null
+    } else if (prop === 'padding-block') {
+      bottom = tokens[1] ?? tokens[0] ?? null
+    } else if (prop === 'padding') {
+      if (tokens.length === 1) bottom = tokens[0]
+      else if (tokens.length === 2) bottom = tokens[0]
+      else if (tokens.length === 3) bottom = tokens[2]
+      else if (tokens.length >= 4) bottom = tokens[2]
+    }
+  }
+  return bottom
+}
+
+function extractBottomMargin(body) {
+  let bottom = null
+  const declRe = /(?:^|;)\s*(margin(?:-bottom|-block(?:-end)?)?)\s*:\s*([^;]+)/gi
+  let m
+  while ((m = declRe.exec(body)) !== null) {
+    const prop = m[1].toLowerCase()
+    const raw = m[2].replace(/!important/gi, '').trim()
+    const tokens = raw.split(/\s+/).filter(Boolean)
+    if (prop === 'margin-bottom' || prop === 'margin-block-end') {
+      bottom = tokens[0] ?? null
+    } else if (prop === 'margin-block') {
+      bottom = tokens[1] ?? tokens[0] ?? null
+    } else if (prop === 'margin') {
+      if (tokens.length === 1) bottom = tokens[0]
+      else if (tokens.length === 2) bottom = tokens[0]
+      else if (tokens.length === 3) bottom = tokens[2]
+      else if (tokens.length >= 4) bottom = tokens[2]
+    }
+  }
+  return bottom
+}
+
+function isZeroLength(value) {
+  return /^0(?:px|rem|em|%)?$/i.test(value.trim())
+}
+
+function hasNonZeroPadding(body) {
+  const declRe = /(?:^|;)\s*padding(?:-[a-z-]+)?\s*:\s*([^;]+)/gi
+  let m
+  while ((m = declRe.exec(body)) !== null) {
+    const tokens = m[1]
+      .replace(/!important/gi, '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (tokens.some((token) => !isZeroLength(token))) return true
+  }
+  return false
+}
+
+function hasNonZeroPhysicalBorder(body) {
+  const declRe = /(?:^|;)\s*border(?:-(?:left|right|inline(?:-(?:start|end))?))?\s*:\s*([^;]+)/gi
+  let m
+  while ((m = declRe.exec(body)) !== null) {
+    const val = m[1].replace(/!important/gi, '').trim().toLowerCase()
+    if (!val || val === 'none' || isZeroLength(val)) continue
+    return true
+  }
+  return false
+}
+
+function stripAtRuleBlocks(css) {
+  let out = ''
+  let i = 0
+  while (i < css.length) {
+    if (css[i] === '@') {
+      const brace = css.indexOf('{', i)
+      const semi = css.indexOf(';', i)
+      if (semi !== -1 && (brace === -1 || semi < brace)) {
+        out += css.slice(i, semi + 1).replace(/[^\n]/g, ' ')
+        i = semi + 1
+        continue
+      }
+      if (brace !== -1) {
+        let depth = 0
+        let j = brace
+        while (j < css.length) {
+          if (css[j] === '{') depth += 1
+          else if (css[j] === '}') {
+            depth -= 1
+            if (depth === 0) {
+              j += 1
+              break
+            }
+          }
+          j += 1
+        }
+        out += css.slice(i, j).replace(/[^\n]/g, ' ')
+        i = j
+        continue
+      }
+    }
+    out += css[i]
+    i += 1
+  }
+  return out
+}
+
+function splitSelectorGroups(selector) {
+  const groups = []
+  let start = 0
+  let depth = 0
+  let quote = null
+  for (let index = 0; index < selector.length; index += 1) {
+    const char = selector[index]
+    if (quote) {
+      if (char === '\\') index += 1
+      else if (char === quote) quote = null
+    } else if (char === '"' || char === "'") {
+      quote = char
+    } else if (char === '(' || char === '[') {
+      depth += 1
+    } else if (char === ')' || char === ']') {
+      depth = Math.max(0, depth - 1)
+    } else if (char === ',' && depth === 0) {
+      groups.push(selector.slice(start, index).trim())
+      start = index + 1
+    }
+  }
+  groups.push(selector.slice(start).trim())
+  return groups.filter(Boolean)
 }
 
 export function lintCssLayoutSource(filePath, rawCss) {
@@ -89,6 +246,184 @@ export function lintCssLayoutSource(filePath, rawCss) {
         message: `Selector "${selector}" caps panel height to min(76vh, 50rem); bind full-screen workspaces to flex/100dvh height with container-aware responsive caps.`,
       })
     }
+
+    // Rule 5: Prevent double outer inset on full-height embedded/overview/canvas .soha-content panels
+    if (
+      /\.soha-content:has\([^)]*(?:\.is-embedded|\.is-full-spatial-dashboard|\.soha-space-map-page|\.soha-assistant-preview)[^)]*\)/.test(
+        selector,
+      ) &&
+      hasNonZeroPadding(body)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/no-embedded-content-double-inset',
+        message: `Selector "${selector}" adds non-zero padding inside .soha-workspace-body; keep padding: 0 so full-height cards stay flush with the dual-rail sidebar bottom and topbar edges.`,
+      })
+    }
+
+    // Rule 6: Keep [data-workbench='ai'] and [data-workbench='security'] registered in global table/query normalization blocks
+    if (
+      /\[data-workbench=['"]platform['"]\]/.test(selector) &&
+      /\[data-workbench=['"]compute['"]\]/.test(selector) &&
+      !/\[data-workbench=['"]ai['"]\]/.test(selector)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/ai-workbench-list-normalization',
+        message: `Selector "${selector}" normalizes Platform and Compute workbenches without [data-workbench='ai']; include [data-workbench='ai'] so AI Workbench shares global list and query chrome.`,
+      })
+    }
+
+    if (
+      /\[data-workbench=['"]settings['"]\]/.test(selector) &&
+      /\[data-workbench=['"]ai['"]\]/.test(selector) &&
+      !/\[data-workbench=['"]security['"]\]/.test(selector)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/security-workbench-list-normalization',
+        message: `Selector "${selector}" normalizes Settings and AI workbenches without [data-workbench='security']; include [data-workbench='security'] so Internal Workbench shares global 32px list and query chrome.`,
+      })
+    }
+
+    // Rule 7: Reject detached inline summary strips outside AdminTable headers
+    if (/\.soha-gateway-inline-summary\b/.test(selector)) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/no-floating-table-inline-summary',
+        message: `Selector "${selector}" styles a detached summary strip outside AdminTable; render collection counts inside AdminTable.title instead.`,
+      })
+    }
+
+    // Rule 8: Prevent align-items: center on vertical Antd Space inside data table cells
+    if (/align-items\s*:\s*center\b/.test(body)) {
+      for (const singleSelector of splitSelectorGroups(selector)) {
+        if (
+          /(?:\.soha-admin-table|\.ant-table)\b/.test(singleSelector) &&
+          /\.ant-space(?![a-z0-9_-])/.test(singleSelector) &&
+          !/:not\(\.ant-space-vertical\)/.test(singleSelector) &&
+          !/\.ant-space-horizontal\b/.test(singleSelector) &&
+          !/\.ant-space-item\b/.test(singleSelector) &&
+          !/\.ant-table-placeholder\b/.test(singleSelector)
+        ) {
+          violations.push({
+            file: filePath,
+            line,
+            rule: 'layout/no-table-vertical-space-center',
+            message: `Selector "${singleSelector}" sets align-items: center on .ant-space inside a table without excluding .ant-space-vertical; scope to .ant-space:not(.ant-space-vertical) and align .ant-space-vertical to flex-start.`,
+          })
+        }
+      }
+    }
+
+    // Rule 9: Ban serif font family inside table headers and management section headings
+    if (
+      /(?:\.soha-admin-table-header|\.soha-management-table-shell|\.soha-compute-section-heading)\b/.test(
+        selector,
+      ) &&
+      /var\(\s*--soha-font-serif\s*\)/.test(body)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/no-serif-in-table-header',
+        message: `Selector "${selector}" uses --soha-font-serif in a table header or management section heading; use sans-serif (font-family: inherit, 14px/600) so table headers stay visually consistent across all workbenches.`,
+      })
+    }
+
+    // Rule 10: Ban hardcoded calc(100dvh|100vh - Npx) offsets on full-height overview & canvas page shells
+    if (
+      /(?:\.soha-overview-hero-shell|\.soha-overview-hero-card|\.soha-space-map-page|\.soha-assistant-preview|\.soha-ai-workbench-page)\b/.test(
+        selector,
+      ) &&
+      /(?:^|;)\s*(?:min-|max-)?height\s*:\s*[^;]*calc\(\s*100d?vh\s*-/i.test(body)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/no-hardcoded-viewport-height-offset',
+        message: `Selector "${selector}" hardcodes a calc(100dvh - Npx) height offset; inherit height via flex (flex: 1 1 auto; height/min-height: 100%) from .soha-content so the bottom edge stays flush with the dual-rail sidebar.`,
+      })
+    }
+
+    // Rule 11: Prevent double vertical spacing between .soha-resource-tabs nav and its content holder
+    if (/\.soha-resource-tabs(?:\.ant-tabs)?\s*>\s*\.ant-tabs-nav\b/.test(selector)) {
+      const bottomMargin = extractBottomMargin(body)
+      if (bottomMargin !== null && !isZeroLength(bottomMargin)) {
+        violations.push({
+          file: filePath,
+          line,
+          rule: 'layout/no-resource-tabs-double-gap',
+          message: `Selector "${selector}" sets non-zero bottom margin (${bottomMargin}) on .ant-tabs-nav; keep margin-bottom: 0 so .soha-resource-tabs content padding-top (12px) stays the single spacing source matching query-to-table gaps.`,
+        })
+      }
+    }
+
+    // Rule 12: Prevent data-cell alignment/nowrap rules from overriding empty placeholder rows
+    if (
+      /(?:\.soha-admin-table|\.ant-table)\b/.test(selector) &&
+      /\.ant-table-tbody\s*>\s*tr\s*>\s*td\b/.test(selector) &&
+      !/:not\(\.ant-table-placeholder\)/.test(selector) &&
+      /(?:align-items\s*:\s*flex-start\b|white-space\s*:\s*nowrap\b)/.test(body)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/no-table-placeholder-cell-override',
+        message: `Selector "${selector}" applies data-cell alignment/nowrap to .ant-table-tbody > tr > td without excluding :not(.ant-table-placeholder); this left-aligns or clips table empty states.`,
+      })
+    }
+
+    // Rule 13: Ban physical borders on panel table placeholder td (expands sticky expanded-row-fixed width by +2px)
+    if (
+      /\.soha-admin-table-shell\.is-panel\b/.test(selector) &&
+      /tr\.ant-table-placeholder\s*>\s*td\b/.test(selector) &&
+      hasNonZeroPhysicalBorder(body)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/no-table-placeholder-physical-box',
+        message: `Selector "${selector}" sets a physical border on tr.ant-table-placeholder > td inside .soha-admin-table-shell.is-panel; use border: 0 with inset box-shadow so Antd's sticky .ant-table-expanded-row-fixed never overflows the table width by +2px.`,
+      })
+    }
+  }
+
+  // Rule 4: Desktop .soha-workspace-body bottom padding must align with .soha-sider bottom padding
+  const topLevelCss = stripAtRuleBlocks(css)
+  let siderBottom = null
+  let workspaceBottom = null
+  let workspaceLine = 1
+  const topBlockRe = /([^{}@]+)\{([^{}]+)\}/g
+  while ((match = topBlockRe.exec(topLevelCss)) !== null) {
+    const selectors = match[1]
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+    const body = match[2]
+    if (selectors.includes('.soha-sider')) {
+      const parsed = extractBottomPadding(body)
+      if (parsed !== null) siderBottom = parsed
+    }
+    if (selectors.includes('.soha-workspace-body')) {
+      const parsed = extractBottomPadding(body)
+      if (parsed !== null) {
+        workspaceBottom = parsed
+        workspaceLine = lineNumberAt(topLevelCss, match.index)
+      }
+    }
+  }
+  if (siderBottom !== null && workspaceBottom !== null && siderBottom !== workspaceBottom) {
+    violations.push({
+      file: filePath,
+      line: workspaceLine,
+      rule: 'layout/workspace-bottom-align-sider',
+      message: `.soha-workspace-body bottom padding (${workspaceBottom}) does not match .soha-sider bottom padding (${siderBottom}); align both so right-hand workspace cards sit flush with the dual-rail sidebar bottom.`,
+    })
   }
 
   return violations
