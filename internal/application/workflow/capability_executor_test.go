@@ -172,6 +172,30 @@ func TestCapabilityWorkflowStopsBeforeDispatchOnCancelOrRevocation(t *testing.T)
 	}
 }
 
+func TestCapabilityWorkflowFinalizesPersistedCompletionAfterDeadline(t *testing.T) {
+	service, repo, provider := newCapabilityExecutorFixture(t, "satisfied")
+	tickCapabilityFixture(t, service, repo)
+	tickCapabilityFixture(t, service, repo)
+	if repo.run.Status != "completed" {
+		t.Fatalf("fixture did not complete: %+v", repo.run)
+	}
+	intent, err := domainworkflow.CapabilityIntentFrom(repo.run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	intent.Deadline = time.Now().Add(-time.Second)
+	repo.run.Metadata["capabilityIntent"] = intent
+	for i := range repo.run.NodeRuns {
+		repo.run.NodeRuns[i].FinishedAt = intent.Deadline.Add(-time.Second).UTC().Format(time.RFC3339)
+	}
+	repo.run.Status = "running"
+
+	tickCapabilityFixture(t, service, repo)
+	if repo.run.Status != "completed" || repo.run.StopReason != "" || len(provider.calls) != 2 {
+		t.Fatalf("late tick changed completed result: status=%s stop=%s calls=%v", repo.run.Status, repo.run.StopReason, provider.calls)
+	}
+}
+
 func TestCapabilityWorkflowRetainsPermissionCeilingAfterRestart(t *testing.T) {
 	service, repo, provider := newCapabilityExecutorFixture(t, "satisfied")
 	intent, err := domainworkflow.CapabilityIntentFrom(repo.run)
@@ -185,5 +209,53 @@ func TestCapabilityWorkflowRetainsPermissionCeilingAfterRestart(t *testing.T) {
 	tickCapabilityFixture(t, service, repo)
 	if len(provider.calls) != 0 || repo.run.Status == "completed" || repo.run.Status == "running" {
 		t.Fatalf("current role bypassed durable ceiling: calls=%v status=%s", provider.calls, repo.run.Status)
+	}
+}
+
+type stubCompletedRuntime struct {
+	CapabilityRuntime
+	observedCalls int
+}
+
+func (s *stubCompletedRuntime) ObserveCompletedCapabilityNode(_ context.Context, _ domainidentity.Principal, _ domainworkflow.Run, node domainworkflow.NodeRun) (domainworkflow.NodeRun, bool, error) {
+	s.observedCalls++
+	node.Status = "completed"
+	node.Summary = "reconciled executed approval"
+	node.Invocation = &domainaigateway.ToolInvocationResult{
+		Result: "success",
+		Assessment: &domainaigateway.CapabilityAssessment{
+			Verdict:  sohaapi.CapabilityAssessmentVerdictSatisfied,
+			Summary:  "reconciled executed approval",
+			Evidence: []domainaigateway.CapabilityEvidence{{Kind: "fixture", Source: "fixture.resource", ObservedAt: time.Now().UTC(), Summary: "resource observed"}},
+		},
+	}
+	return node, true, nil
+}
+
+func TestCapabilityDelayedPollAfterDeadlineReconcilesCompletedApproval(t *testing.T) {
+	service, repo, _ := newCapabilityExecutorFixture(t, "satisfied")
+	stub := &stubCompletedRuntime{CapabilityRuntime: service.capabilityRuntime}
+	service.capabilityRuntime = stub
+
+	intent, err := domainworkflow.CapabilityIntentFrom(repo.run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().UTC().Add(-2 * time.Hour)
+	intent.Deadline = time.Now().UTC().Add(-time.Minute)
+	intent.ApprovalWaitDeadline = time.Now().UTC().Add(-time.Minute)
+	repo.run.Metadata["capabilityIntent"] = intent
+	for i := range repo.run.NodeRuns {
+		repo.run.NodeRuns[i].DispatchAttempted = true
+		repo.run.NodeRuns[i].Status = "waiting_approval"
+		repo.run.NodeRuns[i].StartedAt = past.Format(time.RFC3339Nano)
+	}
+
+	tickCapabilityFixture(t, service, repo)
+	if stub.observedCalls == 0 {
+		t.Fatal("expected ObserveCompletedCapabilityNode to be invoked after deadline")
+	}
+	if repo.run.Status != "completed" || repo.run.StopReason != "" {
+		t.Fatalf("delayed poll falsely timed out completed run: status=%s stopReason=%s", repo.run.Status, repo.run.StopReason)
 	}
 }

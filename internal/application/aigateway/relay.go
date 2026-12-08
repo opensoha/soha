@@ -3,6 +3,7 @@ package aigateway
 import (
 	"context"
 	cryptorand "crypto/rand"
+	"errors"
 	"fmt"
 	"math/big"
 	"net/http"
@@ -108,15 +109,18 @@ func (s *Service) UpdateLLMUpstream(ctx context.Context, principal domainidentit
 	if err != nil {
 		return domainaigateway.LLMUpstream{}, err
 	}
+	existing, err := repo.GetLLMUpstream(ctx, upstreamID)
+	if err != nil {
+		return domainaigateway.LLMUpstream{}, err
+	}
+	item.CreatedBy = existing.CreatedBy
+	item.CreatedAt = existing.CreatedAt
 	if strings.TrimSpace(input.APIKey) == "" {
-		existing, err := repo.GetLLMUpstream(ctx, upstreamID)
-		if err != nil {
-			return domainaigateway.LLMUpstream{}, err
-		}
 		item.APIKeyCiphertext = existing.APIKeyCiphertext
 		item.APIKeyPrefix = existing.APIKeyPrefix
-		item.CreatedBy = existing.CreatedBy
-		item.CreatedAt = existing.CreatedAt
+	}
+	if input.Health == nil {
+		item.Health = copyMap(existing.Health)
 	}
 	updated, err := repo.UpdateLLMUpstream(ctx, item)
 	if err != nil {
@@ -134,9 +138,9 @@ func (s *Service) TestLLMUpstream(ctx context.Context, principal domainidentity.
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermAIGatewayRelayManage, "test")); err != nil {
 		return domainaigateway.LLMUpstreamTestResult{}, err
 	}
-	repo := s.llmRelayRepository()
-	if repo == nil {
-		return domainaigateway.LLMUpstreamTestResult{}, fmt.Errorf("%w: AI Gateway relay repository is not configured", apperrors.ErrInvalidArgument)
+	repo, ok := s.llmRelayRepository().(llmUpstreamHealthStore)
+	if !ok {
+		return domainaigateway.LLMUpstreamTestResult{}, fmt.Errorf("%w: AI Gateway relay health storage is not configured", apperrors.ErrServiceUnavailable)
 	}
 	upstreamID = strings.TrimSpace(upstreamID)
 	if upstreamID == "" {
@@ -146,7 +150,7 @@ func (s *Service) TestLLMUpstream(ctx context.Context, principal domainidentity.
 	if err != nil {
 		return domainaigateway.LLMUpstreamTestResult{}, err
 	}
-	return s.testLLMUpstream(ctx, principal, upstream)
+	return s.testLLMUpstream(ctx, principal, upstream, repo)
 }
 
 func (s *Service) TestLLMUpstreamDraft(ctx context.Context, principal domainidentity.Principal, input domainaigateway.LLMUpstreamInput) (domainaigateway.LLMUpstreamTestResult, error) {
@@ -157,18 +161,27 @@ func (s *Service) TestLLMUpstreamDraft(ctx context.Context, principal domainiden
 	if err != nil {
 		return domainaigateway.LLMUpstreamTestResult{}, err
 	}
-	return s.testLLMUpstream(ctx, principal, upstream)
+	return s.testLLMUpstream(ctx, principal, upstream, nil)
 }
 
-func (s *Service) testLLMUpstream(ctx context.Context, principal domainidentity.Principal, upstream domainaigateway.LLMUpstream) (domainaigateway.LLMUpstreamTestResult, error) {
+func (s *Service) testLLMUpstream(ctx context.Context, principal domainidentity.Principal, upstream domainaigateway.LLMUpstream, healthStore llmUpstreamHealthStore) (domainaigateway.LLMUpstreamTestResult, error) {
 	result, err := s.testRelayUpstream(ctx, upstream)
+	if err != nil && result.Status != "failure" {
+		result = relayHealthCheckFailedResult(upstream, err)
+	}
+	if healthStore != nil {
+		if persistErr := recordManualRelayUpstreamTestHealth(ctx, healthStore, upstream.ID, result, err); persistErr != nil {
+			err = errors.Join(err, persistErr)
+		}
+	}
 	if err != nil {
 		_ = s.recordRelayAudit(ctx, principal, "ai_gateway.relay.upstream.test", "failure", "tested AI Gateway relay upstream", map[string]any{
 			"upstreamId":   upstream.ID,
 			"providerKind": upstream.ProviderKind,
 			"error":        redactRelayText(err.Error()),
 		})
-		return domainaigateway.LLMUpstreamTestResult{}, err
+		result.Status = "failure"
+		return result, err
 	}
 	_ = s.recordRelayAudit(ctx, principal, "ai_gateway.relay.upstream.test", result.Status, "tested AI Gateway relay upstream", map[string]any{
 		"upstreamId":   upstream.ID,

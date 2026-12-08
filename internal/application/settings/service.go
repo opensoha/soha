@@ -41,6 +41,8 @@ type Service struct {
 	logger              *zap.Logger
 	assistantMeshWriter AssistantMeshSettingsWriter
 	assistantMeshUsers  AssistantMeshUsers
+	defaultSkills       SkillsCatalogProvider
+	pluginSkills        SkillsCatalogProvider
 }
 
 type SAMLMetadataPinner interface {
@@ -204,7 +206,7 @@ func (s *Service) UpdateAIWorkbenchModelSettings(ctx context.Context, principal 
 	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermSettingsAIManage, "update")); err != nil {
 		return domainsettings.AISettings{}, err
 	}
-	current, err := s.aiSettings(ctx)
+	current, err := s.storedAISettings(ctx)
 	if err != nil {
 		return domainsettings.AISettings{}, err
 	}
@@ -225,11 +227,12 @@ func (s *Service) UpdateAISkillsRegistry(ctx context.Context, principal domainid
 	); err != nil {
 		return domainsettings.AISettings{}, err
 	}
-	current, err := s.aiSettings(ctx)
+	current, err := s.storedAISettings(ctx)
 	if err != nil {
 		return domainsettings.AISettings{}, err
 	}
-	updated, err := s.persistAISettings(ctx, principal.UserID, current.WorkbenchModel, skillsToMaps(skills))
+	toPersist := s.filterSkillsForPersistence(ctx, skills)
+	updated, err := s.persistAISettings(ctx, principal.UserID, current.WorkbenchModel, skillsToMaps(toPersist))
 	if err == nil {
 		s.recordMutation(ctx, principal, "settings.ai.skills.update", "AISettings", "skillsRegistry", "success", "updated AI skills registry")
 	}
@@ -368,12 +371,16 @@ func (s *Service) identitySettings(ctx context.Context) (domainsettings.Identity
 }
 
 func (s *Service) aiSettings(ctx context.Context) (domainsettings.AISettings, error) {
-	item := domainsettings.AISettings{
-		WorkbenchModel: domainsettings.AIWorkbenchModelSettings{
-			DefaultEndpoint: "chat/completions",
-			Enabled:         true,
-		},
+	item, err := s.storedAISettings(ctx)
+	if err != nil {
+		return item, err
 	}
+	item.SkillsRegistry = s.mergeSkillsRegistry(ctx, item.SkillsRegistry)
+	return item, nil
+}
+
+func (s *Service) storedAISettings(ctx context.Context) (domainsettings.AISettings, error) {
+	item := defaultAISettings()
 	if s.store == nil {
 		return item, nil
 	}
@@ -381,69 +388,90 @@ func (s *Service) aiSettings(ctx context.Context) (domainsettings.AISettings, er
 	if err != nil || !ok {
 		return item, err
 	}
-	if values, ok := raw["workbenchModel"].(map[string]any); ok {
-		if value, ok := values["defaultPublicModel"].(string); ok {
-			item.WorkbenchModel.DefaultPublicModel = strings.TrimSpace(value)
-		}
-		if value, ok := values["defaultRouteId"].(string); ok {
-			item.WorkbenchModel.DefaultRouteID = strings.TrimSpace(value)
-		}
-		if value, ok := values["defaultEndpoint"].(string); ok {
-			item.WorkbenchModel.DefaultEndpoint = strings.TrimSpace(value)
-		}
-		if value, ok := values["enabled"].(bool); ok {
-			item.WorkbenchModel.Enabled = value
-		}
-	}
-	if values, ok := raw["skillsRegistry"].([]any); ok {
-		item.SkillsRegistry = make([]domainsettings.AISkillSettings, 0, len(values))
-		for _, current := range values {
-			record, ok := current.(map[string]any)
-			if !ok {
-				continue
-			}
-			scopes := []string{}
-			scopeRules := []string{}
-			capabilityRefs := []string{}
-			blueprintRefs := []string{}
-			if rawScopes, ok := record["scopes"].([]any); ok {
-				for _, scope := range rawScopes {
-					scopes = append(scopes, fmt.Sprint(scope))
-				}
-			}
-			if rawScopeRules, ok := record["scopeRules"].([]any); ok {
-				for _, value := range rawScopeRules {
-					scopeRules = append(scopeRules, fmt.Sprint(value))
-				}
-			}
-			if rawCapabilityRefs, ok := record["capabilityRefs"].([]any); ok {
-				for _, value := range rawCapabilityRefs {
-					capabilityRefs = append(capabilityRefs, fmt.Sprint(value))
-				}
-			}
-			if rawBlueprintRefs, ok := record["blueprintRefs"].([]any); ok {
-				for _, value := range rawBlueprintRefs {
-					blueprintRefs = append(blueprintRefs, fmt.Sprint(value))
-				}
-			}
-			item.SkillsRegistry = append(item.SkillsRegistry, domainsettings.AISkillSettings{
-				ID:             strings.TrimSpace(fmt.Sprint(record["id"])),
-				Name:           strings.TrimSpace(fmt.Sprint(record["name"])),
-				Category:       strings.TrimSpace(fmt.Sprint(record["category"])),
-				OwnerModule:    strings.TrimSpace(fmt.Sprint(record["ownerModule"])),
-				Description:    strings.TrimSpace(fmt.Sprint(record["description"])),
-				CapabilityRefs: capabilityRefs,
-				BlueprintRefs:  blueprintRefs,
-				InputSchema:    mapValue(record["inputSchema"]),
-				OutputSchema:   mapValue(record["outputSchema"]),
-				ScopeRules:     scopeRules,
-				Enabled:        boolValue(record["enabled"]),
-				Scopes:         scopes,
-			})
-		}
-	}
+	item.WorkbenchModel = decodeAIWorkbenchModel(raw["workbenchModel"], item.WorkbenchModel)
+	item.SkillsRegistry = decodeAISkillRecords(raw["skillsRegistry"])
 	item.WorkbenchModel = normalizeAIWorkbenchModel(item.WorkbenchModel)
 	return item, nil
+}
+
+func defaultAISettings() domainsettings.AISettings {
+	return domainsettings.AISettings{
+		WorkbenchModel: domainsettings.AIWorkbenchModelSettings{
+			DefaultEndpoint: "chat/completions",
+			Enabled:         true,
+		},
+	}
+}
+
+func decodeAIWorkbenchModel(raw any, item domainsettings.AIWorkbenchModelSettings) domainsettings.AIWorkbenchModelSettings {
+	if values, ok := raw.(map[string]any); ok {
+		if value, ok := values["defaultPublicModel"].(string); ok {
+			item.DefaultPublicModel = strings.TrimSpace(value)
+		}
+		if value, ok := values["defaultRouteId"].(string); ok {
+			item.DefaultRouteID = strings.TrimSpace(value)
+		}
+		if value, ok := values["defaultEndpoint"].(string); ok {
+			item.DefaultEndpoint = strings.TrimSpace(value)
+		}
+		if value, ok := values["enabled"].(bool); ok {
+			item.Enabled = value
+		}
+	}
+	return item
+}
+
+func decodeAISkillRecords(raw any) []domainsettings.AISkillSettings {
+	var skillRecords []map[string]any
+	switch typed := raw.(type) {
+	case []any:
+		skillRecords = make([]map[string]any, 0, len(typed))
+		for _, current := range typed {
+			if record, ok := current.(map[string]any); ok {
+				skillRecords = append(skillRecords, record)
+			}
+		}
+	case []map[string]any:
+		skillRecords = typed
+	}
+	if len(skillRecords) == 0 {
+		return nil
+	}
+	items := make([]domainsettings.AISkillSettings, 0, len(skillRecords))
+	for _, record := range skillRecords {
+		items = append(items, decodeAISkillRecord(record))
+	}
+	return items
+}
+
+func decodeAISkillRecord(record map[string]any) domainsettings.AISkillSettings {
+	return domainsettings.AISkillSettings{
+		ID:             strings.TrimSpace(fmt.Sprint(record["id"])),
+		Name:           strings.TrimSpace(fmt.Sprint(record["name"])),
+		Category:       strings.TrimSpace(fmt.Sprint(record["category"])),
+		OwnerModule:    strings.TrimSpace(fmt.Sprint(record["ownerModule"])),
+		Description:    strings.TrimSpace(fmt.Sprint(record["description"])),
+		CapabilityRefs: stringSliceValue(record["capabilityRefs"]),
+		BlueprintRefs:  stringSliceValue(record["blueprintRefs"]),
+		InputSchema:    mapValue(record["inputSchema"]),
+		OutputSchema:   mapValue(record["outputSchema"]),
+		ScopeRules:     stringSliceValue(record["scopeRules"]),
+		Enabled:        boolValue(record["enabled"]),
+		Scopes:         stringSliceValue(record["scopes"]),
+		Source:         optionalString(record["source"]),
+	}
+}
+
+func stringSliceValue(raw any) []string {
+	values, ok := raw.([]any)
+	if !ok {
+		return []string{}
+	}
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		out = append(out, fmt.Sprint(value))
+	}
+	return out
 }
 
 func normalizeAIWorkbenchModel(input domainsettings.AIWorkbenchModelSettings) domainsettings.AIWorkbenchModelSettings {
@@ -472,6 +500,7 @@ func skillsToMaps(items []domainsettings.AISkillSettings) []map[string]any {
 			"scopeRules":     item.ScopeRules,
 			"enabled":        item.Enabled,
 			"scopes":         item.Scopes,
+			"source":         strings.TrimSpace(item.Source),
 		})
 	}
 	return skills

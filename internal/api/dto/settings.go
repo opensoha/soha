@@ -71,6 +71,7 @@ type AISkillSettings struct {
 	ScopeRules     []string       `json:"scopeRules"`
 	Enabled        bool           `json:"enabled"`
 	Scopes         []string       `json:"scopes"`
+	Source         string         `json:"source,omitempty"`
 }
 
 type UpdateBrandingSettingsRequest struct {

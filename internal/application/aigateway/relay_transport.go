@@ -259,14 +259,29 @@ func relayHTTPFailureForResult(ctx context.Context, stream bool, result relaypor
 	case "upstream_read_failed":
 		failure.status, failure.retryable = relayStatusFromError(ctx, nil), !stream
 		if !stream {
-			failure.publicError = fmt.Errorf("%w: relay upstream read failed", apperrors.ErrClusterUnready)
+			failure.publicError = apperrors.NewBusiness(
+				apperrors.ErrClusterUnready,
+				"relay_upstream_read_failed",
+				"failed to read response from the model upstream",
+				"读取模型上游响应失败，请稍后重试",
+			)
 		}
 	case "upstream_response_too_large":
 		failure.httpStatus = http.StatusBadGateway
-		failure.publicError = fmt.Errorf("%w: relay upstream response is too large", apperrors.ErrClusterUnready)
+		failure.publicError = apperrors.NewBusiness(
+			apperrors.ErrClusterUnready,
+			"relay_upstream_response_too_large",
+			"model upstream response exceeded the configured limit",
+			"模型上游响应体积超过限制",
+		)
 	default:
 		failure.status = relayStatusFromError(ctx, nil)
-		failure.publicError = fmt.Errorf("%w: relay upstream request failed", apperrors.ErrClusterUnready)
+		failure.publicError = apperrors.NewBusiness(
+			apperrors.ErrClusterUnready,
+			"relay_upstream_request_failed",
+			"failed to reach the model upstream",
+			"请求模型上游失败，请检查上游地址与网络连通性",
+		)
 	}
 	return failure
 }

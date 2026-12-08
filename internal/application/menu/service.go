@@ -115,7 +115,7 @@ func (s *Service) moduleAvailable(item domainmenu.Record) bool {
 		return true
 	}
 	id, menuPath := strings.TrimSpace(item.ID), strings.TrimSpace(item.Path)
-	if id == "ai-workbench" || id == "ai-workbench-overview" {
+	if id == "ai-workbench" || id == "ai-workbench-overview" || id == "ai-gateway-call-logs" || menuPath == "/ai-gateway/call-logs" {
 		return s.modules.ModuleEnabled("ai") || s.modules.ModuleEnabled("aiGateway")
 	}
 	if mod := moduleForMenu(id, menuPath); mod != "" {
@@ -131,6 +131,9 @@ func moduleForMenu(id, menuPath string) string {
 	case strings.HasPrefix(menuPath, "/monitoring-workbench"):
 		return "monitoring"
 	case strings.HasPrefix(menuPath, "/ai-gateway"):
+		return "aiGateway"
+	case id == "settings-service-accounts" || id == "settings-personal-tokens" ||
+		menuPath == "/settings/service-accounts" || menuPath == "/settings/personal-tokens":
 		return "aiGateway"
 	case strings.HasPrefix(menuPath, "/ai-workbench"):
 		return "ai"

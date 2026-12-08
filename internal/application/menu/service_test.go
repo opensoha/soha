@@ -83,6 +83,45 @@ func TestHomeWorkbenchMenuFollowsRuntimeModuleState(t *testing.T) {
 	}
 }
 
+func TestListVisibleUsesModuleStateForMergedAIMenus(t *testing.T) {
+	service := New(stubRepository{items: []domainmenu.Record{
+		{ID: "ai-workbench", Path: "/ai-workbench", Enabled: true},
+		{ID: "ai-gateway-call-logs", ParentID: "ai-workbench", Path: "/ai-gateway/call-logs", Enabled: true},
+		{ID: "settings", Path: "/settings", Enabled: true},
+		{ID: "settings-service-accounts", ParentID: "settings", Path: "/settings/service-accounts", Enabled: true},
+		{ID: "settings-personal-tokens", ParentID: "settings", Path: "/settings/personal-tokens", Enabled: true},
+	}}, appaccess.NewPermissionResolver(stubRolePermissionReader{matrix: map[string][]string{
+		"operator": {appaccess.PermWorkbenchAIView, appaccess.PermAIOperationsView, appaccess.PermAIGatewayRelayView, appaccess.PermWorkbenchSettingsView, appaccess.PermAIGatewayTokensView},
+	}}), nil, nil)
+	for _, test := range []struct {
+		name      string
+		ai        bool
+		aiGateway bool
+	}{
+		{name: "AI only", ai: true},
+		{name: "Gateway only", aiGateway: true},
+		{name: "both disabled"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service.SetModuleState(fixedModuleState{"ai": test.ai, "aiGateway": test.aiGateway})
+			items, err := service.ListVisible(t.Context(), domainidentity.Principal{Roles: []string{"operator"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ai := findMenu(items, "ai-workbench")
+			if got := ai != nil && findMenu(ai.Children, "ai-gateway-call-logs") != nil; got != (test.ai || test.aiGateway) {
+				t.Fatalf("call logs visibility = %t", got)
+			}
+			settings := findMenu(items, "settings")
+			for _, id := range []string{"settings-service-accounts", "settings-personal-tokens"} {
+				if got := settings != nil && findMenu(settings.Children, id) != nil; got != test.aiGateway {
+					t.Fatalf("%s visibility = %t, want %t", id, got, test.aiGateway)
+				}
+			}
+		})
+	}
+}
+
 func TestListVisibleDerivesMenusFromPermissionKeys(t *testing.T) {
 	service := New(stubRepository{
 		items: []domainmenu.Record{

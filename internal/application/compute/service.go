@@ -458,7 +458,7 @@ func (s *Service) virtualizationAccessSources(ctx context.Context, keys []string
 	if has(keys, appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, "test")) {
 		actions = append(actions, "test")
 	}
-	if has(keys, appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, "sync")) {
+	if has(keys, appaccess.ManagedActionPermission(appaccess.PermVirtualizationSyncManage, "sync")) {
 		actions = append(actions, "sync")
 	}
 	if has(keys, appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, "update")) {

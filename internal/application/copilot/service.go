@@ -622,7 +622,7 @@ func (s *Service) UpdateSession(ctx context.Context, principal domainidentity.Pr
 		return domaincopilot.Session{}, err
 	}
 	metadata := parseSessionMetadata(current.Metadata)
-	if isMainSessionKind(metadata.ConversationKind) && (archived || strings.TrimSpace(status) == "archived") {
+	if isProtectedMainSessionKind(metadata.ConversationKind) && (archived || strings.TrimSpace(status) == "archived") {
 		return domaincopilot.Session{}, mainChatProtected()
 	}
 	if strings.TrimSpace(mode) != "" {
@@ -676,7 +676,7 @@ func (s *Service) DeleteSession(ctx context.Context, principal domainidentity.Pr
 	if err != nil {
 		return err
 	}
-	if isMainSessionKind(parseSessionMetadata(current.Metadata).ConversationKind) {
+	if isProtectedMainSessionKind(parseSessionMetadata(current.Metadata).ConversationKind) {
 		return mainChatProtected()
 	}
 	return s.sessions.DeleteSession(ctx, principal.UserID, current.ID)

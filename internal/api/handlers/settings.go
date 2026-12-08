@@ -198,6 +198,7 @@ func mapAISkills(items []dto.AISkillSettings) []domainsettings.AISkillSettings {
 			ScopeRules:     item.ScopeRules,
 			Enabled:        item.Enabled,
 			Scopes:         item.Scopes,
+			Source:         item.Source,
 		})
 	}
 	return out

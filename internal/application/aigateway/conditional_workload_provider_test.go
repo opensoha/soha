@@ -70,7 +70,14 @@ func TestConditionalMutationSkillIsSeparateFromReadOnlyDiagnosis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	opsProvider, err := NewK8sOpsCapabilityProvider(&stubK8sOpsService{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	service := newCreationGateway(t, &memoryGatewayRepository{}, provider)
+	if err := service.AddCapabilityProviders(opsProvider); err != nil {
+		t.Fatal(err)
+	}
 	tools := map[string]domainai.ToolCapability{}
 	for _, tool := range service.gatewayRegistry().Tools() {
 		tools[tool.Name] = tool
@@ -80,9 +87,6 @@ func TestConditionalMutationSkillIsSeparateFromReadOnlyDiagnosis(t *testing.T) {
 		switch skill.ID {
 		case "k8s-operator":
 			operatorCount++
-			if !slices.Equal(skill.CapabilityRefs, []string{"k8s.resources.identity.read", "k8s.resources.conditional.preflight", "k8s.resources.conditional.update", "k8s.resources.conditional.delete", "k8s.resources.conditional.assess", "k8s.workloads.conditional.preflight", "k8s.workloads.conditional.action", "k8s.workloads.scale", "k8s.workloads.scale.assess", "k8s.deployments.rollout_status"}) {
-				t.Fatalf("unexpected operator refs: %v", skill.CapabilityRefs)
-			}
 			for _, name := range skill.CapabilityRefs {
 				if _, ok := tools[name]; !ok {
 					t.Fatalf("operator references missing tool %s", name)
@@ -92,6 +96,9 @@ func TestConditionalMutationSkillIsSeparateFromReadOnlyDiagnosis(t *testing.T) {
 				if !slices.Contains(skill.CapabilityRefs, name) || !tools[name].RequiresApproval || tools[name].RiskLevel != domainai.RiskLevelHigh {
 					t.Fatalf("mutation lacks separate approval: %s", name)
 				}
+			}
+			if !slices.Contains(skill.CapabilityRefs, "k8s.tls_certificates.retry") || !tools["k8s.tls_certificates.retry"].RequiresApproval {
+				t.Fatal("TLS certificate retry lacks separate approval")
 			}
 		case "k8s-sre":
 			readerCount++

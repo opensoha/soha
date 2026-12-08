@@ -122,6 +122,23 @@ func (r *Repository) UpdateLLMUpstream(ctx context.Context, item domainaigateway
 	return r.GetLLMUpstream(ctx, item.ID)
 }
 
+func (r *Repository) UpdateLLMUpstreamHealth(ctx context.Context, upstreamID string, health map[string]any, updatedAt time.Time) error {
+	raw, err := json.Marshal(redactedGatewayJSONMap(health))
+	if err != nil {
+		return fmt.Errorf("marshal health: %w", err)
+	}
+	result := r.db.WithContext(ctx).Exec(`
+		UPDATE ai_gateway_llm_upstreams SET health = ?, updated_at = ? WHERE id = ?
+	`, string(raw), updatedAt, upstreamID)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return apperrors.ErrNotFound
+	}
+	return nil
+}
+
 func (r *Repository) DeleteLLMUpstream(ctx context.Context, upstreamID string) error {
 	result := r.db.WithContext(ctx).Exec(`DELETE FROM ai_gateway_llm_upstreams WHERE id = ?`, upstreamID)
 	if result.Error != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	appaccess "github.com/opensoha/soha/internal/application/access"
+	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"testing"
@@ -39,13 +40,26 @@ func TestMainSessionIsStableAndProtected(t *testing.T) {
 	if parseSessionMetadata(updated.Metadata).ConversationKind != "main" {
 		t.Fatal("update dropped classification")
 	}
+	if _, err := service.UpdateSession(ctx, principal, first.ID, "", "", "", "archived", "", nil, nil, "", nil, nil, true); err != nil {
+		t.Fatalf("ordinary legacy main chat should allow archive: %v", err)
+	}
+	if err := service.DeleteSession(ctx, principal, first.ID); err != nil {
+		t.Fatalf("ordinary legacy main chat should allow delete: %v", err)
+	}
+	personalMain, err := service.ensurePersonalMainSession(ctx, principal, "zh-CN")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo.accessStates = map[string]domaincopilot.PersonalAgentAccess{
+		principal.UserID: {UserID: principal.UserID, Status: "approved", Version: 1},
+	}
 	for _, archived := range []bool{false, true} {
-		if _, err := service.UpdateSession(ctx, principal, first.ID, "", "", "", "archived", "", nil, nil, "", nil, nil, archived); !errors.Is(err, apperrors.ErrConflict) {
-			t.Fatalf("main archived: %v", err)
+		if _, err := service.UpdateSession(ctx, principal, personalMain.ID, "", "", "", "archived", "", nil, nil, "", nil, nil, archived); !errors.Is(err, apperrors.ErrConflict) {
+			t.Fatalf("Heya personal_main archived: %v", err)
 		}
 	}
-	if err := service.DeleteSession(ctx, principal, first.ID); !errors.Is(err, apperrors.ErrConflict) {
-		t.Fatalf("main deleted: %v", err)
+	if err := service.DeleteSession(ctx, principal, personalMain.ID); !errors.Is(err, apperrors.ErrConflict) {
+		t.Fatalf("Heya personal_main deleted: %v", err)
 	}
 	side, err := service.CreateSession(ctx, principal, "Separate topic", "general", "internal", nil, nil, "workbench", nil, "en-US")
 	if err != nil || parseSessionMetadata(side.Metadata).ConversationKind != "side" {

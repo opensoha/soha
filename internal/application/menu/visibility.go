@@ -40,7 +40,7 @@ func workbenchPermissionForMenu(item domainmenu.Record) string {
 var platformWorkbenchMenuPrefixes = []string{
 	"/cluster-resources", "/workloads", "/configuration", "/network", "/storage",
 	"/platform-access-control", "/helm", "/extensions", "/clusters", "/manifests",
-	"/resource-monitoring",
+	"/resource-monitoring", "/resource-comparison",
 }
 
 var deliveryWorkbenchMenuPrefixes = []string{
@@ -208,17 +208,33 @@ func aiWorkbenchCapabilityMenuRule(id string) (visibilityRule, bool) {
 	case "ai-workbench-chat", "ai-workbench-companion", "ai-workbench-investigation":
 		return visibilityRule{permissions: []string{appaccess.PermObserveAIChatUse}}, true
 	case "ai-workbench-tasks":
-		return visibilityRule{permissions: []string{appaccess.PermAIGatewayInvoke}}, true
+		return visibilityRule{permissions: []string{appaccess.PermAIGatewayInvoke, appaccess.PermObserveAIView}}, true
 	case "ai-workbench-agent-providers":
-		return visibilityRule{permissions: []string{appaccess.PermAIAgentProvidersView}}, true
+		return visibilityRule{permissions: []string{
+			appaccess.PermAIAgentProvidersView,
+			appaccess.PermAIAgentFleetView,
+			appaccess.PermAIEnvironmentsView,
+			appaccess.PermSettingsAIView,
+		}}, true
 	case "ai-workbench-provider-fleet":
 		return visibilityRule{permissions: []string{appaccess.PermAIAgentFleetView}}, true
 	case "ai-workbench-environments":
 		return visibilityRule{permissions: []string{appaccess.PermAIEnvironmentsView}}, true
-	case "ai-workbench-inspection", "ai-workbench-agent-runs", "ai-workbench-tool-settings", "ai-workbench-operations", "ai-workbench-tools":
+	case "ai-workbench-inspection", "ai-workbench-agent-runs", "ai-workbench-operations", "ai-workbench-tools":
 		return visibilityRule{permissions: []string{appaccess.PermObserveAIView}}, true
+	case "ai-workbench-tool-settings":
+		return visibilityRule{permissions: []string{
+			appaccess.PermObserveAIView,
+			appaccess.PermAIContextInspect,
+			appaccess.PermAIMemoryView,
+		}}, true
 	case "ai-workbench-mcp":
-		return visibilityRule{permissions: []string{appaccess.PermObserveAIView}}, true
+		return visibilityRule{permissions: []string{
+			appaccess.PermObserveAIView,
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "view"),
+			appaccess.PermAIDataSourcesView,
+			appaccess.PermSettingsAIView,
+		}}, true
 	case "ai-workbench-data-sources":
 		return visibilityRule{permissions: []string{appaccess.PermAIDataSourcesView, appaccess.PermSettingsAIView}}, true
 	case "ai-workbench-skills":
@@ -227,7 +243,11 @@ func aiWorkbenchCapabilityMenuRule(id string) (visibilityRule, bool) {
 			appaccess.PermSettingsAIView,
 		}}, true
 	case "ai-workbench-knowledge":
-		return visibilityRule{permissions: []string{appaccess.PermAIKnowledgeView}}, true
+		return visibilityRule{permissions: []string{
+			appaccess.PermAIKnowledgeView,
+			appaccess.PermAIKnowledgeConnectorsView,
+			appaccess.PermAIKnowledgeIngestionOperate,
+		}}, true
 	case "ai-workbench-knowledge-pipelines":
 		return visibilityRule{permissions: []string{appaccess.PermAIKnowledgeConnectorsView, appaccess.PermAIKnowledgeIngestionOperate}}, true
 	case "ai-workbench-context":
@@ -248,11 +268,19 @@ func aiWorkbenchCapabilityMenuRule(id string) (visibilityRule, bool) {
 func aiGatewayMenuRule(id string) (visibilityRule, bool) {
 	switch id {
 	case "ai-gateway-tokens":
-		return visibilityRule{permissions: []string{appaccess.PermAIGatewayInvoke, appaccess.ManagedActionPermission(appaccess.PermAIGatewayTokensManage, "view")}}, true
+		return visibilityRule{permissions: []string{
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayClientsManage, "view"),
+			appaccess.PermAIGatewayInvoke,
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayTokensManage, "view"),
+		}}, true
 	case "ai-gateway-manifest":
 		return visibilityRule{permissions: []string{appaccess.PermAIGatewayView}}, true
 	case "ai-gateway-relay":
-		return visibilityRule{permissions: []string{appaccess.PermAIGatewayRelayView, appaccess.PermAIGatewayRelayInvoke}}, true
+		return visibilityRule{permissions: []string{
+			appaccess.PermAIGatewayRelayView,
+			appaccess.PermAIGatewayRelayInvoke,
+			appaccess.PermSettingsAIView,
+		}}, true
 	case "ai-gateway-clients":
 		return visibilityRule{permissions: []string{appaccess.ManagedActionPermission(appaccess.PermAIGatewayClientsManage, "view")}}, true
 	case "ai-gateway-governance":
@@ -263,7 +291,11 @@ func aiGatewayMenuRule(id string) (visibilityRule, bool) {
 			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "view"),
 		}}, true
 	case "ai-gateway-call-logs":
-		return visibilityRule{permissions: []string{appaccess.PermAIGatewayView}}, true
+		return visibilityRule{permissions: []string{
+			appaccess.PermAIGatewayView,
+			appaccess.PermAIGatewayRelayView,
+			appaccess.PermAIOperationsView,
+		}}, true
 	default:
 		return visibilityRule{}, false
 	}
@@ -454,6 +486,7 @@ var settingsOverviewMenuRule = visibilityRule{permissions: []string{
 	appaccess.PermAccessPoliciesView,
 	appaccess.PermAccessDirectoryView,
 	appaccess.PermSettingsIdentityView,
+	appaccess.PermAIGatewayTokensView,
 	appaccess.PermSettingsAIView,
 	appaccess.PermSettingsBrandingView,
 	appaccess.PermSettingsSystemIntegrationsView,
@@ -492,6 +525,8 @@ var identitySystemMenuRules = map[string]visibilityRule{
 	"settings":                       settingsOverviewMenuRule,
 	"settings-overview":              settingsOverviewMenuRule,
 	"settings-login":                 {permissions: []string{appaccess.PermSettingsIdentityView}},
+	"settings-service-accounts":      {permissions: []string{appaccess.PermAIGatewayTokensView}},
+	"settings-personal-tokens":       {permissions: []string{appaccess.PermAIGatewayTokensView}},
 	"settings-branding":              {permissions: []string{appaccess.PermSettingsBrandingView}},
 	"settings-source-control":        {permissions: []string{appaccess.PermSettingsSystemIntegrationsView}},
 	"settings-secrets":               {permissions: []string{appaccess.PermSecretView}},
@@ -583,6 +618,18 @@ func platformFamilyMenuRule(id string) (visibilityRule, bool) {
 		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkServicesView, appaccess.PermPlatformNetworkEndpointSlicesView}}, true
 	case id == "resource-monitoring":
 		return visibilityRule{requiredPermissions: []string{appaccess.PermPlatformNodesView}, permissions: []string{appaccess.PermPlatformResourceMonitoringOverviewView, appaccess.PermPlatformResourceMonitoringCPUView, appaccess.PermPlatformResourceMonitoringMemoryView, appaccess.PermPlatformResourceMonitoringConntrackView, appaccess.PermPlatformResourceMonitoringPodsView}}, true
+	case id == "resource-comparison":
+		return visibilityRule{permissions: []string{
+			appaccess.PlatformActionPermission("workloads", "Deployment", "view"),
+			appaccess.PlatformActionPermission("workloads", "Pod", "view"),
+			appaccess.PlatformActionPermission("workloads", "ReplicaSet", "view"),
+			appaccess.PlatformActionPermission("workloads", "ReplicationController", "view"),
+			appaccess.PlatformActionPermission("workloads", "StatefulSet", "view"),
+			appaccess.PlatformActionPermission("workloads", "DaemonSet", "view"),
+			appaccess.PlatformActionPermission("workloads", "Job", "view"),
+			appaccess.PlatformActionPermission("workloads", "CronJob", "view"),
+			appaccess.PlatformActionPermission("configuration", "ConfigMap", "view"),
+		}}, true
 	case strings.HasPrefix(id, "resource-monitoring-"):
 		if permissionKey, ok := resourceMonitoringMenuPermissions[strings.TrimPrefix(id, "resource-monitoring-")]; ok {
 			return visibilityRule{requiredPermissions: []string{appaccess.PermPlatformNodesView}, permissions: []string{permissionKey}}, true

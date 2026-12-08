@@ -25,6 +25,7 @@ type menuSeed struct {
 
 var builtinMenuSeeds = []menuSeed{
 	{ID: "resource-monitoring", Path: "/resource-monitoring", LabelZH: "资源监控", LabelEN: "Resource Monitoring", IconKey: "gauge", SortOrder: 22, Enabled: true},
+	{ID: "resource-comparison", Path: "/resource-comparison", LabelZH: "差异对比", LabelEN: "Resource Comparison", IconKey: "panels-top-left", SortOrder: 23, Enabled: true},
 	{ID: "resource-monitoring-overview", ParentID: "resource-monitoring", Path: "/resource-monitoring/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: false},
 	{ID: "resource-monitoring-cpu", ParentID: "resource-monitoring", Path: "/resource-monitoring/cpu", LabelZH: "CPU", LabelEN: "Cpu", IconKey: "gauge", SortOrder: 2, Enabled: false},
 	{ID: "resource-monitoring-memory", ParentID: "resource-monitoring", Path: "/resource-monitoring/memory", LabelZH: "内存", LabelEN: "Memory", IconKey: "gauge", SortOrder: 3, Enabled: false},
@@ -109,32 +110,18 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "monitoring-workbench-events", ParentID: "monitoring-workbench", Path: "/monitoring-workbench/events", LabelZH: "事件流", LabelEN: "Events", IconKey: "bell", Section: "alerting", SortOrder: 76, Enabled: true},
 	{ID: "ai-workbench", Path: "/ai-workbench", LabelZH: "AI工作台", LabelEN: "AI Workbench", IconKey: "bot", Section: "ops", SortOrder: 15, Enabled: true},
 	{ID: "ai-workbench-overview", ParentID: "ai-workbench", Path: "/ai-workbench/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
-	{ID: "ai-workbench-chat", ParentID: "ai-workbench", Path: "/ai-workbench/chat", LabelZH: "对话与分析", LabelEN: "Chat & Analysis", IconKey: "bot", Section: "ai-interaction", SortOrder: 10, Enabled: true},
-	{ID: "ai-workbench-companion", ParentID: "ai-workbench", Path: "/ai-workbench/companion", LabelZH: "Companion", LabelEN: "Companion", IconKey: "bot", Section: "ai-interaction", SortOrder: 15, Enabled: true},
-	{ID: "ai-workbench-knowledge", ParentID: "ai-workbench", Path: "/ai-workbench/knowledge", LabelZH: "Knowledge Center", LabelEN: "Knowledge Center", IconKey: "book", Section: "ai-interaction", SortOrder: 20, Enabled: true},
-	{ID: "ai-workbench-knowledge-pipelines", ParentID: "ai-workbench", Path: "/ai-workbench/knowledge-pipelines", LabelZH: "Knowledge Pipelines", LabelEN: "Knowledge Pipelines", IconKey: "book", Section: "ai-interaction", SortOrder: 25, Enabled: true},
-	{ID: "ai-workbench-inspection", ParentID: "ai-workbench", Path: "/ai-workbench/inspection", LabelZH: "巡检与自动化", LabelEN: "Inspection & Automation", IconKey: "inspect", Section: "ai-interaction", SortOrder: 30, Enabled: true},
-	{ID: "ai-workbench-tasks", ParentID: "ai-workbench", Path: "/ai-workbench/tasks", LabelZH: "目标任务", LabelEN: "Goal Tasks", IconKey: "history", Section: "ai-interaction", SortOrder: 35, Enabled: true},
-	{ID: "ai-workbench-agent-runs", ParentID: "ai-workbench", Path: "/ai-workbench/agent-runs", LabelZH: "Agent Runs", LabelEN: "Agent Runs", IconKey: "history", Section: "ai-interaction", SortOrder: 40, Enabled: true},
-	{ID: "ai-workbench-evaluations", ParentID: "ai-workbench", Path: "/ai-workbench/evaluations", LabelZH: "Evaluation", LabelEN: "Evaluation", IconKey: "inspect", Section: "ai-interaction", SortOrder: 50, Enabled: true},
-	{ID: "ai-workbench-evaluation-lifecycle", ParentID: "ai-workbench", Path: "/ai-workbench/evaluation-lifecycle", LabelZH: "Evaluation Lifecycle", LabelEN: "Evaluation Lifecycle", IconKey: "inspect", Section: "ai-interaction", SortOrder: 55, Enabled: true},
-	{ID: "ai-workbench-context", ParentID: "ai-workbench", Path: "/ai-workbench/context", LabelZH: "Context 与 Prompt", LabelEN: "Context & Prompt", IconKey: "inspect", Section: "ai-engineering", SortOrder: 10, Enabled: true},
-	{ID: "ai-workbench-memory", ParentID: "ai-workbench", Path: "/ai-workbench/memory", LabelZH: "Memory Policies", LabelEN: "Memory Policies", IconKey: "inspect", Section: "ai-engineering", SortOrder: 15, Enabled: true},
-	{ID: "ai-workbench-mcp", ParentID: "ai-workbench", Path: "/ai-workbench/mcp", LabelZH: "MCP", LabelEN: "MCP", IconKey: "link", Section: "ai-engineering", SortOrder: 20, Enabled: true},
-	{ID: "ai-workbench-data-sources", ParentID: "ai-workbench", Path: "/ai-workbench/data-sources", LabelZH: "数据源", LabelEN: "Data Sources", IconKey: "server", Section: "ai-engineering", SortOrder: 22, Enabled: true},
-	{ID: "ai-workbench-skills", ParentID: "ai-workbench", Path: "/ai-workbench/skills", LabelZH: "Skills", LabelEN: "Skills", IconKey: "wrench", Section: "ai-engineering", SortOrder: 25, Enabled: true},
-	{ID: "ai-workbench-tool-settings", ParentID: "ai-workbench", Path: "/ai-workbench/tool-settings", LabelZH: "会话装配", LabelEN: "Session Assembly", IconKey: "settings", Section: "ai-engineering", SortOrder: 28, Enabled: true},
-	{ID: "ai-workbench-agent-providers", ParentID: "ai-workbench", Path: "/ai-workbench/agent-providers", LabelZH: "Agent Providers", LabelEN: "Agent Providers", IconKey: "puzzle", Section: "ai-engineering", SortOrder: 30, Enabled: true},
-	{ID: "ai-workbench-provider-fleet", ParentID: "ai-workbench", Path: "/ai-workbench/provider-fleet", LabelZH: "Provider Fleet", LabelEN: "Provider Fleet", IconKey: "puzzle", Section: "ai-engineering", SortOrder: 35, Enabled: true},
-	{ID: "ai-workbench-environments", ParentID: "ai-workbench", Path: "/ai-workbench/environments", LabelZH: "Agent Environments", LabelEN: "Agent Environments", IconKey: "puzzle", Section: "ai-engineering", SortOrder: 40, Enabled: true},
-	{ID: "ai-workbench-model-settings", ParentID: "ai-workbench", Path: "/ai-workbench/model-settings", LabelZH: "默认模型", LabelEN: "Default Model", IconKey: "settings", Section: "ai-model-access", SortOrder: 5, Enabled: true},
-	{ID: "ai-gateway-relay", ParentID: "ai-workbench", Path: "/ai-gateway/relay", LabelZH: "模型与路由", LabelEN: "Models & Routes", IconKey: "link", Section: "ai-model-access", SortOrder: 10, Enabled: true},
-	{ID: "ai-gateway-clients", ParentID: "ai-workbench", Path: "/ai-gateway/clients", LabelZH: "AI Clients", LabelEN: "AI Clients", IconKey: "link", Section: "ai-model-access", SortOrder: 20, Enabled: true},
-	{ID: "ai-gateway-tokens", ParentID: "ai-workbench", Path: "/ai-gateway/tokens", LabelZH: "Tokens", LabelEN: "Tokens", IconKey: "key", Section: "ai-model-access", SortOrder: 30, Enabled: true},
-	{ID: "ai-gateway-manifest", ParentID: "ai-workbench", Path: "/ai-gateway/manifest", LabelZH: "Capability Manifest", LabelEN: "Capability Manifest", IconKey: "shield", Section: "ai-governance", SortOrder: 10, Enabled: true},
-	{ID: "ai-gateway-governance", ParentID: "ai-workbench", Path: "/ai-gateway/governance", LabelZH: "Policy 与 Approval", LabelEN: "Policy & Approval", IconKey: "shield", Section: "ai-governance", SortOrder: 20, Enabled: true},
-	{ID: "ai-gateway-call-logs", ParentID: "ai-workbench", Path: "/ai-gateway/call-logs", LabelZH: "Call Logs", LabelEN: "Call Logs", IconKey: "history", Section: "ai-governance", SortOrder: 30, Enabled: true},
-	{ID: "ai-workbench-production-operations", ParentID: "ai-workbench", Path: "/ai-workbench/production-operations", LabelZH: "AI Operations", LabelEN: "AI Operations", IconKey: "gauge", Section: "ai-governance", SortOrder: 40, Enabled: true},
+	{ID: "ai-workbench-chat", ParentID: "ai-workbench", Path: "/ai-workbench/chat", LabelZH: "Chat", LabelEN: "Chat", IconKey: "bot", Section: "ai-interaction", SortOrder: 10, Enabled: true},
+	{ID: "ai-workbench-knowledge", ParentID: "ai-workbench", Path: "/ai-workbench/knowledge", LabelZH: "知识库", LabelEN: "Knowledge Base", IconKey: "book", Section: "ai-interaction", SortOrder: 20, Enabled: true},
+	{ID: "ai-workbench-inspection", ParentID: "ai-workbench", Path: "/ai-workbench/inspection", LabelZH: "智能巡检", LabelEN: "Smart Inspection", IconKey: "inspect", Section: "ai-interaction", SortOrder: 30, Enabled: true},
+	{ID: "ai-workbench-tasks", ParentID: "ai-workbench", Path: "/ai-workbench/tasks", LabelZH: "任务中心", LabelEN: "Task Center", IconKey: "history", Section: "ai-interaction", SortOrder: 40, Enabled: true},
+	{ID: "ai-workbench-evaluations", ParentID: "ai-workbench", Path: "/ai-workbench/evaluations", LabelZH: "评测中心", LabelEN: "Evaluation Center", IconKey: "inspect", Section: "ai-interaction", SortOrder: 50, Enabled: true},
+	{ID: "ai-workbench-mcp", ParentID: "ai-workbench", Path: "/ai-workbench/mcp", LabelZH: "能力中心", LabelEN: "Capabilities", IconKey: "wrench", Section: "ai-engineering", SortOrder: 10, Enabled: true},
+	{ID: "ai-workbench-tool-settings", ParentID: "ai-workbench", Path: "/ai-workbench/tool-settings", LabelZH: "会话记忆", LabelEN: "Session Memory", IconKey: "settings", Section: "ai-engineering", SortOrder: 20, Enabled: true},
+	{ID: "ai-workbench-agent-providers", ParentID: "ai-workbench", Path: "/ai-workbench/agent-providers", LabelZH: "Agent 运行时", LabelEN: "Agent Runtime", IconKey: "puzzle", Section: "ai-engineering", SortOrder: 30, Enabled: true},
+	{ID: "ai-workbench-companion", ParentID: "ai-workbench", Path: "/ai-workbench/companion", LabelZH: "桌面伴侣", LabelEN: "Desktop Companion", IconKey: "bot", Section: "ai-engineering", SortOrder: 40, Enabled: true},
+	{ID: "ai-gateway-relay", ParentID: "ai-workbench", Path: "/ai-gateway/relay", LabelZH: "模型管理", LabelEN: "Models", IconKey: "link", Section: "ai-model-access", SortOrder: 10, Enabled: true},
+	{ID: "ai-gateway-governance", ParentID: "ai-workbench", Path: "/ai-gateway/governance", LabelZH: "治理策略", LabelEN: "Governance Policies", IconKey: "shield", Section: "ai-governance", SortOrder: 10, Enabled: true},
+	{ID: "ai-gateway-call-logs", ParentID: "ai-workbench", Path: "/ai-gateway/call-logs", LabelZH: "调用日志", LabelEN: "Call Logs", IconKey: "history", Section: "ai-governance", SortOrder: 20, Enabled: true},
 	{ID: "settings-extensions", Path: "/settings/extensions", LabelZH: "扩展", LabelEN: "Extensions", IconKey: "puzzle", Section: "admin", SortOrder: 250, Enabled: true},
 	{ID: "settings-extensions-marketplace", ParentID: "settings-extensions", Path: "/plugins/marketplace", LabelZH: "插件市场", LabelEN: "Marketplace", IconKey: "puzzle", Section: "extensions", SortOrder: 10, Enabled: true},
 	{ID: "compute-workbench", Path: "/compute", LabelZH: "计算资源工作台", LabelEN: "Compute Workbench", IconKey: "server", SortOrder: 80, Enabled: true},
@@ -142,8 +129,8 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "virtualization-workbench", ParentID: "compute-workbench", Path: "/compute/virtualization", LabelZH: "虚拟化", LabelEN: "Virtualization", IconKey: "server", Section: "virtualization", SortOrder: 10, Enabled: true},
 	{ID: "virtualization-workbench-vms", ParentID: "virtualization-workbench", Path: "/compute/virtualization/vms", LabelZH: "虚拟机", LabelEN: "Virtual Machines", IconKey: "desktop", Section: "virtualization", SortOrder: 12, Enabled: true},
 	{ID: "virtualization-workbench-clusters", ParentID: "virtualization-workbench", Path: "/compute/virtualization/clusters", LabelZH: "集群", LabelEN: "Clusters", IconKey: "cluster", Section: "virtualization", SortOrder: 13, Enabled: true},
-	{ID: "virtualization-workbench-images", ParentID: "virtualization-workbench", Path: "/compute/virtualization/images", LabelZH: "镜像与模板", LabelEN: "Images & Templates", IconKey: "image", Section: "virtualization", SortOrder: 14, Enabled: true},
-	{ID: "virtualization-workbench-storage", ParentID: "virtualization-workbench", Path: "/compute/virtualization/storage", LabelZH: "存储与卷", LabelEN: "Storage & Volumes", IconKey: "storage", Section: "virtualization", SortOrder: 15, Enabled: true},
+	{ID: "virtualization-workbench-images", ParentID: "virtualization-workbench", Path: "/compute/virtualization/images", LabelZH: "镜像模板", LabelEN: "Image Templates", IconKey: "image", Section: "virtualization", SortOrder: 14, Enabled: true},
+	{ID: "virtualization-workbench-storage", ParentID: "virtualization-workbench", Path: "/compute/virtualization/storage", LabelZH: "存储卷", LabelEN: "Storage Volumes", IconKey: "storage", Section: "virtualization", SortOrder: 15, Enabled: true},
 	{ID: "virtualization-workbench-flavors", ParentID: "virtualization-workbench", Path: "/compute/virtualization/flavors", LabelZH: "规格", LabelEN: "Flavors", IconKey: "flavor", Section: "virtualization", SortOrder: 16, Enabled: true},
 	{ID: "docker-workbench", ParentID: "compute-workbench", Path: "/compute/runtimes", LabelZH: "容器运行时", LabelEN: "Container Runtimes", IconKey: "docker", Section: "runtime", SortOrder: 20, Enabled: true},
 	{ID: "docker-workbench-hosts", ParentID: "docker-workbench", Path: "/compute/runtimes/hosts", LabelZH: "运行时主机", LabelEN: "Runtime Hosts", IconKey: "server", Section: "runtime", SortOrder: 22, Enabled: true},
@@ -174,7 +161,7 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "network-access-settings", ParentID: "identity", Path: "/network-access/settings", LabelZH: "入网配置", LabelEN: "Admission Configuration", IconKey: "settings", Section: "network", SortOrder: 20, Enabled: true},
 	{ID: "network-access-endpoint-onboarding", ParentID: "identity", Path: "/network-access/endpoint-onboarding", LabelZH: "终端入网", LabelEN: "Endpoint Onboarding", IconKey: "desktop", Section: "network", SortOrder: 25, Enabled: true},
 	{ID: "network-access-endpoint-response", ParentID: "identity", Path: "/network-access/endpoint-response", LabelZH: "终端联动", LabelEN: "Endpoint Response", IconKey: "activity", Section: "network", SortOrder: 30, Enabled: true},
-	{ID: "network-access-infrastructure", ParentID: "identity", Path: "/network-access/infrastructure", LabelZH: "站点与网络", LabelEN: "Sites & Networks", IconKey: "network", Section: "vpn", SortOrder: 10, Enabled: true},
+	{ID: "network-access-infrastructure", ParentID: "identity", Path: "/network-access/infrastructure", LabelZH: "网络站点", LabelEN: "Network Sites", IconKey: "network", Section: "vpn", SortOrder: 10, Enabled: true},
 	{ID: "network-access-controls", ParentID: "identity", Path: "/network-access/controls", LabelZH: "访问控制", LabelEN: "Access Control", IconKey: "shield", Section: "vpn", SortOrder: 30, Enabled: true},
 	{ID: "network-access-vpn", ParentID: "identity", Path: "/network-access/vpn", LabelZH: "VPN 配置", LabelEN: "VPN Configuration", IconKey: "network", Section: "vpn", SortOrder: 40, Enabled: true},
 	{ID: "network-access-monitoring", ParentID: "identity", Path: "/network-access/monitoring", LabelZH: "连接监控", LabelEN: "Connection Monitoring", IconKey: "activity", Section: "vpn", SortOrder: 50, Enabled: true},
@@ -215,10 +202,12 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "settings", Path: "/settings", LabelZH: "设置中心", LabelEN: "Settings Center", IconKey: "cog", Section: "admin", SortOrder: 260, Enabled: true},
 	{ID: "settings-overview", ParentID: "settings", Path: "/settings/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
 	{ID: "settings-login", ParentID: "settings", Path: "/settings/login", LabelZH: "登录设置", LabelEN: "Login Settings", IconKey: "shield", Section: "users", SortOrder: 60, Enabled: true},
+	{ID: "settings-service-accounts", ParentID: "settings", Path: "/settings/service-accounts", LabelZH: "服务账号", LabelEN: "Service Accounts", IconKey: "key", Section: "operations", SortOrder: 65, Enabled: true},
+	{ID: "settings-personal-tokens", ParentID: "settings", Path: "/settings/personal-tokens", LabelZH: "个人密钥管理", LabelEN: "Personal Tokens", IconKey: "key", Section: "operations", SortOrder: 70, Enabled: true},
 	{ID: "settings-source-control", ParentID: "settings", Path: "/settings/source-control", LabelZH: "代码源", LabelEN: "Source Control", IconKey: "code", Section: "integrations", SortOrder: 10, Enabled: true},
 	{ID: "settings-secrets", ParentID: "settings", Path: "/settings/secrets", LabelZH: "Secret Store", LabelEN: "Secret Store", IconKey: "key", Section: "integrations", SortOrder: 20, Enabled: true},
 	{ID: "settings-branding", ParentID: "settings", Path: "/settings/branding", LabelZH: "品牌设置", LabelEN: "Branding Settings", IconKey: "palette", Section: "extensions", SortOrder: 10, Enabled: true},
-	{ID: "settings-backup", ParentID: "settings", Path: "/settings/backup", LabelZH: "备份与恢复", LabelEN: "Backup and Restore", IconKey: "settings", Section: "operations", SortOrder: 90, Enabled: true},
+	{ID: "settings-backup", ParentID: "settings", Path: "/settings/backup", LabelZH: "数据备份", LabelEN: "Data Backup", IconKey: "settings", Section: "operations", SortOrder: 90, Enabled: true},
 	{ID: "settings-runtime-configuration", ParentID: "settings", Path: "/settings/runtime-configuration", LabelZH: "运行时配置", LabelEN: "Runtime Configuration", IconKey: "settings", Section: "operations", SortOrder: 80, Enabled: true},
 }
 
@@ -258,11 +247,78 @@ func seedMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) e
 	if err := upsertMenus(ctx, db, items, now); err != nil {
 		return err
 	}
+	if err := reconcileConsolidatedAIMenus(ctx, db, items, now); err != nil {
+		return err
+	}
 	menuIDs := make([]string, 0, len(items))
 	for _, item := range items {
 		menuIDs = append(menuIDs, item.ID)
 	}
 	return db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, menuIDs).Error
+}
+
+var retiredAIWorkbenchMenuIDs = []string{
+	"ai-workbench-knowledge-pipelines",
+	"ai-workbench-agent-runs",
+	"ai-workbench-evaluation-lifecycle",
+	"ai-workbench-context",
+	"ai-workbench-memory",
+	"ai-workbench-data-sources",
+	"ai-workbench-skills",
+	"ai-workbench-provider-fleet",
+	"ai-workbench-environments",
+	"ai-workbench-model-settings",
+	"ai-gateway-clients",
+	"ai-gateway-tokens",
+	"ai-gateway-manifest",
+	"ai-workbench-production-operations",
+}
+
+func reconcileConsolidatedAIMenus(ctx context.Context, db *gorm.DB, items []menuSeed, now time.Time) error {
+	// Reparent any custom child menus under retired parent IDs before deleting the retired rows
+	// so PostgreSQL's ON DELETE CASCADE on menus.parent_id never drops custom subtrees.
+	if err := db.WithContext(ctx).Exec(
+		`UPDATE menus SET parent_id = ?, updated_at = ? WHERE parent_id IN ? AND id NOT IN ?`,
+		"ai-workbench", now, retiredAIWorkbenchMenuIDs, retiredAIWorkbenchMenuIDs,
+	).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, retiredAIWorkbenchMenuIDs).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menus WHERE id IN ?`, retiredAIWorkbenchMenuIDs).Error; err != nil {
+		return err
+	}
+	reconciledMenuIDs := map[string]struct{}{
+		"ai-workbench-chat":                {},
+		"ai-workbench-tasks":               {},
+		"ai-workbench-knowledge":           {},
+		"ai-workbench-evaluation":          {},
+		"ai-workbench-tools":               {},
+		"ai-workbench-agent-providers":     {},
+		"ai-gateway-relay":                 {},
+		"ai-gateway-governance":            {},
+		"ai-gateway-call-logs":             {},
+		"settings-service-accounts":        {},
+		"settings-personal-tokens":         {},
+		"settings-backup":                  {},
+		"virtualization-workbench-images":  {},
+		"virtualization-workbench-storage": {},
+		"network-access-infrastructure":    {},
+	}
+	for _, item := range items {
+		if _, ok := reconciledMenuIDs[item.ID]; !ok {
+			continue
+		}
+		if err := db.WithContext(ctx).Exec(`
+			UPDATE menus
+			SET label_zh = ?, label_en = ?, icon_key = ?, section = ?, sort_order = ?, updated_at = ?
+			WHERE id = ?
+		`, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, now, item.ID).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func nullableMenu(value string) any {
@@ -402,7 +458,7 @@ func upsertMenus(ctx context.Context, db *gorm.DB, items []menuSeed, now time.Ti
 		args = append(args, item.ID, nullableMenu(item.ParentID), item.Path, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, item.Enabled, now, now)
 	}
 	builder.WriteString(`
-		ON CONFLICT (id) DO NOTHING
+		ON CONFLICT DO NOTHING
 	`)
 	return db.WithContext(ctx).Exec(builder.String(), args...).Error
 }

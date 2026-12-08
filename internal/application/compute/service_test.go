@@ -3,6 +3,7 @@ package compute
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -250,6 +251,29 @@ func TestListAccessSourcesFiltersVirtualizationProvider(t *testing.T) {
 	}
 	if len(result.Items) != 1 || result.Items[0].ProviderKey != "pve" {
 		t.Fatalf("items = %#v", result.Items)
+	}
+}
+
+func TestListAccessSourcesUsesVirtualizationSyncPermission(t *testing.T) {
+	for _, test := range []struct {
+		permission string
+		wantSync   bool
+	}{
+		{permission: "virtualization.sync.sync", wantSync: true},
+		{permission: "virtualization.clusters.sync", wantSync: false},
+		{permission: appaccess.PermVirtualizationSyncView, wantSync: false},
+	} {
+		t.Run(test.permission, func(t *testing.T) {
+			service, virt, _ := newTestService(appaccess.PermVirtualizationClustersView, test.permission)
+			virt.connections = []domainvirtualization.Connection{{ID: "p", Provider: "pve", Enabled: true}}
+			result, err := service.ListAccessSources(t.Context(), testPrincipal(), AccessSourceFilter{})
+			if err != nil || len(result.Items) != 1 {
+				t.Fatalf("access sources = %#v, err = %v", result.Items, err)
+			}
+			if actions := result.Items[0].AvailableActions; slices.Contains(actions, "sync") != test.wantSync {
+				t.Fatalf("actions = %v, want sync = %t", actions, test.wantSync)
+			}
+		})
 	}
 }
 
