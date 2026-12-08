@@ -339,7 +339,7 @@ for (const theme of ['light', 'dark']) {
       state.status = 503
       await page.goto(route)
       if (route === '/ai-workbench/memory')
-        await page.getByRole('tab', { name: /^Records/ }).click()
+        await page.getByRole('tab', { name: /^记忆记录/ }).click()
       await expect(page.locator('.soha-read-feedback-notification').first()).toBeVisible({
         timeout: 12000,
       })
@@ -357,7 +357,12 @@ for (const theme of ['light', 'dark']) {
         await expect(page.getByText('PRIVATE DELETED FACT', { exact: false })).toHaveCount(0)
         await expect(page.getByText('PRIVATE DELETED SOURCE', { exact: false })).toHaveCount(0)
       }
-      await verifyGeometry(page, page.locator('.soha-pro-content-host').first())
+      await verifyGeometry(
+        page,
+        route === '/ai-workbench/production-operations'
+          ? page.getByRole('dialog', { name: '容量与运维' })
+          : page.locator('.soha-pro-content-host').first(),
+      )
       verifyBrowserEvidence(evidence)
     })
 }
@@ -381,7 +386,7 @@ for (const mode of ['light-desktop', 'dark-narrow']) {
     await expect(page.getByText('知识库样板', { exact: true }).first()).toBeVisible()
     state.failedPath = '/ai/knowledge-bases'
     state.status = 503
-    await page.getByRole('button', { name: '刷新知识库', exact: true }).click()
+    await page.getByRole('button', { name: '刷新列表', exact: true }).click()
     await expect(page.getByText('未更新，正在展示上次读取结果', { exact: false })).toBeVisible({
       timeout: 12000,
     })
@@ -431,7 +436,7 @@ test('Task52 knowledge permission loss hides cached records and clears private d
     .click()
   state.failedPath = '/ai/knowledge-bases'
   state.status = 403
-  await page.getByRole('button', { name: '刷新知识库', exact: true }).click()
+  await page.getByRole('button', { name: '刷新列表', exact: true }).click()
   await expect(page.getByText('无访问权限', { exact: false }).first()).toBeVisible()
   await expect(page.getByText('知识库样板', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /新建知识库$/ })).toBeDisabled()

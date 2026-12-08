@@ -539,11 +539,13 @@ for (const theme of ['light', 'dark']) {
           .locator('.soha-pods-table .ant-table-thead th')
           .first()
           .evaluate((cell) => {
+            const shell = cell.closest('.soha-admin-table-shell') ?? document.documentElement
             const target = document.createElement('div')
-            target.style.backgroundColor = getComputedStyle(
-              document.documentElement,
-            ).getPropertyValue('--soha-bg-surface-muted')
-            return getComputedStyle(cell).backgroundColor === target.style.backgroundColor
+            target.style.backgroundColor = 'var(--soha-capsule-head-bg)'
+            shell.appendChild(target)
+            const expected = getComputedStyle(target).backgroundColor
+            target.remove()
+            return getComputedStyle(cell).backgroundColor === expected
           }),
       )
       .toBe(true)
