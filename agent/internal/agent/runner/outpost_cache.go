@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -99,27 +100,45 @@ func (c *outpostDecisionCache) set(key string, result ForwardAuthResult, now tim
 	}
 }
 
-func (c *outpostDecisionCache) do(key string, fn func() (ForwardAuthResult, error)) (ForwardAuthResult, error) {
+func (c *outpostDecisionCache) do(ctx context.Context, key string, fn func(context.Context) (ForwardAuthResult, error)) (ForwardAuthResult, error) {
 	if c == nil {
-		return fn()
+		return fn(ctx)
+	}
+	if err := ctx.Err(); err != nil {
+		return ForwardAuthResult{}, err
 	}
 	c.mu.Lock()
-	if existing, ok := c.inFlight[key]; ok {
+	call, exists := c.inFlight[key]
+	if !exists {
+		call = &outpostInFlightCall{done: make(chan struct{})}
+		c.inFlight[key] = call
+	}
+	c.mu.Unlock()
+
+	if !exists {
+		go c.runCheck(ctx, key, call, fn)
+	}
+	select {
+	case <-ctx.Done():
+		return ForwardAuthResult{}, ctx.Err()
+	case <-call.done:
+		return cloneForwardAuthResult(call.result), call.err
+	}
+}
+
+func (c *outpostDecisionCache) runCheck(ctx context.Context, key string, call *outpostInFlightCall, fn func(context.Context) (ForwardAuthResult, error)) {
+	defer func() {
+		if recover() != nil {
+			call.err = errOutpostUnavailable
+		}
+		c.mu.Lock()
+		delete(c.inFlight, key)
+		close(call.done)
 		c.mu.Unlock()
-		<-existing.done
-		return cloneForwardAuthResult(existing.result), existing.err
-	}
-	call := &outpostInFlightCall{done: make(chan struct{})}
-	c.inFlight[key] = call
-	c.mu.Unlock()
-
-	call.result, call.err = fn()
-	close(call.done)
-
-	c.mu.Lock()
-	delete(c.inFlight, key)
-	c.mu.Unlock()
-	return cloneForwardAuthResult(call.result), call.err
+	}()
+	upstreamCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), outpostCheckTimeout)
+	defer cancel()
+	call.result, call.err = fn(upstreamCtx)
 }
 
 func cloneForwardAuthResult(res ForwardAuthResult) ForwardAuthResult {

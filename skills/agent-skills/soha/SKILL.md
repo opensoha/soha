@@ -23,7 +23,7 @@ Use Soha as the control plane for governed platform operations. Prefer the confi
 
 ## CLI Quick Map
 
-Always run `soha <group> --help` to confirm flags on the installed binary. Pass `--profile` for self-hosted automation and prefer `--output json|yaml`.
+Always run `soha <group> --help` to confirm flags on the installed binary. Pass `--profile` for self-hosted automation and prefer `--output json|yaml` (note: `soha host` commands support `--output text|json`).
 
 | Domain | Commands | Notes |
 | --- | --- | --- |

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	cfgpkg "github.com/opensoha/soha/agent/internal/agent/config"
@@ -61,6 +62,72 @@ func TestAgentRuntimeCreatesPrivateWorkspace(t *testing.T) {
 	}
 }
 
+func TestWorkspacePermissionsPreserveConfiguredRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "shared")
+	// #nosec G301 -- The fixture represents a configured root shared with another user.
+	if err := os.Mkdir(root, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	wantMode := fixtureMode(t, root)
+	r := &Runner{cfg: cfgpkg.ControlPlaneConfig{WorkspaceRoot: root}}
+	workspace, _, _, _, err := r.prepareWorkspace(t.Context(), ExecutionTask{ID: "."})
+	if err != nil || workspace != root {
+		t.Fatalf("prepareWorkspace() = %q, %v, want configured root", workspace, err)
+	}
+	if got := fixtureMode(t, root); got != wantMode {
+		t.Errorf("configured root mode = %04o, want %04o", got, wantMode)
+	}
+}
+
+func TestWorkspacePermissionsRejectSymlinks(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(t.TempDir(), "existing")
+	// #nosec G301 -- The fixture mode makes an accidental chmod of the link target observable.
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wantMode := fixtureMode(t, target)
+	if err := os.Symlink(target, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	r := &Runner{cfg: cfgpkg.ControlPlaneConfig{WorkspaceRoot: root}}
+	for _, tc := range []struct {
+		name, path string
+	}{
+		{name: "workspace", path: "link"},
+		{name: "ancestor", path: "link/nested"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, _, _, err := r.prepareWorkspace(t.Context(), ExecutionTask{ID: tc.path})
+			if err == nil || !strings.Contains(err.Error(), "symbolic link") {
+				t.Fatalf("prepareWorkspace() error = %v, want symbolic link rejection", err)
+			}
+		})
+	}
+	if got := fixtureMode(t, target); got != wantMode {
+		t.Errorf("link target mode = %04o, want %04o", got, wantMode)
+	}
+	if _, err := os.Lstat(filepath.Join(target, "nested")); !os.IsNotExist(err) {
+		t.Errorf("nested link target was accessed for creation, Lstat error = %v", err)
+	}
+}
+
+type fixtureDirectoryOwner struct {
+	os.FileInfo
+	uid uint32
+}
+
+func (info fixtureDirectoryOwner) Sys() any {
+	return &struct{ Uid uint32 }{Uid: info.uid}
+}
+
+func TestOwnedByCurrentUIDRejectsForeignOwner(t *testing.T) {
+	uid := uint32(os.Getuid())
+	if ownedByCurrentUID(fixtureDirectoryOwner{uid: uid + 1}) {
+		t.Fatal("another UID was treated as the current process owner")
+	}
+}
+
 func TestGitBuildKeepsReadableRepositoryInsidePrivateOperationRoot(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -81,6 +148,30 @@ func TestGitBuildKeepsReadableRepositoryInsidePrivateOperationRoot(t *testing.T)
 	}
 	if got := fixtureMode(t, filepath.Join(root, "repository")); got != 0o755 {
 		t.Fatalf("repository mode=%04o, want 0755", got)
+	}
+}
+
+func TestGitBuildRejectsSymlinkOperationRoot(t *testing.T) {
+	composeDir := t.TempDir()
+	buildParent := filepath.Join(composeDir, ".soha-build")
+	if err := os.Mkdir(buildParent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := t.TempDir()
+	link := filepath.Join(buildParent, "operation")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	r := &Runner{}
+	op := DockerOperation{ID: "operation", Payload: map[string]any{"image": "fixture:latest", "gitBuild": map[string]any{"repositoryUrl": "https://example.invalid/fixture.git"}}}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, cleanupPath, err := r.executeGitDockerfileBuild(ctx, composeDir, op)
+	if err == nil || !strings.Contains(err.Error(), "symbolic link") || cleanupPath != "" {
+		t.Fatalf("build returned cleanup path %q and error %v, want symbolic link rejection with no cleanup path", cleanupPath, err)
+	}
+	if _, err := os.Lstat(filepath.Join(target, "repository")); !os.IsNotExist(err) {
+		t.Errorf("link target was accessed for checkout creation, Lstat error = %v", err)
 	}
 }
 

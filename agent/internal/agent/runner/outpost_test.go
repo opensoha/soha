@@ -6,9 +6,14 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	cfgpkg "github.com/opensoha/soha/agent/internal/agent/config"
@@ -94,6 +99,60 @@ func TestRunnerOutpostCheckUsesCoreAndCleansHeaders(t *testing.T) {
 	if result.Headers["X-Soha-Email"] != "a@example.comInjected: yes" {
 		t.Fatalf("CRLF not removed: %#v", result.Headers)
 	}
+}
+
+func TestRunnerOutpostAnonymousQueriesGetIndependentRedirects(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rt, err := newOutpostRuntime(base64.StdEncoding.EncodeToString(publicKey))
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now()
+		if err := rt.apply(signedOutpostConfig(t, privateKey, now, 1), "test-key", now); err != nil {
+			t.Fatal(err)
+		}
+		rt.decisions = newOutpostDecisionCache(time.Second)
+		r := New(cfgpkg.ControlPlaneConfig{BaseURL: "https://core.example", Outpost: cfgpkg.OutpostConfig{Enabled: true}}, zap.NewNop())
+		r.outpost = rt
+		release := make(chan struct{})
+		r.httpClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if req.URL.Path != "/api/v1/identity/outposts/outpost-1/check" {
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":{}}`))}, nil
+			}
+			var check sohaapi.IdentityOutpostAccessCheckRequest
+			if err := json.NewDecoder(req.Body).Decode(&check); err != nil {
+				return nil, err
+			}
+			<-release
+			response := `{"data":{"decision":"redirect","statusCode":302,"redirectUrl":"/login?next=` + url.QueryEscape(check.OriginalURL) + `"}}`
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(response))}, nil
+		})
+
+		targets := [...]string{"/app?a=1", "/app?b=2"}
+		var results [len(targets)]ForwardAuthResult
+		var checkErrors [len(targets)]error
+		for i, target := range targets {
+			go func() {
+				results[i], checkErrors[i] = r.CheckOutpostAccess(t.Context(), ForwardAuthRequest{
+					Method: http.MethodGet, RequestHost: "app.example.com", RequestPath: "/app", OriginalURL: target,
+				})
+			}()
+		}
+		synctest.Wait()
+		close(release)
+		synctest.Wait()
+
+		for i, target := range targets {
+			want := "/login?next=" + url.QueryEscape(target)
+			if results[i].RedirectURL != want || results[i].StatusCode != http.StatusFound || !errors.Is(checkErrors[i], errOutpostDenied) {
+				t.Errorf("check for %s = %#v, %v, want redirect to %s", target, results[i], checkErrors[i], want)
+			}
+		}
+	})
 }
 
 func TestRunnerClaimsAndHeartbeatsOutpostConfiguration(t *testing.T) {
