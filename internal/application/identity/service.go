@@ -288,6 +288,8 @@ func New(deps Dependencies) (*Service, error) {
 	httpClient := deps.HTTPClient
 	if httpClient == nil {
 		httpClient = newSafeOAuthHTTPClient()
+	} else {
+		httpClient = wrapFederationHTTPClient(httpClient, false)
 	}
 	return &Service{
 		cliState: deps.CLIState, cliSessions: deps.CLISessions, cliMFA: deps.CLIMFA, cliReceiptKeys: deps.CLIReceiptKeys, cliNow: time.Now,
@@ -305,15 +307,15 @@ func New(deps Dependencies) (*Service, error) {
 
 func (s *Service) oauthHTTPClient() *http.Client {
 	if s != nil && s.httpClient != nil {
-		return s.httpClient
+		if _, ok := s.httpClient.Transport.(federationTransport); ok {
+			return s.httpClient
+		}
+		return wrapFederationHTTPClient(s.httpClient, true)
 	}
 	return newSafeOAuthHTTPClient()
 }
 
 func (s *Service) withOAuthHTTPClient(ctx context.Context) context.Context {
-	if existing, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok && existing != nil {
-		return ctx
-	}
 	return oidc.ClientContext(ctx, s.oauthHTTPClient())
 }
 
@@ -1263,7 +1265,7 @@ func enrichOIDCProfile(ctx context.Context, provider *oidc.Provider, oauthToken 
 		return profile
 	}
 	// OIDC Core §5.3.4: UserInfo sub MUST exactly match ID Token sub.
-	if strings.TrimSpace(userInfo.Subject) != "" && userInfo.Subject != profile.Sub {
+	if strings.TrimSpace(userInfo.Subject) == "" || userInfo.Subject != profile.Sub {
 		return profile
 	}
 	var info oidcProfile
@@ -1360,6 +1362,10 @@ func (s *Service) issueAuthResult(ctx context.Context, principal domainidentity.
 }
 
 func (s *Service) issueAuthResultWithMetadata(ctx context.Context, principal domainidentity.Principal, providerType string, extraMetadata map[string]any) (domainidentity.AuthResult, error) {
+	return s.issueAuthResultAt(ctx, principal, providerType, extraMetadata, time.Now().UTC())
+}
+
+func (s *Service) issueAuthResultAt(ctx context.Context, principal domainidentity.Principal, providerType string, extraMetadata map[string]any, authenticatedAt time.Time) (domainidentity.AuthResult, error) {
 	meta := requestctx.FromContext(ctx)
 	authzState, err := s.requireActiveAuthzState(ctx, principal.UserID)
 	if err != nil {
@@ -1396,7 +1402,7 @@ func (s *Service) issueAuthResultWithMetadata(ctx context.Context, principal dom
 		ProviderType:    providerType,
 		Status:          "active",
 		ExpiresAt:       refreshClaims.ExpiresAt.Time,
-		AuthenticatedAt: now,
+		AuthenticatedAt: authenticatedAt,
 		LastSeenAt:      now,
 		AuthzVersion:    authzState.AuthzVersion,
 		Metadata:        sessionMeta,
@@ -1596,7 +1602,7 @@ func (s *Service) reconcileExternalUser(ctx context.Context, provider domainsett
 		ProviderID:        provider.ID,
 		Subject:           profile.ID,
 		Email:             profile.Email,
-		EmailVerified:     extractBoolClaim(profile.Raw, "email_verified"),
+		EmailVerified:     extractBoolClaim(profile.Raw, "email_verified") && strings.EqualFold(profile.Email, nestedString(profile.Raw, "email")),
 		DisplayName:       profile.Name,
 		PreferredUsername: strings.TrimSpace(profile.ID),
 	})

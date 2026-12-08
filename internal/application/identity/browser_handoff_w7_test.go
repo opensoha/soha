@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -25,14 +26,16 @@ func TestW7DesktopBrowserHandoffPropagatesOrGuidesMFA(t *testing.T) {
 
 	// Case 1: Desktop session HAS MFA -> newly minted browser session inherits mfa/amr metadata.
 	now := time.Now().UTC()
+	authenticatedAt := now.Add(-45 * time.Minute)
 	repo.sessionsByID["sess-mfa"] = userrepo.Session{
-		ID:             "sess-mfa",
-		UserID:         principal.UserID,
-		RefreshTokenID: "ref-mfa",
-		ProviderType:   "password",
-		Status:         "active",
-		ExpiresAt:      now.Add(time.Hour),
-		AuthzVersion:   1,
+		ID:              "sess-mfa",
+		UserID:          principal.UserID,
+		RefreshTokenID:  "ref-mfa",
+		ProviderType:    "password",
+		Status:          "active",
+		ExpiresAt:       now.Add(time.Hour),
+		AuthenticatedAt: authenticatedAt,
+		AuthzVersion:    1,
 		Metadata: map[string]any{
 			"mfa":                true,
 			"amr":                []any{"mfa", "totp"},
@@ -58,6 +61,11 @@ func TestW7DesktopBrowserHandoffPropagatesOrGuidesMFA(t *testing.T) {
 	}
 	if mfaVal, _ := newSess.Metadata["mfa"].(bool); !mfaVal {
 		t.Fatalf("expected handed-off browser session to inherit mfa=true, got %#v", newSess.Metadata)
+	}
+	if !newSess.AuthenticatedAt.Equal(authenticatedAt) ||
+		!reflect.DeepEqual(newSess.Metadata["amr"], []any{"mfa", "totp"}) ||
+		newSess.Metadata["mfaAuthenticatedAt"] != now.Format(time.RFC3339Nano) {
+		t.Fatalf("handoff changed authentication evidence: %v, %#v", newSess.AuthenticatedAt, newSess.Metadata)
 	}
 
 	// Case 2: Desktop session does NOT have MFA -> guides DestinationURL to /auth/step-up?return_to=...

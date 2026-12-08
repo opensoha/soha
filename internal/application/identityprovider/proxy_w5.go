@@ -39,7 +39,7 @@ const (
 
 type proxyTicketRepository interface {
 	CreateProxyTicket(ctx context.Context, ticket domainprovider.ProxyTicket) error
-	ConsumeProxyTicket(ctx context.Context, ticketHash string, now time.Time) (domainprovider.ProxyTicket, error)
+	ConsumeProxyTicketValidated(ctx context.Context, ticketHash string, now time.Time, validate func(providerID, host, stateHash string) error) (domainprovider.ProxyTicket, error)
 	RevokeProxySessionJTI(ctx context.Context, jti, providerID string, expiresAt, now time.Time) error
 	IsProxySessionJTIRevoked(ctx context.Context, jti string, now time.Time) (bool, error)
 }
@@ -64,12 +64,15 @@ func (m *proxyMemoryStore) CreateProxyTicket(_ context.Context, ticket domainpro
 	return nil
 }
 
-func (m *proxyMemoryStore) ConsumeProxyTicket(_ context.Context, ticketHash string, now time.Time) (domainprovider.ProxyTicket, error) {
+func (m *proxyMemoryStore) ConsumeProxyTicketValidated(_ context.Context, ticketHash string, now time.Time, validate func(providerID, host, stateHash string) error) (domainprovider.ProxyTicket, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	ticket, ok := m.tickets[ticketHash]
 	if !ok || ticket.ConsumedAt != nil || !ticket.ExpiresAt.After(now) {
 		return domainprovider.ProxyTicket{}, apperrors.ErrUnauthorized
+	}
+	if err := validate(ticket.ProviderID, ticket.Host, ticket.StateHash); err != nil {
+		return domainprovider.ProxyTicket{}, err
 	}
 	ts := now.UTC()
 	ticket.ConsumedAt = &ts
@@ -408,8 +411,9 @@ func (s *Service) IssueProxyTicket(ctx context.Context, principal domainidentity
 func (s *Service) ExchangeProxyTicket(ctx context.Context, input domainprovider.ProxyTicketExchangeInput) (domainprovider.ProxyTicketExchangeResult, error) {
 	rawTicket := strings.TrimSpace(input.Ticket)
 	rawState := strings.TrimSpace(input.State)
-	if rawTicket == "" || rawState == "" {
-		return domainprovider.ProxyTicketExchangeResult{}, fmt.Errorf("%w: proxy ticket and state are required", apperrors.ErrUnauthorized)
+	providerID := strings.TrimSpace(input.ProviderID)
+	if rawTicket == "" || rawState == "" || providerID == "" {
+		return domainprovider.ProxyTicketExchangeResult{}, fmt.Errorf("%w: proxy ticket, state and provider are required", apperrors.ErrUnauthorized)
 	}
 	normHost, err := contractauth.NormalizeProxyHost(input.Host)
 	if err != nil {
@@ -417,20 +421,17 @@ func (s *Service) ExchangeProxyTicket(ctx context.Context, input domainprovider.
 	}
 	now := time.Now().UTC()
 	ticketSum := sha256.Sum256([]byte(rawTicket))
-	ticket, err := s.proxyTickets().ConsumeProxyTicket(ctx, hex.EncodeToString(ticketSum[:]), now)
-	if err != nil {
-		return domainprovider.ProxyTicketExchangeResult{}, fmt.Errorf("%w: proxy ticket is invalid or expired", apperrors.ErrUnauthorized)
-	}
-	if strings.TrimSpace(input.ProviderID) != "" && strings.TrimSpace(input.ProviderID) != ticket.ProviderID {
-		return domainprovider.ProxyTicketExchangeResult{}, fmt.Errorf("%w: proxy ticket provider mismatch", apperrors.ErrUnauthorized)
-	}
-	if !proxyHostsEqual(ticket.Host, normHost) {
-		return domainprovider.ProxyTicketExchangeResult{}, fmt.Errorf("%w: proxy ticket host mismatch", apperrors.ErrUnauthorized)
-	}
 	stateSum := sha256.Sum256([]byte(rawState))
 	expectedStateHash := hex.EncodeToString(stateSum[:])
-	if subtle.ConstantTimeCompare([]byte(expectedStateHash), []byte(ticket.StateHash)) != 1 {
-		return domainprovider.ProxyTicketExchangeResult{}, fmt.Errorf("%w: proxy state mismatch", apperrors.ErrUnauthorized)
+	ticket, err := s.proxyTickets().ConsumeProxyTicketValidated(ctx, hex.EncodeToString(ticketSum[:]), now, func(ticketProviderID, host, stateHash string) error {
+		if ticketProviderID != providerID || !proxyHostsEqual(host, normHost) ||
+			subtle.ConstantTimeCompare([]byte(expectedStateHash), []byte(stateHash)) != 1 {
+			return apperrors.ErrUnauthorized
+		}
+		return nil
+	})
+	if err != nil {
+		return domainprovider.ProxyTicketExchangeResult{}, fmt.Errorf("%w: proxy ticket is invalid or expired", apperrors.ErrUnauthorized)
 	}
 	provider, err := s.repo.GetProvider(ctx, ticket.ProviderID)
 	if err != nil {

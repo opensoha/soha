@@ -14,6 +14,7 @@ import (
 )
 
 const challengeRateLimit = 5
+const totpAttemptLimit = 5
 
 type Repository struct {
 	db *gorm.DB
@@ -61,13 +62,17 @@ func (r *Repository) ActiveCredential(ctx context.Context, userID, credentialTyp
 }
 
 func (r *Repository) CreateCredential(ctx context.Context, item domainmfa.Credential) error {
-	return r.db.WithContext(ctx).Exec(`
+	return insertCredential(r.db.WithContext(ctx), item)
+}
+
+func insertCredential(db *gorm.DB, item domainmfa.Credential) error {
+	return db.Exec(`
 		INSERT INTO identity_mfa_credentials (
 			id, user_id, credential_type, display_name, external_id, secret_ciphertext,
-			sign_count, created_at
-		) VALUES (?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
+			sign_count, created_at, last_used_at
+		) VALUES (?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
 	`, item.ID, item.UserID, item.Type, item.DisplayName, item.ExternalID,
-		item.SecretCiphertext, item.SignCount, item.CreatedAt).Error
+		item.SecretCiphertext, item.SignCount, item.CreatedAt, item.LastUsedAt).Error
 }
 
 func (r *Repository) RevokeCredential(ctx context.Context, userID, credentialID string, now time.Time) error {
@@ -207,19 +212,88 @@ func (r *Repository) CompleteChallenge(ctx context.Context, challenge domainmfa.
 			return fmt.Errorf("%w: MFA challenge was already consumed", apperrors.ErrConflict)
 		}
 		if credential != nil {
-			if err := tx.Exec(`
-				INSERT INTO identity_mfa_credentials (
-					id, user_id, credential_type, display_name, external_id,
-					secret_ciphertext, sign_count, created_at
-				) VALUES (?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
-			`, credential.ID, credential.UserID, credential.Type, credential.DisplayName,
-				credential.ExternalID, credential.SecretCiphertext, credential.SignCount,
-				credential.CreatedAt).Error; err != nil {
+			if err := insertCredential(tx, *credential); err != nil {
 				return err
 			}
 		}
 		return markSessionStepUp(tx, challenge.SessionID, challenge.UserID, method, now)
 	})
+}
+
+func (r *Repository) ReserveTOTPAttempt(ctx context.Context, challenge domainmfa.Challenge, now time.Time) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext(?))`, challenge.UserID).Error; err != nil {
+			return err
+		}
+		var attempts int64
+		// Include challenges that could have accepted an attempt in the last five minutes.
+		if err := tx.Raw(`
+			SELECT COALESCE(SUM(attempts), 0)
+			FROM identity_mfa_challenges
+			WHERE user_id = ? AND expires_at > ?
+			  AND challenge_type IN ('totp_enrollment', 'totp_step_up')
+		`, challenge.UserID, now.Add(-5*time.Minute)).Scan(&attempts).Error; err != nil {
+			return err
+		}
+		if attempts >= totpAttemptLimit {
+			return fmt.Errorf("%w: TOTP attempt rate limit exceeded", apperrors.ErrConflict)
+		}
+		result := tx.Exec(`
+			UPDATE identity_mfa_challenges SET attempts = attempts + 1
+			WHERE id = ? AND user_id = ? AND session_id = ? AND challenge_type = ?
+			  AND consumed_at IS NULL AND expires_at > ? AND attempts < max_attempts
+		`, challenge.ID, challenge.UserID, challenge.SessionID, challenge.Type, now)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return fmt.Errorf("%w: TOTP challenge is invalid, expired, or consumed", apperrors.ErrConflict)
+		}
+		return nil
+	})
+}
+
+func (r *Repository) CompleteTOTPChallenge(ctx context.Context, challenge domainmfa.Challenge, credential domainmfa.Credential, step uint32, now time.Time) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if challenge.Type == domainmfa.ChallengeTypeTOTPStepUp {
+			result := tx.Exec(`
+				UPDATE identity_mfa_credentials SET sign_count = ?, last_used_at = ?
+				WHERE id = ? AND user_id = ? AND credential_type = 'totp' AND revoked_at IS NULL AND sign_count < ?
+			`, step, now, credential.ID, challenge.UserID, step)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				return fmt.Errorf("%w: TOTP code has already been used or the credential is no longer active", apperrors.ErrUnauthorized)
+			}
+		}
+		if err := consumeReservedTOTPChallenge(tx, challenge, now); err != nil {
+			return err
+		}
+		if challenge.Type == domainmfa.ChallengeTypeTOTPEnrollment {
+			credential.SignCount = step
+			credential.LastUsedAt = &now
+			if err := insertCredential(tx, credential); err != nil {
+				return err
+			}
+		}
+		return markSessionStepUp(tx, challenge.SessionID, challenge.UserID, domainmfa.CredentialTypeTOTP, now)
+	})
+}
+
+func consumeReservedTOTPChallenge(tx *gorm.DB, challenge domainmfa.Challenge, now time.Time) error {
+	result := tx.Exec(`
+		UPDATE identity_mfa_challenges SET consumed_at = ?, attempts = attempts - 1
+		WHERE id = ? AND user_id = ? AND session_id = ? AND consumed_at IS NULL AND expires_at > ?
+		  AND challenge_type = ? AND challenge_type IN ('totp_enrollment', 'totp_step_up') AND attempts BETWEEN 1 AND max_attempts
+	`, now, challenge.ID, challenge.UserID, challenge.SessionID, now, challenge.Type)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return fmt.Errorf("%w: TOTP challenge is invalid, expired, or consumed", apperrors.ErrConflict)
+	}
+	return nil
 }
 
 func (r *Repository) CompleteWebAuthnChallenge(ctx context.Context, challenge domainmfa.Challenge, credential domainmfa.Credential, ciphertext []byte, signCount uint32, method string, now time.Time) error {
@@ -300,9 +374,11 @@ func (r *Repository) ConsumeRecoveryCodeAndStepUp(ctx context.Context, challenge
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		challengeResult := tx.Exec(`
 			UPDATE identity_mfa_challenges
-			SET consumed_at = ?
+			SET consumed_at = ?, attempts = CASE WHEN challenge_type = 'totp_step_up' THEN attempts - 1 ELSE attempts END
 			WHERE id = ? AND user_id = ? AND session_id = ?
-			  AND consumed_at IS NULL AND expires_at > ? AND attempts < max_attempts
+			  AND consumed_at IS NULL AND expires_at > ?
+			  AND ((challenge_type = 'recovery_code' AND attempts < max_attempts)
+			    OR (challenge_type = 'totp_step_up' AND attempts BETWEEN 1 AND max_attempts))
 		`, now, challengeID, userID, sessionID, now)
 		if challengeResult.Error != nil {
 			return challengeResult.Error

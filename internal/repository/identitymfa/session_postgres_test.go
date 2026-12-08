@@ -83,6 +83,9 @@ func TestMFASessionWithPostgres(t *testing.T) {
 		mFASessionWithPostgresPhase1(t, &store, &ctx, &repo, &now, &session, &challenge, &credential)
 	})
 	t.Run("recent_mfa_is_session_bound", func(t *testing.T) { mFASessionWithPostgresPhase2(t, &ctx, &repo, &now, &user, &session, &other) })
+	t.Run("same_totp_step_cannot_complete_two_sessions", func(t *testing.T) {
+		verifyConcurrentTOTPStep(t, repo, *credential, []string{session, other}, now)
+	})
 	t.Run("revoked_session_rolls_back_challenge_consumption", func(t *testing.T) {
 		mFASessionWithPostgresPhase3(t, &store, &ctx, &repo, &now, &user, &other, &challenge)
 	})
@@ -90,7 +93,10 @@ func TestMFASessionWithPostgres(t *testing.T) {
 
 func mFASessionWithPostgresPhase1(t *testing.T, sharedStore **dbstore.Store, sharedCtx *context.Context, sharedRepo **mfarepo.Repository, sharedNow *time.Time, sharedSession *string, sharedChallenge *domainmfa.Challenge, sharedCredential **domainmfa.Credential) {
 
-	if err := (*sharedRepo).CompleteChallenge((*sharedCtx), (*sharedChallenge), (*sharedCredential), "totp", (*sharedNow)); err != nil {
+	if err := (*sharedRepo).ReserveTOTPAttempt(*sharedCtx, *sharedChallenge, *sharedNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := (*sharedRepo).CompleteTOTPChallenge(*sharedCtx, *sharedChallenge, **sharedCredential, 100, *sharedNow); err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) {
 			t.Fatalf("MFA transaction SQLSTATE=%s column=%s constraint=%s", pg.Code, pg.ColumnName, pg.ConstraintName)
@@ -109,8 +115,43 @@ func mFASessionWithPostgresPhase1(t *testing.T, sharedStore **dbstore.Store, sha
 	if !ok || metadata["mfa"] != true || metadata["preserved"] != "owned-marker" || metadata["cliProtocolVersion"] != float64(2) || len(permissionKeys) != 1 {
 		t.Fatalf("MFA damaged existing session metadata: %s", raw)
 	}
-	if err := (*sharedRepo).CompleteChallenge((*sharedCtx), (*sharedChallenge), (*sharedCredential), "totp", (*sharedNow)); !errors.Is(err, apperrors.ErrConflict) {
+	if err := (*sharedRepo).ReserveTOTPAttempt(*sharedCtx, *sharedChallenge, *sharedNow); !errors.Is(err, apperrors.ErrConflict) {
 		t.Fatalf("consumed challenge err=%v", err)
+	}
+}
+
+func verifyConcurrentTOTPStep(t *testing.T, repo *mfarepo.Repository, credential domainmfa.Credential, sessions []string, now time.Time) {
+	t.Helper()
+	ctx := t.Context()
+	var challenges []domainmfa.Challenge
+	for _, session := range sessions {
+		challenge := domainmfa.Challenge{ID: uuid.NewString(), UserID: credential.UserID, SessionID: session,
+			Type: domainmfa.ChallengeTypeTOTPStepUp, MaxAttempts: 5, CreatedAt: now, ExpiresAt: now.Add(time.Minute)}
+		if err := repo.CreateChallenge(ctx, challenge); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.ReserveTOTPAttempt(ctx, challenge, now); err != nil {
+			t.Fatal(err)
+		}
+		challenges = append(challenges, challenge)
+	}
+	results := make(chan error, len(challenges))
+	for _, challenge := range challenges {
+		go func() { results <- repo.CompleteTOTPChallenge(ctx, challenge, credential, 101, now) }()
+	}
+	successes := 0
+	for range challenges {
+		switch err := <-results; {
+		case err == nil:
+			successes++
+		case errors.Is(err, apperrors.ErrUnauthorized):
+		default:
+			t.Errorf("unexpected completion error: %v", err)
+		}
+	}
+	stored, err := repo.ActiveCredential(ctx, credential.UserID, domainmfa.CredentialTypeTOTP)
+	if successes != 1 || err != nil || stored.SignCount != 101 || stored.LastUsedAt == nil {
+		t.Fatalf("TOTP completions=%d, stored counter=%d, last used=%v, lookup error=%v", successes, stored.SignCount, stored.LastUsedAt, err)
 	}
 }
 
@@ -136,13 +177,24 @@ func mFASessionWithPostgresPhase3(t *testing.T, sharedStore **dbstore.Store, sha
 	if err := (*sharedRepo).CreateChallenge((*sharedCtx), (*sharedChallenge)); err != nil {
 		t.Fatal(err)
 	}
+	credential, err := (*sharedRepo).ActiveCredential(*sharedCtx, *sharedUser, domainmfa.CredentialTypeTOTP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (*sharedRepo).ReserveTOTPAttempt(*sharedCtx, *sharedChallenge, *sharedNow); err != nil {
+		t.Fatal(err)
+	}
 	if err := (*sharedStore).Exec((*sharedCtx), `UPDATE sessions SET status='revoked' WHERE id=$1`, (*sharedOther)); err != nil {
 		t.Fatal(err)
 	}
-	if err := (*sharedRepo).CompleteChallenge((*sharedCtx), (*sharedChallenge), nil, "totp", (*sharedNow)); !errors.Is(err, apperrors.ErrUnauthorized) {
+	if err := (*sharedRepo).CompleteTOTPChallenge(*sharedCtx, *sharedChallenge, credential, credential.SignCount+1, *sharedNow); !errors.Is(err, apperrors.ErrUnauthorized) {
 		t.Fatalf("revoked session err=%v", err)
 	}
 	if _, err := (*sharedRepo).GetChallenge((*sharedCtx), (*sharedChallenge).ID, (*sharedUser), (*sharedOther), (*sharedNow)); err != nil {
 		t.Fatalf("failed transaction consumed challenge: %v", err)
+	}
+	stored, err := (*sharedRepo).ActiveCredential(*sharedCtx, *sharedUser, domainmfa.CredentialTypeTOTP)
+	if err != nil || stored.SignCount != credential.SignCount {
+		t.Fatalf("failed transaction advanced TOTP counter: %d, %v", stored.SignCount, err)
 	}
 }

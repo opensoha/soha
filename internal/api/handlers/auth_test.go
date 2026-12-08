@@ -120,6 +120,13 @@ type stubSAMLService struct {
 	relayState   string
 	redirectURL  string
 	responseSeen bool
+	linkUserID   string
+	linkTicket   string
+}
+
+func (s *stubSAMLService) CompleteSAMLAccountLink(_ context.Context, _, ticket string, principal domainidentity.Principal) (string, error) {
+	s.linkTicket, s.linkUserID = ticket, principal.UserID
+	return "/portal/profile?linked=saml", nil
 }
 
 func (s *stubSAMLService) HandleSAMLResponse(_ context.Context, providerID, response, relayState string) (string, error) {
@@ -218,6 +225,44 @@ func TestSAMLACSRejectsOversizedFormBeforeServiceCall(t *testing.T) {
 	}
 	if service.responseSeen {
 		t.Fatal("oversized SAML response reached the application service")
+	}
+}
+
+func TestSAMLLinkPOSTRedirectsToGETWithProtocolCookie(t *testing.T) {
+	const root = "/api/v1/auth/login"
+	const callback = root + "/saml/callback?saml_link_ticket=link-ticket"
+	stub := &stubSAMLService{redirectURL: callback}
+	handler := &AuthHandler{saml: stub}
+	router := gin.New()
+	router.Use(apiMiddleware.BuildPrincipalMiddleware(cfgpkg.AuthConfig{}, accessTokenParserFunc(
+		func(_ context.Context, token string) (domainidentity.Principal, domainidentity.AccessContext, error) {
+			if token != "browser-access" {
+				return domainidentity.Principal{}, domainidentity.AccessContext{}, errors.New("unexpected token")
+			}
+			return domainidentity.Principal{UserID: "initiator"}, domainidentity.AccessContext{TokenKind: "session_access", SessionID: "browser"}, nil
+		},
+	)))
+	router.POST(root+"/:providerID/acs", handler.SAMLACS)
+	router.GET(root+"/:providerID/callback", handler.ProviderCallback)
+	form := httptest.NewRequest(http.MethodPost, root+"/saml/acs", strings.NewReader("SAMLResponse=response&RelayState=relay"))
+	form.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, form)
+	if res.Code != http.StatusSeeOther || res.Header().Get("Location") != callback || !stub.responseSeen || stub.linkTicket != "" {
+		t.Fatalf("ACS: status=%d, location=%q, response seen=%t", res.Code, res.Header().Get("Location"), stub.responseSeen)
+	}
+	res = httptest.NewRecorder()
+	router.ServeHTTP(res, httptest.NewRequest(http.MethodGet, callback, nil))
+	if res.Code != http.StatusUnauthorized || stub.linkTicket != "" {
+		t.Fatalf("unauthenticated SAML link: status=%d, ticket=%q", res.Code, stub.linkTicket)
+	}
+	get := httptest.NewRequest(http.MethodGet, callback, nil)
+	get.AddCookie(&http.Cookie{Name: apiMiddleware.ProtocolAccessCookieName, Value: "browser-access"})
+	res = httptest.NewRecorder()
+	router.ServeHTTP(res, get)
+	if res.Code != http.StatusSeeOther || stub.linkUserID != "initiator" || stub.linkTicket != "link-ticket" ||
+		res.Header().Get("Referrer-Policy") != "no-referrer" || res.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("authenticated SAML completion: status=%d, user=%q, ticket=%q", res.Code, stub.linkUserID, stub.linkTicket)
 	}
 }
 

@@ -79,6 +79,11 @@ type OIDCLogoutService interface {
 	EndSession(context.Context, string, domainprovider.EndSessionInput) (domainprovider.EndSessionResult, error)
 }
 
+type oidcLogoutConfirmationService interface {
+	IssueOIDCLogoutConfirmation(sessionID string) string
+	VerifyOIDCLogoutConfirmation(sessionID, token string) bool
+}
+
 type SAMLService interface {
 	SAMLProviderMetadata(context.Context, string, string) ([]byte, error)
 	PrepareSAMLSSOLogin(context.Context, string, string, appidentityprovider.SAMLRequestInput) (string, error)
@@ -206,11 +211,18 @@ type oidcHandler struct {
 	service   OIDCService
 	logout    OIDCLogoutService
 	accessURL interface{ AccessURL() string }
+	reauth    reauthCookieService
 }
 
 type samlHandler struct {
 	service   SAMLService
 	accessURL interface{ AccessURL() string }
+	reauth    reauthCookieService
+}
+
+type reauthCookieService interface {
+	SignReauthCookie(flow, payload string) []byte
+	VerifyReauthCookie(ctx context.Context, flow, payload string, signature []byte, userID, sessionID string, issuedAt time.Time) bool
 }
 
 type proxyHandler struct {
@@ -233,6 +245,8 @@ const (
 )
 
 func New(services Services) *Handler {
+	oidcReauth, _ := services.OIDC.(reauthCookieService)
+	samlReauth, _ := services.SAML.(reauthCookieService)
 	return &Handler{
 		portalHandler: portalHandler{
 			reader:          services.PortalReader,
@@ -247,8 +261,8 @@ func New(services Services) *Handler {
 		providerHandler:               providerHandler{service: services.Providers, accessURL: services.AccessURL},
 		outpostHandler:                outpostHandler{service: services.Outposts},
 		oidcClientHandler:             oidcClientHandler{service: services.OIDCClients},
-		oidcHandler:                   oidcHandler{service: services.OIDC, logout: services.OIDCLogout, accessURL: services.AccessURL},
-		samlHandler:                   samlHandler{service: services.SAML, accessURL: services.AccessURL},
+		oidcHandler:                   oidcHandler{service: services.OIDC, logout: services.OIDCLogout, accessURL: services.AccessURL, reauth: oidcReauth},
+		samlHandler:                   samlHandler{service: services.SAML, accessURL: services.AccessURL, reauth: samlReauth},
 		proxyHandler:                  proxyHandler{service: services.Proxy, accessURL: services.AccessURL},
 		outpostContractRuntimeHandler: outpostContractRuntimeHandler{service: services.OutpostContractRuntime},
 	}
@@ -870,7 +884,7 @@ func (h *samlHandler) SAMLSSO(c *gin.Context) {
 		}
 	}
 	accessCtx := apiMiddleware.AccessContextFromContext(c)
-	input.ReauthSatisfied = consumeReauthCookie(c, samlReauthCookieName, hostSamlReauthCookieName, "/saml2/idp", accessCtx.SessionID)
+	input.ReauthSatisfied = consumeReauthCookie(c, h.reauth, samlReauthCookieName, hostSamlReauthCookieName, "/saml2/idp", accessCtx.SessionID)
 	result, err := h.service.SAMLSSO(portalAccessContext(c), issuer, providerID, accessCtx.SessionID, principal, input)
 	if err != nil {
 		var forceAuthnErr *domainprovider.SAMLForceAuthnError
@@ -933,7 +947,7 @@ func (h *samlHandler) redirectSAMLForceAuthn(c *gin.Context, issuer, providerID,
 		writeError(c, err)
 		return
 	}
-	setReauthCookie(c, samlReauthCookieName, hostSamlReauthCookieName, "/saml2/idp", sessionID)
+	setReauthCookie(c, h.reauth, samlReauthCookieName, hostSamlReauthCookieName, "/saml2/idp", sessionID)
 	returnTo := "/saml2/idp/" + url.PathEscape(providerID) + "/sso?resume=" + url.QueryEscape(prepared.ResumeToken)
 	c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/login")+"?reauth=1&return_to="+url.QueryEscape(returnTo))
 }
@@ -1143,7 +1157,7 @@ func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
 	}
 	principal := apiMiddleware.PrincipalFromContext(c)
 	accessCtx := apiMiddleware.AccessContextFromContext(c)
-	reauthSatisfied := consumeOIDCReauthSatisfied(c, accessCtx.SessionID)
+	reauthSatisfied := consumeReauthCookie(c, h.reauth, oidcReauthCookieName, hostOIDCReauthCookieName, "/oauth2/authorize", accessCtx.SessionID)
 	result, err := h.service.Authorize(c.Request.Context(), issuerFromRequest(c, h.accessURL), principal, domainprovider.AuthorizeInput{
 		ResponseType:        params.Get("response_type"),
 		ClientID:            params.Get("client_id"),
@@ -1167,7 +1181,7 @@ func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
 		}
 		var reauthErr *domainprovider.AuthorizeReauthError
 		if errors.As(err, &reauthErr) {
-			setOIDCReauthCookie(c, accessCtx.SessionID)
+			setReauthCookie(c, h.reauth, oidcReauthCookieName, hostOIDCReauthCookieName, "/oauth2/authorize", accessCtx.SessionID)
 			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/login")+"?reauth=1&return_to="+url.QueryEscape(returnURI))
 			return
 		}
@@ -1225,21 +1239,21 @@ func oidcAuthorizeParams(c *gin.Context) (url.Values, string, bool) {
 	return params, returnURI, true
 }
 
-func setOIDCReauthCookie(c *gin.Context, sessionID string) {
-	setReauthCookie(c, oidcReauthCookieName, hostOIDCReauthCookieName, "/oauth2/authorize", sessionID)
-}
-
-func consumeOIDCReauthSatisfied(c *gin.Context, currentSessionID string) bool {
-	return consumeReauthCookie(c, oidcReauthCookieName, hostOIDCReauthCookieName, "/oauth2/authorize", currentSessionID)
-}
-
-func setReauthCookie(c *gin.Context, plainName, hostName, plainPath, sessionID string) {
+func setReauthCookie(c *gin.Context, signer reauthCookieService, plainName, hostName, plainPath, sessionID string) {
+	if signer == nil {
+		return
+	}
+	ts := strconv.FormatInt(time.Now().UnixMicro(), 10)
+	signature := signer.SignReauthCookie(plainName, ts+"|"+sessionID)
+	if len(signature) == 0 {
+		return
+	}
 	isHTTPS := requestIsHTTPS(c)
 	name, path := plainName, plainPath
 	if isHTTPS {
 		name, path = hostName, "/"
 	}
-	val := strconv.FormatInt(time.Now().UTC().Unix(), 10) + "." + strings.TrimSpace(sessionID)
+	val := ts + "." + sessionID + "." + base64.RawURLEncoding.EncodeToString(signature)
 	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     name,
@@ -1252,7 +1266,10 @@ func setReauthCookie(c *gin.Context, plainName, hostName, plainPath, sessionID s
 	})
 }
 
-func consumeReauthCookie(c *gin.Context, plainName, hostName, plainPath, currentSessionID string) bool {
+func consumeReauthCookie(c *gin.Context, signer reauthCookieService, plainName, hostName, plainPath, currentSessionID string) bool {
+	if signer == nil || currentSessionID == "" {
+		return false
+	}
 	isHTTPS := requestIsHTTPS(c)
 	name, path := plainName, plainPath
 	if isHTTPS {
@@ -1262,16 +1279,20 @@ func consumeReauthCookie(c *gin.Context, plainName, hostName, plainPath, current
 	if err != nil || !found || raw == "" {
 		return false
 	}
-	tsRaw, prevSession, ok := strings.Cut(raw, ".")
-	if !ok {
+	parts := strings.SplitN(raw, ".", 3)
+	if len(parts) != 3 || parts[1] == currentSessionID {
 		return false
 	}
-	issuedAt, err := strconv.ParseInt(tsRaw, 10, 64)
-	if err != nil || time.Now().UTC().Unix()-issuedAt > 300 {
+	timestamp, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
 		return false
 	}
-	currentSessionID = strings.TrimSpace(currentSessionID)
-	if currentSessionID == "" || currentSessionID == prevSession {
+	issuedAt := time.UnixMicro(timestamp)
+	age := time.Since(issuedAt)
+	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
+	userID := apiMiddleware.PrincipalFromContext(c).UserID
+	if err != nil || age < 0 || age > 5*time.Minute ||
+		!signer.VerifyReauthCookie(c.Request.Context(), plainName, parts[0]+"|"+parts[1], signature, userID, currentSessionID, issuedAt) {
 		return false
 	}
 	// #nosec G124 -- Secure follows TrustedRequestTLS so local HTTP dev works while HTTPS enforces Secure and __Host-.
@@ -1416,13 +1437,19 @@ func (h *oidcHandler) OIDCEndSession(c *gin.Context) {
 	}
 	principal := apiMiddleware.PrincipalFromContext(c)
 	accessCtx := apiMiddleware.AccessContextFromContext(c)
-	result, err := h.logout.EndSession(c.Request.Context(), issuerFromRequest(c, h.accessURL), domainprovider.EndSessionInput{
+	input := domainprovider.EndSessionInput{
 		IDTokenHint:           firstNonEmpty(c.PostForm("id_token_hint"), c.Query("id_token_hint")),
 		PostLogoutRedirectURI: firstNonEmpty(c.PostForm("post_logout_redirect_uri"), c.Query("post_logout_redirect_uri")),
 		State:                 firstNonEmpty(c.PostForm("state"), c.Query("state")),
 		CurrentUserID:         principal.UserID,
 		CurrentSessionID:      accessCtx.SessionID,
-	})
+	}
+	if input.IDTokenHint == "" && input.PostLogoutRedirectURI == "" && input.CurrentSessionID != "" {
+		if !h.confirmOIDCLogout(c, input.CurrentSessionID) {
+			return
+		}
+	}
+	result, err := h.logout.EndSession(c.Request.Context(), issuerFromRequest(c, h.accessURL), input)
 	if err != nil {
 		writeOIDCServiceError(c, apierrors.StatusCode(err), "invalid_request", err)
 		return
@@ -1446,6 +1473,31 @@ func (h *oidcHandler) OIDCEndSession(c *gin.Context) {
 		target.RawQuery = values.Encode()
 	}
 	c.Redirect(http.StatusFound, target.String())
+}
+
+func (h *oidcHandler) confirmOIDCLogout(c *gin.Context, sessionID string) bool {
+	const tokenField = "logout_confirmation"
+	confirmation, ok := h.logout.(oidcLogoutConfirmationService)
+	if !ok {
+		writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc logout confirmation is not configured")
+		return false
+	}
+	if c.Request.Method == http.MethodGet {
+		token := confirmation.IssueOIDCLogoutConfirmation(sessionID)
+		if token == "" {
+			writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc logout confirmation is unavailable")
+			return false
+		}
+		c.Header("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Confirm sign out</title><body><form method="post" action="/oauth2/logout"><input type="hidden" name="`+
+			tokenField+`" value="`+html.EscapeString(token)+`"><button type="submit">Sign out</button></form></body></html>`))
+		return false
+	}
+	if c.Request.Method != http.MethodPost || !confirmation.VerifyOIDCLogoutConfirmation(sessionID, c.PostForm(tokenField)) {
+		writeOIDCError(c, http.StatusBadRequest, "invalid_request", "invalid or expired logout confirmation")
+		return false
+	}
+	return true
 }
 
 func (h *oidcHandler) OIDCJWKS(c *gin.Context) {

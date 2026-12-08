@@ -142,8 +142,13 @@ func (s *Service) CompleteBrowserHandoff(ctx context.Context, handoffID, origin,
 		s.auditBrowserHandoff(ctx, actor, payload.ApplicationID, "deny", "user_inactive")
 		return domainportal.BrowserHandoffCompletion{}, domainidentity.AuthResult{}, err
 	}
-	mfaMeta, hasMFA := extractSessionMFAMetadata(sourceSession.Metadata)
-	result, err := s.issueAuthResultWithMetadata(ctx, principal, "desktop-handoff", mfaMeta)
+	authMeta, hasMFA := extractSessionAuthMetadata(sourceSession.Metadata)
+	authenticatedAt := sourceSession.AuthenticatedAt
+	if authenticatedAt.IsZero() {
+		// Legacy sessions without an authentication time must never satisfy freshness checks.
+		authenticatedAt = time.Unix(0, 0).UTC()
+	}
+	result, err := s.issueAuthResultAt(ctx, principal, "desktop-handoff", authMeta, authenticatedAt)
 	if err != nil {
 		s.auditBrowserHandoff(ctx, actor, payload.ApplicationID, "deny", "session_issue_failed")
 		return domainportal.BrowserHandoffCompletion{}, domainidentity.AuthResult{}, err
@@ -202,22 +207,16 @@ func (s *Service) validateBrowserHandoffSource(ctx context.Context, userID, sess
 	return session, nil
 }
 
-func extractSessionMFAMetadata(metadata map[string]any) (map[string]any, bool) {
-	if len(metadata) == 0 {
-		return nil, false
-	}
+func extractSessionAuthMetadata(metadata map[string]any) (map[string]any, bool) {
 	mfa, _ := metadata["mfa"].(bool)
-	if !mfa {
-		return nil, false
+	mfaAuthenticated, _ := metadata["mfaAuthenticated"].(bool)
+	out := make(map[string]any)
+	for _, key := range []string{"amr", "mfa", "mfaAuthenticated", "mfaAuthenticatedAt"} {
+		if value := metadata[key]; value != nil {
+			out[key] = value
+		}
 	}
-	out := map[string]any{"mfa": true}
-	if amr, ok := metadata["amr"]; ok && amr != nil {
-		out["amr"] = amr
-	}
-	if authAt, ok := metadata["mfaAuthenticatedAt"]; ok && authAt != nil {
-		out["mfaAuthenticatedAt"] = authAt
-	}
-	return out, true
+	return out, mfa || mfaAuthenticated
 }
 
 func decodeBrowserHandoffPayload(token domainidentity.EphemeralToken) (browserHandoffPayload, error) {

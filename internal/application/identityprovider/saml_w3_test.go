@@ -164,6 +164,20 @@ func TestW3SAMLPendingBindingForceAuthnPassiveTransientAndCertLifecycle(t *testi
 	repo.samlKeys = []domainprovider.SAMLSigningKey{initialKey}
 
 	resumed := assertW3SAMLPendingBindingAndForceAuthn(t, ctx, service, rt, users, baseRepo.provider.ID)
+	originalSP := baseRepo.samlSP
+	t.Run("resume rechecks current SP entity and ACS", func(t *testing.T) {
+		defer func() { baseRepo.samlSP = originalSP }()
+		resumed.ReauthSatisfied = true
+		baseRepo.samlSP.EntityID = "urn:example:new-sp"
+		if _, err := service.SAMLSSO(ctx, "https://soha.example", baseRepo.provider.ID, "plat-1", users.principal(), resumed); !errors.Is(err, apperrors.ErrInvalidArgument) {
+			t.Fatalf("resumed SSO accepted changed SP entity: %v", err)
+		}
+		baseRepo.samlSP = originalSP
+		baseRepo.samlSP.AssertionConsumerServiceURLs = []string{"https://sp.example.test/new-acs"}
+		if _, err := service.SAMLSSO(ctx, "https://soha.example", baseRepo.provider.ID, "plat-1", users.principal(), resumed); !errors.Is(err, apperrors.ErrInvalidArgument) {
+			t.Fatalf("resumed SSO accepted removed ACS: %v", err)
+		}
+	})
 	assertW3SAMLResumedAssertionAndPassive(t, ctx, service, rt, users, baseRepo.provider.ID, resumed)
 	assertW3SAMLCertSerialAndTwoStageRollover(t, ctx, service, repo, users, baseRepo.provider.ID, initialKey.ID)
 }

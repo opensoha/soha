@@ -26,6 +26,31 @@ const (
 	oidcProviderCacheTTL       = 15 * time.Minute
 )
 
+type federationTransport struct {
+	next          http.RoundTripper
+	allowLoopback bool
+}
+
+func (t federationTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Scheme != "https" {
+		ip := net.ParseIP(req.URL.Hostname())
+		if !t.allowLoopback || req.URL.Scheme != "http" || !ip.IsLoopback() {
+			return nil, errors.New("outbound identity endpoints must use HTTPS")
+		}
+	}
+	return t.next.RoundTrip(req)
+}
+
+func wrapFederationHTTPClient(client *http.Client, allowLoopback bool) *http.Client {
+	copy := *client
+	transport := copy.Transport
+	if transport == nil {
+		transport = http.DefaultTransport
+	}
+	copy.Transport = federationTransport{next: transport, allowLoopback: allowLoopback}
+	return &copy
+}
+
 func newSafeOAuthHTTPClient() *http.Client {
 	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
 	transport := &http.Transport{
@@ -48,7 +73,7 @@ func newSafeOAuthHTTPClient() *http.Client {
 		TLSHandshakeTimeout: 5 * time.Second,
 	}
 	return &http.Client{
-		Transport: transport,
+		Transport: federationTransport{next: transport},
 		Timeout:   defaultOAuthHTTPTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse

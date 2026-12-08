@@ -159,6 +159,9 @@ func validateAuthorizePKCE(client domainprovider.OIDCClient, codeChallenge, rawM
 func verifyPKCE(code domainprovider.AuthorizationCode, verifier string) error {
 	challenge := strings.TrimSpace(code.CodeChallenge)
 	if challenge == "" {
+		if verifier != "" {
+			return oauthInvalidGrantError("code_verifier requires a code_challenge", apperrors.ErrUnauthorized)
+		}
 		return nil
 	}
 	if !pkceVerifierPattern.MatchString(verifier) {

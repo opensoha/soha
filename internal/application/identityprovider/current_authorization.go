@@ -9,12 +9,19 @@ import (
 	"time"
 
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	domainprovider "github.com/opensoha/soha/internal/domain/identityprovider"
 	domainportal "github.com/opensoha/soha/internal/domain/providerportal"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/requestctx"
 )
 
 const oidcAuthorizationSourceKey = "authorizationSourceIp"
+const oidcOfflineMFAKind = "oidc_offline_mfa"
+
+type oidcOfflineMFAStore interface {
+	CreateEphemeralToken(context.Context, domainidentity.EphemeralToken) error
+	GetEphemeralToken(context.Context, string, string) (domainidentity.EphemeralToken, error)
+}
 
 func canonicalAuthorizationSource(raw string) string {
 	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
@@ -28,9 +35,11 @@ func (s *Service) currentApplicationAccess(ctx context.Context, userID string, a
 	return s.currentApplicationAccessFrom(ctx, userID, application, sessionID, requestctx.FromContext(ctx).SourceIP)
 }
 
-// currentApplicationAccessFrom never treats a cached principal or an earlier MFA
-// decision as current proof. Missing legacy session bindings carry no MFA proof.
 func (s *Service) currentApplicationAccessFrom(ctx context.Context, userID string, application domainportal.Application, sessionID, sourceIP string) (domainidentity.Principal, error) {
+	return s.currentApplicationAccessWithMFA(ctx, userID, application, sessionID, sourceIP, false)
+}
+
+func (s *Service) currentApplicationAccessWithMFA(ctx context.Context, userID string, application domainportal.Application, sessionID, sourceIP string, offlineMFA bool) (domainidentity.Principal, error) {
 	principal, err := s.loadPrincipal(ctx, userID)
 	if err != nil {
 		return domainidentity.Principal{}, err
@@ -38,7 +47,7 @@ func (s *Service) currentApplicationAccessFrom(ctx context.Context, userID strin
 	if application.Status != domainportal.ApplicationStatusEnabled {
 		return domainidentity.Principal{}, fmt.Errorf("%w: application is disabled", apperrors.ErrAccessDenied)
 	}
-	access := domainportal.AccessPolicyContext{SourceIP: sourceIP, Now: time.Now().UTC()}
+	access := domainportal.AccessPolicyContext{SourceIP: sourceIP, Now: time.Now().UTC(), MFAAuthenticated: offlineMFA}
 	if strings.TrimSpace(sessionID) != "" {
 		session, err := s.users.GetAuthSessionByID(ctx, sessionID)
 		if err != nil {
@@ -56,6 +65,10 @@ func (s *Service) currentApplicationAccessFrom(ctx context.Context, userID strin
 }
 
 func (s *Service) currentOIDCAccess(ctx context.Context, clientID, providerID, userID, platformSessionID, authorizationSourceIP string) (domainidentity.Principal, error) {
+	return s.currentOIDCAccessWithMFA(ctx, clientID, providerID, userID, platformSessionID, authorizationSourceIP, false)
+}
+
+func (s *Service) currentOIDCAccessWithMFA(ctx context.Context, clientID, providerID, userID, platformSessionID, authorizationSourceIP string, offlineMFA bool) (domainidentity.Principal, error) {
 	client, err := s.repo.GetOIDCClientByClientID(ctx, clientID)
 	if err != nil {
 		return domainidentity.Principal{}, err
@@ -74,7 +87,7 @@ func (s *Service) currentOIDCAccess(ctx context.Context, clientID, providerID, u
 	if err != nil {
 		return domainidentity.Principal{}, err
 	}
-	return s.currentApplicationAccessFrom(ctx, userID, application, platformSessionID, authorizationSourceIP)
+	return s.currentApplicationAccessWithMFA(ctx, userID, application, platformSessionID, authorizationSourceIP, offlineMFA)
 }
 
 func (s *Service) validateCurrentOIDCSession(ctx context.Context, sessionID, clientID, userID string) error {
@@ -85,15 +98,60 @@ func (s *Service) validateCurrentOIDCSession(ctx context.Context, sessionID, cli
 	if session.ClientID != clientID || session.UserID != userID {
 		return fmt.Errorf("%w: oidc session is invalid", apperrors.ErrUnauthorized)
 	}
+	_, _, err = s.currentOIDCSessionAccess(ctx, session)
+	return err
+}
+
+func (s *Service) currentOIDCSessionAccess(ctx context.Context, session domainprovider.OIDCSession) (domainidentity.Principal, []string, error) {
 	platformSessionID := session.PlatformSessionID
 	if session.PlatformSessionBound && strings.TrimSpace(platformSessionID) == "" {
-		return fmt.Errorf("%w: platform session is invalid", apperrors.ErrUnauthorized)
+		return domainidentity.Principal{}, nil, fmt.Errorf("%w: platform session is invalid", apperrors.ErrUnauthorized)
 	}
+	amr := []string{"pwd"}
 	if session.OfflineAccess && !session.PlatformSessionBound {
 		platformSessionID = ""
+		var err error
+		amr, err = s.offlineOIDCAMR(ctx, session.ID)
+		if err != nil {
+			return domainidentity.Principal{}, nil, err
+		}
 	}
-	_, err = s.currentOIDCAccess(ctx, clientID, session.ProviderID, userID, platformSessionID, session.AuthorizationSourceIP)
-	return err
+	principal, err := s.currentOIDCAccessWithMFA(ctx, session.ClientID, session.ProviderID, session.UserID, platformSessionID, session.AuthorizationSourceIP, containsString(amr, "mfa"))
+	return principal, amr, err
+}
+
+func (s *Service) createOIDCSession(ctx context.Context, session domainprovider.OIDCSession, refreshToken *domainprovider.OIDCRefreshToken, amr []string) error {
+	if session.OfflineAccess && session.PlatformSessionID != "" && containsString(amr, "mfa") {
+		store, ok := s.users.(oidcOfflineMFAStore)
+		if !ok {
+			return fmt.Errorf("%w: offline OIDC MFA storage is unavailable", apperrors.ErrUnsupportedOperation)
+		}
+		// A proof written before session creation can only authorize an active session with the same ID.
+		if err := store.CreateEphemeralToken(ctx, domainidentity.EphemeralToken{
+			Token: session.ID, Kind: oidcOfflineMFAKind, Payload: map[string]any{"amr": amr}, ExpiresAt: session.ExpiresAt,
+		}); err != nil {
+			return fmt.Errorf("store offline OIDC MFA proof: %w", err)
+		}
+	}
+	if err := s.repo.CreateOIDCSession(ctx, session, refreshToken); err != nil {
+		return fmt.Errorf("create oidc session: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) offlineOIDCAMR(ctx context.Context, sessionID string) ([]string, error) {
+	store, ok := s.users.(oidcOfflineMFAStore)
+	if !ok {
+		return []string{"pwd"}, nil
+	}
+	proof, err := store.GetEphemeralToken(ctx, sessionID, oidcOfflineMFAKind)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return []string{"pwd"}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load offline OIDC MFA proof: %w", err)
+	}
+	return authorizationCodeAMR(proof.Payload), nil
 }
 
 // A refresh/code exchange cannot perform interactive step-up authentication.

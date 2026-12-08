@@ -8,8 +8,10 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	appidentityprovider "github.com/opensoha/soha/internal/application/identityprovider"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainprovider "github.com/opensoha/soha/internal/domain/identityprovider"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -17,10 +19,38 @@ import (
 
 type w2OIDCStub struct {
 	stubProviderPortalIdentityProvider
+	reauthCookieService
 	tokenFunc      func(context.Context, string, domainprovider.TokenInput) (domainprovider.TokenResponse, error)
 	userInfoFunc   func(context.Context, string, string) (domainprovider.UserInfoResponse, error)
 	endSessionFunc func(context.Context, string, domainprovider.EndSessionInput) (domainprovider.EndSessionResult, error)
 	jwksFunc       func(context.Context) (domainprovider.JWKS, error)
+}
+
+type reauthTestUsers struct {
+	appidentityprovider.UserRepository
+}
+
+type logoutTestUsers struct {
+	appidentityprovider.UserRepository
+	revoked []string
+}
+
+func (u *logoutTestUsers) RevokeSessionByID(_ context.Context, sessionID string) error {
+	u.revoked = append(u.revoked, sessionID)
+	return nil
+}
+
+func (reauthTestUsers) GetAuthSessionByID(_ context.Context, id string) (domainidentity.Session, error) {
+	now := time.Now().UTC()
+	authenticatedAt := now
+	if id == "sess-stale" {
+		authenticatedAt = now.Add(-time.Minute)
+	}
+	return domainidentity.Session{ID: id, UserID: "user-1", Status: "active", ExpiresAt: now.Add(time.Hour), AuthenticatedAt: authenticatedAt}, nil
+}
+
+func (reauthTestUsers) GetAuthzState(context.Context, string) (domainidentity.AuthzState, error) {
+	return domainidentity.AuthzState{Status: "active"}, nil
 }
 
 func (s *w2OIDCStub) Token(ctx context.Context, issuer string, input domainprovider.TokenInput) (domainprovider.TokenResponse, error) {
@@ -57,6 +87,7 @@ func newW2OIDCHandlerTestRouter() (*gin.Engine, *domainprovider.TokenInput, *str
 	var gotUserInfoToken string
 	var gotAuthorizeInput domainprovider.AuthorizeInput
 	stub := &w2OIDCStub{
+		reauthCookieService: appidentityprovider.New(nil, reauthTestUsers{}, nil, nil, "reauth-test-key"),
 		stubProviderPortalIdentityProvider: stubProviderPortalIdentityProvider{
 			authorizeFunc: func(_ context.Context, _ string, _ domainidentity.Principal, input domainprovider.AuthorizeInput) (domainprovider.AuthorizeResult, error) {
 				gotAuthorizeInput = input
@@ -197,6 +228,25 @@ func assertW2OIDCAuthorizeAndReauth(t *testing.T, r *gin.Engine, gotAuthorizeInp
 	if reauthCookie == nil {
 		t.Fatal("expected soha_oidc_reauth cookie on reauth redirect")
 	}
+	for _, tc := range []struct {
+		name, session, cookie string
+	}{
+		{"forged signature", "sess-new", reauthCookie.Value + "x"},
+		{"altered previous session", "sess-new", strings.Replace(reauthCookie.Value, ".sess-old.", ".different.", 1)},
+		{"previous session", "sess-old", reauthCookie.Value},
+		{"distinct stale session", "sess-stale", reauthCookie.Value},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/oauth2/authorize?response_type=code&client_id=c1&redirect_uri=https://app.example/cb&scope=openid&prompt=login", nil)
+			req.Header.Set("X-Test-Session", tc.session)
+			req.AddCookie(&http.Cookie{Name: reauthCookie.Name, Value: tc.cookie})
+			r.ServeHTTP(rec, req)
+			if gotAuthorizeInput.ReauthSatisfied || !strings.Contains(rec.Header().Get("Location"), "/login?reauth=1") {
+				t.Fatalf("reauthentication bypassed: status=%d, location=%q", rec.Code, rec.Header().Get("Location"))
+			}
+		})
+	}
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/oauth2/authorize?response_type=code&client_id=c1&redirect_uri=https://app.example/cb&scope=openid&prompt=login", nil)
 	req.Header.Set("X-Test-Session", "sess-new")
@@ -234,5 +284,62 @@ func assertW2OIDCUserInfoAndLogout(t *testing.T, r *gin.Engine, gotUserInfoToken
 	setCookies := strings.Join(rec.Header().Values("Set-Cookie"), "\n")
 	if !strings.Contains(setCookies, "soha_refresh_token=;") || !strings.Contains(setCookies, "soha_protocol_access_token=;") || !strings.Contains(setCookies, proxySessionCookieName+"=;") {
 		t.Fatalf("logout did not clear cookies: %q", setCookies)
+	}
+}
+
+func TestOIDCLogoutWithoutHintConfirmsBrowserSession(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	users := &logoutTestUsers{}
+	service := appidentityprovider.New(nil, users, nil, nil, "logout-test-key")
+	handler := New(Services{OIDCLogout: service})
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("principal", domainidentity.Principal{UserID: "user-1"})
+		c.Set("access_context", domainidentity.AccessContext{TokenKind: "session_access", SessionID: c.GetHeader("X-Test-Session")})
+		c.Next()
+	})
+	router.GET("/oauth2/logout", handler.OIDCEndSession)
+	router.POST("/oauth2/logout", handler.OIDCEndSession)
+	request := func(method, path, session, form string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(method, path, strings.NewReader(form))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-Test-Session", session)
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	const path, session = "/oauth2/logout", "browser-session"
+	get := request(http.MethodGet, path, session, "")
+	if get.Code != http.StatusOK || get.Header().Get("Content-Type") != "text/html; charset=utf-8" ||
+		get.Header().Get("Cache-Control") != "no-store" || len(get.Result().Cookies()) != 0 || len(users.revoked) != 0 {
+		t.Fatalf("confirmation GET: status=%d, headers=%v, revoked=%v", get.Code, get.Header(), users.revoked)
+	}
+	body := get.Body.String()
+	_, value, ok := strings.Cut(body, `name="logout_confirmation" value="`)
+	token, _, closed := strings.Cut(value, `"`)
+	if !ok || !closed || token == "" || !strings.Contains(body, `method="post" action="/oauth2/logout"`) {
+		t.Fatal("confirmation page is missing its POST form or token")
+	}
+	form := url.Values{"logout_confirmation": {token}}.Encode()
+	for _, tc := range []struct{ name, session, path, form string }{
+		{"missing", session, path, ""},
+		{"tampered", session, path, "logout_confirmation=x" + url.QueryEscape(token)},
+		{"different browser session", "other-session", path, form},
+		{"query token", session, path + "?" + form, ""},
+		{"redirect without hint", session, path + "?post_logout_redirect_uri=https://app.example/logout", form},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := request(http.MethodPost, tc.path, tc.session, tc.form)
+			if rec.Code != http.StatusBadRequest || len(rec.Result().Cookies()) != 0 || len(users.revoked) != 0 {
+				t.Fatalf("rejected POST: status=%d, cookie writes=%d, revoked=%v", rec.Code, len(rec.Result().Cookies()), users.revoked)
+			}
+			if tc.name == "redirect without hint" && !strings.Contains(rec.Body.String(), "id_token_hint is required") {
+				t.Fatalf("missing redirect validation error: %s", rec.Body)
+			}
+		})
+	}
+	post := request(http.MethodPost, path, session, form)
+	if post.Code != http.StatusOK || len(post.Result().Cookies()) == 0 || len(users.revoked) != 1 || users.revoked[0] != session {
+		t.Fatalf("confirmed POST: status=%d, cookie writes=%d, revoked=%v", post.Code, len(post.Result().Cookies()), users.revoked)
 	}
 }

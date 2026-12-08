@@ -35,9 +35,11 @@ func (r *authorizationRepo) GetActiveSigningKey(ctx context.Context, id string) 
 
 type authorizationUsers struct {
 	memoryUsers
+	oidcTestProofStore
 	teams      []string
 	sessionErr error
 	disabled   bool
+	mfa        bool
 }
 
 func (u *authorizationUsers) ListTeams(context.Context, string) ([]string, error) {
@@ -54,7 +56,29 @@ func (u *authorizationUsers) GetAuthSessionByID(ctx context.Context, id string) 
 	if u.sessionErr != nil {
 		return domainidentity.Session{}, u.sessionErr
 	}
-	return u.memoryUsers.GetAuthSessionByID(ctx, id)
+	session, err := u.memoryUsers.GetAuthSessionByID(ctx, id)
+	session.Metadata = map[string]any{"mfa": u.mfa}
+	return session, err
+}
+
+type oidcTestProofStore struct {
+	offlineMFA map[string]domainidentity.EphemeralToken
+}
+
+func (u *oidcTestProofStore) CreateEphemeralToken(_ context.Context, token domainidentity.EphemeralToken) error {
+	if u.offlineMFA == nil {
+		u.offlineMFA = make(map[string]domainidentity.EphemeralToken)
+	}
+	u.offlineMFA[token.Token] = token
+	return nil
+}
+
+func (u *oidcTestProofStore) GetEphemeralToken(_ context.Context, id, kind string) (domainidentity.EphemeralToken, error) {
+	token := u.offlineMFA[id]
+	if token.Kind != kind || !token.ExpiresAt.After(time.Now()) {
+		return domainidentity.EphemeralToken{}, apperrors.ErrNotFound
+	}
+	return token, nil
 }
 
 const testAuthzPKCEVerifier = "0123456789abcdefghijklmnopqrstuvwxyz-._~ABC"
@@ -92,6 +116,34 @@ func authorizationCodeInput(a domainprovider.AuthorizeResult) domainprovider.Tok
 }
 func refreshInput(token string) domainprovider.TokenInput {
 	return domainprovider.TokenInput{GrantType: "refresh_token", RefreshToken: token, ClientID: "client-1", ClientSecret: "secret-1"}
+}
+
+func TestOfflineOIDCMFAAuthorizationSurvivesBrowserLogoutAndRechecksPolicy(t *testing.T) {
+	svc, repo, users, _ := authorizationFixture(t)
+	ctx := t.Context()
+	const issuer = "https://soha.example"
+	users.mfa = true
+	repo.app.Metadata = map[string]any{"accessPolicy": map[string]any{"requireMfa": true}}
+	authorization, err := svc.Authorize(ctx, issuer, users.principal(), domainprovider.AuthorizeInput{
+		ResponseType: "code", ClientID: "client-1", RedirectURI: "https://app.example/callback", Scope: "openid offline_access",
+		CodeChallenge: pkceChallenge(testAuthzPKCEVerifier), CodeChallengeMethod: "S256", PlatformSessionID: "platform-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens := exchangeAuthorization(t, svc, authorization)
+	users.revokedSessionID = "platform-1"
+	if _, err := svc.UserInfo(ctx, issuer, tokens.AccessToken); err != nil {
+		t.Fatalf("offline UserInfo after browser logout: %v", err)
+	}
+	refreshed, err := svc.Token(ctx, issuer, refreshInput(tokens.RefreshToken))
+	if err != nil || refreshed.RefreshToken == "" {
+		t.Fatalf("offline MFA refresh failed: %v", err)
+	}
+	repo.app.Assignments = repo.app.Assignments[1:]
+	if _, err := svc.Token(ctx, issuer, refreshInput(refreshed.RefreshToken)); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("refresh after assignment removal: %v", err)
+	}
 }
 
 func TestCurrentAuthorizationRevocationMatrix(t *testing.T) {

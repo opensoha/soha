@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"net/url"
 	"strings"
@@ -122,20 +123,54 @@ func (s *Service) HandleSAMLResponse(ctx context.Context, providerID, encodedRes
 		return "", fmt.Errorf("%w: saml provider mismatch", apperrors.ErrUnauthorized)
 	}
 	linkUserID, _ := state.Payload["linkUserId"].(string)
-	if err := verifyAccountLinkActor(ctx, state.Payload, linkUserID); err != nil {
+	deferLink := linkUserID != "" && domainidentity.FederationActorUserIDFromContext(ctx) == ""
+	if deferLink {
+		if expected, _ := state.Payload["txHash"].(string); strings.TrimSpace(expected) == "" {
+			return "", fmt.Errorf("%w: SAML account link is not bound to a browser transaction", apperrors.ErrUnauthorized)
+		}
+	} else if err := verifyAccountLinkActor(ctx, state.Payload, linkUserID); err != nil {
 		return "", err
 	}
 	provider, err := s.resolveLoginProvider(ctx, providerID)
 	if err != nil || !provider.Enabled || provider.Type != "saml" {
 		return "", fmt.Errorf("%w: saml login provider is unavailable", apperrors.ErrNotFound)
 	}
-	requestID, _ := state.Payload["requestId"].(string)
+	assertion, err := s.consumeSAMLAssertion(ctx, provider, encodedResponse, state.Payload)
+	if err != nil {
+		return "", err
+	}
+	completion, err := desktopCompletionFromState(state.Payload)
+	if err != nil {
+		return "", err
+	}
+	profile := samlProfile(provider, assertion)
+	if deferLink {
+		return s.stageSAMLAccountLink(ctx, provider.ID, linkUserID, completion.ReturnTo, profile)
+	}
+	if linkUserID != "" {
+		return s.finishSAMLAccountLink(ctx, provider, linkUserID, completion.ReturnTo, profile)
+	}
+	var principal domainidentity.Principal
+	err = s.withSAMLIdentityTransaction(ctx, provider.ID, profile.ID, func(ctx context.Context) error {
+		var err error
+		principal, err = s.reconcileExternalUser(ctx, provider, profile)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	redirectURL, _, err := s.completeFederatedLogin(ctx, principal, provider, completion)
+	return redirectURL, err
+}
+
+func (s *Service) consumeSAMLAssertion(ctx context.Context, provider domainsettings.LoginProviderSettings, encodedResponse string, payload map[string]any) (SAMLAssertion, error) {
+	requestID, _ := payload["requestId"].(string)
 	assertion, err := s.saml.Validate(ctx, provider, encodedResponse, requestID)
 	if err != nil {
-		return "", fmt.Errorf("%w: invalid saml response", apperrors.ErrUnauthorized)
+		return SAMLAssertion{}, fmt.Errorf("%w: invalid saml response", apperrors.ErrUnauthorized)
 	}
 	if strings.TrimSpace(assertion.ID) == "" || strings.TrimSpace(assertion.Subject) == "" {
-		return "", fmt.Errorf("%w: saml assertion subject is missing", apperrors.ErrUnauthorized)
+		return SAMLAssertion{}, fmt.Errorf("%w: saml assertion subject is missing", apperrors.ErrUnauthorized)
 	}
 	replayTTL := samlAssertionReplayExpiry(assertion.NotOnOrAfter, time.Now().UTC())
 	scopedReplayKey := "saml_assertion:" + provider.ID + ":" + assertion.ID
@@ -145,25 +180,96 @@ func (s *Service) HandleSAMLResponse(ctx context.Context, providerID, encodedRes
 		Payload:   map[string]any{"providerId": provider.ID},
 		ExpiresAt: replayTTL,
 	}); err != nil {
-		return "", fmt.Errorf("%w: saml assertion was already consumed", apperrors.ErrUnauthorized)
+		return SAMLAssertion{}, fmt.Errorf("%w: saml assertion was already consumed", apperrors.ErrUnauthorized)
 	}
-	completion, err := desktopCompletionFromState(state.Payload)
+	return assertion, nil
+}
+
+func (s *Service) stageSAMLAccountLink(ctx context.Context, providerID, userID, returnTo string, profile genericProfile) (string, error) {
+	ticket := uuid.NewString()
+	err := s.ephemeralTokens.CreateEphemeralToken(ctx, domainidentity.EphemeralToken{
+		Token: ticket, Kind: samlLinkTicketKind, ExpiresAt: time.Now().UTC().Add(2 * time.Minute),
+		Payload: map[string]any{
+			"providerId": providerID, "userId": userID, "returnTo": returnTo,
+			"subject": profile.ID, "profile": profile.Raw,
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("store SAML link ticket: %w", err)
+	}
+	return "/api/v1/auth/login/" + url.PathEscape(providerID) + "/callback?saml_link_ticket=" + url.QueryEscape(ticket), nil
+}
+
+func (s *Service) CompleteSAMLAccountLink(ctx context.Context, providerID, ticket string, principal domainidentity.Principal) (string, error) {
+	if principal.UserID == "" {
+		return "", fmt.Errorf("%w: sign in to complete SAML account linking", apperrors.ErrUnauthorized)
+	}
+	pending, err := s.ephemeralTokens.GetEphemeralToken(ctx, ticket, samlLinkTicketKind)
+	if err != nil {
+		return "", fmt.Errorf("%w: SAML link ticket is missing or expired", apperrors.ErrUnauthorized)
+	}
+	if pending.Payload["providerId"] != providerID || pending.Payload["userId"] != principal.UserID {
+		return "", fmt.Errorf("%w: SAML account link must be completed by the initiating user", apperrors.ErrAccessDenied)
+	}
+	provider, err := s.resolveLoginProvider(ctx, providerID)
+	if err != nil || !provider.Enabled || provider.Type != "saml" {
+		return "", fmt.Errorf("%w: saml login provider is unavailable", apperrors.ErrNotFound)
+	}
+	subject, _ := pending.Payload["subject"].(string)
+	returnTo, _ := pending.Payload["returnTo"].(string)
+	profile, _ := pending.Payload["profile"].(map[string]any)
+	redirect, err := linkedIdentityRedirect(returnTo, providerID)
 	if err != nil {
 		return "", err
 	}
-	profile := samlProfile(provider, assertion)
-	if linkUserID, _ := state.Payload["linkUserId"].(string); strings.TrimSpace(linkUserID) != "" {
-		if err := s.linkExternalIdentity(ctx, linkUserID, provider, profile); err != nil {
-			return "", err
+	err = s.withSAMLIdentityTransaction(ctx, providerID, subject, func(ctx context.Context) error {
+		if _, err := s.ephemeralTokens.ConsumeEphemeralToken(ctx, ticket, samlLinkTicketKind); err != nil {
+			return fmt.Errorf("%w: SAML link ticket is missing or expired", apperrors.ErrUnauthorized)
 		}
-		return linkedIdentityRedirect(completion.ReturnTo, provider.ID)
-	}
-	principal, err := s.reconcileExternalUser(ctx, provider, profile)
+		return s.linkSAMLIdentity(ctx, principal.UserID, provider, genericProfile{ID: subject, Raw: profile})
+	})
+	return redirect, err
+}
+
+func (s *Service) finishSAMLAccountLink(ctx context.Context, provider domainsettings.LoginProviderSettings, userID, returnTo string, profile genericProfile) (string, error) {
+	redirect, err := linkedIdentityRedirect(returnTo, provider.ID)
 	if err != nil {
 		return "", err
 	}
-	redirectURL, _, err := s.completeFederatedLogin(ctx, principal, provider, completion)
-	return redirectURL, err
+	err = s.withSAMLIdentityTransaction(ctx, provider.ID, profile.ID, func(ctx context.Context) error {
+		return s.linkSAMLIdentity(ctx, userID, provider, profile)
+	})
+	return redirect, err
+}
+
+func (s *Service) linkSAMLIdentity(ctx context.Context, userID string, provider domainsettings.LoginProviderSettings, profile genericProfile) error {
+	if _, err := s.requireActiveAuthzState(ctx, userID); err != nil {
+		return err
+	}
+	return s.linkExternalIdentity(ctx, userID, provider, profile)
+}
+
+func (s *Service) withSAMLIdentityTransaction(ctx context.Context, providerID, subject string, apply func(context.Context) error) error {
+	store, ok := s.ephemeralTokens.(interface {
+		WithinCLITransaction(context.Context, func(context.Context) error) error
+	})
+	if !ok {
+		return fmt.Errorf("%w: SAML identity transactions are unavailable", apperrors.ErrUnsupportedOperation)
+	}
+	// The unique token row serializes ownership changes across SAML logins and links.
+	lockID := fmt.Sprintf("saml_identity:%x", sha256.Sum256([]byte(url.QueryEscape(providerID)+":"+subject)))
+	return store.WithinCLITransaction(ctx, func(ctx context.Context) error {
+		if err := s.ephemeralTokens.CreateEphemeralToken(ctx, domainidentity.EphemeralToken{
+			Token: lockID, Kind: samlIdentityLockKind, ExpiresAt: time.Now().UTC().Add(24 * time.Hour),
+		}); err != nil {
+			return err
+		}
+		if err := apply(ctx); err != nil {
+			return err
+		}
+		_, err := s.ephemeralTokens.ConsumeEphemeralToken(ctx, lockID, samlIdentityLockKind)
+		return err
+	})
 }
 
 func samlAssertionReplayExpiry(notOnOrAfter, now time.Time) time.Time {
@@ -221,7 +327,9 @@ func samlProfile(provider domainsettings.LoginProviderSettings, assertion SAMLAs
 }
 
 const (
-	samlStateKind     = "saml_state"
-	samlAssertionKind = "saml_assertion"
-	samlPostFormKind  = "saml_post_form"
+	samlStateKind        = "saml_state"
+	samlAssertionKind    = "saml_assertion"
+	samlPostFormKind     = "saml_post_form"
+	samlLinkTicketKind   = "saml_link_ticket"
+	samlIdentityLockKind = "saml_identity_lock"
 )
