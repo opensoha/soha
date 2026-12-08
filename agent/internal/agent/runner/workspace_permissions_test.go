@@ -126,7 +126,9 @@ func TestOwnedByCurrentUIDRejectsForeignOwner(t *testing.T) {
 	rawUID := os.Getuid()
 	if rawUID < 0 || rawUID > math.MaxUint32 {
 		t.Skip("process UID is outside uint32 range")
+		return
 	}
+	// #nosec G115 -- Bounded to [0, math.MaxUint32] by the guard above.
 	uid := uint32(rawUID)
 	if ownedByCurrentUID(fixtureDirectoryOwner{uid: uid + 1}) {
 		t.Fatal("another UID was treated as the current process owner")
