@@ -8,5 +8,5 @@ use (
 )
 
 replace (
-	github.com/opensoha/soha/contracts v0.2.5 => ./contracts
+	github.com/opensoha/soha/contracts v0.2.6 => ./contracts
 )

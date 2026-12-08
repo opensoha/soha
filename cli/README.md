@@ -96,7 +96,7 @@ create another sibling workspace or silently fall back to a published SDK.
 ## Contracts Compatibility
 
 `soha-cli` treats `github.com/opensoha/soha/contracts` as its public API source.
-This module pins SDK `v0.2.5` in `go.mod` and uses Root `contracts/` for
+This module pins SDK `v0.2.6` in `go.mod` and uses Root `contracts/` for
 internal source validation. Independent distribution is qualified with the
 declared public module and `GOWORK=off`. Contract upgrades use the same compatibility matrix.
 
