@@ -257,7 +257,13 @@ func TestSAMLLinkPOSTRedirectsToGETWithProtocolCookie(t *testing.T) {
 		t.Fatalf("unauthenticated SAML link: status=%d, ticket=%q", res.Code, stub.linkTicket)
 	}
 	get := httptest.NewRequest(http.MethodGet, callback, nil)
-	get.AddCookie(&http.Cookie{Name: apiMiddleware.ProtocolAccessCookieName, Value: "browser-access"})
+	get.AddCookie(&http.Cookie{
+		Name:     apiMiddleware.ProtocolAccessCookieName,
+		Value:    "browser-access",
+		Secure:   true,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
 	res = httptest.NewRecorder()
 	router.ServeHTTP(res, get)
 	if res.Code != http.StatusSeeOther || stub.linkUserID != "initiator" || stub.linkTicket != "link-ticket" ||

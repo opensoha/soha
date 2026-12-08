@@ -2010,11 +2010,14 @@ func preparePrivateDir(root, path string, tightenExisting bool) error {
 	}
 
 	// The trailing separator requires a directory even if the path changed after Lstat.
+	// #nosec G304 -- Path is a validated local workspace directory verified by Lstat above.
 	dir, err := os.Open(path + string(os.PathSeparator))
 	if err != nil {
 		return err
 	}
-	defer dir.Close()
+	defer func() {
+		_ = dir.Close()
+	}()
 	opened, err := dir.Stat()
 	if err != nil {
 		return err

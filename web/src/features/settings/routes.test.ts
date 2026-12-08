@@ -6,7 +6,9 @@ const routePages = vi.hoisted(() => ({
   branding: () => null,
   login: () => null,
   overview: () => null,
+  personalTokens: () => null,
   runtimeConfiguration: () => null,
+  serviceAccounts: () => null,
   sourceConnections: () => null,
   sourceConnectionDetail: () => null,
 }))
@@ -15,8 +17,14 @@ vi.mock('./backup/page', () => ({ ControlPlaneBackupSettingsPage: routePages.bac
 vi.mock('./branding/page', () => ({ BrandingSettingsPage: routePages.branding }))
 vi.mock('./identity/page', () => ({ LoginSettingsPage: routePages.login }))
 vi.mock('./overview/page', () => ({ SettingsOverviewPage: routePages.overview }))
+vi.mock('./personal-tokens/page', () => ({
+  SettingsPersonalTokensPage: routePages.personalTokens,
+}))
 vi.mock('./runtime-configuration/page', () => ({
   RuntimeConfigurationPage: routePages.runtimeConfiguration,
+}))
+vi.mock('./service-accounts/page', () => ({
+  SettingsServiceAccountsPage: routePages.serviceAccounts,
 }))
 vi.mock('./system-integrations/source-list-page', () => ({
   SourceConnectionsPage: routePages.sourceConnections,
@@ -49,9 +57,11 @@ describe('Settings route manifest', () => {
       loaded.set(route.meta.path, (await route.load()).default)
     }
 
-    expect(pageRoutes).toHaveLength(8)
+    expect(pageRoutes).toHaveLength(10)
     expect(loaded.get('/settings/overview')).toBe(routePages.overview)
     expect(loaded.get('/settings/login')).toBe(routePages.login)
+    expect(loaded.get('/settings/service-accounts')).toBe(routePages.serviceAccounts)
+    expect(loaded.get('/settings/personal-tokens')).toBe(routePages.personalTokens)
     expect(loaded.get('/settings/branding')).toBe(routePages.branding)
     expect(loaded.get('/settings/backup')).toBe(routePages.backup)
     expect(settingsRoutes.find((route) => route.meta.id === 'settings-backup')?.meta).toMatchObject({
