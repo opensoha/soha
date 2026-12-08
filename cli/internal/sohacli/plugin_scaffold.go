@@ -459,7 +459,7 @@ func pluginScaffoldDesktopDescriptor(pluginID, version, bundleMode, schemaVersio
 func pluginScaffoldBackend(slot, pluginID string) (string, string) {
 	goMod := "module example.com/" + pluginID + "\n\ngo 1.27.4\n"
 	if slot == plugins.SlotStorageDriver {
-		goMod += "\nrequire github.com/opensoha/soha/contracts v0.2.5\n"
+		goMod += "\nrequire github.com/opensoha/soha/contracts v0.2.6\n"
 		return pluginScaffoldStorageBackend, goMod
 	}
 	preamble := "// Minimal JSON-lines provider scaffold for the " + slot + " slot.\n" +
