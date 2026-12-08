@@ -23792,6 +23792,8 @@ export interface components {
             scopeRules?: string[];
             enabled: boolean;
             scopes?: string[];
+            /** @enum {string} */
+            source?: "builtin" | "custom" | "plugin";
         };
         AISettings: {
             workbenchModel: components["schemas"]["AIWorkbenchModelSettings"];
@@ -24906,6 +24908,8 @@ export interface components {
             capabilityRefs?: string[];
             blueprintRefs?: string[];
             scopeRules?: string[];
+            /** @enum {string} */
+            source?: "builtin" | "custom" | "plugin";
         };
         WorkbenchCatalogDataSource: {
             id: string;

@@ -258,6 +258,27 @@ func (e AIProductionOperationInputKind) Valid() bool {
 	}
 }
 
+// Defines values for AISkillSettingsSource.
+const (
+	AISkillSettingsSourceBuiltin AISkillSettingsSource = "builtin"
+	AISkillSettingsSourceCustom  AISkillSettingsSource = "custom"
+	AISkillSettingsSourcePlugin  AISkillSettingsSource = "plugin"
+)
+
+// Valid indicates whether the value is a known member of the AISkillSettingsSource enum.
+func (e AISkillSettingsSource) Valid() bool {
+	switch e {
+	case AISkillSettingsSourceBuiltin:
+		return true
+	case AISkillSettingsSourceCustom:
+		return true
+	case AISkillSettingsSourcePlugin:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccessPolicyEffect.
 const (
 	AccessPolicyEffectAllow AccessPolicyEffect = "allow"
@@ -16845,6 +16866,27 @@ func (e WorkbenchSessionMetadataMode) Valid() bool {
 	}
 }
 
+// Defines values for WorkbenchSkillSource.
+const (
+	WorkbenchSkillSourceBuiltin WorkbenchSkillSource = "builtin"
+	WorkbenchSkillSourceCustom  WorkbenchSkillSource = "custom"
+	WorkbenchSkillSourcePlugin  WorkbenchSkillSource = "plugin"
+)
+
+// Valid indicates whether the value is a known member of the WorkbenchSkillSource enum.
+func (e WorkbenchSkillSource) Valid() bool {
+	switch e {
+	case WorkbenchSkillSourceBuiltin:
+		return true
+	case WorkbenchSkillSourceCustom:
+		return true
+	case WorkbenchSkillSourcePlugin:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkbenchSourceKind.
 const (
 	WorkbenchSourceKindAudit    WorkbenchSourceKind = "audit"
@@ -19369,19 +19411,23 @@ type AISettingsEnvelope struct {
 
 // AISkillSettings defines model for AISkillSettings.
 type AISkillSettings struct {
-	BlueprintRefs  []string       `json:"blueprintRefs,omitempty"`
-	CapabilityRefs []string       `json:"capabilityRefs,omitempty"`
-	Category       string         `json:"category,omitempty"`
-	Description    string         `json:"description,omitempty"`
-	Enabled        bool           `json:"enabled"`
-	ID             string         `json:"id"`
-	InputSchema    map[string]any `json:"inputSchema,omitempty"`
-	Name           string         `json:"name"`
-	OutputSchema   map[string]any `json:"outputSchema,omitempty"`
-	OwnerModule    string         `json:"ownerModule,omitempty"`
-	ScopeRules     []string       `json:"scopeRules,omitempty"`
-	Scopes         []string       `json:"scopes,omitempty"`
+	BlueprintRefs  []string              `json:"blueprintRefs,omitempty"`
+	CapabilityRefs []string              `json:"capabilityRefs,omitempty"`
+	Category       string                `json:"category,omitempty"`
+	Description    string                `json:"description,omitempty"`
+	Enabled        bool                  `json:"enabled"`
+	ID             string                `json:"id"`
+	InputSchema    map[string]any        `json:"inputSchema,omitempty"`
+	Name           string                `json:"name"`
+	OutputSchema   map[string]any        `json:"outputSchema,omitempty"`
+	OwnerModule    string                `json:"ownerModule,omitempty"`
+	ScopeRules     []string              `json:"scopeRules,omitempty"`
+	Scopes         []string              `json:"scopes,omitempty"`
+	Source         AISkillSettingsSource `json:"source,omitempty"`
 }
+
+// AISkillSettingsSource defines model for AISkillSettings.Source.
+type AISkillSettingsSource string
 
 // AISkillsSettings defines model for AISkillsSettings.
 type AISkillsSettings struct {
@@ -46381,17 +46427,21 @@ type WorkbenchSessionToolset struct {
 
 // WorkbenchSkill defines model for WorkbenchSkill.
 type WorkbenchSkill struct {
-	BlueprintRefs  []string `json:"blueprintRefs,omitempty"`
-	CapabilityRefs []string `json:"capabilityRefs,omitempty"`
-	Category       string   `json:"category,omitempty"`
-	Description    string   `json:"description,omitempty"`
-	Enabled        bool     `json:"enabled"`
-	ID             string   `json:"id"`
-	Name           string   `json:"name"`
-	OwnerModule    string   `json:"ownerModule,omitempty"`
-	ScopeRules     []string `json:"scopeRules,omitempty"`
-	Scopes         []string `json:"scopes,omitempty"`
+	BlueprintRefs  []string             `json:"blueprintRefs,omitempty"`
+	CapabilityRefs []string             `json:"capabilityRefs,omitempty"`
+	Category       string               `json:"category,omitempty"`
+	Description    string               `json:"description,omitempty"`
+	Enabled        bool                 `json:"enabled"`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	OwnerModule    string               `json:"ownerModule,omitempty"`
+	ScopeRules     []string             `json:"scopeRules,omitempty"`
+	Scopes         []string             `json:"scopes,omitempty"`
+	Source         WorkbenchSkillSource `json:"source,omitempty"`
 }
+
+// WorkbenchSkillSource defines model for WorkbenchSkill.Source.
+type WorkbenchSkillSource string
 
 // WorkbenchSource defines model for WorkbenchSource.
 type WorkbenchSource struct {

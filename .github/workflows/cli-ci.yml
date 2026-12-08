@@ -62,9 +62,19 @@ jobs:
           GOWORK: 'off'
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && -n "${PR_BASE_SHA:-}" ]] && git -C .. diff --name-only "${PR_BASE_SHA}"...HEAD -- 'contracts/*.go' 'contracts/**/*.go' | grep -q .; then
             echo "Skipping declared public SDK check because this PR modifies unpublished contracts Go source."
             exit 0
+          fi
+          TARGET_VERSION="$(python3 -c "import json; print(json.load(open('../contracts/package.json'))['version'])")"
+          PINNED_VERSION="$(awk '$1 == "github.com/opensoha/soha/contracts" { sub(/^v/, "", $2); print $2; exit }' go.mod)"
+          if [[ "$TARGET_VERSION" =~ ^0\.2\.[0-9]+$ && -n "$PINNED_VERSION" && "$TARGET_VERSION" != "$PINNED_VERSION" ]]; then
+            EXISTING_TAG="$(git -C .. ls-remote --tags origin "refs/tags/contracts/v${TARGET_VERSION}")"
+            if [[ -z "$EXISTING_TAG" ]]; then
+              echo "Skipping declared public SDK check while contracts/v${TARGET_VERSION} is unpublished (go.mod pinned at v${PINNED_VERSION})."
+              exit 0
+            fi
           fi
           go test ./...
       - name: Vet

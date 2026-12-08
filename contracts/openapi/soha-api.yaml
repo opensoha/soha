@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Soha API
-  version: 0.2.5
+  version: 0.2.6
   description: >
     Public OpenSoha core API contract. This first contract focuses on stable cross-repository boundaries: auth, health, runner-facing control-plane callbacks, AI Gateway, and MCP capability discovery. Pod session WebSocket targets and their UID-aware ticket requirements are described separately in x-soha-websocket-paths to preserve HTTP client generation.
 servers:
@@ -49607,6 +49607,9 @@ components:
           type: array
           items:
             type: string
+        source:
+          type: string
+          enum: [builtin, custom, plugin]
       additionalProperties: false
     AISettings:
       type: object
@@ -51224,6 +51227,9 @@ components:
         scopeRules:
           type: array
           items: { type: string }
+        source:
+          type: string
+          enum: [builtin, custom, plugin]
       additionalProperties: false
     WorkbenchCatalogDataSource:
       type: object
