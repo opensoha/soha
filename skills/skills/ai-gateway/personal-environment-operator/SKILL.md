@@ -28,7 +28,7 @@ Use this skill to inspect a user's governed personal workspace (`/data`) and run
 
 - Discover all `personal.environment.*` and `personal.commands.*` tools from the live Gateway manifest before use.
 - Inspect workspace state and run `personal.commands.preflight` before requesting execution.
-- Execution (`personal.commands.execute`) and cancellation (`personal.commands.cancel`) require independent approval and a stable `idempotencyKey`.
+- Execution (`personal.commands.execute`) requires independent approval and a stable `idempotencyKey`; cancellation (`personal.commands.cancel`) requires independent approval and accepts only `commandId` (do not pass `idempotencyKey`).
 - Never read or echo sensitive files (`.env`, private keys, tokens, credentials) into chat context.
 
 ## Workflow

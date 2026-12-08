@@ -165,6 +165,9 @@ func loginWithDevice(ctx context.Context, rt Runtime, client APIClient, store *c
 			if !pending.ExpiresAt.After(time.Now()) {
 				return empty, nil, fmt.Errorf("pending_login_expired: use --restart to cancel the previous request, then review your Web CLI sessions")
 			}
+			if !pendingMatchesLoginOptions(*pending, o) {
+				return empty, nil, fmt.Errorf("pending_login_mismatch: a pending login for this profile uses a different access mode or binding; re-run with --restart to replace it")
+			}
 		}
 	}
 	if err = store.Probe(o.server, o.profile); err != nil {
@@ -226,6 +229,8 @@ func loginWithDevice(ctx context.Context, rt Runtime, client APIClient, store *c
 			pending.AccessMode = string(sohaapi.CredentialAccessModeGatewayOnly)
 			pending.AIClientID = strings.TrimSpace(o.aiClientID)
 			pending.SkillID = strings.TrimSpace(o.skillID)
+		} else {
+			pending.AccessMode = string(sohaapi.CredentialAccessModeStandard)
 		}
 		if e = validateVerificationURL(pending.VerificationURI, options.VerificationOrigin, o.allowHTTP); e != nil {
 			_ = cancelDeviceLogin(rt, client, *pending)
@@ -267,6 +272,24 @@ func loginWithDevice(ctx context.Context, rt Runtime, client APIClient, store *c
 		}
 	}
 	return result, cleanup, err
+}
+
+func pendingMatchesLoginOptions(pending pendingDeviceLogin, o loginOptions) bool {
+	pendingMode := strings.TrimSpace(pending.AccessMode)
+	if pendingMode == "" {
+		pendingMode = string(sohaapi.CredentialAccessModeStandard)
+	}
+	requestedMode := string(sohaapi.CredentialAccessModeStandard)
+	requestedClientID := ""
+	requestedSkillID := ""
+	if o.governedAI {
+		requestedMode = string(sohaapi.CredentialAccessModeGatewayOnly)
+		requestedClientID = strings.TrimSpace(o.aiClientID)
+		requestedSkillID = strings.TrimSpace(o.skillID)
+	}
+	return pendingMode == requestedMode &&
+		strings.TrimSpace(pending.AIClientID) == requestedClientID &&
+		strings.TrimSpace(pending.SkillID) == requestedSkillID
 }
 func pollDeviceLogin(ctx context.Context, client APIClient, pending pendingDeviceLogin) (loginResponse, error) {
 	var empty loginResponse

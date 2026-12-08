@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -1208,8 +1209,8 @@ func (r *Runner) executeCLIAgentRun(ctx context.Context, run AgentRun, spec agen
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := os.MkdirAll(workspace, 0o700); err != nil {
-		return nil, nil, fmt.Errorf("create agent runtime workspace: %w", err)
+	if err := preparePrivateDir(absRoot, workspace, workspace != absRoot); err != nil {
+		return nil, nil, fmt.Errorf("prepare agent runtime workspace: %w", err)
 	}
 	logs, err := runCommand(ctx, workspace, command, args...)
 	output := map[string]any{
@@ -1807,22 +1808,14 @@ func (r *Runner) prepareWorkspace(ctx context.Context, task ExecutionTask) (stri
 	}
 	logs := []string{fmt.Sprintf("workspace prepared at %s", workspacePath)}
 
-	if err := os.MkdirAll(filepath.Dir(workspacePath), 0o700); err != nil {
-		return workspacePath, "", nil, logs, fmt.Errorf("create workspace parent: %w", err)
+	if err := preparePrivateDir(absRoot, workspacePath, workspacePath != absRoot); err != nil {
+		return workspacePath, "", nil, logs, fmt.Errorf("prepare workspace: %w", err)
 	}
 	if spec.Checkout.Enabled || strings.TrimSpace(spec.Checkout.RepositoryURL) != "" {
 		checkoutLogs, checkoutErr := r.ensureCheckout(ctx, workspacePath, spec.Checkout)
 		logs = append(logs, checkoutLogs...)
 		if checkoutErr != nil {
 			return workspacePath, "", nil, logs, checkoutErr
-		}
-	} else if err := os.MkdirAll(workspacePath, 0o700); err != nil {
-		return workspacePath, "", nil, logs, fmt.Errorf("create workspace: %w", err)
-	}
-	if workspacePath != absRoot {
-		// #nosec G302 -- Workspace directory requires owner execute (0700) for traversal.
-		if err := os.Chmod(workspacePath, 0o700); err != nil {
-			return workspacePath, "", nil, logs, fmt.Errorf("tighten workspace permissions: %w", err)
 		}
 	}
 
@@ -1845,26 +1838,15 @@ func (r *Runner) prepareWorkspace(ctx context.Context, task ExecutionTask) (stri
 
 func (r *Runner) ensureCheckout(ctx context.Context, workspacePath string, spec checkoutSpec) ([]string, error) {
 	logs := make([]string, 0, 6)
-	hasRepo := hasGitRepository(workspacePath)
-	if !hasRepo && strings.TrimSpace(spec.RepositoryURL) != "" {
-		if err := os.MkdirAll(workspacePath, 0o700); err != nil {
-			return logs, fmt.Errorf("create checkout workspace: %w", err)
+	if !hasGitRepository(workspacePath) {
+		if strings.TrimSpace(spec.RepositoryURL) == "" {
+			return logs, fmt.Errorf("workspace %s does not contain a git repository and no repositoryURL was provided", workspacePath)
 		}
 		commandLogs, err := runCommand(ctx, "", "git", "clone", spec.RepositoryURL, workspacePath)
 		logs = append(logs, commandLogs...)
 		if err != nil {
 			return logs, fmt.Errorf("git clone failed: %w", err)
 		}
-		hasRepo = true
-	}
-	if !hasRepo {
-		if strings.TrimSpace(spec.RepositoryURL) == "" && !spec.Enabled {
-			if err := os.MkdirAll(workspacePath, 0o700); err != nil {
-				return logs, fmt.Errorf("create workspace: %w", err)
-			}
-			return logs, nil
-		}
-		return logs, fmt.Errorf("workspace %s does not contain a git repository and no repositoryURL was provided", workspacePath)
 	}
 
 	if strings.TrimSpace(spec.RepositoryURL) != "" || spec.Enabled {
@@ -1999,6 +1981,66 @@ func resolveWorkspacePath(root, relative string) (string, error) {
 		return "", fmt.Errorf("workspace path escapes root: %s", relative)
 	}
 	return full, nil
+}
+
+func preparePrivateDir(root, path string, tightenExisting bool) error {
+	if path != root {
+		if err := preparePrivateDir(root, filepath.Dir(path), false); err != nil {
+			return err
+		}
+	}
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			return err
+		}
+		info, err = os.Lstat(path)
+	}
+	if err != nil {
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("workspace directory %q is a symbolic link", path)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("workspace path %q is not a directory", path)
+	}
+	if !tightenExisting || info.Mode() == os.ModeDir|0o700 || !ownedByCurrentUID(info) {
+		return nil
+	}
+
+	// The trailing separator requires a directory even if the path changed after Lstat.
+	dir, err := os.Open(path + string(os.PathSeparator))
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	opened, err := dir.Stat()
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(info, opened) {
+		return fmt.Errorf("workspace directory %q changed before setting permissions", path)
+	}
+	if !ownedByCurrentUID(opened) {
+		return nil
+	}
+	// #nosec G302 -- The verified directory needs owner execute permission for traversal.
+	return dir.Chmod(0o700)
+}
+
+func ownedByCurrentUID(info os.FileInfo) bool {
+	uid := os.Getuid()
+	if uid < 0 {
+		return false
+	}
+	// FileInfo.Sys exposes syscall.Stat_t on Unix, where its Uid field is available.
+	stat := reflect.Indirect(reflect.ValueOf(info.Sys()))
+	if stat.Kind() != reflect.Struct {
+		return false
+	}
+	owner := stat.FieldByName("Uid")
+	return owner.Kind() == reflect.Uint32 && owner.Uint() == uint64(uid)
 }
 
 func collectWorkspaceArtifacts(workspacePath string, files []string) []map[string]any {

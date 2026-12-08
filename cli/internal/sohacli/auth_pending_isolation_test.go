@@ -143,3 +143,30 @@ func assertPendingIsolation(t *testing.T, rt Runtime, options loginOptions, requ
 		t.Fatalf("configuration did not recover its original pending login: error=%v", err)
 	}
 }
+
+func TestPendingLoginRejectsMismatchedAccessModeOrBinding(t *testing.T) {
+	standardPending := pendingIsolationFixture("s")
+	governedPending := pendingIsolationFixture("g")
+	governedPending.AccessMode = "gateway_only"
+	governedPending.AIClientID = "codex"
+	governedPending.SkillID = "delivery-developer"
+
+	if !pendingMatchesLoginOptions(standardPending, loginOptions{}) {
+		t.Fatal("legacy standard pending login should match standard login options")
+	}
+	if pendingMatchesLoginOptions(standardPending, loginOptions{governedAI: true, aiClientID: "codex", skillID: "delivery-developer"}) {
+		t.Fatal("standard pending login must not match --governed-ai options")
+	}
+	if pendingMatchesLoginOptions(governedPending, loginOptions{}) {
+		t.Fatal("governed pending login must not match standard login options")
+	}
+	if pendingMatchesLoginOptions(governedPending, loginOptions{governedAI: true, aiClientID: "claude-code", skillID: "delivery-developer"}) {
+		t.Fatal("governed pending login must reject mismatched AI client ID")
+	}
+	if pendingMatchesLoginOptions(governedPending, loginOptions{governedAI: true, aiClientID: "codex", skillID: "k8s-sre"}) {
+		t.Fatal("governed pending login must reject mismatched skill ID")
+	}
+	if !pendingMatchesLoginOptions(governedPending, loginOptions{governedAI: true, aiClientID: "codex", skillID: "delivery-developer"}) {
+		t.Fatal("governed pending login should match identical governed options")
+	}
+}

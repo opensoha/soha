@@ -36,81 +36,14 @@ func (r *Runner) executeGitDockerfileBuild(ctx context.Context, composeDir strin
 	if err != nil {
 		return nil, "", fmt.Errorf("resolve git build workspace: %w", err)
 	}
-	if err := os.MkdirAll(buildRoot, 0o700); err != nil {
-		return nil, buildRoot, fmt.Errorf("create private git build root: %w", err)
-	}
-	// #nosec G302 -- Directory requires owner execute (0700) for traversal.
-	if err := os.Chmod(buildRoot, 0o700); err != nil {
-		return nil, buildRoot, fmt.Errorf("tighten private git build root: %w", err)
+	if err := preparePrivateDir(filepath.Clean(composeDir), buildRoot, true); err != nil {
+		return nil, "", fmt.Errorf("prepare private git build root: %w", err)
 	}
 	repositoryDir := filepath.Join(buildRoot, "repository")
-	// #nosec G301 -- New operation roots above are 0700; repository modes stay readable for build contexts, with existing roots owner-managed.
-	if err := os.MkdirAll(repositoryDir, 0o755); err != nil {
-		return nil, buildRoot, fmt.Errorf("create git build workspace: %w", err)
-	}
-	logs := []string{"git build workspace prepared"}
-	if _, err := os.Stat(filepath.Join(repositoryDir, ".git")); err != nil {
-		if !os.IsNotExist(err) {
-			return logs, buildRoot, fmt.Errorf("inspect git build workspace: %w", err)
-		}
-		if err := os.RemoveAll(repositoryDir); err != nil {
-			return logs, buildRoot, fmt.Errorf("reset git build workspace: %w", err)
-		}
-		// #nosec G301 -- Recreate only the repository leaf under the operation root, preserving build-context readability.
-		if err := os.MkdirAll(repositoryDir, 0o755); err != nil {
-			return logs, buildRoot, fmt.Errorf("recreate git build workspace: %w", err)
-		}
-		commandLogs, commandErr := runCommand(ctx, repositoryDir, "git", "init", "--quiet")
-		logs = append(logs, commandLogs...)
-		if commandErr != nil {
-			return logs, buildRoot, fmt.Errorf("initialize git repository: %w", commandErr)
-		}
-	}
-	if _, err := runCommand(ctx, repositoryDir, "git", "remote", "get-url", "origin"); err == nil {
-		commandLogs, commandErr := runCommand(ctx, repositoryDir, "git", "remote", "set-url", "origin", spec.RepositoryURL)
-		logs = append(logs, maskRepositoryURLLog(commandLogs)...)
-		if commandErr != nil {
-			return logs, buildRoot, fmt.Errorf("update git origin: %w", commandErr)
-		}
-	} else {
-		commandLogs, commandErr := runCommand(ctx, repositoryDir, "git", "remote", "add", "origin", spec.RepositoryURL)
-		logs = append(logs, maskRepositoryURLLog(commandLogs)...)
-		if commandErr != nil {
-			return logs, buildRoot, fmt.Errorf("configure git origin: %w", commandErr)
-		}
-	}
-	resolvedCommitPath := filepath.Join(buildRoot, "resolved-commit")
-	fetchRef := spec.Ref
-	// #nosec G304 -- Fixed resolved-commit file inside the validated operation workspace; callers retain that task-owned root.
-	if raw, readErr := os.ReadFile(resolvedCommitPath); readErr == nil {
-		if commit := strings.TrimSpace(string(raw)); gitCommitPattern.MatchString(commit) {
-			fetchRef = commit
-		}
-	}
-	commandLogs, err := runCommand(ctx, repositoryDir, "git", "fetch", "--quiet", "--depth=1", "origin", fetchRef)
-	logs = append(logs, commandLogs...)
+	logs, err := prepareGitBuildCheckout(ctx, buildRoot, repositoryDir, spec)
 	if err != nil {
-		return logs, buildRoot, fmt.Errorf("fetch git ref %q: %w", fetchRef, err)
+		return logs, buildRoot, err
 	}
-	commandLogs, err = runCommand(ctx, repositoryDir, "git", "checkout", "--quiet", "--detach", "FETCH_HEAD")
-	logs = append(logs, commandLogs...)
-	if err != nil {
-		return logs, buildRoot, fmt.Errorf("checkout git ref %q: %w", fetchRef, err)
-	}
-	commandLogs, err = runCommand(ctx, repositoryDir, "git", "clean", "-fdx")
-	logs = append(logs, commandLogs...)
-	if err != nil {
-		return logs, buildRoot, fmt.Errorf("clean git checkout: %w", err)
-	}
-	commitLogs, err := runCommand(ctx, repositoryDir, "git", "rev-parse", "HEAD")
-	if err != nil || len(commitLogs) < 2 || !gitCommitPattern.MatchString(strings.TrimSpace(commitLogs[len(commitLogs)-1])) {
-		return logs, buildRoot, fmt.Errorf("resolve checked out git commit")
-	}
-	commit := strings.TrimSpace(commitLogs[len(commitLogs)-1])
-	if err := os.WriteFile(resolvedCommitPath, []byte(commit+"\n"), 0o600); err != nil {
-		return logs, buildRoot, fmt.Errorf("persist resolved git commit: %w", err)
-	}
-	logs = append(logs, "git source resolved at commit "+commit)
 
 	dockerfilePath, err := resolveRepositoryBuildPath(repositoryDir, spec.DockerfilePath, false)
 	if err != nil {
@@ -131,13 +64,84 @@ func (r *Runner) executeGitDockerfileBuild(ctx context.Context, composeDir strin
 		args = append(args, "--no-cache")
 	}
 	args = append(args, contextDir)
-	commandLogs, err = runCommand(ctx, repositoryDir, "docker", args...)
+	commandLogs, err := runCommand(ctx, repositoryDir, "docker", args...)
 	logs = append(logs, commandLogs...)
 	if err != nil {
 		return logs, buildRoot, fmt.Errorf("build Docker image %q: %w", spec.Image, err)
 	}
 	logs = append(logs, "Docker image built from Git source: "+spec.Image)
 	return logs, buildRoot, nil
+}
+
+func prepareGitBuildCheckout(ctx context.Context, buildRoot, repositoryDir string, spec gitDockerfileBuildSpec) ([]string, error) {
+	// #nosec G301 -- New operation roots above are 0700; repository modes stay readable for build contexts, with existing roots owner-managed.
+	if err := os.MkdirAll(repositoryDir, 0o755); err != nil {
+		return nil, fmt.Errorf("create git build workspace: %w", err)
+	}
+	logs := []string{"git build workspace prepared"}
+	if _, err := os.Stat(filepath.Join(repositoryDir, ".git")); err != nil {
+		if !os.IsNotExist(err) {
+			return logs, fmt.Errorf("inspect git build workspace: %w", err)
+		}
+		if err := os.RemoveAll(repositoryDir); err != nil {
+			return logs, fmt.Errorf("reset git build workspace: %w", err)
+		}
+		// #nosec G301 -- Recreate only the repository leaf under the operation root, preserving build-context readability.
+		if err := os.MkdirAll(repositoryDir, 0o755); err != nil {
+			return logs, fmt.Errorf("recreate git build workspace: %w", err)
+		}
+		commandLogs, commandErr := runCommand(ctx, repositoryDir, "git", "init", "--quiet")
+		logs = append(logs, commandLogs...)
+		if commandErr != nil {
+			return logs, fmt.Errorf("initialize git repository: %w", commandErr)
+		}
+	}
+	if _, err := runCommand(ctx, repositoryDir, "git", "remote", "get-url", "origin"); err == nil {
+		commandLogs, commandErr := runCommand(ctx, repositoryDir, "git", "remote", "set-url", "origin", spec.RepositoryURL)
+		logs = append(logs, maskRepositoryURLLog(commandLogs)...)
+		if commandErr != nil {
+			return logs, fmt.Errorf("update git origin: %w", commandErr)
+		}
+	} else {
+		commandLogs, commandErr := runCommand(ctx, repositoryDir, "git", "remote", "add", "origin", spec.RepositoryURL)
+		logs = append(logs, maskRepositoryURLLog(commandLogs)...)
+		if commandErr != nil {
+			return logs, fmt.Errorf("configure git origin: %w", commandErr)
+		}
+	}
+	resolvedCommitPath := filepath.Join(buildRoot, "resolved-commit")
+	fetchRef := spec.Ref
+	// #nosec G304 -- Fixed resolved-commit file inside the validated operation workspace; callers retain that task-owned root.
+	if raw, readErr := os.ReadFile(resolvedCommitPath); readErr == nil {
+		if commit := strings.TrimSpace(string(raw)); gitCommitPattern.MatchString(commit) {
+			fetchRef = commit
+		}
+	}
+	commandLogs, err := runCommand(ctx, repositoryDir, "git", "fetch", "--quiet", "--depth=1", "origin", fetchRef)
+	logs = append(logs, commandLogs...)
+	if err != nil {
+		return logs, fmt.Errorf("fetch git ref %q: %w", fetchRef, err)
+	}
+	commandLogs, err = runCommand(ctx, repositoryDir, "git", "checkout", "--quiet", "--detach", "FETCH_HEAD")
+	logs = append(logs, commandLogs...)
+	if err != nil {
+		return logs, fmt.Errorf("checkout git ref %q: %w", fetchRef, err)
+	}
+	commandLogs, err = runCommand(ctx, repositoryDir, "git", "clean", "-fdx")
+	logs = append(logs, commandLogs...)
+	if err != nil {
+		return logs, fmt.Errorf("clean git checkout: %w", err)
+	}
+	commitLogs, err := runCommand(ctx, repositoryDir, "git", "rev-parse", "HEAD")
+	if err != nil || len(commitLogs) < 2 || !gitCommitPattern.MatchString(strings.TrimSpace(commitLogs[len(commitLogs)-1])) {
+		return logs, fmt.Errorf("resolve checked out git commit")
+	}
+	commit := strings.TrimSpace(commitLogs[len(commitLogs)-1])
+	if err := os.WriteFile(resolvedCommitPath, []byte(commit+"\n"), 0o600); err != nil {
+		return logs, fmt.Errorf("persist resolved git commit: %w", err)
+	}
+	logs = append(logs, "git source resolved at commit "+commit)
+	return logs, nil
 }
 
 func cleanupGitBuildWorkspace(buildRoot string, preserveResolvedCommit bool) error {

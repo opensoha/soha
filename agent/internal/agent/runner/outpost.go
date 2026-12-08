@@ -24,6 +24,7 @@ import (
 
 const maxOutpostEventAttempts = 3
 const outpostConfigClockSkew = time.Minute
+const outpostCheckTimeout = 30 * time.Second
 
 var (
 	errOutpostUnavailable  = errors.New("outpost configuration unavailable")
@@ -257,7 +258,7 @@ func (r *Runner) CheckOutpostAccess(ctx context.Context, request ForwardAuthRequ
 	if r == nil || r.outpost == nil {
 		return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusServiceUnavailable}, errOutpostUnavailable
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, outpostCheckTimeout)
 	defer cancel()
 	if err := r.outpost.beginCheck(time.Now()); err != nil {
 		return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusServiceUnavailable}, err
@@ -274,43 +275,47 @@ func (r *Runner) CheckOutpostAccess(ctx context.Context, request ForwardAuthRequ
 		return ForwardAuthResult{Decision: "allow", StatusCode: http.StatusNoContent}, nil
 	}
 	sessionToken := resolveOutpostSessionToken(request, route.ProviderID)
-	now := time.Now()
+	check := sohaapi.IdentityOutpostAccessCheckRequest{
+		ConfigurationVersion: config.ConfigurationVersion, Method: request.Method, OriginalURL: request.OriginalURL,
+		ProviderID: route.ProviderID, RequestHost: request.RequestHost, RequestPath: canonicalPath,
+		SessionToken: sessionToken, SourceIP: request.SourceIP,
+	}
+	if sessionToken == "" {
+		return r.checkOutpostAccess(ctx, config.OutpostID, check)
+	}
 	cacheKey := outpostDecisionCacheKey(config.ConfigurationVersion, route.ProviderID, request.RequestHost, canonicalPath, request.Method, sessionToken, request.SourceIP)
-	if sessionToken != "" {
-		if cached, ok := r.outpost.decisions.get(cacheKey, now); ok {
+	if cached, ok := r.outpost.decisions.get(cacheKey, time.Now()); ok {
+		return cached, nil
+	}
+	return r.outpost.decisions.do(ctx, cacheKey, func(ctx context.Context) (ForwardAuthResult, error) {
+		if cached, ok := r.outpost.decisions.get(cacheKey, time.Now()); ok {
 			return cached, nil
 		}
-	}
-	return r.outpost.decisions.do(cacheKey, func() (ForwardAuthResult, error) {
-		if sessionToken != "" {
-			if cached, ok := r.outpost.decisions.get(cacheKey, time.Now()); ok {
-				return cached, nil
-			}
+		result, err := r.checkOutpostAccess(ctx, config.OutpostID, check)
+		if err == nil {
+			r.outpost.decisions.set(cacheKey, result, time.Now())
 		}
-		checked, err := r.apiClient().CheckIdentityOutpostAccess(ctx, config.OutpostID, sohaapi.IdentityOutpostAccessCheckRequest{
-			ConfigurationVersion: config.ConfigurationVersion, Method: request.Method, OriginalURL: request.OriginalURL,
-			ProviderID: route.ProviderID, RequestHost: request.RequestHost, RequestPath: canonicalPath,
-			SessionToken: sessionToken, SourceIP: request.SourceIP,
-		})
-		if err != nil || !validOutpostAccessCheck(checked) {
-			r.outpost.markCheckFailure()
-			r.reportOutpostEvent(ctx, sohaapi.CheckFailed, "check_failed", "core_check_failed")
-			return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusServiceUnavailable}, errOutpostUnavailable
-		}
-		result := ForwardAuthResult{
-			Decision: string(checked.Decision), Headers: cleanOutpostHeaders(checked.Headers),
-			RedirectURL: checked.RedirectURL, StatusCode: checked.StatusCode,
-		}
-		if checked.Decision == sohaapi.IdentityOutpostAccessCheckDecisionAllow {
-			if sessionToken != "" {
-				r.outpost.decisions.set(cacheKey, result, time.Now())
-			}
-			return result, nil
-		}
-		r.outpost.markDenied()
-		r.reportOutpostEvent(ctx, sohaapi.CheckDenied, "check_denied", checked.Reason)
-		return result, errOutpostDenied
+		return result, err
 	})
+}
+
+func (r *Runner) checkOutpostAccess(ctx context.Context, outpostID string, request sohaapi.IdentityOutpostAccessCheckRequest) (ForwardAuthResult, error) {
+	checked, err := r.apiClient().CheckIdentityOutpostAccess(ctx, outpostID, request)
+	if err != nil || !validOutpostAccessCheck(checked) {
+		r.outpost.markCheckFailure()
+		r.reportOutpostEvent(ctx, sohaapi.CheckFailed, "check_failed", "core_check_failed")
+		return ForwardAuthResult{Decision: "deny", StatusCode: http.StatusServiceUnavailable}, errOutpostUnavailable
+	}
+	result := ForwardAuthResult{
+		Decision: string(checked.Decision), Headers: cleanOutpostHeaders(checked.Headers),
+		RedirectURL: checked.RedirectURL, StatusCode: checked.StatusCode,
+	}
+	if checked.Decision == sohaapi.IdentityOutpostAccessCheckDecisionAllow {
+		return result, nil
+	}
+	r.outpost.markDenied()
+	r.reportOutpostEvent(ctx, sohaapi.CheckDenied, "check_denied", checked.Reason)
+	return result, errOutpostDenied
 }
 
 func validOutpostAccessCheck(checked sohaapi.IdentityOutpostAccessCheck) bool {
