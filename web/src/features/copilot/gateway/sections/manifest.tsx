@@ -4,9 +4,9 @@ import type { TableColumnsType } from 'antd'
 import { Descriptions, Input, Select, Space } from 'antd'
 import { AdminTable } from '@/components/admin-table'
 import {
+  ManagementQueryActions,
   ManagementQueryField,
   ManagementQueryPanel,
-  ManagementRefreshButton,
   ManagementState,
 } from '@/components/management-list'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -18,6 +18,7 @@ import { compactList } from '../presentation'
 export interface GatewayManifestSectionProps {
   manifest?: GatewayManifest
   loading: boolean
+  fetching?: boolean
   clients: AIClient[]
   filters: { aiClientId: string; skillId: string; source: string }
   toolColumns: TableColumnsType<GatewayTool>
@@ -29,6 +30,7 @@ export interface GatewayManifestSectionProps {
 export function GatewayManifestSection({
   manifest,
   loading,
+  fetching,
   clients,
   filters,
   toolColumns,
@@ -43,6 +45,9 @@ export function GatewayManifestSection({
   const skillOptions =
     manifest?.skills?.map((item) => ({ label: `${item.name} (${item.id})`, value: item.id })) ?? []
   const [selectedTool, setSelectedTool] = useState<GatewayTool>()
+  const hasFilters = Boolean(
+    filters.aiClientId || filters.skillId || (filters.source && filters.source !== 'console'),
+  )
   const columns: TableColumnsType<GatewayTool> = canInvoke
     ? [
         ...toolColumns,
@@ -70,31 +75,36 @@ export function GatewayManifestSection({
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <ManagementQueryPanel
         collapsible={false}
+        onFinish={onRefresh}
         actions={
-          <ManagementRefreshButton aria-label="刷新 Manifest" tooltip="刷新" onClick={onRefresh} />
+          <ManagementQueryActions
+            disabledReset={!hasFilters}
+            loading={fetching}
+            onReset={() => onFiltersChange({ aiClientId: '', skillId: '', source: 'console' })}
+          />
         }
       >
-        <ManagementQueryField label="AI Client" width={260}>
+        <ManagementQueryField label="AI 客户端" width={260}>
           <Select
             allowClear
-            placeholder="全部 Client"
+            placeholder="全部客户端"
             options={clientOptions}
             value={filters.aiClientId || undefined}
             onChange={(value) => onFiltersChange({ ...filters, aiClientId: value ?? '' })}
           />
         </ManagementQueryField>
-        <ManagementQueryField label="Skill" width={260}>
+        <ManagementQueryField label="技能" width={260}>
           <Select
             allowClear
-            placeholder="全部 Skill"
+            placeholder="全部技能"
             options={skillOptions}
             value={filters.skillId || undefined}
             onChange={(value) => onFiltersChange({ ...filters, skillId: value ?? '' })}
           />
         </ManagementQueryField>
-        <ManagementQueryField label="Source" width={180}>
+        <ManagementQueryField label="来源" width={180}>
           <Input
-            placeholder="来源"
+            placeholder="输入来源"
             value={filters.source}
             onChange={(event) => onFiltersChange({ ...filters, source: event.target.value })}
           />
@@ -109,26 +119,29 @@ export function GatewayManifestSection({
             items={[
               {
                 key: 'principal',
-                label: 'Subject',
+                label: '主体',
                 children: manifest.principal?.userName || manifest.principal?.userId || '-',
               },
               {
                 key: 'roles',
-                label: 'Roles',
+                label: '角色',
                 children: compactList(manifest.principal?.roles, 2),
               },
               {
                 key: 'permissions',
-                label: 'Permissions',
+                label: '权限数',
                 children: manifest.permissionKeys.length,
               },
-              { key: 'denied', label: 'Denied', children: manifest.summary.deniedCount },
+              { key: 'denied', label: '拒绝数', children: manifest.summary.deniedCount },
             ]}
           />
           <AdminTable
             shellClassName="soha-management-table-shell"
             columnSettingIconOnly
             columnSettingPlacement="header"
+            enableDensity
+            onRefresh={onRefresh}
+            refreshing={fetching}
             rowKey="name"
             tableSize="small"
             columns={columns}
@@ -142,8 +155,8 @@ export function GatewayManifestSection({
         <ManagementState
           bordered={false}
           compact
-          title="暂无 Manifest"
-          description="选择 AI client、skill 或 source 后查看可调用工具清单。"
+          title="暂无能力清单"
+          description="选择 AI 客户端、技能或来源后查看可调用工具清单。"
         />
       )}
       <GatewayToolInvokeDrawer

@@ -266,7 +266,6 @@ export function OnlineUsersPage() {
           <ManagementTableToolbar>
             {canManageOnlineUsers ? (
               <Button
-                size="small"
                 danger
                 variant="outlined"
                 disabled={blocked || selectedSessions.length === 0}

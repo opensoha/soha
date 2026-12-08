@@ -38,6 +38,7 @@ type MessageScenario =
 
 const testState = vi.hoisted(() => ({
   personal: false,
+  includeMainInList: false,
   receptionAvailable: false,
   environment: {
     assistantId: 'personal-1',
@@ -245,37 +246,48 @@ const apiGetMock = vi.hoisted(() =>
         ],
       }
     if (path === '/copilot/sessions' || path === '/copilot/assistant/sessions') {
-      return {
-        data: [
-          {
-            id: 'session-1',
-            title: testState.sessionTitle,
-            updatedAt: '2026-05-12T10:00:00Z',
-            metadata: {
-              conversationKind: testState.personal ? 'personal_side' : 'side',
-              summary: '确认异常来源与影响面',
-              scope: {
-                clusterId: 'local-k3s',
-                namespace: 'payments',
-                workload: 'payment-api',
-              },
-              mode: testState.sessionMode,
-              analysisRunRefs: [{ id: 'run-1', kind: 'root_cause', status: 'completed' }],
-              tags: [...testState.sessionTags],
-              ...(testState.sessionAgentProviderId
-                ? { agentProviderId: testState.sessionAgentProviderId }
-                : {}),
-              toolset: {
-                enabledAdapterIds: [...testState.sessionAdapterIds],
-                enabledSkillIds: ['root-cause-skill'],
-                disabledToolNames: ['metrics.anomaly_summary'],
-                budgetOverrides: { timeoutSeconds: 45, maxEvidenceItems: 12 },
-                scopeOverrides: { namespace: 'payments-shadow', timeRangeMinutes: 30 },
-              },
+      const items: WorkbenchSession[] = [
+        {
+          id: 'session-1',
+          title: testState.sessionTitle,
+          updatedAt: '2026-05-12T10:00:00Z',
+          metadata: {
+            conversationKind: testState.personal ? 'personal_side' : 'side',
+            summary: '确认异常来源与影响面',
+            scope: {
+              clusterId: 'local-k3s',
+              namespace: 'payments',
+              workload: 'payment-api',
+            },
+            mode: testState.sessionMode,
+            analysisRunRefs: [{ id: 'run-1', kind: 'root_cause', status: 'completed' }],
+            tags: [...testState.sessionTags],
+            ...(testState.sessionAgentProviderId
+              ? { agentProviderId: testState.sessionAgentProviderId }
+              : {}),
+            toolset: {
+              enabledAdapterIds: [...testState.sessionAdapterIds],
+              enabledSkillIds: ['root-cause-skill'],
+              disabledToolNames: ['metrics.anomaly_summary'],
+              budgetOverrides: { timeoutSeconds: 45, maxEvidenceItems: 12 },
+              scopeOverrides: { namespace: 'payments-shadow', timeRangeMinutes: 30 },
             },
           },
-        ],
+        },
+      ]
+      if (testState.includeMainInList) {
+        items.push({
+          id: 'main-chat',
+          title: '主聊天',
+          updatedAt: '2026-05-12T09:59:00Z',
+          metadata: {
+            conversationKind: testState.personal ? 'personal_main' : 'main',
+            mode: 'general',
+            agentProviderId: 'dsh',
+          },
+        })
       }
+      return { data: items }
     }
     if (path === '/copilot/sessions/session-1') {
       return {
@@ -1086,12 +1098,32 @@ function messageAction(container: HTMLElement, label: string) {
 }
 
 async function openWorkbenchPanel(container: HTMLElement, label: string) {
-  const button =
-    label === '会话设置'
-      ? container.querySelector<HTMLButtonElement>(
-          '.soha-ai-rail-footer button[aria-label="会话设置"]',
-        )
-      : messageAction(container, label)
+  if (label === '会话设置') {
+    const button = container.querySelector<HTMLButtonElement>(
+      '.soha-ai-rail-footer button[aria-label="会话设置"]',
+    )
+    if (button) {
+      await act(async () => {
+        button.focus()
+        button.click()
+        await flushAsyncWork()
+      })
+      return
+    }
+    const input = senderInput(container)
+    expect(input).toBeTruthy()
+    const previousValue = input?.value ?? ''
+    await typeSenderMessage(container, previousValue ? `${previousValue} /settings` : '/settings')
+    await pressSenderEnter(container)
+    if (previousValue && input) {
+      await typeSenderMessage(container, previousValue)
+    }
+    await act(async () => {
+      await flushAsyncWork()
+    })
+    return
+  }
+  const button = messageAction(container, label)
   expect(button).toBeTruthy()
   await act(async () => {
     button?.focus()
@@ -1303,6 +1335,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     })
     testState.recoveredRun = undefined
     testState.recoveryRequest = undefined
+    testState.includeMainInList = false
     testState.environment = {
       assistantId: 'personal-1',
       state: 'unprovisioned',
@@ -1361,21 +1394,24 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     ])
   })
 
-  it('shows the ordinary Chat profile and keeps Heya profiles out of the picker', async () => {
+  it('hides the runtime profile picker in ordinary Chat while keeping Heya profiles scoped in Heya', async () => {
     testState.runtimeProfiles = [
       { id: 'ops', name: '排障配置', scope: 'chat', revision: 2, enabled: true, assets: [] },
       { id: 'personal', name: '个人配置', scope: 'heya', revision: 1, enabled: true, assets: [] },
     ]
-    const container = await renderPage('/ai-workbench/chat?session=session-1')
-    await waitForWorkbenchText(container, 'Chat 默认配置')
-    const select = container.querySelector<HTMLElement>('[aria-label="运行配置"]')!
+    const chatContainer = await renderPage('/ai-workbench/chat?session=session-1')
+    expect(chatContainer.querySelector('[aria-label="运行配置"]')).toBeNull()
+
+    const heyaContainer = await renderPage('/heya?session=session-1')
+    await waitForWorkbenchText(heyaContainer, 'Heya 默认配置')
+    const select = heyaContainer.querySelector<HTMLElement>('[aria-label="运行配置"]')!
     await act(async () => {
       select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
       select.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
       await flushAsyncWork()
     })
-    expect(document.body.textContent).toContain('排障配置 · v2')
-    expect(document.body.textContent).not.toContain('个人配置')
+    expect(document.body.textContent).toContain('个人配置 · v1')
+    expect(document.body.textContent).not.toContain('排障配置')
   })
 
   it.each([false, true])(
@@ -2584,6 +2620,14 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
 
     expect(
       container.querySelector('.soha-ai-workbench__workspace')?.classList.contains('has-sidebar'),
+    ).toBe(false)
+    expect(container.querySelector('button[aria-label="搜索对话"]')).toBeNull()
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="展开会话列表"]')!.click()
+      await flushAsyncWork()
+    })
+    expect(
+      container.querySelector('.soha-ai-workbench__workspace')?.classList.contains('has-sidebar'),
     ).toBe(true)
     for (const label of ['来源', '查看结果', '会话设置']) {
       await openWorkbenchPanel(container, label)
@@ -2599,7 +2643,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
         ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     expect(container.querySelector('.soha-ai-workbench__detail')).toBeNull()
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('会话设置')
+    expect(container.querySelector('.soha-ai-rail-footer button[aria-label="会话设置"]')).toBeNull()
     expect(senderInput(container)?.value).toBe('还未发送的排查补充')
     expect(latestRoute).toBe('/ai-workbench/chat?session=session-1')
     expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
@@ -2611,9 +2655,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     testState.messageScenario = 'plain'
     const container = await renderPage('/ai-workbench/chat?session=session-1')
     expect(container.textContent).toContain('我们可以从一个简单例子开始。')
-    expect(
-      container.querySelector('.soha-ai-rail-footer button[aria-label="会话设置"]'),
-    ).toBeTruthy()
+    expect(container.querySelector('.soha-ai-rail-footer button[aria-label="会话设置"]')).toBeNull()
     expect(container.querySelector('.soha-ai-workbench__message-result')).toBeNull()
     for (const label of ['根因分析', '假设', '巡检', '分析链路', '证据']) {
       expect(container.querySelector('.soha-ai-workbench__canvas')?.textContent).not.toContain(
@@ -2650,12 +2692,13 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     })
     expect(senderInput(container)?.value).toBe('未发送的草稿')
     await act(async () => {
-      container.querySelector<HTMLButtonElement>('[aria-label="从此处开旁聊"]')!.click()
+      container.querySelector<HTMLButtonElement>('[aria-label="从此处新建分支对话"]')!.click()
       await flushAsyncWork()
     })
     expect(apiPostMock).toHaveBeenCalledWith(
       '/copilot/sessions',
       expect.objectContaining({
+        title: expect.stringMatching(/^分支 · /),
         mode: 'general',
         tags: ['P1'],
         pinnedContext: { branchReference: expect.objectContaining({ sessionId: 'session-1' }) },
@@ -2676,7 +2719,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     })
     useAuthStore.getState().setUser(account('first-owner'))
     try {
-      const container = await renderPage('/ai-workbench/chat?session=session-1')
+      const container = await renderPage('/heya?session=session-1')
       await act(async () => {
         container.querySelector<HTMLButtonElement>('[aria-label="新增旁聊"]')!.click()
         await flushAsyncWork()
@@ -2697,7 +2740,9 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       expect(
         document.body.querySelector<HTMLInputElement>('[aria-label="旁聊名称"]')?.value,
       ).not.toBe('private first-owner draft')
-      expect(apiPostMock.mock.calls.filter(([path]) => path === '/copilot/sessions')).toEqual([])
+      expect(
+        apiPostMock.mock.calls.filter(([path]) => path === '/copilot/assistant/sessions'),
+      ).toEqual([])
     } finally {
       await act(async () => useAuthStore.getState().clearAuth())
     }
@@ -2762,54 +2807,76 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
   })
 
   it('starts a general conversation without inheriting the previous investigation scope', async () => {
-    const container = await renderPage('/ai-workbench/chat?session=session-1')
+    const container = await renderPage(
+      '/ai-workbench/chat?session=session-1&clusterId=local-k3s&namespace=payments',
+    )
     expect(container.querySelector('.ant-conversations-creation')).toBeNull()
     expect(container.querySelector('[aria-label="个人项目集合"]')).toBeNull()
-    expect(container.querySelectorAll('button[aria-label="新增旁聊"]')).toHaveLength(1)
-    const createButton = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
-      (item) => item.getAttribute('aria-label') === '新增旁聊',
-    )
+    expect(container.querySelector('button[aria-label="新增旁聊"]')).toBeNull()
+    expect(container.querySelector('.soha-ai-main-chat')).toBeNull()
+    const createButton = container.querySelector<HTMLButtonElement>('button[aria-label="新建对话"]')
+    expect(createButton).toBeTruthy()
     await act(async () => {
-      createButton?.click()
+      createButton!.click()
       await flushAsyncWork()
     })
-    const name = document.querySelector<HTMLInputElement>('[aria-label="旁聊名称"]')!
-    expect(name).toBeTruthy()
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(
-        name,
-        '发布方案',
-      )
-      name.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    await act(async () => {
-      Array.from(document.body.querySelectorAll<HTMLButtonElement>('.ant-modal button'))
-        .find((button) => button.textContent?.includes('开启旁聊'))
-        ?.click()
-      await flushAsyncWork()
-    })
+    expect(document.querySelector('[aria-label="旁聊名称"]')).toBeNull()
+    expect(latestRoute).toBe('/ai-workbench/chat')
+    expect(apiPostMock.mock.calls.filter(([path]) => path === '/copilot/sessions')).toEqual([])
+    await submitSenderMessage(container, '发布方案')
     expect(apiPostMock).toHaveBeenCalledWith(
       '/copilot/sessions',
       expect.objectContaining({ title: '发布方案', mode: 'general', scope: {} }),
     )
     expect(apiPatchMock).not.toHaveBeenCalled()
-    expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
+    expect(streamWorkbenchMessageMock).toHaveBeenCalledWith(
+      '/copilot/sessions/session-1/messages/stream',
+      expect.objectContaining({ content: '发布方案' }),
+      expect.any(Function),
+      expect.any(AbortSignal),
+    )
   })
 
-  it('opens the persistent main chat instead of promoting the most recent side chat', async () => {
+  it('opens a blank new-chat draft in ordinary Chat and unifies legacy main sessions into history', async () => {
+    testState.includeMainInList = true
     const container = await renderPage('/ai-workbench/chat')
     await act(flushAsyncWork)
     await waitForChat(container)
-    expect(apiPostMock).toHaveBeenCalledWith('/copilot/sessions/main', {
-      agentProviderId: 'dsh',
-    })
-    expect(latestRoute).toContain('session=main-chat')
+    expect(apiPostMock.mock.calls.some(([path]) => path === '/copilot/sessions/main')).toBe(false)
+    expect(latestRoute).toBe('/ai-workbench/chat')
     expect(container.textContent).toContain('今天，想一起完成什么？')
+    expect(container.querySelector('.soha-ai-workbench__canvas.is-hero-empty')).toBeTruthy()
+    expect(container.querySelector('.soha-ai-workbench__hero-composer .ant-sender')).toBeTruthy()
+    expect(
+      container.querySelector('.soha-ai-workbench__workspace')?.classList.contains('has-sidebar'),
+    ).toBe(false)
+    expect(container.querySelector('.soha-ai-main-chat')).toBeNull()
+    expect(container.querySelector('button[aria-label="新增旁聊"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="搜索对话"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="新建对话"]')).toBeTruthy()
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="展开会话列表"]')!.click()
+      await flushAsyncWork()
+    })
+    expect(
+      container.querySelector('.soha-ai-workbench__workspace')?.classList.contains('has-sidebar'),
+    ).toBe(true)
+    expect(container.textContent).toContain('历史对话')
+    expect(container.querySelector('[aria-label="归档 主聊天"]')).toBeTruthy()
+    expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps persistent main chat and side chats in Heya personal mode', async () => {
+    const container = await renderPage('/heya')
+    await act(flushAsyncWork)
+    await waitForChat(container)
+    expect(latestRoute).toContain('session=main-chat')
     expect(container.querySelector('.soha-ai-main-chat')?.textContent).toBe('主要聊天')
     expect(container.querySelector('.soha-ai-main-chat')?.getAttribute('aria-label')).toBe(
       '主要聊天',
     )
     expect(container.querySelector('.soha-ai-main-chat-hint')).toBeNull()
+    expect(container.querySelector('button[aria-label="新增旁聊"]')).toBeTruthy()
     expect(container.querySelector('[aria-label="归档 主聊天"]')).toBeNull()
     expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
   })
@@ -2827,28 +2894,33 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
   })
 
-  it('retains independent drafts and references while switching between main and side chats', async () => {
+  it('retains independent drafts and references while switching between conversations', async () => {
+    testState.includeMainInList = true
     const container = await renderPage('/ai-workbench/chat?session=session-1')
-    await typeSenderMessage(container, '旁聊草稿')
+    await typeSenderMessage(container, '会话一草稿')
+    const pickConversation = (title: string) =>
+      Array.from(
+        container.querySelectorAll<HTMLElement>('.soha-ai-workbench__conversation-label'),
+      ).find((el) => el.textContent?.includes(title))
     await act(async () => {
-      container.querySelector<HTMLButtonElement>('.soha-ai-main-chat')?.click()
+      pickConversation('主聊天')!.click()
       await flushAsyncWork()
     })
     await waitForChat(container)
     expect(senderInput(container)?.value).toBe('')
-    await typeSenderMessage(container, '主聊天草稿')
+    await typeSenderMessage(container, '会话二草稿')
     await act(async () => {
-      container.querySelector<HTMLElement>('.soha-ai-workbench__conversation-label')?.click()
+      pickConversation('支付告警调查')!.click()
       await flushAsyncWork()
     })
     await waitForChat(container)
-    expect(senderInput(container)?.value).toBe('旁聊草稿')
+    expect(senderInput(container)?.value).toBe('会话一草稿')
     await act(async () => {
-      container.querySelector<HTMLButtonElement>('.soha-ai-main-chat')?.click()
+      pickConversation('主聊天')!.click()
       await flushAsyncWork()
     })
     await waitForChat(container)
-    expect(senderInput(container)?.value).toBe('主聊天草稿')
+    expect(senderInput(container)?.value).toBe('会话二草稿')
     expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
   })
 
@@ -2879,19 +2951,23 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
 
   it('allows another chat to send while keeping the first chat stream alive', async () => {
     testState.sessionMode = 'general'
+    testState.includeMainInList = true
     let finish!: () => void
     testState.sendMessageGate = new Promise<void>((resolve) => {
       finish = resolve
     })
     const container = await renderPage('/ai-workbench/chat?session=session-1')
-    await submitSenderMessage(container, '旁聊任务')
+    await submitSenderMessage(container, '会话一任务')
     const firstSignal = streamWorkbenchMessageMock.mock.calls[0][3]
+    const secondChat = Array.from(
+      container.querySelectorAll<HTMLElement>('.soha-ai-workbench__conversation-label'),
+    ).find((el) => el.textContent?.includes('主聊天'))
     await act(async () => {
-      container.querySelector<HTMLButtonElement>('.soha-ai-main-chat')?.click()
+      secondChat!.click()
       await flushAsyncWork()
     })
     await waitForChat(container)
-    await submitSenderMessage(container, '主聊天任务')
+    await submitSenderMessage(container, '会话二任务')
     expect(streamWorkbenchMessageMock.mock.calls.map((call) => call[0])).toEqual([
       '/copilot/sessions/session-1/messages/stream',
       '/copilot/sessions/main-chat/messages/stream',
@@ -2934,8 +3010,10 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     expect(
       container.querySelector('.soha-ai-workbench__conversation-label-meta')?.textContent,
     ).not.toMatch(/根因分析|通用聊天/)
-    expect(container.querySelector('.soha-ai-rail-brand img')?.getAttribute('src')).toBe(
-      '/logo.svg',
+    expect(container.querySelector('.soha-ai-icon-rail')).toBeNull()
+    expect(container.querySelector('.soha-ai-embedded-bar')).not.toBeNull()
+    expect(container.querySelector('.soha-ai-embedded-heya-link')?.getAttribute('href')).toBe(
+      '/heya',
     )
     expect(container.querySelector('.soha-ai-workbench__toolbar')).toBeNull()
     expect(container.querySelector('.soha-ai-workbench__tools-header')).toBeNull()
@@ -2948,7 +3026,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     await typeSenderMessage(container, '/pla')
     expect(document.body.textContent).toContain('/plan')
     await pressSenderEnter(container)
-    expect(senderInput(container)?.value).toContain('先不要执行操作')
+    expect(senderInput(container)?.value).toContain('先不要执行写操作')
     expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
   })
 
@@ -3295,9 +3373,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
   it('does not show execution actions for messages without tool calls', async () => {
     const container = await renderPage()
     expect(messageAction(container, '执行记录')).toBeUndefined()
-    expect(
-      container.querySelector('.soha-ai-rail-footer button[aria-label="会话设置"]'),
-    ).toBeTruthy()
+    expect(container.querySelector('.soha-ai-rail-footer button[aria-label="会话设置"]')).toBeNull()
     expect(container.querySelector('.soha-ai-workbench__detail:not(.is-assistant)')).toBeNull()
   })
 
@@ -4151,7 +4227,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       visibleMenuIds: [],
       visibleMenus: [],
     } as PermissionSnapshot
-    const container = await renderPage()
+    const container = await renderPage('/heya?session=session-1')
     await openWorkbenchPanel(container, '会话设置')
 
     const createInspectionButton = Array.from(container.querySelectorAll('button')).find((button) =>
@@ -4164,7 +4240,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
   it('searches message content and navigates to an old message without sending', async () => {
     scrollIntoView.mockClear()
     testState.sessionMode = 'general'
-    const container = await renderPage('/ai-workbench/chat?session=session-1')
+    const container = await renderPage('/heya?session=session-1')
     await waitForChat(container)
     await act(async () => {
       container.querySelector<HTMLButtonElement>('button[aria-label="搜索对话"]')!.click()

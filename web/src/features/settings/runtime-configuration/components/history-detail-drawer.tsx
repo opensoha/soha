@@ -5,7 +5,7 @@ import { formatDateTime } from '@/utils/time'
 import { ReloadOutlined, RollbackOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Descriptions, Drawer, Space, Typography } from 'antd'
+import { Button, Card, Descriptions, Drawer, Space, Typography } from 'antd'
 import { SettingsAdminTable } from '../../shared/components'
 import { runtimeConfigurationQueries } from '../queries'
 import type { RuntimeConfigItem, RuntimeConfigRevision } from '../types'
@@ -130,14 +130,19 @@ export function RuntimeConfigurationHistoryDrawer({
               },
             ]}
           />
-          <SettingsAdminTable
-            columns={columns}
-            dataSource={revision.changes}
-            enableColumnSelection={false}
-            pagination={false}
-            rowKey="key"
+          <Card
+            size="small"
+            className="soha-management-panel-card soha-management-panel-card--table"
             title="结构化变更"
-          />
+          >
+            <SettingsAdminTable
+              columns={columns}
+              dataSource={revision.changes}
+              enableColumnSelection={false}
+              pagination={false}
+              rowKey="key"
+            />
+          </Card>
         </Space>
       ) : null}
     </Drawer>

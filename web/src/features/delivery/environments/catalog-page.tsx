@@ -39,8 +39,12 @@ export function EnvironmentCatalogPage() {
       dataIndex: 'name',
       render: (name: string, item) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{name}</Text>
-          <Text type="secondary">{item.key}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {name}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {item.key}
+          </Text>
         </Space>
       ),
     },

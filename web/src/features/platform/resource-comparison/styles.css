@@ -1,3 +1,24 @@
+.soha-resource-comparison-page {
+  min-width: 0;
+  gap: 14px;
+}
+
+.soha-resource-comparison-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.soha-resource-comparison-surface {
+  padding: 18px 20px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-lg);
+  background: var(--soha-bg-surface);
+}
+
 .soha-resource-comparison {
   display: grid;
   gap: 16px;
@@ -24,9 +45,10 @@
 .soha-resource-comparison-side,
 .soha-resource-comparison-empty {
   min-width: 0;
-  padding: 12px;
+  padding: 14px 16px;
   border: 1px solid var(--soha-border-color);
-  border-radius: var(--soha-radius-lg);
+  border-radius: var(--soha-radius-panel);
+  background: var(--soha-bg-surface-soft);
 }
 
 .soha-resource-comparison-side h3 {

@@ -2,8 +2,12 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
+  ManagementKeywordField,
+  ManagementQueryActions,
+  ManagementQueryPanel,
   ManagementState,
   ManagementTableToolbar,
+  useManagementTextFilter,
 } from '@/components/management-list'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -11,10 +15,10 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { EyeOutlined, PlusOutlined, ReloadOutlined, RocketOutlined } from '@ant-design/icons'
+import { EyeOutlined, PlusOutlined, RocketOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Descriptions, Drawer, Form, Input, Modal, Select, Space, Tabs } from 'antd'
+import { Button, Card, Descriptions, Drawer, Form, Input, Modal, Select, Space, Tabs } from 'antd'
 import { useEffect, useState } from 'react'
 import '../copilot-pages.css'
 import { evaluationMutations } from './mutations'
@@ -43,10 +47,18 @@ function formatDate(value?: string) {
   return value ? new Date(value).toLocaleString() : '-'
 }
 
-export function EvaluationStudioPage() {
+export function EvaluationStudioPage({
+  embedded = false,
+  view,
+}: {
+  embedded?: boolean
+  view?: 'runs' | 'datasets'
+} = {}) {
   const queryClient = useQueryClient()
   const [datasetOpen, setDatasetOpen] = useState(false)
   const [runOpen, setRunOpen] = useState(false)
+  const [runFilter, setRunFilter] = useState('')
+  const [datasetFilter, setDatasetFilter] = useState('')
   const [selectedRun, setSelectedRun] = useState<EvaluationRun>()
   const [datasetForm] = Form.useForm<EvaluationDatasetFormValues>()
   const [runForm] = Form.useForm<EvaluationRunFormValues>()
@@ -69,6 +81,18 @@ export function EvaluationStudioPage() {
   })
   const datasets = readableQueryData(datasetsQuery)?.data ?? []
   const runs = readableQueryData(runsQuery)?.data ?? []
+  const filteredRuns = useManagementTextFilter(runs, runFilter, (run) => [
+    run.id,
+    run.datasetId,
+    run.datasetVersion,
+    run.status,
+    ...Object.entries(run.candidateRefs ?? {}).flatMap(([kind, ref]) => [kind, ref]),
+  ])
+  const filteredDatasets = useManagementTextFilter(datasets, datasetFilter, (dataset) => [
+    dataset.id,
+    dataset.name,
+    dataset.version,
+  ])
   const permissionSnapshot = readableQueryData(permissionSnapshotQuery)?.data
   const canCreate = hasPermission(permissionSnapshot, 'ai.evaluations.create')
   const canExecute = hasPermission(permissionSnapshot, 'ai.evaluations.execute')
@@ -236,117 +260,186 @@ export function EvaluationStudioPage() {
     setRunOpen(false)
   }
 
-  return (
-    <ManagementDataPage
-      className="soha-ai-evaluation-studio"
-      beforeQuery={
-        <>
-          {!datasetOpen && createDatasetMutation.feedback}
-          {!runOpen && startRunMutation.feedback}
-          <ContextFeedback
-            type="warning"
-            showIcon
-            title="候选执行器尚未接入"
-            description="数据集和运行已持久化；候选执行、隔离回放与发布门禁尚未接入。"
+  const openCreateDataset = () => {
+    createDatasetMutation.reset()
+    datasetForm.resetFields()
+    setDatasetOpen(true)
+  }
+  const openStartRun = () => {
+    startRunMutation.reset()
+    runForm.resetFields()
+    setRunOpen(true)
+  }
+  const runsView = (
+    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+      <ManagementQueryPanel
+        collapsible={false}
+        onFinish={() => void runsQuery.refetch()}
+        actions={
+          <ManagementQueryActions
+            disabledReset={!runFilter}
+            loading={runsQuery.isFetching}
+            onReset={() => setRunFilter('')}
           />
-        </>
-      }
-      tableNode={
-        <Tabs
-          className="soha-resource-tabs"
-          tabBarExtraContent={
+        }
+      >
+        <ManagementKeywordField
+          placeholder="搜索运行 ID / 数据集 / 状态"
+          value={runFilter}
+          onChange={setRunFilter}
+        />
+      </ManagementQueryPanel>
+      <AdminTable
+        shellClassName="soha-management-table-shell"
+        columnSettingIconOnly
+        columnSettingPlacement="header"
+        enableDensity
+        onRefresh={() => void Promise.all([runsQuery.refetch(), datasetsQuery.refetch()])}
+        refreshing={runsQuery.isFetching || datasetsQuery.isFetching}
+        tableSize="small"
+        headerExtra={
+          canExecute || canCreate ? (
             <ManagementTableToolbar>
-              <Button
-                icon={<ReloadOutlined />}
-                loading={runsQuery.isFetching || datasetsQuery.isFetching}
-                onClick={() => void Promise.all([runsQuery.refetch(), datasetsQuery.refetch()])}
-              >
-                刷新
-              </Button>
-              {canCreate ? (
-                <Button
-                  icon={<PlusOutlined />}
-                  disabled={blocked}
-                  onClick={() => {
-                    createDatasetMutation.reset()
-                    datasetForm.resetFields()
-                    setDatasetOpen(true)
-                  }}
-                >
-                  新建数据集
-                </Button>
-              ) : null}
               {canExecute ? (
                 <Button
                   type="primary"
                   icon={<RocketOutlined />}
                   disabled={blocked || !datasets.length}
-                  onClick={() => {
-                    startRunMutation.reset()
-                    runForm.resetFields()
-                    setRunOpen(true)
-                  }}
+                  onClick={openStartRun}
                 >
                   启动评测
                 </Button>
               ) : null}
+              {canCreate && !view ? (
+                <Button
+                  icon={<PlusOutlined />}
+                  disabled={blocked}
+                  onClick={openCreateDataset}
+                >
+                  新建数据集
+                </Button>
+              ) : null}
             </ManagementTableToolbar>
-          }
-          items={[
-            {
-              key: 'runs',
-              label: `Runs (${runs.length})`,
-              children: (
-                <AdminTable
-                  columns={runColumns}
-                  dataSource={runs}
-                  loading={runsQuery.isLoading}
-                  error={runsQuery.error}
-                  hasReadData={readableQueryData(runsQuery) !== undefined}
-                  onRetry={() => runsQuery.refetch()}
-                  rowKey="id"
-                  empty={
-                    runsQuery.isError ? (
-                      <ManagementState kind="error" title="评测运行加载失败" />
-                    ) : (
-                      <ManagementState
-                        title="暂无评测运行"
-                        description="选择固定数据集和候选版本后启动一次评测。"
-                      />
-                    )
-                  }
-                />
-              ),
-            },
-            {
-              key: 'datasets',
-              label: `Datasets (${datasets.length})`,
-              children: (
-                <AdminTable
-                  columns={datasetColumns}
-                  dataSource={datasets}
-                  loading={datasetsQuery.isLoading}
-                  error={datasetsQuery.error}
-                  hasReadData={readableQueryData(datasetsQuery) !== undefined}
-                  onRetry={() => datasetsQuery.refetch()}
-                  rowKey={(dataset) => datasetKey(dataset)}
-                  empty={
-                    datasetsQuery.isError ? (
-                      <ManagementState kind="error" title="评测数据集加载失败" />
-                    ) : (
-                      <ManagementState
-                        title="暂无评测数据集"
-                        description="先创建包含预期事实、来源或禁止动作的固定样本。"
-                      />
-                    )
-                  }
-                />
-              ),
-            },
-          ]}
+          ) : undefined
+        }
+        columns={runColumns}
+        dataSource={filteredRuns}
+        loading={runsQuery.isLoading}
+        error={runsQuery.error}
+        hasReadData={readableQueryData(runsQuery) !== undefined}
+        onRetry={() => runsQuery.refetch()}
+        rowKey="id"
+        empty={
+          runsQuery.isError ? (
+            <ManagementState kind="error" title="评测运行加载失败" />
+          ) : (
+            <ManagementState
+              title="暂无评测运行"
+              description="选择固定数据集和候选版本后启动一次评测。"
+            />
+          )
+        }
+      />
+    </Space>
+  )
+  const datasetsView = (
+    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+      <ManagementQueryPanel
+        collapsible={false}
+        onFinish={() => void datasetsQuery.refetch()}
+        actions={
+          <ManagementQueryActions
+            disabledReset={!datasetFilter}
+            loading={datasetsQuery.isFetching}
+            onReset={() => setDatasetFilter('')}
+          />
+        }
+      >
+        <ManagementKeywordField
+          placeholder="搜索数据集名称 / ID / 版本"
+          value={datasetFilter}
+          onChange={setDatasetFilter}
         />
-      }
-    >
+      </ManagementQueryPanel>
+      <AdminTable
+        shellClassName="soha-management-table-shell"
+        columnSettingIconOnly
+        columnSettingPlacement="header"
+        enableDensity
+        onRefresh={() => void datasetsQuery.refetch()}
+        refreshing={datasetsQuery.isFetching}
+        tableSize="small"
+        headerExtra={
+          canCreate ? (
+            <ManagementTableToolbar>
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                disabled={blocked}
+                onClick={openCreateDataset}
+              >
+                新建数据集
+              </Button>
+            </ManagementTableToolbar>
+          ) : undefined
+        }
+        columns={datasetColumns}
+        dataSource={filteredDatasets}
+        loading={datasetsQuery.isLoading}
+        error={datasetsQuery.error}
+        hasReadData={readableQueryData(datasetsQuery) !== undefined}
+        onRetry={() => datasetsQuery.refetch()}
+        rowKey={(dataset) => datasetKey(dataset)}
+        empty={
+          datasetsQuery.isError ? (
+            <ManagementState kind="error" title="评测数据集加载失败" />
+          ) : (
+            <ManagementState
+              title="暂无评测数据集"
+              description="先创建包含预期事实、来源或禁止动作的固定样本。"
+            />
+          )
+        }
+      />
+    </Space>
+  )
+  const feedbackBlock = (
+    <>
+      {!datasetOpen && createDatasetMutation.feedback}
+      {!runOpen && startRunMutation.feedback}
+      <ContextFeedback
+        type="warning"
+        showIcon
+        title="候选执行器尚未接入"
+        description="数据集和运行已持久化；候选执行、隔离回放与发布门禁尚未接入。"
+      />
+    </>
+  )
+  const bodyNode =
+    view === 'runs' ? (
+      runsView
+    ) : view === 'datasets' ? (
+      datasetsView
+    ) : (
+      <Tabs
+        className="soha-resource-tabs"
+        destroyOnHidden
+        items={[
+          {
+            key: 'runs',
+            label: `评测运行 (${runs.length})`,
+            children: runsView,
+          },
+          {
+            key: 'datasets',
+            label: `数据集 (${datasets.length})`,
+            children: datasetsView,
+          },
+        ]}
+      />
+    )
+  const overlays = (
+    <>
       <Modal
         open={datasetOpen}
         closable={!blocked}
@@ -500,74 +593,108 @@ export function EvaluationStudioPage() {
         title={selectedRun ? `Evaluation ${selectedRun.id}` : 'Evaluation'}
         onClose={() => setSelectedRun(undefined)}
       >
-        {selectedRun ? (
-          <Descriptions
+        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+          {selectedRun ? (
+            <Descriptions
+              size="small"
+              column={1}
+              items={[
+                {
+                  key: 'dataset',
+                  label: 'Dataset',
+                  children: `${selectedRun.datasetId}@${selectedRun.datasetVersion}`,
+                },
+                {
+                  key: 'status',
+                  label: '状态',
+                  children: <StatusTag value={selectedRun.status} />,
+                },
+                { key: 'started', label: '开始时间', children: formatDate(selectedRun.startedAt) },
+                {
+                  key: 'completed',
+                  label: '完成时间',
+                  children: formatDate(selectedRun.completedAt),
+                },
+              ]}
+            />
+          ) : null}
+          <Card
             size="small"
-            column={1}
-            items={[
-              {
-                key: 'dataset',
-                label: 'Dataset',
-                children: `${selectedRun.datasetId}@${selectedRun.datasetVersion}`,
-              },
-              { key: 'status', label: '状态', children: <StatusTag value={selectedRun.status} /> },
-              { key: 'started', label: '开始时间', children: formatDate(selectedRun.startedAt) },
-              {
-                key: 'completed',
-                label: '完成时间',
-                children: formatDate(selectedRun.completedAt),
-              },
-            ]}
-          />
-        ) : null}
-        <AdminTable
-          columns={[
-            { title: '样本', dataIndex: 'sampleId', key: 'sampleId' },
-            {
-              title: '结果',
-              dataIndex: 'passed',
-              key: 'passed',
-              width: 100,
-              render: (passed: boolean) => (
-                <StatusTag
-                  value={passed ? 'passed' : 'failed'}
-                  label={passed ? 'Passed' : 'Failed'}
+            className="soha-management-panel-card soha-management-panel-card--table"
+            title="样本评测结果"
+          >
+            <AdminTable
+              enableColumnSelection={false}
+              tableSize="small"
+              columns={[
+                { title: '样本', dataIndex: 'sampleId', key: 'sampleId' },
+                {
+                  title: '结果',
+                  dataIndex: 'passed',
+                  key: 'passed',
+                  width: 100,
+                  render: (passed: boolean) => (
+                    <StatusTag
+                      value={passed ? 'passed' : 'failed'}
+                      label={passed ? 'Passed' : 'Failed'}
+                    />
+                  ),
+                },
+                {
+                  title: '分数',
+                  dataIndex: 'scores',
+                  key: 'scores',
+                  render: (scores: Record<string, number>) =>
+                    Object.entries(scores).map(([name, score]) => (
+                      <MetadataTag key={name} label={`${name}: ${(score * 100).toFixed(0)}%`} />
+                    )),
+                },
+                {
+                  title: '失败原因',
+                  dataIndex: 'failureReasons',
+                  key: 'failureReasons',
+                  render: (reasons?: string[]) => reasons?.join(', ') || '-',
+                },
+              ]}
+              dataSource={readableQueryData(resultsQuery)?.data ?? []}
+              loading={resultsQuery.isLoading}
+              error={resultsQuery.error}
+              hasReadData={readableQueryData(resultsQuery) !== undefined}
+              onRetry={() => resultsQuery.refetch()}
+              rowKey="sampleId"
+              empty={
+                <ManagementState
+                  bordered={false}
+                  title="暂无结果"
+                  description={
+                    selectedRun?.status === 'running' ? '运行尚未完成。' : '该运行没有样本结果。'
+                  }
                 />
-              ),
-            },
-            {
-              title: '分数',
-              dataIndex: 'scores',
-              key: 'scores',
-              render: (scores: Record<string, number>) =>
-                Object.entries(scores).map(([name, score]) => (
-                  <MetadataTag key={name} label={`${name}: ${(score * 100).toFixed(0)}%`} />
-                )),
-            },
-            {
-              title: '失败原因',
-              dataIndex: 'failureReasons',
-              key: 'failureReasons',
-              render: (reasons?: string[]) => reasons?.join(', ') || '-',
-            },
-          ]}
-          dataSource={readableQueryData(resultsQuery)?.data ?? []}
-          loading={resultsQuery.isLoading}
-          error={resultsQuery.error}
-          hasReadData={readableQueryData(resultsQuery) !== undefined}
-          onRetry={() => resultsQuery.refetch()}
-          rowKey="sampleId"
-          empty={
-            <ManagementState
-              bordered={false}
-              title="暂无结果"
-              description={
-                selectedRun?.status === 'running' ? '运行尚未完成。' : '该运行没有样本结果。'
               }
             />
-          }
-        />
+          </Card>
+        </Space>
       </Drawer>
+    </>
+  )
+
+  if (embedded) {
+    return (
+      <div className="soha-ai-evaluation-studio soha-ai-production-capability--embedded">
+        {feedbackBlock}
+        {bodyNode}
+        {overlays}
+      </div>
+    )
+  }
+
+  return (
+    <ManagementDataPage
+      className="soha-ai-evaluation-studio"
+      beforeQuery={feedbackBlock}
+      tableNode={bodyNode}
+    >
+      {overlays}
     </ManagementDataPage>
   )
 }

@@ -1,7 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { providerPortalMFA, requestPasskeyAssertion } from '@/features/provider-portal'
 import { isApiError } from '@/services/api-error'
-import { LockOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
+import { LockOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
 import type { MFACredential } from '@opensoha/contracts/gen/ts/sohaapi'
 import { Button, Card, Form, Input, Space, Spin, Typography } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -14,12 +14,17 @@ export function StepUpPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const rawReturnTo = searchParams.get('return_to') || searchParams.get('returnTo')
-  const safeReturnTo = useMemo(() => normalizeLocalReturnTo(rawReturnTo) || '/portal', [rawReturnTo])
+  const safeReturnTo = useMemo(
+    () => normalizeLocalReturnTo(rawReturnTo) || '/portal',
+    [rawReturnTo],
+  )
 
   const [credentials, setCredentials] = useState<MFACredential[] | null>(null)
   const [mode, setMode] = useState<'totp' | 'recovery_code'>('totp')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [loadFailed, setLoadFailed] = useState<string | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const controller = useRef(new AbortController())
 
   useEffect(() => {
@@ -28,6 +33,7 @@ export function StepUpPage() {
     void providerPortalMFA.credentials().then(
       (items) => {
         if (current.signal.aborted) return
+        setLoadFailed(null)
         setCredentials(items)
         if (!items.some((item) => item.type === 'totp') && items.length > 0) {
           setMode('recovery_code')
@@ -40,12 +46,11 @@ export function StepUpPage() {
           navigate(`/login?return_to=${encodeURIComponent(currentPath)}`, { replace: true })
           return
         }
-        setError(cause instanceof Error ? cause.message : '无法加载安全验证方式，请重试')
-        setCredentials([])
+        setLoadFailed(cause instanceof Error ? cause.message : '无法加载安全验证方式，请重试')
       },
     )
     return () => current.abort()
-  }, [navigate])
+  }, [loadAttempt, navigate])
 
   const completeNavigation = () => {
     if (shouldUseDocumentNavigation(safeReturnTo)) {
@@ -125,7 +130,26 @@ export function StepUpPage() {
             <ContextFeedback showIcon type="error" title="验证未通过" description={error} />
           ) : null}
 
-          {credentials === null ? (
+          {loadFailed ? (
+            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+              <ContextFeedback
+                showIcon
+                type="error"
+                title="无法加载安全验证方式"
+                description={loadFailed}
+              />
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={() => {
+                  setCredentials(null)
+                  setLoadFailed(null)
+                  setLoadAttempt((attempt) => attempt + 1)
+                }}
+              >
+                重试
+              </Button>
+            </Space>
+          ) : credentials === null ? (
             <div style={{ textAlign: 'center', padding: '24px 0' }}>
               <Spin description="正在读取已绑定的验证方式" />
             </div>
@@ -140,7 +164,9 @@ export function StepUpPage() {
               <Button
                 type="primary"
                 icon={<SafetyCertificateOutlined />}
-                onClick={() => navigate('/portal/security')}
+                onClick={() =>
+                  navigate(`/portal/security?return_to=${encodeURIComponent(safeReturnTo)}`)
+                }
               >
                 前往绑定多因素认证
               </Button>
@@ -195,11 +221,7 @@ export function StepUpPage() {
                   </Space>
                 </Form>
               ) : (
-                <Button
-                  type="link"
-                  style={{ padding: 0 }}
-                  onClick={() => setMode('recovery_code')}
-                >
+                <Button type="link" style={{ padding: 0 }} onClick={() => setMode('recovery_code')}>
                   使用恢复码验证
                 </Button>
               )}

@@ -16,12 +16,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import {
-  CopyOutlined,
-  ExportOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-} from '@ant-design/icons'
+import { CopyOutlined, ExportOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { App, Button, Collapse, Empty, Input, Select, Space, Typography } from 'antd'
@@ -76,9 +71,15 @@ export function PortalMyHostedAppsPage() {
         width: 220,
         render: (_, record) => (
           <Space orientation="vertical" size={2}>
-            <Text strong>{record.name}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {record.name}
+            </Text>
             {record.description ? (
-              <Text type="secondary" ellipsis={{ tooltip: record.description }} style={{ maxWidth: 200 }}>
+              <Text
+                type="secondary"
+                ellipsis={{ tooltip: record.description }}
+                style={{ maxWidth: 200 }}
+              >
                 {record.description}
               </Text>
             ) : null}
@@ -201,148 +202,153 @@ export function PortalMyHostedAppsPage() {
     <div className="soha-page soha-provider-portal soha-provider-portal-home is-app-shell soha-portal-my-apps">
       <ReadFeedback query={appsQuery} label="我的作品" canRead={canView} />
 
-        {!canView ? (
-          <ManagementState
-            kind="no-permission"
-            title="暂无作品管理权限"
-            description="需要具备托管应用查看（apphosting.apps.view）或发布（apphosting.apps.publish）权限。"
-          />
-        ) : !denied ? (
-          <section className="soha-portal-hosted-surface">
-            <header className="soha-portal-hosted-header">
-              <div>
-                <Title level={4} style={{ margin: 0 }}>
-                  我的作品
-                </Title>
-                <Text type="secondary">
-                  管理我创建的托管应用与参与协作维护的作品，无需系统安全后台权限
-                </Text>
-              </div>
-              {canOpenHeya ? (
-                <Link to="/heya">
-                  <Button type="primary">前往 Heya 个人助手一键发布</Button>
-                </Link>
-              ) : null}
-            </header>
-
-            <Collapse
-              size="small"
-              items={[
-                {
-                  key: 'publish-guide',
-                  label: '通过 CLI / AI 助手发布指引',
-                  children: (
-                    <Space orientation="vertical" size={6} style={{ width: '100%' }}>
-                      <Paragraph style={{ marginBottom: 0 }}>
-                        1. <Text strong>本地命令行或外部 AI 编码工具（Claude Code / Cursor / Codex）</Text>：在构建目录执行{' '}
-                        <Text code copyable>
-                          soha host deploy ./dist --name &quot;季度看板&quot;
-                        </Text>
-                        ，自动完成敏感扫描并分配固定 HTTPS 地址。
-                      </Paragraph>
-                      <Paragraph style={{ marginBottom: 0 }}>
-                        2. <Text strong>内置个人助手直接发布</Text>：前往 Heya 个人助手工作空间切换至「发布应用」标签页，或在对话生成的静态成果卡片点击「发布为托管应用」。
-                      </Paragraph>
-                    </Space>
-                  ),
-                },
-              ]}
-            />
-
-            <div className="soha-portal-my-apps-toolbar">
-              <Input
-                allowClear
-                aria-label="搜索我的作品"
-                className="soha-portal-colleague-search"
-                placeholder="按作品名称或子域标识搜索"
-                prefix={<SearchOutlined />}
-                value={keyword}
-                variant="filled"
-                onChange={(event) => setKeyword(event.target.value)}
-              />
-              <Space wrap size={8}>
-                <Select
-                  aria-label="在线状态筛选"
-                  options={[
-                    { label: '全部状态', value: 'all' },
-                    { label: '在线', value: 'online' },
-                    { label: '已下线', value: 'offline' },
-                    { label: '草稿', value: 'draft' },
-                    { label: '管理员封停', value: 'suspended_by_admin' },
-                  ]}
-                  style={{ width: 148 }}
-                  value={statusFilter}
-                  onChange={(next: StatusFilterValue) => setStatusFilter(next)}
-                />
-                <Button
-                  aria-label="刷新我的作品"
-                  icon={<ReloadOutlined />}
-                  loading={appsQuery.isFetching}
-                  onClick={() => void appsQuery.refetch()}
-                />
-              </Space>
-            </div>
-
-            <AdminTable
-              rowKey="id"
-              columns={columns}
-              dataSource={apps}
-              error={appsQuery.error}
-              hasReadData={Boolean(appsData)}
-              loading={appsQuery.isLoading}
-              refreshing={appsQuery.isFetching}
-              onRefresh={() => appsQuery.refetch()}
-              onRetry={() => appsQuery.refetch()}
-              empty={
-                hasFilters ? (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="没有符合当前筛选条件的作品"
-                  >
-                    <Button
-                      onClick={() => {
-                        setKeyword('')
-                        setStatusFilter('all')
-                      }}
-                    >
-                      清空筛选条件
-                    </Button>
-                  </Empty>
-                ) : (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="您还没有创建或参与维护任何托管作品"
-                  >
-                    <Space orientation="vertical" size={8} align="center">
-                      <Text type="secondary">
-                        使用命令行一键发布构建目录：
-                        <Text code copyable style={{ marginLeft: 4 }}>
-                          soha host deploy ./dist --name &quot;季度看板&quot;
-                        </Text>
-                      </Text>
-                      {canOpenHeya ? (
-                        <Link to="/heya">
-                          <Button type="primary">前往 Heya 个人助手一键发布</Button>
-                        </Link>
-                      ) : (
-                        <Text type="secondary">或前往 Heya 个人助手一键发布工作区代码与成果</Text>
-                      )}
-                    </Space>
-                  </Empty>
-                )
-              }
-            />
-          </section>
-        ) : null}
-
-        <HostedAppDetailDrawer
-          appId={activeAppId}
-          initialApp={activeInitialApp}
-          currentUserId={currentUserId}
-          canPublish={canPublish}
-          onClose={() => setActiveAppId(null)}
-          onDeleted={() => setActiveAppId(null)}
+      {!canView ? (
+        <ManagementState
+          kind="no-permission"
+          title="暂无作品管理权限"
+          description="需要具备托管应用查看（apphosting.apps.view）或发布（apphosting.apps.publish）权限。"
         />
+      ) : !denied ? (
+        <section className="soha-portal-hosted-surface">
+          <header className="soha-portal-hosted-header">
+            <div>
+              <Title level={4} style={{ margin: 0 }}>
+                我的作品
+              </Title>
+              <Text type="secondary">
+                管理我创建的托管应用与参与协作维护的作品，无需系统安全后台权限
+              </Text>
+            </div>
+            {canOpenHeya ? (
+              <Link to="/heya">
+                <Button type="primary">前往 Heya 个人助手一键发布</Button>
+              </Link>
+            ) : null}
+          </header>
+
+          <Collapse
+            size="small"
+            items={[
+              {
+                key: 'publish-guide',
+                label: '通过 CLI / AI 助手发布指引',
+                children: (
+                  <Space orientation="vertical" size={6} style={{ width: '100%' }}>
+                    <Paragraph style={{ marginBottom: 0 }}>
+                      1.{' '}
+                      <Text strong>
+                        本地命令行或外部 AI 编码工具（Claude Code / Cursor / Codex）
+                      </Text>
+                      ：在构建目录执行{' '}
+                      <Text code copyable>
+                        soha host deploy ./dist --name &quot;季度看板&quot;
+                      </Text>
+                      ，自动完成敏感扫描并分配固定 HTTPS 地址。
+                    </Paragraph>
+                    <Paragraph style={{ marginBottom: 0 }}>
+                      2. <Text strong>内置个人助手直接发布</Text>：前往 Heya
+                      个人助手工作空间切换至「发布应用」标签页，或在对话生成的静态成果卡片点击「发布为托管应用」。
+                    </Paragraph>
+                  </Space>
+                ),
+              },
+            ]}
+          />
+
+          <div className="soha-portal-my-apps-toolbar">
+            <Input
+              allowClear
+              aria-label="搜索我的作品"
+              className="soha-portal-colleague-search"
+              placeholder="按作品名称或子域标识搜索"
+              prefix={<SearchOutlined />}
+              value={keyword}
+              variant="filled"
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+            <Space wrap size={8}>
+              <Select
+                aria-label="在线状态筛选"
+                options={[
+                  { label: '全部状态', value: 'all' },
+                  { label: '在线', value: 'online' },
+                  { label: '已下线', value: 'offline' },
+                  { label: '草稿', value: 'draft' },
+                  { label: '管理员封停', value: 'suspended_by_admin' },
+                ]}
+                style={{ width: 148 }}
+                value={statusFilter}
+                onChange={(next: StatusFilterValue) => setStatusFilter(next)}
+              />
+              <Button
+                aria-label="刷新我的作品"
+                icon={<ReloadOutlined />}
+                loading={appsQuery.isFetching}
+                onClick={() => void appsQuery.refetch()}
+              />
+            </Space>
+          </div>
+
+          <AdminTable
+            rowKey="id"
+            columns={columns}
+            dataSource={apps}
+            error={appsQuery.error}
+            hasReadData={Boolean(appsData)}
+            loading={appsQuery.isLoading}
+            refreshing={appsQuery.isFetching}
+            onRefresh={() => appsQuery.refetch()}
+            onRetry={() => appsQuery.refetch()}
+            empty={
+              hasFilters ? (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="没有符合当前筛选条件的作品"
+                >
+                  <Button
+                    onClick={() => {
+                      setKeyword('')
+                      setStatusFilter('all')
+                    }}
+                  >
+                    清空筛选条件
+                  </Button>
+                </Empty>
+              ) : (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="您还没有创建或参与维护任何托管作品"
+                >
+                  <Space orientation="vertical" size={8} align="center">
+                    <Text type="secondary">
+                      使用命令行一键发布构建目录：
+                      <Text code copyable style={{ marginLeft: 4 }}>
+                        soha host deploy ./dist --name &quot;季度看板&quot;
+                      </Text>
+                    </Text>
+                    {canOpenHeya ? (
+                      <Link to="/heya">
+                        <Button type="primary">前往 Heya 个人助手一键发布</Button>
+                      </Link>
+                    ) : (
+                      <Text type="secondary">或前往 Heya 个人助手一键发布工作区代码与成果</Text>
+                    )}
+                  </Space>
+                </Empty>
+              )
+            }
+          />
+        </section>
+      ) : null}
+
+      <HostedAppDetailDrawer
+        appId={activeAppId}
+        initialApp={activeInitialApp}
+        currentUserId={currentUserId}
+        canPublish={canPublish}
+        onClose={() => setActiveAppId(null)}
+        onDeleted={() => setActiveAppId(null)}
+      />
     </div>
   )
 }

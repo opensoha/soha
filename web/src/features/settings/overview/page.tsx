@@ -493,7 +493,7 @@ export function SettingsOverviewPage() {
         {canViewBackups ? (
           <Card
             className="soha-overview-panel-card"
-            title="备份与恢复"
+            title="数据备份"
             extra={
               <Link to="/settings/backup">
                 查看备份 <ArrowRightOutlined />

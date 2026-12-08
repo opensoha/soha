@@ -9,15 +9,27 @@ import { ProductionOperationsPage } from '../production/operations-page'
 import { environmentMutations } from './mutations'
 import { environmentQueries } from './queries'
 import type { CreateEnvironmentTemplateInput } from './types'
-export function EnvironmentsPage() {
+export function EnvironmentsPage({
+  embedded = false,
+  switcherStyle = 'tabs',
+}: {
+  embedded?: boolean
+  switcherStyle?: 'tabs' | 'scope'
+} = {}) {
   return (
     <AIWorkbenchFeatureGate features={['agent.environment_management']}>
-      <EnvironmentsPageContent />
+      <EnvironmentsPageContent embedded={embedded} switcherStyle={switcherStyle} />
     </AIWorkbenchFeatureGate>
   )
 }
 
-function EnvironmentsPageContent() {
+function EnvironmentsPageContent({
+  embedded,
+  switcherStyle,
+}: {
+  embedded: boolean
+  switcherStyle: 'tabs' | 'scope'
+}) {
   const { modal } = App.useApp()
   const c = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -56,6 +68,8 @@ function EnvironmentsPageContent() {
   }
   return (
     <ProductionOperationsPage
+      embedded={embedded}
+      switcherStyle={switcherStyle}
       feedback={
         <>
           {' '}
@@ -68,13 +82,9 @@ function EnvironmentsPageContent() {
       onRefresh={() => Promise.all([templates.refetch(), leases.refetch()])}
       actions={
         <>
-          <Popconfirm disabled={blocked} title="确认运行环境 GC？" onConfirm={() => gc.mutate()}>
-            <Button disabled={blocked} icon={<DeleteOutlined />}>
-              运行 GC
-            </Button>
-          </Popconfirm>
           <Button
             disabled={blocked}
+            size="small"
             type="primary"
             icon={<PlusOutlined />}
             onClick={() => {
@@ -87,12 +97,17 @@ function EnvironmentsPageContent() {
           >
             新建模板
           </Button>
+          <Popconfirm disabled={blocked} title="确认运行环境 GC？" onConfirm={() => gc.mutate()}>
+            <Button disabled={blocked} size="small" icon={<DeleteOutlined />}>
+              运行 GC
+            </Button>
+          </Popconfirm>
         </>
       }
       tabs={[
         {
           key: 'templates',
-          label: 'Templates',
+          label: '环境模板',
           records: readableQueryData(templates)?.data ?? [],
           loading: templates.isLoading,
           error: templates.error,
@@ -101,7 +116,7 @@ function EnvironmentsPageContent() {
         },
         {
           key: 'leases',
-          label: 'Leases',
+          label: '环境租约',
           records: readableQueryData(leases)?.data ?? [],
           loading: leases.isLoading,
           error: leases.error,

@@ -553,7 +553,9 @@ export function DeliveryBatchEditor({
                 const label = targetLabel(item)
                 return (
                   <Space orientation="vertical" size={0}>
-                    <Typography.Text type="secondary">{label.application}</Typography.Text>
+                    <Typography.Text ellipsis={{ tooltip: true }} type="secondary">
+                      {label.application}
+                    </Typography.Text>
                     <Button
                       type="link"
                       disabled={busy || unknown || !canEdit}
@@ -661,8 +663,7 @@ export function DeliveryBatchEditor({
                             key: 'move-down',
                             label: `下移第 ${index + 1} 项`,
                             icon: <ArrowDownOutlined />,
-                            disabled:
-                              busy || !canEdit || index + 1 >= definition.targets.length,
+                            disabled: busy || !canEdit || index + 1 >= definition.targets.length,
                             onClick: () => {
                               const targets = [...definition.targets]
                               ;[targets[index], targets[index + 1]] = [

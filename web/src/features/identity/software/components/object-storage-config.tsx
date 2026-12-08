@@ -1,5 +1,7 @@
+import { AdminTable } from '@/components/admin-table'
 import { scrollableModalBodyStyle, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -25,6 +27,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   HddOutlined,
+  LayoutOutlined,
   PlusOutlined,
   QuestionCircleOutlined,
   ThunderboltOutlined,
@@ -34,6 +37,7 @@ import {
   App,
   Badge,
   Button,
+  Card,
   Descriptions,
   Drawer,
   Form,
@@ -43,11 +47,10 @@ import {
   Space,
   Spin,
   Switch,
-  Table,
   Tooltip,
   Typography,
 } from 'antd'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useId, useRef, useState } from 'react'
 import { softwarePackageQueries } from '../queries'
 import type { SoftwareStorage } from '../types'
 const { Text } = Typography
@@ -86,8 +89,13 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
   const { modal } = App.useApp()
   const queryClient = useQueryClient()
   const { localeCode } = useI18n()
+  const drawerOwnerKey = useId()
+  const hostMounted = useSplitCardDrawerStore((state) => state.hostMounted)
+  const openSplitCard = useSplitCardDrawerStore((state) => state.openSplitCard)
+  const resetSplitCard = useSplitCardDrawerStore((state) => state.resetSplitCard)
   const [form] = Form.useForm<S3StorageFormValues>()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [floatingMode, setFloatingMode] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<SystemIntegration | null>(null)
   const [testingAfterSave, setTestingAfterSave] = useState(false)
@@ -206,6 +214,259 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
   const testConnection = (integration: SystemIntegration) => {
     testMutation.mutate(integration.id)
   }
+  const isDrawerVisible =
+    canView &&
+    drawerOpen &&
+    !(integrationsQuery.isEnabled !== false && queryAccessDenied(integrationsQuery))
+  const useSplitCard = hostMounted && !floatingMode
+  const closeDrawerRef = useRef(() => {})
+  closeDrawerRef.current = () => {
+    if (!operationBlocked) setDrawerOpen(false)
+  }
+  const operationBlockedRef = useRef(operationBlocked)
+  operationBlockedRef.current = operationBlocked
+
+  useEffect(() => {
+    if (!drawerOpen) setFloatingMode(false)
+  }, [drawerOpen])
+
+  const drawerTitle = (
+    <Space size={8}>
+      <span>对象存储</span>
+      <StorageHealthIndicator
+        enabled={enabledIntegrations.length > 0}
+        status={aggregateHealthStatus(enabledIntegrations)}
+      />
+    </Space>
+  )
+
+  const drawerBody = (
+    <Space orientation="vertical" size={14} style={{ width: '100%' }}>
+      <ReadFeedback
+        canRead={integrationsQuery.isEnabled && !modalOpen}
+        query={integrationsQuery}
+        label="对象存储"
+      />
+      {createMutation.feedback}
+      {updateMutation.feedback}
+      {removeMutation.feedback}
+      {testMutation.feedback}
+
+      {integrationsQuery.isError && !visibleIntegrationsQueryData ? null : (
+        <Card
+          size="small"
+          className="soha-management-panel-card soha-management-panel-card--table"
+          title={localeText(localeCode, '软件包存储（S3 兼容）', 'Package storage (S3-compatible)')}
+          extra={
+            <Button
+              type="primary"
+              size="small"
+              disabled={operationBlocked || !canCreate || integrationsQuery.isError}
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setEditing(null)
+                setModalOpen(true)
+              }}
+            >
+              {localeText(localeCode, '新增存储', 'Add S3 connection')}
+            </Button>
+          }
+        >
+          <div className="soha-software-object-storage-summary">
+            <Descriptions
+              column={2}
+              items={[
+                { key: 'instances', label: '存储实例', children: integrations.length },
+                {
+                  key: 'enabled',
+                  label: '已启用',
+                  children: `${enabledIntegrations.length}（${healthyIntegrations.length} 正常）`,
+                },
+                { key: 'files', label: '文件总数', children: storage?.objectCount ?? '-' },
+                {
+                  key: 'usage',
+                  label: '总已用空间',
+                  children: storage ? formatBytes(storage.totalBytes) : '-',
+                },
+              ]}
+              size="small"
+            />
+          </div>
+          <AdminTable
+            columns={[
+              {
+                title: '存储实例',
+                key: 'name',
+                width: 128,
+                render: (_: unknown, item: SystemIntegration) => (
+                  <Space size={8}>
+                    <StorageHealthIndicator
+                      enabled={item.enabled}
+                      status={storageHealthStatus(item)}
+                    />
+                    <Space orientation="vertical" size={0}>
+                      <Text ellipsis={{ tooltip: true }} strong>
+                        {item.name}
+                      </Text>
+                      <Text ellipsis={{ tooltip: true }} type="secondary">
+                        {presetLabel(inferS3StoragePreset(item))}
+                      </Text>
+                    </Space>
+                  </Space>
+                ),
+              },
+              {
+                title: 'Endpoint / Bucket',
+                key: 'endpoint',
+                render: (_: unknown, item: SystemIntegration) => {
+                  const bucket = configurationValue(item, 'bucket')
+                  const region = configurationValue(item, 'region')
+                  const meta = [bucket, region].filter(Boolean).join(' · ') || '-'
+                  return (
+                    <Space orientation="vertical" size={0}>
+                      <Text ellipsis={{ tooltip: true }}>
+                        {configurationValue(item, 'endpoint') || 'AWS 默认 Endpoint'}
+                      </Text>
+                      <Text ellipsis={{ tooltip: true }} type="secondary">
+                        {meta}
+                      </Text>
+                    </Space>
+                  )
+                },
+              },
+              {
+                title: '用量',
+                key: 'usage',
+                width: 88,
+                render: (_: unknown, item: SystemIntegration) => {
+                  const stats = integrationStorage.get(item.id)
+                  const countText =
+                    stats?.objectCount === undefined ? '-' : `${stats.objectCount} 个文件`
+                  const bytesText =
+                    stats?.totalBytes === undefined ? '-' : formatBytes(stats.totalBytes)
+                  return (
+                    <Space orientation="vertical" size={0}>
+                      <Text ellipsis={{ tooltip: true }}>{countText}</Text>
+                      <Text ellipsis={{ tooltip: true }} type="secondary">
+                        {bytesText}
+                      </Text>
+                    </Space>
+                  )
+                },
+              },
+              {
+                title: '状态',
+                key: 'enabled',
+                width: 72,
+                render: (_: unknown, item: SystemIntegration) => (
+                  <StatusTag
+                    label={item.enabled ? '已启用' : '已停用'}
+                    value={item.enabled ? 'enabled' : 'disabled'}
+                  />
+                ),
+              },
+              {
+                ...tableColumnPresets.action,
+                title: '操作',
+                key: 'actions',
+                render: (_: unknown, item: SystemIntegration) => (
+                  <TableRowActionMenu
+                    targetLabel={item.name}
+                    loading={testMutation.isPending && testMutation.variables === item.id}
+                    items={[
+                      {
+                        key: 'test',
+                        icon: <ThunderboltOutlined />,
+                        label: `测试 ${item.name} 连接`,
+                        disabled: operationBlocked || !canTest || !item.enabled,
+                        onClick: () => testConnection(item),
+                      },
+                      {
+                        key: 'edit',
+                        icon: <EditOutlined />,
+                        label: `编辑 ${item.name}`,
+                        disabled: operationBlocked || !canUpdate,
+                        onClick: () => {
+                          setEditing(item)
+                          setModalOpen(true)
+                        },
+                      },
+                      { type: 'divider' },
+                      {
+                        key: 'delete',
+                        icon: <DeleteOutlined />,
+                        label: `删除 ${item.name}`,
+                        danger: true,
+                        disabled: operationBlocked || !canDelete,
+                        onClick: () => {
+                          modal.confirm({
+                            title: `删除对象存储 ${item.name}？`,
+                            okText: '删除',
+                            cancelText: '取消',
+                            okButtonProps: { danger: true },
+                            onOk: () => removeMutation.mutateAsync(item.id).catch(() => undefined),
+                          })
+                        },
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+            dataSource={integrations}
+            empty="尚未配置对象存储"
+            enableColumnSelection={false}
+            loading={integrationsQuery.isLoading}
+            pagination={false}
+            rowKey="id"
+            scroll={{ x: 480 }}
+            tableSize="small"
+          />
+        </Card>
+      )}
+      {isDrawerVisible && (
+        <Card size="small" className="soha-management-panel-card">
+          <Suspense fallback={<Spin size="small" />}>
+            <PluginStorageConnections
+              canView={canView}
+              canCreate={canCreate}
+              canUpdate={canUpdate}
+              canDelete={canDelete}
+              canTest={canTest}
+            />
+          </Suspense>
+        </Card>
+      )}
+    </Space>
+  )
+
+  useEffect(() => {
+    if (!isDrawerVisible || !useSplitCard) {
+      if (useSplitCardDrawerStore.getState().payload?.ownerKey === drawerOwnerKey) {
+        resetSplitCard()
+      }
+      return
+    }
+    openSplitCard({
+      ownerKey: drawerOwnerKey,
+      title: drawerTitle,
+      body: drawerBody,
+      width: 560,
+      onSwitchToFloating: () => setFloatingMode(true),
+      onClose: () => closeDrawerRef.current(),
+      canClose: () => !operationBlockedRef.current,
+    })
+  })
+
+  useEffect(
+    () => () => {
+      if (useSplitCardDrawerStore.getState().payload?.ownerKey === drawerOwnerKey) {
+        resetSplitCard()
+      }
+    },
+    [drawerOwnerKey, resetSplitCard],
+  )
+
   if (!canView) return null
   return (
     <>
@@ -236,209 +497,40 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
         autoInsertSpace={false}
         icon={<HddOutlined />}
         loading={integrationsQuery.isLoading}
-        size="small"
-        onClick={() => setDrawerOpen(true)}
+        onClick={() => setDrawerOpen((current) => !current)}
         disabled={operationBlocked}
       >
         对象存储
       </Button>
-      <Drawer
-        destroyOnHidden
-        loading={integrationsQuery.isLoading}
-        open={
-          drawerOpen &&
-          !(integrationsQuery.isEnabled !== false && queryAccessDenied(integrationsQuery))
-        }
-        size={900}
-        title={
-          <Space size={8}>
-            <span>对象存储</span>
-            <StorageHealthIndicator
-              enabled={enabledIntegrations.length > 0}
-              status={aggregateHealthStatus(enabledIntegrations)}
-            />
-          </Space>
-        }
-        extra={
-          <Button
-            disabled={operationBlocked || !canCreate || integrationsQuery.isError}
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing(null)
-              setModalOpen(true)
-            }}
-          >
-            {localeText(localeCode, '新增存储', 'Add S3 connection')}
-          </Button>
-        }
-        onClose={() => {
-          if (!operationBlocked) (() => setDrawerOpen(false))()
-        }}
-      >
-        <ReadFeedback
-          canRead={integrationsQuery.isEnabled && !modalOpen}
-          query={integrationsQuery}
-          label="对象存储"
-        />
-        {createMutation.feedback}
-        {updateMutation.feedback}
-        {removeMutation.feedback}
-        {testMutation.feedback}
-
-        <Typography.Title level={5}>
-          {localeText(localeCode, '软件包存储（S3 兼容）', 'Package storage (S3-compatible)')}
-        </Typography.Title>
-        {integrationsQuery.isError && !visibleIntegrationsQueryData ? null : (
-          <div className="soha-software-object-storage-config">
-            <Descriptions
-              column={{ xs: 2, sm: 4 }}
-              items={[
-                { key: 'instances', label: '存储实例', children: integrations.length },
-                {
-                  key: 'enabled',
-                  label: '已启用',
-                  children: `${enabledIntegrations.length}（${healthyIntegrations.length} 正常）`,
-                },
-                { key: 'files', label: '文件总数', children: storage?.objectCount ?? '-' },
-                {
-                  key: 'usage',
-                  label: '总已用空间',
-                  children: storage ? formatBytes(storage.totalBytes) : '-',
-                },
-              ]}
-              size="small"
-            />
-            <Table<SystemIntegration>
-              columns={[
-                {
-                  title: '存储实例',
-                  key: 'name',
-                  render: (_, item) => (
-                    <Space size={8}>
-                      <StorageHealthIndicator
-                        enabled={item.enabled}
-                        status={storageHealthStatus(item)}
-                      />
-                      <Space orientation="vertical" size={0}>
-                        <Text strong>{item.name}</Text>
-                        <Text type="secondary">{presetLabel(inferS3StoragePreset(item))}</Text>
-                      </Space>
-                    </Space>
-                  ),
-                },
-                {
-                  title: 'Endpoint / Bucket',
-                  key: 'endpoint',
-                  render: (_, item) => (
-                    <Space orientation="vertical" size={0}>
-                      <Text>{configurationValue(item, 'endpoint') || 'AWS 默认 Endpoint'}</Text>
-                      <Text type="secondary">{configurationValue(item, 'bucket') || '-'}</Text>
-                    </Space>
-                  ),
-                },
-                {
-                  title: '地域',
-                  key: 'region',
-                  width: 88,
-                  render: (_, item) => configurationValue(item, 'region') || '-',
-                },
-                {
-                  title: '文件数',
-                  key: 'objectCount',
-                  align: 'right',
-                  width: 72,
-                  render: (_, item) => integrationStorage.get(item.id)?.objectCount ?? '-',
-                },
-                {
-                  title: '已用空间',
-                  key: 'totalBytes',
-                  align: 'right',
-                  width: 88,
-                  render: (_, item) => {
-                    const totalBytes = integrationStorage.get(item.id)?.totalBytes
-                    return totalBytes === undefined ? '-' : formatBytes(totalBytes)
-                  },
-                },
-                {
-                  title: '状态',
-                  key: 'enabled',
-                  width: 76,
-                  render: (_, item) => (
-                    <StatusTag
-                      label={item.enabled ? '已启用' : '已停用'}
-                      value={item.enabled ? 'enabled' : 'disabled'}
-                    />
-                  ),
-                },
-                {
-                  ...tableColumnPresets.action,
-                  title: '操作',
-                  key: 'actions',
-                  render: (_, item) => (
-                    <TableRowActionMenu
-                      targetLabel={item.name}
-                      loading={testMutation.isPending && testMutation.variables === item.id}
-                      items={[
-                        {
-                          key: 'test',
-                          icon: <ThunderboltOutlined />,
-                          label: `测试 ${item.name} 连接`,
-                          disabled: operationBlocked || !canTest || !item.enabled,
-                          onClick: () => testConnection(item),
-                        },
-                        {
-                          key: 'edit',
-                          icon: <EditOutlined />,
-                          label: `编辑 ${item.name}`,
-                          disabled: operationBlocked || !canUpdate,
-                          onClick: () => {
-                            setEditing(item)
-                            setModalOpen(true)
-                          },
-                        },
-                        { type: 'divider' },
-                        {
-                          key: 'delete',
-                          icon: <DeleteOutlined />,
-                          label: `删除 ${item.name}`,
-                          danger: true,
-                          disabled: operationBlocked || !canDelete,
-                          onClick: () => {
-                            modal.confirm({
-                              title: `删除对象存储 ${item.name}？`,
-                              okText: '删除',
-                              cancelText: '取消',
-                              okButtonProps: { danger: true },
-                              onOk: () => removeMutation.mutateAsync(item.id).catch(() => undefined),
-                            })
-                          },
-                        },
-                      ]}
-                    />
-                  ),
-                },
-              ]}
-              dataSource={integrations}
-              locale={{ emptyText: '尚未配置对象存储' }}
-              pagination={false}
-              rowKey="id"
-              scroll={{ x: 760 }}
-              size="small"
-            />
-          </div>
-        )}
-        {drawerOpen && (
-          <Suspense fallback={<Spin size="small" />}>
-            <PluginStorageConnections
-              canView={canView}
-              canCreate={canCreate}
-              canUpdate={canUpdate}
-              canDelete={canDelete}
-              canTest={canTest}
-            />
-          </Suspense>
-        )}
-      </Drawer>
+      {!useSplitCard && (
+        <Drawer
+          destroyOnHidden
+          loading={integrationsQuery.isLoading}
+          open={isDrawerVisible}
+          size="min(760px, calc(100vw - 32px))"
+          title={drawerTitle}
+          extra={
+            hostMounted ? (
+              <Tooltip title={localeText(localeCode, '切换为右侧独立卡片', 'Dock as right card panel')}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<LayoutOutlined />}
+                  aria-label={localeText(
+                    localeCode,
+                    '切换为右侧独立卡片',
+                    'Dock as right card panel',
+                  )}
+                  onClick={() => setFloatingMode(false)}
+                />
+              </Tooltip>
+            ) : undefined
+          }
+          onClose={() => closeDrawerRef.current()}
+        >
+          {drawerBody}
+        </Drawer>
+      )}
 
       <Modal
         closable={!operationBlocked}

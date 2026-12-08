@@ -32,3 +32,5 @@ export type {
   WorkbenchRuntimeProfileUpdate,
 } from './workbench/runtime-profile'
 export { workbenchKeys } from './workbench/keys'
+export { chatMessageSearchQuery } from './workbench/command-search'
+export { ServiceAccountsCredentialsWorkspace } from './gateway/credentials-workspace'

@@ -493,7 +493,8 @@ describe('AIOperationsPage delete actions', () => {
       '/ai-workbench/inspection?view=runs&inspectionRunId=run-1&session=session-1',
     )
 
-    expect(container.textContent).toContain('巡检运行记录')
+    expect(container.querySelector('.ant-tabs-tab-active')?.textContent).toContain('巡检运行')
+    expect(container.textContent).toContain('进入巡检复盘工作台')
     expect(container.textContent).toContain('已定位巡检运行 run-1')
     expect(container.textContent).toContain('该运行来自分析工件关联入口。')
   })
@@ -545,15 +546,16 @@ describe('AIOperationsPage delete actions', () => {
     expect(container.textContent).not.toContain('Workbench 默认模型')
   })
 
-  it('keeps session assembly on its own page and opens it on demand', async () => {
+  it('renders session effective snapshot and opens advanced debug overrides on demand', async () => {
     const container = await renderToolsPage()
     expect(container.querySelectorAll('.ant-tabs-tab')).toHaveLength(0)
     expect(container.querySelector('.soha-session-assembly-card')).not.toBeNull()
     expect(container.textContent).toContain('支付告警调查')
+    expect(container.textContent).toContain('技能：自动匹配')
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
 
     const configureButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '配置装配',
+      (button) => button.textContent?.trim() === '高级调试覆盖',
     )
     expect(configureButton).toBeTruthy()
 
@@ -561,7 +563,7 @@ describe('AIOperationsPage delete actions', () => {
     await flush()
 
     const dialog = document.body.querySelector('[role="dialog"]')
-    expect(dialog?.textContent).toContain('会话级工具装配')
+    expect(dialog?.textContent).toContain('高级调试覆盖')
     expect(dialog?.querySelectorAll('.ant-select')).toHaveLength(3)
     expect(
       Array.from(dialog?.querySelectorAll<HTMLElement>('.ant-select') ?? []).every(

@@ -559,10 +559,12 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
         record.kind === 'service' && record.service ? (
           <Space orientation="vertical" size={4}>
             <Space size={4}>
-              <Text>{record.service.name}</Text>
+              <Text ellipsis={{ tooltip: true }}>{record.service.name}</Text>
               <MetadataTag label={localeText(localeCode, '服务', 'Service')} tone="cyan" />
             </Space>
-            <Text type="secondary">{record.service.containerId || record.service.id}</Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              {record.service.containerId || record.service.id}
+            </Text>
           </Space>
         ) : (
           stringValue(record.project.config?.serviceName) || <Text type="secondary">-</Text>
@@ -1552,10 +1554,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                   {(fields, { add, remove }) => (
                     <div className="soha-mb-md soha-stack-md">
                       {fields.map((field, index) => (
-                        <div
-                          key={field.key}
-                          className="soha-docker-env-grid"
-                        >
+                        <div key={field.key} className="soha-docker-env-grid">
                           <Form.Item
                             name={[field.name, 'name']}
                             label={
@@ -1622,10 +1621,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                   {(fields, { add, remove }) => (
                     <div className="soha-mb-md soha-stack-md">
                       {fields.map((field, index) => (
-                        <div
-                          key={field.key}
-                          className="soha-bordered-box"
-                        >
+                        <div key={field.key} className="soha-bordered-box">
                           <div className="soha-mb-sm soha-row-between">
                             <Text strong>
                               {localeText(localeCode, `端口 ${index + 1}`, `Port ${index + 1}`)}
@@ -1737,10 +1733,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                   {(fields, { add, remove }) => (
                     <div className="soha-mb-md soha-stack-md">
                       {fields.map((field, index) => (
-                        <div
-                          key={field.key}
-                          className="soha-bordered-box"
-                        >
+                        <div key={field.key} className="soha-bordered-box">
                           <div className="soha-mb-sm soha-row-between">
                             <Text strong>
                               {localeText(localeCode, `卷 ${index + 1}`, `Volume ${index + 1}`)}

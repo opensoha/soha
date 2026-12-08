@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TableColumnsType } from 'antd'
 import { DatePicker, Input, Select, Space } from 'antd'
 import { AdminTable } from '@/components/admin-table'
 import {
+  ManagementQueryActions,
   ManagementQueryField,
   ManagementQueryPanel,
-  ManagementRefreshButton,
 } from '@/components/management-list'
 import type {
   AIClient,
@@ -27,6 +27,7 @@ export interface GatewayApprovalsSectionProps {
   columns: TableColumnsType<ApprovalRequest>
   approvals: ApprovalRequest[]
   loading: boolean
+  fetching?: boolean
   filters: ApprovalFilterState
   clients: AIClient[]
   manifest?: GatewayManifest
@@ -39,6 +40,7 @@ export function GatewayApprovalsSection({
   columns,
   approvals,
   loading,
+  fetching,
   filters,
   clients,
   manifest,
@@ -46,22 +48,53 @@ export function GatewayApprovalsSection({
   onFiltersChange,
   onRefresh,
 }: GatewayApprovalsSectionProps) {
+  const [rangeResetKey, setRangeResetKey] = useState(0)
   const clientOptions = clients.map((item) => ({
     label: `${item.name} (${item.id})`,
     value: item.id,
   }))
   const toolOptions = manifest?.tools.map((item) => ({ label: item.name, value: item.name })) ?? []
+  const hasFilters = Boolean(
+    filters.id ||
+    filters.status ||
+    filters.actor ||
+    filters.aiClientId ||
+    filters.toolName ||
+    filters.riskLevel ||
+    filters.strategy ||
+    filters.from ||
+    filters.to,
+  )
 
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <ManagementQueryPanel
+        onFinish={onRefresh}
         actions={
-          <ManagementRefreshButton aria-label="刷新审批请求" tooltip="刷新" onClick={onRefresh} />
+          <ManagementQueryActions
+            disabledReset={!hasFilters}
+            loading={fetching}
+            onReset={() => {
+              setRangeResetKey((value) => value + 1)
+              onFiltersChange({
+                id: '',
+                status: '',
+                actor: '',
+                aiClientId: '',
+                toolName: '',
+                riskLevel: '',
+                strategy: '',
+                from: '',
+                to: '',
+              })
+            }}
+          />
         }
       >
-        <ManagementQueryField label="Request ID" width={220}>
+        <ManagementQueryField label="请求 ID" width={220}>
           <Input
-            placeholder="approvalRequestId"
+            allowClear
+            placeholder="输入审批请求 ID"
             value={filters.id}
             onChange={(event) =>
               onFiltersChange({
@@ -81,32 +114,33 @@ export function GatewayApprovalsSection({
             onChange={(value) => onFiltersChange({ ...filters, status: value ?? '' })}
           />
         </ManagementQueryField>
-        <ManagementQueryField label="Actor" width={180}>
+        <ManagementQueryField label="调用方" width={180}>
           <Input
-            placeholder="actorId"
+            allowClear
+            placeholder="调用者 ID"
             value={filters.actor}
             onChange={(event) => onFiltersChange({ ...filters, actor: event.target.value })}
           />
         </ManagementQueryField>
-        <ManagementQueryField label="AI Client" width={220}>
+        <ManagementQueryField label="AI 客户端" width={220}>
           <Select
             allowClear
-            placeholder="全部 Client"
+            placeholder="全部客户端"
             options={clientOptions}
             value={filters.aiClientId || undefined}
             onChange={(value) => onFiltersChange({ ...filters, aiClientId: value ?? '' })}
           />
         </ManagementQueryField>
-        <ManagementQueryField label="Tool" width={260}>
+        <ManagementQueryField label="工具" width={260}>
           <Select
             allowClear
-            placeholder="全部 Tool"
+            placeholder="全部工具"
             options={toolOptions}
             value={filters.toolName || undefined}
             onChange={(value) => onFiltersChange({ ...filters, toolName: value ?? '' })}
           />
         </ManagementQueryField>
-        <ManagementQueryField label="Risk" width={140}>
+        <ManagementQueryField label="风险等级" width={150}>
           <Select
             allowClear
             placeholder="全部风险"
@@ -115,7 +149,7 @@ export function GatewayApprovalsSection({
             onChange={(value) => onFiltersChange({ ...filters, riskLevel: value ?? '' })}
           />
         </ManagementQueryField>
-        <ManagementQueryField label="Strategy" width={190}>
+        <ManagementQueryField label="策略" width={190}>
           <Select
             allowClear
             placeholder="全部策略"
@@ -126,6 +160,7 @@ export function GatewayApprovalsSection({
         </ManagementQueryField>
         <ManagementQueryField label="时间范围" width={340}>
           <RangePicker
+            key={rangeResetKey}
             showTime
             allowClear
             style={{ width: '100%' }}
@@ -143,6 +178,9 @@ export function GatewayApprovalsSection({
         shellClassName="soha-management-table-shell"
         columnSettingIconOnly
         columnSettingPlacement="header"
+        enableDensity
+        onRefresh={onRefresh}
+        refreshing={fetching}
         rowKey="id"
         tableSize="small"
         columns={columns}

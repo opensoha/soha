@@ -295,7 +295,7 @@ export function HostedAppDetailDrawer({
           <Space orientation="vertical" size={2}>
             <StatusTag value={rev.status} label={hostedAppRevisionStatusLabel(rev.status)} />
             {rev.failureStage || rev.failureReason ? (
-              <Text type="danger" style={{ fontSize: 12 }}>
+              <Text ellipsis={{ tooltip: true }} type="danger" style={{ fontSize: 12 }}>
                 {[rev.failureStage, rev.failureReason].filter(Boolean).join('：')}
               </Text>
             ) : null}

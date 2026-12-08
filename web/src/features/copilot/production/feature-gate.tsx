@@ -1,7 +1,8 @@
+import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { areWorkbenchModuleFeaturesEnabled, useModuleStatuses } from '@/features/modules'
 import { readableQueryData } from '@/utils/query-feedback'
-import { Result, Spin } from 'antd'
+import { Result } from 'antd'
 import type { ReactNode } from 'react'
 
 export function AIWorkbenchFeatureGate({
@@ -13,7 +14,7 @@ export function AIWorkbenchFeatureGate({
 }) {
   const query = useModuleStatuses()
   if (query.isPending) {
-    return <Spin fullscreen />
+    return <ManagementState bordered={false} compact kind="loading" />
   }
   if (query.isError && !readableQueryData(query))
     return <ReadFeedback label="AI 能力状态" query={query} />

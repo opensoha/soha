@@ -2,9 +2,11 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
-  ManagementIconButton,
+  ManagementKeywordField,
+  ManagementQueryActions,
   ManagementState,
   ManagementTableToolbar,
+  useManagementTextFilter,
 } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
@@ -12,24 +14,32 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { formatDateTime } from '@/utils/time'
+import { PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Drawer, Input, Select, Space } from 'antd'
-import { useEffect, useState } from 'react'
+import { App, Button, Card, Drawer, Input, Select, Space, Typography } from 'antd'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { CapabilityTask, CapabilityTaskInput, CapabilityTaskRevisionInput } from './api'
 import { capabilityTaskMutations } from './mutations'
 import { capabilityTaskQueries, taskCanResume } from './queries'
 
-export function CapabilityTasksPage() {
+export function CapabilityTasksPage({ scopeControl }: { scopeControl?: ReactNode } = {}) {
   const permissions = usePermissionSnapshot()
   const canInvoke = hasPermission(readableQueryData(permissions)?.data, 'ai.gateway.invoke')
   const { modal } = App.useApp()
   const [params, setParams] = useSearchParams()
   const id = params.get('taskId') ?? ''
   const version = Number(params.get('planVersion') ?? 0)
+  const [keyword, setKeyword] = useState('')
   const [editor, setEditor] = useState<{ value: string; task?: CapabilityTask }>()
   const list = useQuery(capabilityTaskQueries.list(canInvoke))
+  const tasks = readableQueryData(list)?.items ?? []
+  const filteredTasks = useManagementTextFilter(tasks, keyword, (item) => [
+    item.id,
+    item.plan.goal,
+    item.status,
+  ])
   const detail = useQuery(
     capabilityTaskQueries.detail(
       id,
@@ -77,23 +87,43 @@ export function CapabilityTasksPage() {
     <>
       {!id && cancel.feedback}
       <ManagementDataPage
+        query={{
+          collapsible: false,
+          onFinish: () => void list.refetch(),
+          actions: (
+            <ManagementQueryActions
+              disabledReset={!keyword}
+              loading={list.isFetching}
+              onReset={() => setKeyword('')}
+            />
+          ),
+          children: (
+            <>
+              {scopeControl}
+              <ManagementKeywordField
+                placeholder="搜索目标描述 / 任务 ID / 状态"
+                value={keyword}
+                onChange={setKeyword}
+              />
+            </>
+          ),
+        }}
         table={{
-          title: '目标任务',
+          title: <span className="soha-table-header-summary">共 {filteredTasks.length} 条</span>,
+          columnSettingIconOnly: true,
+          columnSettingPlacement: 'header',
+          enableDensity: true,
+          onRefresh: () => list.refetch(),
+          refreshing: list.isFetching,
+          tableSize: 'small',
           rowKey: 'id',
-          dataSource: readableQueryData(list)?.items ?? [],
+          dataSource: filteredTasks,
           loading: list.isLoading,
           error: list.error,
           hasReadData: readableQueryData(list) !== undefined,
           onRetry: () => list.refetch(),
           headerExtra: (
             <ManagementTableToolbar>
-              <ManagementIconButton
-                aria-label="刷新目标任务"
-                tooltip="刷新"
-                icon={<ReloadOutlined />}
-                loading={list.isFetching}
-                onClick={() => void list.refetch()}
-              />
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
@@ -108,8 +138,20 @@ export function CapabilityTasksPage() {
             {
               title: '目标',
               key: 'goal',
+              ellipsis: true,
               render: (_: unknown, row: CapabilityTask) => (
                 <Link to={`?taskId=${encodeURIComponent(row.id)}`}>{row.plan.goal}</Link>
+              ),
+            },
+            {
+              title: '任务 ID',
+              dataIndex: 'id',
+              width: 150,
+              ellipsis: true,
+              render: (value: string) => (
+                <Typography.Text code ellipsis={{ tooltip: true }}>
+                  {value}
+                </Typography.Text>
               ),
             },
             {
@@ -118,8 +160,45 @@ export function CapabilityTasksPage() {
               dataIndex: 'status',
               render: (value: string) => <StatusTag value={value} />,
             },
-            { title: '计划版本', dataIndex: 'planVersion', width: 110 },
-            { ...tableColumnPresets.datetime, title: '更新时间', dataIndex: 'updatedAt' },
+            {
+              title: '步骤进度',
+              key: 'progress',
+              width: 100,
+              render: (_: unknown, row: CapabilityTask) => {
+                const total = row.nodes?.length ?? 0
+                if (total === 0) return '—'
+                const done = row.nodes.filter((node) =>
+                  ['completed', 'succeeded'].includes(node.status),
+                ).length
+                return `${done} / ${total}`
+              },
+            },
+            {
+              title: '验证结论',
+              key: 'assessment',
+              width: 120,
+              render: (_: unknown, row: CapabilityTask) =>
+                row.assessment?.verdict ? <StatusTag value={row.assessment.verdict} /> : '—',
+            },
+            {
+              title: '计划版本',
+              dataIndex: 'planVersion',
+              width: 96,
+              render: (value: number | undefined) => (value ? `v${value}` : '—'),
+            },
+            {
+              title: '创建人',
+              dataIndex: 'createdBy',
+              width: 120,
+              ellipsis: true,
+              render: (value: string | undefined) => value || '—',
+            },
+            {
+              ...tableColumnPresets.datetime,
+              title: '更新时间',
+              dataIndex: 'updatedAt',
+              render: (value: string) => formatDateTime(value),
+            },
           ],
           empty: list.isError ? (
             <ManagementState kind="error" title="目标任务加载失败" />
@@ -204,44 +283,50 @@ export function CapabilityTasksPage() {
               }
               title={task.assessment?.summary || '目标尚无完整验证证据'}
             />
-            <AdminTable
+            <Card
+              size="small"
+              className="soha-management-panel-card soha-management-panel-card--table"
               title="执行步骤"
-              rowKey="id"
-              dataSource={task.nodes}
-              pagination={false}
-              enableColumnSelection={false}
-              columns={[
-                { title: '步骤', dataIndex: 'id' },
-                {
-                  ...tableColumnPresets.status,
-                  title: '状态',
-                  dataIndex: 'status',
-                  render: (value: string) => <StatusTag value={value} />,
-                },
-                { title: '进度', dataIndex: 'summary' },
-                {
-                  title: '审批',
-                  key: 'approval',
-                  render: (_: unknown, node: CapabilityTask['nodes'][number]) =>
-                    node.approvalRequestId && !version ? (
-                      <Link
-                        to={`/ai-gateway/governance?tab=approvals&approvalRequestId=${encodeURIComponent(node.approvalRequestId)}`}
-                      >
-                        查看审批
-                      </Link>
-                    ) : (
-                      '—'
-                    ),
-                },
-              ]}
-              expandable={{
-                expandedRowRender: (node: CapabilityTask['nodes'][number]) => (
-                  <pre className="soha-system-json-block">
-                    {JSON.stringify(node.invocation ?? {}, null, 2)}
-                  </pre>
-                ),
-              }}
-            />
+            >
+              <AdminTable
+                rowKey="id"
+                dataSource={task.nodes}
+                pagination={false}
+                enableColumnSelection={false}
+                tableSize="small"
+                columns={[
+                  { title: '步骤', dataIndex: 'id' },
+                  {
+                    ...tableColumnPresets.status,
+                    title: '状态',
+                    dataIndex: 'status',
+                    render: (value: string) => <StatusTag value={value} />,
+                  },
+                  { title: '进度', dataIndex: 'summary' },
+                  {
+                    title: '审批',
+                    key: 'approval',
+                    render: (_: unknown, node: CapabilityTask['nodes'][number]) =>
+                      node.approvalRequestId && !version ? (
+                        <Link
+                          to={`/ai-gateway/governance?tab=approvals&approvalRequestId=${encodeURIComponent(node.approvalRequestId)}`}
+                        >
+                          查看审批
+                        </Link>
+                      ) : (
+                        '—'
+                      ),
+                  },
+                ]}
+                expandable={{
+                  expandedRowRender: (node: CapabilityTask['nodes'][number]) => (
+                    <pre className="soha-system-json-block">
+                      {JSON.stringify(node.invocation ?? {}, null, 2)}
+                    </pre>
+                  ),
+                }}
+              />
+            </Card>
             <details>
               <summary>验证证据</summary>
               <pre className="soha-system-json-block">

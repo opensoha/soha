@@ -281,7 +281,6 @@ export function EndpointResponsePolicies({
             />
             {can('network_access.endpoint_response_policies.create') && (
               <Button
-                size="small"
                 type="primary"
                 icon={<PlusOutlined />}
                 disabled={pending}

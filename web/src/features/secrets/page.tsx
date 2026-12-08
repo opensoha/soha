@@ -450,8 +450,12 @@ export function SecretsPage() {
         width: 240,
         render: (_, secret) => (
           <Space orientation="vertical">
-            <Text>{secret.kind ?? 'opaque'}</Text>
-            {secret.publicKey ? <Text copyable>{secret.publicKey.fingerprint}</Text> : null}
+            <Text ellipsis={{ tooltip: true }}>{secret.kind ?? 'opaque'}</Text>
+            {secret.publicKey ? (
+              <Text ellipsis={{ tooltip: true }} copyable>
+                {secret.publicKey.fingerprint}
+              </Text>
+            ) : null}
           </Space>
         ),
       },
@@ -470,7 +474,7 @@ export function SecretsPage() {
             >
               {name}
             </Button>
-            <Text code copyable={false} type="secondary">
+            <Text ellipsis={{ tooltip: true }} code copyable={false} type="secondary">
               {secret.id}
             </Text>
           </Space>
@@ -550,7 +554,11 @@ export function SecretsPage() {
                 disabled: operationBlocked || !canRotate || secret.status !== 'active',
                 onClick: () => {
                   rotateForm.resetFields()
-                  rotateForm.setFieldsValue({ source: 'local', value: '', vaultKv2: { version: 1 } })
+                  rotateForm.setFieldsValue({
+                    source: 'local',
+                    value: '',
+                    vaultKv2: { version: 1 },
+                  })
                   setRotating(secret)
                 },
               },
@@ -714,7 +722,6 @@ export function SecretsPage() {
               <Button
                 disabled={operationBlocked || !canCreate}
                 icon={<PlusOutlined />}
-                size="small"
                 type="primary"
                 onClick={openCreate}
               >

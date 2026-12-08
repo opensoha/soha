@@ -10,15 +10,27 @@ import { ProductionOperationsPage } from '../production/operations-page'
 import { aiProductionOperationsMutations } from './mutations'
 import { aiProductionOperationsQueries } from './queries'
 import type { StartAIOperationInput } from './types'
-export function AIProductionOperationsPage() {
+export function AIProductionOperationsPage({
+  embedded = false,
+  tab,
+}: {
+  embedded?: boolean
+  tab?: 'capacity' | 'evidence'
+} = {}) {
   return (
     <AIWorkbenchFeatureGate features={['ai.production_operations']}>
-      <AIProductionOperationsPageContent />
+      <AIProductionOperationsPageContent embedded={embedded} tab={tab} />
     </AIWorkbenchFeatureGate>
   )
 }
 
-function AIProductionOperationsPageContent() {
+function AIProductionOperationsPageContent({
+  embedded,
+  tab,
+}: {
+  embedded: boolean
+  tab?: 'capacity' | 'evidence'
+}) {
   const c = useQueryClient()
   const [open, setOpen] = useState(false)
   const [form] = Form.useForm<StartAIOperationInput>()
@@ -46,6 +58,8 @@ function AIProductionOperationsPageContent() {
   }
   return (
     <ProductionOperationsPage
+      embedded={embedded}
+      activeTabKey={tab}
       feedback={<> {!open ? start.feedback : null} </>}
       notice={
         <ContextFeedback
@@ -60,6 +74,7 @@ function AIProductionOperationsPageContent() {
       actions={
         <Button
           disabled={blocked}
+          size="small"
           type="primary"
           icon={<PlayCircleOutlined />}
           onClick={() => {
@@ -76,7 +91,7 @@ function AIProductionOperationsPageContent() {
       tabs={[
         {
           key: 'capacity',
-          label: 'Capacity & SLO',
+          label: '容量与 SLO',
           records: readableQueryData(snapshots)?.data ?? [],
           loading: snapshots.isLoading,
           error: snapshots.error,
@@ -85,7 +100,7 @@ function AIProductionOperationsPageContent() {
         },
         {
           key: 'evidence',
-          label: 'Runbook Evidence',
+          label: '运维证据',
           records: readableQueryData(evidence)?.data ?? [],
           loading: evidence.isLoading,
           error: evidence.error,

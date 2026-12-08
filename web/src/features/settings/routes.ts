@@ -42,6 +42,7 @@ export const settingsRoutes = defineRoutes([
         'access.policies.view',
         'access.directory.view',
         'settings.identity.view',
+        'ai.gateway.tokens.view',
         'settings.ai.view',
         'settings.branding.view',
         'settings.system-integrations.view',
@@ -82,6 +83,50 @@ export const settingsRoutes = defineRoutes([
     load: async () => {
       const module = await import('./identity/page')
       return { default: module.LoginSettingsPage }
+    },
+  },
+  {
+    meta: {
+      id: 'settings-service-accounts',
+      path: '/settings/service-accounts',
+      title: '服务账号',
+      description: '管理平台服务账号与自动化调用密钥 (SAT)',
+      icon: 'IconKey',
+      group: 'settings',
+      requiresAuth: true,
+      tabbar: true,
+      navVisible: true,
+      parentId: 'settings',
+      menuId: 'settings-service-accounts',
+      permissionKey: 'ai.gateway.tokens.view',
+      scopeMode: 'passive',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./service-accounts/page')
+      return { default: module.SettingsServiceAccountsPage }
+    },
+  },
+  {
+    meta: {
+      id: 'settings-personal-tokens',
+      path: '/settings/personal-tokens',
+      title: '个人密钥管理',
+      description: '查看全平台个人密钥 (PAT) 使用状态并执行紧急吊销',
+      icon: 'IconKey',
+      group: 'settings',
+      requiresAuth: true,
+      tabbar: true,
+      navVisible: true,
+      parentId: 'settings',
+      menuId: 'settings-personal-tokens',
+      permissionKey: 'ai.gateway.tokens.view',
+      scopeMode: 'passive',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./personal-tokens/page')
+      return { default: module.SettingsPersonalTokensPage }
     },
   },
   {
@@ -198,7 +243,7 @@ export const settingsRoutes = defineRoutes([
     meta: {
       id: 'settings-backup',
       path: '/settings/backup',
-      title: '备份与恢复',
+      title: '数据备份',
       description: '配置和恢复控制平面备份',
       icon: 'IconAdjustments',
       group: 'settings',

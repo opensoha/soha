@@ -85,7 +85,9 @@ export function SourceConnectionsPage() {
           >
             {value}
           </Button>
-          <Text type="secondary">{row.description || row.providerType}</Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {row.description || row.providerType}
+          </Text>
         </Space>
       ),
     },
@@ -224,7 +226,6 @@ export function SourceConnectionsPage() {
             {canCreate ? (
               <Button
                 icon={<PlusOutlined />}
-                size="small"
                 type="primary"
                 onClick={() => navigate('/settings/source-control/new')}
               >

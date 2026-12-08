@@ -1,16 +1,22 @@
-import { ResourceComparisonEntry } from '../../resource-comparison/entry'
-import { comparisonKindFromName } from '../../resource-comparison/kinds'
+import { KubernetesResourceActionsMenu } from '@/features/platform/shared/kubernetes-resource-actions-menu'
+import {
+  buildResourceComparisonPath,
+  comparisonKindFromName,
+} from '../../resource-comparison/kinds'
 import { WorkloadFinOpsEntry } from '../../workload-finops/entry'
 import { isFinOpsKind } from '../../workload-finops/kinds'
 import { ArrowLeftOutlined } from '@ant-design/icons'
+import type { MenuProps } from 'antd'
 import { Typography } from 'antd'
 import type { ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { resourceCollectionPath } from '../../shared/resource-collection-path'
 import './workload-detail-layout.css'
+
+const COMPARE_ACTION_KEY = '__soha_compare_resource__'
 
 /** Presentation only: resource owners retain refresh, permissions and operation lifecycles. */
 export function WorkloadDetailHeader({
@@ -22,6 +28,9 @@ export function WorkloadDetailHeader({
   status,
   facts,
   actions,
+  overflowActions,
+  overflowMenuItems,
+  onOverflowMenuSelect,
   backTo,
   backLabel,
 }: {
@@ -33,12 +42,16 @@ export function WorkloadDetailHeader({
   status?: ReactNode
   facts?: ReactNode
   actions?: ReactNode
+  overflowActions?: ReactNode
+  overflowMenuItems?: MenuProps['items']
+  onOverflowMenuSelect?: (key: string) => void
   backTo?: string
   backLabel?: string
 }) {
   const { localeCode } = useI18n()
   const zh = localeCode === 'zh_CN'
   const location = useLocation()
+  const navigate = useNavigate()
   const comparisonKind = comparisonKindFromName(kind)
   const hasNamespace = namespace && namespace !== '—' && namespace !== '-'
   const resourceTarget =
@@ -53,6 +66,12 @@ export function WorkloadDetailHeader({
     location.search,
     namespace && namespace !== '-' && namespace !== '—' ? listNamespace : null,
   )
+  const mergedOverflowItems: NonNullable<MenuProps['items']> = [
+    ...(overflowMenuItems ?? []),
+    ...(comparisonKind && resourceTarget
+      ? [{ key: COMPARE_ACTION_KEY, label: zh ? '差异对比' : 'Compare' }]
+      : []),
+  ]
   return (
     <header className="soha-workload-detail-header">
       <div className="soha-workload-detail-header-surface">
@@ -71,18 +90,27 @@ export function WorkloadDetailHeader({
           </div>
           <div className="soha-workload-detail-actions">
             {actions}
-            {comparisonKind && resourceTarget ? (
-              <ResourceComparisonEntry
-                key={resourceKey}
-                kind={comparisonKind}
-                initialTarget={resourceTarget}
-              />
-            ) : null}
             {comparisonKind && isFinOpsKind(comparisonKind) && resourceTarget ? (
               <WorkloadFinOpsEntry
                 key={`finops:${resourceKey}`}
                 kind={comparisonKind}
                 target={resourceTarget}
+              />
+            ) : null}
+            {overflowActions}
+            {mergedOverflowItems.length > 0 ? (
+              <KubernetesResourceActionsMenu
+                resourceLabel={kind}
+                name={name}
+                localeCode={localeCode}
+                items={mergedOverflowItems}
+                onSelect={(key) => {
+                  if (key === COMPARE_ACTION_KEY && comparisonKind && resourceTarget) {
+                    navigate(buildResourceComparisonPath(comparisonKind, resourceTarget))
+                    return
+                  }
+                  onOverflowMenuSelect?.(key)
+                }}
               />
             ) : null}
           </div>

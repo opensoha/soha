@@ -573,7 +573,6 @@ export function AccessUsersPage() {
                   <Button
                     aria-label={crud.saveBlocked ? '查看待核对草稿' : '添加用户'}
                     disabled={readableQueryData(usersQuery) === undefined}
-                    size="small"
                     icon={<PlusOutlined />}
                     type="primary"
                     onClick={crud.openCreate}

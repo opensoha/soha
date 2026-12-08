@@ -325,8 +325,8 @@ function WorkerPoolsContent({
               key: 'name',
               render: (_: unknown, pool: VirtualizationWorkerPool) => (
                 <Space orientation="vertical" size={0}>
-                  <Typography.Text>{pool.spec.name}</Typography.Text>
-                  <Typography.Text type="secondary">
+                  <Typography.Text ellipsis={{ tooltip: true }}>{pool.spec.name}</Typography.Text>
+                  <Typography.Text ellipsis={{ tooltip: true }} type="secondary">
                     {pool.spec.kubernetesVersion} · r{pool.revision}
                   </Typography.Text>
                 </Space>

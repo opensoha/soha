@@ -432,8 +432,12 @@ test('Deployment detail connects eight tabs, six header actions, continuous hist
   await expect(actions.getByRole('button', { name: '扩缩容', exact: true })).toBeVisible()
   await expect(actions.getByRole('button', { name: '重启', exact: true })).toBeVisible()
   await expect(actions.getByRole('button', { name: '删除', exact: true })).toBeVisible()
-  await expect(actions.getByRole('button', { name: '差异对比', exact: true })).toBeVisible()
   await expect(actions.getByRole('button', { name: 'FinOps 建议', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '更多操作：api', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '差异对比', exact: true })).toHaveCount(0)
+  await actions.getByRole('button', { name: '更多操作：api', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: '差异对比', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(actions).not.toContainText('YAML')
   await expect(actions).not.toContainText('回滚')
   expect(
@@ -477,6 +481,11 @@ test('Deployment detail connects eight tabs, six header actions, continuous hist
   )
   await page.getByRole('button', { name: '关闭资源信息' }).click()
   await expect(config).toBeFocused()
+  await actions.getByRole('button', { name: '更多操作：api', exact: true }).click()
+  await page.getByRole('menuitem', { name: '差异对比', exact: true }).click()
+  await expect(page).toHaveURL(
+    '/resource-comparison?kind=deployments&clusterId=cluster-a&namespace=monitoring&name=api',
+  )
   verifyBrowserEvidence(evidence)
 })
 
@@ -657,8 +666,9 @@ test('Deployment readonly and zero-replica states do not fabricate write capabil
   await page.goto(`${path}&tab=metrics`)
   const actions = page.locator('.soha-workload-detail-actions')
   await expect(actions.getByRole('button')).toHaveCount(3)
-  await expect(actions.getByRole('button', { name: '差异对比', exact: true })).toBeVisible()
   await expect(actions.getByRole('button', { name: 'FinOps 建议', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '更多操作：api', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '差异对比', exact: true })).toHaveCount(0)
   await expect(actions.getByRole('button', { name: '扩缩容', exact: true })).toHaveCount(0)
   await expect(actions.getByRole('button', { name: '重启', exact: true })).toHaveCount(0)
   await expect(actions.getByRole('button', { name: '删除', exact: true })).toHaveCount(0)

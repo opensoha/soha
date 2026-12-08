@@ -1,6 +1,10 @@
 import { isDefaultRunProvider } from '../agent-selection'
-import type { WorkbenchAgentProvider, WorkbenchMode } from '../types'
-import type { AssistantChatTask } from '../types'
+import type {
+  AssistantChatTask,
+  WorkbenchAgentProvider,
+  WorkbenchMode,
+  WorkbenchSkill,
+} from '../types'
 import { prepareAssistantAvatar, prepareChatImage } from '../avatar-image'
 import {
   DownOutlined,
@@ -22,7 +26,12 @@ import type { AttachmentsRef } from '@ant-design/x/es/attachments'
 import type { SenderRef } from '@ant-design/x/es/sender'
 import { ContextRows, ContextUsage } from './context-usage'
 import { modelContextSummary, formatTokens } from '../context-selection'
-import { CHAT_COMMANDS, matchingCommands, replaceSlashToken } from '../composer-commands'
+import {
+  CHAT_COMMANDS,
+  matchingCommands,
+  matchingSkillCommands,
+  replaceSlashToken,
+} from '../composer-commands'
 
 function parseAssistantMention(value: string) {
   const match = value.match(/^\s*@([^\s@]{0,120})(?:\s+([\s\S]*))?$/)
@@ -68,6 +77,7 @@ export function WorkbenchComposer({
   onAnalysis,
   onSession,
   onAssistantMention,
+  skills = [],
 }: {
   heldValue?: string
   onRestoreDraft?: () => void
@@ -107,6 +117,7 @@ export function WorkbenchComposer({
   onAnalysis: () => void
   onSession: (id?: string) => void
   onAssistantMention?: (query: string, question: string) => void
+  skills?: WorkbenchSkill[]
 }) {
   const { message } = App.useApp()
   const disabled = unavailable || contextParsing
@@ -153,15 +164,23 @@ export function WorkbenchComposer({
   const controlsDisabled = disabled || loading || !modelSelectionEnabled
   const [open, setOpen] = useState(false)
   const matches = useMemo(() => matchingCommands(value), [value])
+  const skillMatches = useMemo(() => matchingSkillCommands(value, skills), [value, skills])
   const items = useMemo(
-    () =>
-      matches.map((item) => ({
+    () => [
+      ...matches.map((item) => ({
         value: item.value,
         label: item.label,
         icon: item.icon,
         extra: `/${item.value}`,
       })),
-    [matches],
+      ...skillMatches.map((item) => ({
+        value: item.value,
+        label: item.label,
+        icon: item.icon,
+        extra: item.extra,
+      })),
+    ],
+    [matches, skillMatches],
   )
   const mention = onAssistantMention ? parseAssistantMention(value) : null
   const suggestions = mention
@@ -180,6 +199,14 @@ export function WorkbenchComposer({
           if (key === 'assistant-discovery' && mention) {
             setOpen(false)
             onAssistantMention?.(mention.query, mention.question)
+            return
+          }
+
+          const skillCommand = skillMatches.find((item) => item.value === key)
+          if (skillCommand) {
+            onChange(replaceSlashToken(value, skillCommand.prompt))
+            setOpen(false)
+            senderRef.current?.focus()
             return
           }
 

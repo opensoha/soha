@@ -298,9 +298,13 @@ export function AlertIntegrationsPage() {
               {value || record.id}
             </Button>
           ) : (
-            <Text strong>{value || record.id}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {value || record.id}
+            </Text>
           )}
-          <Text type="secondary">{record.id}</Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.id}
+          </Text>
         </Space>
       ),
     },

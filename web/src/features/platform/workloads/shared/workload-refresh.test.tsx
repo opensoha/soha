@@ -72,6 +72,9 @@ describe('shared workload refresh', () => {
     expect(manual.disabled).toBe(true)
     expect(manual.textContent).toBe('')
     expect(toggle.dataset.refreshState).toBe('paused')
+    expect(host.querySelector('.soha-workload-refresh')?.classList.contains('is-compact')).toBe(
+      true,
+    )
     await act(async () => manual.click())
     expect(refresh).not.toHaveBeenCalled()
   })

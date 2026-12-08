@@ -1,4 +1,5 @@
-import { ResourceComparisonEntry } from '../../resource-comparison/entry'
+import { KubernetesResourceActionsMenu } from '@/features/platform/shared/kubernetes-resource-actions-menu'
+import { buildResourceComparisonPath } from '../../resource-comparison/kinds'
 import { WorkloadRelationships } from '@/features/platform/shared/resource-insights/workload-relationships'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -22,7 +23,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from 'antd'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useIsCurrentDetailTarget, useWorkloadDetailScope } from '../../workloads/shared/detail-scope'
+import {
+  useIsCurrentDetailTarget,
+  useWorkloadDetailScope,
+} from '../../workloads/shared/detail-scope'
 import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/workload-refresh'
 import { ConfigurationDetailShell } from '../shared/detail-shell'
 import { configurationQueries } from '../shared/queries'
@@ -179,7 +183,11 @@ function ConfigMapDetailContent({
     <div className="soha-configmap-detail">
       {actions.confirmation}
       <ReadFeedback canRead={canRead} query={query} label="ConfigMap" />
-      <ReadFeedback canRead={canRead} query={actionQuery} label={zh ? '操作权限' : 'Action permissions'} />
+      <ReadFeedback
+        canRead={canRead}
+        query={actionQuery}
+        label={zh ? '操作权限' : 'Action permissions'}
+      />
       {update.feedback}
       {!actions.isConfirming && remove.feedback}
       <ConfigurationDetailShell
@@ -212,10 +220,6 @@ function ConfigMapDetailContent({
             }
             actions={
               <>
-                <ResourceComparisonEntry
-                  kind="configmaps"
-                  initialTarget={{ clusterId, namespace: detail.namespace, name: detail.name }}
-                />
                 <WorkloadRefresh
                   settings={refresh}
                   queries={[
@@ -247,6 +251,25 @@ function ConfigMapDetailContent({
                     {zh ? '删除' : 'Delete'}
                   </Button>
                 )}
+                {clusterId ? (
+                  <KubernetesResourceActionsMenu
+                    resourceLabel="ConfigMap"
+                    name={detail.name}
+                    localeCode={localeCode}
+                    items={[{ key: 'compare', label: zh ? '差异对比' : 'Compare' }]}
+                    onSelect={(key) => {
+                      if (key === 'compare') {
+                        navigate(
+                          buildResourceComparisonPath('configmaps', {
+                            clusterId,
+                            namespace: detail.namespace,
+                            name: detail.name,
+                          }),
+                        )
+                      }
+                    }}
+                  />
+                ) : null}
               </>
             }
           />

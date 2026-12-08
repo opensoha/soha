@@ -169,7 +169,8 @@ export function Records({ kind }: { kind: 'files' | 'records' | 'cases' }) {
                 'Only your completed file is removed. Transfer and audit records remain.',
               ),
               okButtonProps: { danger: true },
-              onOk: () => operation.mutateAsync({ record: r, action: 'delete' }).catch(() => undefined),
+              onOk: () =>
+                operation.mutateAsync({ record: r, action: 'delete' }).catch(() => undefined),
             })
           },
         },
@@ -230,8 +231,7 @@ export function Records({ kind }: { kind: 'files' | 'records' | 'cases' }) {
       ...(kind === 'cases' &&
       access.review &&
       !own &&
-      (r.appealStatus === 'pending' ||
-        (Boolean(r.networkHoldId) && r.appealStatus === 'rejected'))
+      (r.appealStatus === 'pending' || (Boolean(r.networkHoldId) && r.appealStatus === 'rejected'))
         ? [
             {
               key: 'review',
@@ -317,8 +317,8 @@ export function Records({ kind }: { kind: 'files' | 'records' | 'cases' }) {
             key: 'file',
             render: (_: unknown, r: ManagedContentRecord) => (
               <Space orientation="vertical" size={2}>
-                <Typography.Text>{r.fileName}</Typography.Text>
-                <Typography.Text copyable type="secondary">
+                <Typography.Text ellipsis={{ tooltip: true }}>{r.fileName}</Typography.Text>
+                <Typography.Text ellipsis={{ tooltip: true }} copyable type="secondary">
                   {r.id}
                 </Typography.Text>
               </Space>
@@ -353,7 +353,7 @@ export function Records({ kind }: { kind: 'files' | 'records' | 'cases' }) {
             render: (_: unknown, r: ManagedContentRecord) => (
               <Space orientation="vertical" size={2}>
                 {r.gates.map((g, index) => (
-                  <Typography.Text key={`${g.destinationId}:${index}`}>
+                  <Typography.Text ellipsis={{ tooltip: true }} key={`${g.destinationId}:${index}`}>
                     {g.destinationId} · v{g.policyVersion}
                   </Typography.Text>
                 ))}

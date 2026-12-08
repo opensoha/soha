@@ -12,15 +12,27 @@ import type { MemoryRecord } from './types'
 import { memoryMutations } from './mutations'
 import { memoryQueries } from './queries'
 import type { CreateMemoryPolicyInput } from './types'
-export function MemoryPoliciesPage() {
+export function MemoryPoliciesPage({
+  embedded = false,
+  tab,
+}: {
+  embedded?: boolean
+  tab?: 'policies' | 'records'
+} = {}) {
   return (
     <AIWorkbenchFeatureGate features={['memory.long_term']}>
-      <MemoryPoliciesPageContent />
+      <MemoryPoliciesPageContent embedded={embedded} tab={tab} />
     </AIWorkbenchFeatureGate>
   )
 }
 
-function MemoryPoliciesPageContent() {
+function MemoryPoliciesPageContent({
+  embedded,
+  tab,
+}: {
+  embedded: boolean
+  tab?: 'policies' | 'records'
+}) {
   const { modal } = App.useApp()
   const c = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -54,6 +66,8 @@ function MemoryPoliciesPageContent() {
   }
   return (
     <ProductionOperationsPage
+      embedded={embedded}
+      activeTabKey={tab}
       feedback={
         <>
           {' '}
@@ -74,6 +88,7 @@ function MemoryPoliciesPageContent() {
       actions={
         <Button
           disabled={blocked}
+          size="small"
           type="primary"
           icon={<PlusOutlined />}
           onClick={() => {
@@ -90,7 +105,7 @@ function MemoryPoliciesPageContent() {
       tabs={[
         {
           key: 'policies',
-          label: 'Policies',
+          label: '记忆策略',
           records: readableQueryData(policies)?.data ?? [],
           columns: [
             { title: '策略', dataIndex: 'id' },
@@ -117,7 +132,8 @@ function MemoryPoliciesPageContent() {
         },
         {
           key: 'records',
-          label: 'Records',
+          label: '记忆记录',
+          actions: null,
           records: readableQueryData(records)?.data ?? [],
           columns: [
             {

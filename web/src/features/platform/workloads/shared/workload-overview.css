@@ -2,91 +2,115 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
   gap: 16px;
-  align-items: stretch;
+  align-items: start;
   min-width: 0;
 }
 
+/* Unified single-surface columns: internal subsections use hairline dividers instead of stacked boxes. */
 .soha-workload-overview-stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
   min-width: 0;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-lg);
+  background: var(--soha-bg-surface);
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.12);
+  overflow: hidden;
 }
 
-/* Flush dual-column top & bottom alignment across all K8s detail pages */
+:root[data-theme-mode='dark'] .soha-workload-overview-stack {
+  box-shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.45);
+}
+
+.soha-workload-overview-stack:empty {
+  display: none;
+}
+
+.soha-workload-overview > aside.soha-workload-overview-stack {
+  position: sticky;
+  top: 56px;
+}
+
+.soha-workload-overview-stack > * + * {
+  border-top: 1px solid var(--soha-hairline) !important;
+}
+
 .soha-workload-overview > .soha-workload-overview-stack > .soha-context-feedback.ant-alert {
   align-items: center;
   gap: 10px;
-  padding: 13px 18px;
-  border: 1px solid var(--soha-border-color);
-  border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .soha-workload-overview > .soha-workload-overview-stack > .soha-context-feedback.ant-alert-success {
-  border-color: color-mix(in srgb, var(--soha-success) 26%, var(--soha-border-color));
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--soha-success) 6%, transparent),
-      transparent 55%
-    ),
-    var(--soha-bg-surface);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--soha-success) 7%, transparent),
+    transparent 55%
+  );
 }
 
 .soha-workload-overview > .soha-workload-overview-stack > .soha-context-feedback.ant-alert-warning {
-  border-color: color-mix(in srgb, var(--soha-warning) 30%, var(--soha-border-color));
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--soha-warning) 7%, transparent),
-      transparent 55%
-    ),
-    var(--soha-bg-surface);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--soha-warning) 8%, transparent),
+    transparent 55%
+  );
 }
 
 .soha-workload-overview > .soha-workload-overview-stack > .soha-context-feedback.ant-alert-error {
-  border-color: color-mix(in srgb, var(--soha-danger) 30%, var(--soha-border-color));
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--soha-danger) 7%, transparent),
-      transparent 55%
-    ),
-    var(--soha-bg-surface);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--soha-danger) 8%, transparent),
+    transparent 55%
+  );
 }
 
-.soha-workload-overview > .soha-workload-overview-stack > .ant-card:has(+ .soha-k8s-detail-metadata),
-.soha-workload-overview > .soha-workload-overview-stack > .ant-card:has(+ .soha-context-feedback:last-child),
-.soha-workload-overview > .soha-workload-overview-stack > .ant-card:last-child,
-.soha-workload-overview > aside.soha-workload-overview-stack > .ant-card:has(+ .soha-context-feedback:last-child),
-.soha-workload-overview > aside.soha-workload-overview-stack > .ant-card:last-child {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
+/* Direct child cards merge seamlessly as borderless sections inside each column surface. */
+.soha-workload-overview > .soha-workload-overview-stack > .ant-card {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
 }
 
-.soha-workload-overview > .soha-workload-overview-stack > .ant-card:has(+ .soha-k8s-detail-metadata) > .ant-card-body,
-.soha-workload-overview > .soha-workload-overview-stack > .ant-card:has(+ .soha-context-feedback:last-child) > .ant-card-body,
-.soha-workload-overview > .soha-workload-overview-stack > .ant-card:last-child > .ant-card-body,
-.soha-workload-overview > aside.soha-workload-overview-stack > .ant-card:has(+ .soha-context-feedback:last-child) > .ant-card-body,
-.soha-workload-overview > aside.soha-workload-overview-stack > .ant-card:last-child > .ant-card-body {
-  flex: 1 1 auto;
+.soha-workload-overview > .soha-workload-overview-stack > .ant-card > .ant-card-head {
+  min-height: 0;
+  padding: 15px 20px 6px;
+  border-bottom: 0;
 }
 
-/* This composition owns the density of existing child cards without changing their behavior. */
-.soha-workload-overview .ant-card {
-  border-radius: var(--soha-radius-panel);
-  border-color: var(--soha-border-color);
+.soha-workload-overview
+  > .soha-workload-overview-stack
+  > .ant-card
+  > .ant-card-head
+  .ant-card-head-title {
+  padding: 0;
+  font-size: 13.5px;
+  font-weight: 650;
 }
 
-.soha-workload-overview .ant-card > .ant-card-head {
-  min-height: 44px;
-  padding-inline: 18px;
+.soha-workload-overview
+  > .soha-workload-overview-stack
+  > .ant-card
+  > .ant-card-head
+  .ant-card-extra {
+  padding: 0;
 }
 
-.soha-workload-overview .ant-card > .ant-card-body {
-  padding: 16px 18px;
+.soha-workload-overview > .soha-workload-overview-stack > .ant-card > .ant-card-body {
+  padding: 6px 20px 18px;
+}
+
+.soha-workload-overview > aside.soha-workload-overview-stack > .ant-card > .ant-card-head {
+  padding: 14px 18px 4px;
+}
+
+.soha-workload-overview > aside.soha-workload-overview-stack > .ant-card > .ant-card-body {
+  padding: 6px 18px 16px;
 }
 
 /* Frameless recessed Bento metric tiles inside detail cards */
@@ -236,7 +260,7 @@
   margin-top: 10px;
 }
 
-/* Labels & Annotations Collapse card */
+/* Labels & Annotations Collapse integrated at bottom of column surface */
 .soha-k8s-detail-metadata.ant-collapse {
   border: 1px solid var(--soha-border-color);
   border-radius: var(--soha-radius-panel);
@@ -244,8 +268,14 @@
   overflow: hidden;
 }
 
+.soha-workload-overview > .soha-workload-overview-stack > .soha-k8s-detail-metadata.ant-collapse {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .soha-k8s-detail-metadata.ant-collapse > .ant-collapse-item {
-  border-bottom-color: var(--soha-border-color);
+  border-bottom-color: var(--soha-hairline);
 }
 
 .soha-k8s-detail-metadata.ant-collapse > .ant-collapse-item:last-child {
@@ -253,14 +283,21 @@
 }
 
 .soha-k8s-detail-metadata.ant-collapse > .ant-collapse-item > .ant-collapse-header {
-  padding: 12px 18px;
+  padding: 12px 20px;
   font-weight: 600;
   color: var(--soha-text-primary);
 }
 
 .soha-k8s-detail-metadata.ant-collapse .ant-collapse-content {
-  border-top-color: var(--soha-border-color);
+  border-top-color: var(--soha-hairline);
   background: transparent;
+}
+
+.soha-workload-overview
+  > .soha-workload-overview-stack
+  > .soha-k8s-detail-metadata.ant-collapse
+  .ant-collapse-content-box {
+  padding-inline: 20px;
 }
 
 .soha-workload-overview-metadata > div {
@@ -287,20 +324,31 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .soha-workload-overview > aside {
+  .soha-workload-overview > aside.soha-workload-overview-stack {
+    position: static;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .soha-workload-overview > aside > :last-child:nth-child(odd) {
+  .soha-workload-overview > aside.soha-workload-overview-stack > :nth-child(2) {
+    border-top: 0 !important;
+    border-inline-start: 1px solid var(--soha-hairline);
+  }
+
+  .soha-workload-overview > aside.soha-workload-overview-stack > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 760px) {
-  .soha-workload-overview > aside {
+  .soha-workload-overview > aside.soha-workload-overview-stack {
     display: flex;
     flex-direction: column;
+  }
+
+  .soha-workload-overview > aside.soha-workload-overview-stack > :nth-child(2) {
+    border-top: 1px solid var(--soha-hairline) !important;
+    border-inline-start: 0;
   }
 
   .soha-workload-overview-facts {

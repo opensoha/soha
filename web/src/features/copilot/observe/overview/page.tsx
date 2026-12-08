@@ -1,4 +1,4 @@
-import { ManagementState } from '@/components/management-list'
+import { ManagementRefreshButton, ManagementState } from '@/components/management-list'
 import {
   OverviewHeroCard,
   type OverviewChipItem,
@@ -230,18 +230,50 @@ export function AIObserveOverviewPage() {
     },
   ]
 
+  const isRefreshingOverview = Boolean(
+    permissionQuery.isFetching ||
+    sessionsQuery.isFetching ||
+    catalogQuery.isFetching ||
+    runsQuery.isFetching ||
+    basesQuery.isFetching ||
+    manifestQuery.isFetching ||
+    relayQuery.isFetching ||
+    evaluationsQuery.isFetching ||
+    approvalsQuery.isFetching ||
+    operationsQuery.isFetching,
+  )
+  const refreshOverview = () => {
+    void permissionQuery.refetch?.()
+    if (canChat) void sessionsQuery.refetch?.()
+    if (canObserve) {
+      void catalogQuery.refetch?.()
+      void runsQuery.refetch?.()
+    }
+    if (canKnowledge) void basesQuery.refetch?.()
+    if (canGateway) void manifestQuery.refetch?.()
+    if (canRelay) void relayQuery.refetch?.()
+    if (canEvaluate) void evaluationsQuery.refetch?.()
+    if (canApprovals) void approvalsQuery.refetch?.()
+    if (canOperations) void operationsQuery.refetch?.()
+  }
+  const readFeedbacks = (
+    <>
+      <ReadFeedback query={sessionsQuery} canRead={canChat} label="会话" />
+      <ReadFeedback query={runsQuery} canRead={canObserve} label="Agent 运行" />
+      <ReadFeedback query={catalogQuery} canRead={canObserve} label="能力目录" />
+      <ReadFeedback query={basesQuery} canRead={canKnowledge} label="知识库" />
+      <ReadFeedback query={manifestQuery} canRead={canGateway} label="Gateway 工具" />
+      <ReadFeedback query={relayQuery} canRead={canRelay} label="调用指标" />
+      <ReadFeedback query={evaluationsQuery} canRead={canEvaluate} label="评测" />
+      <ReadFeedback query={approvalsQuery} canRead={canApprovals} label="审批" />
+      <ReadFeedback query={operationsQuery} canRead={canOperations} label="生产操作" />
+    </>
+  )
+
   if (permissionQuery.isError) {
     return (
       <div className="soha-page soha-overview-page soha-ai-unified-overview">
-        <ReadFeedback query={sessionsQuery} canRead={canChat} label="会话" />
-        <ReadFeedback query={runsQuery} canRead={canObserve} label="Agent 运行" />
-        <ReadFeedback query={catalogQuery} canRead={canObserve} label="能力目录" />
-        <ReadFeedback query={basesQuery} canRead={canKnowledge} label="知识库" />
-        <ReadFeedback query={manifestQuery} canRead={canGateway} label="Gateway 工具" />
-        <ReadFeedback query={relayQuery} canRead={canRelay} label="调用指标" />
-        <ReadFeedback query={evaluationsQuery} canRead={canEvaluate} label="评测" />
-        <ReadFeedback query={approvalsQuery} canRead={canApprovals} label="审批" />
-        <ReadFeedback query={operationsQuery} canRead={canOperations} label="生产操作" />
+        {readFeedbacks}
         <ManagementState
           kind="error"
           actions={<Button onClick={() => void permissionQuery.refetch()}>重试</Button>}
@@ -252,6 +284,7 @@ export function AIObserveOverviewPage() {
 
   return (
     <div className="soha-page soha-overview-page soha-ai-unified-overview">
+      {readFeedbacks}
       <div className="soha-overview-bento-top">
         <OverviewHeroCard
           variant="ai"
@@ -260,6 +293,14 @@ export function AIObserveOverviewPage() {
           value={overviewStats[0]?.value ?? '-'}
           valueSuffix="活跃会话 / Agent Runs"
           caption={overviewStats[0]?.helper}
+          extraTopRight={
+            <ManagementRefreshButton
+              aria-label="刷新 AI 概览"
+              tooltip="刷新 AI 概览"
+              loading={isRefreshingOverview}
+              onClick={refreshOverview}
+            />
+          }
           kpis={[
             {
               key: 'skills',

@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CloseOutlined } from '@ant-design/icons'
+import { CloseOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Drawer, Grid, Tooltip } from 'antd'
 import { Link, useLocation } from 'react-router-dom'
 import { AnimatedIcon } from '@/components/animated-icon'
 
 export function WorkbenchShell({
   personal = false,
+  embedded = false,
   alerts,
   onSearch,
   onChat,
+  onNewChat,
+  newChatDisabled = false,
+  isNewChat = false,
   chatActive,
   children,
   sidebar,
@@ -21,9 +25,13 @@ export function WorkbenchShell({
   onMobileTab,
 }: {
   personal?: boolean
+  embedded?: boolean
   alerts?: ReactNode
   onSearch: () => void
   onChat: () => void
+  onNewChat?: () => void
+  newChatDisabled?: boolean
+  isNewChat?: boolean
   chatActive: boolean
   children: ReactNode
   sidebar: ReactNode
@@ -37,7 +45,7 @@ export function WorkbenchShell({
 }) {
   const screens = Grid.useBreakpoint()
   const location = useLocation()
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(embedded)
   const [sessionsOpen, setSessionsOpen] = useState(false)
   const sidebarVisible = Boolean(
     screens.lg && !collapsed && (!panelOpen || assistantPanelOpen || screens.xxl),
@@ -55,61 +63,115 @@ export function WorkbenchShell({
   useEffect(() => setSessionsOpen(false), [location.pathname, location.search])
 
   return (
-    <div className="soha-ai-workbench-page soha-ai-assistant">
-      <nav className="soha-ai-icon-rail" aria-label={personal ? 'Heya 导航' : 'AI 工作台对话导航'}>
-        <Link className="soha-ai-rail-brand" to="/portal" aria-label="返回门户">
-          <img src={personal ? '/heya-avatar.svg' : '/logo.svg'} alt="" />
-        </Link>
-        <div className="soha-ai-rail-actions">
-          <Tooltip title="对话" placement="right">
-            <Button
-              className="soha-ai-rail-action soha-icon-trigger"
-              aria-label={
-                !chatActive ? '返回对话' : sidebarVisible ? '收起会话列表' : '展开会话列表'
-              }
-              aria-expanded={sidebarVisible || sessionsOpen}
-              type="text"
-              icon={<AnimatedIcon name="chat" />}
-              onClick={chatActive ? toggleSessions : onChat}
-            />
-          </Tooltip>
-          <Tooltip title="搜索对话" placement="right">
-            <Button
-              className="soha-ai-rail-action soha-icon-trigger"
-              type="text"
-              aria-label="搜索对话"
-              icon={<AnimatedIcon name="search" />}
-              onClick={onSearch}
-            />
-          </Tooltip>
-          {railActions}
-        </div>
-        <div className="soha-ai-rail-footer" role="group" aria-label="助手设置与工作台">
-          {railFooter}
-          {personal ? (
-            <Tooltip title="Heya 开通状态" placement="right">
-              <Link className="soha-ai-rail-action" to="/heya/access" aria-label="Heya 开通状态">
-                <AnimatedIcon name="identity" />
+    <div className={`soha-ai-workbench-page soha-ai-assistant${embedded ? ' is-embedded' : ''}`}>
+      {!embedded ? (
+        <nav
+          className="soha-ai-icon-rail"
+          aria-label={personal ? 'Heya 导航' : 'AI 工作台对话导航'}
+        >
+          <Link className="soha-ai-rail-brand" to="/portal" aria-label="返回门户">
+            <img src={personal ? '/heya-avatar.svg' : '/logo.svg'} alt="" />
+          </Link>
+          <div className="soha-ai-rail-actions">
+            <Tooltip title="对话" placement="right">
+              <Button
+                className="soha-ai-rail-action soha-icon-trigger"
+                aria-label={
+                  !chatActive ? '返回对话' : sidebarVisible ? '收起会话列表' : '展开会话列表'
+                }
+                aria-expanded={sidebarVisible || sessionsOpen}
+                type="text"
+                icon={<AnimatedIcon name="chat" />}
+                onClick={chatActive ? toggleSessions : onChat}
+              />
+            </Tooltip>
+            <Tooltip title="搜索对话" placement="right">
+              <Button
+                className="soha-ai-rail-action soha-icon-trigger"
+                type="text"
+                aria-label="搜索对话"
+                icon={<AnimatedIcon name="search" />}
+                onClick={onSearch}
+              />
+            </Tooltip>
+            {railActions}
+          </div>
+          <div className="soha-ai-rail-footer" role="group" aria-label="助手设置与工作台">
+            {railFooter}
+            {personal ? (
+              <Tooltip title="Heya 开通状态" placement="right">
+                <Link className="soha-ai-rail-action" to="/heya/access" aria-label="Heya 开通状态">
+                  <AnimatedIcon name="identity" />
+                </Link>
+              </Tooltip>
+            ) : null}
+            <Tooltip title="AI 工作台" placement="right">
+              <Link
+                className="soha-ai-rail-action soha-icon-trigger"
+                to="/ai-workbench/overview"
+                aria-label="AI 工作台"
+              >
+                <AnimatedIcon name="workbench" />
               </Link>
             </Tooltip>
-          ) : null}
-          <Tooltip title="AI 工作台" placement="right">
-            <Link
-              className="soha-ai-rail-action soha-icon-trigger"
-              to="/ai-workbench/overview"
-              aria-label="AI 工作台"
-            >
-              <AnimatedIcon name="workbench" />
-            </Link>
-          </Tooltip>
-        </div>
-      </nav>
+          </div>
+        </nav>
+      ) : null}
       <div className="soha-ai-workbench">
+        {embedded ? (
+          <div className="soha-ai-embedded-bar" role="toolbar" aria-label="AI 工作台对话操作">
+            <div className="soha-ai-embedded-bar__group">
+              <Tooltip title={sidebarVisible ? '收起会话列表' : '展开会话列表'}>
+                <Button
+                  className="soha-ai-embedded-bar__action soha-icon-trigger"
+                  aria-label={
+                    !chatActive ? '返回对话' : sidebarVisible ? '收起会话列表' : '展开会话列表'
+                  }
+                  aria-expanded={sidebarVisible || sessionsOpen}
+                  type="text"
+                  icon={<AnimatedIcon name="chat" />}
+                  onClick={chatActive ? toggleSessions : onChat}
+                >
+                  会话列表
+                </Button>
+              </Tooltip>
+              {onNewChat && !sidebarVisible ? (
+                <Button
+                  className={`soha-ai-embedded-bar__action soha-ai-embedded-bar__new-chat${isNewChat ? ' is-current' : ''}`}
+                  type="text"
+                  aria-label="新建对话"
+                  icon={<PlusOutlined />}
+                  disabled={newChatDisabled}
+                  onClick={onNewChat}
+                >
+                  新建对话
+                </Button>
+              ) : null}
+            </div>
+            <div
+              className="soha-ai-rail-footer soha-ai-embedded-bar__footer"
+              role="group"
+              aria-label="助手设置与个人助手"
+            >
+              {railFooter}
+              <Tooltip title="打开独立的 Heya 个人 Agent 工作区">
+                <Link
+                  className="soha-ai-embedded-heya-link"
+                  to="/heya"
+                  aria-label="前往 Heya 个人助手"
+                >
+                  <img src="/heya-avatar.svg" alt="" />
+                  <span>Heya 个人助手</span>
+                </Link>
+              </Tooltip>
+            </div>
+          </div>
+        ) : null}
         {alerts}
         <section
           className={`soha-ai-workbench__workspace${sidebarVisible ? ' has-sidebar' : ''}${panelOpen && screens.lg ? ' has-detail' : ''}${assistantPanelOpen ? ' has-assistant' : ''}`}
         >
-          {!screens.lg ? (
+          {!screens.lg && !embedded ? (
             <Button
               className="soha-ai-topic-toggle soha-icon-trigger"
               aria-label="展开话题"

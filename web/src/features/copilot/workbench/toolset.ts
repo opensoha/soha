@@ -5,7 +5,103 @@ import type {
   WorkbenchDataSource,
   WorkbenchSessionScope,
   WorkbenchSessionToolset,
+  WorkbenchSkill,
 } from './types'
+
+export interface WorkbenchRolePreset {
+  id: 'auto' | 'k8s-readonly' | 'delivery' | 'knowledge' | 'governance'
+  label: string
+  description: string
+  skillIds: string[]
+  useRecommendedAdapters?: boolean
+}
+
+export const WORKBENCH_ROLE_PRESETS: readonly WorkbenchRolePreset[] = [
+  {
+    id: 'auto',
+    label: '自动匹配（默认）',
+    description: '按提问意图与权限自动匹配已启用技能和工具，无需手动配置。',
+    skillIds: [],
+  },
+  {
+    id: 'k8s-readonly',
+    label: 'K8s 只读排障',
+    description: '聚焦集群状态、Pod 日志与可观测指标排查。',
+    skillIds: ['k8s-sre', 'observability', 'compute-sre'],
+    useRecommendedAdapters: true,
+  },
+  {
+    id: 'delivery',
+    label: '应用发布与交付',
+    description: '聚焦构建测试、应用托管发布与故障交接。',
+    skillIds: ['delivery-developer', 'delivery-tester', 'app-hosting-publisher', 'incident-handoff'],
+  },
+  {
+    id: 'knowledge',
+    label: '知识库与文档',
+    description: '聚焦知识库检索、文档整理与 RAG 质量验证。',
+    skillIds: ['knowledge-researcher', 'knowledge-curator', 'rag-quality-engineer'],
+  },
+  {
+    id: 'governance',
+    label: '安全与治理审计',
+    description: '聚焦网关策略、安全变更与网络访问审计。',
+    skillIds: ['gateway-governance', 'security-change', 'network-access-operator'],
+  },
+]
+
+export function resolveRolePresetToolset(
+  presetId: WorkbenchRolePreset['id'],
+  skills: WorkbenchSkill[],
+  adapters: WorkbenchAdapter[],
+  dataSources: WorkbenchDataSource[],
+): { enabledSkillIds: string[]; enabledAdapterIds: string[] } {
+  const preset = WORKBENCH_ROLE_PRESETS.find((item) => item.id === presetId)
+  if (!preset || preset.id === 'auto') {
+    return { enabledSkillIds: [], enabledAdapterIds: [] }
+  }
+  const enabledSkillIdSet = new Set(skills.filter((item) => item.enabled).map((item) => item.id))
+  const matchedSkillIds = preset.skillIds.filter((id) => enabledSkillIdSet.has(id))
+  const enabledAdapterIds = preset.useRecommendedAdapters
+    ? recommendedAdapterIds(adapters, dataSources)
+    : []
+  return {
+    enabledSkillIds: matchedSkillIds,
+    enabledAdapterIds,
+  }
+}
+
+export function detectActiveRolePresetId(
+  selectedSkillIds: string[],
+  selectedAdapterIds: string[],
+  disabledToolNames: string[],
+  budgetOverrides: Record<string, number>,
+  scopeOverrides: Partial<WorkbenchSessionScope>,
+  skills: WorkbenchSkill[],
+): WorkbenchRolePreset['id'] | 'custom' {
+  const hasAdvanced =
+    disabledToolNames.length > 0 ||
+    countObjectKeys(budgetOverrides) > 0 ||
+    countObjectKeys(scopeOverrides as Record<string, unknown>) > 0
+  if (selectedSkillIds.length === 0 && selectedAdapterIds.length === 0 && !hasAdvanced) {
+    return 'auto'
+  }
+  if (hasAdvanced) return 'custom'
+  const enabledSkillIdSet = new Set(skills.filter((item) => item.enabled).map((item) => item.id))
+  const currentSet = new Set(selectedSkillIds)
+  for (const preset of WORKBENCH_ROLE_PRESETS) {
+    if (preset.id === 'auto') continue
+    const expected = preset.skillIds.filter((id) => enabledSkillIdSet.has(id))
+    if (
+      expected.length > 0 &&
+      expected.length === currentSet.size &&
+      expected.every((id) => currentSet.has(id))
+    ) {
+      return preset.id
+    }
+  }
+  return 'custom'
+}
 
 export const DEFAULT_RECOMMENDED_ADAPTER_IDS = [
   'platform-native.v1',

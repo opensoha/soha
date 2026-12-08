@@ -67,16 +67,28 @@ it('retains owner-provided namespace navigation and actions', async () => {
     '/workloads/pods?namespace=apps',
   )
 })
-it('keeps owner actions before the read-only comparison and FinOps entries', async () => {
+it('keeps owner actions before FinOps and moves comparison into the overflow menu', async () => {
   await render({
     clusterId: 'a',
     actions: <button>刷新</button>,
   })
   expect(
     [...container.querySelectorAll('.soha-workload-detail-actions button')].map(
-      (item) => item.textContent,
+      (item) => item.textContent || item.getAttribute('aria-label'),
     ),
-  ).toEqual(['刷新', '差异对比', 'FinOps 建议'])
+  ).toEqual(['刷新', 'FinOps 建议', '更多操作：database'])
+})
+it('anchors custom overflow actions before the unified overflow menu trigger', async () => {
+  await render({
+    clusterId: 'a',
+    actions: <button>刷新</button>,
+    overflowActions: <button>自定义操作</button>,
+  })
+  expect(
+    [...container.querySelectorAll('.soha-workload-detail-actions button')].map(
+      (item) => item.textContent || item.getAttribute('aria-label'),
+    ),
+  ).toEqual(['刷新', 'FinOps 建议', '自定义操作', '更多操作：database'])
 })
 it('does not invent a namespace or status when unavailable', async () => {
   await render({ namespace: '—' })

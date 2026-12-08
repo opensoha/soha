@@ -587,6 +587,45 @@ describe('AdminTable', () => {
     expect(body.querySelector('[aria-label="资源列表，可连续滚动"]')).not.toBeNull()
   })
 
+  it('reserves the virtual horizontal scrollbar inside the viewport height budget', async () => {
+    const container = await renderNode(
+      <main className="soha-content" style={{ paddingBottom: 24 }}>
+        <AdminTable
+          columns={[{ title: 'A', dataIndex: 'a' }]}
+          dataSource={[{ id: '1', a: 'a' }]}
+          rowKey="id"
+          virtual
+          viewportScroll
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+        />
+      </main>,
+    )
+    const content = container.querySelector<HTMLElement>('.soha-content')!
+    const shell = container.querySelector<HTMLElement>('.soha-admin-table-shell')!
+    shell.innerHTML = `
+      <div class="ant-table-thead"></div>
+      <div class="ant-table-tbody-virtual">
+        <div class="ant-table-tbody-virtual-scrollbar-horizontal"></div>
+      </div>
+    `
+    shell.querySelector<HTMLElement>('.ant-table-thead')!.getBoundingClientRect = () =>
+      ({ bottom: 230 }) as DOMRect
+    Object.defineProperty(content, 'clientHeight', { configurable: true, value: 923 })
+    content.getBoundingClientRect = () => ({ bottom: 979, top: 56 }) as DOMRect
+
+    await act(async () => window.dispatchEvent(new Event('resize')))
+
+    expect(captured.tableProps?.scroll.y).toBe(703)
+
+    shell
+      .querySelector<HTMLElement>('.ant-table-tbody-virtual-scrollbar-horizontal')!
+      .setAttribute('style', 'display: none')
+    await act(async () => window.dispatchEvent(new Event('resize')))
+
+    expect(captured.tableProps?.scroll.y).toBe(717)
+  })
+
   it('adds local sorting to scalar columns without replacing explicit sorters', async () => {
     const explicitSorter = vi.fn(() => 0)
     await renderNode(

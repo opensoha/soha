@@ -1,4 +1,3 @@
-import { ResourceComparisonEntry } from '../../resource-comparison/entry'
 import { ResourceNameLink } from '@/features/platform/shared/resource-table-cells'
 import { WorkloadRefresh, useWorkloadRefresh } from '../shared/workload-refresh'
 import {
@@ -346,7 +345,6 @@ export function WorkloadsStatefulSetsPage() {
         headerExtra={
           <ManagementTableToolbar>
             <WorkloadCreateEntry kind="StatefulSet" />
-            <ResourceComparisonEntry kind="statefulsets" />
             {densityButton}
             <WorkloadRefresh
               compact

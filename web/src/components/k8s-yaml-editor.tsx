@@ -158,6 +158,7 @@ export function K8sYamlEditor({
   )
   const changeRef = useRef(onChange)
   const lastNotifiedValueRef = useRef(value)
+  const previousValueRef = useRef(value)
   const initialModifiedRef = useRef(value)
   const pendingLocalEditsRef = useRef<string[]>([])
   const syncingModifiedRef = useRef(false)
@@ -270,6 +271,9 @@ export function K8sYamlEditor({
   }, [comparing])
 
   useLayoutEffect(() => {
+    const valueChanged = previousValueRef.current !== value
+    previousValueRef.current = value
+    if (!valueChanged) return
     if (!diffEditor || !comparing) return
     const modifiedEditor = diffEditor.getModifiedEditor()
     const pending = pendingLocalEditsRef.current

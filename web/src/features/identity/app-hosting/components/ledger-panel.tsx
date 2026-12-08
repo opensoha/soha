@@ -179,7 +179,11 @@ function HostedAppDetailDrawer({
             <Space orientation="vertical" size={2}>
               <StatusTag label={meta.label} value={meta.value} />
               {rev.failureReason ? (
-                <Text type="danger" className="soha-identity-app-hosting-subtext">
+                <Text
+                  ellipsis={{ tooltip: true }}
+                  type="danger"
+                  className="soha-identity-app-hosting-subtext"
+                >
                   {rev.failureReason}
                 </Text>
               ) : null}
@@ -715,8 +719,12 @@ export function GlobalAppLedgerPanel({
           const departments = record.ownerProfile?.teamNames ?? []
           return (
             <Space orientation="vertical" size={2}>
-              <Text>{displayName}</Text>
-              <Text type="secondary" className="soha-identity-app-hosting-subtext">
+              <Text ellipsis={{ tooltip: true }}>{displayName}</Text>
+              <Text
+                ellipsis={{ tooltip: true }}
+                type="secondary"
+                className="soha-identity-app-hosting-subtext"
+              >
                 {departments.length > 0 ? departments.join('、') : '未标注部门'}
               </Text>
             </Space>
@@ -753,10 +761,14 @@ export function GlobalAppLedgerPanel({
         width: 140,
         render: (_, record) => (
           <Space orientation="vertical" size={2}>
-            <Text>
+            <Text ellipsis={{ tooltip: true }}>
               {record.activeRevisionNumber != null ? `v${record.activeRevisionNumber}` : '未发版'}
             </Text>
-            <Text type="secondary" className="soha-identity-app-hosting-subtext">
+            <Text
+              ellipsis={{ tooltip: true }}
+              type="secondary"
+              className="soha-identity-app-hosting-subtext"
+            >
               {formatBytes(record.totalBytes)}
             </Text>
           </Space>

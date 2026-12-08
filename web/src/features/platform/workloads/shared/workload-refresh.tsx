@@ -85,7 +85,15 @@ export function WorkloadRefresh({
     ? `${stateLabel} · ${zh ? '页面在后台' : 'Page is in the background'} · ${toggle}`
     : `${stateLabel} · ${toggle}`
   return (
-    <span className={`soha-workload-refresh${beforeRefresh ? ' has-actions' : ''}`}>
+    <span
+      className={[
+        'soha-workload-refresh',
+        beforeRefresh ? 'has-actions' : '',
+        compact ? 'is-compact' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <Tooltip
         title={hint}
         trigger={['hover', 'focus']}

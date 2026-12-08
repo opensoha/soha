@@ -1,30 +1,36 @@
 .soha-k8s-detail-header {
   min-width: 0;
-  padding: 5px;
-  border-radius: calc(var(--soha-radius-lg) + 5px);
+  padding: 0;
+  border-radius: var(--soha-radius-lg);
   border: 1px solid var(--soha-border-color);
-  background: color-mix(in srgb, var(--soha-bg-surface) 58%, transparent);
-  box-shadow:
-    0 12px 28px -20px rgba(15, 23, 42, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.68);
+  background: var(--soha-bg-surface);
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+}
+
+.soha-k8s-detail-header:has(+ .soha-resource-tabs) {
+  border-bottom: 0;
+  border-radius: var(--soha-radius-lg) var(--soha-radius-lg) 0 0;
+  box-shadow: none;
 }
 
 :root[data-theme-mode='dark'] .soha-k8s-detail-header {
-  background: rgba(255, 255, 255, 0.025);
-  box-shadow:
-    0 16px 34px -20px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme-mode='dark'] .soha-k8s-detail-header:has(+ .soha-resource-tabs) {
+  box-shadow: none;
 }
 
 .soha-k8s-detail-header-surface {
   min-width: 0;
-  padding: 16px 20px;
-  border-radius: var(--soha-radius-lg);
-  border: 1px solid color-mix(in srgb, var(--soha-border-color) 72%, transparent);
+  padding: 16px 20px 14px;
+  border-radius: inherit;
+  border: 0;
   background:
     radial-gradient(
       circle at 100% 0%,
-      color-mix(in srgb, var(--soha-primary) 7%, transparent),
+      color-mix(in srgb, var(--soha-primary) 6%, transparent),
       transparent 44%
     ),
     var(--soha-bg-surface);
@@ -34,7 +40,7 @@
   background:
     radial-gradient(
       circle at 100% 0%,
-      color-mix(in srgb, var(--soha-primary) 13%, transparent),
+      color-mix(in srgb, var(--soha-primary) 12%, transparent),
       transparent 48%
     ),
     var(--soha-bg-surface);
@@ -57,6 +63,20 @@
 
 .soha-k8s-detail-title {
   flex: 1 1 280px;
+}
+
+.soha-k8s-detail-actions .soha-kubernetes-actions-trigger.ant-btn {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-control);
+  background: var(--soha-bg-surface);
+}
+
+.soha-k8s-detail-actions .soha-kubernetes-actions-trigger.ant-btn:hover {
+  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border-color));
+  background: color-mix(in srgb, var(--soha-primary) 6%, var(--soha-bg-surface));
 }
 
 .soha-k8s-detail-back {
@@ -145,20 +165,42 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
+}
+
+.soha-k8s-detail-page > :not(.soha-k8s-detail-header):not(.soha-resource-tabs) {
+  margin-bottom: 12px;
 }
 
 .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-nav {
-  padding: 0 18px;
-  min-height: 44px;
+  padding: 0 20px;
+  min-height: 42px;
   border: 1px solid var(--soha-border-color);
-  border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
-  margin-bottom: 4px;
+  border-top: 1px solid var(--soha-hairline);
+  border-radius: 0 0 var(--soha-radius-lg) var(--soha-radius-lg);
+  background: color-mix(in srgb, var(--soha-bg-surface-soft) 72%, var(--soha-bg-surface));
+  box-shadow: 0 8px 20px -18px rgba(15, 23, 42, 0.16);
+  margin-bottom: 0;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+:root[data-theme-mode='dark'] .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-nav {
+  background: color-mix(in srgb, var(--soha-bg-surface) 92%, var(--soha-bg-base));
+  box-shadow: 0 12px 24px -18px rgba(0, 0, 0, 0.48);
 }
 
 .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-nav::before {
   display: none;
+}
+
+.soha-k8s-detail-page > .soha-resource-tabs .ant-tabs-ink-bar {
+  background: var(--soha-primary);
+}
+
+.soha-k8s-detail-page > .soha-resource-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--soha-primary);
 }
 
 .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-body-holder {

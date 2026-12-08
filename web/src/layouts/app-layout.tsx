@@ -21,6 +21,7 @@ import type { MenuProps } from 'antd'
 import {
   BgColorsOutlined,
   CheckOutlined,
+  CommentOutlined,
   FileAddOutlined,
   FullscreenExitOutlined,
   FullscreenOutlined,
@@ -45,7 +46,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth/permission
 import { deliveryQueries } from '@/features/delivery/queries'
 import { normalizeComputeWorkbenchNav } from '@/features/compute/navigation'
 import { providerPortalQueries } from '@/features/provider-portal'
-import { GlobalAIAssistantProvider } from '@/features/copilot/global-assistant'
+import { chatMessageSearchQuery, GlobalAIAssistantProvider } from '@/features/copilot'
 import {
   filterMenuByModuleFeatures,
   GLOBAL_ASSISTANT_FEATURE,
@@ -381,6 +382,7 @@ async function validateSessionReference(session: RealtimeSession, localeCode: st
 }
 
 interface CommandEntry {
+  description?: string
   group: string
   icon: ReactNode
   id: string
@@ -390,38 +392,92 @@ interface CommandEntry {
 }
 
 function CommandPaletteModal({
+  canSearchChat = false,
+  chatOwner,
   entries,
   localeCode,
   onClose,
+  onNavigateChat,
   open,
 }: {
+  canSearchChat?: boolean
+  chatOwner?: string
   entries: CommandEntry[]
   localeCode: 'zh_CN' | 'en_US'
   onClose: () => void
+  onNavigateChat?: (path: string) => void
   open: boolean
 }) {
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [composing, setComposing] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!open) return
     setQuery('')
+    setDebouncedQuery('')
     setActiveIndex(0)
     const timer = window.setTimeout(() => inputRef.current?.focus(), 20)
     return () => window.clearTimeout(timer)
   }, [open])
 
+  useEffect(() => {
+    if (!open || !canSearchChat || composing) return
+    const trimmed = query.trim()
+    if (!trimmed) {
+      setDebouncedQuery('')
+      return
+    }
+    const timer = window.setTimeout(() => setDebouncedQuery(trimmed), 250)
+    return () => window.clearTimeout(timer)
+  }, [canSearchChat, composing, open, query])
+
+  const chatSearchResult = useQuery(
+    chatMessageSearchQuery(chatOwner, debouncedQuery, open && canSearchChat),
+  )
+
+  const chatEntries = useMemo<CommandEntry[]>(() => {
+    if (
+      !canSearchChat ||
+      !debouncedQuery ||
+      query.trim() !== debouncedQuery ||
+      !onNavigateChat
+    )
+      return []
+    const items = chatSearchResult.data?.data?.items ?? []
+    const groupLabel = localeCode === 'zh_CN' ? '历史对话' : 'Chat History'
+    return items.slice(0, 6).map((hit) => ({
+      id: `chat-hit-${hit.sessionId}-${hit.messageId}`,
+      group: groupLabel,
+      icon: <CommentOutlined />,
+      label: hit.sessionTitle || (localeCode === 'zh_CN' ? '未命名对话' : 'Untitled Chat'),
+      description: hit.snippet,
+      meta: hit.role === 'user' ? (localeCode === 'zh_CN' ? '你' : 'You') : 'AI',
+      onRun: () =>
+        onNavigateChat(
+          `/ai-workbench/chat?${new URLSearchParams({
+            session: hit.sessionId,
+            message: hit.messageId,
+            q: debouncedQuery,
+          })}`,
+        ),
+    }))
+  }, [canSearchChat, chatSearchResult.data, debouncedQuery, localeCode, onNavigateChat, query])
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return entries
-    return entries.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        (item.meta && item.meta.toLowerCase().includes(q)) ||
-        item.group.toLowerCase().includes(q),
-    )
-  }, [entries, query])
+    const staticMatches = !q
+      ? entries
+      : entries.filter(
+          (item) =>
+            item.label.toLowerCase().includes(q) ||
+            (item.meta && item.meta.toLowerCase().includes(q)) ||
+            item.group.toLowerCase().includes(q),
+        )
+    return [...staticMatches, ...chatEntries]
+  }, [chatEntries, entries, query])
 
   const groups = useMemo(() => {
     const map = new Map<string, CommandEntry[]>()
@@ -434,6 +490,10 @@ function CommandPaletteModal({
   }, [filtered])
 
   const safeIndex = Math.min(activeIndex, Math.max(0, filtered.length - 1))
+  const chatSearching =
+    canSearchChat &&
+    Boolean(query.trim()) &&
+    (query.trim() !== debouncedQuery || chatSearchResult.isFetching)
 
   return (
     <Modal
@@ -453,13 +513,24 @@ function CommandPaletteModal({
           </span>
           <input
             ref={inputRef}
-            aria-label={localeCode === 'zh_CN' ? '搜索页面或操作' : 'Search pages or commands'}
+            aria-label={
+              canSearchChat
+                ? localeCode === 'zh_CN'
+                  ? '搜索页面、操作或历史对话'
+                  : 'Search pages, commands, or chat history'
+                : localeCode === 'zh_CN'
+                  ? '搜索页面或操作'
+                  : 'Search pages or commands'
+            }
             className="soha-cmdk-input"
             onChange={(event) => {
               setQuery(event.target.value)
               setActiveIndex(0)
             }}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
               if (event.key === 'ArrowDown') {
                 event.preventDefault()
                 setActiveIndex((current) =>
@@ -477,9 +548,13 @@ function CommandPaletteModal({
               }
             }}
             placeholder={
-              localeCode === 'zh_CN'
-                ? '跳转工作台、资源页面或切换主题...'
-                : 'Jump to workbench, resource page, or toggle theme...'
+              canSearchChat
+                ? localeCode === 'zh_CN'
+                  ? '搜索页面、命令或历史对话...'
+                  : 'Search pages, commands, or chat history...'
+                : localeCode === 'zh_CN'
+                  ? '跳转工作台、资源页面或切换主题...'
+                  : 'Jump to workbench, resource page, or toggle theme...'
             }
             value={query}
           />
@@ -487,38 +562,61 @@ function CommandPaletteModal({
         </div>
 
         <div className="soha-cmdk-list">
-          {filtered.length === 0 ? (
+          {filtered.length === 0 && !chatSearching ? (
             <div className="soha-cmdk-empty">
-              {localeCode === 'zh_CN' ? '未找到匹配的导航或命令' : 'No matching commands found'}
+              {canSearchChat
+                ? localeCode === 'zh_CN'
+                  ? '未找到匹配的导航、命令或历史对话'
+                  : 'No matching commands or chat messages found'
+                : localeCode === 'zh_CN'
+                  ? '未找到匹配的导航或命令'
+                  : 'No matching commands found'}
             </div>
           ) : (
-            groups.map(([group, items]) => (
-              <div key={group}>
-                <div className="soha-cmdk-group-title">{group}</div>
-                {items.map((item) => {
-                  const index = filtered.indexOf(item)
-                  const active = index === safeIndex
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`soha-cmdk-item ${active ? 'is-active' : ''}`}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      onClick={() => {
-                        item.onRun()
-                        onClose()
-                      }}
-                    >
-                      <span className="soha-cmdk-item__main">
-                        <span className="soha-cmdk-item__icon">{item.icon}</span>
-                        <span>{item.label}</span>
-                      </span>
-                      {item.meta ? <span className="soha-cmdk-item__meta">{item.meta}</span> : null}
-                    </button>
-                  )
-                })}
-              </div>
-            ))
+            <>
+              {groups.map(([group, items]) => (
+                <div key={group}>
+                  <div className="soha-cmdk-group-title">{group}</div>
+                  {items.map((item) => {
+                    const index = filtered.indexOf(item)
+                    const active = index === safeIndex
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`soha-cmdk-item ${active ? 'is-active' : ''} ${item.description ? 'has-description' : ''}`}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => {
+                          item.onRun()
+                          onClose()
+                        }}
+                      >
+                        <span className="soha-cmdk-item__main">
+                          <span className="soha-cmdk-item__icon">{item.icon}</span>
+                          <span className="soha-cmdk-item__copy">
+                            <span className="soha-cmdk-item__label">{item.label}</span>
+                            {item.description ? (
+                              <span className="soha-cmdk-item__snippet">{item.description}</span>
+                            ) : null}
+                          </span>
+                        </span>
+                        {item.meta ? (
+                          <span className="soha-cmdk-item__meta">{item.meta}</span>
+                        ) : null}
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+              {chatSearching ? (
+                <div className="soha-cmdk-searching">
+                  <Spin size="small" />
+                  <span>
+                    {localeCode === 'zh_CN' ? '正在检索历史对话…' : 'Searching chat history…'}
+                  </span>
+                </div>
+              ) : null}
+            </>
           )}
         </div>
 
@@ -565,9 +663,7 @@ export function AppLayout() {
   const overviewGradientPreset = usePreferencesStore(
     (state) => state.overviewGradientPreset ?? 'workbench',
   )
-  const setOverviewGradientPreset = usePreferencesStore(
-    (state) => state.setOverviewGradientPreset,
-  )
+  const setOverviewGradientPreset = usePreferencesStore((state) => state.setOverviewGradientPreset)
   const overviewGradientStops = usePreferencesStore(
     (state) => state.overviewGradientStops ?? DEFAULT_OVERVIEW_GRADIENT_STOPS,
   )
@@ -605,7 +701,8 @@ export function AppLayout() {
   const accessibleWorkspaces = useMemo(() => getAccessibleWorkspaces(snapshot), [snapshot])
   const accessibleWorkbenchIds = useMemo(() => getAccessibleWorkbenchIds(snapshot), [snapshot])
   const canOpenPortalInbox =
-    accessibleWorkbenchIds.includes('home') && canAccessRoute(getRouteMeta('/portal/inbox'), snapshot)
+    accessibleWorkbenchIds.includes('home') &&
+    canAccessRoute(getRouteMeta('/portal/inbox'), snapshot)
   const portalInboxSummary = useQuery(providerPortalQueries.inboxSummary(canOpenPortalInbox))
   const portalInboxCount = portalInboxSummary.isError
     ? 0
@@ -647,7 +744,10 @@ export function AppLayout() {
       },
       {
         id: '/account/endpoint-devices',
-        label: t('route.account-endpoint-devices.title', localeCode === 'en_US' ? 'My Devices' : '我的设备'),
+        label: t(
+          'route.account-endpoint-devices.title',
+          localeCode === 'en_US' ? 'My Devices' : '我的设备',
+        ),
         icon: resolveMenuIcon('desktop'),
         path: '/account/endpoint-devices',
       },
@@ -1246,11 +1346,7 @@ export function AppLayout() {
   const dualRailUserPod = (
     <Dropdown menu={userDropdownMenu} placement="topLeft" trigger={['click']}>
       <Tooltip placement="right" title={userDisplayName}>
-        <button
-          type="button"
-          aria-label={userDisplayName}
-          className="soha-dual-rail__user-btn"
-        >
+        <button type="button" aria-label={userDisplayName} className="soha-dual-rail__user-btn">
           <Avatar
             className="soha-user-avatar soha-dual-rail__avatar"
             size={28}
@@ -1503,7 +1599,9 @@ export function AppLayout() {
                             <div className="soha-palette-header">
                               <div className="soha-palette-header__copy">
                                 <span className="soha-palette-header__title">
-                                  {localeCode === 'zh_CN' ? '外观与主题调色板' : 'Appearance Palette'}
+                                  {localeCode === 'zh_CN'
+                                    ? '外观与主题调色板'
+                                    : 'Appearance Palette'}
                                 </span>
                                 <span className="soha-palette-header__sub">
                                   {localeCode === 'zh_CN'
@@ -1607,7 +1705,9 @@ export function AppLayout() {
                                   <input
                                     type="color"
                                     aria-label={
-                                      localeCode === 'zh_CN' ? '自定义主色调' : 'Custom accent color'
+                                      localeCode === 'zh_CN'
+                                        ? '自定义主色调'
+                                        : 'Custom accent color'
                                     }
                                     className="soha-palette-color-input"
                                     value={accentColor}
@@ -1786,25 +1886,23 @@ export function AppLayout() {
                                   </span>
                                 </div>
                                 <div className="soha-palette-tri-mixer__stops">
-                                  {(
-                                    [
-                                      {
-                                        idx: 0 as const,
-                                        labelZh: '起点 1',
-                                        labelEn: 'Stop 1',
-                                      },
-                                      {
-                                        idx: 1 as const,
-                                        labelZh: '中调 2',
-                                        labelEn: 'Stop 2',
-                                      },
-                                      {
-                                        idx: 2 as const,
-                                        labelZh: '尾韵 3',
-                                        labelEn: 'Stop 3',
-                                      },
-                                    ]
-                                  ).map((slot) => (
+                                  {[
+                                    {
+                                      idx: 0 as const,
+                                      labelZh: '起点 1',
+                                      labelEn: 'Stop 1',
+                                    },
+                                    {
+                                      idx: 1 as const,
+                                      labelZh: '中调 2',
+                                      labelEn: 'Stop 2',
+                                    },
+                                    {
+                                      idx: 2 as const,
+                                      labelZh: '尾韵 3',
+                                      labelEn: 'Stop 3',
+                                    },
+                                  ].map((slot) => (
                                     <label key={slot.idx} className="soha-palette-tri-stop">
                                       <input
                                         type="color"
@@ -1830,12 +1928,13 @@ export function AppLayout() {
                                 </div>
                               </div>
 
-                              <div className="soha-palette-section is-divider" style={{ marginTop: 10 }}>
+                              <div
+                                className="soha-palette-section is-divider"
+                                style={{ marginTop: 10 }}
+                              >
                                 <div className="soha-palette-section__head">
                                   <span className="soha-palette-section__title">
-                                    {localeCode === 'zh_CN'
-                                      ? '全局圆角 R 角'
-                                      : 'Corner Radius (R)'}
+                                    {localeCode === 'zh_CN' ? '全局圆角 R 角' : 'Corner Radius (R)'}
                                   </span>
                                   <span className="soha-palette-section__hex">
                                     R = {cornerRadius}px
@@ -1856,7 +1955,10 @@ export function AppLayout() {
                                         <span
                                           className="soha-palette-radius-pill__glyph"
                                           style={{
-                                            borderTopLeftRadius: Math.max(2, Math.round(preset.value * 0.55)),
+                                            borderTopLeftRadius: Math.max(
+                                              2,
+                                              Math.round(preset.value * 0.55),
+                                            ),
                                           }}
                                         />
                                         <span>
@@ -1923,7 +2025,9 @@ export function AppLayout() {
                     {canOpenPortalInbox ? (
                       <HeaderActionButton
                         ariaLabel={portalInboxShortcutLabel}
-                        aria-current={currentMeta.id === 'provider-portal-inbox' ? 'page' : undefined}
+                        aria-current={
+                          currentMeta.id === 'provider-portal-inbox' ? 'page' : undefined
+                        }
                         title={portalInboxShortcutLabel}
                         icon={
                           <Badge count={portalInboxCount} size="small" aria-hidden="true">
@@ -1935,11 +2039,7 @@ export function AppLayout() {
                     ) : null}
                     <AnnouncementBell />
                     {isApplicationWorkspace ? (
-                      <Dropdown
-                        menu={userDropdownMenu}
-                        placement="bottomRight"
-                        trigger={['click']}
-                      >
+                      <Dropdown menu={userDropdownMenu} placement="bottomRight" trigger={['click']}>
                         <HeaderActionButton
                           ariaLabel={userDisplayName}
                           className="soha-user-trigger"
@@ -1990,9 +2090,15 @@ export function AppLayout() {
           </Suspense>
         ) : null}
         <CommandPaletteModal
+          canSearchChat={
+            hasPermission(snapshot, 'observe.ai.chat') &&
+            canAccessRoute(getRouteMeta('/ai-workbench/chat'), snapshot)
+          }
+          chatOwner={user?.userId}
           entries={commandEntries}
           localeCode={localeCode}
           onClose={() => setCommandOpen(false)}
+          onNavigateChat={(path) => navigate(path)}
           open={commandOpen}
         />
       </RealtimeSessionDockProvider>

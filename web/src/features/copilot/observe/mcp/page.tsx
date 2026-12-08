@@ -3,7 +3,13 @@ import { Button, Card, Flex, Typography } from 'antd'
 import { ApiOutlined, SettingOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { ManagementState, ManagementToolbarSearch } from '@/components/management-list'
+import {
+  ManagementKeywordField,
+  ManagementQueryActions,
+  ManagementQueryPanel,
+  ManagementRefreshButton,
+  ManagementState,
+} from '@/components/management-list'
 import { MetadataTag } from '@/components/status-tag'
 import { observeQueries } from '../queries'
 import './styles.css'
@@ -30,21 +36,39 @@ export function AIMCPPage() {
   }, [adapters, filter])
   return (
     <div className="soha-page soha-mcp-page">
-      <Flex className="soha-mcp-toolbar" align="center" justify="space-between">
-        <ManagementToolbarSearch
-          placeholder="搜索 MCP Adapter"
-          size={280}
+      <ManagementQueryPanel
+        collapsible={false}
+        onFinish={() => void catalogQuery.refetch()}
+        actions={
+          <>
+            <ManagementQueryActions
+              disabledReset={!filter}
+              loading={catalogQuery.isFetching}
+              onReset={() => setFilter('')}
+            />
+            <ManagementRefreshButton
+              aria-label="刷新 MCP Adapter"
+              size="small"
+              tooltip="刷新"
+              loading={catalogQuery.isFetching}
+              onClick={() => void catalogQuery.refetch()}
+            />
+            <Button
+              icon={<SettingOutlined />}
+              size="small"
+              onClick={() => navigate('/ai-workbench/tool-settings?tab=context')}
+            >
+              上下文检查
+            </Button>
+          </>
+        }
+      >
+        <ManagementKeywordField
+          placeholder="搜索 MCP Adapter 名称 / ID / 后端"
           value={filter}
           onChange={setFilter}
         />
-        <Button
-          icon={<SettingOutlined />}
-          size="small"
-          onClick={() => navigate('/ai-workbench/tool-settings')}
-        >
-          会话装配
-        </Button>
-      </Flex>
+      </ManagementQueryPanel>
 
       {catalogQuery.isLoading ? (
         <ManagementState compact kind="loading" title="正在加载 MCP Adapter" />

@@ -16,17 +16,29 @@ import { knowledgeProductionMutations } from './mutations'
 import { knowledgeProductionQueries } from './queries'
 import type { ConnectorFormValues, CreateConnectorInput, StartSyncInput } from './types'
 
-export function KnowledgeProductionPage() {
+export function KnowledgeProductionPage({
+  embedded = false,
+  tab,
+}: {
+  embedded?: boolean
+  tab?: 'connectors' | 'pipeline'
+} = {}) {
   return (
     <AIWorkbenchFeatureGate
       features={['knowledge.external_connectors', 'knowledge.async_ingestion']}
     >
-      <KnowledgeProductionPageContent />
+      <KnowledgeProductionPageContent embedded={embedded} tab={tab} />
     </AIWorkbenchFeatureGate>
   )
 }
 
-function KnowledgeProductionPageContent() {
+function KnowledgeProductionPageContent({
+  embedded,
+  tab,
+}: {
+  embedded: boolean
+  tab?: 'connectors' | 'pipeline'
+}) {
   const { modal } = App.useApp()
   const client = useQueryClient()
   const [connectorOpen, setConnectorOpen] = useState(false)
@@ -101,8 +113,44 @@ function KnowledgeProductionPageContent() {
     syncForm.resetFields()
     setSyncOpen(false)
   }
+  const createConnectorButton = (
+    <Button
+      disabled={blocked}
+      size="small"
+      type={tab === 'connectors' ? 'primary' : 'default'}
+      icon={<PlusOutlined />}
+      onClick={() => {
+        if (!blocked) {
+          connectorForm.resetFields()
+          createConnector.reset()
+          setConnectorOpen(true)
+        }
+      }}
+    >
+      新建连接器
+    </Button>
+  )
+  const startSyncButton = (
+    <Button
+      disabled={blocked}
+      size="small"
+      type="primary"
+      icon={<SyncOutlined />}
+      onClick={() => {
+        if (!blocked) {
+          syncForm.resetFields()
+          startSync.reset()
+          setSyncOpen(true)
+        }
+      }}
+    >
+      启动同步
+    </Button>
+  )
   return (
     <ProductionOperationsPage
+      embedded={embedded}
+      activeTabKey={tab}
       feedback={
         <>
           {' '}
@@ -116,39 +164,15 @@ function KnowledgeProductionPageContent() {
       onRefresh={() => Promise.all([connectors.refetch(), jobs.refetch()])}
       actions={
         <>
-          <Button
-            disabled={blocked}
-            icon={<PlusOutlined />}
-            onClick={() => {
-              if (!blocked) {
-                connectorForm.resetFields()
-                createConnector.reset()
-                setConnectorOpen(true)
-              }
-            }}
-          >
-            新建 Connector
-          </Button>
-          <Button
-            disabled={blocked}
-            type="primary"
-            icon={<SyncOutlined />}
-            onClick={() => {
-              if (!blocked) {
-                syncForm.resetFields()
-                startSync.reset()
-                setSyncOpen(true)
-              }
-            }}
-          >
-            启动同步
-          </Button>
+          {createConnectorButton}
+          {startSyncButton}
         </>
       }
       tabs={[
         {
           key: 'connectors',
-          label: 'Connectors',
+          label: '连接器',
+          actions: tab === 'connectors' ? createConnectorButton : undefined,
           records: readableQueryData(connectors)?.data ?? [],
           loading: connectors.isLoading,
           error: connectors.error,
@@ -166,7 +190,8 @@ function KnowledgeProductionPageContent() {
         },
         {
           key: 'pipeline',
-          label: 'Pipeline Jobs',
+          label: '同步流水线',
+          actions: tab === 'pipeline' ? startSyncButton : undefined,
           records: readableQueryData(jobs)?.data ?? [],
           loading: jobs.isLoading,
           error: jobs.error,

@@ -52,6 +52,7 @@ vi.mock('@/components/admin-table', () => ({
     columns,
     empty,
     title,
+    headerExtra,
   }: {
     dataSource: unknown[]
     columns?: Array<{
@@ -62,9 +63,11 @@ vi.mock('@/components/admin-table', () => ({
     }>
     empty?: ReactNode
     title?: ReactNode
+    headerExtra?: ReactNode
   }) => (
     <div data-testid="backup-admin-table">
       {title ? <div>{title}</div> : null}
+      {headerExtra ? <div data-testid="backup-table-toolbar">{headerExtra}</div> : null}
       <div data-testid="backup-table-headers">
         {columns?.map((column, index) => (
           <span key={`${column.key ?? column.dataIndex ?? index}-header`}>{column.title}</span>
@@ -306,21 +309,28 @@ async function waitForText(text: string, scope: ParentNode = container ?? docume
   })
 }
 
+async function openConfigDrawer() {
+  await waitForText('备份目标与计划')
+  await click(button('备份目标与计划'))
+  await vi.waitFor(() => expect(document.querySelector('.ant-drawer')).not.toBeNull())
+}
+
 async function waitForFormValues() {
   await vi.waitFor(() => {
-    expect(container?.querySelector<HTMLInputElement>('input#endpoint')?.value).toBe(
+    expect(document.querySelector<HTMLInputElement>('input#endpoint')?.value).toBe(
       'https://minio.example.com',
     )
   })
 }
 
 describe('ControlPlaneBackupSettingsPage', () => {
-  it('renders the encrypted backup form and records table', async () => {
+  it('renders the standard backup records table and opens the config drawer', async () => {
     await renderPage()
-    await waitForText('控制面加密备份与恢复')
     await waitForText('bkp-20261130-001')
     expect(apiGetMock).toHaveBeenCalledWith('/settings/backups/config')
-    expect(apiGetEnvelopeMock).toHaveBeenCalledWith('/settings/backups?limit=50')
+    expect(apiGetEnvelopeMock).toHaveBeenCalledWith('/settings/backups?limit=200')
+    expect(container?.querySelector('.soha-page')).not.toBeNull()
+    expect(container?.textContent).toContain('共 2 条')
     expect(container?.textContent).toContain('ID/备注')
     expect(container?.textContent).toContain('加密与指纹')
     expect(container?.textContent).toContain('迁移版本/表行数')
@@ -329,11 +339,29 @@ describe('ControlPlaneBackupSettingsPage', () => {
     expect(container?.textContent).toContain('users: 42')
     expect(container?.textContent).toContain('成功')
     expect(container?.textContent).toContain('手动')
-    await vi.waitFor(() => {
-      expect(container?.querySelector<HTMLInputElement>('input#endpoint')?.value).toBe(
-        'https://minio.example.com',
-      )
-    })
+    await openConfigDrawer()
+    await waitForFormValues()
+  })
+
+  it('labels the latest-record filter scope when the backend limit is reached', async () => {
+    apiGetEnvelopeMock.mockImplementation(() =>
+      Promise.resolve({
+        items: Array.from({ length: 200 }, (_, index) => ({
+          ...records[index % records.length],
+          id: `bkp-${index.toString().padStart(3, '0')}`,
+        })),
+      }),
+    )
+    await renderPage()
+    await waitForText('当前仅在最近 200 条记录内筛选')
+    expect(container?.textContent).toContain('共 200 条')
+
+    const search = document.querySelector<HTMLInputElement>(
+      'input[placeholder="搜索备份 ID / 备注 / 对象键 / 指纹"]',
+    )
+    if (!search) throw new Error('backup search input not found')
+    await act(async () => setInputValue(search, 'does-not-exist'))
+    await waitForText('没有匹配的备份记录 · 当前仅在最近 200 条记录内筛选')
   })
 
   it('blocks the page when the view permission is missing', async () => {
@@ -353,16 +381,20 @@ describe('ControlPlaneBackupSettingsPage', () => {
     await renderPage()
     await waitForText('bkp-20261130-001')
     expect(button('立即创建加密备份')?.disabled).toBe(true)
-    expect(button('测试连接')?.disabled).toBe(true)
     expect(button('执行恢复')?.disabled).toBe(true)
     expect(button('恢复演练')?.disabled).toBe(true)
+    await openConfigDrawer()
+    const drawer = document.querySelector('.ant-drawer')!
+    expect(button('测试连接', drawer)?.disabled).toBe(true)
+    expect(button('保存配置', drawer)?.disabled).toBe(true)
   })
 
   it('tests the S3/MinIO connection with the current form values', async () => {
     await renderPage()
-    await waitForText('测试连接')
+    await openConfigDrawer()
     await waitForFormValues()
-    await click(button('测试连接'))
+    const drawer = document.querySelector('.ant-drawer')!
+    await click(button('测试连接', drawer))
     await vi.waitFor(() => {
       expect(apiPostMock).toHaveBeenCalledWith(
         '/settings/backups/config/test',
@@ -375,14 +407,15 @@ describe('ControlPlaneBackupSettingsPage', () => {
         }),
       )
     })
-    await waitForText('连接与加密材料检查通过')
+    await waitForText('连接与加密材料检查通过', drawer)
   })
 
   it('saves the backup configuration', async () => {
     await renderPage()
-    await waitForText('保存配置')
+    await openConfigDrawer()
     await waitForFormValues()
-    await click(button('保存配置'))
+    const drawer = document.querySelector('.ant-drawer')!
+    await click(button('保存配置', drawer))
     await vi.waitFor(() => {
       expect(apiPutMock).toHaveBeenCalledWith(
         '/settings/backups/config',

@@ -835,7 +835,9 @@ export function SoftwareLibraryPage() {
             >
               {value}
             </Button>
-            <Text type="secondary">{record.id}</Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              {record.id}
+            </Text>
           </Space>
         ),
       },
@@ -846,7 +848,7 @@ export function SoftwareLibraryPage() {
         width: 240,
         render: (_, record) => (
           <Space orientation="vertical" size={2}>
-            <Text>{record.name}</Text>
+            <Text ellipsis={{ tooltip: true }}>{record.name}</Text>
             <MetadataTag label={record.version} tone="blue" />
           </Space>
         ),
@@ -899,10 +901,7 @@ export function SoftwareLibraryPage() {
         title: t('common.actions', '操作'),
         key: 'actions',
         render: (_, record) => (
-          <TableRowActionMenu
-            targetLabel={record.fileName}
-            items={storageActionItems(record)}
-          />
+          <TableRowActionMenu targetLabel={record.fileName} items={storageActionItems(record)} />
         ),
       },
     ],
@@ -1012,8 +1011,14 @@ export function SoftwareLibraryPage() {
                 title={t('software.empty.title', '暂无软件版本')}
               />
             ),
+          title: (
+            <span className="soha-table-header-summary">
+              共 {(visiblePackagesQueryData?.items ?? []).length} 条
+            </span>
+          ),
           headerExtra: (
             <ManagementTableToolbar>
+              <ObjectStorageConfig storage={visibleStorageQueryData} />
               <Button
                 autoInsertSpace={false}
                 disabled={
@@ -1022,13 +1027,11 @@ export function SoftwareLibraryPage() {
                   (canViewStorage && enabledStorageIntegrations.length === 0)
                 }
                 icon={<UploadOutlined />}
-                size="small"
                 type="primary"
                 onClick={() => setUploadOpen(true)}
               >
                 {t('software.upload.action', '上传软件')}
               </Button>
-              <ObjectStorageConfig storage={visibleStorageQueryData} />
               <ManagementDensityButton
                 aria-label={t('common.tableDensity', '切换表格密度')}
                 title={t('common.tableDensity', '切换表格密度')}

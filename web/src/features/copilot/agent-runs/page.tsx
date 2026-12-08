@@ -1,22 +1,20 @@
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
-  ManagementIconButton,
+  ManagementKeywordField,
+  ManagementQueryActions,
   ManagementState,
-  ManagementTableToolbar,
-  ManagementToolbarSearch,
 } from '@/components/management-list'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { readableQueryData } from '@/utils/query-feedback'
-import { ReloadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Space } from 'antd'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { workbenchQueries } from '../workbench/queries'
 import type { WorkbenchAgentRun } from '../workbench/types'
 import { RuntimeAssemblySummary } from '../workbench/components/runtime-profile'
 
-export function AgentRunsPage() {
+export function AgentRunsPage({ scopeControl }: { scopeControl?: ReactNode } = {}) {
   const [keyword, setKeyword] = useState('')
   const runsQuery = useQuery(workbenchQueries.agentRuns.all())
   const runs = readableQueryData(runsQuery)?.data ?? []
@@ -85,26 +83,35 @@ export function AgentRunsPage() {
 
   return (
     <ManagementDataPage
-      table={{
-        title: 'Agent Runs',
-        columnSettingIconOnly: true,
-        columnSettingPlacement: 'header',
-        headerExtra: (
-          <ManagementTableToolbar>
-            <ManagementToolbarSearch
+      query={{
+        collapsible: false,
+        onFinish: () => void runsQuery.refetch(),
+        actions: (
+          <ManagementQueryActions
+            disabledReset={!keyword}
+            loading={runsQuery.isFetching}
+            onReset={() => setKeyword('')}
+          />
+        ),
+        children: (
+          <>
+            {scopeControl}
+            <ManagementKeywordField
+              placeholder="搜索运行 ID / Provider / 能力 / 状态"
               value={keyword}
-              placeholder="搜索 Run、Provider 或能力"
               onChange={setKeyword}
             />
-            <ManagementIconButton
-              aria-label="刷新 Agent Runs"
-              tooltip="刷新"
-              icon={<ReloadOutlined />}
-              loading={runsQuery.isFetching}
-              onClick={() => void runsQuery.refetch()}
-            />
-          </ManagementTableToolbar>
+          </>
         ),
+      }}
+      table={{
+        title: <span className="soha-table-header-summary">共 {filteredRuns.length} 条</span>,
+        columnSettingIconOnly: true,
+        columnSettingPlacement: 'header',
+        enableDensity: true,
+        onRefresh: () => runsQuery.refetch(),
+        refreshing: runsQuery.isFetching,
+        tableSize: 'small',
         columns,
         dataSource: filteredRuns,
         loading: runsQuery.isLoading,
@@ -113,10 +120,10 @@ export function AgentRunsPage() {
         onRetry: () => runsQuery.refetch(),
         rowKey: 'id',
         empty: runsQuery.isError ? (
-          <ManagementState kind="error" title="Agent Runs 加载失败" />
+          <ManagementState kind="error" title="Agent 运行记录加载失败" />
         ) : (
           <ManagementState
-            title="暂无 Agent Run"
+            title="暂无 Agent 运行记录"
             description="Agent 任务开始执行后会在这里出现。"
           />
         ),

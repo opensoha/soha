@@ -418,12 +418,10 @@ export function OnCallBoardPage() {
                 <ManagementState bordered={false} compact description="暂无覆盖记录" />
               ) : (
                 <AdminTable
-                  enableDensity
+                  enableColumnSelection={false}
                   refreshing={rotationsQuery.isFetching}
                   onRefresh={() => rotationsQuery.refetch()}
-                  columnSettingPlacement="header"
-                  columnSettingIconOnly
-                  shellClassName="soha-management-table-shell"
+                  tableSize="small"
                   columns={[
                     {
                       title: '日期',
@@ -477,22 +475,33 @@ export function OnCallBoardPage() {
               )
             ) : null}
           </Card>
-          <AdminTable
+          <Card
+            size="small"
+            className="soha-management-panel-card soha-management-panel-card--table"
             title="待响应任务"
-            enableDensity
-            error={tasksQuery.error}
-            hasReadData={tasksQuery.data !== undefined}
-            refreshing={tasksQuery.isFetching}
-            onRefresh={() => tasksQuery.refetch()}
-            columnSettingPlacement="header"
-            columnSettingIconOnly
-            shellClassName="soha-management-table-shell"
-            columns={taskColumns}
-            dataSource={tasks}
-            rowKey="id"
-            loading={tasksQuery.isLoading}
-            pagination={{ pageSize: 10 }}
-          />
+            extra={
+              <ManagementIconButton
+                aria-label="刷新待响应任务"
+                icon={<ReloadOutlined />}
+                loading={tasksQuery.isFetching}
+                tooltip="刷新待响应任务"
+                onClick={() => void tasksQuery.refetch()}
+              />
+            }
+          >
+            <AdminTable
+              enableColumnSelection={false}
+              error={tasksQuery.error}
+              hasReadData={tasksQuery.data !== undefined}
+              onRetry={() => tasksQuery.refetch()}
+              columns={taskColumns}
+              dataSource={tasks}
+              rowKey="id"
+              loading={tasksQuery.isLoading}
+              pagination={{ pageSize: 10 }}
+              tableSize="small"
+            />
+          </Card>
         </>
       )}
 

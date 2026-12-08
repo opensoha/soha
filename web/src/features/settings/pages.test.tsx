@@ -1017,16 +1017,20 @@ describe('settings ai page rendering', () => {
     expect(container.querySelector('[data-testid="ai-workbench-model-section"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="ai-companion-section"]')).toBeNull()
     expect(container.querySelector('[data-testid="ai-agent-runtime-section"]')).toBeNull()
-    expect(container.textContent).toContain('Workbench 默认模型')
-    expect(container.textContent).toContain('模型 Provider 在 AI Gateway 管理')
+    expect(container.textContent).toContain('工作台默认模型')
+    expect(container.textContent).toContain('上游服务')
     expect(container.textContent).toContain('gpt-public')
     expect(container.textContent).not.toContain('导入模型目录')
     expect(container.textContent).not.toContain('保存 Skills')
+    expect(container.textContent).not.toContain('Workbench 运行资产')
+    expect(container.textContent).not.toContain('保存助手互联设置')
     expect(apiGetMock).not.toHaveBeenCalledWith('/copilot/data-sources')
     expect(apiGetMock).not.toHaveBeenCalledWith('/copilot/analysis-profiles')
     expect(apiGetMock).not.toHaveBeenCalledWith('/copilot/workbench/catalog')
     expect(apiGetMock).not.toHaveBeenCalledWith('/copilot/agent-runs')
     expect(apiGetMock).not.toHaveBeenCalledWith('/plugins/installed')
+    expect(apiGetMock).not.toHaveBeenCalledWith('/settings/ai/workbench-runtime-assets')
+    expect(apiGetMock).not.toHaveBeenCalledWith('/settings/ai/assistant-mesh')
   })
 
   it('waits for the settings form to mount before updating its values', async () => {
@@ -1146,8 +1150,8 @@ describe('settings ai page rendering', () => {
       }
       apiPutMock.mockResolvedValueOnce({ data: expected })
       const container = await renderWithProviders(
-        <AISettingsPage embedded />,
-        '/ai-workbench/model-settings',
+        <AISettingsPage embedded section="assistant-mesh" />,
+        '/ai-workbench/agent-providers?tab=assistant-mesh',
       )
       const findSaveButton = () =>
         Array.from(container.querySelectorAll('button')).find((candidate) =>
@@ -1239,8 +1243,8 @@ describe('settings ai page rendering', () => {
     })
     try {
       const container = await renderWithProviders(
-        <AISettingsPage embedded />,
-        '/ai-workbench/model-settings?runtimeProfile=heya-default',
+        <AISettingsPage embedded section="runtime-profiles" />,
+        '/ai-workbench/agent-providers?tab=runtime-profiles&runtimeProfile=heya-default',
       )
       for (
         let attempt = 0;
@@ -1252,12 +1256,24 @@ describe('settings ai page rendering', () => {
       expect(container.textContent).toContain('v3 · 个人排障')
       expect(apiGetMock).toHaveBeenCalledWith(path)
       expect(container.textContent).toContain('tool-audit @ 1 · 必需')
-      expect(apiGetMock).toHaveBeenCalledWith(assetPath)
-      expect(container.textContent).toContain('需绑定个人环境')
-      expect(container.querySelector('button[aria-label="停用 private-mcp @ 1"]')).toBeNull()
       expect(container.textContent).not.toContain('编辑并发布新版本')
       expect(apiGetMock).not.toHaveBeenCalledWith('/settings/ai/assistant-mesh')
       expect(apiPutMock).not.toHaveBeenCalled()
+
+      const assetsContainer = await renderWithProviders(
+        <AISettingsPage embedded section="runtime-assets" />,
+        '/ai-workbench/agent-providers?tab=runtime-assets',
+      )
+      for (
+        let attempt = 0;
+        attempt < 20 && !assetsContainer.textContent?.includes('需绑定个人环境');
+        attempt++
+      ) {
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 10)))
+      }
+      expect(apiGetMock).toHaveBeenCalledWith(assetPath)
+      expect(assetsContainer.textContent).toContain('需绑定个人环境')
+      expect(assetsContainer.querySelector('button[aria-label="停用 private-mcp @ 1"]')).toBeNull()
     } finally {
       await act(async () => roots.pop()?.unmount())
       await act(async () => {
@@ -1295,8 +1311,8 @@ describe('settings ai page rendering', () => {
     })
     try {
       const container = await renderWithProviders(
-        <AISettingsPage embedded />,
-        '/ai-workbench/model-settings?runtimeProfile=chat-default',
+        <AISettingsPage embedded section="runtime-profiles" />,
+        '/ai-workbench/agent-providers?tab=runtime-profiles&runtimeProfile=chat-default',
       )
       const button = (root: ParentNode, label: string) =>
         Array.from(root.querySelectorAll('button')).find((item) => item.textContent === label)
@@ -1354,8 +1370,8 @@ describe('settings ai page rendering', () => {
     })
     try {
       const container = await renderWithProviders(
-        <AISettingsPage embedded />,
-        '/ai-workbench/model-settings',
+        <AISettingsPage embedded section="runtime-assets" />,
+        '/ai-workbench/agent-providers?tab=runtime-assets',
       )
       const trigger = () =>
         container.querySelector<HTMLButtonElement>('button[aria-label="更多操作 evidence @ 1.2"]')
@@ -1417,21 +1433,21 @@ describe('settings ai page rendering', () => {
     }
   })
 
-  it('saves skills registry without provider connection payloads', async () => {
+  it('toggles and saves skills registry immediately without provider connection payloads', async () => {
     const container = await renderWithProviders(
       <AISettingsPage embedded section="skills" />,
       '/ai-workbench/skills',
     )
-    const saveButton = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('保存 Skills'),
-    ) as HTMLButtonElement | undefined
+    const toggleSwitch = container.querySelector<HTMLButtonElement>(
+      'button[role="switch"][aria-label="启用状态 Skill One"]',
+    )
 
-    expect(saveButton).toBeTruthy()
+    expect(toggleSwitch).toBeTruthy()
     expect(apiGetMock).toHaveBeenCalledWith('/settings/ai/skills')
     expect(apiGetMock).not.toHaveBeenCalledWith('/settings/ai')
 
     await act(async () => {
-      saveButton?.click()
+      toggleSwitch?.click()
       await Promise.resolve()
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
@@ -1441,7 +1457,7 @@ describe('settings ai page rendering', () => {
         expect.objectContaining({
           id: 'skill-1',
           name: 'Skill One',
-          enabled: true,
+          enabled: false,
         }),
       ],
     })

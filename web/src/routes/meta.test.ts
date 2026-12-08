@@ -1103,9 +1103,9 @@ describe('access route authorization', () => {
         path: '/ai-workbench/chat',
       },
       {
-        id: 'ai-gateway-manifest',
+        id: 'ai-gateway-governance',
         parentId: 'ai-workbench',
-        path: '/ai-gateway/manifest',
+        path: '/ai-gateway/governance',
       },
       { id: 'monitoring-workbench', path: '/monitoring-workbench' },
       {
@@ -1134,7 +1134,7 @@ describe('access route authorization', () => {
     ])
     expect(filterSidebarNavByWorkbench(resourceNav, 'ai').map((item) => item.id)).toEqual([
       'ai-workbench-chat',
-      'ai-gateway-manifest',
+      'ai-gateway-governance',
     ])
     expect(filterSidebarNavByWorkbench(resourceNav, 'compute').map((item) => item.id)).toEqual([
       'docker-workbench',
@@ -1358,28 +1358,28 @@ describe('access route authorization', () => {
     ).toBe(true)
   })
 
-  it('allows AI Gateway token routing from its exact view permission', () => {
-    const tokenRoute = getRoute('ai-gateway-tokens')
-    const parentRoute = getRoute('ai-workbench')
+  it('allows Settings service-accounts routing from its exact token view permission', () => {
+    const serviceAccountsRoute = getRoute('settings-service-accounts')
+    const settingsRoute = getRoute('settings')
     const snapshot = buildSnapshot({
       permissionKeys: ['workspace.resource.view', 'ai.gateway.tokens.view'],
-      visibleMenuIds: ['ai-workbench', 'ai-gateway-tokens'],
+      visibleMenuIds: ['settings', 'settings-service-accounts'],
       visibleMenus: [
         {
-          id: 'ai-workbench',
-          path: '/ai-workbench',
+          id: 'settings',
+          path: '/settings',
         },
         {
-          id: 'ai-gateway-tokens',
-          parentId: 'ai-workbench',
-          path: '/ai-gateway/tokens',
+          id: 'settings-service-accounts',
+          parentId: 'settings',
+          path: '/settings/service-accounts',
         },
       ],
     })
 
-    expect(canAccessRoute(tokenRoute, snapshot)).toBe(true)
-    expect(canAccessRoute(parentRoute, snapshot)).toBe(true)
-    expect(findFirstAccessiblePathForWorkbench('ai', snapshot)).toBe('/ai-workbench/overview')
+    expect(canAccessRoute(serviceAccountsRoute, snapshot)).toBe(true)
+    expect(canAccessRoute(settingsRoute, snapshot)).toBe(true)
+    expect(getRouteWorkbenchId(serviceAccountsRoute)).toBe('settings')
     expect(canAccessRoute(getRoute('ai-gateway-manifest'), snapshot)).toBe(false)
   })
 
@@ -1401,7 +1401,7 @@ describe('access route authorization', () => {
     expect(canAccessRoute(relayRoute, viewSnapshot)).toBe(true)
   })
 
-  it('requires AI Gateway view permission for call logs', () => {
+  it('allows call logs from Gateway, operations, or relay view permissions', () => {
     const route = getRoute('ai-gateway-call-logs')
     const snapshot = buildSnapshot({
       permissionKeys: ['workspace.resource.view', 'ai.gateway.view'],
@@ -1425,12 +1425,72 @@ describe('access route authorization', () => {
       canAccessRoute(
         route,
         buildSnapshot({
+          permissionKeys: ['workspace.resource.view', 'ai.gateway.relay.view'],
+          visibleMenuIds: ['ai-workbench', 'ai-gateway-call-logs'],
+          visibleMenus: snapshot.visibleMenus,
+        }),
+      ),
+    ).toBe(true)
+    expect(
+      canAccessRoute(
+        route,
+        buildSnapshot({
+          permissionKeys: ['workspace.resource.view', 'ai.operations.view'],
+          visibleMenuIds: ['ai-workbench', 'ai-gateway-call-logs'],
+          visibleMenus: snapshot.visibleMenus,
+        }),
+      ),
+    ).toBe(true)
+    expect(
+      canAccessRoute(
+        route,
+        buildSnapshot({
           permissionKeys: ['workspace.resource.view', 'ai.gateway.invoke'],
           visibleMenuIds: ['ai-workbench', 'ai-gateway-call-logs'],
           visibleMenus: snapshot.visibleMenus,
         }),
       ),
     ).toBe(false)
+  })
+
+  it('routes legacy Gateway clients and tokens through their governance or settings permissions', () => {
+    const clientsRoute = getRoute('ai-gateway-clients')
+    const tokensRoute = getRoute('ai-gateway-tokens')
+    const snapshot = buildSnapshot({
+      permissionKeys: ['workspace.resource.view', 'ai.gateway.tokens.view'],
+      visibleMenuIds: ['settings', 'settings-service-accounts'],
+      visibleMenus: [
+        { id: 'settings', path: '/settings' },
+        {
+          id: 'settings-service-accounts',
+          parentId: 'settings',
+          path: '/settings/service-accounts',
+        },
+      ],
+    })
+
+    expect(getRouteWorkbenchId(tokensRoute)).toBe('settings')
+    expect(canAccessRoute(tokensRoute, snapshot)).toBe(true)
+    expect(canAccessRoute(tokensRoute, buildSnapshot({ permissionKeys: ['workbench.ai.view'] }))).toBe(
+      false,
+    )
+    expect(
+      canAccessRoute(
+        clientsRoute,
+        buildSnapshot({
+          permissionKeys: ['workspace.resource.view', 'ai.gateway.policies.view'],
+          visibleMenuIds: ['ai-workbench', 'ai-gateway-governance'],
+          visibleMenus: [
+            { id: 'ai-workbench', path: '/ai-workbench' },
+            {
+              id: 'ai-gateway-governance',
+              parentId: 'ai-workbench',
+              path: '/ai-gateway/governance',
+            },
+          ],
+        }),
+      ),
+    ).toBe(true)
   })
 
   it('requires virtualization workbench entry and route permission independently of menus', () => {

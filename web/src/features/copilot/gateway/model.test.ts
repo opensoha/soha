@@ -20,6 +20,7 @@ import {
   gatewayTimeRangeQuery,
   rateLimitModeOptions,
   relayEndpointOptions,
+  resolveUpstreamHealth,
   valuesToResourceScopes,
   workflowTracePath,
   type GatewayAccessPolicyConditionFormValues,
@@ -700,8 +701,18 @@ describe('AI Gateway policy condition helpers', () => {
       },
     })
     expect(governanceQueueDrilldown(queueRows[3], ' codex-local ')).toEqual({
-      tab: 'clients',
-      clientFilter: 'codex-local',
+      tab: 'approvals',
+      approvalFilters: {
+        id: '',
+        status: '',
+        actor: '',
+        aiClientId: 'codex-local',
+        toolName: '',
+        riskLevel: '',
+        strategy: '',
+        from: '',
+        to: '',
+      },
     })
   })
 
@@ -847,6 +858,99 @@ describe('AI Gateway policy condition helpers', () => {
     expect(governanceTokenFindingDrilldown(rows[1])).toEqual({
       tab: 'tokens',
       tokenFilter: 'pat-soon',
+    })
+  })
+})
+
+describe('resolveUpstreamHealth', () => {
+  const baseUpstream = {
+    id: 'up-1',
+    name: 'DeepSeek',
+    providerKind: 'deepseek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    status: 'active',
+    priority: 100,
+    weight: 100,
+    timeoutSeconds: 60,
+    streamTimeoutSeconds: 180,
+    maxConcurrency: 0,
+    supportedModels: ['deepseek-chat'],
+    updatedAt: '2026-12-07T01:00:00Z',
+  }
+
+  it('marks active upstreams with empty health metadata as untested instead of healthy', () => {
+    expect(resolveUpstreamHealth({ ...baseUpstream, health: {} })).toEqual({
+      category: 'untested',
+      tagValue: 'unknown',
+      tagLabel: '未检测',
+      lastCheckedAt: undefined,
+      statusHint: '已启用',
+    })
+  })
+
+  it('reads backend lastHealthStatus, lastHealthCheckAt and latency for healthy probes', () => {
+    expect(
+      resolveUpstreamHealth({
+        ...baseUpstream,
+        health: {
+          lastHealthStatus: 'success',
+          lastHealthCheckAt: '2026-12-07T02:00:00Z',
+          lastHealthLatencyMs: 185,
+        },
+      }),
+    ).toEqual({
+      category: 'healthy',
+      tagValue: 'healthy',
+      lastCheckedAt: '2026-12-07T02:00:00Z',
+      latencyMs: 185,
+    })
+  })
+
+  it('flags failed probes on active upstreams as issue with tooltip reason', () => {
+    expect(
+      resolveUpstreamHealth({
+        ...baseUpstream,
+        health: {
+          lastHealthStatus: 'failure',
+          lastHealthCheckAt: '2026-12-07T02:05:00Z',
+          lastHealthErrorCode: 'relay_upstream_host_disallowed',
+          lastHealthErrorMessage: 'relay upstream host resolved to private IP',
+        },
+      }),
+    ).toEqual({
+      category: 'issue',
+      tagValue: 'unhealthy',
+      tagLabel: '检测异常',
+      lastCheckedAt: '2026-12-07T02:05:00Z',
+      statusHint: undefined,
+      tooltip: 'relay upstream host resolved to private IP',
+    })
+  })
+
+  it('prioritizes disabled and circuit-open states cleanly', () => {
+    expect(resolveUpstreamHealth({ ...baseUpstream, status: 'disabled', health: {} })).toEqual({
+      category: 'disabled',
+      tagValue: 'disabled',
+      lastCheckedAt: undefined,
+      tooltip: undefined,
+    })
+
+    expect(
+      resolveUpstreamHealth({
+        ...baseUpstream,
+        health: {
+          circuitState: 'open',
+          lastFailureAt: '2026-12-07T02:10:00Z',
+          lastErrorCode: 'upstream_5xx',
+        },
+      }),
+    ).toEqual({
+      category: 'issue',
+      tagValue: 'unavailable',
+      tagLabel: '已熔断',
+      lastCheckedAt: '2026-12-07T02:10:00Z',
+      statusHint: undefined,
+      tooltip: 'upstream_5xx',
     })
   })
 })

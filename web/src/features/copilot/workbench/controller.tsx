@@ -38,6 +38,7 @@ import {
   App,
   Button,
   Card,
+  Collapse,
   Flex,
   Input,
   InputNumber,
@@ -165,12 +166,15 @@ import {
 } from './stream-presentation'
 import {
   TOOLSET_BUDGET_FIELDS,
+  WORKBENCH_ROLE_PRESETS,
   buildDisabledToolOptions,
   canonicalDisabledToolNames,
   cleanToolsetPayload,
   countObjectKeys,
+  detectActiveRolePresetId,
   numberRecord,
   recommendedAdapterIds,
+  resolveRolePresetToolset,
   scopeOverrideState,
 } from './toolset'
 import type { AssistantChatTask, WorkbenchMode, WorkbenchSessionScope } from './types'
@@ -234,6 +238,13 @@ function buildScopeSummary(scope?: WorkbenchSessionScope) {
       .filter(Boolean)
       .join(' / ') || '未固定上下文'
   )
+}
+
+function deriveChatSessionTitle(content: string) {
+  const normalized = content.replace(/\s+/g, ' ').trim()
+  if (!normalized) return '新对话'
+  const chars = Array.from(normalized)
+  return chars.length > 28 ? `${chars.slice(0, 28).join('')}…` : normalized
 }
 
 export function AIWorkbenchController() {
@@ -316,6 +327,9 @@ export function AIWorkbenchController() {
   const [assistantTab, setAssistantTab] = useState<AssistantTab>('activity')
   const [sideOpen, setSideOpen] = useState(false)
   const [sideTitle, setSideTitle] = useState('')
+  const creatingDraftRef = useRef(false)
+  const [creatingDraft, setCreatingDraft] = useState(false)
+  const isNewChatDraft = !personal && !requestedSessionId
   // ponytail: reactions stay in this page; add durable storage when cross-device sync is needed.
   const [reactions, setReactions] = useState<Record<string, string>>({})
   const [selectedSource, setSelectedSource] = useState<WorkbenchSource>()
@@ -346,6 +360,7 @@ export function AIWorkbenchController() {
   const [disabledToolNames, setDisabledToolNames] = useState<string[]>([])
   const [budgetOverrides, setBudgetOverrides] = useState<Record<string, number>>({})
   const [scopeOverrides, setScopeOverrides] = useState<Partial<WorkbenchSessionScope>>({})
+  const [toolsetSkillSearch, setToolsetSkillSearch] = useState('')
   const [memoryStreamWarnings, setMemoryStreamWarnings] = useState<Record<string, string>>({})
   const [memoryDraft, setMemoryDraft] = useState<{ fact?: string; sourceRefs?: string[] }>()
   const {
@@ -361,6 +376,19 @@ export function AIWorkbenchController() {
     updateDraft,
   } = useChatDraft(requestedSessionId)
   const owner = useAuthStore((state) => state.user?.userId)
+  const liveSubmissionContextRef = useRef({
+    sessionId: requestedSessionId,
+    owner,
+    mounted: true,
+  })
+  liveSubmissionContextRef.current.sessionId = requestedSessionId
+  liveSubmissionContextRef.current.owner = owner
+  useEffect(() => {
+    liveSubmissionContextRef.current.mounted = true
+    return () => {
+      liveSubmissionContextRef.current.mounted = false
+    }
+  }, [])
   const receptionOwner = personal ? (owner ?? '') : ''
   const receptionProfile = useReceptionProfile(receptionOwner)
   const [assistantMention, setAssistantMention] = useState<{
@@ -539,7 +567,7 @@ export function AIWorkbenchController() {
   const runtimeProfilesQuery = useQuery(
     workbenchQueries.runtimeProfiles(
       owner,
-      canUseChat && matchesWorkspace && !conversationDenied && !feedView,
+      canUseChat && (matchesWorkspace || isNewChatDraft) && !conversationDenied && !feedView,
     ),
   )
   const runtimeProfiles = readableQueryData(runtimeProfilesQuery)?.data
@@ -569,12 +597,16 @@ export function AIWorkbenchController() {
     )
   }
   const modelPreferences = modelDraft ?? currentSession?.metadata?.modelPreferences ?? {}
-  const isMainChat = ['main', 'personal_main'].includes(
-    currentSession?.metadata?.conversationKind || '',
-  )
+  const isMainChat =
+    personal && ['main', 'personal_main'].includes(currentSession?.metadata?.conversationKind || '')
   const currentAlertId = currentSession?.metadata?.scope?.alertId
-  const currentSessionTitle =
-    isMainChat || !currentSession ? '主要聊天' : displayWorkbenchSessionTitle(currentSession.title)
+  const currentSessionTitle = personal
+    ? isMainChat || !currentSession
+      ? '主要聊天'
+      : displayWorkbenchSessionTitle(currentSession.title)
+    : currentSession
+      ? displayWorkbenchSessionTitle(currentSession.title)
+      : '新对话'
   const serverMessages = useMemo(
     () =>
       messageAnchor
@@ -780,11 +812,7 @@ export function AIWorkbenchController() {
   }, [agentRunsQuery.data?.data, finalAgentRunIds, queryClient, requestedSessionId])
 
   const mainSessionQueryResult = useQuery(
-    workbenchQueries.sessions.main(
-      defaultAgentProviderId,
-      owner,
-      canUseChat && !personal && !catalogQuery.isPending,
-    ),
+    workbenchQueries.sessions.main(defaultAgentProviderId, owner, false),
   )
   const mainSessionQuery = {
     ...mainSessionQueryResult,
@@ -910,10 +938,11 @@ export function AIWorkbenchController() {
     if (requestedSessionId || hasScopedEntry) return
     if (isExplicitRouteMode) {
       if (visibleSessions[0]?.id) updateSearchParams({ session: visibleSessions[0].id })
-    } else if (mainSession?.id) {
+    } else if (personal && mainSession?.id) {
       updateSearchParams({ session: mainSession.id })
     }
   }, [
+    personal,
     requestedSessionId,
     hasScopedEntry,
     isExplicitRouteMode,
@@ -976,7 +1005,12 @@ export function AIWorkbenchController() {
         setSideTitle('')
       },
     },
-    { label: ['开启旁聊', 'Open side conversation'], target: (input) => input.title || '旁聊' },
+    {
+      label: personal
+        ? ['开启旁聊', 'Open side conversation']
+        : ['新建分支对话', 'Create branch chat'],
+      target: (input) => input.title || (personal ? '旁聊' : '新对话'),
+    },
   )
   const messageFeedbackMutation = useOperationMutation(
     {
@@ -1023,7 +1057,7 @@ export function AIWorkbenchController() {
       .slice(-20)
       .map((item) => item.id)
     createSessionMutation.mutate({
-      title: `旁聊 · ${displayWorkbenchSessionTitle(currentSession.title)}`,
+      title: `${personal ? '旁聊' : '分支'} · ${displayWorkbenchSessionTitle(currentSession.title)}`,
       mode: 'general',
       agentProviderId: currentSession.metadata?.agentProviderId ?? selectedAgentProviderId,
       scope: {},
@@ -1379,19 +1413,21 @@ export function AIWorkbenchController() {
     sendMessageMutation.mutate({ ...input, pendingMessages, controller })
   }
 
-  const submitMessage = (value: string) => {
+  const submitMessage = async (value: string) => {
     const content = value.trim()
     if (
       !content ||
       !canUseChat ||
-      !currentSession ||
-      !requestedSessionId ||
+      creatingDraftRef.current ||
       currentStreamPending ||
       requestRecovery.pending ||
       requestRecovery.error ||
       runtimeProfilePending ||
       runningAgentRuns.length > 0
     ) {
+      return
+    }
+    if (!currentSession && !isNewChatDraft) {
       return
     }
     const reason = agentUnavailableReason(
@@ -1402,6 +1438,55 @@ export function AIWorkbenchController() {
       void message.warning(reason)
       return
     }
+    const request = buildWorkbenchStreamRequest(content, pathMode)
+
+    if (!currentSession || !requestedSessionId) {
+      creatingDraftRef.current = true
+      setCreatingDraft(true)
+      const submittedSessionId = requestedSessionId
+      const submittedOwner = owner
+      try {
+        const created = await workbenchApi.sessions.create({
+          title: deriveChatSessionTitle(content),
+          mode: pathMode,
+          agentProviderId: selectedAgentProviderId || defaultAgentProviderId,
+          scope: hasScopedEntry ? draftScope : {},
+          tags: [],
+        })
+        const nextSession = created.data
+        if (
+          !liveSubmissionContextRef.current.mounted ||
+          liveSubmissionContextRef.current.sessionId !== submittedSessionId ||
+          liveSubmissionContextRef.current.owner !== submittedOwner
+        ) {
+          return
+        }
+        queryClient.setQueryData(workbenchKeys.sessions.detail(nextSession.id, owner), {
+          ...created,
+          data: nextSession,
+        })
+        void queryClient.invalidateQueries({ queryKey: workbenchKeys.sessions.all(false) })
+        updateDraft({
+          value: '',
+          task: undefined,
+          context: { ...contextSelection, images: undefined, feedItemId: undefined },
+        })
+        senderRef.current?.clear()
+        setSenderResetVersion((version) => version + 1)
+        updateSearchParams({ session: nextSession.id, message: undefined, q: undefined })
+        submitWorkbenchStream({
+          sessionId: nextSession.id,
+          request,
+        })
+      } catch (error) {
+        void message.error(error instanceof Error ? error.message : '新建对话失败')
+      } finally {
+        creatingDraftRef.current = false
+        setCreatingDraft(false)
+      }
+      return
+    }
+
     updateSearchParams({ message: undefined, q: undefined })
     updateDraft({
       value: '',
@@ -1412,7 +1497,7 @@ export function AIWorkbenchController() {
     setSenderResetVersion((version) => version + 1)
     submitWorkbenchStream({
       sessionId: requestedSessionId,
-      request: buildWorkbenchStreamRequest(content, pathMode),
+      request,
     })
   }
 
@@ -1591,7 +1676,9 @@ export function AIWorkbenchController() {
     icon: <span className="soha-ai-workbench__starter-icon">{item.icon}</span>,
   }))
   const conversationItems = visibleSessions
-    .filter((item) => !['main', 'personal_main'].includes(item.metadata?.conversationKind || ''))
+    .filter((item) =>
+      personal ? !['main', 'personal_main'].includes(item.metadata?.conversationKind || '') : true,
+    )
     .sort(
       (left, right) =>
         Number(right.metadata?.tags?.includes(PINNED_SESSION_TAG) ?? false) -
@@ -2193,15 +2280,249 @@ export function AIWorkbenchController() {
     )
   }
 
+  const startNewChat = () => {
+    setPanel(null)
+    setScopeOverrides({})
+    navigate('/ai-workbench/chat')
+    requestAnimationFrame(() => senderRef.current?.focus())
+  }
+
+  const isHeroEmpty =
+    !personal &&
+    messages.length === 0 &&
+    !messageAnchor &&
+    !conversationDenied &&
+    Boolean(currentSession || isNewChatDraft)
+
+  const composerNode = (
+    <WorkbenchComposer
+      key={currentSession?.id ?? 'new-chat-draft'}
+      heldValue={heldValue}
+      onRestoreDraft={() =>
+        updateDraft({ value: heldValue || '', heldValue: undefined, task: undefined })
+      }
+      assistantTask={assistantTask}
+      images={contextSelection.images}
+      onImagesChange={(images) => setContextSelection((current) => ({ ...current, images }))}
+      onAssistantTaskChange={(task) =>
+        task
+          ? updateDraft({ task })
+          : updateDraft({
+              task: undefined,
+              value: heldValue ?? senderValue,
+              heldValue: undefined,
+            })
+      }
+      agentProviders={agentProviders}
+      agentProviderId={selectedAgentProviderId}
+      agentMode={activeMode}
+      onAgentChange={(agentProviderId) => {
+        setSelectedAgentProviderId(agentProviderId)
+        if (!currentSession) return
+        patchSessionMutation.mutate(
+          { sessionId: currentSession.id, body: { agentProviderId } },
+          {
+            onError: () => {
+              if (activeSessionRef.current === currentSession.id)
+                setSelectedAgentProviderId(
+                  canonicalAgentProviderId(currentSession.metadata?.agentProviderId),
+                )
+            },
+          },
+        )
+      }}
+      preferences={modelPreferences}
+      profilePreferences={runtimeProfile?.modelPreferences}
+      onPreferencesChange={(value) => updateDraft({ model: value })}
+      modelOptions={catalogQuery.data?.data?.modelOptions ?? []}
+      defaultPublicModel={catalogQuery.data?.data?.defaultPublicModel}
+      modelError={
+        catalogQuery.data?.data?.modelOptionsError ||
+        (catalogQuery.isError ? '模型目录加载失败' : undefined)
+      }
+      modelSelectionEnabled={activeMode === 'general' && selectedAgentProviderId === 'dsh'}
+      contextSummary={nextContextSummary}
+      usedContextSummary={usedContextSummary}
+      contextUsage={contextUsage}
+      contextSource={
+        currentAlertId ? (
+          <Button
+            type="link"
+            onClick={() =>
+              navigate(`/monitoring-workbench/alerts/${encodeURIComponent(currentAlertId)}`)
+            }
+          >
+            查看原始告警详情
+          </Button>
+        ) : undefined
+      }
+      contextControls={
+        activeMode === 'general' ? (
+          <>
+            {hasPermission(permissionSnapshotQuery.data?.data, 'ai.memory.view') ? (
+              <Button
+                size="small"
+                type="text"
+                icon={<BookOutlined />}
+                aria-label="个人记忆"
+                disabled={contextParsing}
+                onClick={() => setMemoryDraft({})}
+              >
+                记忆
+                {contextSelection.memoryIds?.length
+                  ? ' · ' + contextSelection.memoryIds.length
+                  : ''}
+              </Button>
+            ) : null}
+            <ChatContextSelection
+              showSelection={false}
+              selection={contextSelection}
+              onChange={setContextSelection}
+              knowledgeBaseIds={knowledgeBaseIds}
+              onKnowledgeChange={setKnowledgeBaseIds}
+              initialClusterId={currentSession?.metadata?.scope?.clusterId ?? draftScope.clusterId}
+              disabled={
+                !canUseChat || contextParsing || currentStreamPending || runningAgentRuns.length > 0
+              }
+              onParsingChange={setContextParsing}
+              onSession={() => {
+                setReferenceSessionId('')
+                setPanel('reference')
+              }}
+            />
+          </>
+        ) : undefined
+      }
+      selectedContext={
+        activeMode === 'general' ? (
+          <>
+            {personal && matchesWorkspace && selectedAgentProviderId === 'dsh' && (
+              <>
+                <RuntimeProfileControl
+                  profiles={runtimeProfiles}
+                  scope={runtimeScope}
+                  profileId={runtimeProfileId}
+                  selected={runtimeProfile}
+                  disabled={
+                    !canUseChat ||
+                    runtimeProfilesQuery.isError ||
+                    !runtimeProfilesQuery.isSuccess ||
+                    currentStreamPending ||
+                    runningAgentRuns.length > 0 ||
+                    requestRecovery.pending ||
+                    Boolean(requestRecovery.error) ||
+                    Boolean(currentSession?.metadata?.archivedAt || currentSession?.activity) ||
+                    selectRuntimeProfile.blocked
+                  }
+                  loading={runtimeProfilesQuery.isPending || runtimeProfilePending}
+                  onChange={(profileId) => {
+                    if (!currentSession) return
+                    selectRuntimeProfile.mutate({
+                      sessionId: currentSession.id,
+                      profileId,
+                    })
+                  }}
+                />
+                <ReadFeedback label="运行配置" query={runtimeProfilesQuery} />
+                {currentSession &&
+                  selectRuntimeProfile.variables?.sessionId === currentSession.id &&
+                  selectRuntimeProfile.feedback}
+              </>
+            )}
+            {contextSelection.feedItemId ? (
+              <Tag
+                closable
+                onClose={() =>
+                  setContextSelection((current) => ({
+                    ...current,
+                    feedItemId: undefined,
+                  }))
+                }
+              >
+                讨论动态 · {feedReferenceQuery.data?.data?.title || '正在读取内容'}
+              </Tag>
+            ) : null}
+            {contextSelection.memoryIds?.length ? (
+              <Tag>记忆 · {contextSelection.memoryIds.length}</Tag>
+            ) : null}
+            {currentSession?.metadata?.pinnedContext?.branchReference ? (
+              <Tag
+                closable
+                onClose={() => {
+                  const pinnedContext = { ...currentSession.metadata?.pinnedContext }
+                  delete pinnedContext.branchReference
+                  patchSessionMutation.mutate({
+                    sessionId: currentSession.id,
+                    body: { pinnedContext },
+                  })
+                }}
+              >
+                分支背景 · 仅引用分支时选定的消息
+              </Tag>
+            ) : null}
+            <ChatContextTags
+              selection={contextSelection}
+              onChange={setContextSelection}
+              knowledgeBaseIds={knowledgeBaseIds}
+              onKnowledgeChange={setKnowledgeBaseIds}
+              disabled={
+                !canUseChat || contextParsing || currentStreamPending || runningAgentRuns.length > 0
+              }
+            />
+          </>
+        ) : undefined
+      }
+      resetVersion={senderResetVersion}
+      senderRef={senderRef}
+      loading={
+        currentStreamPending ||
+        runningAgentRuns.length > 0 ||
+        requestRecovery.pending ||
+        cancelAgentRunsMutation.isPending ||
+        creatingDraft
+      }
+      readOnly={requestRecovery.pending || Boolean(requestRecovery.error) || runtimeProfilePending}
+      disabled={!canUseChat || (!currentSession && !isNewChatDraft) || creatingDraft}
+      contextParsing={contextParsing}
+      value={senderValue}
+      onChange={setSenderValue}
+      onCancel={cancelMessageStream}
+      onSubmit={(val) => void submitMessage(val)}
+      onAssistantMention={
+        receptionProfile.isSuccess && currentSession
+          ? (query, question) =>
+              setAssistantMention((previous) => ({
+                request: (previous?.request ?? 0) + 1,
+                sessionId: currentSession.id,
+                query,
+                question,
+              }))
+          : undefined
+      }
+      onTools={() => setPanel('toolset')}
+      onSettings={() => setPanel('settings')}
+      onAnalysis={openExplicitAnalysis}
+      skills={globalSkills.filter((item) => item.enabled)}
+      onSession={(id = '') => {
+        setReferenceSessionId(id)
+        setPanel('reference')
+      }}
+    />
+  )
+
   return (
     <>
       <h1 className="soha-ai-sr-only">
-        {personal ? assistantQuery.data?.data?.name || 'heya' : 'AI 工作台'} ·{' '}
-        {currentSessionTitle || '主要聊天'}
+        {personal ? assistantQuery.data?.data?.name || 'heya' : 'Chat'} ·{' '}
+        {currentSessionTitle || (personal ? '主要聊天' : '新对话')}
       </h1>
       <WorkbenchShell
         personal={personal}
+        embedded={!personal}
         onSearch={() => setSearchOpen(true)}
+        onNewChat={!personal ? startNewChat : undefined}
+        newChatDisabled={!canUseChat || creatingDraft}
+        isNewChat={isNewChatDraft}
         chatActive={!feedView}
         onChat={() => updateSearchParams({ view: undefined })}
         panelOpen={panel !== null}
@@ -2312,55 +2633,82 @@ export function AIWorkbenchController() {
         onClosePanel={() => setPanel(null)}
         sidebar={
           <aside className="soha-ai-workbench-sidebar">
-            <Button
-              type="text"
-              block
-              icon={<AnimatedIcon name="search" />}
-              onClick={() => setSearchOpen(true)}
-            >
-              搜索对话
-            </Button>
-            <Button
-              aria-label="主要聊天"
-              className={`soha-ai-main-chat soha-icon-trigger${isMainChat ? ' is-active' : ''}`}
-              type="text"
-              icon={<AnimatedIcon name="chat" />}
-              disabled={!mainSession}
-              onClick={() => mainSession && navigate(getAIWorkbenchPathForSession(mainSession))}
-            >
-              主要聊天
-            </Button>
-            <div className="soha-ai-side-heading">
-              <Text type="secondary">旁聊</Text>
-              <Button
-                type="text"
-                size="small"
-                aria-label="新增旁聊"
-                icon={<PlusOutlined />}
-                disabled={!canUseChat || createSessionMutation.blocked}
-                onClick={() => setSideOpen(true)}
-              />
-            </div>
+            {personal ? (
+              <>
+                <Button
+                  type="text"
+                  block
+                  icon={<AnimatedIcon name="search" />}
+                  onClick={() => setSearchOpen(true)}
+                >
+                  搜索对话
+                </Button>
+                <Button
+                  aria-label="主要聊天"
+                  className={`soha-ai-main-chat soha-icon-trigger${isMainChat ? ' is-active' : ''}`}
+                  type="text"
+                  icon={<AnimatedIcon name="chat" />}
+                  disabled={!mainSession}
+                  onClick={() => mainSession && navigate(getAIWorkbenchPathForSession(mainSession))}
+                >
+                  主要聊天
+                </Button>
+                <div className="soha-ai-side-heading">
+                  <Text type="secondary">旁聊</Text>
+                  <Button
+                    type="text"
+                    size="small"
+                    aria-label="新增旁聊"
+                    icon={<PlusOutlined />}
+                    disabled={!canUseChat || createSessionMutation.blocked}
+                    onClick={() => setSideOpen(true)}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <Button
+                  type={isNewChatDraft ? 'primary' : 'default'}
+                  block
+                  aria-label="新建对话"
+                  className="soha-ai-new-chat-btn"
+                  icon={<PlusOutlined />}
+                  disabled={!canUseChat || creatingDraft}
+                  onClick={startNewChat}
+                >
+                  新建对话
+                </Button>
+                <div className="soha-ai-side-heading">
+                  <Text type="secondary">历史对话</Text>
+                </div>
+              </>
+            )}
 
-            <Conversations
-              items={conversationItems}
-              activeKey={currentSession?.id}
-              onActiveChange={(value) => handleSessionChange(String(value))}
-              className="soha-ai-workbench__conversations"
-            />
+            {!personal && conversationItems.length === 0 ? (
+              <div className="soha-ai-empty-history">暂无历史对话</div>
+            ) : (
+              <Conversations
+                items={conversationItems}
+                activeKey={currentSession?.id}
+                onActiveChange={(value) => handleSessionChange(String(value))}
+                className="soha-ai-workbench__conversations"
+              />
+            )}
           </aside>
         }
         railFooter={
-          <Tooltip title="会话设置" placement="right">
-            <Button
-              type="text"
-              className="soha-ai-rail-action soha-icon-trigger"
-              aria-label="会话设置"
-              aria-pressed={panel === 'settings'}
-              icon={<AnimatedIcon name="settings" />}
-              onClick={() => setPanel('settings')}
-            />
-          </Tooltip>
+          personal ? (
+            <Tooltip title="会话设置" placement="right">
+              <Button
+                type="text"
+                className="soha-ai-rail-action soha-icon-trigger"
+                aria-label="会话设置"
+                aria-pressed={panel === 'settings'}
+                icon={<AnimatedIcon name="settings" />}
+                onClick={() => setPanel('settings')}
+              />
+            </Tooltip>
+          ) : null
         }
         alerts={
           <>
@@ -2485,35 +2833,54 @@ export function AIWorkbenchController() {
             />
           </main>
         ) : null}
-        <main className="soha-ai-workbench__canvas" hidden={feedView}>
+        <main
+          className={`soha-ai-workbench__canvas${isHeroEmpty ? ' is-hero-empty' : ''}`}
+          hidden={feedView}
+        >
           <div className="soha-ai-workbench__dialog-shell">
-            {!currentSession ? (
+            {!currentSession && !isNewChatDraft ? (
               <div className="soha-ai-workbench__empty-state">
                 <Welcome
                   variant="borderless"
                   icon={<img src="/logo.svg" alt="" className="soha-ai-workbench__welcome-logo" />}
-                  title={mainSessionQuery.isError ? '主要聊天加载失败' : '正在准备对话'}
+                  title={
+                    personal
+                      ? mainSessionQuery.isError
+                        ? '主要聊天加载失败'
+                        : '正在准备对话'
+                      : '正在加载对话'
+                  }
                   description={
-                    mainSessionQuery.isError
-                      ? '请重试，或从左侧打开已有旁聊。'
-                      : '正在同步你的会话，请稍候。'
+                    personal
+                      ? mainSessionQuery.isError
+                        ? '请重试，或从左侧打开已有旁聊。'
+                        : '正在同步你的会话，请稍候。'
+                      : '正在读取会话内容，或点击「新建对话」开始新话题。'
                   }
                   extra={
                     <Space wrap>
-                      <Button
-                        type="primary"
-                        loading={mainSessionQuery.isFetching}
-                        onClick={() => void mainSessionQuery.refetch()}
-                        disabled={!canUseChat}
-                      >
-                        重试
-                      </Button>
+                      {personal ? (
+                        <Button
+                          type="primary"
+                          loading={mainSessionQuery.isFetching}
+                          onClick={() => void mainSessionQuery.refetch()}
+                          disabled={!canUseChat}
+                        >
+                          重试
+                        </Button>
+                      ) : (
+                        <Button type="primary" onClick={startNewChat} disabled={!canUseChat}>
+                          新建对话
+                        </Button>
+                      )}
                     </Space>
                   }
                 />
               </div>
             ) : (
-              <div className="soha-ai-workbench__conversation-card">
+              <div
+                className={`soha-ai-workbench__conversation-card${isHeroEmpty ? ' is-hero-empty' : ''}`}
+              >
                 {messageAnchor ? (
                   <div className="soha-message-history" aria-label="搜索定位">
                     <Typography.Text type="secondary">正在查看搜索命中的消息</Typography.Text>
@@ -2560,20 +2927,39 @@ export function AIWorkbenchController() {
                     <Typography.Text>正在定位消息…</Typography.Text>
                   ) : null}
                   {messages.length === 0 ? (
-                    <div className="soha-ai-workbench__welcome">
+                    <div
+                      className={`soha-ai-workbench__welcome${isHeroEmpty ? ' is-hero-empty' : ''}`}
+                    >
                       <Welcome
                         variant="borderless"
+                        className={isHeroEmpty ? 'soha-ai-workbench__hero-welcome' : undefined}
                         icon={
                           <img src="/logo.svg" alt="" className="soha-ai-workbench__welcome-logo" />
                         }
-                        title={isMainChat ? '今天，想一起完成什么？' : currentSessionTitle}
-                        description={
-                          isMainChat
-                            ? '聊想法、查资源，或把一件事交给 Soha。需要专注讨论时，可以开启旁聊。'
-                            : '这是一个独立话题。消息和背景单独保存，也可以随时回到主要聊天。'
+                        title={
+                          personal
+                            ? isMainChat
+                              ? '今天，想一起完成什么？'
+                              : currentSessionTitle
+                            : isNewChatDraft
+                              ? '今天，想一起完成什么？'
+                              : currentSessionTitle
                         }
-                        styles={{ title: { fontSize: 24 }, description: { fontSize: 14 } }}
+                        description={
+                          personal
+                            ? isMainChat
+                              ? '聊想法、查资源，或把一件事交给 Soha。需要专注讨论时，可以开启旁聊。'
+                              : '这是一个独立话题。消息和背景单独保存，也可以随时回到主要聊天。'
+                            : '查集群资源、做排障分析或讨论方案，随时新建对话保持上下文独立。'
+                        }
+                        styles={{
+                          title: { fontSize: isHeroEmpty ? 28 : 24 },
+                          description: { fontSize: 14 },
+                        }}
                       />
+                      {isHeroEmpty ? (
+                        <div className="soha-ai-workbench__hero-composer">{composerNode}</div>
+                      ) : null}
                       <Prompts
                         styles={{ list: { display: 'grid' } }}
                         classNames={{
@@ -2680,11 +3066,12 @@ export function AIWorkbenchController() {
                                       setMemoryDraft({
                                         fact: messages[index].content,
                                         sourceRefs: [
-                                          `soha://session/${encodeURIComponent(currentSession.id)}/message/${encodeURIComponent(String(item.key))}`,
+                                          `soha://session/${encodeURIComponent(currentSession?.id ?? '')}/message/${encodeURIComponent(String(item.key))}`,
                                         ],
                                       })
                                   : undefined
                               }
+                              branchLabel={personal ? '从此处开旁聊' : '从此处新建分支对话'}
                               onBranch={
                                 serverMessages.some((message) => message.id === String(item.key))
                                   ? () => branchFromMessage(String(item.key))
@@ -2699,6 +3086,7 @@ export function AIWorkbenchController() {
                                 }))
                               }
                               onReply={
+                                currentSession &&
                                 serverMessages.some((message) => message.id === String(item.key))
                                   ? () => {
                                       if ((contextSelection.references?.length ?? 0) >= 20) {
@@ -2818,232 +3206,7 @@ export function AIWorkbenchController() {
                   )}
                 </div>
 
-                <WorkbenchComposer
-                  key={currentSession.id}
-                  heldValue={heldValue}
-                  onRestoreDraft={() =>
-                    updateDraft({ value: heldValue || '', heldValue: undefined, task: undefined })
-                  }
-                  assistantTask={assistantTask}
-                  images={contextSelection.images}
-                  onImagesChange={(images) =>
-                    setContextSelection((current) => ({ ...current, images }))
-                  }
-                  onAssistantTaskChange={(task) =>
-                    task
-                      ? updateDraft({ task })
-                      : updateDraft({
-                          task: undefined,
-                          value: heldValue ?? senderValue,
-                          heldValue: undefined,
-                        })
-                  }
-                  agentProviders={agentProviders}
-                  agentProviderId={selectedAgentProviderId}
-                  agentMode={activeMode}
-                  onAgentChange={(agentProviderId) => {
-                    setSelectedAgentProviderId(agentProviderId)
-                    patchSessionMutation.mutate(
-                      { sessionId: currentSession.id, body: { agentProviderId } },
-                      {
-                        onError: () => {
-                          if (activeSessionRef.current === currentSession.id)
-                            setSelectedAgentProviderId(
-                              canonicalAgentProviderId(currentSession.metadata?.agentProviderId),
-                            )
-                        },
-                      },
-                    )
-                  }}
-                  preferences={modelPreferences}
-                  profilePreferences={runtimeProfile?.modelPreferences}
-                  onPreferencesChange={(value) => updateDraft({ model: value })}
-                  modelOptions={catalogQuery.data?.data?.modelOptions ?? []}
-                  defaultPublicModel={catalogQuery.data?.data?.defaultPublicModel}
-                  modelError={
-                    catalogQuery.data?.data?.modelOptionsError ||
-                    (catalogQuery.isError ? '模型目录加载失败' : undefined)
-                  }
-                  modelSelectionEnabled={
-                    activeMode === 'general' && selectedAgentProviderId === 'dsh'
-                  }
-                  contextSummary={nextContextSummary}
-                  usedContextSummary={usedContextSummary}
-                  contextUsage={contextUsage}
-                  contextSource={
-                    currentAlertId ? (
-                      <Button
-                        type="link"
-                        onClick={() =>
-                          navigate(
-                            `/monitoring-workbench/alerts/${encodeURIComponent(currentAlertId)}`,
-                          )
-                        }
-                      >
-                        查看原始告警详情
-                      </Button>
-                    ) : undefined
-                  }
-                  contextControls={
-                    activeMode === 'general' ? (
-                      <>
-                        {hasPermission(permissionSnapshotQuery.data?.data, 'ai.memory.view') ? (
-                          <Button
-                            size="small"
-                            type="text"
-                            icon={<BookOutlined />}
-                            aria-label="个人记忆"
-                            disabled={contextParsing}
-                            onClick={() => setMemoryDraft({})}
-                          >
-                            记忆
-                            {contextSelection.memoryIds?.length
-                              ? ' · ' + contextSelection.memoryIds.length
-                              : ''}
-                          </Button>
-                        ) : null}
-                        <ChatContextSelection
-                          showSelection={false}
-                          selection={contextSelection}
-                          onChange={setContextSelection}
-                          knowledgeBaseIds={knowledgeBaseIds}
-                          onKnowledgeChange={setKnowledgeBaseIds}
-                          initialClusterId={currentSession.metadata?.scope?.clusterId}
-                          disabled={
-                            !canUseChat ||
-                            contextParsing ||
-                            currentStreamPending ||
-                            runningAgentRuns.length > 0
-                          }
-                          onParsingChange={setContextParsing}
-                          onSession={() => {
-                            setReferenceSessionId('')
-                            setPanel('reference')
-                          }}
-                        />
-                      </>
-                    ) : undefined
-                  }
-                  selectedContext={
-                    activeMode === 'general' ? (
-                      <>
-                        {matchesWorkspace && selectedAgentProviderId === 'dsh' && (
-                          <>
-                            <RuntimeProfileControl
-                              profiles={runtimeProfiles}
-                              scope={runtimeScope}
-                              profileId={runtimeProfileId}
-                              selected={runtimeProfile}
-                              disabled={
-                                !canUseChat ||
-                                runtimeProfilesQuery.isError ||
-                                !runtimeProfilesQuery.isSuccess ||
-                                currentStreamPending ||
-                                runningAgentRuns.length > 0 ||
-                                requestRecovery.pending ||
-                                Boolean(requestRecovery.error) ||
-                                Boolean(
-                                  currentSession.metadata?.archivedAt || currentSession.activity,
-                                ) ||
-                                selectRuntimeProfile.blocked
-                              }
-                              loading={runtimeProfilesQuery.isPending || runtimeProfilePending}
-                              onChange={(profileId) =>
-                                selectRuntimeProfile.mutate({
-                                  sessionId: currentSession.id,
-                                  profileId,
-                                })
-                              }
-                            />
-                            <ReadFeedback label="运行配置" query={runtimeProfilesQuery} />
-                            {selectRuntimeProfile.variables?.sessionId === currentSession.id &&
-                              selectRuntimeProfile.feedback}
-                          </>
-                        )}
-                        {contextSelection.feedItemId ? (
-                          <Tag
-                            closable
-                            onClose={() =>
-                              setContextSelection((current) => ({
-                                ...current,
-                                feedItemId: undefined,
-                              }))
-                            }
-                          >
-                            讨论动态 · {feedReferenceQuery.data?.data?.title || '正在读取内容'}
-                          </Tag>
-                        ) : null}
-                        {contextSelection.memoryIds?.length ? (
-                          <Tag>记忆 · {contextSelection.memoryIds.length}</Tag>
-                        ) : null}
-                        {currentSession.metadata?.pinnedContext?.branchReference ? (
-                          <Tag
-                            closable
-                            onClose={() => {
-                              const pinnedContext = { ...currentSession.metadata?.pinnedContext }
-                              delete pinnedContext.branchReference
-                              patchSessionMutation.mutate({
-                                sessionId: currentSession.id,
-                                body: { pinnedContext },
-                              })
-                            }}
-                          >
-                            分支背景 · 仅引用分支时选定的消息
-                          </Tag>
-                        ) : null}
-                        <ChatContextTags
-                          selection={contextSelection}
-                          onChange={setContextSelection}
-                          knowledgeBaseIds={knowledgeBaseIds}
-                          onKnowledgeChange={setKnowledgeBaseIds}
-                          disabled={
-                            !canUseChat ||
-                            contextParsing ||
-                            currentStreamPending ||
-                            runningAgentRuns.length > 0
-                          }
-                        />
-                      </>
-                    ) : undefined
-                  }
-                  resetVersion={senderResetVersion}
-                  senderRef={senderRef}
-                  loading={
-                    currentStreamPending ||
-                    runningAgentRuns.length > 0 ||
-                    requestRecovery.pending ||
-                    cancelAgentRunsMutation.isPending
-                  }
-                  readOnly={
-                    requestRecovery.pending ||
-                    Boolean(requestRecovery.error) ||
-                    runtimeProfilePending
-                  }
-                  disabled={!canUseChat || !currentSession}
-                  contextParsing={contextParsing}
-                  value={senderValue}
-                  onChange={setSenderValue}
-                  onCancel={cancelMessageStream}
-                  onSubmit={submitMessage}
-                  onAssistantMention={
-                    receptionProfile.isSuccess
-                      ? (query, question) =>
-                          setAssistantMention((previous) => ({
-                            request: (previous?.request ?? 0) + 1,
-                            sessionId: currentSession.id,
-                            query,
-                            question,
-                          }))
-                      : undefined
-                  }
-                  onTools={() => setPanel('toolset')}
-                  onSettings={() => setPanel('settings')}
-                  onAnalysis={openExplicitAnalysis}
-                  onSession={(id = '') => {
-                    setReferenceSessionId(id)
-                    setPanel('reference')
-                  }}
-                />
+                {!isHeroEmpty ? composerNode : null}
               </div>
             )}
           </div>
@@ -3605,7 +3768,7 @@ export function AIWorkbenchController() {
         </WorkbenchPanel>
 
         <WorkbenchPanel
-          title="会话级工具集"
+          title="会话能力与工具"
           open={panel === 'toolset'}
           onClose={() => {
             if (!patchSessionMutation.blocked) setPanel(null)
@@ -3649,229 +3812,387 @@ export function AIWorkbenchController() {
               compact
               kind="select-scope"
               title="未选择会话"
-              description="先选择会话，再配置工具装配。"
+              description="先选择会话，再调整本会话的能力预设与工具。"
             />
-          ) : (
-            <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-              <Card size="small" title="有效执行策略">
-                <div className="soha-ai-workbench__tool-stack">
-                  {toolsetPolicySummary.map((item) => (
-                    <div key={item.label} className="soha-ai-workbench__tool-row">
-                      <span>
-                        <Text strong>{item.label}</Text>
-                        <Text type="secondary">{item.detail}</Text>
-                      </span>
-                      <Tag>{item.value}</Tag>
-                    </div>
-                  ))}
-                </div>
-                {unavailableSelectedAdapterIds.length > 0 ? (
-                  <ContextFeedback
-                    style={{ marginTop: 12 }}
-                    type="warning"
-                    showIcon
-                    title="部分已选 adapter 当前没有启用数据源"
-                    description={`${unavailableSelectedAdapterIds.join(', ')} 会保留在会话策略中，但相关工具运行时会因为没有可用数据源而跳过或失败。`}
-                  />
-                ) : null}
-              </Card>
+          ) : (() => {
+            const enabledGlobalSkills = globalSkills.filter((item) => item.enabled)
+            const skillNeedle = toolsetSkillSearch.trim().toLowerCase()
+            const filteredDrawerSkills = skillNeedle
+              ? enabledGlobalSkills.filter((item) =>
+                  [item.id, item.name, item.category, item.description]
+                    .filter(Boolean)
+                    .some((field) => String(field).toLowerCase().includes(skillNeedle)),
+                )
+              : enabledGlobalSkills
+            const activeRolePresetId = detectActiveRolePresetId(
+              selectedSkillIds,
+              selectedAdapterIds,
+              disabledToolNames,
+              cleanedBudgetOverrides,
+              cleanedScopeOverrides,
+              globalSkills,
+            )
+            const activePreset = WORKBENCH_ROLE_PRESETS.find(
+              (preset) => preset.id === activeRolePresetId,
+            )
+            const hasAdvancedOverrides = Boolean(
+              (selectedAgentProviderId &&
+                defaultAgentProviderId &&
+                selectedAgentProviderId !== defaultAgentProviderId) ||
+                selectedAdapterIds.length > 0 ||
+                disabledToolNames.length > 0 ||
+                countObjectKeys(cleanedBudgetOverrides) > 0 ||
+                countObjectKeys(cleanedScopeOverrides as Record<string, unknown>) > 0,
+            )
+            const applyPreset = (presetId: (typeof WORKBENCH_ROLE_PRESETS)[number]['id']) => {
+              if (patchSessionMutation.blocked) return
+              if (presetId === 'auto') {
+                clearToolset()
+                return
+              }
+              const resolved = resolveRolePresetToolset(
+                presetId,
+                globalSkills,
+                adapters,
+                dataSources,
+              )
+              setSelectedSkillIds(resolved.enabledSkillIds)
+              setSelectedAdapterIds(resolved.enabledAdapterIds)
+              setDisabledToolNames([])
+              setBudgetOverrides({})
+              setScopeOverrides({})
+            }
 
-              <Card size="small" title="Agent Provider">
-                <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-                  <Select
-                    disabled={patchSessionMutation.blocked}
-                    value={selectedAgentProviderId || defaultAgentProviderId}
-                    options={providerOptions}
-                    onChange={(value: string) => setSelectedAgentProviderId(value)}
-                    placeholder="选择本会话默认执行器"
-                  />
-                  {activeAgentProvider ? (
-                    <ContextFeedback
-                      type={activeAgentProvider.supportsAsync ? 'info' : 'success'}
-                      showIcon
-                      title={`${activeAgentProvider.name} · ${activeAgentProvider.supportsAsync ? '异步 runner' : '内置同步分析'}`}
-                      description={activeAgentProvider.description}
-                    />
-                  ) : null}
-                  {agentCapabilities.length > 0 ? (
-                    <div className="soha-ai-workbench__tool-chip-list">
-                      {agentCapabilities.slice(0, 8).map((item) => (
-                        <Tag key={item.id}>{item.name}</Tag>
-                      ))}
-                    </div>
-                  ) : null}
-                </Space>
-              </Card>
+            return (
+              <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+                <ContextFeedback
+                  type={activeRolePresetId === 'auto' && !hasAdvancedOverrides ? 'success' : 'info'}
+                  showIcon
+                  title={
+                    activeRolePresetId === 'auto' && !hasAdvancedOverrides
+                      ? '默认自动匹配模式'
+                      : activePreset
+                        ? `当前预设：${activePreset.label}`
+                        : '已启用会话级定制覆盖'
+                  }
+                  description={
+                    activeRolePresetId === 'auto' && !hasAdvancedOverrides
+                      ? `无需手动配置，系统会依据提问意图和你的权限自动匹配 ${enabledGlobalSkills.length} 项已启用技能；也可在输入框输入 / 直接点名调用。`
+                      : selectedSkillIds.length > 0
+                        ? `本会话当前限定 ${selectedSkillIds.length} 项技能；随时可点击「恢复自动选择」回到零配置模式。`
+                        : '技能仍保持自动匹配，仅应用了下方高级排障参数。'
+                  }
+                />
 
-              <Card size="small" title="Adapters 与工具">
-                <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-                  <Select
-                    disabled={patchSessionMutation.blocked}
-                    mode="multiple"
-                    allowClear
-                    maxTagCount="responsive"
-                    showSearch={{ optionFilterProp: 'label' }}
-                    placeholder="留空表示自动允许所有已注册 adapter"
-                    value={selectedAdapterIds}
-                    onChange={(value: string[]) => setSelectedAdapterIds(value)}
-                    options={adapters.map((item) => ({
-                      value: item.id,
-                      label: `${item.name} (${item.sourceKind})`,
-                    }))}
-                  />
-                  <Select
-                    disabled={patchSessionMutation.blocked}
-                    mode="multiple"
-                    allowClear
-                    maxTagCount="responsive"
-                    showSearch={{ optionFilterProp: 'label' }}
-                    placeholder="选择要屏蔽的工具，保存为 adapter.tool"
-                    value={disabledToolNames}
-                    onChange={(value: string[]) =>
-                      setDisabledToolNames(canonicalDisabledToolNames(value, adapters))
-                    }
-                    options={disabledToolOptions}
-                  />
-                  <div className="soha-ai-workbench__tool-stack">
-                    {dataSources.length === 0 ? (
-                      <ManagementState
-                        bordered={false}
-                        compact
-                        title="暂无全局数据源"
-                        description="全局数据源配置完成后会在这里展示。"
-                      />
-                    ) : (
-                      dataSources.map((item) => (
-                        <div key={item.id} className="soha-ai-workbench__tool-row">
-                          <span>
-                            <Text strong>{item.name}</Text>
-                            <Text type="secondary">
-                              {item.sourceKind} / {item.backendType} / {item.mcpAdapter}
-                            </Text>
-                          </span>
-                          <StatusTag
-                            value={
-                              supportedDataSourceIds.has(item.id)
-                                ? item.validationStatus || (item.enabled ? 'enabled' : 'disabled')
-                                : 'unsupported'
-                            }
-                          />
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </Space>
-              </Card>
-
-              <Card size="small" title="Skills">
-                <Space orientation="vertical" size={10} style={{ width: '100%' }}>
-                  <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-                    这里选择本会话允许暴露给 AI coding 客户端的企业 skills；不影响全局 registry
-                    的启用状态。
-                  </Paragraph>
-                  <Space wrap>
-                    {globalSkills.length === 0 ? (
-                      <ManagementState
-                        bordered={false}
-                        compact
-                        title="暂无全局 Skills 配置"
-                        description="全局 registry 尚未启用可分配的 skills。"
-                      />
-                    ) : (
-                      globalSkills.map((item) => (
-                        <Tag.CheckableTag
-                          key={item.id}
-                          checked={selectedSkillIds.includes(item.id)}
-                          aria-disabled={patchSessionMutation.blocked}
-                          onChange={(checked) => {
-                            if (patchSessionMutation.blocked) return
-                            setSelectedSkillIds((current) =>
-                              checked
-                                ? [...new Set([...current, item.id])]
-                                : current.filter((id) => id !== item.id),
-                            )
-                          }}
-                        >
-                          {item.name}
-                        </Tag.CheckableTag>
-                      ))
-                    )}
-                  </Space>
-                </Space>
-              </Card>
-
-              <Card size="small" title="Budget Overrides">
-                <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-                  {TOOLSET_BUDGET_FIELDS.map((field) => (
-                    <Flex key={field.key} justify="space-between" align="center" gap={12}>
-                      <span>
-                        <Text strong>{field.label}</Text>
-                        <Text type="secondary" style={{ display: 'block' }}>
-                          {field.description}
-                        </Text>
-                      </span>
-                      <InputNumber
-                        disabled={patchSessionMutation.blocked}
-                        min={0}
-                        suffix={field.suffix}
-                        value={budgetOverrides[field.key]}
-                        onChange={(value) => setBudgetOverrideValue(field.key, value)}
-                      />
+                <Card size="small" title="场景预设">
+                  <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+                    <Flex gap={8} wrap="wrap">
+                      {WORKBENCH_ROLE_PRESETS.map((preset) => {
+                        const selected = activeRolePresetId === preset.id
+                        return (
+                          <Tooltip key={preset.id} title={preset.description}>
+                            <Button
+                              size="small"
+                              type={selected ? 'primary' : 'default'}
+                              ghost={selected}
+                              disabled={patchSessionMutation.blocked}
+                              onClick={() => applyPreset(preset.id)}
+                            >
+                              {preset.label}
+                            </Button>
+                          </Tooltip>
+                        )
+                      })}
                     </Flex>
-                  ))}
-                </Space>
-              </Card>
+                    {activePreset ? (
+                      <Text type="secondary">{activePreset.description}</Text>
+                    ) : null}
+                  </Space>
+                </Card>
 
-              <Card size="small" title="Scope Overrides">
-                <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-                  <ContextFeedback
-                    type="info"
-                    showIcon
-                    title="Scope override 会叠加到当前会话范围"
-                    description={`当前会话范围：${buildScopeSummary(currentSession.metadata?.scope)}`}
-                  />
-                  <Input
-                    disabled={patchSessionMutation.blocked}
-                    placeholder="Override cluster"
-                    value={scopeOverrides.clusterId || ''}
-                    onChange={(event) => setScopeOverrideValue('clusterId', event.target.value)}
-                  />
-                  <Input
-                    disabled={patchSessionMutation.blocked}
-                    placeholder="Override namespace"
-                    value={scopeOverrides.namespace || ''}
-                    onChange={(event) => setScopeOverrideValue('namespace', event.target.value)}
-                  />
-                  <Input
-                    disabled={patchSessionMutation.blocked}
-                    placeholder="Override workload"
-                    value={scopeOverrides.workload || ''}
-                    onChange={(event) => setScopeOverrideValue('workload', event.target.value)}
-                  />
-                  <Input
-                    disabled={patchSessionMutation.blocked}
-                    placeholder="Override service"
-                    value={scopeOverrides.service || ''}
-                    onChange={(event) => setScopeOverrideValue('service', event.target.value)}
-                  />
-                  <Input
-                    disabled={patchSessionMutation.blocked}
-                    placeholder="Override alert ID"
-                    value={scopeOverrides.alertId || ''}
-                    onChange={(event) => setScopeOverrideValue('alertId', event.target.value)}
-                  />
-                  <InputNumber
-                    disabled={patchSessionMutation.blocked}
-                    min={0}
-                    suffix="minutes"
-                    placeholder="Override time range"
-                    value={scopeOverrides.timeRangeMinutes}
-                    onChange={(value) => setScopeOverrideNumberValue('timeRangeMinutes', value)}
-                  />
-                </Space>
-              </Card>
-            </Space>
-          )}
+                <Card
+                  size="small"
+                  title={`技能微调（${selectedSkillIds.length > 0 ? `已选 ${selectedSkillIds.length}` : '自动匹配'}）`}
+                  extra={
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0 }}
+                      onClick={() => navigate('/ai-workbench/mcp?tab=skills')}
+                    >
+                      管理全局技能
+                    </Button>
+                  }
+                >
+                  <Space orientation="vertical" size={10} style={{ width: '100%' }}>
+                    <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+                      留空表示自动按意图匹配全部已启用技能；仅当想把当前会话限定在少数专项技能时再手动勾选。
+                    </Paragraph>
+                    {enabledGlobalSkills.length > 6 ? (
+                      <Input.Search
+                        size="small"
+                        allowClear
+                        placeholder="搜索技能名称或适用场景"
+                        value={toolsetSkillSearch}
+                        onChange={(event) => setToolsetSkillSearch(event.target.value)}
+                      />
+                    ) : null}
+                    <Space wrap>
+                      {filteredDrawerSkills.length === 0 ? (
+                        <ManagementState
+                          bordered={false}
+                          compact
+                          title={
+                            enabledGlobalSkills.length === 0
+                              ? '暂无已启用的全局 Skills'
+                              : '没有匹配的技能'
+                          }
+                          description={
+                            enabledGlobalSkills.length === 0
+                              ? '可在「能力中心 → Skills」中开启内置或插件技能。'
+                              : '请调整关键词筛选条件。'
+                          }
+                        />
+                      ) : (
+                        filteredDrawerSkills.map((item) => (
+                          <Tooltip key={item.id} title={item.description || item.id}>
+                            <Tag.CheckableTag
+                              checked={selectedSkillIds.includes(item.id)}
+                              aria-disabled={patchSessionMutation.blocked}
+                              onChange={(checked) => {
+                                if (patchSessionMutation.blocked) return
+                                setSelectedSkillIds((current) =>
+                                  checked
+                                    ? [...new Set([...current, item.id])]
+                                    : current.filter((id) => id !== item.id),
+                                )
+                              }}
+                            >
+                              {item.name}
+                            </Tag.CheckableTag>
+                          </Tooltip>
+                        ))
+                      )}
+                    </Space>
+                  </Space>
+                </Card>
+
+                <Collapse
+                  key={`${currentSession.id}:${hasAdvancedOverrides ? 'open' : 'closed'}`}
+                  defaultActiveKey={hasAdvancedOverrides ? ['advanced'] : []}
+                  items={[
+                    {
+                      key: 'advanced',
+                      label: '高级排障与覆盖（Agent / Adapter / 预算 / 范围）',
+                      extra: hasAdvancedOverrides ? <Tag color="blue">已覆盖</Tag> : undefined,
+                      children: (
+                        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+                          <Card size="small" title="有效执行策略">
+                            <div className="soha-ai-workbench__tool-stack">
+                              {toolsetPolicySummary.map((item) => (
+                                <div key={item.label} className="soha-ai-workbench__tool-row">
+                                  <span>
+                                    <Text strong>{item.label}</Text>
+                                    <Text type="secondary">{item.detail}</Text>
+                                  </span>
+                                  <Tag>{item.value}</Tag>
+                                </div>
+                              ))}
+                            </div>
+                            {unavailableSelectedAdapterIds.length > 0 ? (
+                              <ContextFeedback
+                                style={{ marginTop: 12 }}
+                                type="warning"
+                                showIcon
+                                title="部分已选 adapter 当前没有启用数据源"
+                                description={`${unavailableSelectedAdapterIds.join(', ')} 会保留在会话策略中，但相关工具运行时会因为没有可用数据源而跳过或失败。`}
+                              />
+                            ) : null}
+                          </Card>
+
+                          <Card size="small" title="Agent Provider">
+                            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                              <Select
+                                disabled={patchSessionMutation.blocked}
+                                value={selectedAgentProviderId || defaultAgentProviderId}
+                                options={providerOptions}
+                                onChange={(value: string) => setSelectedAgentProviderId(value)}
+                                placeholder="选择本会话默认执行器"
+                              />
+                              {activeAgentProvider ? (
+                                <ContextFeedback
+                                  type={activeAgentProvider.supportsAsync ? 'info' : 'success'}
+                                  showIcon
+                                  title={`${activeAgentProvider.name} · ${activeAgentProvider.supportsAsync ? '异步 runner' : '内置同步分析'}`}
+                                  description={activeAgentProvider.description}
+                                />
+                              ) : null}
+                              {agentCapabilities.length > 0 ? (
+                                <div className="soha-ai-workbench__tool-chip-list">
+                                  {agentCapabilities.slice(0, 8).map((item) => (
+                                    <Tag key={item.id}>{item.name}</Tag>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </Space>
+                          </Card>
+
+                          <Card size="small" title="Adapters 与工具">
+                            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                              <Select
+                                disabled={patchSessionMutation.blocked}
+                                mode="multiple"
+                                allowClear
+                                maxTagCount="responsive"
+                                showSearch={{ optionFilterProp: 'label' }}
+                                placeholder="留空表示自动允许所有已注册 adapter"
+                                value={selectedAdapterIds}
+                                onChange={(value: string[]) => setSelectedAdapterIds(value)}
+                                options={adapters.map((item) => ({
+                                  value: item.id,
+                                  label: `${item.name} (${item.sourceKind})`,
+                                }))}
+                              />
+                              <Select
+                                disabled={patchSessionMutation.blocked}
+                                mode="multiple"
+                                allowClear
+                                maxTagCount="responsive"
+                                showSearch={{ optionFilterProp: 'label' }}
+                                placeholder="选择要屏蔽的工具，保存为 adapter.tool"
+                                value={disabledToolNames}
+                                onChange={(value: string[]) =>
+                                  setDisabledToolNames(canonicalDisabledToolNames(value, adapters))
+                                }
+                                options={disabledToolOptions}
+                              />
+                              <div className="soha-ai-workbench__tool-stack">
+                                {dataSources.length === 0 ? (
+                                  <ManagementState
+                                    bordered={false}
+                                    compact
+                                    title="暂无全局数据源"
+                                    description="全局数据源配置完成后会在这里展示。"
+                                  />
+                                ) : (
+                                  dataSources.map((item) => (
+                                    <div key={item.id} className="soha-ai-workbench__tool-row">
+                                      <span>
+                                        <Text strong>{item.name}</Text>
+                                        <Text type="secondary">
+                                          {item.sourceKind} / {item.backendType} / {item.mcpAdapter}
+                                        </Text>
+                                      </span>
+                                      <StatusTag
+                                        value={
+                                          supportedDataSourceIds.has(item.id)
+                                            ? item.validationStatus ||
+                                              (item.enabled ? 'enabled' : 'disabled')
+                                            : 'unsupported'
+                                        }
+                                      />
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            </Space>
+                          </Card>
+
+                          <Card size="small" title="Budget Overrides">
+                            <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+                              {TOOLSET_BUDGET_FIELDS.map((field) => (
+                                <Flex
+                                  key={field.key}
+                                  justify="space-between"
+                                  align="center"
+                                  gap={12}
+                                >
+                                  <span>
+                                    <Text strong>{field.label}</Text>
+                                    <Text type="secondary" style={{ display: 'block' }}>
+                                      {field.description}
+                                    </Text>
+                                  </span>
+                                  <InputNumber
+                                    disabled={patchSessionMutation.blocked}
+                                    min={0}
+                                    suffix={field.suffix}
+                                    value={budgetOverrides[field.key]}
+                                    onChange={(value) => setBudgetOverrideValue(field.key, value)}
+                                  />
+                                </Flex>
+                              ))}
+                            </Space>
+                          </Card>
+
+                          <Card size="small" title="Scope Overrides">
+                            <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+                              <ContextFeedback
+                                type="info"
+                                showIcon
+                                title="Scope override 会叠加到当前会话范围"
+                                description={`当前会话范围：${buildScopeSummary(currentSession.metadata?.scope)}`}
+                              />
+                              <Input
+                                disabled={patchSessionMutation.blocked}
+                                placeholder="Override cluster"
+                                value={scopeOverrides.clusterId || ''}
+                                onChange={(event) =>
+                                  setScopeOverrideValue('clusterId', event.target.value)
+                                }
+                              />
+                              <Input
+                                disabled={patchSessionMutation.blocked}
+                                placeholder="Override namespace"
+                                value={scopeOverrides.namespace || ''}
+                                onChange={(event) =>
+                                  setScopeOverrideValue('namespace', event.target.value)
+                                }
+                              />
+                              <Input
+                                disabled={patchSessionMutation.blocked}
+                                placeholder="Override workload"
+                                value={scopeOverrides.workload || ''}
+                                onChange={(event) =>
+                                  setScopeOverrideValue('workload', event.target.value)
+                                }
+                              />
+                              <Input
+                                disabled={patchSessionMutation.blocked}
+                                placeholder="Override service"
+                                value={scopeOverrides.service || ''}
+                                onChange={(event) =>
+                                  setScopeOverrideValue('service', event.target.value)
+                                }
+                              />
+                              <Input
+                                disabled={patchSessionMutation.blocked}
+                                placeholder="Override alert ID"
+                                value={scopeOverrides.alertId || ''}
+                                onChange={(event) =>
+                                  setScopeOverrideValue('alertId', event.target.value)
+                                }
+                              />
+                              <InputNumber
+                                disabled={patchSessionMutation.blocked}
+                                min={0}
+                                suffix="minutes"
+                                placeholder="Override time range"
+                                value={scopeOverrides.timeRangeMinutes}
+                                onChange={(value) =>
+                                  setScopeOverrideNumberValue('timeRangeMinutes', value)
+                                }
+                              />
+                            </Space>
+                          </Card>
+                        </Space>
+                      ),
+                    },
+                  ]}
+                />
+              </Space>
+            )
+          })()}
         </WorkbenchPanel>
       </WorkbenchShell>
 

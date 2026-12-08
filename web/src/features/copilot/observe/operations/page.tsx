@@ -1,5 +1,12 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
+import {
+  ManagementKeywordField,
+  ManagementQueryActions,
+  ManagementQueryPanel,
+  ManagementTableToolbar,
+  useManagementTextFilter,
+} from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -19,7 +26,6 @@ import {
   RobotOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import '../../copilot-pages.css'
 import {
   App,
   Button,
@@ -136,7 +142,7 @@ function AIOperationsContent({ userId }: { userId: string }) {
   const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [taskForm] = Form.useForm<InspectionTaskFormValues>()
   const [policyForm] = Form.useForm<AutomationPolicyFormValues>()
   const planValidation = useOperationMutation(capabilityTaskMutations.validate(), {
@@ -163,7 +169,7 @@ function AIOperationsContent({ userId }: { userId: string }) {
   const canDeleteInspection = hasPermission(permissionSnapshot, 'observe.ai.inspection.delete')
   const canCreateSessionFromRun = canViewAI && canUseChat
   const canUpdateAISettings = hasPermission(permissionSnapshot, 'settings.ai.update')
-  const requestedView = searchParams.get('view')
+  const requestedView = searchParams.get('tab') || searchParams.get('view')
   const requestedInspectionRunId = searchParams.get('inspectionRunId')?.trim() ?? ''
   const [activeView, setActiveView] = useState<'tasks' | 'runs' | 'policies' | 'profiles'>(
     requestedView === 'runs'
@@ -174,6 +180,9 @@ function AIOperationsContent({ userId }: { userId: string }) {
           ? 'profiles'
           : 'tasks',
   )
+  const [taskKeyword, setTaskKeyword] = useState('')
+  const [runKeyword, setRunKeyword] = useState('')
+  const [policyKeyword, setPolicyKeyword] = useState('')
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<InspectionTask | null>(null)
   const [policyModalOpen, setPolicyModalOpen] = useState(false)
@@ -315,6 +324,30 @@ function AIOperationsContent({ userId }: { userId: string }) {
   const tasks = readableQueryData(tasksQuery) ?? []
   const runs = readableQueryData(runsQuery) ?? []
   const policies = readableQueryData(policiesQuery) ?? []
+  const filteredTasks = useManagementTextFilter(tasks, taskKeyword, (task) => [
+    task.id,
+    task.title,
+    task.scopeType,
+    task.clusterId,
+    task.namespace,
+    ...(task.checks ?? []),
+  ])
+  const filteredRuns = useManagementTextFilter(runs, runKeyword, (run) => [
+    run.id,
+    run.taskId,
+    run.status,
+    run.severity,
+    run.summary,
+  ])
+  const filteredPolicies = useManagementTextFilter(policies, policyKeyword, (policy) => [
+    policy.id,
+    policy.name,
+    policy.triggerType,
+    policy.remediationPolicy,
+    policy.agentProviderId,
+    policy.analysisProfileId,
+    ...(policy.analysisKinds ?? []),
+  ])
   const profiles: AnalysisProfile[] = readableQueryData(catalogQuery)?.analysisProfiles ?? []
   const agentProviders = readableQueryData(catalogQuery)?.agentProviders ?? []
   const profileOptions = profiles
@@ -514,6 +547,18 @@ function AIOperationsContent({ userId }: { userId: string }) {
     }
   }
 
+  const handleViewChange = (nextView: 'tasks' | 'runs' | 'policies' | 'profiles') => {
+    setActiveView(nextView)
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('view')
+    if (nextView === 'tasks') {
+      nextParams.delete('tab')
+    } else {
+      nextParams.set('tab', nextView)
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
+
   return (
     <div className="soha-page">
       {!taskModalOpen && (
@@ -536,139 +581,468 @@ function AIOperationsContent({ userId }: { userId: string }) {
       <ReadFeedback query={catalogQuery} label="AI 能力目录" />
       <Tabs
         activeKey={activeView}
-        className="soha-resource-tabs is-header-only"
-        onChange={(value) => setActiveView(value as typeof activeView)}
+        className="soha-resource-tabs"
+        destroyOnHidden
+        onChange={(value) => handleViewChange(value as typeof activeView)}
         items={[
-          { key: 'tasks', label: '巡检任务' },
-          { key: 'runs', label: '巡检运行' },
-          { key: 'policies', label: '自动化策略' },
-          { key: 'profiles', label: '分析模板' },
-        ]}
-      />
-
-      {activeView === 'tasks' ? (
-        <AdminTable
-          title="巡检任务"
-          headerExtra={
-            <Button
-              size="small"
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={openCreateTask}
-              disabled={blocked || !canCreateInspection}
-              title={canCreateInspection ? undefined : '缺少 observe.ai.inspection.create 权限'}
-            >
-              新建任务
-            </Button>
-          }
-          shellClassName="soha-management-table-shell"
-          columnSettingIconOnly
-          columnSettingPlacement="header"
-          rowKey="id"
-          dataSource={tasks}
-          loading={tasksQuery.isLoading}
-          error={tasksQuery.error}
-          hasReadData={readableQueryData(tasksQuery) !== undefined}
-          onRetry={() => tasksQuery.refetch()}
-          tableSize="small"
-          pageSize={10}
-          columns={[
-            {
-              title: '任务名称',
-              dataIndex: 'title',
-              render: (_value: string, record: InspectionTask) =>
-                canUpdateInspection && !blocked ? (
-                  <Button
-                    type="link"
-                    style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-                    onClick={() => openEditTask(record)}
-                  >
-                    {record.title}
-                  </Button>
-                ) : (
-                  <Text strong>{record.title}</Text>
-                ),
-            },
-            {
-              title: '范围',
-              dataIndex: 'scopeType',
-              render: (_value: string, record: InspectionTask) =>
-                [record.scopeType, record.clusterId, record.namespace].filter(Boolean).join(' / '),
-            },
-            {
-              title: '检查项',
-              dataIndex: 'checks',
-              render: (value: string[], record: InspectionTask) => (
-                <Space wrap>
-                  {record.capabilityPlan && (
-                    <MetadataTag
-                      label={`${record.trigger?.kind === 'alert' ? '告警' : '定时'} · r${record.revision}`}
+          {
+            key: 'tasks',
+            label: '巡检任务',
+            children: (
+              <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                <ManagementQueryPanel
+                  collapsible={false}
+                  onFinish={() => void tasksQuery.refetch()}
+                  actions={
+                    <ManagementQueryActions
+                      disabledReset={!taskKeyword}
+                      loading={tasksQuery.isFetching}
+                      onReset={() => setTaskKeyword('')}
                     />
-                  )}
-                  {(value ?? []).map((item) => (
-                    <MetadataTag key={item} label={item} />
-                  ))}
-                </Space>
-              ),
-            },
-            {
-              title: '间隔',
-              dataIndex: 'intervalMinutes',
-              render: (value: number) => `${value} min`,
-            },
-            {
-              title: '启用',
-              dataIndex: 'enabled',
-              render: (value: boolean) => <StatusTag value={value ? 'enabled' : 'disabled'} />,
-            },
-            {
-              ...tableColumnPresets.action,
-              title: '操作',
-              dataIndex: 'id',
-              render: (_value: string, record: InspectionTask) => (
-                <TableRowActionMenu
-                  ariaLabel={`更多操作 ${record.title}`}
-                  items={[
+                  }
+                >
+                  <ManagementKeywordField
+                    placeholder="搜索任务名称 / 集群 / 命名空间 / 检查项"
+                    value={taskKeyword}
+                    onChange={setTaskKeyword}
+                  />
+                </ManagementQueryPanel>
+                <AdminTable
+                  headerExtra={
+                    <ManagementTableToolbar>
+                      <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={openCreateTask}
+                        disabled={blocked || !canCreateInspection}
+                        title={
+                          canCreateInspection ? undefined : '缺少 observe.ai.inspection.create 权限'
+                        }
+                      >
+                        新建任务
+                      </Button>
+                    </ManagementTableToolbar>
+                  }
+                  shellClassName="soha-management-table-shell"
+                  columnSettingIconOnly
+                  columnSettingPlacement="header"
+                  enableDensity
+                  onRefresh={() => tasksQuery.refetch()}
+                  refreshing={tasksQuery.isFetching}
+                  rowKey="id"
+                  dataSource={filteredTasks}
+                  loading={tasksQuery.isLoading}
+                  error={tasksQuery.error}
+                  hasReadData={readableQueryData(tasksQuery) !== undefined}
+                  onRetry={() => tasksQuery.refetch()}
+                  tableSize="small"
+                  pageSize={10}
+                  columns={[
                     {
-                      key: 'edit',
-                      label: '编辑',
-                      icon: <EditOutlined />,
-                      disabled: blocked || !canUpdateInspection,
-                      onClick: () => openEditTask(record),
+                      title: '任务名称',
+                      dataIndex: 'title',
+                      render: (_value: string, record: InspectionTask) =>
+                        canUpdateInspection && !blocked ? (
+                          <Button
+                            type="link"
+                            style={{ padding: 0, height: 'auto', fontWeight: 600 }}
+                            onClick={() => openEditTask(record)}
+                          >
+                            {record.title}
+                          </Button>
+                        ) : (
+                          <Text strong>{record.title}</Text>
+                        ),
                     },
                     {
-                      key: 'execute',
-                      label: '立即执行',
-                      icon: <PlayCircleOutlined />,
-                      disabled: blocked || !canRunInspection,
-                      onClick: () => void executeInspection(record),
+                      title: '范围',
+                      dataIndex: 'scopeType',
+                      render: (_value: string, record: InspectionTask) =>
+                        [record.scopeType, record.clusterId, record.namespace]
+                          .filter(Boolean)
+                          .join(' / '),
                     },
-                    { type: 'divider' as const },
                     {
-                      key: 'delete',
-                      label: '删除',
-                      icon: <DeleteOutlined />,
-                      danger: true,
-                      disabled: blocked || !canDeleteInspection,
-                      onClick: () =>
-                        modal.confirm({
-                          title: '确认删除巡检任务？',
-                          content: record.capabilityPlan
-                            ? '有执行历史的能力注册应停用并保留。'
-                            : '关联巡检运行记录会一并删除。',
-                          okText: '删除',
-                          cancelText: '取消',
-                          okButtonProps: { danger: true },
-                          onOk: () => deleteTaskMutation.mutateAsync(record.id),
-                        }),
+                      title: '检查项',
+                      dataIndex: 'checks',
+                      render: (value: string[], record: InspectionTask) => (
+                        <Space wrap>
+                          {record.capabilityPlan && (
+                            <MetadataTag
+                              label={`${record.trigger?.kind === 'alert' ? '告警' : '定时'} · r${record.revision}`}
+                            />
+                          )}
+                          {(value ?? []).map((item) => (
+                            <MetadataTag key={item} label={item} />
+                          ))}
+                        </Space>
+                      ),
+                    },
+                    {
+                      title: '间隔',
+                      dataIndex: 'intervalMinutes',
+                      render: (value: number) => `${value} min`,
+                    },
+                    {
+                      title: '启用',
+                      dataIndex: 'enabled',
+                      render: (value: boolean) => (
+                        <StatusTag value={value ? 'enabled' : 'disabled'} />
+                      ),
+                    },
+                    {
+                      ...tableColumnPresets.action,
+                      title: '操作',
+                      dataIndex: 'id',
+                      render: (_value: string, record: InspectionTask) => (
+                        <TableRowActionMenu
+                          ariaLabel={`更多操作 ${record.title}`}
+                          items={[
+                            {
+                              key: 'edit',
+                              label: '编辑',
+                              icon: <EditOutlined />,
+                              disabled: blocked || !canUpdateInspection,
+                              onClick: () => openEditTask(record),
+                            },
+                            {
+                              key: 'execute',
+                              label: '立即执行',
+                              icon: <PlayCircleOutlined />,
+                              disabled: blocked || !canRunInspection,
+                              onClick: () => void executeInspection(record),
+                            },
+                            { type: 'divider' as const },
+                            {
+                              key: 'delete',
+                              label: '删除',
+                              icon: <DeleteOutlined />,
+                              danger: true,
+                              disabled: blocked || !canDeleteInspection,
+                              onClick: () =>
+                                modal.confirm({
+                                  title: '确认删除巡检任务？',
+                                  content: record.capabilityPlan
+                                    ? '有执行历史的能力注册应停用并保留。'
+                                    : '关联巡检运行记录会一并删除。',
+                                  okText: '删除',
+                                  cancelText: '取消',
+                                  okButtonProps: { danger: true },
+                                  onOk: () => deleteTaskMutation.mutateAsync(record.id),
+                                }),
+                            },
+                          ]}
+                        />
+                      ),
                     },
                   ]}
                 />
-              ),
-            },
-          ]}
-        />
-      ) : null}
+              </Space>
+            ),
+          },
+          {
+            key: 'runs',
+            label: '巡检运行',
+            children: (
+              <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                {requestedInspectionRunId ? (
+                  <ContextFeedback
+                    type={
+                      runs.some((item) => item.id === requestedInspectionRunId) ? 'info' : 'warning'
+                    }
+                    showIcon
+                    title={
+                      runs.some((item) => item.id === requestedInspectionRunId)
+                        ? `已定位巡检运行 ${requestedInspectionRunId}`
+                        : '未找到关联巡检运行'
+                    }
+                    description={
+                      runs.some((item) => item.id === requestedInspectionRunId)
+                        ? '该运行来自分析工件关联入口。'
+                        : `inspectionRunId=${requestedInspectionRunId}`
+                    }
+                  />
+                ) : null}
+                <ManagementQueryPanel
+                  collapsible={false}
+                  onFinish={() => void runsQuery.refetch()}
+                  actions={
+                    <ManagementQueryActions
+                      disabledReset={!runKeyword}
+                      loading={runsQuery.isFetching}
+                      onReset={() => setRunKeyword('')}
+                    />
+                  }
+                >
+                  <ManagementKeywordField
+                    placeholder="搜索运行 ID / 任务 / 摘要 / 状态"
+                    value={runKeyword}
+                    onChange={setRunKeyword}
+                  />
+                </ManagementQueryPanel>
+                <AdminTable
+                  headerExtra={
+                    <ManagementTableToolbar>
+                      <Button
+                        onClick={() => navigate(getAIWorkbenchPathForMode('inspection_review'))}
+                        disabled={blocked || !canUseChat}
+                      >
+                        进入巡检复盘工作台
+                      </Button>
+                    </ManagementTableToolbar>
+                  }
+                  shellClassName="soha-management-table-shell"
+                  columnSettingIconOnly
+                  columnSettingPlacement="header"
+                  enableDensity
+                  onRefresh={() => runsQuery.refetch()}
+                  refreshing={runsQuery.isFetching}
+                  rowKey="id"
+                  dataSource={filteredRuns}
+                  loading={runsQuery.isLoading}
+                  error={runsQuery.error}
+                  hasReadData={readableQueryData(runsQuery) !== undefined}
+                  onRetry={() => runsQuery.refetch()}
+                  tableSize="small"
+                  pageSize={10}
+                  columns={[
+                    {
+                      title: '运行 ID',
+                      dataIndex: 'id',
+                      render: (value: string) => (
+                        <Space size={6} wrap>
+                          <Text>{value}</Text>
+                          {value === requestedInspectionRunId ? (
+                            <MetadataTag label="已定位" tone="blue" />
+                          ) : null}
+                        </Space>
+                      ),
+                    },
+                    { title: '任务', dataIndex: 'taskId' },
+                    {
+                      title: '状态',
+                      dataIndex: 'status',
+                      render: (value: string) => <StatusTag value={value} />,
+                    },
+                    {
+                      title: '严重度',
+                      dataIndex: 'severity',
+                      render: (value: string) => <StatusTag value={value} />,
+                    },
+                    {
+                      title: '发现项',
+                      dataIndex: 'findings',
+                      render: (value: Array<{ id: string }>) => value?.length ?? 0,
+                    },
+                    { title: '摘要', dataIndex: 'summary' },
+                    {
+                      title: '能力任务',
+                      key: 'capabilityTask',
+                      render: (_: unknown, record: InspectionRun) =>
+                        typeof record.report?.capabilityTaskId === 'string' ? (
+                          <Button
+                            disabled={blocked}
+                            type="link"
+                            onClick={() =>
+                              navigate(
+                                `/ai-workbench/tasks?taskId=${encodeURIComponent(String(record.report?.capabilityTaskId))}`,
+                              )
+                            }
+                          >
+                            查看目标与证据
+                          </Button>
+                        ) : (
+                          '—'
+                        ),
+                    },
+                    {
+                      ...tableColumnPresets.action,
+                      title: '操作',
+                      dataIndex: 'id',
+                      render: (value: string) => (
+                        <TableRowActionMenu
+                          ariaLabel={`更多操作 ${value}`}
+                          items={[
+                            {
+                              key: 'create-session',
+                              label: '创建 AI 会话',
+                              icon: <RobotOutlined />,
+                              disabled: blocked || !canCreateSessionFromRun,
+                              extra: !canCreateSessionFromRun
+                                ? !canViewAI
+                                  ? '缺少 observe.ai.view 权限'
+                                  : !canUseChat
+                                    ? '缺少 observe.ai.chat 权限'
+                                    : undefined
+                                : undefined,
+                              onClick: () => createSessionMutation.mutate(value),
+                            },
+                          ]}
+                        />
+                      ),
+                    },
+                  ]}
+                />
+              </Space>
+            ),
+          },
+          {
+            key: 'policies',
+            label: '自动化策略',
+            children: (
+              <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                {!canUpdateAISettings ? (
+                  <ContextFeedback
+                    type="warning"
+                    showIcon
+                    title="缺少 settings.ai.update 权限"
+                    description="自动化策略包含全局 AI 执行配置，当前账号不能查看或编辑。巡检任务和运行记录仍可继续使用。"
+                  />
+                ) : null}
+                <ManagementQueryPanel
+                  collapsible={false}
+                  onFinish={() => void policiesQuery.refetch()}
+                  actions={
+                    <ManagementQueryActions
+                      disabledReset={!policyKeyword}
+                      loading={policiesQuery.isFetching}
+                      onReset={() => setPolicyKeyword('')}
+                    />
+                  }
+                >
+                  <ManagementKeywordField
+                    placeholder="搜索策略名称 / 触发类型 / 分析类型"
+                    value={policyKeyword}
+                    onChange={setPolicyKeyword}
+                  />
+                </ManagementQueryPanel>
+                <AdminTable
+                  headerExtra={
+                    <ManagementTableToolbar>
+                      <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={openCreatePolicy}
+                        disabled={blocked || !canUpdateAISettings}
+                        title={canUpdateAISettings ? undefined : '缺少 settings.ai.update 权限'}
+                      >
+                        新建策略
+                      </Button>
+                    </ManagementTableToolbar>
+                  }
+                  shellClassName="soha-management-table-shell"
+                  columnSettingIconOnly
+                  columnSettingPlacement="header"
+                  enableDensity
+                  onRefresh={() => policiesQuery.refetch()}
+                  refreshing={policiesQuery.isFetching}
+                  rowKey="id"
+                  dataSource={filteredPolicies}
+                  loading={policiesQuery.isLoading}
+                  error={policiesQuery.error}
+                  hasReadData={readableQueryData(policiesQuery) !== undefined}
+                  onRetry={() => policiesQuery.refetch()}
+                  tableSize="small"
+                  pageSize={10}
+                  columns={[
+                    {
+                      title: '名称',
+                      dataIndex: 'name',
+                      render: (_value: string, record: AutomationPolicy) =>
+                        canUpdateAISettings && !blocked ? (
+                          <Button
+                            type="link"
+                            style={{ padding: 0, height: 'auto', fontWeight: 600 }}
+                            onClick={() => openEditPolicy(record)}
+                          >
+                            {record.name}
+                          </Button>
+                        ) : (
+                          <Text strong>{record.name}</Text>
+                        ),
+                    },
+                    { title: '触发类型', dataIndex: 'triggerType' },
+                    {
+                      title: '分析类型',
+                      dataIndex: 'analysisKinds',
+                      render: (value: string[]) => (
+                        <Space wrap>
+                          {(value ?? []).map((item) => (
+                            <MetadataTag key={item} label={item} />
+                          ))}
+                        </Space>
+                      ),
+                    },
+                    {
+                      title: 'Agent',
+                      dataIndex: 'agentProviderId',
+                      render: (value: string) =>
+                        agentProviders.find((item) => item.id === (value || 'internal'))?.name ||
+                        value ||
+                        'internal',
+                    },
+                    {
+                      title: '分析模板',
+                      dataIndex: 'analysisProfileId',
+                      render: (value: string) =>
+                        profiles.find((item) => item.id === value)?.name || value,
+                    },
+                    { title: '修复策略', dataIndex: 'remediationPolicy' },
+                    {
+                      title: '启用',
+                      dataIndex: 'enabled',
+                      render: (value: boolean) => (
+                        <StatusTag value={value ? 'enabled' : 'disabled'} />
+                      ),
+                    },
+                    {
+                      ...tableColumnPresets.action,
+                      title: '操作',
+                      dataIndex: 'id',
+                      render: (_value: string, record: AutomationPolicy) => (
+                        <TableRowActionMenu
+                          ariaLabel={`更多操作 ${record.name}`}
+                          items={[
+                            {
+                              key: 'edit',
+                              label: '编辑',
+                              icon: <EditOutlined />,
+                              disabled: blocked || !canUpdateAISettings,
+                              onClick: () => openEditPolicy(record),
+                            },
+                            { type: 'divider' as const },
+                            {
+                              key: 'delete',
+                              label: '删除',
+                              icon: <DeleteOutlined />,
+                              danger: true,
+                              disabled: blocked || !canUpdateAISettings,
+                              onClick: () =>
+                                modal.confirm({
+                                  title: '确认删除自动化策略？',
+                                  content: '删除后不会再由该策略触发新的 AI 分析。',
+                                  okText: '删除',
+                                  cancelText: '取消',
+                                  okButtonProps: { danger: true },
+                                  onOk: () => deletePolicyMutation.mutateAsync(record.id),
+                                }),
+                            },
+                          ]}
+                        />
+                      ),
+                    },
+                  ]}
+                />
+              </Space>
+            ),
+          },
+          {
+            key: 'profiles',
+            label: '分析模板',
+            children: <AISettingsPage embedded section="profiles" />,
+          },
+        ]}
+      />
 
       <Modal
         title={editingTask ? '编辑巡检任务' : '新建巡检任务'}
@@ -864,256 +1238,6 @@ function AIOperationsContent({ userId }: { userId: string }) {
           </Form.Item>
         </Form>
       </Modal>
-
-      {activeView === 'runs' ? (
-        <>
-          {requestedInspectionRunId ? (
-            <ContextFeedback
-              type={runs.some((item) => item.id === requestedInspectionRunId) ? 'info' : 'warning'}
-              showIcon
-              title={
-                runs.some((item) => item.id === requestedInspectionRunId)
-                  ? `已定位巡检运行 ${requestedInspectionRunId}`
-                  : '未找到关联巡检运行'
-              }
-              description={
-                runs.some((item) => item.id === requestedInspectionRunId)
-                  ? '该运行来自分析工件关联入口。'
-                  : `inspectionRunId=${requestedInspectionRunId}`
-              }
-              style={{ marginBottom: 12 }}
-            />
-          ) : null}
-          <AdminTable
-            title="巡检运行记录"
-            headerExtra={
-              <Button
-                size="small"
-                onClick={() => navigate(getAIWorkbenchPathForMode('inspection_review'))}
-                disabled={blocked || !canUseChat}
-              >
-                进入巡检复盘工作台
-              </Button>
-            }
-            shellClassName="soha-management-table-shell"
-            columnSettingIconOnly
-            columnSettingPlacement="header"
-            rowKey="id"
-            dataSource={runs}
-            loading={runsQuery.isLoading}
-            error={runsQuery.error}
-            hasReadData={readableQueryData(runsQuery) !== undefined}
-            onRetry={() => runsQuery.refetch()}
-            tableSize="small"
-            pageSize={10}
-            columns={[
-              {
-                title: '运行 ID',
-                dataIndex: 'id',
-                render: (value: string) => (
-                  <Space size={6} wrap>
-                    <Text>{value}</Text>
-                    {value === requestedInspectionRunId ? (
-                      <MetadataTag label="已定位" tone="blue" />
-                    ) : null}
-                  </Space>
-                ),
-              },
-              { title: '任务', dataIndex: 'taskId' },
-              {
-                title: '状态',
-                dataIndex: 'status',
-                render: (value: string) => <StatusTag value={value} />,
-              },
-              {
-                title: '严重度',
-                dataIndex: 'severity',
-                render: (value: string) => <StatusTag value={value} />,
-              },
-              {
-                title: '发现项',
-                dataIndex: 'findings',
-                render: (value: Array<{ id: string }>) => value?.length ?? 0,
-              },
-              { title: '摘要', dataIndex: 'summary' },
-              {
-                title: '能力任务',
-                key: 'capabilityTask',
-                render: (_: unknown, record: InspectionRun) =>
-                  typeof record.report?.capabilityTaskId === 'string' ? (
-                    <Button
-                      disabled={blocked}
-                      type="link"
-                      onClick={() =>
-                        navigate(
-                          `/ai-workbench/tasks?taskId=${encodeURIComponent(String(record.report?.capabilityTaskId))}`,
-                        )
-                      }
-                    >
-                      查看目标与证据
-                    </Button>
-                  ) : (
-                    '—'
-                  ),
-              },
-              {
-                ...tableColumnPresets.action,
-                title: '操作',
-                dataIndex: 'id',
-                render: (value: string) => (
-                  <TableRowActionMenu
-                    ariaLabel={`更多操作 ${value}`}
-                    items={[
-                      {
-                        key: 'create-session',
-                        label: '创建 AI 会话',
-                        icon: <RobotOutlined />,
-                        disabled: blocked || !canCreateSessionFromRun,
-                        extra: !canCreateSessionFromRun
-                          ? !canViewAI
-                            ? '缺少 observe.ai.view 权限'
-                            : !canUseChat
-                              ? '缺少 observe.ai.chat 权限'
-                              : undefined
-                          : undefined,
-                        onClick: () => createSessionMutation.mutate(value),
-                      },
-                    ]}
-                  />
-                ),
-              },
-            ]}
-          />
-        </>
-      ) : null}
-
-      {activeView === 'policies' ? (
-        <>
-          {!canUpdateAISettings ? (
-            <ContextFeedback
-              type="warning"
-              showIcon
-              title="缺少 settings.ai.update 权限"
-              description="自动化策略包含全局 AI 执行配置，当前账号不能查看或编辑。巡检任务和运行记录仍可继续使用。"
-              style={{ marginBottom: 16 }}
-            />
-          ) : null}
-          <AdminTable
-            title="自动化策略"
-            headerExtra={
-              <Button
-                size="small"
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={openCreatePolicy}
-                disabled={blocked || !canUpdateAISettings}
-                title={canUpdateAISettings ? undefined : '缺少 settings.ai.update 权限'}
-              >
-                新建策略
-              </Button>
-            }
-            shellClassName="soha-management-table-shell"
-            columnSettingIconOnly
-            columnSettingPlacement="header"
-            rowKey="id"
-            dataSource={policies}
-            loading={policiesQuery.isLoading}
-            error={policiesQuery.error}
-            hasReadData={readableQueryData(policiesQuery) !== undefined}
-            onRetry={() => policiesQuery.refetch()}
-            tableSize="small"
-            pageSize={10}
-            columns={[
-              {
-                title: '名称',
-                dataIndex: 'name',
-                render: (_value: string, record: AutomationPolicy) =>
-                  canUpdateAISettings && !blocked ? (
-                    <Button
-                      type="link"
-                      style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-                      onClick={() => openEditPolicy(record)}
-                    >
-                      {record.name}
-                    </Button>
-                  ) : (
-                    <Text strong>{record.name}</Text>
-                  ),
-              },
-              { title: '触发类型', dataIndex: 'triggerType' },
-              {
-                title: '分析类型',
-                dataIndex: 'analysisKinds',
-                render: (value: string[]) => (
-                  <Space wrap>
-                    {(value ?? []).map((item) => (
-                      <MetadataTag key={item} label={item} />
-                    ))}
-                  </Space>
-                ),
-              },
-              {
-                title: 'Agent',
-                dataIndex: 'agentProviderId',
-                render: (value: string) =>
-                  agentProviders.find((item) => item.id === (value || 'internal'))?.name ||
-                  value ||
-                  'internal',
-              },
-              {
-                title: '分析模板',
-                dataIndex: 'analysisProfileId',
-                render: (value: string) =>
-                  profiles.find((item) => item.id === value)?.name || value,
-              },
-              { title: '修复策略', dataIndex: 'remediationPolicy' },
-              {
-                title: '启用',
-                dataIndex: 'enabled',
-                render: (value: boolean) => <StatusTag value={value ? 'enabled' : 'disabled'} />,
-              },
-              {
-                ...tableColumnPresets.action,
-                title: '操作',
-                dataIndex: 'id',
-                render: (_value: string, record: AutomationPolicy) => (
-                  <TableRowActionMenu
-                    ariaLabel={`更多操作 ${record.name}`}
-                    items={[
-                      {
-                        key: 'edit',
-                        label: '编辑',
-                        icon: <EditOutlined />,
-                        disabled: blocked || !canUpdateAISettings,
-                        onClick: () => openEditPolicy(record),
-                      },
-                      { type: 'divider' as const },
-                      {
-                        key: 'delete',
-                        label: '删除',
-                        icon: <DeleteOutlined />,
-                        danger: true,
-                        disabled: blocked || !canUpdateAISettings,
-                        onClick: () =>
-                          modal.confirm({
-                            title: '确认删除自动化策略？',
-                            content: '删除后不会再由该策略触发新的 AI 分析。',
-                            okText: '删除',
-                            cancelText: '取消',
-                            okButtonProps: { danger: true },
-                            onOk: () => deletePolicyMutation.mutateAsync(record.id),
-                          }),
-                      },
-                    ]}
-                  />
-                ),
-              },
-            ]}
-          />
-        </>
-      ) : null}
-
-      {activeView === 'profiles' ? <AISettingsPage embedded section="profiles" /> : null}
 
       <Modal
         title={editingPolicy ? '编辑自动化策略' : '新建自动化策略'}

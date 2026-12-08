@@ -2,18 +2,7 @@ import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { ComputeOperationFeedback, ComputeMutationFeedback } from '@/features/compute'
 import { useState } from 'react'
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  Modal,
-  Select,
-  Space,
-  Switch,
-  Tabs,
-  Typography,
-} from 'antd'
+import { App, Button, Form, Input, Modal, Select, Space, Switch, Tabs, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -104,8 +93,12 @@ function TemplatesTable() {
       width: 220,
       render: (value, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{value}</Text>
-          <Text type="secondary">{record.description || record.id}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {value}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.description || record.id}
+          </Text>
         </Space>
       ),
     },

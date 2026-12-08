@@ -229,8 +229,10 @@ export function OIDCClientsPanel({
         width: 170,
         render: (_, record) => (
           <Space orientation="vertical" size={2}>
-            <Text>access {record.accessTokenTtlSeconds}s</Text>
-            <Text type="secondary">id {record.idTokenTtlSeconds}s</Text>
+            <Text ellipsis={{ tooltip: true }}>access {record.accessTokenTtlSeconds}s</Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              id {record.idTokenTtlSeconds}s
+            </Text>
           </Space>
         ),
       },
@@ -414,7 +416,6 @@ export function OIDCClientsPanel({
               disabled={operationBlocked || !canCreate}
               icon={<PlusOutlined />}
               onClick={openCreate}
-              size="small"
               type="primary"
             >
               新建 client

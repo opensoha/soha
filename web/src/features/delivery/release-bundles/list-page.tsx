@@ -106,7 +106,9 @@ export function ReleaseBundlesPage() {
                     <MetadataTag tone="blue" label="已定位" />
                   ) : null}
                 </Space>
-                <Text type="secondary">{record.id}</Text>
+                <Text ellipsis={{ tooltip: true }} type="secondary">
+                  {record.id}
+                </Text>
               </Space>
             ),
           },

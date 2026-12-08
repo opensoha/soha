@@ -3,14 +3,55 @@
   align-items: center;
   gap: 4px;
 }
+
 .soha-workload-refresh-dot.ant-btn {
   width: 28px;
   height: 28px;
   min-width: 28px;
   padding: 0;
 }
+
+.soha-workload-refresh:not(.has-actions):not(.is-compact) {
+  gap: 0;
+  height: 32px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-control, 8px);
+  background: var(--soha-bg-surface);
+  overflow: hidden;
+}
+
+.soha-workload-refresh:not(.has-actions):not(.is-compact) > .soha-workload-refresh-dot.ant-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  border: 0;
+  border-right: 1px solid var(--soha-hairline);
+  border-radius: 0;
+}
+
+.soha-workload-refresh:not(.has-actions):not(.is-compact) > .ant-btn:last-child {
+  height: 30px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.soha-workload-refresh:not(.has-actions):not(.is-compact) > .ant-btn:last-child:hover {
+  background: var(--soha-fill-weak);
+}
+
 .soha-workload-refresh.has-actions {
   flex-wrap: wrap;
   max-width: 100%;
   gap: 8px;
+}
+
+.soha-workload-refresh.has-actions > .soha-workload-refresh-dot.ant-btn {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-control, 8px);
+  background: var(--soha-bg-surface);
 }

@@ -248,6 +248,8 @@ export interface WorkbenchSkill {
   description?: string
   enabled: boolean
   scopes?: string[]
+  source?: 'builtin' | 'plugin' | 'custom' | string
+  ownerModule?: string
   capabilityRefs?: string[]
   scopeRules?: string[]
   category?: string

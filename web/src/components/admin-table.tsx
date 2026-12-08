@@ -34,6 +34,7 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [10, 15, 20, 50, 100]
 const VIEWPORT_SCROLL_MIN_BODY_HEIGHT = 240
 const VIEWPORT_SCROLL_MIN_CONTAINER_HEIGHT = 640
 const VIEWPORT_SCROLL_MIN_WIDTH = 768
+const VIRTUAL_HORIZONTAL_SCROLLBAR_SPACE = 14
 const DEFAULT_PAGINATION_SUMMARY = (
   localeCode: LocaleCode,
   total: number,
@@ -922,14 +923,35 @@ export function AdminTable({
       }
       const tableHeader = shell.querySelector<HTMLElement>('.ant-table-thead')
       if (!tableHeader) return
+      const headerContainer = shell.querySelector<HTMLElement>('.ant-table-header') ?? tableHeader
+      const wrapper = shell.querySelector<HTMLElement>('.soha-admin-table.ant-table-wrapper')
       const paginationElement = shell.querySelector<HTMLElement>('.ant-table-pagination')
+      const horizontalScrollbarVisible = shell.querySelector<HTMLElement>(
+        '.ant-table-tbody-virtual .ant-table-tbody-virtual-scrollbar-horizontal:not([style*="display: none"])',
+      )
       const contentRect = content.getBoundingClientRect()
-      const headerRect = tableHeader.getBoundingClientRect()
+      const headerRect = headerContainer.getBoundingClientRect()
+      const headerMarginBottom =
+        Number.parseFloat(window.getComputedStyle(headerContainer).marginBottom) || 0
       const paddingBottom = Number.parseFloat(window.getComputedStyle(content).paddingBottom) || 0
+      const wellPaddingBottom =
+        (wrapper ? Number.parseFloat(window.getComputedStyle(wrapper).paddingBottom) || 0 : 0) +
+        (Number.parseFloat(window.getComputedStyle(shell).paddingBottom) || 0)
       const paginationHeight = paginationElement?.getBoundingClientRect().height ?? 0
+      const horizontalScrollbarSpace =
+        virtual && Boolean(horizontalScrollbarVisible)
+          ? VIRTUAL_HORIZONTAL_SCROLLBAR_SPACE
+          : 0
       const headerBottom = headerRect.bottom - contentRect.top + content.scrollTop
       const availableHeight = Math.floor(
-        content.clientHeight - headerBottom - paddingBottom - paginationHeight - 8,
+        content.clientHeight -
+          headerBottom -
+          headerMarginBottom -
+          paddingBottom -
+          wellPaddingBottom -
+          paginationHeight -
+          horizontalScrollbarSpace -
+          8,
       )
       const nextHeight = virtual
         ? Math.max(VIEWPORT_SCROLL_MIN_BODY_HEIGHT, availableHeight)
@@ -950,7 +972,7 @@ export function AdminTable({
       resizeObserver?.disconnect()
       window.removeEventListener('resize', updateScrollHeight)
     }
-  }, [dataSource.length, viewportScroll, virtual])
+  }, [dataSource.length, estimatedScrollWidth, layoutViewportWidth, viewportScroll, virtual])
 
   const resolvedScroll = useMemo(
     () => ({

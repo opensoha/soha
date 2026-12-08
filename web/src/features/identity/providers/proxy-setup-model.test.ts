@@ -117,6 +117,73 @@ describe('proxy setup model', () => {
     ).toBeUndefined()
     expect(proxySetupContext(provider, { ...setup, providerId: 'other' })).toBeUndefined()
   })
+  it('proxies the single-app auth callback for nginx and traefik targets', () => {
+    const context = proxySetupContext(provider, setup)!
+    const expectedAuthStart =
+      '$scheme://$host/_soha/auth/start?provider_id=proxy-grafana&return_to=$scheme://$host$escaped_request_uri'
+
+    const nginxDocuments = parseAllDocuments(proxySetupSnippet('nginx-ingress', context)).map(
+      (document) => document.toJS(),
+    )
+    const protectedIngress = nginxDocuments.find(
+      (document) => document.metadata?.name === 'protected-proxy-grafana',
+    )
+    expect(protectedIngress.metadata.annotations['nginx.ingress.kubernetes.io/auth-signin']).toBe(
+      expectedAuthStart,
+    )
+    const appAuthIngress = nginxDocuments.find(
+      (document) => document.metadata?.name === 'soha-app-auth-proxy-grafana',
+    )
+    expect(appAuthIngress.spec.rules[0].http.paths[0].path).toBe('/_soha/auth(/|$)(.*)')
+    expect(appAuthIngress.metadata.annotations['nginx.ingress.kubernetes.io/upstream-vhost']).toBe(
+      'soha.example.com',
+    )
+    expect(appAuthIngress.metadata.annotations['nginx.ingress.kubernetes.io/rewrite-target']).toBe(
+      '/api/v1/provider/proxy/app/$2',
+    )
+    expect(appAuthIngress.metadata.annotations).not.toHaveProperty(
+      'nginx.ingress.kubernetes.io/auth-url',
+    )
+
+    const traefikDocuments = parseAllDocuments(proxySetupSnippet('traefik-ingress', context)).map(
+      (document) => document.toJS(),
+    )
+    const rewrite = traefikDocuments.find(
+      (document) => document.metadata?.name === 'soha-app-auth-rewrite-proxy-grafana',
+    )
+    expect(rewrite.spec.replacePathRegex).toEqual({
+      regex: '^/_soha/auth/(.*)',
+      replacement: '/api/v1/provider/proxy/app/$1',
+    })
+      const traefikAppAuthIngress = traefikDocuments.find(
+      (document) => document.metadata?.name === 'soha-app-auth-proxy-grafana',
+    )
+      expect(traefikAppAuthIngress.spec.rules[0].http.paths[0].path).toBe('/_soha/auth')
+    expect(
+        traefikAppAuthIngress.metadata.annotations[
+          'traefik.ingress.kubernetes.io/router.middlewares'
+        ],
+    ).toBe('default-soha-app-auth-rewrite-proxy-grafana@kubernetescrd')
+    expect(
+        traefikAppAuthIngress.metadata.annotations[
+          'traefik.ingress.kubernetes.io/router.priority'
+        ],
+    ).toBe('1000')
+
+    const composeLabels = parse(proxySetupSnippet('traefik-compose', context)).services[
+      'protected-application'
+    ].labels
+    expect(composeLabels['traefik.http.routers.soha-app-auth.rule']).toBe(
+      'Host(`grafana.example.com`) && PathPrefix(`/_soha/auth`)',
+    )
+    expect(composeLabels['traefik.http.routers.soha-app-auth.priority']).toBe('1000')
+    expect(
+      composeLabels['traefik.http.middlewares.soha-app-auth-rewrite.replacepathregex.regex'],
+    ).toBe('^/_soha/auth/(.*)')
+    expect(
+      composeLabels['traefik.http.middlewares.soha-app-auth-rewrite.replacepathregex.replacement'],
+    ).toBe('/api/v1/provider/proxy/app/$1')
+  })
   it('uses saved identity header mappings and rejects unsafe template syntax', () => {
     const custom = {
       ...provider,

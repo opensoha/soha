@@ -8,23 +8,15 @@ const routePages = vi.hoisted(() => ({
   rootCause: () => null,
   performance: () => null,
   operations: () => null,
-  mcp: () => null,
-  dataSources: () => null,
-  skills: () => null,
-  tools: () => null,
-  modelSettings: () => null,
   overview: () => null,
-  knowledge: () => null,
-  context: () => null,
-  agentRuns: () => null,
-  agentProviders: () => null,
-  evaluation: () => null,
-  knowledgePipelines: () => null,
-  environments: () => null,
-  providerFleet: () => null,
-  evaluationLifecycle: () => null,
-  memory: () => null,
-  productionOperations: () => null,
+  knowledgeHub: () => null,
+  tasksHub: () => null,
+  evaluationHub: () => null,
+  capabilitiesHub: () => null,
+  sessionContextHub: () => null,
+  agentRuntimeHub: () => null,
+  modelSettingsRedirect: () => null,
+  productionOperationsRedirect: () => null,
 }))
 
 vi.mock('../workbench/pages/chat-page', () => ({ AIWorkbenchChatPage: routePages.chat }))
@@ -36,41 +28,28 @@ vi.mock('../workbench/pages/performance-page', () => ({
   AIWorkbenchPerformancePage: routePages.performance,
 }))
 vi.mock('./operations/page', () => ({ AIOperationsPage: routePages.operations }))
-vi.mock('./mcp/page', () => ({ AIMCPPage: routePages.mcp }))
-vi.mock('./data-sources/page', () => ({ AIDataSourcesPage: routePages.dataSources }))
-vi.mock('./skills/page', () => ({ AISkillsPage: routePages.skills }))
-vi.mock('./tools/page', () => ({ AIToolsPage: routePages.tools }))
-vi.mock('./model-settings/page', () => ({
-  AIModelSettingsPage: routePages.modelSettings,
-}))
 vi.mock('./overview/page', () => ({ AIObserveOverviewPage: routePages.overview }))
-vi.mock('../knowledge/page', () => ({ KnowledgeCenterPage: routePages.knowledge }))
-vi.mock('../context/page', () => ({ ContextInspectorPage: routePages.context }))
-vi.mock('../agent-runs/page', () => ({ AgentRunsPage: routePages.agentRuns }))
-vi.mock('../agent-providers/page', () => ({ AgentProvidersPage: routePages.agentProviders }))
-vi.mock('../evaluation/page', () => ({ EvaluationStudioPage: routePages.evaluation }))
-vi.mock('../knowledge-production/page', () => ({
-  KnowledgeProductionPage: routePages.knowledgePipelines,
+vi.mock('../hubs/knowledge-hub-page', () => ({ KnowledgeHubPage: routePages.knowledgeHub }))
+vi.mock('../hubs/tasks-hub-page', () => ({ TasksHubPage: routePages.tasksHub }))
+vi.mock('../hubs/evaluation-hub-page', () => ({ EvaluationHubPage: routePages.evaluationHub }))
+vi.mock('../hubs/capabilities-hub-page', () => ({
+  CapabilitiesHubPage: routePages.capabilitiesHub,
 }))
-vi.mock('../environments/page', () => ({ EnvironmentsPage: routePages.environments }))
-vi.mock('../provider-fleet/page', () => ({ ProviderFleetPage: routePages.providerFleet }))
-vi.mock('../evaluation-lifecycle/page', () => ({
-  EvaluationLifecyclePage: routePages.evaluationLifecycle,
+vi.mock('../hubs/session-context-hub-page', () => ({
+  SessionContextHubPage: routePages.sessionContextHub,
 }))
-vi.mock('../memory/page', () => ({ MemoryPoliciesPage: routePages.memory }))
-vi.mock('../production-operations/page', () => ({
-  AIProductionOperationsPage: routePages.productionOperations,
+vi.mock('../hubs/agent-runtime-hub-page', () => ({
+  AgentRuntimeHubPage: routePages.agentRuntimeHub,
 }))
+vi.mock('../hubs/legacy-tab-redirect', () => ({
+  LegacyModelSettingsRedirectPage: routePages.modelSettingsRedirect,
+  LegacyProductionOperationsRedirectPage: routePages.productionOperationsRedirect,
+}))
+
 describe('Copilot Observe route manifests', () => {
-  it('uses an authenticated focus shell only for conversation routes', () => {
+  it('uses an authenticated focus shell only for standalone Heya routes', () => {
     const focused = copilotObserveRoutes.filter((route) => route.shell === 'focus')
-    expect(focused.map((route) => route.meta.path)).toEqual([
-      '/ai-workbench/chat',
-      '/ai-workbench/root-cause',
-      '/ai-workbench/performance',
-      '/heya',
-      '/heya/access',
-    ])
+    expect(focused.map((route) => route.meta.path)).toEqual(['/heya', '/heya/access'])
     for (const route of focused) {
       expect(route.meta).toMatchObject({
         requiresAuth: true,
@@ -78,37 +57,69 @@ describe('Copilot Observe route manifests', () => {
           route.meta.path === '/heya/access' ? 'ai.environments.update' : 'observe.ai.chat',
       })
     }
+
+    const appChatPaths = copilotObserveRoutes
+      .filter(
+        (route) =>
+          route.shell === 'app' &&
+          ['/ai-workbench/chat', '/ai-workbench/root-cause', '/ai-workbench/performance'].includes(
+            route.meta.path,
+          ),
+      )
+      .map((route) => route.meta.path)
+    expect(appChatPaths).toEqual([
+      '/ai-workbench/chat',
+      '/ai-workbench/root-cause',
+      '/ai-workbench/performance',
+    ])
   })
-  it('loads each canonical UI from its leaf module', async () => {
+
+  it('loads consolidated hub pages and redirects retired legacy paths to matching tabs', async () => {
     const loaded = new Map<string, unknown>()
+    const redirects = new Map<string, string>()
     for (const route of copilotObserveRoutes) {
-      if ('load' in route) loaded.set(route.meta.path, (await route.load()).default)
+      if ('load' in route && route.load) loaded.set(route.meta.path, (await route.load()).default)
+      if ('redirectTo' in route && route.redirectTo) {
+        redirects.set(route.meta.path, route.redirectTo)
+      }
     }
 
-    expect(copilotObserveRoutes[0].redirectTo).toBe('/ai-workbench/overview')
+    expect(redirects.get('/ai-workbench')).toBe('/ai-workbench/overview')
     expect(loaded.get('/ai-workbench/overview')).toBe(routePages.overview)
-    expect(loaded.get('/ai-workbench/knowledge')).toBe(routePages.knowledge)
-    expect(loaded.get('/ai-workbench/context')).toBe(routePages.context)
-    expect(loaded.get('/ai-workbench/agent-runs')).toBe(routePages.agentRuns)
-    expect(loaded.get('/ai-workbench/agent-providers')).toBe(routePages.agentProviders)
-    expect(loaded.get('/ai-workbench/evaluations')).toBe(routePages.evaluation)
-    expect(loaded.get('/ai-workbench/knowledge-pipelines')).toBe(routePages.knowledgePipelines)
-    expect(loaded.get('/ai-workbench/environments')).toBe(routePages.environments)
-    expect(loaded.get('/ai-workbench/provider-fleet')).toBe(routePages.providerFleet)
-    expect(loaded.get('/ai-workbench/evaluation-lifecycle')).toBe(routePages.evaluationLifecycle)
-    expect(loaded.get('/ai-workbench/memory')).toBe(routePages.memory)
-    expect(loaded.get('/ai-workbench/production-operations')).toBe(routePages.productionOperations)
+    expect(loaded.get('/ai-workbench/knowledge')).toBe(routePages.knowledgeHub)
+    expect(loaded.get('/ai-workbench/tasks')).toBe(routePages.tasksHub)
+    expect(loaded.get('/ai-workbench/evaluations')).toBe(routePages.evaluationHub)
+    expect(loaded.get('/ai-workbench/mcp')).toBe(routePages.capabilitiesHub)
+    expect(loaded.get('/ai-workbench/tool-settings')).toBe(routePages.sessionContextHub)
+    expect(loaded.get('/ai-workbench/agent-providers')).toBe(routePages.agentRuntimeHub)
     expect(loaded.get('/ai-workbench/chat')).toBe(routePages.chat)
     expect(loaded.get('/heya')).toBe(routePages.heya)
     expect(loaded.get('/heya/access')).toBe(routePages.heya)
     expect(loaded.get('/ai-workbench/root-cause')).toBe(routePages.rootCause)
     expect(loaded.get('/ai-workbench/performance')).toBe(routePages.performance)
     expect(loaded.get('/ai-workbench/inspection')).toBe(routePages.operations)
-    expect(loaded.get('/ai-workbench/mcp')).toBe(routePages.mcp)
-    expect(loaded.get('/ai-workbench/data-sources')).toBe(routePages.dataSources)
-    expect(loaded.get('/ai-workbench/skills')).toBe(routePages.skills)
-    expect(loaded.get('/ai-workbench/tool-settings')).toBe(routePages.tools)
-    expect(loaded.get('/ai-workbench/model-settings')).toBe(routePages.modelSettings)
+    expect(loaded.get('/ai-workbench/model-settings')).toBe(routePages.modelSettingsRedirect)
+    expect(loaded.get('/ai-workbench/production-operations')).toBe(
+      routePages.productionOperationsRedirect,
+    )
+
+    expect(redirects.get('/ai-workbench/knowledge-pipelines')).toBe(
+      '/ai-workbench/knowledge?tab=pipelines',
+    )
+    expect(redirects.get('/ai-workbench/agent-runs')).toBe('/ai-workbench/tasks?tab=runs')
+    expect(redirects.get('/ai-workbench/evaluation-lifecycle')).toBe(
+      '/ai-workbench/evaluations?tab=lifecycle',
+    )
+    expect(redirects.get('/ai-workbench/skills')).toBe('/ai-workbench/mcp?tab=skills')
+    expect(redirects.get('/ai-workbench/data-sources')).toBe('/ai-workbench/mcp?tab=data-sources')
+    expect(redirects.get('/ai-workbench/context')).toBe('/ai-workbench/tool-settings?tab=context')
+    expect(redirects.get('/ai-workbench/memory')).toBe('/ai-workbench/tool-settings?tab=memory')
+    expect(redirects.get('/ai-workbench/provider-fleet')).toBe(
+      '/ai-workbench/agent-providers?tab=fleet',
+    )
+    expect(redirects.get('/ai-workbench/environments')).toBe(
+      '/ai-workbench/agent-providers?tab=environments',
+    )
   })
 
   it('has unique, valid route definitions', () => {

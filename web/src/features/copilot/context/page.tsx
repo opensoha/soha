@@ -8,14 +8,24 @@ import { Button, Card, Form, Input, InputNumber, Select, Space, Typography } fro
 import { useEffect } from 'react'
 import '../copilot-pages.css'
 import { knowledgeQueries } from '../knowledge/queries'
+import { AIToolsPage } from '../observe/tools/page'
 import { contextMutations } from './mutations'
 import type { ContextInspectInput, ContextInspectorFormValues } from './types'
 
 const { Text } = Typography
 
-export function ContextInspectorPage() {
+export function ContextInspectorPage({
+  showSessionSnapshot = false,
+  showEnvelopeInspector = true,
+}: {
+  showSessionSnapshot?: boolean
+  showEnvelopeInspector?: boolean
+} = {}) {
   const [form] = Form.useForm<ContextInspectorFormValues>()
-  const basesQuery = useQuery(knowledgeQueries.bases())
+  const basesQuery = useQuery({
+    ...knowledgeQueries.bases(),
+    enabled: showEnvelopeInspector,
+  })
   const inspectMutation = useOperationMutation(contextMutations.inspect(), {
     label: ['上下文预览', 'Inspect context'],
     target: () => '当前检查输入',
@@ -48,8 +58,11 @@ export function ContextInspectorPage() {
 
   return (
     <div className="soha-page soha-ai-context-inspector">
-      <ReadFeedback label="知识库选项" query={basesQuery} />
-      <div className="soha-copilot-context-grid">
+      {showSessionSnapshot ? <AIToolsPage embedded /> : null}
+      {showEnvelopeInspector ? (
+        <>
+          <ReadFeedback label="知识库选项" query={basesQuery} />
+          <div className="soha-copilot-context-grid">
         <Card size="small" variant="outlined" title="检查输入">
           <Form
             form={form}
@@ -138,7 +151,9 @@ export function ContextInspectorPage() {
             />
           )}
         </Card>
-      </div>
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }

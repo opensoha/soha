@@ -426,7 +426,6 @@ export function ClusterNamespacesPage() {
                     autoInsertSpace={false}
                     disabled={platformWriteBlocked}
                     icon={<PlusOutlined />}
-                    size="small"
                     type="primary"
                     onClick={() => {
                       setEditingNamespace(null)

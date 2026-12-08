@@ -20,7 +20,9 @@
 }
 
 .soha-overview-hero-shell.is-platform:has(.soha-platform-telemetry) {
+  flex: 1 1 auto;
   height: auto;
+  min-height: 100%;
   max-height: none;
 }
 

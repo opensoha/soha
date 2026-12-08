@@ -167,7 +167,9 @@ export function TLSResults({
         <Space size={4} orientation="vertical">
           {secretIdentity(item)}
           {summaryUnavailable(item) && (
-            <Typography.Text type="secondary">{summaryUnavailable(item)}</Typography.Text>
+            <Typography.Text ellipsis={{ tooltip: true }} type="secondary">
+              {summaryUnavailable(item)}
+            </Typography.Text>
           )}
         </Space>
       ),

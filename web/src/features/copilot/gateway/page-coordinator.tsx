@@ -1,14 +1,11 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import {
-  ManagementState,
-  useManagementTextFilter,
-} from '@/components/management-list'
+import { ManagementState, useManagementTextFilter } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
-import { useAuthStore } from '@/stores/auth-store'
+import { areWorkbenchModuleFeaturesEnabled, useModuleStatuses } from '@/features/modules'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import {
@@ -25,7 +22,18 @@ import {
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { App, Button, Descriptions, Form, Input, Modal, Space, Tag, Typography } from 'antd'
+import {
+  App,
+  Button,
+  Descriptions,
+  Form,
+  Input,
+  Modal,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import '../copilot-pages.css'
@@ -98,6 +106,7 @@ import {
   jsonTextFromRecord,
   normalizeGatewayTabKey,
   normalizeRateLimitMode,
+  resolveUpstreamHealth,
   scopeFieldDefs,
   scopeValuesFromRecord,
   stringifyPayload,
@@ -137,6 +146,16 @@ const GatewayCallLogsSection = lazy(() =>
 const GatewayEditorDrawer = lazy(() =>
   import('./editor-drawer').then((module) => ({
     default: module.GatewayEditorDrawer,
+  })),
+)
+const AIModelSettingsPage = lazy(() =>
+  import('../observe/model-settings/page').then((module) => ({
+    default: module.AIModelSettingsPage,
+  })),
+)
+const AIProductionOperationsPage = lazy(() =>
+  import('../production-operations/page').then((module) => ({
+    default: module.AIProductionOperationsPage,
   })),
 )
 
@@ -222,11 +241,17 @@ function auditScopeSummary(record: GatewayAuditLog) {
 function auditCaller(record: GatewayAuditLog) {
   return (
     <Space orientation="vertical" size={0}>
-      <Text strong>{record.actorName || record.actorId}</Text>
-      <Text type="secondary">
+      <Text ellipsis={{ tooltip: true }} strong>
+        {record.actorName || record.actorId}
+      </Text>
+      <Text ellipsis={{ tooltip: true }} type="secondary">
         {record.actorType}:{record.actorId}
       </Text>
-      {record.sourceIp ? <Text type="secondary">{record.sourceIp}</Text> : null}
+      {record.sourceIp ? (
+        <Text ellipsis={{ tooltip: true }} type="secondary">
+          {record.sourceIp}
+        </Text>
+      ) : null}
     </Space>
   )
 }
@@ -234,8 +259,10 @@ function auditCaller(record: GatewayAuditLog) {
 function auditEntryPoint(record: GatewayAuditLog) {
   return (
     <Space orientation="vertical" size={0}>
-      <Text>{record.aiClientName || record.aiClientId || '-'}</Text>
-      <Text type="secondary">{record.skillId ? `skill:${record.skillId}` : 'skill:-'}</Text>
+      <Text ellipsis={{ tooltip: true }}>{record.aiClientName || record.aiClientId || '-'}</Text>
+      <Text ellipsis={{ tooltip: true }} type="secondary">
+        {record.skillId ? `skill:${record.skillId}` : 'skill:-'}
+      </Text>
     </Space>
   )
 }
@@ -245,7 +272,9 @@ function auditInvocation(record: GatewayAuditLog) {
   return (
     <Space orientation="vertical" size={4}>
       <Space size={4} wrap>
-        <Text strong>{target}</Text>
+        <Text ellipsis={{ tooltip: true }} strong>
+          {target}
+        </Text>
         {record.action ? <MetadataTag label={auditActionLabel(record.action)} /> : null}
       </Space>
       {auditScopeSummary(record)}
@@ -389,7 +418,7 @@ function tokenAccessModeSummary(record: {
     return (
       <Space orientation="vertical" size={0}>
         <Tag color="blue">仅 AI 网关</Tag>
-        <Text type="secondary">
+        <Text ellipsis={{ tooltip: true }} type="secondary">
           {record.governedAI.aiClientId} / {record.governedAI.skillId}
         </Text>
       </Space>
@@ -413,15 +442,24 @@ function tokenRelayLimitsSummary(metadata?: Record<string, unknown>) {
 }
 
 function upstreamHealthSummary(record: LLMUpstream) {
-  const health = asRecord(record.health)
-  const status = firstString(health, 'status', 'state') || record.status
-  const lastChecked = firstString(health, 'lastCheckedAt', 'checkedAt', 'updatedAt')
-  return (
+  const health = resolveUpstreamHealth(record)
+  const secondaryText = health.lastCheckedAt
+    ? health.latencyMs
+      ? `${formatDateTime(health.lastCheckedAt)} · ${health.latencyMs}ms`
+      : formatDateTime(health.lastCheckedAt)
+    : health.statusHint
+  const tagNode = <StatusTag value={health.tagValue} label={health.tagLabel} />
+  const content = secondaryText ? (
     <Space orientation="vertical" size={0}>
-      <StatusTag value={status} />
-      <Text type="secondary">{lastChecked ? formatDateTime(lastChecked) : '-'}</Text>
+      {tagNode}
+      <Text ellipsis={{ tooltip: true }} type="secondary">
+        {secondaryText}
+      </Text>
     </Space>
+  ) : (
+    tagNode
   )
+  return health.tooltip ? <Tooltip title={health.tooltip}>{content}</Tooltip> : content
 }
 
 function routePolicySummary(record: LLMModelRoute) {
@@ -440,11 +478,17 @@ function relayMetric(metrics: LLMRelayMetrics | undefined, ...keys: string[]) {
 function modelCallActor(record: LLMCallLog) {
   return (
     <Space orientation="vertical" size={0}>
-      <Text strong>{record.actorName || record.actorId || '-'}</Text>
-      <Text type="secondary">
+      <Text ellipsis={{ tooltip: true }} strong>
+        {record.actorName || record.actorId || '-'}
+      </Text>
+      <Text ellipsis={{ tooltip: true }} type="secondary">
         {[record.actorType, record.actorId].filter(Boolean).join(':') || '-'}
       </Text>
-      {record.sourceIp ? <Text type="secondary">{record.sourceIp}</Text> : null}
+      {record.sourceIp ? (
+        <Text ellipsis={{ tooltip: true }} type="secondary">
+          {record.sourceIp}
+        </Text>
+      ) : null}
     </Space>
   )
 }
@@ -452,8 +496,10 @@ function modelCallActor(record: LLMCallLog) {
 function modelCallRoute(record: LLMCallLog) {
   return (
     <Space orientation="vertical" size={0}>
-      <Text strong>{record.publicModel || '-'}</Text>
-      <Text type="secondary">
+      <Text ellipsis={{ tooltip: true }} strong>
+        {record.publicModel || '-'}
+      </Text>
+      <Text ellipsis={{ tooltip: true }} type="secondary">
         {[record.upstreamName || record.upstreamId, record.upstreamModel]
           .filter(Boolean)
           .join(' / ') || '-'}
@@ -470,12 +516,12 @@ function modelCallRoute(record: LLMCallLog) {
 function modelCallUsage(record: LLMCallLog) {
   return (
     <Space orientation="vertical" size={0}>
-      <Text>{formatNumber(record.totalTokens)} tokens</Text>
-      <Text type="secondary">
+      <Text ellipsis={{ tooltip: true }}>{formatNumber(record.totalTokens)} tokens</Text>
+      <Text ellipsis={{ tooltip: true }} type="secondary">
         {formatNumber(record.promptTokens)} in / {formatNumber(record.completionTokens)} out
       </Text>
       {record.cachedReadTokens || record.cachedWriteTokens ? (
-        <Text type="secondary">
+        <Text ellipsis={{ tooltip: true }} type="secondary">
           cache {formatNumber(record.cachedReadTokens)} / {formatNumber(record.cachedWriteTokens)}
         </Text>
       ) : null}
@@ -486,9 +532,13 @@ function modelCallUsage(record: LLMCallLog) {
 function modelCallLatency(record: LLMCallLog) {
   return (
     <Space orientation="vertical" size={0}>
-      <Text>{formatDurationMs(record.durationMs)}</Text>
-      <Text type="secondary">TTFB {formatDurationMs(record.ttfbMs)}</Text>
-      <Text type="secondary">TTFT {formatDurationMs(record.ttftMs)}</Text>
+      <Text ellipsis={{ tooltip: true }}>{formatDurationMs(record.durationMs)}</Text>
+      <Text ellipsis={{ tooltip: true }} type="secondary">
+        TTFB {formatDurationMs(record.ttfbMs)}
+      </Text>
+      <Text ellipsis={{ tooltip: true }} type="secondary">
+        TTFT {formatDurationMs(record.ttftMs)}
+      </Text>
     </Space>
   )
 }
@@ -583,7 +633,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     action: 'approve' | 'reject' | 'cancel'
     record: ApprovalRequest
   } | null>(null)
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = normalizeGatewayTabKey(searchParams.get('tab'))
   const focusedApprovalRequestId = searchParams.get('approvalRequestId')?.trim() ?? ''
   const [activeTab, setActiveTab] = useState<GatewayTabKey>(() =>
@@ -618,10 +668,15 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     to: '',
   })
   const [clientFilter, setClientFilter] = useState('')
-  const [tokenFilter, setTokenFilter] = useState('')
-  const [serviceTokenFilter, setServiceTokenFilter] = useState('')
+  const [tokenFilter, setTokenFilter] = useState(() => searchParams.get('q')?.trim() ?? '')
+  const [serviceAccountFilter, setServiceAccountFilter] = useState('')
+  const [serviceTokenFilter, setServiceTokenFilter] = useState(
+    () => searchParams.get('token')?.trim() ?? '',
+  )
+  const [managedServiceAccountId, setManagedServiceAccountId] = useState<string | null>(null)
   const [policyFilter, setPolicyFilter] = useState('')
   const [grantFilter, setGrantFilter] = useState('')
+  const [bindingFilter, setBindingFilter] = useState('')
   const [upstreamFilter, setUpstreamFilter] = useState('')
   const [upstreamProviderFilter, setUpstreamProviderFilter] = useState('')
   const [upstreamStatusFilter, setUpstreamStatusFilter] = useState('')
@@ -641,11 +696,18 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     to: '',
   })
   const [governanceWindowHours, setGovernanceWindowHours] = useState('24')
-  const currentUser = useAuthStore((state) => state.user)
   const permissionSnapshot = usePermissionSnapshot()
+  const moduleStatusesQuery = useModuleStatuses()
   const snapshot = readableQueryData(permissionSnapshot)?.data
   const canView = hasPermission(snapshot, 'ai.gateway.view')
   const canInvoke = hasPermission(snapshot, 'ai.gateway.invoke')
+  const canViewDefaultModel = hasPermission(snapshot, 'settings.ai.view')
+  const canViewOperations = hasPermission(snapshot, 'ai.operations.view')
+  const operationsFeatureEnabled = areWorkbenchModuleFeaturesEnabled(
+    moduleStatusesQuery.data,
+    'ai',
+    ['ai.production_operations'],
+  )
   const canViewApprovals = hasPermission(snapshot, 'ai.gateway.approvals.view')
   const canApprove = hasPermission(snapshot, 'ai.gateway.approvals.approve')
   const canReject = hasPermission(snapshot, 'ai.gateway.approvals.reject')
@@ -681,6 +743,19 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     canRelayDelete ||
     canRelayTest ||
     canRelayInvoke
+  const isRelay = section === 'relay'
+  const isManifest = section === 'manifest'
+  const isClients = section === 'clients'
+  const isTokens = section === 'tokens'
+  const isPersonalTokens = section === 'personal-tokens'
+  const isGovernance = section === 'governance'
+  const isCallLogs = section === 'call-logs'
+  const showCallLogTabs = canView || canRelayView
+  const showOperationsTab =
+    canViewOperations &&
+    (operationsFeatureEnabled ||
+      requestedTab === 'operations' ||
+      requestedTab === 'operations-evidence')
   const canUseGateway =
     canView ||
     canInvoke ||
@@ -690,48 +765,68 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     canViewPolicies ||
     canViewSkills ||
     canViewTokens ||
-    canUseRelay
+    canUseRelay ||
+    (isRelay && canViewDefaultModel) ||
+    (isCallLogs && canViewOperations)
   const personalTokenScope = canViewTokens ? 'all' : 'mine'
+  const fallbackSectionTab: GatewayTabKey =
+    isRelay && !canRelayView && canViewDefaultModel
+      ? 'default-model'
+      : isCallLogs && !showCallLogTabs && canViewOperations
+        ? 'operations'
+        : isCallLogs && !canView && canRelayView
+          ? 'model-calls'
+          : defaultGatewayTabForSection(section, focusedApprovalRequestId)
   const sectionActiveTab = gatewayTabBelongsToSection(activeTab, section)
     ? activeTab
-    : defaultGatewayTabForSection(section, focusedApprovalRequestId)
-  const isRelay = section === 'relay'
-  const isManifest = section === 'manifest'
-  const isClients = section === 'clients'
-  const isTokens = section === 'tokens'
-  const isGovernance = section === 'governance'
-  const isCallLogs = section === 'call-logs'
+    : fallbackSectionTab
+
+  const handleTabChange = (nextTab: GatewayTabKey) => {
+    setActiveTab(nextTab)
+    const nextParams = new URLSearchParams(searchParams)
+    if (nextTab === fallbackSectionTab) {
+      nextParams.delete('tab')
+    } else {
+      nextParams.set('tab', nextTab)
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
 
   const clientsQuery = useQuery(
     gatewayQueries.clients(
       canViewClients &&
-        (isManifest || isClients || isGovernance || (isCallLogs && sectionActiveTab === 'audit')),
+        (isManifest ||
+          isClients ||
+          isGovernance ||
+          (isCallLogs && sectionActiveTab === 'audit')),
     ),
   )
   const personalTokensQuery = useQuery(
-    gatewayQueries.personalTokens(
-      personalTokenScope,
-      (canViewTokens || canView || canInvoke) && isTokens,
-    ),
+    gatewayQueries.personalTokens(personalTokenScope, canViewTokens && isPersonalTokens),
   )
-  const relayMetricsQuery = useQuery(gatewayQueries.relay.metrics(canRelayView && isRelay))
+  const relayMetricsQuery = useQuery(
+    gatewayQueries.relay.metrics(canRelayView && isRelay && sectionActiveTab !== 'default-model'),
+  )
   const upstreamsQuery = useQuery(
     gatewayQueries.relay.upstreams(
       { providerKind: upstreamProviderFilter, status: upstreamStatusFilter },
-      canRelayView && (isRelay || isTokens || (isCallLogs && sectionActiveTab === 'model-calls')),
+      canRelayView &&
+        ((isRelay && sectionActiveTab !== 'default-model') ||
+          isTokens ||
+          (isCallLogs && sectionActiveTab === 'model-calls')),
     ),
   )
   const modelRoutesQuery = useQuery(
     gatewayQueries.relay.modelRoutes(
       { providerKind: modelRouteProviderFilter, upstreamId: modelRouteUpstreamFilter },
-      canRelayView && isRelay,
+      canRelayView && isRelay && sectionActiveTab !== 'default-model',
     ),
   )
   const modelCallsQuery = useQuery(
     gatewayQueries.relay.modelCalls(
       modelCallFilters,
       canRelayView &&
-        ((isRelay && ['relay', 'model-calls'].includes(sectionActiveTab)) ||
+        ((isRelay && sectionActiveTab === 'relay') ||
           (isCallLogs && sectionActiveTab === 'model-calls')),
     ),
   )
@@ -811,6 +906,17 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     ...(item.scopes ?? []),
     ...Object.values(item.metadata ?? {}).map((value) => String(value)),
   ])
+  const filteredServiceAccounts = useManagementTextFilter(
+    serviceAccounts,
+    serviceAccountFilter,
+    (item) => [
+      item.id,
+      item.name,
+      item.status,
+      ...(item.roleIds ?? []),
+      ...(item.teamIds ?? []),
+    ],
+  )
   const filteredServiceAccountTokens = useManagementTextFilter(
     serviceAccountTokens,
     serviceTokenFilter,
@@ -824,6 +930,32 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       ...(item.scopes ?? []),
       ...Object.values(item.metadata ?? {}).map((value) => String(value)),
     ],
+  )
+  const serviceTokenStatsByAccountId = useMemo(() => {
+    const map = new Map<string, { active: number; total: number }>()
+    for (const item of serviceAccountTokens) {
+      const current = map.get(item.serviceAccountId) ?? { active: 0, total: 0 }
+      current.total += 1
+      if (tokenStatus(item) === 'active') current.active += 1
+      map.set(item.serviceAccountId, current)
+    }
+    return map
+  }, [serviceAccountTokens])
+  const managedServiceAccount = useMemo(
+    () =>
+      managedServiceAccountId
+        ? (serviceAccounts.find((item) => item.id === managedServiceAccountId) ?? null)
+        : null,
+    [managedServiceAccountId, serviceAccounts],
+  )
+  const managedServiceTokens = useMemo(
+    () =>
+      managedServiceAccount
+        ? filteredServiceAccountTokens.filter(
+            (item) => item.serviceAccountId === managedServiceAccount.id,
+          )
+        : [],
+    [filteredServiceAccountTokens, managedServiceAccount],
   )
   const filteredPolicies = useManagementTextFilter(policies, policyFilter, (item) => [
     item.id,
@@ -840,6 +972,14 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     item.subjectId,
     item.aiClientId,
     item.toolName,
+  ])
+  const filteredBindings = useManagementTextFilter(bindings, bindingFilter, (item) => [
+    item.id,
+    item.subjectType,
+    item.subjectId,
+    item.aiClientId,
+    item.skillId,
+    ...(item.capabilityRefs ?? []),
   ])
   const filteredUpstreams = useManagementTextFilter(upstreams, upstreamFilter, (item) => [
     item.id,
@@ -862,6 +1002,20 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     [drawer],
   )
 
+  const focusedServiceTokenRef = searchParams.get('token')?.trim() ?? ''
+  useEffect(() => {
+    if (!isTokens || !focusedServiceTokenRef) return
+    const matched = serviceAccountTokens.find(
+      (item) =>
+        item.id === focusedServiceTokenRef ||
+        item.tokenPrefix === focusedServiceTokenRef ||
+        item.serviceAccountId === focusedServiceTokenRef,
+    )
+    if (matched) {
+      setManagedServiceAccountId(matched.serviceAccountId)
+    }
+  }, [focusedServiceTokenRef, isTokens, serviceAccountTokens])
+
   useEffect(() => {
     if (!focusedApprovalRequestId) return
     setActiveTab('approvals')
@@ -876,7 +1030,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     const nextTab =
       requestedTab && gatewayTabBelongsToSection(requestedTab, section)
         ? requestedTab
-        : defaultGatewayTabForSection(section, focusedApprovalRequestId)
+        : fallbackSectionTab
     setActiveTab((current) => {
       if (requestedTab) {
         return current === requestedTab ? current : nextTab
@@ -884,14 +1038,39 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       if (focusedApprovalRequestId && current !== 'approvals') {
         return 'approvals'
       }
+      if (
+        (isRelay && !canRelayView && current !== 'default-model') ||
+        (isCallLogs &&
+          !showCallLogTabs &&
+          current !== 'operations' &&
+          current !== 'operations-evidence')
+      ) {
+        return fallbackSectionTab
+      }
       return gatewayTabBelongsToSection(current, section) ? current : nextTab
     })
-  }, [focusedApprovalRequestId, requestedTab, section])
+  }, [
+    canRelayView,
+    fallbackSectionTab,
+    focusedApprovalRequestId,
+    isCallLogs,
+    isRelay,
+    requestedTab,
+    section,
+    showCallLogTabs,
+  ])
 
   const applyGovernanceDrilldown = (target: GovernanceDrilldownTarget) => {
     const targetSection = gatewayTabSectionMap[target.tab]
     if (targetSection !== section) {
-      navigate(gatewaySectionPaths[targetSection])
+      const params = new URLSearchParams()
+      if (targetSection !== 'tokens' && targetSection !== 'personal-tokens') {
+        params.set('tab', target.tab)
+      }
+      if (target.tokenFilter) params.set('q', target.tokenFilter)
+      if (target.serviceTokenFilter) params.set('token', target.serviceTokenFilter)
+      const query = params.toString()
+      navigate(query ? `${gatewaySectionPaths[targetSection]}?${query}` : gatewaySectionPaths[targetSection])
     }
     setActiveTab(target.tab)
     if (target.approvalFilters) {
@@ -908,6 +1087,13 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     }
     if (target.serviceTokenFilter !== undefined) {
       setServiceTokenFilter(target.serviceTokenFilter)
+      const matched = serviceAccountTokens.find(
+        (item) =>
+          item.id === target.serviceTokenFilter ||
+          item.tokenPrefix === target.serviceTokenFilter ||
+          item.serviceAccountId === target.serviceTokenFilter,
+      )
+      if (matched) setManagedServiceAccountId(matched.serviceAccountId)
     }
     if (target.policyFilter !== undefined) {
       setPolicyFilter(target.policyFilter)
@@ -1057,6 +1243,11 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
         const result = response.data
         if (result.status === 'success' && target.importModels && result.models?.length)
           form.setFieldValue('supportedModels', result.models)
+      },
+      onSettled: (_response, _error, target) => {
+        if ('record' in target) {
+          void queryClient.invalidateQueries({ queryKey: gatewayKeys.relay.all })
+        }
       },
     },
     {
@@ -1216,9 +1407,13 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
               {record.name}
             </Button>
           ) : (
-            <Text strong>{record.name}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {record.name}
+            </Text>
           )}
-          <Text type="secondary">{record.id}</Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.id}
+          </Text>
         </Space>
       ),
     },
@@ -1275,9 +1470,9 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
 
   const upstreamColumns: TableColumnsType<LLMUpstream> = [
     {
-      title: '上游',
+      title: '上游名称',
       dataIndex: 'name',
-      width: 240,
+      width: 220,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
           {canRelayUpdate && !blocked ? (
@@ -1289,22 +1484,26 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
               {record.name}
             </Button>
           ) : (
-            <Text strong>{record.name}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {record.name}
+            </Text>
           )}
-          <Text type="secondary">{record.id}</Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.id}
+          </Text>
         </Space>
       ),
     },
     {
-      title: 'Provider',
+      title: '协议类型',
       dataIndex: 'providerKind',
-      width: 150,
+      width: 140,
       render: (value) => <MetadataTag label={value} tone="blue" />,
     },
     {
-      title: 'Base URL',
+      title: '接口地址',
       dataIndex: 'baseUrl',
-      width: 260,
+      width: 240,
       render: (value) => (
         <Paragraph ellipsis={{ rows: 1, tooltip: value }} style={{ marginBottom: 0 }}>
           {value}
@@ -1312,35 +1511,35 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       ),
     },
     {
-      title: 'API key',
+      title: '密钥',
       dataIndex: 'apiKeyPrefix',
-      width: 140,
+      width: 120,
       render: (value) =>
         value ? <MetadataTag label={value} /> : <Text type="secondary">未配置</Text>,
     },
     {
-      title: '模型',
+      title: '支持模型',
       dataIndex: 'supportedModels',
-      width: 220,
+      width: 200,
       render: (value) => compactList(value, 3),
     },
     {
-      title: '状态',
+      title: '健康状态',
       dataIndex: 'status',
-      width: 150,
+      width: 156,
       render: (_, record) => upstreamHealthSummary(record),
     },
     {
-      title: '路由权重',
+      title: '优先级 / 权重',
       key: 'routing',
-      width: 140,
+      width: 120,
       render: (_, record) => (
         <Text>
           {record.priority} / {record.weight}
         </Text>
       ),
     },
-    { title: '并发', dataIndex: 'maxConcurrency', width: 100, render: (value) => value || '-' },
+    { title: '并发', dataIndex: 'maxConcurrency', width: 88, render: (value) => value || '-' },
     { title: '更新时间', dataIndex: 'updatedAt', width: 140, render: formatDateTime },
     {
       ...tableColumnPresets.action,
@@ -1388,9 +1587,9 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
 
   const modelRouteColumns: TableColumnsType<LLMModelRoute> = [
     {
-      title: 'Public model',
+      title: '对外模型',
       dataIndex: 'publicModel',
-      width: 220,
+      width: 210,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
           {canRelayUpdate && !blocked ? (
@@ -1402,52 +1601,66 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
               {record.publicModel}
             </Button>
           ) : (
-            <Text strong>{record.publicModel}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {record.publicModel}
+            </Text>
           )}
-          <Text type="secondary">{record.routeGroup || 'default'}</Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.routeGroup || 'default'}
+          </Text>
         </Space>
       ),
     },
     {
-      title: 'Provider',
+      title: '协议类型',
       dataIndex: 'providerKind',
-      width: 150,
+      width: 140,
       render: (value) =>
-        value ? <MetadataTag label={value} tone="blue" /> : <Text type="secondary">any</Text>,
+        value ? <MetadataTag label={value} tone="blue" /> : <Text type="secondary">任意</Text>,
     },
     {
-      title: '上游',
+      title: '目标上游',
       dataIndex: 'upstreamId',
-      width: 220,
+      width: 200,
       render: (value) => {
         const upstream = upstreams.find((item) => item.id === value)
+        if (!value || !upstream?.name) {
+          return <Text ellipsis={{ tooltip: true }}>{upstream?.name || value || '自动调度'}</Text>
+        }
         return (
           <Space orientation="vertical" size={0}>
-            <Text>{upstream?.name || value || 'auto'}</Text>
-            <Text type="secondary">{value || '-'}</Text>
+            <Text ellipsis={{ tooltip: true }}>{upstream.name}</Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              {value}
+            </Text>
           </Space>
         )
       },
     },
     {
-      title: 'Upstream model',
+      title: '上游模型',
       dataIndex: 'upstreamModel',
-      width: 220,
+      width: 210,
       render: (value) => <MetadataTag label={value} />,
     },
     {
       title: '优先级 / 权重',
       key: 'routing',
-      width: 140,
+      width: 120,
       render: (_, record) => (
         <Text>
           {record.priority} / {record.weight}
         </Text>
       ),
     },
-    { title: '策略', key: 'policy', width: 180, render: (_, record) => routePolicySummary(record) },
     {
-      title: '启用',
+      title: '路由策略',
+      key: 'policy',
+      width: 170,
+      render: (_, record) => routePolicySummary(record),
+    },
+    {
+      title: '状态',
       dataIndex: 'enabled',
       width: 90,
       render: (value) => <StatusTag value={value ? 'enabled' : 'disabled'} />,
@@ -1524,8 +1737,10 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       width: 180,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text>{record.tokenPrefix || record.tokenId || '-'}</Text>
-          <Text type="secondary">{record.tokenKind || '-'}</Text>
+          <Text ellipsis={{ tooltip: true }}>{record.tokenPrefix || record.tokenId || '-'}</Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.tokenKind || '-'}
+          </Text>
         </Space>
       ),
     },
@@ -1542,7 +1757,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
           <StatusTag value={record.status} />
-          <Text type="secondary">
+          <Text ellipsis={{ tooltip: true }} type="secondary">
             {record.httpStatus || '-'} / {record.upstreamStatus || '-'}
           </Text>
         </Space>
@@ -1576,9 +1791,52 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     },
   ]
 
-  const relayRankingColumns: TableColumnsType<{ key: string; count: number }> = [
-    { title: '模型', dataIndex: 'key', render: (value) => <MetadataTag label={value} /> },
-    { title: '调用数', dataIndex: 'count', width: 120, render: formatNumber },
+  const relayErrorColumns: TableColumnsType<LLMCallLog> = [
+    { title: '时间', dataIndex: 'createdAt', width: 140, render: formatDateTime },
+    {
+      title: '调用方',
+      dataIndex: 'actorId',
+      width: 180,
+      render: (_, record) => modelCallActor(record),
+    },
+    {
+      title: '模型 / 上游',
+      dataIndex: 'publicModel',
+      width: 240,
+      render: (_, record) => modelCallRoute(record),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 130,
+      render: (_, record) => (
+        <Space orientation="vertical" size={0}>
+          <StatusTag value={record.status} />
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.httpStatus || '-'} / {record.upstreamStatus || '-'}
+          </Text>
+        </Space>
+      ),
+    },
+    { title: '延迟', key: 'latency', width: 120, render: (_, record) => modelCallLatency(record) },
+    {
+      title: '错误摘要',
+      key: 'error',
+      render: (_, record) =>
+        record.errorCode || record.errorMessage ? (
+          <Paragraph
+            style={{ marginBottom: 0 }}
+            ellipsis={{
+              rows: 2,
+              tooltip: [record.errorCode, record.errorMessage].filter(Boolean).join(': '),
+            }}
+          >
+            {[record.errorCode, record.errorMessage].filter(Boolean).join(': ')}
+          </Paragraph>
+        ) : (
+          <Text type="secondary">-</Text>
+        ),
+    },
   ]
 
   const tokenColumns: TableColumnsType<PersonalAccessToken> = [
@@ -1588,8 +1846,12 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       width: 220,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{record.name}</Text>
-          <Text type="secondary">{record.tokenPrefix}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.name}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.tokenPrefix}
+          </Text>
         </Space>
       ),
     },
@@ -1629,51 +1891,30 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     {
       ...tableColumnPresets.action,
       title: '操作',
-      render: (_, record) => {
-        const isOwner = record.userId === currentUser?.userId
-        const canRotate = canInvoke && isOwner
-        const canRevoke = canRevokeTokens || (canInvoke && isOwner)
-        return (
-          <TableRowActionMenu
-            ariaLabel={`更多操作 ${record.name}`}
-            items={[
-              {
-                key: 'rotate',
-                label: '轮换',
-                icon: <ReloadOutlined />,
-                disabled: blocked || !canRotate || !!record.revokedAt,
-                onClick: () =>
-                  modal.confirm({
-                    title: '轮换个人密钥 (PAT)？',
-                    content: '旧密钥会立即吊销，新明文只展示一次。只有 owner 本人可以轮换。',
-                    okText: '轮换',
-                    cancelText: '取消',
-                    onOk: () =>
-                      rotateTokenMutation.mutateAsync({ kind: 'personal-token', id: record.id }),
-                  }),
-              },
-              { type: 'divider' as const },
-              {
-                key: 'revoke',
-                label: '吊销',
-                icon: <StopOutlined />,
-                danger: true,
-                disabled: blocked || !canRevoke || !!record.revokedAt,
-                onClick: () =>
-                  modal.confirm({
-                    title: '吊销个人密钥 (PAT)？',
-                    content: '吊销后该密钥将不能再访问平台或 AI Gateway，审计记录会保留。',
-                    okText: '吊销',
-                    cancelText: '取消',
-                    okButtonProps: { danger: true },
-                    onOk: () =>
-                      deleteMutation.mutateAsync({ kind: 'personal-token', id: record.id }),
-                  }),
-              },
-            ]}
-          />
-        )
-      },
+      render: (_, record) => (
+        <TableRowActionMenu
+          ariaLabel={`更多操作 ${record.name}`}
+          items={[
+            {
+              key: 'revoke',
+              label: '紧急吊销',
+              icon: <StopOutlined />,
+              danger: true,
+              disabled: blocked || !canRevokeTokens || !!record.revokedAt,
+              onClick: () =>
+                modal.confirm({
+                  title: '吊销个人密钥 (PAT)？',
+                  content: '吊销后该密钥将立即失效且无法恢复，审计记录会保留。',
+                  okText: '吊销',
+                  cancelText: '取消',
+                  okButtonProps: { danger: true },
+                  onOk: () =>
+                    deleteMutation.mutateAsync({ kind: 'personal-token', id: record.id }),
+                }),
+            },
+          ]}
+        />
+      ),
     },
   ]
 
@@ -1684,8 +1925,12 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       width: 240,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{record.name}</Text>
-          <Text type="secondary">{record.id}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.name}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.id}
+          </Text>
         </Space>
       ),
     },
@@ -1694,6 +1939,27 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       dataIndex: 'status',
       width: 110,
       render: (value) => <StatusTag value={value} />,
+    },
+    {
+      title: '服务密钥 (SAT)',
+      key: 'tokens',
+      width: 170,
+      render: (_, record) => {
+        const stats = serviceTokenStatsByAccountId.get(record.id) ?? { active: 0, total: 0 }
+        return (
+          <Button
+            type="link"
+            size="small"
+            style={{ paddingInline: 0 }}
+            onClick={() => {
+              setServiceTokenFilter('')
+              setManagedServiceAccountId(record.id)
+            }}
+          >
+            {stats.total > 0 ? `${stats.active} 活跃 / ${stats.total} 总计` : '管理密钥'}
+          </Button>
+        )
+      },
     },
     { title: '角色', dataIndex: 'roleIds', render: (value) => compactList(value, 3) },
     { title: '组织', dataIndex: 'teamIds', render: (value) => compactList(value, 2) },
@@ -1705,11 +1971,23 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
           ariaLabel={`更多操作 ${record.name}`}
           items={[
             {
+              key: 'manage-tokens',
+              label: '管理密钥',
+              icon: <LinkOutlined />,
+              onClick: () => {
+                setServiceTokenFilter('')
+                setManagedServiceAccountId(record.id)
+              },
+            },
+            {
               key: 'issue-token',
-              label: '签发 Token',
+              label: '签发密钥',
               icon: <KeyOutlined />,
               disabled: blocked || !canCreateTokens || record.status !== 'active',
-              onClick: () => openDrawer({ kind: 'service-token', record }),
+              onClick: () => {
+                setManagedServiceAccountId(record.id)
+                openDrawer({ kind: 'service-token', record })
+              },
             },
           ]}
         />
@@ -1721,19 +1999,17 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
     {
       title: 'Token',
       dataIndex: 'name',
-      width: 240,
+      width: 220,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{record.name || record.id}</Text>
-          <Text type="secondary">{record.tokenPrefix || record.id}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.name || record.id}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.tokenPrefix || record.id}
+          </Text>
         </Space>
       ),
-    },
-    {
-      title: '服务账号',
-      dataIndex: 'serviceAccountId',
-      width: 180,
-      render: (value) => <MetadataTag label={value} />,
     },
     {
       title: '访问模式',
@@ -1808,8 +2084,10 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       width: 220,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{record.subjectId}</Text>
-          <Text type="secondary">
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.subjectId}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
             {record.subjectType}
             {record.aiClientId ? ` / ${record.aiClientId}` : ''}
           </Text>
@@ -1880,9 +2158,13 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
               {record.name}
             </Button>
           ) : (
-            <Text strong>{record.name}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {record.name}
+            </Text>
           )}
-          <Text type="secondary">{record.id}</Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.id}
+          </Text>
         </Space>
       ),
     },
@@ -1969,9 +2251,11 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
               {record.subjectId}
             </Button>
           ) : (
-            <Text strong>{record.subjectId}</Text>
+            <Text ellipsis={{ tooltip: true }} strong>
+              {record.subjectId}
+            </Text>
           )}
-          <Text type="secondary">
+          <Text ellipsis={{ tooltip: true }} type="secondary">
             {record.subjectType}
             {record.aiClientId ? ` / ${record.aiClientId}` : ''}
           </Text>
@@ -2039,8 +2323,12 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       width: 280,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{record.name}</Text>
-          <Text type="secondary">{record.title}</Text>
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.name}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.title}
+          </Text>
         </Space>
       ),
     },
@@ -2112,8 +2400,10 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       width: 190,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{record.actorName || record.actorId}</Text>
-          <Text type="secondary">
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.actorName || record.actorId}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
             {record.actorType}:{record.actorId}
           </Text>
         </Space>
@@ -2125,8 +2415,12 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       width: 180,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text>{record.aiClientName || record.aiClientId || '-'}</Text>
-          <Text type="secondary">{record.skillId || '-'}</Text>
+          <Text ellipsis={{ tooltip: true }}>
+            {record.aiClientName || record.aiClientId || '-'}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
+            {record.skillId || '-'}
+          </Text>
         </Space>
       ),
     },
@@ -2164,7 +2458,9 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             >
               {trace.workflowRunId}
             </Button>
-            <Text type="secondary">{trace.approvalRequestId}</Text>
+            <Text ellipsis={{ tooltip: true }} type="secondary">
+              {trace.approvalRequestId}
+            </Text>
           </Space>
         ) : (
           <Text type="secondary">-</Text>
@@ -2462,8 +2758,10 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
       width: 260,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
-          <Text strong>{record.name || record.id}</Text>
-          <Text type="secondary">
+          <Text ellipsis={{ tooltip: true }} strong>
+            {record.name || record.id}
+          </Text>
+          <Text ellipsis={{ tooltip: true }} type="secondary">
             {record.kind} / {record.tokenPrefix || record.id}
           </Text>
         </Space>
@@ -2643,7 +2941,15 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
         {section === 'relay' ? (
           <GatewayRelaySection
             activeTab={sectionActiveTab}
-            onTabChange={setActiveTab}
+            onTabChange={handleTabChange}
+            onViewCallLogs={() => navigate('/ai-gateway/call-logs')}
+            defaultModelTab={
+              canViewDefaultModel ? (
+                <Suspense fallback={null}>
+                  <AIModelSettingsPage />
+                </Suspense>
+              ) : undefined
+            }
             metrics={{
               requests: formatNumber(relayMetric(relayMetrics, 'requestsToday', 'totalCalls')),
               successRate: formatPercent(relayMetric(relayMetrics, 'successRate')),
@@ -2654,25 +2960,28 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
                 relayMetric(relayMetrics, 'averageDurationMs', 'avgDurationMs'),
               ),
               tokensPerSecond: formatNumber(relayMetric(relayMetrics, 'tokensPerSecond')),
-              cache: `${formatNumber(relayMetric(relayMetrics, 'cacheHitCount'))} hit / ${formatNumber(relayMetric(relayMetrics, 'cacheReadTokens'))} read / ${formatNumber(relayMetric(relayMetrics, 'cacheWriteTokens'))} write`,
+              cacheHit: `${formatNumber(relayMetric(relayMetrics, 'cacheHitCount'))} 次`,
+              cacheRead: formatNumber(relayMetric(relayMetrics, 'cacheReadTokens')),
+              cacheWrite: formatNumber(relayMetric(relayMetrics, 'cacheWriteTokens')),
             }}
-            rankingColumns={relayRankingColumns}
             ranking={relayModelRanking(relayMetrics)}
             metricsLoading={relayMetricsQuery.isLoading}
+            metricsFetching={relayMetricsQuery.isFetching}
+            modelCallsLoading={modelCallsQuery.isLoading}
+            modelCallsFetching={modelCallsQuery.isFetching}
+            onRefreshMetrics={() =>
+              void Promise.all([relayMetricsQuery.refetch(), modelCallsQuery.refetch()])
+            }
             recentErrors={(
               relayMetrics?.recentErrors ??
               modelCalls.filter((item) => item.status && item.status !== 'success')
             ).slice(0, 5)}
-            modelCallColumns={modelCallColumns}
-            modelCalls={modelCalls}
-            modelCallsLoading={modelCallsQuery.isLoading}
-            modelCallsFetching={modelCallsQuery.isFetching}
-            modelCallFilters={modelCallFilters}
-            onModelCallFiltersChange={setModelCallFilters}
+            recentErrorColumns={relayErrorColumns}
             canRelayView={canRelayView}
             canRelayCreate={canRelayCreate}
             upstreamColumns={upstreamColumns}
             upstreams={filteredUpstreams}
+            allUpstreams={upstreams}
             upstreamsLoading={upstreamsQuery.isLoading}
             upstreamsFetching={upstreamsQuery.isFetching}
             upstreamFilter={upstreamFilter}
@@ -2681,10 +2990,16 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             onUpstreamFilterChange={setUpstreamFilter}
             onUpstreamProviderFilterChange={setUpstreamProviderFilter}
             onUpstreamStatusFilterChange={setUpstreamStatusFilter}
+            onResetUpstreams={() => {
+              setUpstreamFilter('')
+              setUpstreamProviderFilter('')
+              setUpstreamStatusFilter('')
+            }}
             onRefreshUpstreams={() => void upstreamsQuery.refetch()}
             onCreateUpstream={() => openDrawer({ kind: 'relay-upstream' })}
             modelRouteColumns={modelRouteColumns}
             modelRoutes={filteredModelRoutes}
+            allModelRoutes={modelRoutes}
             modelRoutesLoading={modelRoutesQuery.isLoading}
             modelRoutesFetching={modelRoutesQuery.isFetching}
             modelRouteFilter={modelRouteFilter}
@@ -2693,9 +3008,13 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             onModelRouteFilterChange={setModelRouteFilter}
             onModelRouteProviderFilterChange={setModelRouteProviderFilter}
             onModelRouteUpstreamFilterChange={setModelRouteUpstreamFilter}
+            onResetModelRoutes={() => {
+              setModelRouteFilter('')
+              setModelRouteProviderFilter('')
+              setModelRouteUpstreamFilter('')
+            }}
             onRefreshModelRoutes={() => void modelRoutesQuery.refetch()}
             onCreateModelRoute={() => openDrawer({ kind: 'relay-route' })}
-            onRefreshModelCalls={() => void modelCallsQuery.refetch()}
             expandedErrorRowRender={(record) => (
               <JsonBlock
                 value={{
@@ -2707,22 +3026,12 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
                 }}
               />
             )}
-            expandedModelCallRowRender={(record) => (
-              <JsonBlock
-                value={{
-                  requestId: record.requestId,
-                  sourceIp: record.sourceIp,
-                  userAgent: record.userAgent,
-                  routeTrace: record.routeTrace,
-                  metadata: record.metadata,
-                }}
-              />
-            )}
           />
         ) : section === 'manifest' ? (
           <GatewayManifestSection
             manifest={manifest}
             loading={manifestQuery.isLoading}
+            fetching={manifestQuery.isFetching}
             clients={clients}
             filters={manifestFilters}
             toolColumns={toolColumns}
@@ -2735,58 +3044,95 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             columns={aiClientColumns}
             clients={filteredClients}
             loading={clientsQuery.isLoading}
+            fetching={clientsQuery.isFetching}
             canCreate={canCreateClients}
             filter={clientFilter}
             onFilterChange={setClientFilter}
+            onRefresh={() => void clientsQuery.refetch()}
             onCreate={() => openDrawer({ kind: 'ai-client' })}
           />
-        ) : section === 'tokens' ? (
+        ) : section === 'tokens' || section === 'personal-tokens' ? (
           <GatewayTokensSection
-            activeTab={sectionActiveTab}
-            onTabChange={setActiveTab}
+            view={isPersonalTokens ? 'personal-tokens' : 'service-accounts'}
             tokenColumns={tokenColumns}
             personalTokens={filteredPersonalTokens}
             personalTokensLoading={personalTokensQuery.isLoading}
+            personalTokensFetching={personalTokensQuery.isFetching}
+            onRefreshPersonalTokens={() => void personalTokensQuery.refetch()}
             serviceAccountColumns={serviceAccountColumns}
-            serviceAccounts={serviceAccounts}
+            serviceAccounts={filteredServiceAccounts}
             serviceAccountsLoading={serviceAccountsQuery.isLoading}
+            serviceAccountsFetching={serviceAccountsQuery.isFetching}
+            onRefreshServiceAccounts={() => void serviceAccountsQuery.refetch()}
+            managedServiceAccount={managedServiceAccount}
+            onCloseManagedServiceAccount={() => {
+              setManagedServiceAccountId(null)
+              const nextParams = new URLSearchParams(searchParams)
+              nextParams.delete('token')
+              setSearchParams(nextParams, { replace: true })
+            }}
             serviceTokenColumns={serviceAccountTokenColumns}
-            serviceTokens={filteredServiceAccountTokens}
+            managedServiceTokens={managedServiceTokens}
             serviceTokensLoading={serviceAccountTokensQuery.isLoading}
-            canViewAll={canViewTokens}
+            serviceTokensFetching={serviceAccountTokensQuery.isFetching}
+            onRefreshServiceTokens={() => void serviceAccountTokensQuery.refetch()}
             canCreate={canCreateTokens}
-            canRevoke={canRevokeTokens}
-            canInvoke={canInvoke}
             tokenFilter={tokenFilter}
+            serviceAccountFilter={serviceAccountFilter}
             serviceTokenFilter={serviceTokenFilter}
             onTokenFilterChange={setTokenFilter}
+            onServiceAccountFilterChange={setServiceAccountFilter}
             onServiceTokenFilterChange={setServiceTokenFilter}
-            onCreatePersonalToken={() => openDrawer({ kind: 'personal-token' })}
             onCreateServiceAccount={() => openDrawer({ kind: 'service-account' })}
-            onRevokeServiceToken={() => openDrawer({ kind: 'service-token-revoke' })}
+            onIssueServiceToken={(account) => openDrawer({ kind: 'service-token', record: account })}
           />
         ) : section === 'governance' ? (
           <GatewayGovernanceSection
             activeTab={sectionActiveTab}
-            onTabChange={setActiveTab}
+            onTabChange={handleTabChange}
+            manifestTab={
+              canView ? (
+                <Suspense fallback={null}>
+                  <GatewayManifestSection
+                    manifest={manifest}
+                    loading={manifestQuery.isLoading}
+                    fetching={manifestQuery.isFetching}
+                    clients={clients}
+                    filters={manifestFilters}
+                    toolColumns={toolColumns}
+                    canInvoke={canInvoke}
+                    onFiltersChange={setManifestFilters}
+                    onRefresh={() => manifestQuery.refetch()}
+                  />
+                </Suspense>
+              ) : undefined
+            }
             canCreateGrants={canCreateGrants}
             canCreatePolicies={canCreatePolicies}
             canCreateSkills={canCreateSkills}
             grantColumns={grantColumns}
             grants={filteredGrants}
             grantsLoading={grantsQuery.isLoading}
+            grantsFetching={grantsQuery.isFetching}
             grantFilter={grantFilter}
             onGrantFilterChange={setGrantFilter}
+            onRefreshGrants={() => void grantsQuery.refetch()}
             onCreateGrant={() => openDrawer({ kind: 'tool-grant' })}
             policyColumns={policyColumns}
             policies={filteredPolicies}
             policiesLoading={policiesQuery.isLoading}
+            policiesFetching={policiesQuery.isFetching}
             policyFilter={policyFilter}
             onPolicyFilterChange={setPolicyFilter}
+            onRefreshPolicies={() => void policiesQuery.refetch()}
             onCreatePolicy={() => openDrawer({ kind: 'access-policy' })}
             bindingColumns={bindingColumns}
-            bindings={bindings}
+            bindings={filteredBindings}
             bindingsLoading={bindingsQuery.isLoading}
+            bindingsFetching={bindingsQuery.isFetching}
+            bindingFilter={bindingFilter}
+            onBindingFilterChange={setBindingFilter}
+            onRefreshBindings={() => void bindingsQuery.refetch()}
             onCreateBinding={() => openDrawer({ kind: 'skill-binding' })}
             governanceStatus={governanceStatus}
             governanceLoading={governanceQuery.isLoading}
@@ -2805,6 +3151,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             approvalColumns={approvalColumns}
             approvals={approvalRequests}
             approvalsLoading={approvalsQuery.isLoading}
+            approvalsFetching={approvalsQuery.isFetching}
             approvalFilters={approvalFilters}
             clients={clients}
             manifest={manifest}
@@ -2815,10 +3162,26 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
         ) : (
           <GatewayCallLogsSection
             activeTab={sectionActiveTab}
-            onTabChange={setActiveTab}
+            onTabChange={handleTabChange}
+            showLogTabs={showCallLogTabs}
+            operationsCapacityTab={
+              showOperationsTab ? (
+                <Suspense fallback={null}>
+                  <AIProductionOperationsPage embedded tab="capacity" />
+                </Suspense>
+              ) : undefined
+            }
+            operationsEvidenceTab={
+              showOperationsTab ? (
+                <Suspense fallback={null}>
+                  <AIProductionOperationsPage embedded tab="evidence" />
+                </Suspense>
+              ) : undefined
+            }
             columns={auditColumns}
             logs={auditLogs}
             loading={auditQuery.isLoading}
+            fetching={auditQuery.isFetching}
             filters={auditFilters}
             clients={clients}
             manifest={manifest}
@@ -2828,6 +3191,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             modelCallsFetching={modelCallsQuery.isFetching}
             modelCallFilters={modelCallFilters}
             upstreams={upstreams}
+            canAuditView={canView}
             canRelayView={canRelayView}
             onModelCallFiltersChange={setModelCallFilters}
             onRefreshModelCalls={() => void modelCallsQuery.refetch()}
