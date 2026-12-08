@@ -6079,6 +6079,14 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "source": {
+            "enum": [
+              "builtin",
+              "custom",
+              "plugin"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -95506,6 +95514,14 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "source": {
+            "enum": [
+              "builtin",
+              "custom",
+              "plugin"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -96807,7 +96823,7 @@
   "info": {
     "description": "Public OpenSoha core API contract. This first contract focuses on stable cross-repository boundaries: auth, health, runner-facing control-plane callbacks, AI Gateway, and MCP capability discovery. Pod session WebSocket targets and their UID-aware ticket requirements are described separately in x-soha-websocket-paths to preserve HTTP client generation.\n",
     "title": "Soha API",
-    "version": "0.2.5"
+    "version": "0.2.6"
   },
   "openapi": "3.1.0",
   "paths": {
