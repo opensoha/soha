@@ -177,6 +177,12 @@ type Service struct {
 	manifestDelivery    ManifestDelivery
 	referenceManifests  ServiceReferenceManifestConfigurationReader
 	docker              DockerDelivery
+	dockerRuntime       DockerComposeRuntimeReader
+	channelSoftware     ChannelSoftwarePublisher
+	channelObjectStore  ChannelObjectWriter
+	channelAppHosting   ChannelAppHostingPublisher
+	channelSecrets      ChannelSecretResolver
+	channelHTTPClient   ChannelHTTPClientFactory
 	helm                HelmDeliveryDependencies
 }
 

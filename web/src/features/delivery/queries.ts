@@ -21,6 +21,7 @@ import {
 } from './keys'
 import type {
   DeliveryArtifactListParams,
+  DeliveryChannelPublicationListParams,
   DeliveryDocumentKind,
   WorkflowCatalogParams,
   DeliveryExecutionHistoryParams,
@@ -43,6 +44,38 @@ import type {
 const DELIVERY_ARTIFACTS = [...deliveryKeys.all, 'artifacts'] as const
 const DELIVERY_SIGNING_KEYS = [...deliveryKeys.all, 'signing-keys'] as const
 const DELIVERY_RUNNER_IDENTITIES = [...deliveryKeys.all, 'runner-identities'] as const
+const DELIVERY_CHANNEL_PUBLICATIONS = [...deliveryKeys.all, 'channel-publications'] as const
+
+function normalizeChannelPublicationListParams(
+  params: DeliveryChannelPublicationListParams = {},
+): DeliveryChannelPublicationListParams {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const serviceId = params.serviceId?.trim()
+  const releaseBundleId = params.releaseBundleId?.trim()
+  const channelKey = params.channelKey?.trim()
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit) && params.limit > 0
+      ? Math.floor(params.limit)
+      : undefined
+  const offset =
+    typeof params.offset === 'number' && Number.isFinite(params.offset) && params.offset >= 0
+      ? Math.floor(params.offset)
+      : undefined
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(serviceId ? { serviceId } : {}),
+    ...(releaseBundleId ? { releaseBundleId } : {}),
+    ...(params.channelKind ? { channelKind: params.channelKind } : {}),
+    ...(channelKey ? { channelKey } : {}),
+    ...(params.targetEffectiveStatus
+      ? { targetEffectiveStatus: params.targetEffectiveStatus }
+      : {}),
+    ...(limit ? { limit } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+  }
+}
 
 function normalizeArtifactListParams(params: DeliveryArtifactListParams = {}) {
   const applicationId = params.applicationId?.trim()
@@ -87,6 +120,13 @@ export const deliveryAuthorityKeys = {
     all: DELIVERY_RUNNER_IDENTITIES,
     list: () => [...DELIVERY_RUNNER_IDENTITIES, 'list'] as const,
   },
+}
+
+export const deliveryChannelPublicationKeys = {
+  all: DELIVERY_CHANNEL_PUBLICATIONS,
+  list: (params: DeliveryChannelPublicationListParams = {}) =>
+    [...DELIVERY_CHANNEL_PUBLICATIONS, 'list', normalizeChannelPublicationListParams(params)] as const,
+  detail: (id: string) => [...DELIVERY_CHANNEL_PUBLICATIONS, 'detail', normalizeDeliveryId(id)] as const,
 }
 
 export interface DeliveryQueryOptions {
@@ -657,6 +697,24 @@ export const deliveryQueries = {
         enabled,
       }),
   },
+  channelPublications: {
+    list: (params: DeliveryChannelPublicationListParams = {}, enabled = true) => {
+      const normalized = normalizeChannelPublicationListParams(params)
+      return queryOptions({
+        queryKey: deliveryChannelPublicationKeys.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.channelPublications.list(normalized, signal),
+        enabled,
+      })
+    },
+    detail: (id: string, enabled = true) => {
+      const publicationId = normalizeDeliveryId(id)
+      return queryOptions({
+        queryKey: deliveryChannelPublicationKeys.detail(publicationId),
+        queryFn: ({ signal }) => deliveryApi.channelPublications.get(publicationId, signal),
+        enabled: enabled && hasValue(publicationId),
+      })
+    },
+  },
   testing: {
     governanceMatrix: deliveryTestQueries.governance,
   },
@@ -746,6 +804,19 @@ export const deliveryQueries = {
             ? 15_000
             : false,
         refetchIntervalInBackground: false,
+      })
+    },
+    composeRuntime: (app: string, binding: string, service: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(app)
+      const bindingId = normalizeDeliveryId(binding)
+      const serviceId = normalizeDeliveryId(service)
+      return queryOptions({
+        queryKey: deliveryKeys.workloads.composeRuntime(applicationId, bindingId, serviceId),
+        queryFn: ({ signal }) =>
+          deliveryApi.workloads.composeRuntime(applicationId, bindingId, serviceId, signal),
+        enabled: enabled && hasValue(applicationId) && hasValue(bindingId) && hasValue(serviceId),
+        retry: false,
+        retryOnMount: false,
       })
     },
     runtime: (

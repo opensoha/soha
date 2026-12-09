@@ -21,6 +21,10 @@ type artifactTraceRepository interface {
 	ListDeliveryPlansByBundle(ctx context.Context, bundleID string) ([]domaindelivery.DeliveryPlan, error)
 }
 
+type channelPublicationTraceRepository interface {
+	ListChannelPublicationsByFileDigest(context.Context, string, string, int) ([]domaindelivery.ChannelPublication, error)
+}
+
 type traceArtifacts struct {
 	byID     map[string]domaindelivery.ExecutionArtifact
 	byBundle map[string][]domaindelivery.ExecutionArtifact
@@ -48,7 +52,11 @@ func (s *Service) TraceArtifactByDigest(ctx context.Context, principal domainide
 	if err != nil {
 		return domaindelivery.ArtifactTraceResponse{}, err
 	}
-	bundles, err := s.loadTraceBundles(ctx, repo, artifacts, digest, applicationID)
+	publications, err := s.loadTraceChannelPublications(ctx, principal, digest, applicationID)
+	if err != nil {
+		return domaindelivery.ArtifactTraceResponse{}, err
+	}
+	bundles, err := s.loadTraceBundles(ctx, repo, artifacts, publications, digest, applicationID)
 	if err != nil {
 		return domaindelivery.ArtifactTraceResponse{}, err
 	}
@@ -61,7 +69,7 @@ func (s *Service) TraceArtifactByDigest(ctx context.Context, principal domainide
 		if !visible {
 			continue
 		}
-		matches, err := s.traceBundle(ctx, principal, repo, bundle, artifacts, digest)
+		matches, err := s.traceBundle(ctx, principal, repo, bundle, artifacts, publications[bundle.ID], digest)
 		if err != nil {
 			return domaindelivery.ArtifactTraceResponse{}, err
 		}
@@ -106,7 +114,45 @@ func (s *Service) loadTraceArtifacts(ctx context.Context, principal domainidenti
 	return index, nil
 }
 
-func (s *Service) loadTraceBundles(ctx context.Context, repo artifactTraceRepository, artifacts traceArtifacts, digest, applicationID string) ([]domaindelivery.ReleaseBundle, error) {
+func (s *Service) loadTraceChannelPublications(ctx context.Context, principal domainidentity.Principal, digest, applicationID string) (map[string][]domaindelivery.ChannelPublication, error) {
+	repo, ok := s.repository.(channelPublicationTraceRepository)
+	if !ok {
+		return nil, nil
+	}
+	rows, err := repo.ListChannelPublicationsByFileDigest(ctx, digest, applicationID, artifactTraceLimit)
+	if err != nil {
+		return nil, err
+	}
+	byBundle := make(map[string][]domaindelivery.ChannelPublication)
+	for _, pub := range rows {
+		if pub.ReleaseBundleID == "" || !channelPublicationDigestMatches(pub, digest) {
+			continue
+		}
+		visible, err := s.traceScopeVisible(ctx, principal, applicationID, pub.ApplicationID, pub.ApplicationEnvironmentID)
+		if err != nil {
+			return nil, err
+		}
+		if visible {
+			pub.AckTokenHash, pub.AckSecretRef = "", ""
+			byBundle[pub.ReleaseBundleID] = append(byBundle[pub.ReleaseBundleID], pub)
+		}
+	}
+	return byBundle, nil
+}
+
+func channelPublicationDigestMatches(pub domaindelivery.ChannelPublication, digest string) bool {
+	if traceDigestMatches(pub.ManifestDigest, digest) {
+		return true
+	}
+	for _, file := range pub.SelectedFileDigests {
+		if traceDigestMatches(file.SHA256, digest) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) loadTraceBundles(ctx context.Context, repo artifactTraceRepository, artifacts traceArtifacts, publications map[string][]domaindelivery.ChannelPublication, digest, applicationID string) ([]domaindelivery.ReleaseBundle, error) {
 	bundles, err := repo.ListReleaseBundlesByFileDigest(ctx, digest, applicationID, artifactTraceLimit)
 	if err != nil {
 		return nil, err
@@ -115,7 +161,14 @@ func (s *Service) loadTraceBundles(ctx context.Context, repo artifactTraceReposi
 	for _, bundle := range bundles {
 		seen[bundle.ID] = true
 	}
+	candidateIDs := make(map[string]bool, len(artifacts.byBundle)+len(publications))
 	for id := range artifacts.byBundle {
+		candidateIDs[id] = true
+	}
+	for id := range publications {
+		candidateIDs[id] = true
+	}
+	for id := range candidateIDs {
 		if id == "" || seen[id] {
 			continue
 		}
@@ -131,10 +184,20 @@ func (s *Service) loadTraceBundles(ctx context.Context, repo artifactTraceReposi
 	return bundles, nil
 }
 
-func (s *Service) traceBundle(ctx context.Context, principal domainidentity.Principal, repo artifactTraceRepository, bundle domaindelivery.ReleaseBundle, artifacts traceArtifacts, digest string) ([]domaindelivery.ArtifactTraceMatch, error) {
+func (s *Service) traceBundle(ctx context.Context, principal domainidentity.Principal, repo artifactTraceRepository, bundle domaindelivery.ReleaseBundle, artifacts traceArtifacts, publications []domaindelivery.ChannelPublication, digest string) ([]domaindelivery.ArtifactTraceMatch, error) {
+	var scoped []domaindelivery.ChannelPublication
+	for _, pub := range publications {
+		if pub.ApplicationID == bundle.ApplicationID {
+			scoped = append(scoped, pub)
+		}
+	}
 	matches := bundleDigestMatches(bundle, artifacts, digest)
 	if len(matches) == 0 {
-		return nil, nil
+		if len(scoped) == 0 {
+			return nil, nil
+		}
+		bundle.Artifacts = nil
+		matches = append(matches, domaindelivery.ArtifactTraceMatch{ReleaseBundle: bundle})
 	}
 	build, err := s.traceBuild(ctx, principal, bundle)
 	if err != nil {
@@ -150,6 +213,7 @@ func (s *Service) traceBundle(ctx context.Context, principal domainidentity.Prin
 	}
 	for i := range matches {
 		matches[i].Build, matches[i].TestRuns, matches[i].Approvals = build, testRuns, approvals
+		matches[i].ChannelPublications = scoped
 	}
 	return matches, nil
 }

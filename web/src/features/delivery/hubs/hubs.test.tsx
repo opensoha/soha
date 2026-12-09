@@ -98,6 +98,9 @@ vi.mock('../workbench/analysis-page', () => ({
 vi.mock('../release-bundles/list-page', () => ({
   ReleaseBundlesPage: () => <div>ReleaseBundlesStub</div>,
 }))
+vi.mock('../release-bundles/channel-distribution-view', () => ({
+  ChannelDistributionView: () => <div>ChannelDistributionStub</div>,
+}))
 vi.mock('../build-templates/page', () => ({
   BuildTemplatesPage: () => <div>BuildTemplatesStub</div>,
 }))
@@ -159,7 +162,7 @@ async function renderHub(element: ReactNode, initialEntry = '/') {
     )
   })
   await act(async () => {
-    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
   })
   return container
 }
@@ -249,7 +252,7 @@ describe('delivery navigation hubs', () => {
     expect(container.textContent).toContain('AnalysisStub')
   })
 
-  it('switches ArtifactCenterHub tabs and shows honest channel guidance', async () => {
+  it('switches ArtifactCenterHub tabs and loads channel distribution view', async () => {
     const container = await renderHub(<ArtifactCenterHub />, '/delivery/release-bundles')
     expect(container.textContent).toContain('ReleaseBundlesStub')
     const tabs = getTabLabels(container)
@@ -257,7 +260,7 @@ describe('delivery navigation hubs', () => {
     expect(tabs.every((label) => !label.includes('与'))).toBe(true)
 
     await clickTab(container, '渠道分发')
-    expect(container.textContent).toContain('渠道分发暂未接入。')
+    expect(container.textContent).toContain('ChannelDistributionStub')
   })
 
   it('filters TemplateCenterHub tabs by permissions', async () => {

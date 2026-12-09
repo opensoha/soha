@@ -9724,6 +9724,24 @@
         },
         "type": "object"
       },
+      "ArtifactChannelFileSelector": {
+        "additionalProperties": false,
+        "properties": {
+          "arch": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "pathPattern": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "platform": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ArtifactOutputSpec": {
         "additionalProperties": false,
         "description": "Non-OCI build artifact output declaration for file_artifact and app_package build sources.",
@@ -9768,6 +9786,107 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "ArtifactPublishConfiguration": {
+        "additionalProperties": false,
+        "description": "Controlled distribution channel target for executorKind artifact_publish.",
+        "properties": {
+          "allowedWebhookHosts": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "allowPrivateNetwork": {
+            "type": "boolean"
+          },
+          "appHostingAppId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "category": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "channelKey": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "channelKind": {
+            "enum": [
+              "soha_software_library",
+              "object_storage_or_apphosting",
+              "controlled_webhook"
+            ],
+            "type": "string"
+          },
+          "channelName": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "fileSelectors": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactChannelFileSelector"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "probeExpectedStatus": {
+            "maximum": 599,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "probeUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "publicBaseUrl": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "publisher": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "requireChannelAck": {
+            "type": "boolean"
+          },
+          "softwareId": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "softwareName": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "storageIntegrationId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "storagePrefix": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "visibility": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "webhookSecretRef": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "webhookUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelKind"
+        ],
         "type": "object"
       },
       "AssistantMeshActionEnvelope": {
@@ -17890,6 +18009,12 @@
           "build": {
             "$ref": "#/components/schemas/DeliveryArtifactTraceBuildSummary"
           },
+          "channelPublications": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChannelPublication"
+            },
+            "type": "array"
+          },
           "packageFile": {
             "$ref": "#/components/schemas/DeliveryBundlePackageFile"
           },
@@ -18905,6 +19030,317 @@
         ],
         "type": "object"
       },
+      "DeliveryChannelAckRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "downloadUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "errorMessage": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "externalReferenceId": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "externalUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "previewUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "published_visible",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "verificationStatus": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelPublication": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "channelKey": {
+            "type": "string"
+          },
+          "channelKind": {
+            "enum": [
+              "soha_software_library",
+              "object_storage_or_apphosting",
+              "controlled_webhook"
+            ],
+            "type": "string"
+          },
+          "channelName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "deliveryPlanId": {
+            "type": "string"
+          },
+          "downloadUrl": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "executionStatus": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "canceled"
+            ],
+            "type": "string"
+          },
+          "executionTaskId": {
+            "type": "string"
+          },
+          "externalReferenceId": {
+            "type": "string"
+          },
+          "externalUrl": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastProbeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "manifestDigest": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StructuredJSONValue"
+            },
+            "type": "object"
+          },
+          "previewUrl": {
+            "type": "string"
+          },
+          "probeUrl": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "selectedFileDigests": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChannelSelectedFile"
+            },
+            "type": "array"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "targetEffectiveStatus": {
+            "enum": [
+              "pending",
+              "pending_channel_ack",
+              "published_visible",
+              "withdrawn",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verificationStatus": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "withdrawnAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId",
+          "channelKind",
+          "executionStatus",
+          "targetEffectiveStatus",
+          "verificationStatus",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelPublicationEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryChannelPublication"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelPublicationListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChannelPublication"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelPublishRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "applicationId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "releaseNotes": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "selectedFilePaths": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "serviceId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "targetId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelSelectedFile": {
+        "additionalProperties": false,
+        "properties": {
+          "appVersion": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "artifactId": {
+            "type": "string"
+          },
+          "downloadUrl": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelWithdrawRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "DeliveryChecklistItem": {
         "additionalProperties": false,
         "properties": {
@@ -18958,6 +19394,198 @@
         "required": [
           "key",
           "passed"
+        ],
+        "type": "object"
+      },
+      "DeliveryComposeContainer": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "type": "string"
+          },
+          "cpuPercent": {
+            "type": "number"
+          },
+          "healthStatus": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "imageDigest": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "logsStreamUrl": {
+            "type": "string"
+          },
+          "memoryBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryComposeEndpoint"
+            },
+            "type": "array"
+          },
+          "restartCount": {
+            "type": "integer"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "terminalUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "serviceName",
+          "status",
+          "restartCount"
+        ],
+        "type": "object"
+      },
+      "DeliveryComposeEndpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "containerPort": {
+            "type": "integer"
+          },
+          "domainName": {
+            "type": "string"
+          },
+          "hostIp": {
+            "type": "string"
+          },
+          "hostPort": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "internal",
+              "external"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "scope",
+          "url"
+        ],
+        "type": "object"
+      },
+      "DeliveryComposeRuntime": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "canDeploy": {
+            "type": "boolean"
+          },
+          "canOpenTerminal": {
+            "type": "boolean"
+          },
+          "canViewLogs": {
+            "type": "boolean"
+          },
+          "configFileMounts": {
+            "items": {
+              "$ref": "#/components/schemas/DockerConfigFileMount"
+            },
+            "type": "array"
+          },
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryComposeContainer"
+            },
+            "type": "array"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryComposeEndpoint"
+            },
+            "type": "array"
+          },
+          "hostId": {
+            "type": "string"
+          },
+          "hostName": {
+            "type": "string"
+          },
+          "hostStatus": {
+            "type": "string"
+          },
+          "lastDeployedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "projectSlug": {
+            "type": "string"
+          },
+          "projectStatus": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "serviceId",
+          "targetId",
+          "hostId",
+          "projectId",
+          "projectName",
+          "projectStatus",
+          "containers",
+          "endpoints"
+        ],
+        "type": "object"
+      },
+      "DeliveryComposeRuntimeEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryComposeRuntime"
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -25422,6 +26050,31 @@
         ],
         "type": "object"
       },
+      "DockerConfigFileMount": {
+        "additionalProperties": false,
+        "description": "Controlled config file artifact synced from a verified file_artifact release bundle into a bounded Compose config path.",
+        "properties": {
+          "mode": {
+            "pattern": "^0?[0-7]{3,4}$",
+            "type": "string"
+          },
+          "releaseBundleFilePath": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetRelativePath": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "releaseBundleFilePath",
+          "targetRelativePath"
+        ],
+        "type": "object"
+      },
       "DockerConfigurationChange": {
         "additionalProperties": false,
         "description": "Replace one explicit top-level configuration field using exactly one typed value. Unsupported target fields, duplicate fields, nulls and runtime/identity fields are rejected. Empty strings/objects clear supported fields; TTL zero clears expiry and zero host ports restore the documented defaults 20000/39999.",
@@ -26009,6 +26662,13 @@
         "additionalProperties": false,
         "description": "A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests.",
         "properties": {
+          "configFileMounts": {
+            "items": {
+              "$ref": "#/components/schemas/DockerConfigFileMount"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
           "hostId": {
             "minLength": 1,
             "type": "string"
@@ -26046,6 +26706,14 @@
           "applicationId": {
             "minLength": 1,
             "type": "string"
+          },
+          "configFileDigests": {
+            "additionalProperties": {
+              "pattern": "^sha256:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
           },
           "deliveryPlanId": {
             "minLength": 1,
@@ -82472,6 +83140,9 @@
           "applicationEnvironmentId": {
             "type": "string"
           },
+          "artifactPublish": {
+            "$ref": "#/components/schemas/ArtifactPublishConfiguration"
+          },
           "clusterId": {
             "type": "string"
           },
@@ -82551,6 +83222,9 @@
       "ReleaseTargetInput": {
         "additionalProperties": false,
         "properties": {
+          "artifactPublish": {
+            "$ref": "#/components/schemas/ArtifactPublishConfiguration"
+          },
           "clusterId": {
             "type": "string"
           },
@@ -115807,6 +116481,54 @@
         }
       }
     },
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-runtime": {
+      "get": {
+        "operationId": "getApplicationServiceComposeRuntime",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationID"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationEnvironmentID"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryComposeRuntimeEnvelope"
+                }
+              }
+            },
+            "description": "Read-only Docker Compose runtime projection for a delivery service including containers, published ports, endpoints, and authorized log/terminal links."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Applications",
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.view",
+            "docker.projects.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/pods": {
       "get": {
         "operationId": "getApplicationServicePods",
@@ -137599,6 +138321,348 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.applications.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/channel-publications": {
+      "get": {
+        "operationId": "listDeliveryChannelPublications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationEnvironmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "releaseBundleId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channelKind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soha_software_library",
+                "object_storage_or_apphosting",
+                "controlled_webhook"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channelKey",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetEffectiveStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "pending_channel_ack",
+                "published_visible",
+                "withdrawn",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationListEnvelope"
+                }
+              }
+            },
+            "description": "Scoped artifact channel publication records with three-state status and selected file digests."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "publishDeliveryChannelArtifact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryChannelPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Published verified artifact bundle to a controlled distribution channel after governance checks."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/channel-publications/{publicationID}": {
+      "get": {
+        "operationId": "getDeliveryChannelPublication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicationID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Single channel publication record."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/channel-publications/{publicationID}/ack": {
+      "post": {
+        "operationId": "acknowledgeDeliveryChannelPublication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicationID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryChannelAckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Verified external channel acknowledgment transitioning pending_channel_ack to published_visible or failed."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "tags": [
+          "Delivery"
+        ]
+      }
+    },
+    "/delivery/channel-publications/{publicationID}/reprobe": {
+      "post": {
+        "operationId": "reprobeDeliveryChannelPublication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicationID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Re-probed channel visibility and updated publication status."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/channel-publications/{publicationID}/withdraw": {
+      "post": {
+        "operationId": "withdrawDeliveryChannelPublication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicationID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryChannelWithdrawRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Withdrawn channel publication display."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
           ],
           "mode": "all"
         }

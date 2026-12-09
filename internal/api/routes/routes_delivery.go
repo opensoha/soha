@@ -30,6 +30,11 @@ func registerDeliveryArtifactRoutes(protected gin.IRoutes, handler *apiHandlers.
 	protected.GET("/delivery/runner-identities", handler.ListRunnerIdentities)
 	protected.PUT("/delivery/runner-identities/:agentID", handler.UpsertRunnerIdentity)
 	protected.DELETE("/delivery/runner-identities/:agentID", handler.DeleteRunnerIdentity)
+	protected.GET("/delivery/channel-publications", handler.ListChannelPublications)
+	protected.POST("/delivery/channel-publications", handler.PublishChannelArtifact)
+	protected.GET("/delivery/channel-publications/:publicationID", handler.GetChannelPublication)
+	protected.POST("/delivery/channel-publications/:publicationID/reprobe", handler.ReprobeChannelPublication)
+	protected.POST("/delivery/channel-publications/:publicationID/withdraw", handler.WithdrawChannelPublication)
 }
 
 func registerDeliveryTestingRoutes(protected gin.IRoutes, handler *apiHandlers.DeliveryTestingHandler) {
@@ -203,6 +208,7 @@ func registerDeliveryApplicationRoutes(protected gin.IRoutes, deps Dependencies)
 	protected.GET("/applications/:applicationID/application-environments", deps.Delivery.ListApplicationEnvironmentNavigation)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/runtime-summary", deps.Delivery.GetApplicationEnvironmentRuntimeSummary)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/services/:serviceID/pods", deps.Delivery.GetApplicationServicePods)
+	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/services/:serviceID/compose-runtime", deps.Delivery.GetApplicationServiceComposeRuntime)
 	protected.PUT("/applications/:applicationID/application-environments/:applicationEnvironmentID/workflow", deps.Catalog.SaveApplicationWorkflow)
 	protected.POST("/applications/:applicationID/delivery-actions", deps.Delivery.TriggerApplicationDeliveryAction)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/workloads/:workloadName/runtime", deps.Delivery.GetApplicationWorkloadRuntimeDetail)

@@ -262,7 +262,8 @@ describe('delivery route manifest', () => {
         permissionKeysAny: [
           'delivery.release-bundles.view',
           'delivery.execution-tasks.view',
-          'delivery.release-board.view',
+          'delivery.workflows.view',
+          'delivery.applications.view',
         ],
       },
       {

@@ -3929,6 +3929,30 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+  /applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-runtime:
+    get:
+      tags: [ Applications, Delivery ]
+      operationId: getApplicationServiceComposeRuntime
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.view, docker.projects.view ]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationID"
+        - $ref: "#/components/parameters/ApplicationEnvironmentID"
+        - $ref: "#/components/parameters/ServiceID"
+      responses:
+        "200":
+          description: Read-only Docker Compose runtime projection for a delivery service including containers, published ports, endpoints, and authorized log/terminal links.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryComposeRuntimeEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /applications/{applicationID}/application-environments/{applicationEnvironmentID}/workflow:
     put:
       tags: [ Applications, Delivery ]
@@ -8180,6 +8204,182 @@ paths:
         "204":
           description: Deleted trusted runner identity.
         "404":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryChannelPublications
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.release-bundles.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: serviceId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: releaseBundleId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: channelKind
+          in: query
+          required: false
+          schema: { type: string, enum: [ soha_software_library, object_storage_or_apphosting, controlled_webhook ] }
+        - name: channelKey
+          in: query
+          required: false
+          schema: { type: string }
+        - name: targetEffectiveStatus
+          in: query
+          required: false
+          schema: { type: string, enum: [ pending, pending_channel_ack, published_visible, withdrawn, failed ] }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Scoped artifact channel publication records with three-state status and selected file digests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationListEnvelope"
+    post:
+      tags: [ Delivery ]
+      operationId: publishDeliveryChannelArtifact
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChannelPublishRequest"
+      responses:
+        "201":
+          description: Published verified artifact bundle to a controlled distribution channel after governance checks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications/{publicationID}:
+    get:
+      tags: [ Delivery ]
+      operationId: getDeliveryChannelPublication
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.release-bundles.view ]
+      parameters:
+        - name: publicationID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Single channel publication record.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications/{publicationID}/reprobe:
+    post:
+      tags: [ Delivery ]
+      operationId: reprobeDeliveryChannelPublication
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - name: publicationID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Re-probed channel visibility and updated publication status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications/{publicationID}/withdraw:
+    post:
+      tags: [ Delivery ]
+      operationId: withdrawDeliveryChannelPublication
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - name: publicationID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChannelWithdrawRequest"
+      responses:
+        "200":
+          description: Withdrawn channel publication display.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications/{publicationID}/ack:
+    post:
+      tags: [ Delivery ]
+      operationId: acknowledgeDeliveryChannelPublication
+      security: []
+      parameters:
+        - name: publicationID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChannelAckRequest"
+      responses:
+        "200":
+          description: Verified external channel acknowledgment transitioning pending_channel_ack to published_visible or failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
           $ref: "#/components/responses/Error"
   /delivery/execution-tasks:
     get:
@@ -54703,6 +54903,7 @@ components:
           description: Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
         docker: { $ref: "#/components/schemas/DockerDeliveryConfiguration" }
         helm: { $ref: "#/components/schemas/HelmDeliveryConfiguration" }
+        artifactPublish: { $ref: "#/components/schemas/ArtifactPublishConfiguration" }
         id:
           type: string
         applicationEnvironmentId:
@@ -54751,6 +54952,7 @@ components:
           description: Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
         docker: { $ref: "#/components/schemas/DockerDeliveryConfiguration" }
         helm: { $ref: "#/components/schemas/HelmDeliveryConfiguration" }
+        artifactPublish: { $ref: "#/components/schemas/ArtifactPublishConfiguration" }
         id:
           type: string
         clusterId:
@@ -54782,6 +54984,15 @@ components:
         enabled:
           type: boolean
       additionalProperties: false
+    DockerConfigFileMount:
+      type: object
+      description: Controlled config file artifact synced from a verified file_artifact release bundle into a bounded Compose config path.
+      required: [ releaseBundleFilePath, targetRelativePath ]
+      properties:
+        releaseBundleFilePath: { type: string, minLength: 1, maxLength: 256 }
+        targetRelativePath: { type: string, minLength: 1, maxLength: 256 }
+        mode: { type: string, pattern: '^0?[0-7]{3,4}$' }
+      additionalProperties: false
     DockerDeliveryConfiguration:
       type: object
       description: A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests.
@@ -54795,6 +55006,51 @@ components:
           maxProperties: 100
           description: Compose service name to application container name in the release bundle.
           additionalProperties: { type: string, minLength: 1 }
+        configFileMounts:
+          type: array
+          maxItems: 32
+          items: { $ref: "#/components/schemas/DockerConfigFileMount" }
+      additionalProperties: false
+    ArtifactChannelFileSelector:
+      type: object
+      properties:
+        platform: { type: string, maxLength: 64 }
+        arch: { type: string, maxLength: 64 }
+        pathPattern: { type: string, maxLength: 256 }
+      additionalProperties: false
+    ArtifactPublishConfiguration:
+      type: object
+      description: Controlled distribution channel target for executorKind artifact_publish.
+      required: [ channelKind ]
+      properties:
+        channelKind:
+          type: string
+          enum: [ soha_software_library, object_storage_or_apphosting, controlled_webhook ]
+        channelKey: { type: string, maxLength: 64 }
+        channelName: { type: string, maxLength: 128 }
+        fileSelectors:
+          type: array
+          maxItems: 32
+          items: { $ref: "#/components/schemas/ArtifactChannelFileSelector" }
+        softwareId: { type: string, maxLength: 64 }
+        softwareName: { type: string, maxLength: 128 }
+        publisher: { type: string, maxLength: 128 }
+        category: { type: string, maxLength: 64 }
+        visibility: { type: string, maxLength: 32 }
+        storageIntegrationId: { type: string, maxLength: 128 }
+        storagePrefix: { type: string, maxLength: 256 }
+        appHostingAppId: { type: string, maxLength: 128 }
+        publicBaseUrl: { type: string, maxLength: 512 }
+        webhookUrl: { type: string, maxLength: 2048 }
+        webhookSecretRef: { type: string, maxLength: 256 }
+        allowedWebhookHosts:
+          type: array
+          maxItems: 32
+          items: { type: string, minLength: 1, maxLength: 255 }
+        allowPrivateNetwork: { type: boolean }
+        requireChannelAck: { type: boolean }
+        probeUrl: { type: string, maxLength: 2048 }
+        probeExpectedStatus: { type: integer, minimum: 100, maximum: 599 }
       additionalProperties: false
     DockerDeliverySnapshot:
       type: object
@@ -54823,6 +55079,10 @@ components:
           minProperties: 1
           maxProperties: 100
           additionalProperties: { type: string, minLength: 1 }
+        configFileDigests:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
       additionalProperties: false
     RegistryConnectionMetadata:
       type: object
@@ -60527,6 +60787,189 @@ components:
         approvals:
           type: array
           items: { $ref: "#/components/schemas/DeliveryArtifactTraceApprovalSummary" }
+        channelPublications:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChannelPublication" }
+      additionalProperties: false
+    DeliveryComposeEndpoint:
+      type: object
+      required: [ name, scope, url ]
+      properties:
+        name: { type: string }
+        scope: { type: string, enum: [ internal, external ] }
+        url: { type: string }
+        protocol: { type: string }
+        hostIp: { type: string }
+        hostPort: { type: integer }
+        containerPort: { type: integer }
+        domainName: { type: string }
+      additionalProperties: false
+    DeliveryComposeContainer:
+      type: object
+      required: [ id, serviceName, status, restartCount ]
+      properties:
+        id: { type: string }
+        serviceName: { type: string }
+        containerId: { type: string }
+        image: { type: string }
+        imageDigest: { type: string }
+        status: { type: string }
+        healthStatus: { type: string }
+        restartCount: { type: integer }
+        cpuPercent: { type: number }
+        memoryBytes: { type: integer, format: int64 }
+        ports:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryComposeEndpoint" }
+        lastSeenAt: { type: string, format: date-time }
+        logsStreamUrl: { type: string }
+        terminalUrl: { type: string }
+      additionalProperties: false
+    DeliveryComposeRuntime:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, serviceId, targetId, hostId, projectId, projectName, projectStatus, containers, endpoints ]
+      properties:
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        hostId: { type: string }
+        hostName: { type: string }
+        hostStatus: { type: string }
+        projectId: { type: string }
+        projectName: { type: string }
+        projectSlug: { type: string }
+        projectStatus: { type: string }
+        lastDeployedAt: { type: string, format: date-time }
+        canViewLogs: { type: boolean }
+        canOpenTerminal: { type: boolean }
+        canDeploy: { type: boolean }
+        configFileMounts:
+          type: array
+          items: { $ref: "#/components/schemas/DockerConfigFileMount" }
+        containers:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryComposeContainer" }
+        endpoints:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryComposeEndpoint" }
+      additionalProperties: false
+    DeliveryComposeRuntimeEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryComposeRuntime" }
+      additionalProperties: false
+    DeliveryChannelSelectedFile:
+      type: object
+      required: [ path, sha256, sizeBytes ]
+      properties:
+        artifactId: { type: string }
+        path: { type: string }
+        platform: { type: string }
+        arch: { type: string }
+        appVersion: { type: string }
+        sha256: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        downloadUrl: { type: string }
+      additionalProperties: false
+    DeliveryChannelPublication:
+      type: object
+      required: [ id, applicationId, applicationEnvironmentId, releaseBundleId, channelKind, executionStatus, targetEffectiveStatus, verificationStatus, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        releaseBundleId: { type: string }
+        deliveryPlanId: { type: string }
+        executionTaskId: { type: string }
+        channelKind:
+          type: string
+          enum: [ soha_software_library, object_storage_or_apphosting, controlled_webhook ]
+        channelKey: { type: string }
+        channelName: { type: string }
+        version: { type: string }
+        manifestDigest: { type: string }
+        selectedFileDigests:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChannelSelectedFile" }
+        executionStatus:
+          type: string
+          enum: [ queued, running, completed, failed, canceled ]
+        targetEffectiveStatus:
+          type: string
+          enum: [ pending, pending_channel_ack, published_visible, withdrawn, failed ]
+        verificationStatus:
+          type: string
+          enum: [ pending, passed, failed ]
+        externalReferenceId: { type: string }
+        externalUrl: { type: string }
+        downloadUrl: { type: string }
+        previewUrl: { type: string }
+        probeUrl: { type: string }
+        lastProbeAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time }
+        withdrawnAt: { type: string, format: date-time }
+        errorMessage: { type: string }
+        metadata:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/StructuredJSONValue" }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryChannelPublicationEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryChannelPublication" }
+      additionalProperties: false
+    DeliveryChannelPublicationListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChannelPublication" }
+      additionalProperties: false
+    DeliveryChannelPublishRequest:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, releaseBundleId ]
+      properties:
+        applicationId: { type: string, minLength: 1, maxLength: 128 }
+        applicationEnvironmentId: { type: string, minLength: 1, maxLength: 128 }
+        serviceId: { type: string, maxLength: 128 }
+        targetId: { type: string, maxLength: 128 }
+        releaseBundleId: { type: string, minLength: 1, maxLength: 128 }
+        version: { type: string, maxLength: 128 }
+        releaseNotes: { type: string, maxLength: 4000 }
+        selectedFilePaths:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 256 }
+      additionalProperties: false
+    DeliveryChannelWithdrawRequest:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 1000 }
+      additionalProperties: false
+    DeliveryChannelAckRequest:
+      type: object
+      required: [ status ]
+      properties:
+        status:
+          type: string
+          enum: [ published_visible, failed ]
+        verificationStatus:
+          type: string
+          enum: [ pending, passed, failed ]
+        externalReferenceId: { type: string, maxLength: 256 }
+        externalUrl: { type: string, maxLength: 2048 }
+        downloadUrl: { type: string, maxLength: 2048 }
+        previewUrl: { type: string, maxLength: 2048 }
+        errorMessage: { type: string, maxLength: 1000 }
       additionalProperties: false
     DeliveryArtifactTraceResponse:
       type: object

@@ -61,6 +61,14 @@ const ReferencedPodSessions = lazy(async () => {
   const module = await import('./referenced-pod-sessions')
   return { default: module.ReferencedPodSessions }
 })
+const ComposeServicePanel = lazy(async () => {
+  const module = await import('./compose-service-panel')
+  return { default: module.ComposeServicePanel }
+})
+const AppChannelServicePanel = lazy(async () => {
+  const module = await import('./app-channel-service-panel')
+  return { default: module.AppChannelServicePanel }
+})
 
 const { Text } = Typography
 function isWritableLocalTarget(target: ReleaseTarget) {
@@ -251,6 +259,24 @@ export function ApplicationServiceStage({
       target.executorKind === 'manifest_ssa' &&
       (target.serviceId || target.metadata?.serviceId) === focusedService.id,
   )
+  const focusedServiceTargets = (
+    activeRuntimeBinding?.targets ??
+    activeEnvironment?.targets ??
+    []
+  ).filter(
+    (target) =>
+      Boolean(focusedService) &&
+      target.enabled &&
+      (target.serviceId || target.metadata?.serviceId) === focusedService?.id,
+  )
+  const isComposeService = focusedServiceTargets.some(
+    (target) => target.executorKind === 'docker_compose',
+  )
+  const artifactPublishTargets = focusedServiceTargets.filter(
+    (target) => target.executorKind === 'artifact_publish',
+  )
+  const isArtifactPublishService = !isComposeService && artifactPublishTargets.length > 0
+  const canViewDockerRuntime = hasPermission(permissionSnapshot, 'docker.projects.view')
   const selectedManifestDeployments = (activeEnvironment?.manifestDeployments ?? []).filter(
     (deployment) => manifestTargets.some((target) => target.configRef === deployment.bindingId),
   )
@@ -589,7 +615,11 @@ export function ApplicationServiceStage({
               items={[
                 {
                   key: 'pods',
-                  label: (
+                  label: isComposeService ? (
+                    '容器'
+                  ) : isArtifactPublishService ? (
+                    '渠道版本'
+                  ) : (
                     <>
                       Pods
                       {podCount !== undefined && !hasOtherPodSources ? (
@@ -896,6 +926,28 @@ export function ApplicationServiceStage({
                     bordered={false}
                     kind="no-permission"
                     title="无运行态查看权限"
+                  />
+                ) : isComposeService &&
+                  focusedService &&
+                  activeEnvironmentId &&
+                  podView === 'pods' ? (
+                  <ComposeServicePanel
+                    applicationId={application.id}
+                    applicationEnvironmentId={activeEnvironmentId}
+                    serviceId={focusedService.id}
+                    canViewDockerRuntime={canViewDockerRuntime}
+                  />
+                ) : isArtifactPublishService &&
+                  focusedService &&
+                  activeEnvironmentId &&
+                  podView === 'pods' ? (
+                  <AppChannelServicePanel
+                    applicationId={application.id}
+                    applicationEnvironmentId={activeEnvironmentId}
+                    serviceId={focusedService.id}
+                    targets={artifactPublishTargets}
+                    canPublish={canTriggerRelease}
+                    onOpenChannelHub={() => navigate('/delivery/release-bundles?view=channels')}
                   />
                 ) : focusedReference && podView === 'pods' ? (
                   source ? (

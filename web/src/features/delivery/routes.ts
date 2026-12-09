@@ -360,7 +360,7 @@ export const deliveryRoutes = defineRoutes([
       id: 'release-bundles',
       path: '/delivery/release-bundles',
       title: '制品中心',
-      description: '不可变版本包、SHA-256 反查与受权下载（渠道分发在 B4a 接入）',
+      description: '不可变版本包、SHA-256 反查、受权下载与多渠道分发',
       icon: 'IconInbox',
       group: 'delivery',
       requiresAuth: true,

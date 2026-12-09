@@ -1173,6 +1173,27 @@ func (e ApplicationServicePodsStatus) Valid() bool {
 	}
 }
 
+// Defines values for ArtifactPublishConfigurationChannelKind.
+const (
+	ArtifactPublishConfigurationChannelKindControlledWebhook         ArtifactPublishConfigurationChannelKind = "controlled_webhook"
+	ArtifactPublishConfigurationChannelKindObjectStorageOrApphosting ArtifactPublishConfigurationChannelKind = "object_storage_or_apphosting"
+	ArtifactPublishConfigurationChannelKindSohaSoftwareLibrary       ArtifactPublishConfigurationChannelKind = "soha_software_library"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactPublishConfigurationChannelKind enum.
+func (e ArtifactPublishConfigurationChannelKind) Valid() bool {
+	switch e {
+	case ArtifactPublishConfigurationChannelKindControlledWebhook:
+		return true
+	case ArtifactPublishConfigurationChannelKindObjectStorageOrApphosting:
+		return true
+	case ArtifactPublishConfigurationChannelKindSohaSoftwareLibrary:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssistantMeshAssetKind.
 const (
 	AssistantMeshAssetKindExperienceCard AssistantMeshAssetKind = "experience_card"
@@ -3402,6 +3423,159 @@ func (e DeliveryBuildVariableSchemaType) Valid() bool {
 	case DeliveryBuildVariableSchemaTypeNumber:
 		return true
 	case DeliveryBuildVariableSchemaTypeString:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelAckRequestStatus.
+const (
+	DeliveryChannelAckRequestStatusFailed           DeliveryChannelAckRequestStatus = "failed"
+	DeliveryChannelAckRequestStatusPublishedVisible DeliveryChannelAckRequestStatus = "published_visible"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelAckRequestStatus enum.
+func (e DeliveryChannelAckRequestStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelAckRequestStatusFailed:
+		return true
+	case DeliveryChannelAckRequestStatusPublishedVisible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelAckRequestVerificationStatus.
+const (
+	DeliveryChannelAckRequestVerificationStatusFailed  DeliveryChannelAckRequestVerificationStatus = "failed"
+	DeliveryChannelAckRequestVerificationStatusPassed  DeliveryChannelAckRequestVerificationStatus = "passed"
+	DeliveryChannelAckRequestVerificationStatusPending DeliveryChannelAckRequestVerificationStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelAckRequestVerificationStatus enum.
+func (e DeliveryChannelAckRequestVerificationStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelAckRequestVerificationStatusFailed:
+		return true
+	case DeliveryChannelAckRequestVerificationStatusPassed:
+		return true
+	case DeliveryChannelAckRequestVerificationStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelPublicationChannelKind.
+const (
+	DeliveryChannelPublicationChannelKindControlledWebhook         DeliveryChannelPublicationChannelKind = "controlled_webhook"
+	DeliveryChannelPublicationChannelKindObjectStorageOrApphosting DeliveryChannelPublicationChannelKind = "object_storage_or_apphosting"
+	DeliveryChannelPublicationChannelKindSohaSoftwareLibrary       DeliveryChannelPublicationChannelKind = "soha_software_library"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelPublicationChannelKind enum.
+func (e DeliveryChannelPublicationChannelKind) Valid() bool {
+	switch e {
+	case DeliveryChannelPublicationChannelKindControlledWebhook:
+		return true
+	case DeliveryChannelPublicationChannelKindObjectStorageOrApphosting:
+		return true
+	case DeliveryChannelPublicationChannelKindSohaSoftwareLibrary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelPublicationExecutionStatus.
+const (
+	DeliveryChannelPublicationExecutionStatusCanceled  DeliveryChannelPublicationExecutionStatus = "canceled"
+	DeliveryChannelPublicationExecutionStatusCompleted DeliveryChannelPublicationExecutionStatus = "completed"
+	DeliveryChannelPublicationExecutionStatusFailed    DeliveryChannelPublicationExecutionStatus = "failed"
+	DeliveryChannelPublicationExecutionStatusQueued    DeliveryChannelPublicationExecutionStatus = "queued"
+	DeliveryChannelPublicationExecutionStatusRunning   DeliveryChannelPublicationExecutionStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelPublicationExecutionStatus enum.
+func (e DeliveryChannelPublicationExecutionStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelPublicationExecutionStatusCanceled:
+		return true
+	case DeliveryChannelPublicationExecutionStatusCompleted:
+		return true
+	case DeliveryChannelPublicationExecutionStatusFailed:
+		return true
+	case DeliveryChannelPublicationExecutionStatusQueued:
+		return true
+	case DeliveryChannelPublicationExecutionStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelPublicationTargetEffectiveStatus.
+const (
+	DeliveryChannelPublicationTargetEffectiveStatusFailed            DeliveryChannelPublicationTargetEffectiveStatus = "failed"
+	DeliveryChannelPublicationTargetEffectiveStatusPending           DeliveryChannelPublicationTargetEffectiveStatus = "pending"
+	DeliveryChannelPublicationTargetEffectiveStatusPendingChannelAck DeliveryChannelPublicationTargetEffectiveStatus = "pending_channel_ack"
+	DeliveryChannelPublicationTargetEffectiveStatusPublishedVisible  DeliveryChannelPublicationTargetEffectiveStatus = "published_visible"
+	DeliveryChannelPublicationTargetEffectiveStatusWithdrawn         DeliveryChannelPublicationTargetEffectiveStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelPublicationTargetEffectiveStatus enum.
+func (e DeliveryChannelPublicationTargetEffectiveStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelPublicationTargetEffectiveStatusFailed:
+		return true
+	case DeliveryChannelPublicationTargetEffectiveStatusPending:
+		return true
+	case DeliveryChannelPublicationTargetEffectiveStatusPendingChannelAck:
+		return true
+	case DeliveryChannelPublicationTargetEffectiveStatusPublishedVisible:
+		return true
+	case DeliveryChannelPublicationTargetEffectiveStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelPublicationVerificationStatus.
+const (
+	DeliveryChannelPublicationVerificationStatusFailed  DeliveryChannelPublicationVerificationStatus = "failed"
+	DeliveryChannelPublicationVerificationStatusPassed  DeliveryChannelPublicationVerificationStatus = "passed"
+	DeliveryChannelPublicationVerificationStatusPending DeliveryChannelPublicationVerificationStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelPublicationVerificationStatus enum.
+func (e DeliveryChannelPublicationVerificationStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelPublicationVerificationStatusFailed:
+		return true
+	case DeliveryChannelPublicationVerificationStatusPassed:
+		return true
+	case DeliveryChannelPublicationVerificationStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryComposeEndpointScope.
+const (
+	DeliveryComposeEndpointScopeExternal DeliveryComposeEndpointScope = "external"
+	DeliveryComposeEndpointScopeInternal DeliveryComposeEndpointScope = "internal"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryComposeEndpointScope enum.
+func (e DeliveryComposeEndpointScope) Valid() bool {
+	switch e {
+	case DeliveryComposeEndpointScopeExternal:
+		return true
+	case DeliveryComposeEndpointScopeInternal:
 		return true
 	default:
 		return false
@@ -17378,25 +17552,25 @@ func (e WorkbenchToolStartedEventType) Valid() bool {
 
 // Defines values for WorkbenchUpdateSessionRequestMode.
 const (
-	WorkbenchUpdateSessionRequestModeGeneral          WorkbenchUpdateSessionRequestMode = "general"
-	WorkbenchUpdateSessionRequestModeInspectionReview WorkbenchUpdateSessionRequestMode = "inspection_review"
-	WorkbenchUpdateSessionRequestModePerformance      WorkbenchUpdateSessionRequestMode = "performance"
-	WorkbenchUpdateSessionRequestModeRootCause        WorkbenchUpdateSessionRequestMode = "root_cause"
-	WorkbenchUpdateSessionRequestModeTrace            WorkbenchUpdateSessionRequestMode = "trace"
+	General          WorkbenchUpdateSessionRequestMode = "general"
+	InspectionReview WorkbenchUpdateSessionRequestMode = "inspection_review"
+	Performance      WorkbenchUpdateSessionRequestMode = "performance"
+	RootCause        WorkbenchUpdateSessionRequestMode = "root_cause"
+	Trace            WorkbenchUpdateSessionRequestMode = "trace"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchUpdateSessionRequestMode enum.
 func (e WorkbenchUpdateSessionRequestMode) Valid() bool {
 	switch e {
-	case WorkbenchUpdateSessionRequestModeGeneral:
+	case General:
 		return true
-	case WorkbenchUpdateSessionRequestModeInspectionReview:
+	case InspectionReview:
 		return true
-	case WorkbenchUpdateSessionRequestModePerformance:
+	case Performance:
 		return true
-	case WorkbenchUpdateSessionRequestModeRootCause:
+	case RootCause:
 		return true
-	case WorkbenchUpdateSessionRequestModeTrace:
+	case Trace:
 		return true
 	default:
 		return false
@@ -18894,6 +19068,54 @@ func (e SearchWorkbenchMessagesParamsWorkspace) Valid() bool {
 	case SearchWorkbenchMessagesParamsWorkspaceChat:
 		return true
 	case SearchWorkbenchMessagesParamsWorkspaceHeya:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDeliveryChannelPublicationsParamsChannelKind.
+const (
+	ControlledWebhook         ListDeliveryChannelPublicationsParamsChannelKind = "controlled_webhook"
+	ObjectStorageOrApphosting ListDeliveryChannelPublicationsParamsChannelKind = "object_storage_or_apphosting"
+	SohaSoftwareLibrary       ListDeliveryChannelPublicationsParamsChannelKind = "soha_software_library"
+)
+
+// Valid indicates whether the value is a known member of the ListDeliveryChannelPublicationsParamsChannelKind enum.
+func (e ListDeliveryChannelPublicationsParamsChannelKind) Valid() bool {
+	switch e {
+	case ControlledWebhook:
+		return true
+	case ObjectStorageOrApphosting:
+		return true
+	case SohaSoftwareLibrary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDeliveryChannelPublicationsParamsTargetEffectiveStatus.
+const (
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusFailed            ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "failed"
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPending           ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "pending"
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPendingChannelAck ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "pending_channel_ack"
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPublishedVisible  ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "published_visible"
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusWithdrawn         ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ListDeliveryChannelPublicationsParamsTargetEffectiveStatus enum.
+func (e ListDeliveryChannelPublicationsParamsTargetEffectiveStatus) Valid() bool {
+	switch e {
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusFailed:
+		return true
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPending:
+		return true
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPendingChannelAck:
+		return true
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPublishedVisible:
+		return true
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusWithdrawn:
 		return true
 	default:
 		return false
@@ -21811,6 +22033,13 @@ type ApproveHostedAppVisibilityRequest struct {
 	Comment string `json:"comment,omitempty"`
 }
 
+// ArtifactChannelFileSelector defines model for ArtifactChannelFileSelector.
+type ArtifactChannelFileSelector struct {
+	Arch        string `json:"arch,omitempty"`
+	PathPattern string `json:"pathPattern,omitempty"`
+	Platform    string `json:"platform,omitempty"`
+}
+
 // ArtifactOutputSpec Non-OCI build artifact output declaration for file_artifact and app_package build sources.
 type ArtifactOutputSpec struct {
 	MaxTotalBytes        int64               `json:"maxTotalBytes,omitempty"`
@@ -21820,6 +22049,33 @@ type ArtifactOutputSpec struct {
 	SigningSecretRefs    *SecretReferenceMap `json:"signingSecretRefs,omitempty"`
 	StorageIntegrationID string              `json:"storageIntegrationId,omitempty"`
 }
+
+// ArtifactPublishConfiguration Controlled distribution channel target for executorKind artifact_publish.
+type ArtifactPublishConfiguration struct {
+	AllowPrivateNetwork  bool                                    `json:"allowPrivateNetwork,omitempty"`
+	AllowedWebhookHosts  []string                                `json:"allowedWebhookHosts,omitempty"`
+	AppHostingAppID      string                                  `json:"appHostingAppId,omitempty"`
+	Category             string                                  `json:"category,omitempty"`
+	ChannelKey           string                                  `json:"channelKey,omitempty"`
+	ChannelKind          ArtifactPublishConfigurationChannelKind `json:"channelKind"`
+	ChannelName          string                                  `json:"channelName,omitempty"`
+	FileSelectors        []ArtifactChannelFileSelector           `json:"fileSelectors,omitempty"`
+	ProbeExpectedStatus  int                                     `json:"probeExpectedStatus,omitempty"`
+	ProbeURL             string                                  `json:"probeUrl,omitempty"`
+	PublicBaseURL        string                                  `json:"publicBaseUrl,omitempty"`
+	Publisher            string                                  `json:"publisher,omitempty"`
+	RequireChannelAck    bool                                    `json:"requireChannelAck,omitempty"`
+	SoftwareID           string                                  `json:"softwareId,omitempty"`
+	SoftwareName         string                                  `json:"softwareName,omitempty"`
+	StorageIntegrationID string                                  `json:"storageIntegrationId,omitempty"`
+	StoragePrefix        string                                  `json:"storagePrefix,omitempty"`
+	Visibility           string                                  `json:"visibility,omitempty"`
+	WebhookSecretRef     string                                  `json:"webhookSecretRef,omitempty"`
+	WebhookURL           string                                  `json:"webhookUrl,omitempty"`
+}
+
+// ArtifactPublishConfigurationChannelKind defines model for ArtifactPublishConfiguration.ChannelKind.
+type ArtifactPublishConfigurationChannelKind string
 
 // AssistantMeshActionEnvelope defines model for AssistantMeshActionEnvelope.
 type AssistantMeshActionEnvelope struct {
@@ -24455,12 +24711,13 @@ type DeliveryArtifactTraceEnvelope struct {
 
 // DeliveryArtifactTraceMatch defines model for DeliveryArtifactTraceMatch.
 type DeliveryArtifactTraceMatch struct {
-	Approvals     []DeliveryArtifactTraceApprovalSummary `json:"approvals,omitempty"`
-	Artifact      *ExecutionArtifact                     `json:"artifact,omitempty"`
-	Build         *DeliveryArtifactTraceBuildSummary     `json:"build,omitempty"`
-	PackageFile   *DeliveryBundlePackageFile             `json:"packageFile,omitempty"`
-	ReleaseBundle ReleaseBundle                          `json:"releaseBundle"`
-	TestRuns      []DeliveryTestRun                      `json:"testRuns,omitempty"`
+	Approvals           []DeliveryArtifactTraceApprovalSummary `json:"approvals,omitempty"`
+	Artifact            *ExecutionArtifact                     `json:"artifact,omitempty"`
+	Build               *DeliveryArtifactTraceBuildSummary     `json:"build,omitempty"`
+	ChannelPublications []DeliveryChannelPublication           `json:"channelPublications,omitempty"`
+	PackageFile         *DeliveryBundlePackageFile             `json:"packageFile,omitempty"`
+	ReleaseBundle       ReleaseBundle                          `json:"releaseBundle"`
+	TestRuns            []DeliveryTestRun                      `json:"testRuns,omitempty"`
 }
 
 // DeliveryArtifactTraceResponse defines model for DeliveryArtifactTraceResponse.
@@ -24760,6 +25017,108 @@ type DeliveryBundlePackageFile struct {
 	StorageKey  string                         `json:"storageKey,omitempty"`
 }
 
+// DeliveryChannelAckRequest defines model for DeliveryChannelAckRequest.
+type DeliveryChannelAckRequest struct {
+	DownloadURL         string                                      `json:"downloadUrl,omitempty"`
+	ErrorMessage        string                                      `json:"errorMessage,omitempty"`
+	ExternalReferenceID string                                      `json:"externalReferenceId,omitempty"`
+	ExternalURL         string                                      `json:"externalUrl,omitempty"`
+	PreviewURL          string                                      `json:"previewUrl,omitempty"`
+	Status              DeliveryChannelAckRequestStatus             `json:"status"`
+	VerificationStatus  DeliveryChannelAckRequestVerificationStatus `json:"verificationStatus,omitempty"`
+}
+
+// DeliveryChannelAckRequestStatus defines model for DeliveryChannelAckRequest.Status.
+type DeliveryChannelAckRequestStatus string
+
+// DeliveryChannelAckRequestVerificationStatus defines model for DeliveryChannelAckRequest.VerificationStatus.
+type DeliveryChannelAckRequestVerificationStatus string
+
+// DeliveryChannelPublication defines model for DeliveryChannelPublication.
+type DeliveryChannelPublication struct {
+	ApplicationEnvironmentID string                                          `json:"applicationEnvironmentId"`
+	ApplicationID            string                                          `json:"applicationId"`
+	ChannelKey               string                                          `json:"channelKey,omitempty"`
+	ChannelKind              DeliveryChannelPublicationChannelKind           `json:"channelKind"`
+	ChannelName              string                                          `json:"channelName,omitempty"`
+	CreatedAt                time.Time                                       `json:"createdAt"`
+	CreatedBy                string                                          `json:"createdBy,omitempty"`
+	DeliveryPlanID           string                                          `json:"deliveryPlanId,omitempty"`
+	DownloadURL              string                                          `json:"downloadUrl,omitempty"`
+	ErrorMessage             string                                          `json:"errorMessage,omitempty"`
+	ExecutionStatus          DeliveryChannelPublicationExecutionStatus       `json:"executionStatus"`
+	ExecutionTaskID          string                                          `json:"executionTaskId,omitempty"`
+	ExternalReferenceID      string                                          `json:"externalReferenceId,omitempty"`
+	ExternalURL              string                                          `json:"externalUrl,omitempty"`
+	ID                       string                                          `json:"id"`
+	LastProbeAt              *time.Time                                      `json:"lastProbeAt,omitempty"`
+	ManifestDigest           string                                          `json:"manifestDigest,omitempty"`
+	Metadata                 map[string]StructuredJSONValue                  `json:"metadata,omitempty"`
+	PreviewURL               string                                          `json:"previewUrl,omitempty"`
+	ProbeURL                 string                                          `json:"probeUrl,omitempty"`
+	PublishedAt              *time.Time                                      `json:"publishedAt,omitempty"`
+	ReleaseBundleID          string                                          `json:"releaseBundleId"`
+	SelectedFileDigests      []DeliveryChannelSelectedFile                   `json:"selectedFileDigests,omitempty"`
+	ServiceID                string                                          `json:"serviceId,omitempty"`
+	TargetEffectiveStatus    DeliveryChannelPublicationTargetEffectiveStatus `json:"targetEffectiveStatus"`
+	TargetID                 string                                          `json:"targetId,omitempty"`
+	UpdatedAt                time.Time                                       `json:"updatedAt"`
+	VerificationStatus       DeliveryChannelPublicationVerificationStatus    `json:"verificationStatus"`
+	Version                  string                                          `json:"version,omitempty"`
+	WithdrawnAt              *time.Time                                      `json:"withdrawnAt,omitempty"`
+}
+
+// DeliveryChannelPublicationChannelKind defines model for DeliveryChannelPublication.ChannelKind.
+type DeliveryChannelPublicationChannelKind string
+
+// DeliveryChannelPublicationExecutionStatus defines model for DeliveryChannelPublication.ExecutionStatus.
+type DeliveryChannelPublicationExecutionStatus string
+
+// DeliveryChannelPublicationTargetEffectiveStatus defines model for DeliveryChannelPublication.TargetEffectiveStatus.
+type DeliveryChannelPublicationTargetEffectiveStatus string
+
+// DeliveryChannelPublicationVerificationStatus defines model for DeliveryChannelPublication.VerificationStatus.
+type DeliveryChannelPublicationVerificationStatus string
+
+// DeliveryChannelPublicationEnvelope defines model for DeliveryChannelPublicationEnvelope.
+type DeliveryChannelPublicationEnvelope struct {
+	Data DeliveryChannelPublication `json:"data"`
+}
+
+// DeliveryChannelPublicationListEnvelope defines model for DeliveryChannelPublicationListEnvelope.
+type DeliveryChannelPublicationListEnvelope struct {
+	Data []DeliveryChannelPublication `json:"data"`
+}
+
+// DeliveryChannelPublishRequest defines model for DeliveryChannelPublishRequest.
+type DeliveryChannelPublishRequest struct {
+	ApplicationEnvironmentID string   `json:"applicationEnvironmentId"`
+	ApplicationID            string   `json:"applicationId"`
+	ReleaseBundleID          string   `json:"releaseBundleId"`
+	ReleaseNotes             string   `json:"releaseNotes,omitempty"`
+	SelectedFilePaths        []string `json:"selectedFilePaths,omitempty"`
+	ServiceID                string   `json:"serviceId,omitempty"`
+	TargetID                 string   `json:"targetId,omitempty"`
+	Version                  string   `json:"version,omitempty"`
+}
+
+// DeliveryChannelSelectedFile defines model for DeliveryChannelSelectedFile.
+type DeliveryChannelSelectedFile struct {
+	AppVersion  string `json:"appVersion,omitempty"`
+	Arch        string `json:"arch,omitempty"`
+	ArtifactID  string `json:"artifactId,omitempty"`
+	DownloadURL string `json:"downloadUrl,omitempty"`
+	Path        string `json:"path"`
+	Platform    string `json:"platform,omitempty"`
+	Sha256      string `json:"sha256"`
+	SizeBytes   int64  `json:"sizeBytes"`
+}
+
+// DeliveryChannelWithdrawRequest defines model for DeliveryChannelWithdrawRequest.
+type DeliveryChannelWithdrawRequest struct {
+	Reason string `json:"reason,omitempty"`
+}
+
 // DeliveryChecklistItem defines model for DeliveryChecklistItem.
 type DeliveryChecklistItem struct {
 	Description string `json:"description,omitempty"`
@@ -24774,6 +25133,66 @@ type DeliveryChecklistResult struct {
 	Key         string   `json:"key"`
 	Note        string   `json:"note,omitempty"`
 	Passed      bool     `json:"passed"`
+}
+
+// DeliveryComposeContainer defines model for DeliveryComposeContainer.
+type DeliveryComposeContainer struct {
+	ContainerID   string                    `json:"containerId,omitempty"`
+	CPUPercent    float32                   `json:"cpuPercent,omitempty"`
+	HealthStatus  string                    `json:"healthStatus,omitempty"`
+	ID            string                    `json:"id"`
+	Image         string                    `json:"image,omitempty"`
+	ImageDigest   string                    `json:"imageDigest,omitempty"`
+	LastSeenAt    *time.Time                `json:"lastSeenAt,omitempty"`
+	LogsStreamURL string                    `json:"logsStreamUrl,omitempty"`
+	MemoryBytes   int64                     `json:"memoryBytes,omitempty"`
+	Ports         []DeliveryComposeEndpoint `json:"ports,omitempty"`
+	RestartCount  int                       `json:"restartCount"`
+	ServiceName   string                    `json:"serviceName"`
+	Status        string                    `json:"status"`
+	TerminalURL   string                    `json:"terminalUrl,omitempty"`
+}
+
+// DeliveryComposeEndpoint defines model for DeliveryComposeEndpoint.
+type DeliveryComposeEndpoint struct {
+	ContainerPort int                          `json:"containerPort,omitempty"`
+	DomainName    string                       `json:"domainName,omitempty"`
+	HostIP        string                       `json:"hostIp,omitempty"`
+	HostPort      int                          `json:"hostPort,omitempty"`
+	Name          string                       `json:"name"`
+	Protocol      string                       `json:"protocol,omitempty"`
+	Scope         DeliveryComposeEndpointScope `json:"scope"`
+	URL           string                       `json:"url"`
+}
+
+// DeliveryComposeEndpointScope defines model for DeliveryComposeEndpoint.Scope.
+type DeliveryComposeEndpointScope string
+
+// DeliveryComposeRuntime defines model for DeliveryComposeRuntime.
+type DeliveryComposeRuntime struct {
+	ApplicationEnvironmentID string                     `json:"applicationEnvironmentId"`
+	ApplicationID            string                     `json:"applicationId"`
+	CanDeploy                bool                       `json:"canDeploy,omitempty"`
+	CanOpenTerminal          bool                       `json:"canOpenTerminal,omitempty"`
+	CanViewLogs              bool                       `json:"canViewLogs,omitempty"`
+	ConfigFileMounts         []DockerConfigFileMount    `json:"configFileMounts,omitempty"`
+	Containers               []DeliveryComposeContainer `json:"containers"`
+	Endpoints                []DeliveryComposeEndpoint  `json:"endpoints"`
+	HostID                   string                     `json:"hostId"`
+	HostName                 string                     `json:"hostName,omitempty"`
+	HostStatus               string                     `json:"hostStatus,omitempty"`
+	LastDeployedAt           *time.Time                 `json:"lastDeployedAt,omitempty"`
+	ProjectID                string                     `json:"projectId"`
+	ProjectName              string                     `json:"projectName"`
+	ProjectSlug              string                     `json:"projectSlug,omitempty"`
+	ProjectStatus            string                     `json:"projectStatus"`
+	ServiceID                string                     `json:"serviceId"`
+	TargetID                 string                     `json:"targetId"`
+}
+
+// DeliveryComposeRuntimeEnvelope defines model for DeliveryComposeRuntimeEnvelope.
+type DeliveryComposeRuntimeEnvelope struct {
+	Data DeliveryComposeRuntime `json:"data"`
 }
 
 // DeliveryDeploymentTemplateDocument defines model for DeliveryDeploymentTemplateDocument.
@@ -26701,6 +27120,13 @@ type DirectorySyncRunSummary struct {
 	Trigger      string                 `json:"trigger"`
 }
 
+// DockerConfigFileMount Controlled config file artifact synced from a verified file_artifact release bundle into a bounded Compose config path.
+type DockerConfigFileMount struct {
+	Mode                  string `json:"mode,omitempty"`
+	ReleaseBundleFilePath string `json:"releaseBundleFilePath"`
+	TargetRelativePath    string `json:"targetRelativePath"`
+}
+
 // DockerConfigurationChange Replace one explicit top-level configuration field using exactly one typed value. Unsupported target fields, duplicate fields, nulls and runtime/identity fields are rejected. Empty strings/objects clear supported fields; TTL zero clears expiry and zero host ports restore the documented defaults 20000/39999.
 type DockerConfigurationChange struct {
 	Field        DockerConfigurationChangeField          `json:"field"`
@@ -26861,7 +27287,8 @@ type DockerContainerVolumeInputType string
 
 // DockerDeliveryConfiguration A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests.
 type DockerDeliveryConfiguration struct {
-	HostID string `json:"hostId"`
+	ConfigFileMounts []DockerConfigFileMount `json:"configFileMounts,omitempty"`
+	HostID           string                  `json:"hostId"`
 
 	// ImageMappings Compose service name to application container name in the release bundle.
 	ImageMappings map[string]string `json:"imageMappings"`
@@ -26872,6 +27299,7 @@ type DockerDeliveryConfiguration struct {
 type DockerDeliverySnapshot struct {
 	ApplicationEnvironmentID string            `json:"applicationEnvironmentId"`
 	ApplicationID            string            `json:"applicationId"`
+	ConfigFileDigests        map[string]string `json:"configFileDigests,omitempty"`
 	DeliveryPlanID           string            `json:"deliveryPlanId"`
 	DeployOperationID        string            `json:"deployOperationId"`
 	ExpectedServices         []string          `json:"expectedServices"`
@@ -42766,7 +43194,10 @@ type ReleaseRecordListEnvelope struct {
 // ReleaseTarget defines model for ReleaseTarget.
 type ReleaseTarget struct {
 	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
-	ClusterID                string `json:"clusterId"`
+
+	// ArtifactPublish Controlled distribution channel target for executorKind artifact_publish.
+	ArtifactPublish *ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	ClusterID       string                        `json:"clusterId"`
 
 	// ConfigRef For executorKind manifest_ssa, the ID of the Manifest environment binding owned by this application environment.
 	ConfigRef     string     `json:"configRef,omitempty"`
@@ -42795,7 +43226,9 @@ type ReleaseTarget struct {
 
 // ReleaseTargetInput defines model for ReleaseTargetInput.
 type ReleaseTargetInput struct {
-	ClusterID string `json:"clusterId"`
+	// ArtifactPublish Controlled distribution channel target for executorKind artifact_publish.
+	ArtifactPublish *ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	ClusterID       string                        `json:"clusterId"`
 
 	// ConfigRef For executorKind manifest_ssa, the ID of the Manifest environment binding owned by this application environment.
 	ConfigRef     string `json:"configRef,omitempty"`
@@ -50397,6 +50830,25 @@ type ListDeliveryArtifactsParams struct {
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListDeliveryChannelPublicationsParams defines parameters for ListDeliveryChannelPublications.
+type ListDeliveryChannelPublicationsParams struct {
+	ApplicationID            string                                                     `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ApplicationEnvironmentID string                                                     `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	ServiceID                string                                                     `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	ReleaseBundleID          string                                                     `form:"releaseBundleId,omitempty" json:"releaseBundleId,omitempty"`
+	ChannelKind              ListDeliveryChannelPublicationsParamsChannelKind           `form:"channelKind,omitempty" json:"channelKind,omitempty"`
+	ChannelKey               string                                                     `form:"channelKey,omitempty" json:"channelKey,omitempty"`
+	TargetEffectiveStatus    ListDeliveryChannelPublicationsParamsTargetEffectiveStatus `form:"targetEffectiveStatus,omitempty" json:"targetEffectiveStatus,omitempty"`
+	Limit                    int                                                        `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset                   int                                                        `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListDeliveryChannelPublicationsParamsChannelKind defines parameters for ListDeliveryChannelPublications.
+type ListDeliveryChannelPublicationsParamsChannelKind string
+
+// ListDeliveryChannelPublicationsParamsTargetEffectiveStatus defines parameters for ListDeliveryChannelPublications.
+type ListDeliveryChannelPublicationsParamsTargetEffectiveStatus string
+
 // ExportDeliveryDocumentParams defines parameters for ExportDeliveryDocument.
 type ExportDeliveryDocumentParams struct {
 	Version int                                `form:"version,omitempty" json:"version,omitempty"`
@@ -52389,6 +52841,15 @@ type CreateDeliveryBlueprintJSONRequestBody = DeliveryBlueprintInput
 
 // UpdateDeliveryBlueprintJSONRequestBody defines body for UpdateDeliveryBlueprint for application/json ContentType.
 type UpdateDeliveryBlueprintJSONRequestBody = DeliveryBlueprintInput
+
+// PublishDeliveryChannelArtifactJSONRequestBody defines body for PublishDeliveryChannelArtifact for application/json ContentType.
+type PublishDeliveryChannelArtifactJSONRequestBody = DeliveryChannelPublishRequest
+
+// AcknowledgeDeliveryChannelPublicationJSONRequestBody defines body for AcknowledgeDeliveryChannelPublication for application/json ContentType.
+type AcknowledgeDeliveryChannelPublicationJSONRequestBody = DeliveryChannelAckRequest
+
+// WithdrawDeliveryChannelPublicationJSONRequestBody defines body for WithdrawDeliveryChannelPublication for application/json ContentType.
+type WithdrawDeliveryChannelPublicationJSONRequestBody = DeliveryChannelWithdrawRequest
 
 // ApplyDeliveryDocumentImportJSONRequestBody defines body for ApplyDeliveryDocumentImport for application/json ContentType.
 type ApplyDeliveryDocumentImportJSONRequestBody = DeliveryDocumentApplyInput

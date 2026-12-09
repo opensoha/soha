@@ -319,6 +319,12 @@ func deliveryArtifactMutationSecuritySurface(method, path string) (nonPlatformMu
 	switch method + " " + path {
 	case "POST /api/v1/delivery/release-bundles/:bundleID/promote":
 		return nonPlatformMutationEntry("ReleaseBundle", "promote", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/channel-publications":
+		return nonPlatformMutationEntry("DeliveryChannelPublication", "publish", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/channel-publications/:publicationID/reprobe":
+		return nonPlatformMutationEntry("DeliveryChannelPublication", "reprobe", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/channel-publications/:publicationID/withdraw":
+		return nonPlatformMutationEntry("DeliveryChannelPublication", "withdraw", appaccess.PermDeliveryReleasesTrigger, true), true
 	case "POST /api/v1/delivery/release-bundles/:bundleID/signature":
 		return nonPlatformMutationSecuritySurfaceEntry{
 			ResourceKind: "ReleaseBundle", Action: "attach-signature",
@@ -336,6 +342,46 @@ func deliveryArtifactMutationSecuritySurface(method, path string) (nonPlatformMu
 	default:
 		return nonPlatformMutationSecuritySurfaceEntry{}, false
 	}
+}
+
+func TestDeliveryChannelAckRouteSecurity(t *testing.T) {
+	const path = "/delivery/channel-publications/"
+	contract := decodeOpenAPIDocument(t).Paths[path+"{publicationID}/ack"].Post
+	if contract == nil || string(contract.Security) != "[]" || contract.Permissions != nil {
+		t.Fatalf("callback must have public OpenAPI security: %#v", contract)
+	}
+	cfg := allRoutesEnabledConfig()
+	cfg.HTTP.BasePath = "/api/v1"
+	deps := routeTestDependencies()
+	deps.Authn = sshAgentUserParser{}
+	router := New(cfg, nil, deps).Handler
+	for i := 0; i < 120; i++ {
+		out := serveChannelAckRouteRequest(router, http.MethodPost, cfg.HTTP.BasePath+path+"pub/ack")
+		if out.Code != http.StatusNotImplemented || out.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("callback did not reach handler with an external Bearer token: %d %s", out.Code, out.Body)
+		}
+	}
+	if out := serveChannelAckRouteRequest(router, http.MethodPost, cfg.HTTP.BasePath+path+"pub/ack"); out.Code != http.StatusTooManyRequests {
+		t.Fatalf("callback rate limit status = %d; body=%s", out.Code, out.Body)
+	}
+	if out := serveChannelAckRouteRequest(router, http.MethodPost, cfg.HTTP.BasePath+path+"another/ack"); out.Code != http.StatusNotImplemented {
+		t.Fatalf("separate publication status = %d; body=%s", out.Code, out.Body)
+	}
+	if out := serveChannelAckRouteRequest(router, http.MethodGet, cfg.HTTP.BasePath+path+"pub"); out.Code != http.StatusUnauthorized {
+		t.Fatalf("protected publication status = %d; body=%s", out.Code, out.Body)
+	}
+	deps.ModuleState = disabledModuleState{}
+	if out := serveChannelAckRouteRequest(New(cfg, nil, deps).Handler, http.MethodPost, cfg.HTTP.BasePath+path+"pub/ack"); out.Code != http.StatusNotFound || !strings.Contains(out.Body.String(), "module_disabled") {
+		t.Fatalf("disabled module status = %d; body=%s", out.Code, out.Body)
+	}
+}
+
+func serveChannelAckRouteRequest(router http.Handler, method, path string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(`{"status":"failed"}`))
+	req.Header.Set("Authorization", "Bearer external-ack-token")
+	out := httptest.NewRecorder()
+	router.ServeHTTP(out, req)
+	return out
 }
 
 func deliveryMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {

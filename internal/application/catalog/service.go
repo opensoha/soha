@@ -298,13 +298,7 @@ func (s *Service) CreateApplicationEnvironment(ctx context.Context, principal do
 	if err := s.validateApplicationEnvironmentWorkflow(ctx, input); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
-	if err := validateHelmTargets(input.Targets, nil); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
-	if err := validateDockerTargets(input.Targets); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
-	if err := validateRelationTargets(input.Targets); err != nil {
+	if err := validateApplicationEnvironmentTargets(input.Targets, nil); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
 	item, err := s.repo.CreateApplicationEnvironment(ctx, input)
@@ -343,6 +337,11 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 	}
 	input = prepared
 	validation := validationTargets(input, current)
+	if input.Targets == nil {
+		for i, target := range current.Targets {
+			validation.Targets[i].ArtifactPublish = target.ArtifactPublish
+		}
+	}
 	if err := validateRelationRuleRevision(validation, current); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
@@ -352,13 +351,7 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 	if err := s.validateApplicationEnvironmentWorkflow(ctx, validation); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
-	if err := validateHelmTargets(validation.Targets, current.Targets); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
-	if err := validateDockerTargets(validation.Targets); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
-	if err := validateRelationTargets(validation.Targets); err != nil {
+	if err := validateApplicationEnvironmentTargets(validation.Targets, current.Targets); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
 	item, err := s.repo.UpdateApplicationEnvironment(ctx, id, input)
@@ -366,6 +359,19 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 		s.recordWriteLogs(ctx, principal, "delivery.application_environment.update", "ApplicationEnvironment", item.ID, item.ID, "updated application environment binding")
 	}
 	return item, normalizeRepoError(err)
+}
+
+func validateApplicationEnvironmentTargets(targets []domaincatalog.ReleaseTargetInput, current []domaincatalog.ReleaseTarget) error {
+	if err := validateHelmTargets(targets, current); err != nil {
+		return err
+	}
+	if err := validateDockerTargets(targets); err != nil {
+		return err
+	}
+	if err := validateArtifactPublishTargets(targets); err != nil {
+		return err
+	}
+	return validateRelationTargets(targets)
 }
 
 func (s *Service) DeleteApplicationEnvironment(ctx context.Context, principal domainidentity.Principal, id string) error {

@@ -85,10 +85,11 @@ func EffectiveFloorPolicy(env Environment, binding ApplicationEnvironment) sohaa
 }
 
 type ReleaseTarget struct {
-	ServiceID                string                               `json:"serviceId,omitempty"`
-	Docker                   *sohaapi.DockerDeliveryConfiguration `json:"docker,omitempty"`
-	Helm                     *sohaapi.HelmDeliveryConfiguration   `json:"helm,omitempty"`
-	ID                       string                               `json:"id"`
+	ServiceID                string                                `json:"serviceId,omitempty"`
+	Docker                   *sohaapi.DockerDeliveryConfiguration  `json:"docker,omitempty"`
+	Helm                     *sohaapi.HelmDeliveryConfiguration    `json:"helm,omitempty"`
+	ArtifactPublish          *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	ID                       string                                `json:"id"`
 	ApplicationEnvironmentID string                               `json:"applicationEnvironmentId"`
 	ClusterID                string                               `json:"clusterId"`
 	Namespace                string                               `json:"namespace"`
@@ -108,10 +109,11 @@ type ReleaseTarget struct {
 }
 
 type ReleaseTargetInput struct {
-	ServiceID     string                               `json:"serviceId,omitempty"`
-	Docker        *sohaapi.DockerDeliveryConfiguration `json:"docker,omitempty"`
-	Helm          *sohaapi.HelmDeliveryConfiguration   `json:"helm,omitempty"`
-	ID            string                               `json:"id"`
+	ServiceID       string                                `json:"serviceId,omitempty"`
+	Docker          *sohaapi.DockerDeliveryConfiguration  `json:"docker,omitempty"`
+	Helm            *sohaapi.HelmDeliveryConfiguration    `json:"helm,omitempty"`
+	ArtifactPublish *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	ID              string                                `json:"id"`
 	ClusterID     string                               `json:"clusterId"`
 	Namespace     string                               `json:"namespace"`
 	TargetKind    string                               `json:"targetKind,omitempty"`

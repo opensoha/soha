@@ -120,12 +120,13 @@ type ArtifactTraceApprovalSummary struct {
 }
 
 type ArtifactTraceMatch struct {
-	Artifact      *ExecutionArtifact             `json:"artifact,omitempty"`
-	PackageFile   *BundlePackageFile             `json:"packageFile,omitempty"`
-	ReleaseBundle ReleaseBundle                  `json:"releaseBundle"`
-	Build         *ArtifactTraceBuildSummary     `json:"build,omitempty"`
-	TestRuns      []any                          `json:"testRuns,omitempty"`
-	Approvals     []ArtifactTraceApprovalSummary `json:"approvals,omitempty"`
+	Artifact            *ExecutionArtifact             `json:"artifact,omitempty"`
+	PackageFile         *BundlePackageFile             `json:"packageFile,omitempty"`
+	ReleaseBundle       ReleaseBundle                  `json:"releaseBundle"`
+	Build               *ArtifactTraceBuildSummary     `json:"build,omitempty"`
+	TestRuns            []any                          `json:"testRuns,omitempty"`
+	Approvals           []ArtifactTraceApprovalSummary `json:"approvals,omitempty"`
+	ChannelPublications []ChannelPublication           `json:"channelPublications,omitempty"`
 }
 
 type ArtifactTraceResponse struct {

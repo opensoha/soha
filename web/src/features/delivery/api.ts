@@ -36,6 +36,11 @@ import type {
   DeliveryDocumentExport,
   DeliveryArtifactListParams,
   DeliveryArtifactTraceResponse,
+  DeliveryChannelPublication,
+  DeliveryChannelPublicationListParams,
+  DeliveryChannelPublishRequest,
+  DeliveryChannelWithdrawRequest,
+  DeliveryComposeRuntime,
   DeliveryBatch,
   WorkflowCatalogParams,
   DeliveryExecutionHistoryParams,
@@ -907,6 +912,40 @@ export const deliveryApi = {
     delete: (agentId: string) =>
       discard(api.delete(`/delivery/runner-identities/${segment(agentId)}`)),
   },
+  channelPublications: {
+    list: (params: DeliveryChannelPublicationListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryChannelPublication[]>>(
+          withQuery('/delivery/channel-publications', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
+    get: (id: string, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryChannelPublication>>(
+          `/delivery/channel-publications/${segment(id)}`,
+          signal ? { signal } : undefined,
+        ),
+      ),
+    publish: (input: DeliveryChannelPublishRequest) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryChannelPublication>>('/delivery/channel-publications', input),
+      ),
+    reprobe: (id: string) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryChannelPublication>>(
+          `/delivery/channel-publications/${segment(id)}/reprobe`,
+          {},
+        ),
+      ),
+    withdraw: (id: string, input: DeliveryChannelWithdrawRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryChannelPublication>>(
+          `/delivery/channel-publications/${segment(id)}/withdraw`,
+          input,
+        ),
+      ),
+  },
   executionTasks: {
     rollout: (id: string) =>
       unwrap(
@@ -976,6 +1015,18 @@ export const deliveryApi = {
             `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/pods`,
             { signal },
           ),
+        ),
+      ),
+    composeRuntime: (
+      applicationId: string,
+      bindingId: string,
+      serviceId: string,
+      signal?: AbortSignal,
+    ) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryComposeRuntime>>(
+          `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/compose-runtime`,
+          signal ? { signal } : undefined,
         ),
       ),
     runtime: (ref: DeliveryWorkloadRef) =>

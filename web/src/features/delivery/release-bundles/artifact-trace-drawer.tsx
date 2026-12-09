@@ -3,6 +3,7 @@ import { Button, Card, Descriptions, Drawer, Empty, Space, Tag, Typography } fro
 import { ReadFeedback } from '@/components/request-feedback'
 import { releaseBundleSignatureStatus, summarizeReleaseBundleArtifact } from '../delivery-status'
 import { deliveryQueries } from '../queries'
+import { channelEffectiveStatusMeta, channelKindLabel } from './channel-status'
 import type {
   DeliveryArtifactTraceMatch,
   DeliveryBundlePackageFile,
@@ -157,6 +158,27 @@ function TraceMatch({ match }: { match: DeliveryArtifactTraceMatch }) {
             ))
           ) : (
             <Text type="secondary">暂无审批记录。</Text>
+          )}
+        </Space>
+        <Space orientation="vertical" size={6} style={{ width: '100%' }}>
+          <Text strong>渠道分发记录</Text>
+          {match.channelPublications?.length ? (
+            match.channelPublications.map((pub) => {
+              const statusMeta = channelEffectiveStatusMeta(pub.targetEffectiveStatus)
+              return (
+                <Space key={pub.id} size={6} wrap>
+                  <Tag color={statusMeta.color}>{statusMeta.label}</Tag>
+                  <Tag>{channelKindLabel(pub.channelKind)}</Tag>
+                  <Text strong>{pub.channelName || pub.channelKey || pub.channelKind}</Text>
+                  <Text type="secondary">{pub.version || '-'}</Text>
+                  {pub.publishedAt ? (
+                    <Text type="secondary">{formatDateTime(pub.publishedAt)}</Text>
+                  ) : null}
+                </Space>
+              )
+            })
+          ) : (
+            <Text type="secondary">暂无渠道分发记录。</Text>
           )}
         </Space>
       </Space>

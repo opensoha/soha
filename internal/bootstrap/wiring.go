@@ -265,6 +265,7 @@ type coreServices struct {
 	systemIntegrationService       *appsystemintegration.Service
 	softwareObjectStore            *softwareobjectstoreinfra.Provider
 	secretService                  *appsecret.Service
+	deliveryChannelSecrets         appdelivery.ChannelSecretResolver
 	networkAccessService           *appnetworkaccess.Service
 	networkEndpointOnboarding      *appnetworkaccess.EndpointOnboardingService
 	networkEndpointResponseService *appnetworkaccess.EndpointResponseService
@@ -738,6 +739,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		systemIntegrationService:       systemIntegrationService,
 		softwareObjectStore:            softwareObjectStore,
 		secretService:                  secretService,
+		deliveryChannelSecrets:         deliveryChannelSecretAdapter{service: secretService, repo: repos.secretRepository, keys: cfg.Security.CredentialEncryptionKeys, vault: vaultReader},
 		networkAccessService:           networkAccessService,
 		networkEndpointOnboarding:      networkEndpointOnboarding,
 		networkEndpointResponseService: networkEndpointResponseService,
@@ -1314,6 +1316,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	deliveryService.SetServiceReferenceManifestConfigurationReader(repos.manifestRepository)
 	deliveryService.SetExecutionPrincipalReader(core.identityService)
 	deliveryService.SetDockerDelivery(dockerService)
+	deliveryService.SetDockerComposeRuntimeReader(dockerService)
 	deliveryService.SetLogRuntime(core.resourceService.Logs(), core.identityService)
 	governanceService, governanceErr := appdeliverygovernance.New(repos.deliveryRepository, core.auditService)
 	if governanceErr != nil {
@@ -1328,7 +1331,9 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	if core.softwareObjectStore != nil {
 		core.executionService.SetUploadTicketStorage(core.softwareObjectStore)
 		deliveryService.SetArtifactObjectStorage(core.softwareObjectStore)
+		deliveryService.SetChannelObjectWriter(core.softwareObjectStore)
 	}
+	wireDeliveryChannelPublishers(deliveryService, core)
 	deliveryTestService := newDeliveryTestService(infra, repos, core, deliveryService)
 	deliveryTestService.SetGovernanceEvaluator(governanceService)
 	core.executionService.SetTestRunCallbackHandler(deliveryTestService.SettleExecutionTaskCallback)

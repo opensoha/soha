@@ -15,6 +15,7 @@ const (
 	deliveryUploadTicketPath   = "/artifact-uploads/:ticketID"
 	deliveryUploadPartPath     = deliveryUploadTicketPath + "/parts/:partNumber"
 	deliveryUploadCompletePath = deliveryUploadTicketPath + "/complete"
+	deliveryChannelAckPath     = "/channel-publications/:publicationID/ack"
 )
 
 func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependencies) {
@@ -111,6 +112,8 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 		v1.GET("/delivery/execution-tasks/:taskID/runner-status", deps.Delivery.GetExecutionTaskRunnerStatus)
 		v1.POST("/delivery/execution-callbacks", deps.Delivery.RecordExecutionCallback)
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "delivery")).POST("/delivery/execution-tasks/claim", deps.Delivery.ClaimExecutionTask)
+		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "delivery")).POST("/delivery"+deliveryChannelAckPath,
+			limits.Middleware("delivery-channel-ack", 120, time.Minute, func(c *gin.Context) string { return c.Param("publicationID") }), deps.Delivery.AcknowledgeChannelPublication)
 	}
 	registerDeliveryUploadRoutes(v1, deps)
 	if deps.Docker != nil {
@@ -155,13 +158,13 @@ func registerDeliveryUploadRoutes(v1 *gin.RouterGroup, deps Dependencies) {
 func deliveryUploadPrincipalMiddleware(basePath string, principal gin.HandlerFunc) gin.HandlerFunc {
 	delivery := path.Join(basePath, "delivery")
 	return func(c *gin.Context) {
-		// Upload handlers authenticate the ticket credential, including its Bearer form.
+		// These handlers authenticate their own credentials, including the Bearer form.
 		switch c.FullPath() {
 		case delivery + deliveryUploadTicketPath, delivery + deliveryUploadPartPath:
 			if c.Request.Method == http.MethodPut {
 				return
 			}
-		case delivery + deliveryUploadCompletePath:
+		case delivery + deliveryUploadCompletePath, delivery + deliveryChannelAckPath:
 			if c.Request.Method == http.MethodPost {
 				return
 			}

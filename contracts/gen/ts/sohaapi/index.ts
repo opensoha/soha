@@ -1732,6 +1732,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApplicationServiceComposeRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/workflow": {
         parameters: {
             query?: never;
@@ -3842,6 +3858,86 @@ export interface paths {
         put: operations["upsertDeliveryRunnerIdentity"];
         post?: never;
         delete: operations["deleteDeliveryRunnerIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryChannelPublications"];
+        put?: never;
+        post: operations["publishDeliveryChannelArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications/{publicationID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryChannelPublication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications/{publicationID}/reprobe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reprobeDeliveryChannelPublication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications/{publicationID}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawDeliveryChannelPublication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications/{publicationID}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acknowledgeDeliveryChannelPublication"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -26778,6 +26874,7 @@ export interface components {
             serviceId?: string;
             docker?: components["schemas"]["DockerDeliveryConfiguration"];
             helm?: components["schemas"]["HelmDeliveryConfiguration"];
+            artifactPublish?: components["schemas"]["ArtifactPublishConfiguration"];
             id: string;
             applicationEnvironmentId: string;
             clusterId: string;
@@ -26806,6 +26903,7 @@ export interface components {
             serviceId?: string;
             docker?: components["schemas"]["DockerDeliveryConfiguration"];
             helm?: components["schemas"]["HelmDeliveryConfiguration"];
+            artifactPublish?: components["schemas"]["ArtifactPublishConfiguration"];
             id?: string;
             clusterId: string;
             namespace: string;
@@ -26824,6 +26922,12 @@ export interface components {
             };
             enabled: boolean;
         };
+        /** @description Controlled config file artifact synced from a verified file_artifact release bundle into a bounded Compose config path. */
+        DockerConfigFileMount: {
+            releaseBundleFilePath: string;
+            targetRelativePath: string;
+            mode?: string;
+        };
         /** @description A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests. */
         DockerDeliveryConfiguration: {
             hostId: string;
@@ -26832,6 +26936,36 @@ export interface components {
             imageMappings: {
                 [key: string]: string;
             };
+            configFileMounts?: components["schemas"]["DockerConfigFileMount"][];
+        };
+        ArtifactChannelFileSelector: {
+            platform?: string;
+            arch?: string;
+            pathPattern?: string;
+        };
+        /** @description Controlled distribution channel target for executorKind artifact_publish. */
+        ArtifactPublishConfiguration: {
+            /** @enum {string} */
+            channelKind: "soha_software_library" | "object_storage_or_apphosting" | "controlled_webhook";
+            channelKey?: string;
+            channelName?: string;
+            fileSelectors?: components["schemas"]["ArtifactChannelFileSelector"][];
+            softwareId?: string;
+            softwareName?: string;
+            publisher?: string;
+            category?: string;
+            visibility?: string;
+            storageIntegrationId?: string;
+            storagePrefix?: string;
+            appHostingAppId?: string;
+            publicBaseUrl?: string;
+            webhookUrl?: string;
+            webhookSecretRef?: string;
+            allowedWebhookHosts?: string[];
+            allowPrivateNetwork?: boolean;
+            requireChannelAck?: boolean;
+            probeUrl?: string;
+            probeExpectedStatus?: number;
         };
         /** @description Frozen deployment identities and digests. Compose content and environment values remain encrypted on the server. Preflight is an existing Docker operation and does not start containers. */
         DockerDeliverySnapshot: {
@@ -26849,6 +26983,9 @@ export interface components {
             deployOperationId: string;
             expectedServices: string[];
             images: {
+                [key: string]: string;
+            };
+            configFileDigests?: {
                 [key: string]: string;
             };
         };
@@ -30357,6 +30494,144 @@ export interface components {
             build?: components["schemas"]["DeliveryArtifactTraceBuildSummary"];
             testRuns?: components["schemas"]["DeliveryTestRun"][];
             approvals?: components["schemas"]["DeliveryArtifactTraceApprovalSummary"][];
+            channelPublications?: components["schemas"]["DeliveryChannelPublication"][];
+        };
+        DeliveryComposeEndpoint: {
+            name: string;
+            /** @enum {string} */
+            scope: "internal" | "external";
+            url: string;
+            protocol?: string;
+            hostIp?: string;
+            hostPort?: number;
+            containerPort?: number;
+            domainName?: string;
+        };
+        DeliveryComposeContainer: {
+            id: string;
+            serviceName: string;
+            containerId?: string;
+            image?: string;
+            imageDigest?: string;
+            status: string;
+            healthStatus?: string;
+            restartCount: number;
+            cpuPercent?: number;
+            /** Format: int64 */
+            memoryBytes?: number;
+            ports?: components["schemas"]["DeliveryComposeEndpoint"][];
+            /** Format: date-time */
+            lastSeenAt?: string;
+            logsStreamUrl?: string;
+            terminalUrl?: string;
+        };
+        DeliveryComposeRuntime: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId: string;
+            targetId: string;
+            hostId: string;
+            hostName?: string;
+            hostStatus?: string;
+            projectId: string;
+            projectName: string;
+            projectSlug?: string;
+            projectStatus: string;
+            /** Format: date-time */
+            lastDeployedAt?: string;
+            canViewLogs?: boolean;
+            canOpenTerminal?: boolean;
+            canDeploy?: boolean;
+            configFileMounts?: components["schemas"]["DockerConfigFileMount"][];
+            containers: components["schemas"]["DeliveryComposeContainer"][];
+            endpoints: components["schemas"]["DeliveryComposeEndpoint"][];
+        };
+        DeliveryComposeRuntimeEnvelope: {
+            data: components["schemas"]["DeliveryComposeRuntime"];
+        };
+        DeliveryChannelSelectedFile: {
+            artifactId?: string;
+            path: string;
+            platform?: string;
+            arch?: string;
+            appVersion?: string;
+            sha256: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            downloadUrl?: string;
+        };
+        DeliveryChannelPublication: {
+            id: string;
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            targetId?: string;
+            releaseBundleId: string;
+            deliveryPlanId?: string;
+            executionTaskId?: string;
+            /** @enum {string} */
+            channelKind: "soha_software_library" | "object_storage_or_apphosting" | "controlled_webhook";
+            channelKey?: string;
+            channelName?: string;
+            version?: string;
+            manifestDigest?: string;
+            selectedFileDigests?: components["schemas"]["DeliveryChannelSelectedFile"][];
+            /** @enum {string} */
+            executionStatus: "queued" | "running" | "completed" | "failed" | "canceled";
+            /** @enum {string} */
+            targetEffectiveStatus: "pending" | "pending_channel_ack" | "published_visible" | "withdrawn" | "failed";
+            /** @enum {string} */
+            verificationStatus: "pending" | "passed" | "failed";
+            externalReferenceId?: string;
+            externalUrl?: string;
+            downloadUrl?: string;
+            previewUrl?: string;
+            probeUrl?: string;
+            /** Format: date-time */
+            lastProbeAt?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            withdrawnAt?: string;
+            errorMessage?: string;
+            metadata?: {
+                [key: string]: components["schemas"]["StructuredJSONValue"];
+            };
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryChannelPublicationEnvelope: {
+            data: components["schemas"]["DeliveryChannelPublication"];
+        };
+        DeliveryChannelPublicationListEnvelope: {
+            data: components["schemas"]["DeliveryChannelPublication"][];
+        };
+        DeliveryChannelPublishRequest: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            targetId?: string;
+            releaseBundleId: string;
+            version?: string;
+            releaseNotes?: string;
+            selectedFilePaths?: string[];
+        };
+        DeliveryChannelWithdrawRequest: {
+            reason?: string;
+        };
+        DeliveryChannelAckRequest: {
+            /** @enum {string} */
+            status: "published_visible" | "failed";
+            /** @enum {string} */
+            verificationStatus?: "pending" | "passed" | "failed";
+            externalReferenceId?: string;
+            externalUrl?: string;
+            downloadUrl?: string;
+            previewUrl?: string;
+            errorMessage?: string;
         };
         DeliveryArtifactTraceResponse: {
             sha256: string;
@@ -44953,7 +45228,10 @@ export type ResourceRelationsView = components['schemas']['ResourceRelationsView
 export type ResourceRelationsEnvelope = components['schemas']['ResourceRelationsEnvelope'];
 export type ReleaseTarget = components['schemas']['ReleaseTarget'];
 export type ReleaseTargetInput = components['schemas']['ReleaseTargetInput'];
+export type DockerConfigFileMount = components['schemas']['DockerConfigFileMount'];
 export type DockerDeliveryConfiguration = components['schemas']['DockerDeliveryConfiguration'];
+export type ArtifactChannelFileSelector = components['schemas']['ArtifactChannelFileSelector'];
+export type ArtifactPublishConfiguration = components['schemas']['ArtifactPublishConfiguration'];
 export type DockerDeliverySnapshot = components['schemas']['DockerDeliverySnapshot'];
 export type RegistryConnectionMetadata = components['schemas']['RegistryConnectionMetadata'];
 export type RegistryConnection = components['schemas']['RegistryConnection'];
@@ -45309,6 +45587,17 @@ export type DeliveryReleaseBundleSignatureRequest = components['schemas']['Deliv
 export type DeliveryArtifactTraceBuildSummary = components['schemas']['DeliveryArtifactTraceBuildSummary'];
 export type DeliveryArtifactTraceApprovalSummary = components['schemas']['DeliveryArtifactTraceApprovalSummary'];
 export type DeliveryArtifactTraceMatch = components['schemas']['DeliveryArtifactTraceMatch'];
+export type DeliveryComposeEndpoint = components['schemas']['DeliveryComposeEndpoint'];
+export type DeliveryComposeContainer = components['schemas']['DeliveryComposeContainer'];
+export type DeliveryComposeRuntime = components['schemas']['DeliveryComposeRuntime'];
+export type DeliveryComposeRuntimeEnvelope = components['schemas']['DeliveryComposeRuntimeEnvelope'];
+export type DeliveryChannelSelectedFile = components['schemas']['DeliveryChannelSelectedFile'];
+export type DeliveryChannelPublication = components['schemas']['DeliveryChannelPublication'];
+export type DeliveryChannelPublicationEnvelope = components['schemas']['DeliveryChannelPublicationEnvelope'];
+export type DeliveryChannelPublicationListEnvelope = components['schemas']['DeliveryChannelPublicationListEnvelope'];
+export type DeliveryChannelPublishRequest = components['schemas']['DeliveryChannelPublishRequest'];
+export type DeliveryChannelWithdrawRequest = components['schemas']['DeliveryChannelWithdrawRequest'];
+export type DeliveryChannelAckRequest = components['schemas']['DeliveryChannelAckRequest'];
 export type DeliveryArtifactTraceResponse = components['schemas']['DeliveryArtifactTraceResponse'];
 export type DeliveryArtifactTraceEnvelope = components['schemas']['DeliveryArtifactTraceEnvelope'];
 export type DeliverySigningKey = components['schemas']['DeliverySigningKey'];
@@ -50779,6 +51068,33 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    getApplicationServiceComposeRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only Docker Compose runtime projection for a delivery service including containers, published ports, endpoints, and authorized log/terminal links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryComposeRuntimeEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     saveApplicationEnvironmentWorkflow: {
         parameters: {
             query?: never;
@@ -55437,6 +55753,166 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    listDeliveryChannelPublications: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                applicationEnvironmentId?: string;
+                serviceId?: string;
+                releaseBundleId?: string;
+                channelKind?: "soha_software_library" | "object_storage_or_apphosting" | "controlled_webhook";
+                channelKey?: string;
+                targetEffectiveStatus?: "pending" | "pending_channel_ack" | "published_visible" | "withdrawn" | "failed";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped artifact channel publication records with three-state status and selected file digests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationListEnvelope"];
+                };
+            };
+        };
+    };
+    publishDeliveryChannelArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryChannelPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Published verified artifact bundle to a controlled distribution channel after governance checks. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getDeliveryChannelPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single channel publication record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    reprobeDeliveryChannelPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Re-probed channel visibility and updated publication status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    withdrawDeliveryChannelPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryChannelWithdrawRequest"];
+            };
+        };
+        responses: {
+            /** @description Withdrawn channel publication display. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    acknowledgeDeliveryChannelPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryChannelAckRequest"];
+            };
+        };
+        responses: {
+            /** @description Verified external channel acknowledgment transitioning pending_channel_ack to published_visible or failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listDeliveryExecutionTasks: {

@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { Button, Empty, Space, Spin, Tabs, Typography } from 'antd'
+import { Spin, Tabs } from 'antd'
 import { useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/i18n'
 
@@ -11,8 +11,11 @@ const ArtifactInventoryView = lazy(() =>
     default: module.ArtifactInventoryView,
   })),
 )
-
-const { Text } = Typography
+const ChannelDistributionView = lazy(() =>
+  import('../release-bundles/channel-distribution-view').then((module) => ({
+    default: module.ChannelDistributionView,
+  })),
+)
 
 type ArtifactCenterView = 'bundles' | 'artifacts' | 'channels'
 
@@ -21,36 +24,6 @@ const loadingFallback = (
     <Spin />
   </div>
 )
-
-function ChannelDistributionView({
-  english,
-  onOpenBundles,
-}: {
-  english: boolean
-  onOpenBundles: () => void
-}) {
-  return (
-    <Empty
-      image={Empty.PRESENTED_IMAGE_SIMPLE}
-      description={
-        <Space orientation="vertical" size={8}>
-          <Text>
-            {english ? 'Channel distribution is not connected yet.' : '渠道分发暂未接入。'}
-          </Text>
-          <Text type="secondary">
-            {english
-              ? 'Confirm the artifact summary in version bundles before configuring distribution channels.'
-              : '请先在版本包中确认制品摘要，再配置分发渠道。'}
-          </Text>
-        </Space>
-      }
-    >
-      <Button type="primary" onClick={onOpenBundles}>
-        {english ? 'Open version bundles' : '前往版本包'}
-      </Button>
-    </Empty>
-  )
-}
 
 export function ArtifactCenterHub() {
   const { localeCode } = useI18n()
@@ -99,10 +72,9 @@ export function ArtifactCenterHub() {
           key: 'channels',
           label: english ? 'Channel Distribution' : '渠道分发',
           children: (
-            <ChannelDistributionView
-              english={english}
-              onOpenBundles={() => changeView('bundles')}
-            />
+            <Suspense fallback={loadingFallback}>
+              <ChannelDistributionView />
+            </Suspense>
           ),
         },
       ]}

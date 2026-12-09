@@ -3,7 +3,11 @@ import type { ProgressiveRolloutControlInput } from '@opensoha/contracts/gen/ts/
 import { isApiError } from '@/services/api-error'
 import { deliveryApi } from './api'
 import { deliveryKeys, deliveryMutationKeys } from './keys'
-import { deliveryArtifactKeys, deliveryAuthorityKeys } from './queries'
+import {
+  deliveryArtifactKeys,
+  deliveryAuthorityKeys,
+  deliveryChannelPublicationKeys,
+} from './queries'
 import { invalidateDeliveryTesting } from './testing/api'
 import { saveServiceSetup } from './service-setup'
 import { manifestKeys } from './manifests/keys'
@@ -32,6 +36,8 @@ import type {
   WorkflowDecisionInput,
   DeliveryReleaseBundlePromoteRequest,
   DeliveryReleaseBundleSignatureRequest,
+  DeliveryChannelPublishRequest,
+  DeliveryChannelWithdrawRequest,
   DeliveryRunnerIdentityInput,
   DeliverySigningKeyInput,
 } from './types'
@@ -46,6 +52,12 @@ const authorityMutationKeys = {
   signingKeyDelete: [...deliveryMutationKeys.all, 'signing-keys', 'delete'] as const,
   runnerIdentityUpsert: [...deliveryMutationKeys.all, 'runner-identities', 'upsert'] as const,
   runnerIdentityDelete: [...deliveryMutationKeys.all, 'runner-identities', 'delete'] as const,
+}
+
+const channelPublicationMutationKeys = {
+  publish: [...deliveryMutationKeys.all, 'channel-publications', 'publish'] as const,
+  reprobe: [...deliveryMutationKeys.all, 'channel-publications', 'reprobe'] as const,
+  withdraw: [...deliveryMutationKeys.all, 'channel-publications', 'withdraw'] as const,
 }
 
 function uniqueKeys(keys: QueryKey[]) {
@@ -519,6 +531,46 @@ export const deliveryMutations = {
         mutationFn: deliveryApi.runnerIdentities.delete,
         onSuccess: () =>
           queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.runnerIdentities.all }),
+      }),
+  },
+  channelPublications: {
+    publish: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: channelPublicationMutationKeys.publish,
+        mutationFn: (input: DeliveryChannelPublishRequest) =>
+          deliveryApi.channelPublications.publish(input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryChannelPublicationKeys.all,
+            deliveryArtifactKeys.all,
+          ]),
+      }),
+    reprobe: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: channelPublicationMutationKeys.reprobe,
+        mutationFn: (publicationId: string) =>
+          deliveryApi.channelPublications.reprobe(publicationId),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryChannelPublicationKeys.all,
+            deliveryArtifactKeys.all,
+          ]),
+      }),
+    withdraw: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: channelPublicationMutationKeys.withdraw,
+        mutationFn: ({
+          publicationId,
+          input,
+        }: {
+          publicationId: string
+          input?: DeliveryChannelWithdrawRequest
+        }) => deliveryApi.channelPublications.withdraw(publicationId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryChannelPublicationKeys.all,
+            deliveryArtifactKeys.all,
+          ]),
       }),
   },
   executionTasks: {
