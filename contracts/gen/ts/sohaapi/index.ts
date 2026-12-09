@@ -1748,6 +1748,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/vm-runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApplicationServiceVMRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/workflow": {
         parameters: {
             query?: never;
@@ -3937,6 +3953,102 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["acknowledgeDeliveryChannelPublication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryVMDeployments"];
+        put?: never;
+        post: operations["createDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryVMDeployment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}/reprobe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reprobeDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}/retry-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryFailedDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rollbackDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelDeliveryVMDeployment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26875,6 +26987,7 @@ export interface components {
             docker?: components["schemas"]["DockerDeliveryConfiguration"];
             helm?: components["schemas"]["HelmDeliveryConfiguration"];
             artifactPublish?: components["schemas"]["ArtifactPublishConfiguration"];
+            vm?: components["schemas"]["VMDeliveryConfiguration"];
             id: string;
             applicationEnvironmentId: string;
             clusterId: string;
@@ -26904,6 +27017,7 @@ export interface components {
             docker?: components["schemas"]["DockerDeliveryConfiguration"];
             helm?: components["schemas"]["HelmDeliveryConfiguration"];
             artifactPublish?: components["schemas"]["ArtifactPublishConfiguration"];
+            vm?: components["schemas"]["VMDeliveryConfiguration"];
             id?: string;
             clusterId: string;
             namespace: string;
@@ -30548,6 +30662,212 @@ export interface components {
         };
         DeliveryComposeRuntimeEnvelope: {
             data: components["schemas"]["DeliveryComposeRuntime"];
+        };
+        /** @description Bounded post-switch verification probe for a Virtual Machine deployment. */
+        VMHealthCheckSpec: {
+            /** @enum {string} */
+            kind: "http" | "tcp" | "command";
+            url?: string;
+            port?: number;
+            command?: string;
+            expectedStatus?: number;
+            timeoutSeconds?: number;
+            intervalSeconds?: number;
+            retries?: number;
+        };
+        /** @description Optional per-VM transport, agent, SSH binding revision, and wave/group assignment. */
+        VMHostTransportOverride: {
+            vmId: string;
+            /** @enum {string} */
+            transportMode?: "ssh_relay" | "vm_agent";
+            agentId?: string;
+            sshBindingRevision?: number;
+            waveIndex?: number;
+            groupKey?: string;
+        };
+        /** @description Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports. */
+        VMDeliveryConfiguration: {
+            vmIds: string[];
+            /** @enum {string} */
+            transportMode: "ssh_relay" | "vm_agent" | "auto";
+            deployDir: string;
+            artifactFilePath?: string;
+            keepReleases?: number;
+            waveSize?: number;
+            stopOnWaveFailure?: boolean;
+            unpackCommand?: string;
+            preSwitchCommands?: string[];
+            reloadCommand?: string;
+            healthCheck?: components["schemas"]["VMHealthCheckSpec"];
+            hostOverrides?: components["schemas"]["VMHostTransportOverride"][];
+            commandRevision?: number;
+        };
+        DeliveryVMCommandDiffItem: {
+            field: string;
+            previousHash?: string;
+            currentHash?: string;
+            sanitizedPreview: string;
+        };
+        DeliveryVMHostExecution: {
+            id: string;
+            deploymentId: string;
+            applicationId?: string;
+            applicationEnvironmentId?: string;
+            serviceId?: string;
+            targetId?: string;
+            vmId: string;
+            vmName?: string;
+            hostAddress?: string;
+            waveIndex: number;
+            groupKey?: string;
+            /** @enum {string} */
+            frozenTransportMode: "ssh_relay" | "vm_agent";
+            agentId?: string;
+            sshBindingRevision?: number;
+            lockKey?: string;
+            executionTaskId?: string;
+            sshCommandId?: string;
+            /** @enum {string} */
+            executionStatus: "queued" | "running" | "completed" | "failed" | "cancel_requested" | "canceled" | "unknown";
+            /** @enum {string} */
+            targetEffectiveStatus: "switched" | "unchanged" | "unknown";
+            /** @enum {string} */
+            verificationStatus: "pending" | "passed" | "failed" | "unknown";
+            previousReleaseDigest?: string;
+            targetReleaseDigest?: string;
+            observedReleaseDigest?: string;
+            releaseDir?: string;
+            allowedActions?: ("reprobe" | "retry" | "rollback" | "cancel")[];
+            /** Format: date-time */
+            lastProbeAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            errorMessage?: string;
+            logsSummary?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryVMDeploymentSummary: {
+            totalHosts: number;
+            switchedCount: number;
+            unchangedCount: number;
+            unknownCount: number;
+            failedCount: number;
+            verifiedCount: number;
+        };
+        DeliveryVMDeployment: {
+            id: string;
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            targetId?: string;
+            releaseBundleId: string;
+            deliveryPlanId?: string;
+            /** @enum {string} */
+            action: "deploy" | "rollback" | "retry_failed_hosts";
+            sourceDeploymentId?: string;
+            manifestDigest?: string;
+            artifactPath?: string;
+            artifactSha256?: string;
+            deployDir?: string;
+            commandRevision: number;
+            commandRevisionDigest?: string;
+            sanitizedCommandDiff?: components["schemas"]["DeliveryVMCommandDiffItem"][];
+            /** @enum {string} */
+            status: "queued" | "running" | "completed" | "partial_success" | "failed" | "cancel_requested" | "canceled" | "unknown";
+            waveSize?: number;
+            stopOnWaveFailure?: boolean;
+            summary: components["schemas"]["DeliveryVMDeploymentSummary"];
+            hosts: components["schemas"]["DeliveryVMHostExecution"][];
+            allowedRecoveryActions?: ("reprobe" | "retry_failed_hosts" | "create_rollback_plan" | "cancel")[];
+            errorMessage?: string;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        DeliveryVMDeploymentEnvelope: {
+            data: components["schemas"]["DeliveryVMDeployment"];
+        };
+        DeliveryVMDeploymentListEnvelope: {
+            data: components["schemas"]["DeliveryVMDeployment"][];
+        };
+        DeliveryVMRuntimeHost: {
+            vmId: string;
+            vmName: string;
+            hostAddress?: string;
+            status: string;
+            /** @enum {string} */
+            resolvedTransportMode: "ssh_relay" | "vm_agent" | "unavailable";
+            agentId?: string;
+            sshBindingRevision?: number;
+            waveIndex?: number;
+            groupKey?: string;
+            observedReleaseDigest?: string;
+            /** @enum {string} */
+            targetEffectiveStatus?: "switched" | "unchanged" | "unknown";
+            /** @enum {string} */
+            verificationStatus?: "pending" | "passed" | "failed" | "unknown";
+            /** Format: date-time */
+            lastDeployedAt?: string;
+            /** Format: date-time */
+            lastProbeAt?: string;
+            activeLockKey?: string;
+        };
+        DeliveryVMRuntime: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId: string;
+            targetId: string;
+            deployDir: string;
+            /** @enum {string} */
+            transportMode: "ssh_relay" | "vm_agent" | "auto";
+            commandRevision: number;
+            commandRevisionDigest?: string;
+            sanitizedCommandPreview?: components["schemas"]["DeliveryVMCommandDiffItem"][];
+            canDeploy?: boolean;
+            canEditCommands?: boolean;
+            hosts: components["schemas"]["DeliveryVMRuntimeHost"][];
+            latestDeployment?: components["schemas"]["DeliveryVMDeployment"];
+            recentDeployments?: components["schemas"]["DeliveryVMDeployment"][];
+        };
+        DeliveryVMRuntimeEnvelope: {
+            data: components["schemas"]["DeliveryVMRuntime"];
+        };
+        DeliveryVMDeployRequest: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            targetId?: string;
+            releaseBundleId: string;
+            artifactFilePath?: string;
+            expectedCommandRevision?: number;
+            vmIds?: string[];
+            waveSize?: number;
+            stopOnWaveFailure?: boolean;
+        };
+        DeliveryVMReprobeRequest: {
+            vmIds?: string[];
+        };
+        DeliveryVMRetryFailedRequest: {
+            vmIds?: string[];
+            expectedCommandRevision?: number;
+        };
+        DeliveryVMRollbackRequest: {
+            releaseBundleId?: string;
+            vmIds?: string[];
+            reason?: string;
+        };
+        DeliveryVMCancelRequest: {
+            vmIds?: string[];
+            reason?: string;
         };
         DeliveryChannelSelectedFile: {
             artifactId?: string;
@@ -45591,6 +45911,23 @@ export type DeliveryComposeEndpoint = components['schemas']['DeliveryComposeEndp
 export type DeliveryComposeContainer = components['schemas']['DeliveryComposeContainer'];
 export type DeliveryComposeRuntime = components['schemas']['DeliveryComposeRuntime'];
 export type DeliveryComposeRuntimeEnvelope = components['schemas']['DeliveryComposeRuntimeEnvelope'];
+export type VMHealthCheckSpec = components['schemas']['VMHealthCheckSpec'];
+export type VMHostTransportOverride = components['schemas']['VMHostTransportOverride'];
+export type VMDeliveryConfiguration = components['schemas']['VMDeliveryConfiguration'];
+export type DeliveryVMCommandDiffItem = components['schemas']['DeliveryVMCommandDiffItem'];
+export type DeliveryVMHostExecution = components['schemas']['DeliveryVMHostExecution'];
+export type DeliveryVMDeploymentSummary = components['schemas']['DeliveryVMDeploymentSummary'];
+export type DeliveryVMDeployment = components['schemas']['DeliveryVMDeployment'];
+export type DeliveryVMDeploymentEnvelope = components['schemas']['DeliveryVMDeploymentEnvelope'];
+export type DeliveryVMDeploymentListEnvelope = components['schemas']['DeliveryVMDeploymentListEnvelope'];
+export type DeliveryVMRuntimeHost = components['schemas']['DeliveryVMRuntimeHost'];
+export type DeliveryVMRuntime = components['schemas']['DeliveryVMRuntime'];
+export type DeliveryVMRuntimeEnvelope = components['schemas']['DeliveryVMRuntimeEnvelope'];
+export type DeliveryVMDeployRequest = components['schemas']['DeliveryVMDeployRequest'];
+export type DeliveryVMReprobeRequest = components['schemas']['DeliveryVMReprobeRequest'];
+export type DeliveryVMRetryFailedRequest = components['schemas']['DeliveryVMRetryFailedRequest'];
+export type DeliveryVMRollbackRequest = components['schemas']['DeliveryVMRollbackRequest'];
+export type DeliveryVMCancelRequest = components['schemas']['DeliveryVMCancelRequest'];
 export type DeliveryChannelSelectedFile = components['schemas']['DeliveryChannelSelectedFile'];
 export type DeliveryChannelPublication = components['schemas']['DeliveryChannelPublication'];
 export type DeliveryChannelPublicationEnvelope = components['schemas']['DeliveryChannelPublicationEnvelope'];
@@ -51095,6 +51432,33 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    getApplicationServiceVMRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only Virtual Machine service runtime projection including bound hosts, frozen transports, observed release digests, latest deployment partial-success matrix, and recovery actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMRuntimeEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     saveApplicationEnvironmentWorkflow: {
         parameters: {
             query?: never;
@@ -55912,6 +56276,212 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listDeliveryVMDeployments: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                applicationEnvironmentId?: string;
+                serviceId?: string;
+                status?: "queued" | "running" | "completed" | "partial_success" | "failed" | "cancel_requested" | "canceled" | "unknown";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Virtual Machine deployment records with per-host three-state partial-success details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMDeployRequest"];
+            };
+        };
+        responses: {
+            /** @description Governed Virtual Machine deployment created with per-host frozen transport modes (ssh_relay or vm_agent), exclusive host locks, and sanitized remote command diff. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single Virtual Machine deployment detail with per-host three-state records and recovery actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    reprobeDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMReprobeRequest"];
+            };
+        };
+        responses: {
+            /** @description Re-probed Virtual Machine deployment reconciling unknown hosts against observed symlink release digests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    retryFailedDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMRetryFailedRequest"];
+            };
+        };
+        responses: {
+            /** @description New child VM deployment retrying only failed or unchanged hosts without re-touching already switched healthy hosts. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    rollbackDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMRollbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Governed rollback VM deployment targeting only hosts that were switched in the source deployment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    cancelDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested cancellation transitioning running hosts to cancel_requested and settling unreachable hosts to unknown instead of hanging. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };

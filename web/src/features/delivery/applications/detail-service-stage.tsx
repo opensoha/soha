@@ -69,6 +69,10 @@ const AppChannelServicePanel = lazy(async () => {
   const module = await import('./app-channel-service-panel')
   return { default: module.AppChannelServicePanel }
 })
+const VMServicePanel = lazy(async () => {
+  const module = await import('./vm-service-panel')
+  return { default: module.VMServicePanel }
+})
 
 const { Text } = Typography
 function isWritableLocalTarget(target: ReleaseTarget) {
@@ -276,7 +280,12 @@ export function ApplicationServiceStage({
     (target) => target.executorKind === 'artifact_publish',
   )
   const isArtifactPublishService = !isComposeService && artifactPublishTargets.length > 0
+  const isVMService =
+    !isComposeService &&
+    !isArtifactPublishService &&
+    focusedServiceTargets.some((target) => target.executorKind === 'vm_package')
   const canViewDockerRuntime = hasPermission(permissionSnapshot, 'docker.projects.view')
+  const canViewVMs = hasPermission(permissionSnapshot, 'virtualization.vms.view')
   const selectedManifestDeployments = (activeEnvironment?.manifestDeployments ?? []).filter(
     (deployment) => manifestTargets.some((target) => target.configRef === deployment.bindingId),
   )
@@ -619,6 +628,8 @@ export function ApplicationServiceStage({
                     '容器'
                   ) : isArtifactPublishService ? (
                     '渠道版本'
+                  ) : isVMService ? (
+                    '主机实例'
                   ) : (
                     <>
                       Pods
@@ -948,6 +959,16 @@ export function ApplicationServiceStage({
                     targets={artifactPublishTargets}
                     canPublish={canTriggerRelease}
                     onOpenChannelHub={() => navigate('/delivery/release-bundles?view=channels')}
+                  />
+                ) : isVMService &&
+                  focusedService &&
+                  activeEnvironmentId &&
+                  podView === 'pods' ? (
+                  <VMServicePanel
+                    applicationId={application.id}
+                    applicationEnvironmentId={activeEnvironmentId}
+                    serviceId={focusedService.id}
+                    canViewVMs={canViewVMs}
                   />
                 ) : focusedReference && podView === 'pods' ? (
                   source ? (

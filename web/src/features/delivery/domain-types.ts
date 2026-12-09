@@ -51,6 +51,23 @@ export type DeliveryChannelWithdrawRequest = SohaAPISchemas['DeliveryChannelWith
 export type DeliveryChannelPublicationListParams = NonNullable<
   SohaAPIOperations['listDeliveryChannelPublications']['parameters']['query']
 >
+export type VMHealthCheckSpec = SohaAPISchemas['VMHealthCheckSpec']
+export type VMHostTransportOverride = SohaAPISchemas['VMHostTransportOverride']
+export type VMDeliveryConfiguration = SohaAPISchemas['VMDeliveryConfiguration']
+export type DeliveryVMCommandDiffItem = SohaAPISchemas['DeliveryVMCommandDiffItem']
+export type DeliveryVMHostExecution = SohaAPISchemas['DeliveryVMHostExecution']
+export type DeliveryVMDeploymentSummary = SohaAPISchemas['DeliveryVMDeploymentSummary']
+export type DeliveryVMDeployment = SohaAPISchemas['DeliveryVMDeployment']
+export type DeliveryVMRuntimeHost = SohaAPISchemas['DeliveryVMRuntimeHost']
+export type DeliveryVMRuntime = SohaAPISchemas['DeliveryVMRuntime']
+export type DeliveryVMDeployRequest = SohaAPISchemas['DeliveryVMDeployRequest']
+export type DeliveryVMReprobeRequest = SohaAPISchemas['DeliveryVMReprobeRequest']
+export type DeliveryVMRetryFailedRequest = SohaAPISchemas['DeliveryVMRetryFailedRequest']
+export type DeliveryVMRollbackRequest = SohaAPISchemas['DeliveryVMRollbackRequest']
+export type DeliveryVMCancelRequest = SohaAPISchemas['DeliveryVMCancelRequest']
+export type DeliveryVMDeploymentListParams = NonNullable<
+  SohaAPIOperations['listDeliveryVMDeployments']['parameters']['query']
+>
 export type DeliveryTrigger = SohaAPISchemas['DeliveryTrigger']
 export type DeliveryTriggerInput = SohaAPISchemas['DeliveryTriggerInput']
 export type DeliveryTriggerEvent = SohaAPISchemas['DeliveryTriggerEvent']

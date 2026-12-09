@@ -612,8 +612,9 @@ func (r *Runner) execute(ctx context.Context, task ExecutionTask) {
 		r.executeManifestTask(taskCtx, task)
 		return
 	}
+	vmPackage := task.TaskKind == "vm_package_deploy" || task.TaskKind == "vm_package_probe"
 	commands := extractCommands(task.Payload)
-	if len(commands) == 0 {
+	if len(commands) == 0 && !vmPackage {
 		r.finalCallback(ctx, task, "failed", map[string]any{
 			"logs":  []string{"no executable commands were found in task payload"},
 			"error": "no executable commands were found in task payload",
@@ -628,6 +629,10 @@ func (r *Runner) execute(ctx context.Context, task ExecutionTask) {
 		item.Status = "preparing"
 	})
 
+	if vmPackage {
+		r.executeVMPackageTask(taskCtx, task)
+		return
+	}
 	if task.TaskKind == "test_plan" {
 		r.executeTestPlan(ctx, taskCtx, task, commands)
 		return

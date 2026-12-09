@@ -301,6 +301,9 @@ func (s *Service) CreateApplicationEnvironment(ctx context.Context, principal do
 	if err := validateApplicationEnvironmentTargets(input.Targets, nil); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
+	if err := enforceVMCommandEditPermissions(ctx, s.permissions, principal, nil, input.Targets); err != nil {
+		return domaincatalog.ApplicationEnvironment{}, err
+	}
 	item, err := s.repo.CreateApplicationEnvironment(ctx, input)
 	if err == nil {
 		s.recordWriteLogs(ctx, principal, "delivery.application_environment.create", "ApplicationEnvironment", item.ID, item.ID, "created application environment binding")
@@ -341,6 +344,7 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 		for i, target := range current.Targets {
 			validation.Targets[i].ArtifactPublish = target.ArtifactPublish
 		}
+		preserveVMTargetsForValidation(&validation, current)
 	}
 	if err := validateRelationRuleRevision(validation, current); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
@@ -354,6 +358,10 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 	if err := validateApplicationEnvironmentTargets(validation.Targets, current.Targets); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
+	if err := enforceVMCommandEditPermissions(ctx, s.permissions, principal, current.Targets, input.Targets); err != nil {
+		return domaincatalog.ApplicationEnvironment{}, err
+	}
+	fenceVMTargetUpdates(&input, current)
 	item, err := s.repo.UpdateApplicationEnvironment(ctx, id, input)
 	if err == nil {
 		s.recordWriteLogs(ctx, principal, "delivery.application_environment.update", "ApplicationEnvironment", item.ID, item.ID, "updated application environment binding")
@@ -369,6 +377,9 @@ func validateApplicationEnvironmentTargets(targets []domaincatalog.ReleaseTarget
 		return err
 	}
 	if err := validateArtifactPublishTargets(targets); err != nil {
+		return err
+	}
+	if err := validateVMTargets(targets); err != nil {
 		return err
 	}
 	return validateRelationTargets(targets)

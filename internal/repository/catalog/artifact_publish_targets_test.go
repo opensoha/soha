@@ -20,7 +20,7 @@ func TestReleaseTargetArtifactPublishConfigurationRoundTrip(t *testing.T) {
 	}
 	columns := []string{
 		"id", "application_environment_id", "cluster_id", "namespace", "target_kind", "executor_kind", "group_key", "wave_key", "region_key", "config_ref",
-		"workload_kind", "workload_name", "container_name", "metadata", "enabled", "created_at", "updated_at", "helm_configuration", "docker_configuration", "artifact_publish_config",
+		"workload_kind", "workload_name", "container_name", "metadata", "enabled", "created_at", "updated_at", "helm_configuration", "docker_configuration", "artifact_publish_config", "vm_config",
 	}
 
 	for _, channel := range []string{"downloads", "updates"} {
@@ -32,13 +32,13 @@ func TestReleaseTargetArtifactPublishConfigurationRoundTrip(t *testing.T) {
 		require.NoError(t, err)
 		mock.ExpectExec(`INSERT INTO release_targets .*artifact_publish_config.*ON CONFLICT.*artifact_publish_config=EXCLUDED.artifact_publish_config`).
 			WithArgs("target", "binding", nil, "", "artifact_channel", "artifact_publish", nil, nil, nil, nil,
-				"ArtifactChannel", "downloads", nil, "{}", true, now, now, "null", "null", string(encoded)).
+				"ArtifactChannel", "downloads", nil, "{}", true, now, now, "null", "null", string(encoded), "null").
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectExec(`DELETE FROM release_targets`).WithArgs("binding", "target").WillReturnResult(sqlmock.NewResult(0, 0))
 		require.NoError(t, replaceReleaseTargetsTx(repo.db, "binding", []domaincatalog.ReleaseTargetInput{target}, now))
-		mock.ExpectQuery(`SELECT .*artifact_publish_config FROM release_targets`).WithArgs("binding").WillReturnRows(sqlmock.NewRows(columns).
-			AddRow("target", "binding", "", "", "artifact_channel", "artifact_publish", nil, nil, nil, nil, "ArtifactChannel", "downloads", nil, []byte("{}"), true, now, now, nil, nil, encoded).
-			AddRow("old", "binding", "cluster", "ns", "k8s_workload", "k8s_job_runner", nil, nil, nil, nil, "Deployment", "api", nil, []byte("{}"), true, now, now, nil, nil, nil))
+		mock.ExpectQuery(`SELECT .*artifact_publish_config, vm_config FROM release_targets`).WithArgs("binding").WillReturnRows(sqlmock.NewRows(columns).
+			AddRow("target", "binding", "", "", "artifact_channel", "artifact_publish", nil, nil, nil, nil, "ArtifactChannel", "downloads", nil, []byte("{}"), true, now, now, nil, nil, encoded, nil).
+			AddRow("old", "binding", "cluster", "ns", "k8s_workload", "k8s_job_runner", nil, nil, nil, nil, "Deployment", "api", nil, []byte("{}"), true, now, now, nil, nil, nil, nil))
 		targets, err := repo.listReleaseTargets(t.Context(), "binding")
 		require.NoError(t, err)
 		require.Len(t, targets, 2)

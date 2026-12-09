@@ -58,5 +58,5 @@ func (target ReleaseTargetInput) WithCanonicalServiceID() (ReleaseTargetInput, e
 }
 
 func (target ReleaseTarget) Input() ReleaseTargetInput {
-	return ReleaseTargetInput{ServiceID: target.ResolvedServiceID(), ID: target.ID, ClusterID: target.ClusterID, Namespace: target.Namespace, TargetKind: target.TargetKind, ExecutorKind: target.ExecutorKind, GroupKey: target.GroupKey, WaveKey: target.WaveKey, RegionKey: target.RegionKey, ConfigRef: target.ConfigRef, WorkloadKind: target.WorkloadKind, WorkloadName: target.WorkloadName, ContainerName: target.ContainerName, Metadata: maps.Clone(target.Metadata), Enabled: target.Enabled, Docker: target.Docker, Helm: target.Helm}
+	return ReleaseTargetInput{ServiceID: target.ResolvedServiceID(), ID: target.ID, ClusterID: target.ClusterID, Namespace: target.Namespace, TargetKind: target.TargetKind, ExecutorKind: target.ExecutorKind, GroupKey: target.GroupKey, WaveKey: target.WaveKey, RegionKey: target.RegionKey, ConfigRef: target.ConfigRef, WorkloadKind: target.WorkloadKind, WorkloadName: target.WorkloadName, ContainerName: target.ContainerName, Metadata: maps.Clone(target.Metadata), Enabled: target.Enabled, Docker: target.Docker, Helm: target.Helm, ArtifactPublish: target.ArtifactPublish, VM: target.VM}
 }

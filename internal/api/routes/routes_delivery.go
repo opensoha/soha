@@ -13,6 +13,7 @@ func registerDeliveryRoutes(protected gin.IRoutes, cfg cfgpkg.Config, deps Depen
 	registerDeliveryApplicationRoutes(protected, deps)
 	registerDeliveryExecutionRoutes(protected, deps)
 	registerDeliveryArtifactRoutes(protected, deps.Delivery)
+	registerDeliveryVMRoutes(protected, deps.Delivery)
 	registerDeliveryBatchRoutes(protected, deps)
 	registerDeliveryTestingRoutes(protected, deps.DeliveryTesting)
 	registerDeliveryTriggerRoutes(protected, deps)
@@ -35,6 +36,16 @@ func registerDeliveryArtifactRoutes(protected gin.IRoutes, handler *apiHandlers.
 	protected.GET("/delivery/channel-publications/:publicationID", handler.GetChannelPublication)
 	protected.POST("/delivery/channel-publications/:publicationID/reprobe", handler.ReprobeChannelPublication)
 	protected.POST("/delivery/channel-publications/:publicationID/withdraw", handler.WithdrawChannelPublication)
+}
+
+func registerDeliveryVMRoutes(protected gin.IRoutes, handler *apiHandlers.DeliveryHandler) {
+	protected.GET("/delivery/vm-deployments", handler.ListVMDeployments)
+	protected.POST("/delivery/vm-deployments", handler.CreateVMDeployment)
+	protected.GET("/delivery/vm-deployments/:deploymentID", handler.GetVMDeployment)
+	protected.POST("/delivery/vm-deployments/:deploymentID/reprobe", handler.ReprobeVMDeployment)
+	protected.POST("/delivery/vm-deployments/:deploymentID/retry-failed", handler.RetryFailedVMDeployment)
+	protected.POST("/delivery/vm-deployments/:deploymentID/rollback", handler.CreateVMRollbackDeployment)
+	protected.POST("/delivery/vm-deployments/:deploymentID/cancel", handler.CancelVMDeployment)
 }
 
 func registerDeliveryTestingRoutes(protected gin.IRoutes, handler *apiHandlers.DeliveryTestingHandler) {
@@ -209,6 +220,7 @@ func registerDeliveryApplicationRoutes(protected gin.IRoutes, deps Dependencies)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/runtime-summary", deps.Delivery.GetApplicationEnvironmentRuntimeSummary)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/services/:serviceID/pods", deps.Delivery.GetApplicationServicePods)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/services/:serviceID/compose-runtime", deps.Delivery.GetApplicationServiceComposeRuntime)
+	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/services/:serviceID/vm-runtime", deps.Delivery.GetApplicationServiceVMRuntime)
 	protected.PUT("/applications/:applicationID/application-environments/:applicationEnvironmentID/workflow", deps.Catalog.SaveApplicationWorkflow)
 	protected.POST("/applications/:applicationID/delivery-actions", deps.Delivery.TriggerApplicationDeliveryAction)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/workloads/:workloadName/runtime", deps.Delivery.GetApplicationWorkloadRuntimeDetail)

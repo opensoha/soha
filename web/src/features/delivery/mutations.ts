@@ -7,6 +7,7 @@ import {
   deliveryArtifactKeys,
   deliveryAuthorityKeys,
   deliveryChannelPublicationKeys,
+  deliveryVMDeploymentKeys,
 } from './queries'
 import { invalidateDeliveryTesting } from './testing/api'
 import { saveServiceSetup } from './service-setup'
@@ -38,6 +39,11 @@ import type {
   DeliveryReleaseBundleSignatureRequest,
   DeliveryChannelPublishRequest,
   DeliveryChannelWithdrawRequest,
+  DeliveryVMCancelRequest,
+  DeliveryVMDeployRequest,
+  DeliveryVMReprobeRequest,
+  DeliveryVMRetryFailedRequest,
+  DeliveryVMRollbackRequest,
   DeliveryRunnerIdentityInput,
   DeliverySigningKeyInput,
 } from './types'
@@ -58,6 +64,14 @@ const channelPublicationMutationKeys = {
   publish: [...deliveryMutationKeys.all, 'channel-publications', 'publish'] as const,
   reprobe: [...deliveryMutationKeys.all, 'channel-publications', 'reprobe'] as const,
   withdraw: [...deliveryMutationKeys.all, 'channel-publications', 'withdraw'] as const,
+}
+
+const vmDeploymentMutationKeys = {
+  create: [...deliveryMutationKeys.all, 'vm-deployments', 'create'] as const,
+  reprobe: [...deliveryMutationKeys.all, 'vm-deployments', 'reprobe'] as const,
+  retryFailed: [...deliveryMutationKeys.all, 'vm-deployments', 'retry-failed'] as const,
+  rollback: [...deliveryMutationKeys.all, 'vm-deployments', 'rollback'] as const,
+  cancel: [...deliveryMutationKeys.all, 'vm-deployments', 'cancel'] as const,
 }
 
 function uniqueKeys(keys: QueryKey[]) {
@@ -570,6 +584,82 @@ export const deliveryMutations = {
           invalidateDeliveryKeys(queryClient, [
             deliveryChannelPublicationKeys.all,
             deliveryArtifactKeys.all,
+          ]),
+      }),
+  },
+  vmDeployments: {
+    create: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.create,
+        mutationFn: (input: DeliveryVMDeployRequest) => deliveryApi.vmDeployments.create(input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
+      }),
+    reprobe: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.reprobe,
+        mutationFn: ({
+          deploymentId,
+          input,
+        }: {
+          deploymentId: string
+          input?: DeliveryVMReprobeRequest
+        }) => deliveryApi.vmDeployments.reprobe(deploymentId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
+      }),
+    retryFailed: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.retryFailed,
+        mutationFn: ({
+          deploymentId,
+          input,
+        }: {
+          deploymentId: string
+          input?: DeliveryVMRetryFailedRequest
+        }) => deliveryApi.vmDeployments.retryFailed(deploymentId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
+      }),
+    rollback: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.rollback,
+        mutationFn: ({
+          deploymentId,
+          input,
+        }: {
+          deploymentId: string
+          input?: DeliveryVMRollbackRequest
+        }) => deliveryApi.vmDeployments.rollback(deploymentId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
+      }),
+    cancel: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.cancel,
+        mutationFn: ({
+          deploymentId,
+          input,
+        }: {
+          deploymentId: string
+          input?: DeliveryVMCancelRequest
+        }) => deliveryApi.vmDeployments.cancel(deploymentId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
           ]),
       }),
   },

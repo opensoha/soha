@@ -4608,6 +4608,294 @@ func (e DeliveryTriggerWebhookRefType) Valid() bool {
 	}
 }
 
+// Defines values for DeliveryVMDeploymentAction.
+const (
+	DeliveryVMDeploymentActionDeploy           DeliveryVMDeploymentAction = "deploy"
+	DeliveryVMDeploymentActionRetryFailedHosts DeliveryVMDeploymentAction = "retry_failed_hosts"
+	DeliveryVMDeploymentActionRollback         DeliveryVMDeploymentAction = "rollback"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMDeploymentAction enum.
+func (e DeliveryVMDeploymentAction) Valid() bool {
+	switch e {
+	case DeliveryVMDeploymentActionDeploy:
+		return true
+	case DeliveryVMDeploymentActionRetryFailedHosts:
+		return true
+	case DeliveryVMDeploymentActionRollback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMDeploymentAllowedRecoveryActions.
+const (
+	DeliveryVMDeploymentAllowedRecoveryActionsCancel             DeliveryVMDeploymentAllowedRecoveryActions = "cancel"
+	DeliveryVMDeploymentAllowedRecoveryActionsCreateRollbackPlan DeliveryVMDeploymentAllowedRecoveryActions = "create_rollback_plan"
+	DeliveryVMDeploymentAllowedRecoveryActionsReprobe            DeliveryVMDeploymentAllowedRecoveryActions = "reprobe"
+	DeliveryVMDeploymentAllowedRecoveryActionsRetryFailedHosts   DeliveryVMDeploymentAllowedRecoveryActions = "retry_failed_hosts"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMDeploymentAllowedRecoveryActions enum.
+func (e DeliveryVMDeploymentAllowedRecoveryActions) Valid() bool {
+	switch e {
+	case DeliveryVMDeploymentAllowedRecoveryActionsCancel:
+		return true
+	case DeliveryVMDeploymentAllowedRecoveryActionsCreateRollbackPlan:
+		return true
+	case DeliveryVMDeploymentAllowedRecoveryActionsReprobe:
+		return true
+	case DeliveryVMDeploymentAllowedRecoveryActionsRetryFailedHosts:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMDeploymentStatus.
+const (
+	DeliveryVMDeploymentStatusCancelRequested DeliveryVMDeploymentStatus = "cancel_requested"
+	DeliveryVMDeploymentStatusCanceled        DeliveryVMDeploymentStatus = "canceled"
+	DeliveryVMDeploymentStatusCompleted       DeliveryVMDeploymentStatus = "completed"
+	DeliveryVMDeploymentStatusFailed          DeliveryVMDeploymentStatus = "failed"
+	DeliveryVMDeploymentStatusPartialSuccess  DeliveryVMDeploymentStatus = "partial_success"
+	DeliveryVMDeploymentStatusQueued          DeliveryVMDeploymentStatus = "queued"
+	DeliveryVMDeploymentStatusRunning         DeliveryVMDeploymentStatus = "running"
+	DeliveryVMDeploymentStatusUnknown         DeliveryVMDeploymentStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMDeploymentStatus enum.
+func (e DeliveryVMDeploymentStatus) Valid() bool {
+	switch e {
+	case DeliveryVMDeploymentStatusCancelRequested:
+		return true
+	case DeliveryVMDeploymentStatusCanceled:
+		return true
+	case DeliveryVMDeploymentStatusCompleted:
+		return true
+	case DeliveryVMDeploymentStatusFailed:
+		return true
+	case DeliveryVMDeploymentStatusPartialSuccess:
+		return true
+	case DeliveryVMDeploymentStatusQueued:
+		return true
+	case DeliveryVMDeploymentStatusRunning:
+		return true
+	case DeliveryVMDeploymentStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionAllowedActions.
+const (
+	DeliveryVMHostExecutionAllowedActionsCancel   DeliveryVMHostExecutionAllowedActions = "cancel"
+	DeliveryVMHostExecutionAllowedActionsReprobe  DeliveryVMHostExecutionAllowedActions = "reprobe"
+	DeliveryVMHostExecutionAllowedActionsRetry    DeliveryVMHostExecutionAllowedActions = "retry"
+	DeliveryVMHostExecutionAllowedActionsRollback DeliveryVMHostExecutionAllowedActions = "rollback"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionAllowedActions enum.
+func (e DeliveryVMHostExecutionAllowedActions) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionAllowedActionsCancel:
+		return true
+	case DeliveryVMHostExecutionAllowedActionsReprobe:
+		return true
+	case DeliveryVMHostExecutionAllowedActionsRetry:
+		return true
+	case DeliveryVMHostExecutionAllowedActionsRollback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionExecutionStatus.
+const (
+	DeliveryVMHostExecutionExecutionStatusCancelRequested DeliveryVMHostExecutionExecutionStatus = "cancel_requested"
+	DeliveryVMHostExecutionExecutionStatusCanceled        DeliveryVMHostExecutionExecutionStatus = "canceled"
+	DeliveryVMHostExecutionExecutionStatusCompleted       DeliveryVMHostExecutionExecutionStatus = "completed"
+	DeliveryVMHostExecutionExecutionStatusFailed          DeliveryVMHostExecutionExecutionStatus = "failed"
+	DeliveryVMHostExecutionExecutionStatusQueued          DeliveryVMHostExecutionExecutionStatus = "queued"
+	DeliveryVMHostExecutionExecutionStatusRunning         DeliveryVMHostExecutionExecutionStatus = "running"
+	DeliveryVMHostExecutionExecutionStatusUnknown         DeliveryVMHostExecutionExecutionStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionExecutionStatus enum.
+func (e DeliveryVMHostExecutionExecutionStatus) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionExecutionStatusCancelRequested:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusCanceled:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusCompleted:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusFailed:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusQueued:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusRunning:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionFrozenTransportMode.
+const (
+	DeliveryVMHostExecutionFrozenTransportModeSSHRelay DeliveryVMHostExecutionFrozenTransportMode = "ssh_relay"
+	DeliveryVMHostExecutionFrozenTransportModeVMAgent  DeliveryVMHostExecutionFrozenTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionFrozenTransportMode enum.
+func (e DeliveryVMHostExecutionFrozenTransportMode) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionFrozenTransportModeSSHRelay:
+		return true
+	case DeliveryVMHostExecutionFrozenTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionTargetEffectiveStatus.
+const (
+	DeliveryVMHostExecutionTargetEffectiveStatusSwitched  DeliveryVMHostExecutionTargetEffectiveStatus = "switched"
+	DeliveryVMHostExecutionTargetEffectiveStatusUnchanged DeliveryVMHostExecutionTargetEffectiveStatus = "unchanged"
+	DeliveryVMHostExecutionTargetEffectiveStatusUnknown   DeliveryVMHostExecutionTargetEffectiveStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionTargetEffectiveStatus enum.
+func (e DeliveryVMHostExecutionTargetEffectiveStatus) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionTargetEffectiveStatusSwitched:
+		return true
+	case DeliveryVMHostExecutionTargetEffectiveStatusUnchanged:
+		return true
+	case DeliveryVMHostExecutionTargetEffectiveStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionVerificationStatus.
+const (
+	DeliveryVMHostExecutionVerificationStatusFailed  DeliveryVMHostExecutionVerificationStatus = "failed"
+	DeliveryVMHostExecutionVerificationStatusPassed  DeliveryVMHostExecutionVerificationStatus = "passed"
+	DeliveryVMHostExecutionVerificationStatusPending DeliveryVMHostExecutionVerificationStatus = "pending"
+	DeliveryVMHostExecutionVerificationStatusUnknown DeliveryVMHostExecutionVerificationStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionVerificationStatus enum.
+func (e DeliveryVMHostExecutionVerificationStatus) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionVerificationStatusFailed:
+		return true
+	case DeliveryVMHostExecutionVerificationStatusPassed:
+		return true
+	case DeliveryVMHostExecutionVerificationStatusPending:
+		return true
+	case DeliveryVMHostExecutionVerificationStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMRuntimeTransportMode.
+const (
+	DeliveryVMRuntimeTransportModeAuto     DeliveryVMRuntimeTransportMode = "auto"
+	DeliveryVMRuntimeTransportModeSSHRelay DeliveryVMRuntimeTransportMode = "ssh_relay"
+	DeliveryVMRuntimeTransportModeVMAgent  DeliveryVMRuntimeTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMRuntimeTransportMode enum.
+func (e DeliveryVMRuntimeTransportMode) Valid() bool {
+	switch e {
+	case DeliveryVMRuntimeTransportModeAuto:
+		return true
+	case DeliveryVMRuntimeTransportModeSSHRelay:
+		return true
+	case DeliveryVMRuntimeTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMRuntimeHostResolvedTransportMode.
+const (
+	DeliveryVMRuntimeHostResolvedTransportModeSSHRelay    DeliveryVMRuntimeHostResolvedTransportMode = "ssh_relay"
+	DeliveryVMRuntimeHostResolvedTransportModeUnavailable DeliveryVMRuntimeHostResolvedTransportMode = "unavailable"
+	DeliveryVMRuntimeHostResolvedTransportModeVMAgent     DeliveryVMRuntimeHostResolvedTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMRuntimeHostResolvedTransportMode enum.
+func (e DeliveryVMRuntimeHostResolvedTransportMode) Valid() bool {
+	switch e {
+	case DeliveryVMRuntimeHostResolvedTransportModeSSHRelay:
+		return true
+	case DeliveryVMRuntimeHostResolvedTransportModeUnavailable:
+		return true
+	case DeliveryVMRuntimeHostResolvedTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMRuntimeHostTargetEffectiveStatus.
+const (
+	DeliveryVMRuntimeHostTargetEffectiveStatusSwitched  DeliveryVMRuntimeHostTargetEffectiveStatus = "switched"
+	DeliveryVMRuntimeHostTargetEffectiveStatusUnchanged DeliveryVMRuntimeHostTargetEffectiveStatus = "unchanged"
+	DeliveryVMRuntimeHostTargetEffectiveStatusUnknown   DeliveryVMRuntimeHostTargetEffectiveStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMRuntimeHostTargetEffectiveStatus enum.
+func (e DeliveryVMRuntimeHostTargetEffectiveStatus) Valid() bool {
+	switch e {
+	case DeliveryVMRuntimeHostTargetEffectiveStatusSwitched:
+		return true
+	case DeliveryVMRuntimeHostTargetEffectiveStatusUnchanged:
+		return true
+	case DeliveryVMRuntimeHostTargetEffectiveStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMRuntimeHostVerificationStatus.
+const (
+	DeliveryVMRuntimeHostVerificationStatusFailed  DeliveryVMRuntimeHostVerificationStatus = "failed"
+	DeliveryVMRuntimeHostVerificationStatusPassed  DeliveryVMRuntimeHostVerificationStatus = "passed"
+	DeliveryVMRuntimeHostVerificationStatusPending DeliveryVMRuntimeHostVerificationStatus = "pending"
+	DeliveryVMRuntimeHostVerificationStatusUnknown DeliveryVMRuntimeHostVerificationStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMRuntimeHostVerificationStatus enum.
+func (e DeliveryVMRuntimeHostVerificationStatus) Valid() bool {
+	switch e {
+	case DeliveryVMRuntimeHostVerificationStatusFailed:
+		return true
+	case DeliveryVMRuntimeHostVerificationStatusPassed:
+		return true
+	case DeliveryVMRuntimeHostVerificationStatusPending:
+		return true
+	case DeliveryVMRuntimeHostVerificationStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryWorkflowDefinitionMode.
 const (
 	DeliveryWorkflowDefinitionModeBuildAllThenDeploy DeliveryWorkflowDefinitionMode = "build_all_then_deploy"
@@ -16281,6 +16569,66 @@ func (e UserProfileAvatarFit) Valid() bool {
 	}
 }
 
+// Defines values for VMDeliveryConfigurationTransportMode.
+const (
+	VMDeliveryConfigurationTransportModeAuto     VMDeliveryConfigurationTransportMode = "auto"
+	VMDeliveryConfigurationTransportModeSSHRelay VMDeliveryConfigurationTransportMode = "ssh_relay"
+	VMDeliveryConfigurationTransportModeVMAgent  VMDeliveryConfigurationTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the VMDeliveryConfigurationTransportMode enum.
+func (e VMDeliveryConfigurationTransportMode) Valid() bool {
+	switch e {
+	case VMDeliveryConfigurationTransportModeAuto:
+		return true
+	case VMDeliveryConfigurationTransportModeSSHRelay:
+		return true
+	case VMDeliveryConfigurationTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VMHealthCheckSpecKind.
+const (
+	VMHealthCheckSpecKindCommand VMHealthCheckSpecKind = "command"
+	VMHealthCheckSpecKindHTTP    VMHealthCheckSpecKind = "http"
+	VMHealthCheckSpecKindTCP     VMHealthCheckSpecKind = "tcp"
+)
+
+// Valid indicates whether the value is a known member of the VMHealthCheckSpecKind enum.
+func (e VMHealthCheckSpecKind) Valid() bool {
+	switch e {
+	case VMHealthCheckSpecKindCommand:
+		return true
+	case VMHealthCheckSpecKindHTTP:
+		return true
+	case VMHealthCheckSpecKindTCP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VMHostTransportOverrideTransportMode.
+const (
+	VMHostTransportOverrideTransportModeSSHRelay VMHostTransportOverrideTransportMode = "ssh_relay"
+	VMHostTransportOverrideTransportModeVMAgent  VMHostTransportOverrideTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the VMHostTransportOverrideTransportMode enum.
+func (e VMHostTransportOverrideTransportMode) Valid() bool {
+	switch e {
+	case VMHostTransportOverrideTransportModeSSHRelay:
+		return true
+	case VMHostTransportOverrideTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VirtualMachineAccessBindingStatus.
 const (
 	VirtualMachineAccessBindingStatusReady       VirtualMachineAccessBindingStatus = "ready"
@@ -16949,16 +17297,16 @@ func (e WorkbenchManagedRuntimeAssetKind) Valid() bool {
 
 // Defines values for WorkbenchManagedRuntimeAssetTransport.
 const (
-	HTTP  WorkbenchManagedRuntimeAssetTransport = "http"
-	Stdio WorkbenchManagedRuntimeAssetTransport = "stdio"
+	WorkbenchManagedRuntimeAssetTransportHTTP  WorkbenchManagedRuntimeAssetTransport = "http"
+	WorkbenchManagedRuntimeAssetTransportStdio WorkbenchManagedRuntimeAssetTransport = "stdio"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchManagedRuntimeAssetTransport enum.
 func (e WorkbenchManagedRuntimeAssetTransport) Valid() bool {
 	switch e {
-	case HTTP:
+	case WorkbenchManagedRuntimeAssetTransportHTTP:
 		return true
-	case Stdio:
+	case WorkbenchManagedRuntimeAssetTransportStdio:
 		return true
 	default:
 		return false
@@ -18713,19 +19061,19 @@ func (e ListAIGatewayRelayUpstreamsParamsProviderKind) Valid() bool {
 
 // Defines values for ListAIGatewayRelayUpstreamsParamsStatus.
 const (
-	ListAIGatewayRelayUpstreamsParamsStatusActive   ListAIGatewayRelayUpstreamsParamsStatus = "active"
-	ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
-	ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+	Active   ListAIGatewayRelayUpstreamsParamsStatus = "active"
+	Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+	Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 )
 
 // Valid indicates whether the value is a known member of the ListAIGatewayRelayUpstreamsParamsStatus enum.
 func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 	switch e {
-	case ListAIGatewayRelayUpstreamsParamsStatusActive:
+	case Active:
 		return true
-	case ListAIGatewayRelayUpstreamsParamsStatusDegraded:
+	case Degraded:
 		return true
-	case ListAIGatewayRelayUpstreamsParamsStatusDisabled:
+	case Disabled:
 		return true
 	default:
 		return false
@@ -18734,19 +19082,19 @@ func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 
 // Defines values for TransitionAgentProviderRolloutParamsRolloutAction.
 const (
-	TransitionAgentProviderRolloutParamsRolloutActionPause    TransitionAgentProviderRolloutParamsRolloutAction = "pause"
-	TransitionAgentProviderRolloutParamsRolloutActionResume   TransitionAgentProviderRolloutParamsRolloutAction = "resume"
-	TransitionAgentProviderRolloutParamsRolloutActionRollback TransitionAgentProviderRolloutParamsRolloutAction = "rollback"
+	Pause    TransitionAgentProviderRolloutParamsRolloutAction = "pause"
+	Resume   TransitionAgentProviderRolloutParamsRolloutAction = "resume"
+	Rollback TransitionAgentProviderRolloutParamsRolloutAction = "rollback"
 )
 
 // Valid indicates whether the value is a known member of the TransitionAgentProviderRolloutParamsRolloutAction enum.
 func (e TransitionAgentProviderRolloutParamsRolloutAction) Valid() bool {
 	switch e {
-	case TransitionAgentProviderRolloutParamsRolloutActionPause:
+	case Pause:
 		return true
-	case TransitionAgentProviderRolloutParamsRolloutActionResume:
+	case Resume:
 		return true
-	case TransitionAgentProviderRolloutParamsRolloutActionRollback:
+	case Rollback:
 		return true
 	default:
 		return false
@@ -19182,6 +19530,42 @@ func (e ListDeliveryTriggersParamsTargetKind) Valid() bool {
 	case ListDeliveryTriggersParamsTargetKindTemplateSource:
 		return true
 	case ListDeliveryTriggersParamsTargetKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDeliveryVMDeploymentsParamsStatus.
+const (
+	CancelRequested ListDeliveryVMDeploymentsParamsStatus = "cancel_requested"
+	Canceled        ListDeliveryVMDeploymentsParamsStatus = "canceled"
+	Completed       ListDeliveryVMDeploymentsParamsStatus = "completed"
+	Failed          ListDeliveryVMDeploymentsParamsStatus = "failed"
+	PartialSuccess  ListDeliveryVMDeploymentsParamsStatus = "partial_success"
+	Queued          ListDeliveryVMDeploymentsParamsStatus = "queued"
+	Running         ListDeliveryVMDeploymentsParamsStatus = "running"
+	Unknown         ListDeliveryVMDeploymentsParamsStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ListDeliveryVMDeploymentsParamsStatus enum.
+func (e ListDeliveryVMDeploymentsParamsStatus) Valid() bool {
+	switch e {
+	case CancelRequested:
+		return true
+	case Canceled:
+		return true
+	case Completed:
+		return true
+	case Failed:
+		return true
+	case PartialSuccess:
+		return true
+	case Queued:
+		return true
+	case Running:
+		return true
+	case Unknown:
 		return true
 	default:
 		return false
@@ -26655,6 +27039,217 @@ type DeliveryTriggerWebhookProvider string
 
 // DeliveryTriggerWebhookRefType defines model for DeliveryTriggerWebhook.RefType.
 type DeliveryTriggerWebhookRefType string
+
+// DeliveryVMCancelRequest defines model for DeliveryVMCancelRequest.
+type DeliveryVMCancelRequest struct {
+	Reason string   `json:"reason,omitempty"`
+	VMIDs  []string `json:"vmIds,omitempty"`
+}
+
+// DeliveryVMCommandDiffItem defines model for DeliveryVMCommandDiffItem.
+type DeliveryVMCommandDiffItem struct {
+	CurrentHash      string `json:"currentHash,omitempty"`
+	Field            string `json:"field"`
+	PreviousHash     string `json:"previousHash,omitempty"`
+	SanitizedPreview string `json:"sanitizedPreview"`
+}
+
+// DeliveryVMDeployRequest defines model for DeliveryVMDeployRequest.
+type DeliveryVMDeployRequest struct {
+	ApplicationEnvironmentID string   `json:"applicationEnvironmentId"`
+	ApplicationID            string   `json:"applicationId"`
+	ArtifactFilePath         string   `json:"artifactFilePath,omitempty"`
+	ExpectedCommandRevision  int      `json:"expectedCommandRevision,omitempty"`
+	ReleaseBundleID          string   `json:"releaseBundleId"`
+	ServiceID                string   `json:"serviceId,omitempty"`
+	StopOnWaveFailure        bool     `json:"stopOnWaveFailure,omitempty"`
+	TargetID                 string   `json:"targetId,omitempty"`
+	VMIDs                    []string `json:"vmIds,omitempty"`
+	WaveSize                 int      `json:"waveSize,omitempty"`
+}
+
+// DeliveryVMDeployment defines model for DeliveryVMDeployment.
+type DeliveryVMDeployment struct {
+	Action                   DeliveryVMDeploymentAction                   `json:"action"`
+	AllowedRecoveryActions   []DeliveryVMDeploymentAllowedRecoveryActions `json:"allowedRecoveryActions,omitempty"`
+	ApplicationEnvironmentID string                                       `json:"applicationEnvironmentId"`
+	ApplicationID            string                                       `json:"applicationId"`
+	ArtifactPath             string                                       `json:"artifactPath,omitempty"`
+	ArtifactSha256           string                                       `json:"artifactSha256,omitempty"`
+	CommandRevision          int                                          `json:"commandRevision"`
+	CommandRevisionDigest    string                                       `json:"commandRevisionDigest,omitempty"`
+	CreatedAt                time.Time                                    `json:"createdAt"`
+	CreatedBy                string                                       `json:"createdBy,omitempty"`
+	DeliveryPlanID           string                                       `json:"deliveryPlanId,omitempty"`
+	DeployDir                string                                       `json:"deployDir,omitempty"`
+	ErrorMessage             string                                       `json:"errorMessage,omitempty"`
+	FinishedAt               *time.Time                                   `json:"finishedAt,omitempty"`
+	Hosts                    []DeliveryVMHostExecution                    `json:"hosts"`
+	ID                       string                                       `json:"id"`
+	ManifestDigest           string                                       `json:"manifestDigest,omitempty"`
+	ReleaseBundleID          string                                       `json:"releaseBundleId"`
+	SanitizedCommandDiff     []DeliveryVMCommandDiffItem                  `json:"sanitizedCommandDiff,omitempty"`
+	ServiceID                string                                       `json:"serviceId,omitempty"`
+	SourceDeploymentID       string                                       `json:"sourceDeploymentId,omitempty"`
+	Status                   DeliveryVMDeploymentStatus                   `json:"status"`
+	StopOnWaveFailure        bool                                         `json:"stopOnWaveFailure,omitempty"`
+	Summary                  DeliveryVMDeploymentSummary                  `json:"summary"`
+	TargetID                 string                                       `json:"targetId,omitempty"`
+	UpdatedAt                time.Time                                    `json:"updatedAt"`
+	WaveSize                 int                                          `json:"waveSize,omitempty"`
+}
+
+// DeliveryVMDeploymentAction defines model for DeliveryVMDeployment.Action.
+type DeliveryVMDeploymentAction string
+
+// DeliveryVMDeploymentAllowedRecoveryActions defines model for DeliveryVMDeployment.AllowedRecoveryActions.
+type DeliveryVMDeploymentAllowedRecoveryActions string
+
+// DeliveryVMDeploymentStatus defines model for DeliveryVMDeployment.Status.
+type DeliveryVMDeploymentStatus string
+
+// DeliveryVMDeploymentEnvelope defines model for DeliveryVMDeploymentEnvelope.
+type DeliveryVMDeploymentEnvelope struct {
+	Data DeliveryVMDeployment `json:"data"`
+}
+
+// DeliveryVMDeploymentListEnvelope defines model for DeliveryVMDeploymentListEnvelope.
+type DeliveryVMDeploymentListEnvelope struct {
+	Data []DeliveryVMDeployment `json:"data"`
+}
+
+// DeliveryVMDeploymentSummary defines model for DeliveryVMDeploymentSummary.
+type DeliveryVMDeploymentSummary struct {
+	FailedCount    int `json:"failedCount"`
+	SwitchedCount  int `json:"switchedCount"`
+	TotalHosts     int `json:"totalHosts"`
+	UnchangedCount int `json:"unchangedCount"`
+	UnknownCount   int `json:"unknownCount"`
+	VerifiedCount  int `json:"verifiedCount"`
+}
+
+// DeliveryVMHostExecution defines model for DeliveryVMHostExecution.
+type DeliveryVMHostExecution struct {
+	AgentID                  string                                       `json:"agentId,omitempty"`
+	AllowedActions           []DeliveryVMHostExecutionAllowedActions      `json:"allowedActions,omitempty"`
+	ApplicationEnvironmentID string                                       `json:"applicationEnvironmentId,omitempty"`
+	ApplicationID            string                                       `json:"applicationId,omitempty"`
+	CreatedAt                time.Time                                    `json:"createdAt"`
+	DeploymentID             string                                       `json:"deploymentId"`
+	ErrorMessage             string                                       `json:"errorMessage,omitempty"`
+	ExecutionStatus          DeliveryVMHostExecutionExecutionStatus       `json:"executionStatus"`
+	ExecutionTaskID          string                                       `json:"executionTaskId,omitempty"`
+	FinishedAt               *time.Time                                   `json:"finishedAt,omitempty"`
+	FrozenTransportMode      DeliveryVMHostExecutionFrozenTransportMode   `json:"frozenTransportMode"`
+	GroupKey                 string                                       `json:"groupKey,omitempty"`
+	HostAddress              string                                       `json:"hostAddress,omitempty"`
+	ID                       string                                       `json:"id"`
+	LastProbeAt              *time.Time                                   `json:"lastProbeAt,omitempty"`
+	LockKey                  string                                       `json:"lockKey,omitempty"`
+	LogsSummary              string                                       `json:"logsSummary,omitempty"`
+	ObservedReleaseDigest    string                                       `json:"observedReleaseDigest,omitempty"`
+	PreviousReleaseDigest    string                                       `json:"previousReleaseDigest,omitempty"`
+	ReleaseDir               string                                       `json:"releaseDir,omitempty"`
+	ServiceID                string                                       `json:"serviceId,omitempty"`
+	SSHBindingRevision       int                                          `json:"sshBindingRevision,omitempty"`
+	SSHCommandID             string                                       `json:"sshCommandId,omitempty"`
+	StartedAt                *time.Time                                   `json:"startedAt,omitempty"`
+	TargetEffectiveStatus    DeliveryVMHostExecutionTargetEffectiveStatus `json:"targetEffectiveStatus"`
+	TargetID                 string                                       `json:"targetId,omitempty"`
+	TargetReleaseDigest      string                                       `json:"targetReleaseDigest,omitempty"`
+	UpdatedAt                time.Time                                    `json:"updatedAt"`
+	VerificationStatus       DeliveryVMHostExecutionVerificationStatus    `json:"verificationStatus"`
+	VMID                     string                                       `json:"vmId"`
+	VMName                   string                                       `json:"vmName,omitempty"`
+	WaveIndex                int                                          `json:"waveIndex"`
+}
+
+// DeliveryVMHostExecutionAllowedActions defines model for DeliveryVMHostExecution.AllowedActions.
+type DeliveryVMHostExecutionAllowedActions string
+
+// DeliveryVMHostExecutionExecutionStatus defines model for DeliveryVMHostExecution.ExecutionStatus.
+type DeliveryVMHostExecutionExecutionStatus string
+
+// DeliveryVMHostExecutionFrozenTransportMode defines model for DeliveryVMHostExecution.FrozenTransportMode.
+type DeliveryVMHostExecutionFrozenTransportMode string
+
+// DeliveryVMHostExecutionTargetEffectiveStatus defines model for DeliveryVMHostExecution.TargetEffectiveStatus.
+type DeliveryVMHostExecutionTargetEffectiveStatus string
+
+// DeliveryVMHostExecutionVerificationStatus defines model for DeliveryVMHostExecution.VerificationStatus.
+type DeliveryVMHostExecutionVerificationStatus string
+
+// DeliveryVMReprobeRequest defines model for DeliveryVMReprobeRequest.
+type DeliveryVMReprobeRequest struct {
+	VMIDs []string `json:"vmIds,omitempty"`
+}
+
+// DeliveryVMRetryFailedRequest defines model for DeliveryVMRetryFailedRequest.
+type DeliveryVMRetryFailedRequest struct {
+	ExpectedCommandRevision int      `json:"expectedCommandRevision,omitempty"`
+	VMIDs                   []string `json:"vmIds,omitempty"`
+}
+
+// DeliveryVMRollbackRequest defines model for DeliveryVMRollbackRequest.
+type DeliveryVMRollbackRequest struct {
+	Reason          string   `json:"reason,omitempty"`
+	ReleaseBundleID string   `json:"releaseBundleId,omitempty"`
+	VMIDs           []string `json:"vmIds,omitempty"`
+}
+
+// DeliveryVMRuntime defines model for DeliveryVMRuntime.
+type DeliveryVMRuntime struct {
+	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId"`
+	ApplicationID            string                         `json:"applicationId"`
+	CanDeploy                bool                           `json:"canDeploy,omitempty"`
+	CanEditCommands          bool                           `json:"canEditCommands,omitempty"`
+	CommandRevision          int                            `json:"commandRevision"`
+	CommandRevisionDigest    string                         `json:"commandRevisionDigest,omitempty"`
+	DeployDir                string                         `json:"deployDir"`
+	Hosts                    []DeliveryVMRuntimeHost        `json:"hosts"`
+	LatestDeployment         *DeliveryVMDeployment          `json:"latestDeployment,omitempty"`
+	RecentDeployments        []DeliveryVMDeployment         `json:"recentDeployments,omitempty"`
+	SanitizedCommandPreview  []DeliveryVMCommandDiffItem    `json:"sanitizedCommandPreview,omitempty"`
+	ServiceID                string                         `json:"serviceId"`
+	TargetID                 string                         `json:"targetId"`
+	TransportMode            DeliveryVMRuntimeTransportMode `json:"transportMode"`
+}
+
+// DeliveryVMRuntimeTransportMode defines model for DeliveryVMRuntime.TransportMode.
+type DeliveryVMRuntimeTransportMode string
+
+// DeliveryVMRuntimeEnvelope defines model for DeliveryVMRuntimeEnvelope.
+type DeliveryVMRuntimeEnvelope struct {
+	Data DeliveryVMRuntime `json:"data"`
+}
+
+// DeliveryVMRuntimeHost defines model for DeliveryVMRuntimeHost.
+type DeliveryVMRuntimeHost struct {
+	ActiveLockKey         string                                     `json:"activeLockKey,omitempty"`
+	AgentID               string                                     `json:"agentId,omitempty"`
+	GroupKey              string                                     `json:"groupKey,omitempty"`
+	HostAddress           string                                     `json:"hostAddress,omitempty"`
+	LastDeployedAt        *time.Time                                 `json:"lastDeployedAt,omitempty"`
+	LastProbeAt           *time.Time                                 `json:"lastProbeAt,omitempty"`
+	ObservedReleaseDigest string                                     `json:"observedReleaseDigest,omitempty"`
+	ResolvedTransportMode DeliveryVMRuntimeHostResolvedTransportMode `json:"resolvedTransportMode"`
+	SSHBindingRevision    int                                        `json:"sshBindingRevision,omitempty"`
+	Status                string                                     `json:"status"`
+	TargetEffectiveStatus DeliveryVMRuntimeHostTargetEffectiveStatus `json:"targetEffectiveStatus,omitempty"`
+	VerificationStatus    DeliveryVMRuntimeHostVerificationStatus    `json:"verificationStatus,omitempty"`
+	VMID                  string                                     `json:"vmId"`
+	VMName                string                                     `json:"vmName"`
+	WaveIndex             int                                        `json:"waveIndex,omitempty"`
+}
+
+// DeliveryVMRuntimeHostResolvedTransportMode defines model for DeliveryVMRuntimeHost.ResolvedTransportMode.
+type DeliveryVMRuntimeHostResolvedTransportMode string
+
+// DeliveryVMRuntimeHostTargetEffectiveStatus defines model for DeliveryVMRuntimeHost.TargetEffectiveStatus.
+type DeliveryVMRuntimeHostTargetEffectiveStatus string
+
+// DeliveryVMRuntimeHostVerificationStatus defines model for DeliveryVMRuntimeHost.VerificationStatus.
+type DeliveryVMRuntimeHostVerificationStatus string
 
 // DeliveryWorkflow defines model for DeliveryWorkflow.
 type DeliveryWorkflow struct {
@@ -43216,12 +43811,15 @@ type ReleaseTarget struct {
 	RegionKey    string                         `json:"regionKey,omitempty"`
 
 	// ServiceID Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
-	ServiceID    string     `json:"serviceId,omitempty"`
-	TargetKind   string     `json:"targetKind,omitempty"`
-	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
-	WaveKey      string     `json:"waveKey,omitempty"`
-	WorkloadKind string     `json:"workloadKind"`
-	WorkloadName string     `json:"workloadName"`
+	ServiceID  string     `json:"serviceId,omitempty"`
+	TargetKind string     `json:"targetKind,omitempty"`
+	UpdatedAt  *time.Time `json:"updatedAt,omitempty"`
+
+	// VM Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.
+	VM           *VMDeliveryConfiguration `json:"vm,omitempty"`
+	WaveKey      string                   `json:"waveKey,omitempty"`
+	WorkloadKind string                   `json:"workloadKind"`
+	WorkloadName string                   `json:"workloadName"`
 }
 
 // ReleaseTargetInput defines model for ReleaseTargetInput.
@@ -43246,11 +43844,14 @@ type ReleaseTargetInput struct {
 	RegionKey    string                         `json:"regionKey,omitempty"`
 
 	// ServiceID Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
-	ServiceID    string `json:"serviceId,omitempty"`
-	TargetKind   string `json:"targetKind,omitempty"`
-	WaveKey      string `json:"waveKey,omitempty"`
-	WorkloadKind string `json:"workloadKind"`
-	WorkloadName string `json:"workloadName"`
+	ServiceID  string `json:"serviceId,omitempty"`
+	TargetKind string `json:"targetKind,omitempty"`
+
+	// VM Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.
+	VM           *VMDeliveryConfiguration `json:"vm,omitempty"`
+	WaveKey      string                   `json:"waveKey,omitempty"`
+	WorkloadKind string                   `json:"workloadKind"`
+	WorkloadName string                   `json:"workloadName"`
 }
 
 // ReleaseTriggerRequest defines model for ReleaseTriggerRequest.
@@ -45684,6 +46285,56 @@ type UserSessionRecord struct {
 	UserID         string                  `json:"userId"`
 	UserName       string                  `json:"userName"`
 }
+
+// VMDeliveryConfiguration Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.
+type VMDeliveryConfiguration struct {
+	ArtifactFilePath string `json:"artifactFilePath,omitempty"`
+	CommandRevision  int    `json:"commandRevision,omitempty"`
+	DeployDir        string `json:"deployDir"`
+
+	// HealthCheck Bounded post-switch verification probe for a Virtual Machine deployment.
+	HealthCheck       *VMHealthCheckSpec                   `json:"healthCheck,omitempty"`
+	HostOverrides     []VMHostTransportOverride            `json:"hostOverrides,omitempty"`
+	KeepReleases      int                                  `json:"keepReleases,omitempty"`
+	PreSwitchCommands []string                             `json:"preSwitchCommands,omitempty"`
+	ReloadCommand     string                               `json:"reloadCommand,omitempty"`
+	StopOnWaveFailure bool                                 `json:"stopOnWaveFailure,omitempty"`
+	TransportMode     VMDeliveryConfigurationTransportMode `json:"transportMode"`
+	UnpackCommand     string                               `json:"unpackCommand,omitempty"`
+	VMIDs             []string                             `json:"vmIds"`
+	WaveSize          int                                  `json:"waveSize,omitempty"`
+}
+
+// VMDeliveryConfigurationTransportMode defines model for VMDeliveryConfiguration.TransportMode.
+type VMDeliveryConfigurationTransportMode string
+
+// VMHealthCheckSpec Bounded post-switch verification probe for a Virtual Machine deployment.
+type VMHealthCheckSpec struct {
+	Command         string                `json:"command,omitempty"`
+	ExpectedStatus  int                   `json:"expectedStatus,omitempty"`
+	IntervalSeconds int                   `json:"intervalSeconds,omitempty"`
+	Kind            VMHealthCheckSpecKind `json:"kind"`
+	Port            int                   `json:"port,omitempty"`
+	Retries         int                   `json:"retries,omitempty"`
+	TimeoutSeconds  int                   `json:"timeoutSeconds,omitempty"`
+	URL             string                `json:"url,omitempty"`
+}
+
+// VMHealthCheckSpecKind defines model for VMHealthCheckSpec.Kind.
+type VMHealthCheckSpecKind string
+
+// VMHostTransportOverride Optional per-VM transport, agent, SSH binding revision, and wave/group assignment.
+type VMHostTransportOverride struct {
+	AgentID            string                               `json:"agentId,omitempty"`
+	GroupKey           string                               `json:"groupKey,omitempty"`
+	SSHBindingRevision int                                  `json:"sshBindingRevision,omitempty"`
+	TransportMode      VMHostTransportOverrideTransportMode `json:"transportMode,omitempty"`
+	VMID               string                               `json:"vmId"`
+	WaveIndex          int                                  `json:"waveIndex,omitempty"`
+}
+
+// VMHostTransportOverrideTransportMode defines model for VMHostTransportOverride.TransportMode.
+type VMHostTransportOverrideTransportMode string
 
 // VMSSHCredentialRedemptionInput defines model for VMSSHCredentialRedemptionInput.
 type VMSSHCredentialRedemptionInput struct {
@@ -51056,6 +51707,19 @@ type ReceiveDeliveryTriggerWebhookParams struct {
 	WebhookSignature string `json:"webhook-signature"`
 }
 
+// ListDeliveryVMDeploymentsParams defines parameters for ListDeliveryVMDeployments.
+type ListDeliveryVMDeploymentsParams struct {
+	ApplicationID            string                                `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ApplicationEnvironmentID string                                `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	ServiceID                string                                `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Status                   ListDeliveryVMDeploymentsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit                    int                                   `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset                   int                                   `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListDeliveryVMDeploymentsParamsStatus defines parameters for ListDeliveryVMDeployments.
+type ListDeliveryVMDeploymentsParamsStatus string
+
 // ListWorkflowCatalogParams defines parameters for ListWorkflowCatalog.
 type ListWorkflowCatalogParams struct {
 	Kind          ListWorkflowCatalogParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
@@ -53000,6 +53664,21 @@ type UpdateDeliveryTriggerJSONRequestBody = DeliveryTriggerInput
 
 // ReceiveDeliveryTriggerWebhookJSONRequestBody defines body for ReceiveDeliveryTriggerWebhook for application/json ContentType.
 type ReceiveDeliveryTriggerWebhookJSONRequestBody = DeliveryGitLabPushEvent
+
+// CreateDeliveryVMDeploymentJSONRequestBody defines body for CreateDeliveryVMDeployment for application/json ContentType.
+type CreateDeliveryVMDeploymentJSONRequestBody = DeliveryVMDeployRequest
+
+// CancelDeliveryVMDeploymentJSONRequestBody defines body for CancelDeliveryVMDeployment for application/json ContentType.
+type CancelDeliveryVMDeploymentJSONRequestBody = DeliveryVMCancelRequest
+
+// ReprobeDeliveryVMDeploymentJSONRequestBody defines body for ReprobeDeliveryVMDeployment for application/json ContentType.
+type ReprobeDeliveryVMDeploymentJSONRequestBody = DeliveryVMReprobeRequest
+
+// RetryFailedDeliveryVMDeploymentJSONRequestBody defines body for RetryFailedDeliveryVMDeployment for application/json ContentType.
+type RetryFailedDeliveryVMDeploymentJSONRequestBody = DeliveryVMRetryFailedRequest
+
+// RollbackDeliveryVMDeploymentJSONRequestBody defines body for RollbackDeliveryVMDeployment for application/json ContentType.
+type RollbackDeliveryVMDeploymentJSONRequestBody = DeliveryVMRollbackRequest
 
 // CreateServiceDeploymentTemplateJSONRequestBody defines body for CreateServiceDeploymentTemplate for application/json ContentType.
 type CreateServiceDeploymentTemplateJSONRequestBody = ServiceDeploymentTemplateInput

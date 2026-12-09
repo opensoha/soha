@@ -422,7 +422,7 @@ func (r *Repository) listReleaseTargets(ctx context.Context, applicationEnvironm
 
 func (r *Repository) queryReleaseTargets(ctx context.Context, predicate string, arg any) ([]domaincatalog.ReleaseTarget, error) {
 	query := `
-		SELECT id, application_environment_id, COALESCE(cluster_id, ''), namespace, target_kind, executor_kind, group_key, wave_key, region_key, config_ref, workload_kind, workload_name, container_name, metadata, enabled, created_at, updated_at, helm_configuration, docker_configuration, artifact_publish_config
+		SELECT id, application_environment_id, COALESCE(cluster_id, ''), namespace, target_kind, executor_kind, group_key, wave_key, region_key, config_ref, workload_kind, workload_name, container_name, metadata, enabled, created_at, updated_at, helm_configuration, docker_configuration, artifact_publish_config, vm_config
 		FROM release_targets
 		WHERE ` + predicate + " ORDER BY created_at ASC"
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, arg).Rows()
@@ -470,23 +470,27 @@ func replaceReleaseTargetsTx(tx *gorm.DB, applicationEnvironmentID string, input
 		if err != nil {
 			return fmt.Errorf("marshal artifact publication target configuration: %w", err)
 		}
+		vmConfig, err := json.Marshal(item.VM)
+		if err != nil {
+			return fmt.Errorf("marshal VM target configuration: %w", err)
+		}
 		if seen[item.ID] {
 			return fmt.Errorf("%w: duplicate release target identity", apperrors.ErrInvalidArgument)
 		}
 		seen[item.ID] = true
 		ids = append(ids, item.ID)
 		result := tx.Exec(`
-			INSERT INTO release_targets (id, application_environment_id, cluster_id, namespace, target_kind, executor_kind, group_key, wave_key, region_key, config_ref, workload_kind, workload_name, container_name, metadata, enabled, created_at, updated_at, helm_configuration, docker_configuration, artifact_publish_config)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb)
+			INSERT INTO release_targets (id, application_environment_id, cluster_id, namespace, target_kind, executor_kind, group_key, wave_key, region_key, config_ref, workload_kind, workload_name, container_name, metadata, enabled, created_at, updated_at, helm_configuration, docker_configuration, artifact_publish_config, vm_config)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb)
             ON CONFLICT(id) DO UPDATE SET cluster_id=EXCLUDED.cluster_id, namespace=EXCLUDED.namespace,
             target_kind=EXCLUDED.target_kind, executor_kind=EXCLUDED.executor_kind, group_key=EXCLUDED.group_key,
             wave_key=EXCLUDED.wave_key, region_key=EXCLUDED.region_key, config_ref=EXCLUDED.config_ref,
             workload_kind=EXCLUDED.workload_kind, workload_name=EXCLUDED.workload_name, container_name=EXCLUDED.container_name,
             metadata=EXCLUDED.metadata, enabled=EXCLUDED.enabled, updated_at=EXCLUDED.updated_at,
             helm_configuration=EXCLUDED.helm_configuration, docker_configuration=EXCLUDED.docker_configuration,
-            artifact_publish_config=EXCLUDED.artifact_publish_config
+            artifact_publish_config=EXCLUDED.artifact_publish_config, vm_config=EXCLUDED.vm_config
             WHERE release_targets.application_environment_id=EXCLUDED.application_environment_id
-		`, item.ID, item.ApplicationEnvironmentID, nullableString(item.ClusterID), item.Namespace, item.TargetKind, item.ExecutorKind, nullableString(item.GroupKey), nullableString(item.WaveKey), nullableString(item.RegionKey), nullableString(item.ConfigRef), item.WorkloadKind, item.WorkloadName, nullableString(item.ContainerName), string(metadata), item.Enabled, item.CreatedAt, item.UpdatedAt, string(helm), string(docker), string(artifactPublish))
+		`, item.ID, item.ApplicationEnvironmentID, nullableString(item.ClusterID), item.Namespace, item.TargetKind, item.ExecutorKind, nullableString(item.GroupKey), nullableString(item.WaveKey), nullableString(item.RegionKey), nullableString(item.ConfigRef), item.WorkloadKind, item.WorkloadName, nullableString(item.ContainerName), string(metadata), item.Enabled, item.CreatedAt, item.UpdatedAt, string(helm), string(docker), string(artifactPublish), string(vmConfig))
 		if result.Error != nil {
 			return referenceLifecycleError(result.Error)
 		}
@@ -584,7 +588,8 @@ func scanReleaseTarget(rows *sql.Rows) (domaincatalog.ReleaseTarget, error) {
 	var docker []byte
 	var helm []byte
 	var artifactPublish []byte
-	if err := rows.Scan(&item.ID, &item.ApplicationEnvironmentID, &item.ClusterID, &item.Namespace, &targetKind, &executorKind, &groupKey, &waveKey, &regionKey, &configRef, &item.WorkloadKind, &item.WorkloadName, &containerName, &metadata, &item.Enabled, &item.CreatedAt, &item.UpdatedAt, &helm, &docker, &artifactPublish); err != nil {
+	var vmConfig []byte
+	if err := rows.Scan(&item.ID, &item.ApplicationEnvironmentID, &item.ClusterID, &item.Namespace, &targetKind, &executorKind, &groupKey, &waveKey, &regionKey, &configRef, &item.WorkloadKind, &item.WorkloadName, &containerName, &metadata, &item.Enabled, &item.CreatedAt, &item.UpdatedAt, &helm, &docker, &artifactPublish, &vmConfig); err != nil {
 		return domaincatalog.ReleaseTarget{}, fmt.Errorf("scan release target: %w", err)
 	}
 	item.TargetKind = targetKind.String
@@ -607,6 +612,11 @@ func scanReleaseTarget(rows *sql.Rows) (domaincatalog.ReleaseTarget, error) {
 	if len(artifactPublish) > 0 {
 		if err := json.Unmarshal(artifactPublish, &item.ArtifactPublish); err != nil {
 			return domaincatalog.ReleaseTarget{}, fmt.Errorf("decode artifact publication target configuration: %w", err)
+		}
+	}
+	if len(vmConfig) > 0 {
+		if err := json.Unmarshal(vmConfig, &item.VM); err != nil {
+			return domaincatalog.ReleaseTarget{}, fmt.Errorf("decode VM target configuration: %w", err)
 		}
 	}
 	_ = json.Unmarshal(metadata, &item.Metadata)
@@ -827,6 +837,7 @@ func normalizeReleaseTargetInput(applicationEnvironmentID string, input domainca
 		Helm:                     input.Helm,
 		Docker:                   input.Docker,
 		ArtifactPublish:          input.ArtifactPublish,
+		VM:                       input.VM,
 		ID:                       id,
 		ApplicationEnvironmentID: applicationEnvironmentID,
 		ClusterID:                strings.TrimSpace(input.ClusterID),

@@ -476,6 +476,14 @@ export const deliveryKeys = {
         normalizeDeliveryId(bindingId),
         normalizeDeliveryId(serviceId),
       ] as const,
+    vmRuntime: (applicationId: string, bindingId: string, serviceId: string) =>
+      [
+        ...WORKLOADS,
+        'vm-runtime',
+        normalizeDeliveryId(applicationId),
+        normalizeDeliveryId(bindingId),
+        normalizeDeliveryId(serviceId),
+      ] as const,
     runtime: (ref: DeliveryWorkloadRef) =>
       [...WORKLOADS, 'runtime', normalizeWorkloadRef(ref)] as const,
     metrics: (ref: DeliveryWorkloadMetricsRef) =>

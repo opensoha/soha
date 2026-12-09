@@ -23,6 +23,7 @@ import type {
   DeliveryArtifactListParams,
   DeliveryChannelPublicationListParams,
   DeliveryDocumentKind,
+  DeliveryVMDeploymentListParams,
   WorkflowCatalogParams,
   DeliveryExecutionHistoryParams,
   DeliveryDeploymentRef,
@@ -45,6 +46,31 @@ const DELIVERY_ARTIFACTS = [...deliveryKeys.all, 'artifacts'] as const
 const DELIVERY_SIGNING_KEYS = [...deliveryKeys.all, 'signing-keys'] as const
 const DELIVERY_RUNNER_IDENTITIES = [...deliveryKeys.all, 'runner-identities'] as const
 const DELIVERY_CHANNEL_PUBLICATIONS = [...deliveryKeys.all, 'channel-publications'] as const
+const DELIVERY_VM_DEPLOYMENTS = [...deliveryKeys.all, 'vm-deployments'] as const
+
+function normalizeVMDeploymentListParams(
+  params: DeliveryVMDeploymentListParams = {},
+): DeliveryVMDeploymentListParams {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const serviceId = params.serviceId?.trim()
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit) && params.limit > 0
+      ? Math.floor(params.limit)
+      : undefined
+  const offset =
+    typeof params.offset === 'number' && Number.isFinite(params.offset) && params.offset >= 0
+      ? Math.floor(params.offset)
+      : undefined
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(serviceId ? { serviceId } : {}),
+    ...(params.status ? { status: params.status } : {}),
+    ...(limit ? { limit } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+  }
+}
 
 function normalizeChannelPublicationListParams(
   params: DeliveryChannelPublicationListParams = {},
@@ -127,6 +153,13 @@ export const deliveryChannelPublicationKeys = {
   list: (params: DeliveryChannelPublicationListParams = {}) =>
     [...DELIVERY_CHANNEL_PUBLICATIONS, 'list', normalizeChannelPublicationListParams(params)] as const,
   detail: (id: string) => [...DELIVERY_CHANNEL_PUBLICATIONS, 'detail', normalizeDeliveryId(id)] as const,
+}
+
+export const deliveryVMDeploymentKeys = {
+  all: DELIVERY_VM_DEPLOYMENTS,
+  list: (params: DeliveryVMDeploymentListParams = {}) =>
+    [...DELIVERY_VM_DEPLOYMENTS, 'list', normalizeVMDeploymentListParams(params)] as const,
+  detail: (id: string) => [...DELIVERY_VM_DEPLOYMENTS, 'detail', normalizeDeliveryId(id)] as const,
 }
 
 export interface DeliveryQueryOptions {
@@ -715,6 +748,24 @@ export const deliveryQueries = {
       })
     },
   },
+  vmDeployments: {
+    list: (params: DeliveryVMDeploymentListParams = {}, enabled = true) => {
+      const normalized = normalizeVMDeploymentListParams(params)
+      return queryOptions({
+        queryKey: deliveryVMDeploymentKeys.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.vmDeployments.list(normalized, signal),
+        enabled,
+      })
+    },
+    detail: (id: string, enabled = true) => {
+      const deploymentId = normalizeDeliveryId(id)
+      return queryOptions({
+        queryKey: deliveryVMDeploymentKeys.detail(deploymentId),
+        queryFn: ({ signal }) => deliveryApi.vmDeployments.get(deploymentId, signal),
+        enabled: enabled && hasValue(deploymentId),
+      })
+    },
+  },
   testing: {
     governanceMatrix: deliveryTestQueries.governance,
   },
@@ -814,6 +865,19 @@ export const deliveryQueries = {
         queryKey: deliveryKeys.workloads.composeRuntime(applicationId, bindingId, serviceId),
         queryFn: ({ signal }) =>
           deliveryApi.workloads.composeRuntime(applicationId, bindingId, serviceId, signal),
+        enabled: enabled && hasValue(applicationId) && hasValue(bindingId) && hasValue(serviceId),
+        retry: false,
+        retryOnMount: false,
+      })
+    },
+    vmRuntime: (app: string, binding: string, service: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(app)
+      const bindingId = normalizeDeliveryId(binding)
+      const serviceId = normalizeDeliveryId(service)
+      return queryOptions({
+        queryKey: deliveryKeys.workloads.vmRuntime(applicationId, bindingId, serviceId),
+        queryFn: ({ signal }) =>
+          deliveryApi.workloads.vmRuntime(applicationId, bindingId, serviceId, signal),
         enabled: enabled && hasValue(applicationId) && hasValue(bindingId) && hasValue(serviceId),
         retry: false,
         retryOnMount: false,

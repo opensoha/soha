@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -325,6 +326,16 @@ func deliveryArtifactMutationSecuritySurface(method, path string) (nonPlatformMu
 		return nonPlatformMutationEntry("DeliveryChannelPublication", "reprobe", appaccess.PermDeliveryReleasesTrigger, true), true
 	case "POST /api/v1/delivery/channel-publications/:publicationID/withdraw":
 		return nonPlatformMutationEntry("DeliveryChannelPublication", "withdraw", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/vm-deployments":
+		return nonPlatformMutationEntry("DeliveryVMDeployment", "deploy", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/vm-deployments/:deploymentID/reprobe":
+		return nonPlatformMutationEntry("DeliveryVMDeployment", "reprobe", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/vm-deployments/:deploymentID/retry-failed":
+		return nonPlatformMutationEntry("DeliveryVMDeployment", "retry-failed", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/vm-deployments/:deploymentID/rollback":
+		return nonPlatformMutationEntry("DeliveryVMDeployment", "rollback", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/vm-deployments/:deploymentID/cancel":
+		return nonPlatformMutationEntry("DeliveryVMDeployment", "cancel", appaccess.PermDeliveryReleasesTrigger, true), true
 	case "POST /api/v1/delivery/release-bundles/:bundleID/signature":
 		return nonPlatformMutationSecuritySurfaceEntry{
 			ResourceKind: "ReleaseBundle", Action: "attach-signature",
@@ -341,6 +352,58 @@ func deliveryArtifactMutationSecuritySurface(method, path string) (nonPlatformMu
 		}, true
 	default:
 		return nonPlatformMutationSecuritySurfaceEntry{}, false
+	}
+}
+
+func TestDeliveryB4bProtectedVMRoutes(t *testing.T) {
+	const deployments = "/delivery/vm-deployments"
+	const detail = deployments + "/{deploymentID}"
+	const runtime = "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/vm-runtime"
+	trigger := []string{appaccess.PermDeliveryReleasesTrigger, appaccess.PermVirtualizationVMsConnect}
+	view := []string{appaccess.PermDeliveryReleasesView}
+	document := decodeOpenAPIDocument(t)
+	cfg := allRoutesEnabledConfig()
+	cfg.HTTP.BasePath = document.Servers[0].URL
+	deps := routeTestDependencies()
+	deps.Authn = sshAgentUserParser{}
+	router := New(cfg, nil, deps).Handler
+	params := strings.NewReplacer("{", ":", "}", "")
+	for _, tc := range []struct {
+		method, path, action string
+		permissions          []string
+	}{
+		{http.MethodGet, runtime, "", []string{appaccess.PermDeliveryApplicationEnvView, appaccess.PermVirtualizationVMsView}},
+		{http.MethodGet, deployments, "", view},
+		{http.MethodPost, deployments, "deploy", trigger},
+		{http.MethodGet, detail, "", view},
+		{http.MethodPost, detail + "/reprobe", "reprobe", trigger},
+		{http.MethodPost, detail + "/retry-failed", "retry-failed", trigger},
+		{http.MethodPost, detail + "/rollback", "rollback", trigger},
+		{http.MethodPost, detail + "/cancel", "cancel", []string{appaccess.PermDeliveryReleasesTrigger}},
+	} {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			operation := pathItemOperations(document.Paths[tc.path])[tc.method]
+			if operation == nil || isExplicitEmptySecurity(operation.Security) || operation.Permissions == nil ||
+				operation.Permissions.Mode != "all" || !slices.Equal(operation.Permissions.Keys, tc.permissions) {
+				t.Fatalf("unexpected OpenAPI security for %s %s: %#v", tc.method, tc.path, operation)
+			}
+			path := cfg.HTTP.BasePath + tc.path
+			out := httptest.NewRecorder()
+			replacer := strings.NewReplacer("{applicationID}", "app", "{applicationEnvironmentID}", "env", "{serviceID}", "svc", "{deploymentID}", "dep")
+			router.ServeHTTP(out, httptest.NewRequest(tc.method, replacer.Replace(path), nil))
+			if out.Code != http.StatusUnauthorized {
+				t.Fatalf("unauthenticated request status = %d, body = %s", out.Code, out.Body)
+			}
+			if tc.action == "" {
+				return
+			}
+			entry, ok := nonPlatformMutationSecuritySurface(tc.method, params.Replace(path))
+			want := nonPlatformMutationEntry("DeliveryVMDeployment", tc.action, appaccess.PermDeliveryReleasesTrigger, true)
+			want.AuditRequired, want.OperationRequired = true, true
+			if !ok || entry != want {
+				t.Fatalf("mutation security surface = %#v, want %#v", entry, want)
+			}
+		})
 	}
 }
 

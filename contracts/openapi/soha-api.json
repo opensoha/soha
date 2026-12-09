@@ -24266,6 +24266,647 @@
         ],
         "type": "object"
       },
+      "DeliveryVMCancelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryVMCommandDiffItem": {
+        "additionalProperties": false,
+        "properties": {
+          "currentHash": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "previousHash": {
+            "type": "string"
+          },
+          "sanitizedPreview": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "sanitizedPreview"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeployment": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "deploy",
+              "rollback",
+              "retry_failed_hosts"
+            ],
+            "type": "string"
+          },
+          "allowedRecoveryActions": {
+            "items": {
+              "enum": [
+                "reprobe",
+                "retry_failed_hosts",
+                "create_rollback_plan",
+                "cancel"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "artifactPath": {
+            "type": "string"
+          },
+          "artifactSha256": {
+            "type": "string"
+          },
+          "commandRevision": {
+            "type": "integer"
+          },
+          "commandRevisionDigest": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "deliveryPlanId": {
+            "type": "string"
+          },
+          "deployDir": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hosts": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMHostExecution"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "manifestDigest": {
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "sanitizedCommandDiff": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMCommandDiffItem"
+            },
+            "type": "array"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "sourceDeploymentId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "partial_success",
+              "failed",
+              "cancel_requested",
+              "canceled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "stopOnWaveFailure": {
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DeliveryVMDeploymentSummary"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "waveSize": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId",
+          "action",
+          "status",
+          "commandRevision",
+          "summary",
+          "hosts",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeploymentEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryVMDeployment"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeploymentListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMDeployment"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeploymentSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "failedCount": {
+            "type": "integer"
+          },
+          "switchedCount": {
+            "type": "integer"
+          },
+          "totalHosts": {
+            "type": "integer"
+          },
+          "unchangedCount": {
+            "type": "integer"
+          },
+          "unknownCount": {
+            "type": "integer"
+          },
+          "verifiedCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "totalHosts",
+          "switchedCount",
+          "unchangedCount",
+          "unknownCount",
+          "failedCount",
+          "verifiedCount"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeployRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "applicationId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactFilePath": {
+            "type": "string"
+          },
+          "expectedCommandRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "releaseBundleId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "stopOnWaveFailure": {
+            "type": "boolean"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "waveSize": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMHostExecution": {
+        "additionalProperties": false,
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "allowedActions": {
+            "items": {
+              "enum": [
+                "reprobe",
+                "retry",
+                "rollback",
+                "cancel"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deploymentId": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "executionStatus": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "cancel_requested",
+              "canceled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "executionTaskId": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "frozenTransportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent"
+            ],
+            "type": "string"
+          },
+          "groupKey": {
+            "type": "string"
+          },
+          "hostAddress": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastProbeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lockKey": {
+            "type": "string"
+          },
+          "logsSummary": {
+            "type": "string"
+          },
+          "observedReleaseDigest": {
+            "type": "string"
+          },
+          "previousReleaseDigest": {
+            "type": "string"
+          },
+          "releaseDir": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "sshBindingRevision": {
+            "type": "integer"
+          },
+          "sshCommandId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "targetEffectiveStatus": {
+            "enum": [
+              "switched",
+              "unchanged",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetReleaseDigest": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verificationStatus": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "vmId": {
+            "type": "string"
+          },
+          "vmName": {
+            "type": "string"
+          },
+          "waveIndex": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "deploymentId",
+          "vmId",
+          "waveIndex",
+          "frozenTransportMode",
+          "executionStatus",
+          "targetEffectiveStatus",
+          "verificationStatus",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMReprobeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryVMRetryFailedRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedCommandRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryVMRollbackRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryVMRuntime": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "canDeploy": {
+            "type": "boolean"
+          },
+          "canEditCommands": {
+            "type": "boolean"
+          },
+          "commandRevision": {
+            "type": "integer"
+          },
+          "commandRevisionDigest": {
+            "type": "string"
+          },
+          "deployDir": {
+            "type": "string"
+          },
+          "hosts": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMRuntimeHost"
+            },
+            "type": "array"
+          },
+          "latestDeployment": {
+            "$ref": "#/components/schemas/DeliveryVMDeployment"
+          },
+          "recentDeployments": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMDeployment"
+            },
+            "type": "array"
+          },
+          "sanitizedCommandPreview": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMCommandDiffItem"
+            },
+            "type": "array"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "transportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent",
+              "auto"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "serviceId",
+          "targetId",
+          "deployDir",
+          "transportMode",
+          "commandRevision",
+          "hosts"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMRuntimeEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryVMRuntime"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMRuntimeHost": {
+        "additionalProperties": false,
+        "properties": {
+          "activeLockKey": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "string"
+          },
+          "groupKey": {
+            "type": "string"
+          },
+          "hostAddress": {
+            "type": "string"
+          },
+          "lastDeployedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastProbeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "observedReleaseDigest": {
+            "type": "string"
+          },
+          "resolvedTransportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "sshBindingRevision": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "targetEffectiveStatus": {
+            "enum": [
+              "switched",
+              "unchanged",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "verificationStatus": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "vmId": {
+            "type": "string"
+          },
+          "vmName": {
+            "type": "string"
+          },
+          "waveIndex": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vmId",
+          "vmName",
+          "status",
+          "resolvedTransportMode"
+        ],
+        "type": "object"
+      },
       "DeliveryWorkflow": {
         "additionalProperties": false,
         "properties": {
@@ -83198,6 +83839,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "vm": {
+            "$ref": "#/components/schemas/VMDeliveryConfiguration"
+          },
           "waveKey": {
             "type": "string"
           },
@@ -83271,6 +83915,9 @@
           },
           "targetKind": {
             "type": "string"
+          },
+          "vm": {
+            "$ref": "#/components/schemas/VMDeliveryConfiguration"
           },
           "waveKey": {
             "type": "string"
@@ -94347,6 +94994,166 @@
           "section",
           "sortOrder",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "VMDeliveryConfiguration": {
+        "additionalProperties": false,
+        "description": "Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.",
+        "properties": {
+          "artifactFilePath": {
+            "type": "string"
+          },
+          "commandRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "deployDir": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "healthCheck": {
+            "$ref": "#/components/schemas/VMHealthCheckSpec"
+          },
+          "hostOverrides": {
+            "items": {
+              "$ref": "#/components/schemas/VMHostTransportOverride"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "keepReleases": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "preSwitchCommands": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "reloadCommand": {
+            "type": "string"
+          },
+          "stopOnWaveFailure": {
+            "type": "boolean"
+          },
+          "transportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "unpackCommand": {
+            "type": "string"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "waveSize": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vmIds",
+          "transportMode",
+          "deployDir"
+        ],
+        "type": "object"
+      },
+      "VMHealthCheckSpec": {
+        "additionalProperties": false,
+        "description": "Bounded post-switch verification probe for a Virtual Machine deployment.",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "expectedStatus": {
+            "maximum": 399,
+            "minimum": 200,
+            "type": "integer"
+          },
+          "intervalSeconds": {
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "http",
+              "tcp",
+              "command"
+            ],
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "retries": {
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "VMHostTransportOverride": {
+        "additionalProperties": false,
+        "description": "Optional per-VM transport, agent, SSH binding revision, and wave/group assignment.",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "groupKey": {
+            "type": "string"
+          },
+          "sshBindingRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "transportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent"
+            ],
+            "type": "string"
+          },
+          "vmId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "waveIndex": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vmId"
         ],
         "type": "object"
       },
@@ -116571,6 +117378,54 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.application-environments.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/vm-runtime": {
+      "get": {
+        "operationId": "getApplicationServiceVMRuntime",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationID"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationEnvironmentID"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMRuntimeEnvelope"
+                }
+              }
+            },
+            "description": "Read-only Virtual Machine service runtime projection including bound hosts, frozen transports, observed release digests, latest deployment partial-success matrix, and recovery actions."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Applications",
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.view",
+            "virtualization.vms.view"
           ],
           "mode": "all"
         }
@@ -144371,6 +145226,445 @@
         "tags": [
           "Delivery"
         ]
+      }
+    },
+    "/delivery/vm-deployments": {
+      "get": {
+        "operationId": "listDeliveryVMDeployments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationEnvironmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "partial_success",
+                "failed",
+                "cancel_requested",
+                "canceled",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentListEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Virtual Machine deployment records with per-host three-state partial-success details."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createDeliveryVMDeployment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMDeployRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Governed Virtual Machine deployment created with per-host frozen transport modes (ssh_relay or vm_agent), exclusive host locks, and sanitized remote command diff."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger",
+            "virtualization.vms.connect"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}": {
+      "get": {
+        "operationId": "getDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Single Virtual Machine deployment detail with per-host three-state records and recovery actions."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}/cancel": {
+      "post": {
+        "operationId": "cancelDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMCancelRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Requested cancellation transitioning running hosts to cancel_requested and settling unreachable hosts to unknown instead of hanging."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}/reprobe": {
+      "post": {
+        "operationId": "reprobeDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMReprobeRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Re-probed Virtual Machine deployment reconciling unknown hosts against observed symlink release digests."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger",
+            "virtualization.vms.connect"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}/retry-failed": {
+      "post": {
+        "operationId": "retryFailedDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMRetryFailedRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "New child VM deployment retrying only failed or unchanged hosts without re-touching already switched healthy hosts."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger",
+            "virtualization.vms.connect"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}/rollback": {
+      "post": {
+        "operationId": "rollbackDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMRollbackRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Governed rollback VM deployment targeting only hosts that were switched in the source deployment."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger",
+            "virtualization.vms.connect"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/delivery/workflow-catalog": {

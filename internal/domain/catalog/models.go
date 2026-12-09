@@ -89,6 +89,7 @@ type ReleaseTarget struct {
 	Docker                   *sohaapi.DockerDeliveryConfiguration  `json:"docker,omitempty"`
 	Helm                     *sohaapi.HelmDeliveryConfiguration    `json:"helm,omitempty"`
 	ArtifactPublish          *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	VM                       *sohaapi.VMDeliveryConfiguration      `json:"vm,omitempty"`
 	ID                       string                                `json:"id"`
 	ApplicationEnvironmentID string                               `json:"applicationEnvironmentId"`
 	ClusterID                string                               `json:"clusterId"`
@@ -113,6 +114,7 @@ type ReleaseTargetInput struct {
 	Docker          *sohaapi.DockerDeliveryConfiguration  `json:"docker,omitempty"`
 	Helm            *sohaapi.HelmDeliveryConfiguration    `json:"helm,omitempty"`
 	ArtifactPublish *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	VM              *sohaapi.VMDeliveryConfiguration      `json:"vm,omitempty"`
 	ID              string                                `json:"id"`
 	ClusterID     string                               `json:"clusterId"`
 	Namespace     string                               `json:"namespace"`

@@ -1317,6 +1317,10 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	deliveryService.SetExecutionPrincipalReader(core.identityService)
 	deliveryService.SetDockerDelivery(dockerService)
 	deliveryService.SetDockerComposeRuntimeReader(dockerService)
+	if virtualizationService != nil {
+		deliveryService.SetVMHostExecutionGateway(deliveryVMGatewayAdapter{service: virtualizationService})
+	}
+	deliveryService.SetVMRunnerIdentityReader(repos.deliveryRepository)
 	deliveryService.SetLogRuntime(core.resourceService.Logs(), core.identityService)
 	governanceService, governanceErr := appdeliverygovernance.New(repos.deliveryRepository, core.auditService)
 	if governanceErr != nil {
@@ -1337,6 +1341,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	deliveryTestService := newDeliveryTestService(infra, repos, core, deliveryService)
 	deliveryTestService.SetGovernanceEvaluator(governanceService)
 	core.executionService.SetTestRunCallbackHandler(deliveryTestService.SettleExecutionTaskCallback)
+	core.executionService.SetVMDeployCallbackHandler(deliveryService.SettleVMExecutionTaskCallback)
 	deliveryService.SetTestStageExecutor(deliveryTestService)
 	core.catalogService.SetTemplateUsageRuntimeReaders(appcatalog.TemplateUsageRuntimeReaders{
 		Builds:    core.buildService,
@@ -1687,6 +1692,7 @@ func newDeliveryRouteServices(cfg cfgpkg.Config, infra *infrastructure, repos *r
 	core.executionService.SetExecutionTaskHydrator(sshExecutionHydrator{delivery: delivery.deliveryService, virtualization: delivery.virtualizationService})
 	core.secretService.SetReferenceReader(delivery.virtualizationService.ListCredentialReferences)
 	core.executionService.AddExecutionTaskSink(delivery.virtualizationService)
+	core.executionService.AddExecutionTaskSink(deliveryVMSSHResultSink(delivery.deliveryService.RecordExecutionTaskResult))
 	delivery.workflowService.SetDeliveryRuntime(delivery.deliveryService, core.identityService)
 	core.executionService.AddExecutionTaskSink(manifestDeclarativeService)
 	deliveryDocuments := appcatalog.NewDocuments(core.catalogService, delivery.workflowService, core.applicationService, repos.catalogRepository)

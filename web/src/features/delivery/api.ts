@@ -41,6 +41,14 @@ import type {
   DeliveryChannelPublishRequest,
   DeliveryChannelWithdrawRequest,
   DeliveryComposeRuntime,
+  DeliveryVMCancelRequest,
+  DeliveryVMDeployRequest,
+  DeliveryVMDeployment,
+  DeliveryVMDeploymentListParams,
+  DeliveryVMReprobeRequest,
+  DeliveryVMRetryFailedRequest,
+  DeliveryVMRollbackRequest,
+  DeliveryVMRuntime,
   DeliveryBatch,
   WorkflowCatalogParams,
   DeliveryExecutionHistoryParams,
@@ -946,6 +954,52 @@ export const deliveryApi = {
         ),
       ),
   },
+  vmDeployments: {
+    list: (params: DeliveryVMDeploymentListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryVMDeployment[]>>(
+          withQuery('/delivery/vm-deployments', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
+    get: (id: string, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}`,
+          signal ? { signal } : undefined,
+        ),
+      ),
+    create: (input: DeliveryVMDeployRequest) =>
+      unwrap(api.post<ApiResponse<DeliveryVMDeployment>>('/delivery/vm-deployments', input)),
+    reprobe: (id: string, input: DeliveryVMReprobeRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}/reprobe`,
+          input,
+        ),
+      ),
+    retryFailed: (id: string, input: DeliveryVMRetryFailedRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}/retry-failed`,
+          input,
+        ),
+      ),
+    rollback: (id: string, input: DeliveryVMRollbackRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}/rollback`,
+          input,
+        ),
+      ),
+    cancel: (id: string, input: DeliveryVMCancelRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}/cancel`,
+          input,
+        ),
+      ),
+  },
   executionTasks: {
     rollout: (id: string) =>
       unwrap(
@@ -1026,6 +1080,18 @@ export const deliveryApi = {
       unwrap(
         api.get<ApiResponse<DeliveryComposeRuntime>>(
           `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/compose-runtime`,
+          signal ? { signal } : undefined,
+        ),
+      ),
+    vmRuntime: (
+      applicationId: string,
+      bindingId: string,
+      serviceId: string,
+      signal?: AbortSignal,
+    ) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryVMRuntime>>(
+          `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/vm-runtime`,
           signal ? { signal } : undefined,
         ),
       ),

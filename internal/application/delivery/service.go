@@ -183,6 +183,8 @@ type Service struct {
 	channelAppHosting   ChannelAppHostingPublisher
 	channelSecrets      ChannelSecretResolver
 	channelHTTPClient   ChannelHTTPClientFactory
+	vmGateway           VMHostExecutionGateway
+	vmRunners           VMRunnerIdentityReader
 	helm                HelmDeliveryDependencies
 }
 

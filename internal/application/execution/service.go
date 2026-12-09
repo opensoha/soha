@@ -70,6 +70,7 @@ type Service struct {
 	uploadTickets      ArtifactUploadTicketRepository
 	uploadStore        ArtifactObjectStorage
 	testRunCallback    func(context.Context, domaindelivery.ExecutionTask) error
+	vmDeployCallback   func(context.Context, domaindelivery.ExecutionTask) error
 }
 
 type ExecutionTaskRetryValidator interface {
@@ -179,6 +180,10 @@ func (s *Service) SetSecretLeaseService(service SecretLeaseService) {
 
 func (s *Service) SetTestRunCallbackHandler(handler func(context.Context, domaindelivery.ExecutionTask) error) {
 	s.testRunCallback = handler
+}
+
+func (s *Service) SetVMDeployCallbackHandler(handler func(context.Context, domaindelivery.ExecutionTask) error) {
+	s.vmDeployCallback = handler
 }
 
 func (s *Service) jobRuntimeOptions() JobRuntimeOptions {
@@ -888,7 +893,7 @@ func (s *Service) applyExecutionCallback(ctx context.Context, task domaindeliver
 }
 
 func (s *Service) persistCallbackResult(ctx context.Context, task domaindelivery.ExecutionTask, replay bool) error {
-	if isStrictTerminalTaskStatus(task.Status) && task.ReleaseBundleID != "" && task.TaskKind != "test_plan" && !strings.HasPrefix(task.TaskKind, "helm_") {
+	if isStrictTerminalTaskStatus(task.Status) && task.ReleaseBundleID != "" && task.TaskKind != "test_plan" && !strings.HasPrefix(task.TaskKind, "helm_") && !strings.HasPrefix(task.TaskKind, "vm_package_") {
 		if err := s.syncCallbackBundle(ctx, task, replay); err != nil {
 			return fmt.Errorf("backfill callback release bundle: %w", err)
 		}
@@ -910,6 +915,10 @@ func (s *Service) persistCallbackResult(ctx context.Context, task domaindelivery
 	case "test_plan":
 		if s.testRunCallback != nil && isStrictTerminalTaskStatus(task.Status) {
 			return s.testRunCallback(ctx, task)
+		}
+	case domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe:
+		if s.vmDeployCallback != nil && isStrictTerminalTaskStatus(task.Status) {
+			return s.vmDeployCallback(ctx, task)
 		}
 	}
 	return nil

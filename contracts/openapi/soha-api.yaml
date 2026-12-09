@@ -3953,6 +3953,30 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+  /applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/vm-runtime:
+    get:
+      tags: [ Applications, Delivery ]
+      operationId: getApplicationServiceVMRuntime
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.view, virtualization.vms.view ]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationID"
+        - $ref: "#/components/parameters/ApplicationEnvironmentID"
+        - $ref: "#/components/parameters/ServiceID"
+      responses:
+        "200":
+          description: Read-only Virtual Machine service runtime projection including bound hosts, frozen transports, observed release digests, latest deployment partial-success matrix, and recovery actions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMRuntimeEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /applications/{applicationID}/application-environments/{applicationEnvironmentID}/workflow:
     put:
       tags: [ Applications, Delivery ]
@@ -8378,6 +8402,243 @@ paths:
         "400":
           $ref: "#/components/responses/Error"
         "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryVMDeployments
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: serviceId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ queued, running, completed, partial_success, failed, cancel_requested, canceled, unknown ]
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Authorized Virtual Machine deployment records with per-host three-state partial-success details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentListEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [ Delivery ]
+      operationId: createDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger, virtualization.vms.connect ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMDeployRequest"
+      responses:
+        "201":
+          description: Governed Virtual Machine deployment created with per-host frozen transport modes (ssh_relay or vm_agent), exclusive host locks, and sanitized remote command diff.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}:
+    get:
+      tags: [ Delivery ]
+      operationId: getDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.view ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Single Virtual Machine deployment detail with per-host three-state records and recovery actions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}/reprobe:
+    post:
+      tags: [ Delivery ]
+      operationId: reprobeDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger, virtualization.vms.connect ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMReprobeRequest"
+      responses:
+        "200":
+          description: Re-probed Virtual Machine deployment reconciling unknown hosts against observed symlink release digests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}/retry-failed:
+    post:
+      tags: [ Delivery ]
+      operationId: retryFailedDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger, virtualization.vms.connect ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMRetryFailedRequest"
+      responses:
+        "201":
+          description: New child VM deployment retrying only failed or unchanged hosts without re-touching already switched healthy hosts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}/rollback:
+    post:
+      tags: [ Delivery ]
+      operationId: rollbackDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger, virtualization.vms.connect ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMRollbackRequest"
+      responses:
+        "201":
+          description: Governed rollback VM deployment targeting only hosts that were switched in the source deployment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}/cancel:
+    post:
+      tags: [ Delivery ]
+      operationId: cancelDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMCancelRequest"
+      responses:
+        "200":
+          description: Requested cancellation transitioning running hosts to cancel_requested and settling unreachable hosts to unknown instead of hanging.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
@@ -54904,6 +55165,7 @@ components:
         docker: { $ref: "#/components/schemas/DockerDeliveryConfiguration" }
         helm: { $ref: "#/components/schemas/HelmDeliveryConfiguration" }
         artifactPublish: { $ref: "#/components/schemas/ArtifactPublishConfiguration" }
+        vm: { $ref: "#/components/schemas/VMDeliveryConfiguration" }
         id:
           type: string
         applicationEnvironmentId:
@@ -54953,6 +55215,7 @@ components:
         docker: { $ref: "#/components/schemas/DockerDeliveryConfiguration" }
         helm: { $ref: "#/components/schemas/HelmDeliveryConfiguration" }
         artifactPublish: { $ref: "#/components/schemas/ArtifactPublishConfiguration" }
+        vm: { $ref: "#/components/schemas/VMDeliveryConfiguration" }
         id:
           type: string
         clusterId:
@@ -60859,6 +61122,302 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/DeliveryComposeRuntime" }
+      additionalProperties: false
+    VMHealthCheckSpec:
+      type: object
+      description: Bounded post-switch verification probe for a Virtual Machine deployment.
+      required: [ kind ]
+      properties:
+        kind:
+          type: string
+          enum: [ http, tcp, command ]
+        url: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        command: { type: string }
+        expectedStatus: { type: integer, minimum: 200, maximum: 399 }
+        timeoutSeconds: { type: integer, minimum: 1, maximum: 300 }
+        intervalSeconds: { type: integer, minimum: 1, maximum: 60 }
+        retries: { type: integer, minimum: 1, maximum: 20 }
+      additionalProperties: false
+    VMHostTransportOverride:
+      type: object
+      description: Optional per-VM transport, agent, SSH binding revision, and wave/group assignment.
+      required: [ vmId ]
+      properties:
+        vmId: { type: string, minLength: 1 }
+        transportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent ]
+        agentId: { type: string }
+        sshBindingRevision: { type: integer, minimum: 1 }
+        waveIndex: { type: integer, minimum: 0 }
+        groupKey: { type: string }
+      additionalProperties: false
+    VMDeliveryConfiguration:
+      type: object
+      description: Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.
+      required: [ vmIds, transportMode, deployDir ]
+      properties:
+        vmIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, minLength: 1 }
+        transportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent, auto ]
+        deployDir: { type: string, minLength: 1 }
+        artifactFilePath: { type: string }
+        keepReleases: { type: integer, minimum: 1, maximum: 50 }
+        waveSize: { type: integer, minimum: 0, maximum: 100 }
+        stopOnWaveFailure: { type: boolean }
+        unpackCommand: { type: string }
+        preSwitchCommands:
+          type: array
+          maxItems: 20
+          items: { type: string }
+        reloadCommand: { type: string }
+        healthCheck: { $ref: "#/components/schemas/VMHealthCheckSpec" }
+        hostOverrides:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/VMHostTransportOverride" }
+        commandRevision: { type: integer, minimum: 1 }
+      additionalProperties: false
+    DeliveryVMCommandDiffItem:
+      type: object
+      required: [ field, sanitizedPreview ]
+      properties:
+        field: { type: string }
+        previousHash: { type: string }
+        currentHash: { type: string }
+        sanitizedPreview: { type: string }
+      additionalProperties: false
+    DeliveryVMHostExecution:
+      type: object
+      required: [ id, deploymentId, vmId, waveIndex, frozenTransportMode, executionStatus, targetEffectiveStatus, verificationStatus, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        deploymentId: { type: string }
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        vmId: { type: string }
+        vmName: { type: string }
+        hostAddress: { type: string }
+        waveIndex: { type: integer }
+        groupKey: { type: string }
+        frozenTransportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent ]
+        agentId: { type: string }
+        sshBindingRevision: { type: integer }
+        lockKey: { type: string }
+        executionTaskId: { type: string }
+        sshCommandId: { type: string }
+        executionStatus:
+          type: string
+          enum: [ queued, running, completed, failed, cancel_requested, canceled, unknown ]
+        targetEffectiveStatus:
+          type: string
+          enum: [ switched, unchanged, unknown ]
+        verificationStatus:
+          type: string
+          enum: [ pending, passed, failed, unknown ]
+        previousReleaseDigest: { type: string }
+        targetReleaseDigest: { type: string }
+        observedReleaseDigest: { type: string }
+        releaseDir: { type: string }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [ reprobe, retry, rollback, cancel ]
+        lastProbeAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        errorMessage: { type: string }
+        logsSummary: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryVMDeploymentSummary:
+      type: object
+      required: [ totalHosts, switchedCount, unchangedCount, unknownCount, failedCount, verifiedCount ]
+      properties:
+        totalHosts: { type: integer }
+        switchedCount: { type: integer }
+        unchangedCount: { type: integer }
+        unknownCount: { type: integer }
+        failedCount: { type: integer }
+        verifiedCount: { type: integer }
+      additionalProperties: false
+    DeliveryVMDeployment:
+      type: object
+      required: [ id, applicationId, applicationEnvironmentId, releaseBundleId, action, status, commandRevision, summary, hosts, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        releaseBundleId: { type: string }
+        deliveryPlanId: { type: string }
+        action:
+          type: string
+          enum: [ deploy, rollback, retry_failed_hosts ]
+        sourceDeploymentId: { type: string }
+        manifestDigest: { type: string }
+        artifactPath: { type: string }
+        artifactSha256: { type: string }
+        deployDir: { type: string }
+        commandRevision: { type: integer }
+        commandRevisionDigest: { type: string }
+        sanitizedCommandDiff:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMCommandDiffItem" }
+        status:
+          type: string
+          enum: [ queued, running, completed, partial_success, failed, cancel_requested, canceled, unknown ]
+        waveSize: { type: integer }
+        stopOnWaveFailure: { type: boolean }
+        summary: { $ref: "#/components/schemas/DeliveryVMDeploymentSummary" }
+        hosts:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMHostExecution" }
+        allowedRecoveryActions:
+          type: array
+          items:
+            type: string
+            enum: [ reprobe, retry_failed_hosts, create_rollback_plan, cancel ]
+        errorMessage: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryVMDeploymentEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryVMDeployment" }
+      additionalProperties: false
+    DeliveryVMDeploymentListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMDeployment" }
+      additionalProperties: false
+    DeliveryVMRuntimeHost:
+      type: object
+      required: [ vmId, vmName, status, resolvedTransportMode ]
+      properties:
+        vmId: { type: string }
+        vmName: { type: string }
+        hostAddress: { type: string }
+        status: { type: string }
+        resolvedTransportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent, unavailable ]
+        agentId: { type: string }
+        sshBindingRevision: { type: integer }
+        waveIndex: { type: integer }
+        groupKey: { type: string }
+        observedReleaseDigest: { type: string }
+        targetEffectiveStatus:
+          type: string
+          enum: [ switched, unchanged, unknown ]
+        verificationStatus:
+          type: string
+          enum: [ pending, passed, failed, unknown ]
+        lastDeployedAt: { type: string, format: date-time }
+        lastProbeAt: { type: string, format: date-time }
+        activeLockKey: { type: string }
+      additionalProperties: false
+    DeliveryVMRuntime:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, serviceId, targetId, deployDir, transportMode, commandRevision, hosts ]
+      properties:
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        deployDir: { type: string }
+        transportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent, auto ]
+        commandRevision: { type: integer }
+        commandRevisionDigest: { type: string }
+        sanitizedCommandPreview:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMCommandDiffItem" }
+        canDeploy: { type: boolean }
+        canEditCommands: { type: boolean }
+        hosts:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMRuntimeHost" }
+        latestDeployment: { $ref: "#/components/schemas/DeliveryVMDeployment" }
+        recentDeployments:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMDeployment" }
+      additionalProperties: false
+    DeliveryVMRuntimeEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryVMRuntime" }
+      additionalProperties: false
+    DeliveryVMDeployRequest:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, releaseBundleId ]
+      properties:
+        applicationId: { type: string, minLength: 1 }
+        applicationEnvironmentId: { type: string, minLength: 1 }
+        serviceId: { type: string }
+        targetId: { type: string }
+        releaseBundleId: { type: string, minLength: 1 }
+        artifactFilePath: { type: string }
+        expectedCommandRevision: { type: integer, minimum: 1 }
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+        waveSize: { type: integer, minimum: 0, maximum: 100 }
+        stopOnWaveFailure: { type: boolean }
+      additionalProperties: false
+    DeliveryVMReprobeRequest:
+      type: object
+      properties:
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+      additionalProperties: false
+    DeliveryVMRetryFailedRequest:
+      type: object
+      properties:
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+        expectedCommandRevision: { type: integer, minimum: 1 }
+      additionalProperties: false
+    DeliveryVMRollbackRequest:
+      type: object
+      properties:
+        releaseBundleId: { type: string }
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+        reason: { type: string }
+      additionalProperties: false
+    DeliveryVMCancelRequest:
+      type: object
+      properties:
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+        reason: { type: string }
       additionalProperties: false
     DeliveryChannelSelectedFile:
       type: object
