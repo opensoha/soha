@@ -414,48 +414,95 @@ export function ServiceRuntimeActions({
     rerunJob.error
   const activeScale = scaleTarget?.workloadKind === 'StatefulSet' ? scaleStatefulSet : scale
   if (!canReadRuntime || !workloads.length) return null
+  const actionEntries = workloads
+    .map((workload, index) => {
+      const detail = queries[index].data
+      const allowedActions = detail?.deployment?.allowedActions ?? []
+      const isProduction = Boolean(detail?.environment?.isProduction)
+      const targetScope = toScopeKey(workload.clusterId, workload.namespace)
+      const targetDesc =
+        (isProduction ? 'PROD · ' : '') +
+        (detail?.environment?.name || workload.applicationEnvironmentId) +
+        ' · ' +
+        workload.clusterId +
+        '/' +
+        workload.namespace
+      const suffix = labelTargets || workloads.length > 1 ? ` ${workload.workloadName}` : ''
+      const isDeployment = workload.workloadKind === 'Deployment'
+      const isStatefulSet = workload.workloadKind === 'StatefulSet'
+      const isDaemonSet = workload.workloadKind === 'DaemonSet'
+      const isCronJob = workload.workloadKind === 'CronJob'
+      const isJob = workload.workloadKind === 'Job'
+      const allowDeploymentLegacy = isDeployment && !workload.sourceStatus
+      const showRestart =
+        (allowDeploymentLegacy && canRestartDeployment) ||
+        (isDeployment &&
+          Boolean(workload.sourceStatus) &&
+          canRestartDeployment &&
+          allowedActions.includes('restart')) ||
+        (isStatefulSet && canRestartStatefulSet && allowedActions.includes('restart')) ||
+        (isDaemonSet && canRestartDaemonSet && allowedActions.includes('restart'))
+      const showScale =
+        (allowDeploymentLegacy && canRestartDeployment) ||
+        (isDeployment &&
+          Boolean(workload.sourceStatus) &&
+          canRestartDeployment &&
+          allowedActions.includes('scale')) ||
+        (isStatefulSet && canScaleStatefulSet && allowedActions.includes('scale'))
+      const showCronSuspend = isCronJob && canSuspendCronJob && allowedActions.includes('suspend')
+      const showCronTrigger = isCronJob && canTriggerCronJob && allowedActions.includes('trigger')
+      const showJobRerun = isJob && canRerunJob && allowedActions.includes('rerun')
+      const cronSuspended = detail?.deployment?.strategy === 'Suspended'
+      const hasContent =
+        showRestart ||
+        showScale ||
+        showCronSuspend ||
+        showCronTrigger ||
+        showJobRerun ||
+        queries[index].isError
+      return {
+        workload,
+        index,
+        detail,
+        allowedActions,
+        isProduction,
+        targetScope,
+        targetDesc,
+        suffix,
+        isStatefulSet,
+        isDaemonSet,
+        showRestart,
+        showScale,
+        showCronSuspend,
+        showCronTrigger,
+        showJobRerun,
+        cronSuspended,
+        hasContent,
+      }
+    })
+    .filter((entry) => entry.hasContent)
+  if (!actionEntries.length && !mutationError) return null
   return (
     <div className="soha-service-runtime-actions">
-      {workloads.map((workload, index) => {
-        const detail = queries[index].data
-        const allowedActions = detail?.deployment?.allowedActions ?? []
-        const isProduction = Boolean(detail?.environment?.isProduction)
-        const targetScope = toScopeKey(workload.clusterId, workload.namespace)
-        const targetDesc =
-          (isProduction ? 'PROD · ' : '') +
-          (detail?.environment?.name || workload.applicationEnvironmentId) +
-          ' · ' +
-          workload.clusterId +
-          '/' +
-          workload.namespace
-        const suffix = labelTargets || workloads.length > 1 ? ` ${workload.workloadName}` : ''
-        const isDeployment = workload.workloadKind === 'Deployment'
-        const isStatefulSet = workload.workloadKind === 'StatefulSet'
-        const isDaemonSet = workload.workloadKind === 'DaemonSet'
-        const isCronJob = workload.workloadKind === 'CronJob'
-        const isJob = workload.workloadKind === 'Job'
-        const allowDeploymentLegacy = isDeployment && !workload.sourceStatus
-        const showRestart =
-          (allowDeploymentLegacy && canRestartDeployment) ||
-          (isDeployment &&
-            Boolean(workload.sourceStatus) &&
-            canRestartDeployment &&
-            allowedActions.includes('restart')) ||
-          (isStatefulSet && canRestartStatefulSet && allowedActions.includes('restart')) ||
-          (isDaemonSet && canRestartDaemonSet && allowedActions.includes('restart'))
-        const showScale =
-          (allowDeploymentLegacy && canRestartDeployment) ||
-          (isDeployment &&
-            Boolean(workload.sourceStatus) &&
-            canRestartDeployment &&
-            allowedActions.includes('scale')) ||
-          (isStatefulSet && canScaleStatefulSet && allowedActions.includes('scale'))
-        const showCronSuspend =
-          isCronJob && canSuspendCronJob && allowedActions.includes('suspend')
-        const showCronTrigger =
-          isCronJob && canTriggerCronJob && allowedActions.includes('trigger')
-        const showJobRerun = isJob && canRerunJob && allowedActions.includes('rerun')
-        const cronSuspended = detail?.deployment?.strategy === 'Suspended'
+      {actionEntries.map((entry) => {
+        const {
+          workload,
+          index,
+          detail,
+          allowedActions,
+          isProduction,
+          targetScope,
+          targetDesc,
+          suffix,
+          isStatefulSet,
+          isDaemonSet,
+          showRestart,
+          showScale,
+          showCronSuspend,
+          showCronTrigger,
+          showJobRerun,
+          cronSuspended,
+        } = entry
         return (
           <div
             key={[workload.clusterId, workload.namespace, workload.workloadName].join('/')}

@@ -16,27 +16,35 @@ describe('environment floor policy', () => {
         requirePreflight: true,
         requireApproval: false,
         requireSignedBundle: true,
+        requiredTestPlanKeys: [' Smoke ', 'smoke', ''],
         requiredTestPlanIds: [' plan-a ', 'plan-a', '', 'plan-b'],
+        allowedTestSourceEnvIds: [' env-test ', 'env-test', ''],
       }),
     ).toEqual({
       requirePreflight: true,
       requireApproval: false,
       requireSignedBundle: true,
+      requiredTestPlanKeys: ['smoke'],
       requiredTestPlanIds: ['plan-a', 'plan-b'],
+      allowedTestSourceEnvIds: ['env-test'],
     })
     expect(
       floorPolicyFromForm({
         requirePreflight: false,
         requireApproval: false,
         requireSignedBundle: false,
+        requiredTestPlanKeys: [],
         requiredTestPlanIds: [],
+        allowedTestSourceEnvIds: [],
       }),
     ).toBeUndefined()
     expect(floorPolicyFormValues(undefined)).toEqual({
       requirePreflight: false,
       requireApproval: false,
       requireSignedBundle: false,
+      requiredTestPlanKeys: [],
       requiredTestPlanIds: [],
+      allowedTestSourceEnvIds: [],
     })
   })
 
@@ -44,18 +52,22 @@ describe('environment floor policy', () => {
     const merged = mergeFloorPolicies(
       {
         requirePreflight: true,
+        requiredTestPlanKeys: ['smoke'],
         requiredTestPlanIds: ['plan-a'],
       },
       {
         requireSignedBundle: true,
         requiredTestPlanIds: ['plan-a', 'plan-b'],
+        allowedTestSourceEnvIds: ['env-test'],
       },
     )
     expect(merged).toEqual({
       requirePreflight: true,
       requireApproval: false,
       requireSignedBundle: true,
+      requiredTestPlanKeys: ['smoke'],
       requiredTestPlanIds: ['plan-a', 'plan-b'],
+      allowedTestSourceEnvIds: ['env-test'],
     })
     expect(
       effectiveEnvironmentFloor({
@@ -65,7 +77,14 @@ describe('environment floor policy', () => {
       }),
     ).toMatchObject({
       active: true,
-      gates: ['人工审批', '预检', '签名制品', '测试计划 plan-a', '测试计划 plan-b'],
+      gates: [
+        '人工审批',
+        '预检',
+        '签名制品',
+        '测试计划 Key smoke',
+        '测试计划 plan-a',
+        '测试计划 plan-b',
+      ],
     })
     expect(effectiveEnvironmentFloor({})).toEqual({
       active: false,
@@ -73,7 +92,9 @@ describe('environment floor policy', () => {
         requirePreflight: false,
         requireApproval: false,
         requireSignedBundle: false,
+        requiredTestPlanKeys: [],
         requiredTestPlanIds: [],
+        allowedTestSourceEnvIds: [],
       },
       gates: [],
     })

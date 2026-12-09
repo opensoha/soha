@@ -1751,7 +1751,7 @@ describe('ApplicationDetailPage workbench', () => {
     expect(container.querySelector('[aria-label="工作负载运行关系"]')).toBeNull()
     await act(async () => {
       Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]'))
-        .find((tab) => tab.textContent === '配置与模板')!
+        .find((tab) => tab.textContent === '配置')!
         .click()
       await vi.dynamicImportSettled()
     })
@@ -1763,7 +1763,7 @@ describe('ApplicationDetailPage workbench', () => {
     })
     await act(async () => {
       Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]'))
-        .find((tab) => tab.textContent === '状态')!
+        .find((tab) => tab.textContent === '记录')!
         .click()
       await vi.dynamicImportSettled()
     })
@@ -2006,15 +2006,15 @@ describe('ApplicationDetailPage workbench', () => {
     await vi.waitFor(() => expect(container.textContent).toContain('当前环境尚未部署此服务'))
     expect(
       Array.from(container.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent),
-    ).toEqual(['Pods', '指标', '发布与工作流', '配置与模板', '状态', '资源关系'])
+    ).toEqual(['Pods', '指标', '资源关系', '配置', '构建', '测试', '记录'])
     expect(
       Array.from(container.querySelectorAll('[role="tab"]')).some(
-        (tab) => tab.textContent === '配置',
+        (tab) => tab.textContent === '配置与模板',
       ),
     ).toBe(false)
     await act(async () => {
       Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]'))
-        .find((tab) => tab.textContent === '配置与模板')!
+        .find((tab) => tab.textContent === '配置')!
         .click()
       await vi.dynamicImportSettled()
     })
@@ -3502,7 +3502,7 @@ describe('ApplicationDetailPage workbench', () => {
         findButton(container, '查看状态')!.click()
         await vi.dynamicImportSettled()
       })
-      expect(container.querySelector('[aria-label="状态"]')?.textContent).toContain(
+      expect(container.querySelector('[aria-label="交付记录与运行状态"]')?.textContent).toContain(
         '配置与资源状态',
       )
       expect(container.textContent).toContain(
@@ -3514,7 +3514,7 @@ describe('ApplicationDetailPage workbench', () => {
       expect(container.textContent).not.toContain('当前环境尚未部署此服务')
       expect(container.querySelector('[aria-label^="实例就绪"]')).toBeNull()
       expect(container.querySelector('a[href="/delivery/execution-tasks/apply-1"]')).not.toBeNull()
-      for (const label of ['Pods', '指标', '发布与工作流', '配置与模板', '资源关系']) {
+      for (const label of ['Pods', '指标', '资源关系', '配置', '构建', '测试']) {
         await act(async () => {
           Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]'))
             .find((tab) => tab.textContent?.startsWith(label))!
