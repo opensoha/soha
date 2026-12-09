@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	appdeliverytest "github.com/opensoha/soha/internal/application/deliverytest"
+	appexecution "github.com/opensoha/soha/internal/application/execution"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domaintest "github.com/opensoha/soha/internal/domain/deliverytest"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -23,6 +24,37 @@ type testingHTTPService struct {
 	DeliveryTestingUploads
 	filter  domaintest.TestPlanFilter
 	uploads int
+}
+
+type chunkedUploadHTTPService struct {
+	*testingHTTPService
+	options appexecution.UploadTicketOptions
+	part    int
+	body    string
+}
+
+func (s *chunkedUploadHTTPService) IssueUploadTicketWithOptions(_ context.Context, taskID, token string, options appexecution.UploadTicketOptions) (domaindelivery.ArtifactUploadTicket, error) {
+	if taskID != "task-1" || token != "callback" {
+		return domaindelivery.ArtifactUploadTicket{}, apperrors.ErrUnauthorized
+	}
+	s.options = options
+	return domaindelivery.ArtifactUploadTicket{ID: "ticket-1", UploadToken: "upload", UploadMode: options.UploadMode}, nil
+}
+
+func (s *chunkedUploadHTTPService) UploadTicketPart(_ context.Context, ticketID, token string, part int, body io.Reader) (domaindelivery.ArtifactUploadTicket, error) {
+	if ticketID != "ticket-1" || token != "upload" {
+		return domaindelivery.ArtifactUploadTicket{}, apperrors.ErrUnauthorized
+	}
+	raw, err := io.ReadAll(body)
+	s.part, s.body = part, string(raw)
+	return domaindelivery.ArtifactUploadTicket{ID: ticketID, Status: "issued"}, err
+}
+
+func (*chunkedUploadHTTPService) CompleteChunkedUploadTicket(_ context.Context, ticketID, token string) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
+	if ticketID != "ticket-1" || token != "upload" {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrUnauthorized
+	}
+	return domaindelivery.ArtifactUploadTicket{ID: ticketID, Status: "completed"}, domaindelivery.ExecutionArtifact{ID: "artifact-1"}, nil
 }
 
 func (s *testingHTTPService) ListTestPlans(_ context.Context, _ domainidentity.Principal, filter domaintest.TestPlanFilter) ([]domaintest.TestPlan, error) {
@@ -203,6 +235,70 @@ func TestDeliveryTestingArtifactUploadHTTP(t *testing.T) {
 				require.Contains(t, response.Body.String(), `"status":"completed"`)
 			} else {
 				require.Equal(t, calls, service.uploads)
+			}
+		})
+	}
+}
+
+func TestDeliveryTestingIssueChunkedUploadTicketPassesOptions(t *testing.T) {
+	service := &chunkedUploadHTTPService{testingHTTPService: &testingHTTPService{}}
+	handler := &DeliveryTestingHandler{uploads: service}
+	router := gin.New()
+	router.POST("/delivery/execution-tasks/:taskID/artifact-upload-tickets", handler.IssueUploadTicket)
+	response := httptest.NewRecorder()
+	body := `{"callbackToken":"callback","artifactKind":"file_artifact","relativePath":"dist/app.zip","contentType":"application/zip","maxBytes":200,"storageIntegrationId":"storage-1","uploadMode":"chunked","expectedPartCount":3,"fileMetadata":{"format":"zip"}}`
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/delivery/execution-tasks/task-1/artifact-upload-tickets", strings.NewReader(body)))
+	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
+	require.Contains(t, response.Body.String(), `"uploadMode":"chunked"`)
+	require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+	require.Equal(t, appexecution.UploadTicketOptions{
+		ArtifactKind: "file_artifact", RelativePath: "dist/app.zip", ContentType: "application/zip",
+		MaxBytes: 200, StorageIntegrationID: "storage-1", UploadMode: "chunked", ExpectedPartCount: 3,
+		FileMetadata: map[string]string{"format": "zip"},
+	}, service.options)
+}
+
+func TestDeliveryTestingChunkedUploadHTTP(t *testing.T) {
+	for _, tc := range []struct {
+		name, method, path, token, response string
+		status, part                        int
+		legacy                              bool
+	}{
+		{name: "part number lower limit", method: http.MethodPut, path: "/parts/1", token: "upload", status: 200, part: 1, response: `"status":"issued"`},
+		{name: "part number upper limit", method: http.MethodPut, path: "/parts/1000", token: "upload", status: 200, part: 1000, response: `"status":"issued"`},
+		{name: "complete", method: http.MethodPost, path: "/complete", token: "upload", status: 200, response: `"status":"completed"`},
+		{name: "part missing token", method: http.MethodPut, path: "/parts/1", status: 401, response: `"code":"unauthorized"`},
+		{name: "part wrong token", method: http.MethodPut, path: "/parts/1", token: "wrong", status: 401, response: `"code":"unauthorized"`},
+		{name: "complete missing token", method: http.MethodPost, path: "/complete", status: 401, response: `"code":"unauthorized"`},
+		{name: "complete wrong token", method: http.MethodPost, path: "/complete", token: "wrong", status: 401, response: `"code":"unauthorized"`},
+		{name: "zero part", method: http.MethodPut, path: "/parts/0", token: "upload", status: 400, response: `"code":"invalid_argument"`},
+		{name: "too large part", method: http.MethodPut, path: "/parts/1001", token: "upload", status: 400, response: `"code":"invalid_argument"`},
+		{name: "nonnumeric part", method: http.MethodPut, path: "/parts/first", token: "upload", status: 400, response: `"code":"invalid_argument"`},
+		{name: "part unavailable", method: http.MethodPut, path: "/parts/1", token: "upload", status: 503, legacy: true, response: `"code":"unsupported_operation"`},
+		{name: "complete unavailable", method: http.MethodPost, path: "/complete", token: "upload", status: 503, legacy: true, response: `"code":"unsupported_operation"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &chunkedUploadHTTPService{testingHTTPService: &testingHTTPService{}}
+			handler := &DeliveryTestingHandler{uploads: service}
+			if tc.legacy {
+				handler.uploads = service.testingHTTPService
+			}
+			router := gin.New()
+			router.PUT("/delivery/artifact-uploads/:ticketID/parts/:partNumber", handler.UploadTicketPart)
+			router.POST("/delivery/artifact-uploads/:ticketID/complete", handler.CompleteChunkedUploadTicket)
+			const body = "\x00artifact part"
+			request := httptest.NewRequest(tc.method, "/delivery/artifact-uploads/ticket-1"+tc.path, strings.NewReader(body))
+			if tc.token != "" {
+				request.Header.Set("Authorization", "Bearer "+tc.token)
+			}
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			require.Equal(t, tc.status, response.Code, response.Body.String())
+			require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+			require.Contains(t, response.Body.String(), tc.response)
+			require.Equal(t, tc.part, service.part)
+			if tc.part != 0 {
+				require.Equal(t, body, service.body)
 			}
 		})
 	}

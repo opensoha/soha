@@ -15,6 +15,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -24,20 +25,36 @@ import (
 )
 
 const artifactUploadPath = "/api/v1/delivery/artifact-uploads/"
-const maxArtifactUploadBytes = 32 << 20
+const maxArtifactUploadBytes = 2 << 30
 const maxTestReportUploadBytes = 4 << 20
+
+var chunkUploadThreshold int64 = 16 << 20
+var chunkUploadPartSize int64 = 8 << 20
 
 func UploadArtifactWithTicket(ctx context.Context, client *sohaapi.Client, taskID, callbackToken, artifactKind, relPath, contentType, filePath string) (sohaapi.DeliveryArtifactUploadTicket, error) {
 	return uploadArtifactWithTicket(ctx, client, taskID, callbackToken, artifactKind, relPath, contentType, filePath, nil)
 }
 
 func uploadArtifactWithTicket(ctx context.Context, client *sohaapi.Client, taskID, callbackToken, artifactKind, relPath, contentType, filePath string, root *os.Root) (sohaapi.DeliveryArtifactUploadTicket, error) {
+	return uploadFileWithTicket(ctx, client, taskID, filePath, root, sohaapi.DeliveryArtifactUploadTicketRequest{
+		CallbackToken: callbackToken, ArtifactKind: artifactKind, RelativePath: relPath, ContentType: contentType,
+	})
+}
+
+func uploadBuildArtifactWithTicket(ctx context.Context, client *sohaapi.Client, task ExecutionTask, root *os.Root, relativePath, contentType, storageIntegrationID string, fileMetadata map[string]string) (sohaapi.DeliveryArtifactUploadTicket, error) {
+	return uploadFileWithTicket(ctx, client, task.ID, relativePath, root, sohaapi.DeliveryArtifactUploadTicketRequest{
+		CallbackToken: task.CallbackToken, ArtifactKind: "package_file", RelativePath: relativePath, ContentType: contentType,
+		StorageIntegrationID: storageIntegrationID, FileMetadata: fileMetadata,
+	})
+}
+
+func uploadFileWithTicket(ctx context.Context, client *sohaapi.Client, taskID, filePath string, root *os.Root, input sohaapi.DeliveryArtifactUploadTicketRequest) (sohaapi.DeliveryArtifactUploadTicket, error) {
 	var empty sohaapi.DeliveryArtifactUploadTicket
-	clean, err := cleanUploadPath(relPath)
+	clean, err := cleanUploadPath(input.RelativePath)
 	if err != nil {
 		return empty, err
 	}
-	if client == nil || strings.TrimSpace(taskID) == "" || strings.TrimSpace(callbackToken) == "" {
+	if client == nil || strings.TrimSpace(taskID) == "" || strings.TrimSpace(input.CallbackToken) == "" {
 		return empty, errors.New("artifact upload requires a control plane client, task ID and callback token")
 	}
 	baseURL, httpClient, err := artifactUploadClient(client)
@@ -45,7 +62,7 @@ func uploadArtifactWithTicket(ctx context.Context, client *sohaapi.Client, taskI
 		return empty, err
 	}
 	limit := int64(maxArtifactUploadBytes)
-	if artifactKind == "test_report" {
+	if input.ArtifactKind == "test_report" {
 		limit = maxTestReportUploadBytes
 	}
 	file, size, err := openArtifactUploadFile(filePath, root, limit)
@@ -54,11 +71,24 @@ func uploadArtifactWithTicket(ctx context.Context, client *sohaapi.Client, taskI
 	}
 	defer file.Close()
 
-	ticket, err := requestArtifactTicket(ctx, httpClient, baseURL, taskID, sohaapi.DeliveryArtifactUploadTicketRequest{
-		CallbackToken: callbackToken, ArtifactKind: artifactKind, RelativePath: clean, ContentType: contentType, MaxBytes: max(1, size),
-	})
+	input.RelativePath, input.MaxBytes = clean, max(1, size)
+	partSize := chunkUploadPartSize
+	if input.ArtifactKind != "test_report" && size > chunkUploadThreshold {
+		if partSize < 1 || partSize > 64<<20 || size > partSize*1000 {
+			return empty, errors.New("artifact cannot be sent within the chunk size or count limit")
+		}
+		input.UploadMode = "chunked"
+		input.ExpectedPartCount = int((size + partSize - 1) / partSize)
+	}
+	ticket, err := requestArtifactTicket(ctx, httpClient, baseURL, taskID, input)
 	if err != nil {
 		return empty, err
+	}
+	if input.StorageIntegrationID != "" && input.StorageIntegrationID != ticket.StorageIntegrationID {
+		return empty, errors.New("artifact upload ticket did not use the requested storage integration")
+	}
+	if input.UploadMode == "chunked" {
+		return uploadChunkedArtifactFile(ctx, httpClient, baseURL, taskID, clean, ticket, file, size, partSize, input.ExpectedPartCount)
 	}
 	return uploadArtifactFile(ctx, httpClient, baseURL, taskID, clean, ticket, file, size)
 }
@@ -135,37 +165,121 @@ func requestArtifactTicket(ctx context.Context, client *http.Client, base, taskI
 	return sendArtifactUploadRequest(client, req)
 }
 
-func uploadArtifactFile(ctx context.Context, client *http.Client, base, taskID, relativePath string, ticket sohaapi.DeliveryArtifactUploadTicket, file io.Reader, size int64) (sohaapi.DeliveryArtifactUploadTicket, error) {
-	var empty sohaapi.DeliveryArtifactUploadTicket
+func artifactTicketPath(ticket sohaapi.DeliveryArtifactUploadTicket, taskID, relativePath string, size int64) (string, error) {
 	expectedPath := artifactUploadPath + url.PathEscape(ticket.ID)
-	if ticket.ID == "" || ticket.UploadURL != expectedPath || ticket.UploadToken == "" || ticket.Status != "issued" ||
-		ticket.ExecutionTaskID != taskID || ticket.RelativePath != relativePath || ticket.MaxBytes < size {
-		return empty, errors.New("control plane returned an invalid artifact upload ticket")
+	if ticket.ID == "" || ticket.ID == "." || ticket.ID == ".." || ticket.UploadURL != expectedPath ||
+		ticket.UploadToken == "" || ticket.Status != "issued" || ticket.ExecutionTaskID != taskID ||
+		ticket.RelativePath != relativePath || ticket.MaxBytes < size {
+		return "", errors.New("control plane returned an invalid artifact upload ticket")
+	}
+	return expectedPath, nil
+}
+
+func uploadArtifactFile(ctx context.Context, client *http.Client, base, taskID, relativePath string, ticket sohaapi.DeliveryArtifactUploadTicket, file io.Reader, size int64) (sohaapi.DeliveryArtifactUploadTicket, error) {
+	endpoint, err := artifactTicketPath(ticket, taskID, relativePath, size)
+	if err != nil {
+		return sohaapi.DeliveryArtifactUploadTicket{}, err
+	}
+	if ticket.UploadMode != "" && ticket.UploadMode != "single" {
+		return sohaapi.DeliveryArtifactUploadTicket{}, errors.New("control plane returned an invalid single artifact upload mode")
 	}
 	hash := sha256.New()
-	var body io.Reader = http.NoBody
-	if size > 0 {
-		body = io.TeeReader(io.LimitReader(file, size), hash)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, base+expectedPath, body)
+	completed, err := sendArtifactUploadBody(ctx, client, http.MethodPut, base+endpoint, ticket.UploadToken, io.TeeReader(file, hash), size, 64<<10)
+	return verifyArtifactUploadCompletion(ticket, completed, hex.EncodeToString(hash.Sum(nil)), size, err)
+}
+
+func uploadChunkedArtifactFile(ctx context.Context, client *http.Client, base, taskID, relativePath string, ticket sohaapi.DeliveryArtifactUploadTicket, file io.Reader, size, partSize int64, count int) (sohaapi.DeliveryArtifactUploadTicket, error) {
+	var empty sohaapi.DeliveryArtifactUploadTicket
+	endpoint, err := artifactTicketPath(ticket, taskID, relativePath, size)
 	if err != nil {
 		return empty, err
+	}
+	if ticket.UploadMode != "chunked" || ticket.ExpectedPartCount != count {
+		return empty, errors.New("control plane returned an invalid chunked artifact upload ticket")
+	}
+	// Each response can include all recorded staging parts.
+	const maxChunkResponseBytes = 1 << 20
+	hash := sha256.New()
+	stream := io.TeeReader(file, hash)
+	for part, remaining := 1, size; part <= count; part++ {
+		length := min(remaining, partSize)
+		partURL := fmt.Sprintf("%s%s/parts/%d", base, endpoint, part)
+		updated, err := sendArtifactUploadBody(ctx, client, http.MethodPut, partURL, ticket.UploadToken, stream, length, maxChunkResponseBytes)
+		if err != nil {
+			return empty, err
+		}
+		if updated.ID != ticket.ID || updated.Status != "issued" {
+			return empty, errors.New("control plane did not record the artifact upload part")
+		}
+		remaining -= length
+	}
+	completed, err := sendArtifactUploadBody(ctx, client, http.MethodPost, base+endpoint+"/complete", ticket.UploadToken, nil, 0, maxChunkResponseBytes)
+	return verifyArtifactUploadCompletion(ticket, completed, hex.EncodeToString(hash.Sum(nil)), size, err)
+}
+
+func sendArtifactUploadBody(ctx context.Context, client *http.Client, method, endpoint, token string, reader io.Reader, size, responseLimit int64) (sohaapi.DeliveryArtifactUploadTicket, error) {
+	var body io.ReadCloser = http.NoBody
+	var stream *artifactRequestBody
+	if size > 0 {
+		stream = &artifactRequestBody{reader: io.LimitedReader{R: reader, N: size}}
+		body = stream
+	}
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, body)
+	if err != nil {
+		return sohaapi.DeliveryArtifactUploadTicket{}, err
 	}
 	req.ContentLength = size
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.Header.Set("Authorization", "Bearer "+ticket.UploadToken)
-	completed, err := sendArtifactUploadRequest(client, req)
+	req.Header.Set("Authorization", "Bearer "+token)
+	result, err := sendArtifactUploadRequestWithLimit(client, req, responseLimit)
+	if stream != nil {
+		// HTTP can return an early response while the transport is still reading the file.
+		_ = stream.Close()
+		if err == nil && stream.reader.N != 0 {
+			return result, io.ErrShortWrite
+		}
+	}
+	return result, err
+}
+
+type artifactRequestBody struct {
+	mu     sync.Mutex
+	reader io.LimitedReader
+	closed bool
+}
+
+func (body *artifactRequestBody) Read(dst []byte) (int, error) {
+	body.mu.Lock()
+	defer body.mu.Unlock()
+	if body.closed {
+		return 0, io.ErrClosedPipe
+	}
+	return body.reader.Read(dst)
+}
+
+func (body *artifactRequestBody) Close() error {
+	body.mu.Lock()
+	defer body.mu.Unlock()
+	body.closed = true
+	return nil
+}
+
+func verifyArtifactUploadCompletion(ticket, completed sohaapi.DeliveryArtifactUploadTicket, digest string, size int64, err error) (sohaapi.DeliveryArtifactUploadTicket, error) {
+	var empty sohaapi.DeliveryArtifactUploadTicket
 	if err != nil {
 		return empty, err
 	}
-	if completed.ID != ticket.ID || completed.ArtifactID == "" || completed.Status != "completed" || completed.SizeBytes != size ||
-		completed.Sha256 != hex.EncodeToString(hash.Sum(nil)) {
+	if completed.ID != ticket.ID || completed.ArtifactID == "" || completed.Status != "completed" || completed.SizeBytes != size || completed.Sha256 != digest {
 		return empty, errors.New("artifact upload digest, size or completion status did not match")
 	}
 	return completed, nil
 }
 
 func sendArtifactUploadRequest(client *http.Client, req *http.Request) (sohaapi.DeliveryArtifactUploadTicket, error) {
+	return sendArtifactUploadRequestWithLimit(client, req, 64<<10)
+}
+
+func sendArtifactUploadRequestWithLimit(client *http.Client, req *http.Request, maxResponseBytes int64) (sohaapi.DeliveryArtifactUploadTicket, error) {
 	var result sohaapi.DeliveryArtifactUploadTicketEnvelope
 	req.Header.Set("Accept", "application/json")
 	response, err := client.Do(req)
@@ -176,12 +290,11 @@ func sendArtifactUploadRequest(client *http.Client, req *http.Request) (sohaapi.
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		return result.Data, fmt.Errorf("artifact upload request returned HTTP %d", response.StatusCode)
 	}
-	const maxResponseBytes = 64 * 1024
 	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return result.Data, fmt.Errorf("read artifact upload response: %w", err)
 	}
-	if len(raw) > maxResponseBytes {
+	if int64(len(raw)) > maxResponseBytes {
 		return result.Data, errors.New("artifact upload response exceeds size limit")
 	}
 	if err := json.Unmarshal(raw, &result); err != nil {

@@ -466,6 +466,8 @@ func (h *DeliveryHandler) ListReleaseBundles(c *gin.Context) {
 		ApplicationID:            c.Query("applicationId"),
 		ApplicationEnvironmentID: c.Query("applicationEnvironmentId"),
 		Status:                   c.Query("status"),
+		ArtifactKind:             c.Query("artifactKind"),
+		ManifestDigest:           c.Query("manifestDigest"),
 		Limit:                    limit,
 		Offset:                   offset,
 	})
@@ -542,6 +544,7 @@ func (h *DeliveryHandler) ListArtifacts(c *gin.Context) {
 		ReleaseBundleID:          c.Query("releaseBundleId"),
 		ExecutionTaskID:          c.Query("executionTaskId"),
 		Kind:                     c.Query("kind"),
+		Digest:                   c.Query("digest"),
 		Status:                   c.Query("status"),
 		Limit:                    parseLimit(c.Query("limit"), 100),
 	})
@@ -813,6 +816,13 @@ func (h *DeliveryHandler) ClaimExecutionTask(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid execution claim payload")
 		return
+	}
+	if accessCtx := apiMiddleware.AccessContextFromContext(c); accessCtx.TokenKind == "service_account_token" {
+		principal := apiMiddleware.PrincipalFromContext(c)
+		if strings.TrimSpace(req.AgentID) == "" || (req.AgentID != principal.UserID && req.AgentID != principal.UserName) {
+			apiresponse.Error(c, http.StatusForbidden, "access_denied", "authenticated service account does not match claimed agentId")
+			return
+		}
 	}
 	providers := h.authorizedExecutionProviders(c, req.ProviderKinds)
 	if len(providers) == 0 {

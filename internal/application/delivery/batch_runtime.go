@@ -148,8 +148,11 @@ func projectBatchTask(node domainworkflow.NodeRun, task domaindelivery.Execution
 	case "completed":
 		node.Status, node.Summary = "completed", "execution completed"
 		if task.TaskKind == "build" {
-			if _, err := appexecution.BuildArtifactImage(task); err != nil {
-				node.Status, node.Summary = "failed", "build completed without a verified immutable image"
+			if err := appexecution.ValidateCompletedBuildResult(task); err != nil {
+				node.Status, node.Summary = "failed", "build completed without a verified immutable artifact"
+				if kind := metadataString(task.Payload, "outputKind"); kind == "" || kind == domaindelivery.ArtifactKindOCIImage {
+					node.Summary = "build completed without a verified immutable image"
+				}
 			}
 		}
 	case "failed", "callback_timeout":

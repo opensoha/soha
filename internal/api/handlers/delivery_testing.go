@@ -6,17 +6,19 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	apperrors "github.com/opensoha/soha/internal/api/errors"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
 	appdeliverytest "github.com/opensoha/soha/internal/application/deliverytest"
+	appexecution "github.com/opensoha/soha/internal/application/execution"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domaintest "github.com/opensoha/soha/internal/domain/deliverytest"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
-	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 const maxDeliveryTestingJSONBytes = 256 << 10
@@ -231,6 +233,22 @@ func (h *DeliveryTestingHandler) IssueUploadTicket(c *gin.Context) {
 	if !bindDeliveryTestingJSON(c, &input, maxDeliveryTestingJSONBytes) {
 		return
 	}
+	if uploads, ok := h.uploads.(interface {
+		IssueUploadTicketWithOptions(context.Context, string, string, appexecution.UploadTicketOptions) (domaindelivery.ArtifactUploadTicket, error)
+	}); ok {
+		item, err := uploads.IssueUploadTicketWithOptions(c.Request.Context(), c.Param("taskID"), input.CallbackToken, appexecution.UploadTicketOptions{
+			ArtifactKind:         input.ArtifactKind,
+			RelativePath:         input.RelativePath,
+			ContentType:          input.ContentType,
+			MaxBytes:             input.MaxBytes,
+			StorageIntegrationID: input.StorageIntegrationID,
+			UploadMode:           string(input.UploadMode),
+			ExpectedPartCount:    input.ExpectedPartCount,
+			FileMetadata:         input.FileMetadata,
+		})
+		writeDeliveryTestingItem(c, http.StatusCreated, item, err)
+		return
+	}
 	item, err := h.uploads.IssueUploadTicketForTask(c.Request.Context(), c.Param("taskID"), input.CallbackToken, input.ArtifactKind, input.RelativePath, input.ContentType, input.MaxBytes)
 	writeDeliveryTestingItem(c, http.StatusCreated, item, err)
 }
@@ -244,6 +262,53 @@ func (h *DeliveryTestingHandler) CompleteUploadTicket(c *gin.Context) {
 	}
 	item, _, err := h.uploads.CompleteUploadTicket(c.Request.Context(), c.Param("ticketID"), token, c.Request.Body)
 	writeDeliveryTestingItem(c, http.StatusOK, item, err)
+}
+
+func (h *DeliveryTestingHandler) UploadTicketPart(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	token, ok := uploadTicketToken(c)
+	if !ok {
+		writeError(c, apperrors.ErrUnauthorized)
+		return
+	}
+	partNumber, err := strconv.Atoi(c.Param("partNumber"))
+	if err != nil || partNumber < 1 || partNumber > 1000 {
+		writeError(c, fmt.Errorf("%w: partNumber must be between 1 and 1000", apperrors.ErrInvalidArgument))
+		return
+	}
+	uploads, ok := h.uploads.(interface {
+		UploadTicketPart(context.Context, string, string, int, io.Reader) (domaindelivery.ArtifactUploadTicket, error)
+	})
+	if !ok {
+		writeChunkedUploadUnavailable(c)
+		return
+	}
+	item, err := uploads.UploadTicketPart(c.Request.Context(), c.Param("ticketID"), token, partNumber, c.Request.Body)
+	writeDeliveryTestingItem(c, http.StatusOK, item, err)
+}
+
+func (h *DeliveryTestingHandler) CompleteChunkedUploadTicket(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	token, ok := uploadTicketToken(c)
+	if !ok {
+		writeError(c, apperrors.ErrUnauthorized)
+		return
+	}
+	uploads, ok := h.uploads.(interface {
+		CompleteChunkedUploadTicket(context.Context, string, string) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error)
+	})
+	if !ok {
+		writeChunkedUploadUnavailable(c)
+		return
+	}
+	item, _, err := uploads.CompleteChunkedUploadTicket(c.Request.Context(), c.Param("ticketID"), token)
+	writeDeliveryTestingItem(c, http.StatusOK, item, err)
+}
+
+func writeChunkedUploadUnavailable(c *gin.Context) {
+	err := apperrors.ErrUnsupportedOperation
+	_ = c.Error(err)
+	apiresponse.Error(c, http.StatusServiceUnavailable, apperrors.Code(err), apperrors.Message(err, apperrors.RequestLanguage(c.Request)))
 }
 
 func uploadTicketToken(c *gin.Context) (string, bool) {

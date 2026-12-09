@@ -1,7 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { useMemo } from 'react'
-import { Button, Space, Typography } from 'antd'
-import { ArrowRightOutlined } from '@ant-design/icons'
+import { useMemo, useState } from 'react'
+import { Button, Input, Select, Space, Tag, Typography } from 'antd'
+import { ArrowRightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -9,28 +9,86 @@ import { OverviewMetricCard, type OverviewMetricItem } from '@/components/overvi
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { DeliveryTable } from '@/features/delivery/delivery-table'
 import {
+  releaseBundleArtifactKindLabel,
+  releaseBundleSignatureStatus,
   summarizeReleaseBundleArtifact,
   summarizeReleaseBundleStatus,
 } from '@/features/delivery/delivery-status'
 import { deliveryQueries } from '@/features/delivery/queries'
 import type { ReleaseBundle } from '@/features/delivery/types'
+import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { summarizeDeliveryGovernance } from '../workbench/governance'
+import { ArtifactTraceDrawer } from './artifact-trace-drawer'
+import { PromoteBundleModal } from './promote-bundle-modal'
 
 const { Text } = Typography
+
+const GOVERNANCE_DECISIONS: Record<string, { value: string; label: string }> = {
+  allowed: { value: 'success', label: '允许晋级' },
+  passed: { value: 'success', label: '允许晋级' },
+  pending: { value: 'checking', label: '验证中' },
+  blocked: { value: 'failed', label: '禁止晋级' },
+  not_run: { value: 'unknown', label: '缺少证据' },
+}
 
 export function ReleaseBundlesPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const focusedReleaseBundleId = searchParams.get('releaseBundleId')?.trim() ?? ''
+  const [search, setSearch] = useState('')
+  const [artifactKind, setArtifactKind] = useState<
+    'all' | NonNullable<ReleaseBundle['artifactKind']>
+  >('all')
+  const [applicationId, setApplicationId] = useState('')
+  const [promoting, setPromoting] = useState<ReleaseBundle>()
+  const [traceTarget, setTraceTarget] = useState<{
+    sha256: string
+    applicationId: string
+  }>()
+  const permissionQuery = usePermissionSnapshot()
+  const canPromote = hasPermission(permissionQuery.data?.data, 'delivery.releases.trigger')
   const bundlesQuery = useQuery(deliveryQueries.releaseBundles.list())
+  const governanceQuery = useQuery(deliveryQueries.testing.governanceMatrix({ limit: 200 }))
   const bundles = bundlesQuery.data ?? []
+  const filteredBundles = useMemo(() => {
+    const normalized = search.trim().toLowerCase()
+    return bundles.filter((bundle) => {
+      if (applicationId && bundle.applicationId !== applicationId) return false
+      if (artifactKind !== 'all' && (bundle.artifactKind || 'oci_image') !== artifactKind)
+        return false
+      if (!normalized) return true
+      return [
+        bundle.version,
+        bundle.id,
+        bundle.artifactRef,
+        bundle.artifactDigest,
+        bundle.manifestDigest,
+      ].some((value) => value?.toLowerCase().includes(normalized))
+    })
+  }, [applicationId, artifactKind, bundles, search])
+  const applicationIds = useMemo(
+    () => [...new Set(bundles.map((bundle) => bundle.applicationId))].sort(),
+    [bundles],
+  )
+  const governanceByBundle = useMemo(
+    () =>
+      new Map((governanceQuery.data ?? []).map((entry) => [entry.releaseBundleId, entry] as const)),
+    [governanceQuery.data],
+  )
+  const governanceByBinding = useMemo(
+    () =>
+      new Map(
+        (governanceQuery.data ?? []).map(
+          (entry) => [`${entry.releaseBundleId}:${entry.applicationEnvironmentId}`, entry] as const,
+        ),
+      ),
+    [governanceQuery.data],
+  )
   const focusedBundle = focusedReleaseBundleId
     ? bundles.find((item) => item.id === focusedReleaseBundleId)
     : undefined
   const bundleSummary = useMemo(() => summarizeReleaseBundleStatus(bundles), [bundles])
-  const tasksQuery = useQuery(deliveryQueries.executionTasks.list())
   const summaryMetrics: OverviewMetricItem[] = [
     {
       key: 'candidates',
@@ -76,6 +134,41 @@ export function ReleaseBundlesPage() {
           <OverviewMetricCard key={key} {...item} loading={bundlesQuery.isLoading} />
         ))}
       </div>
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          value={search}
+          placeholder="按版本或摘要搜索"
+          style={{ width: 260 }}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <Select
+          aria-label="产物类型筛选"
+          value={artifactKind}
+          style={{ width: 160 }}
+          options={[
+            { value: 'all', label: '全部产物类型' },
+            { value: 'oci_image', label: '容器镜像' },
+            { value: 'file_artifact', label: '通用文件包' },
+            { value: 'app_package', label: 'App 安装包' },
+          ]}
+          onChange={setArtifactKind}
+        />
+        <Select
+          allowClear
+          showSearch={{ optionFilterProp: 'label' }}
+          aria-label="应用筛选"
+          value={applicationId || undefined}
+          placeholder="全部应用"
+          style={{ width: 220 }}
+          options={applicationIds.map((id) => ({ value: id, label: id }))}
+          onChange={(value?: string) => setApplicationId(value ?? '')}
+        />
+        <Text type="secondary">
+          当前 {filteredBundles.length} / {bundles.length} 个版本包
+        </Text>
+      </Space>
       <DeliveryTable
         rowKey="id"
         refreshing={bundlesQuery.isFetching}
@@ -87,7 +180,7 @@ export function ReleaseBundlesPage() {
         onRetry={() => bundlesQuery.refetch()}
         localSorting
         loading={bundlesQuery.isLoading}
-        dataSource={bundles}
+        dataSource={filteredBundles}
         columns={[
           {
             title: '版本',
@@ -120,11 +213,50 @@ export function ReleaseBundlesPage() {
           },
           { title: '来源', dataIndex: 'sourceType' },
           {
-            title: '交付物',
-            dataIndex: 'artifactRef',
-            render: (_: unknown, record: ReleaseBundle) => summarizeReleaseBundleArtifact(record),
+            title: '产物类型',
+            dataIndex: 'artifactKind',
+            width: 130,
+            render: (_: unknown, record: ReleaseBundle) => (
+              <MetadataTag
+                label={releaseBundleArtifactKindLabel(record.artifactKind)}
+                tone={
+                  record.artifactKind === 'app_package'
+                    ? 'purple'
+                    : record.artifactKind
+                      ? 'blue'
+                      : 'cyan'
+                }
+              />
+            ),
           },
-          { title: '摘要', dataIndex: 'artifactDigest', render: (value: string) => value || '-' },
+          {
+            title: '清单摘要 / 文件数',
+            dataIndex: 'manifestDigest',
+            width: 280,
+            render: (_: unknown, record: ReleaseBundle) => (
+              <Text code ellipsis={{ tooltip: true }}>
+                {summarizeReleaseBundleArtifact(record)}
+              </Text>
+            ),
+          },
+          {
+            title: 'Ed25519 签名',
+            dataIndex: 'signatureStatus',
+            width: 130,
+            render: (_: unknown, record: ReleaseBundle) => {
+              const signature = releaseBundleSignatureStatus(record)
+              return (
+                <Space orientation="vertical" size={2}>
+                  <Tag color={signature.color}>{signature.label}</Tag>
+                  {record.signatureKeyId ? (
+                    <Text type="secondary" ellipsis={{ tooltip: true }}>
+                      {record.signatureKeyId}
+                    </Text>
+                  ) : null}
+                </Space>
+              )
+            },
+          },
           {
             title: '状态',
             dataIndex: 'status',
@@ -134,15 +266,31 @@ export function ReleaseBundlesPage() {
             title: '治理门禁',
             dataIndex: 'id',
             render: (_: string, record: ReleaseBundle) => {
-              const governance = summarizeDeliveryGovernance(record, tasksQuery.data ?? [])
+              const governance = record.applicationEnvironmentId
+                ? (governanceByBinding.get(`${record.id}:${record.applicationEnvironmentId}`) ??
+                  governanceByBundle.get(record.id))
+                : governanceByBundle.get(record.id)
+              const decision = governance
+                ? (GOVERNANCE_DECISIONS[governance.decision] ?? {
+                    value: governance.decision,
+                    label: governance.decision,
+                  })
+                : undefined
               return (
                 <Space size={4} wrap>
-                  <StatusTag value={governance.label} />
-                  {governance.approvalStatus ? (
-                    <MetadataTag label={`审批:${governance.approvalStatus}`} tone="gold" />
-                  ) : null}
-                  {governance.rollbackTaskCount ? (
-                    <MetadataTag label={`回滚:${governance.rollbackTaskCount}`} tone="blue" />
+                  {decision ? (
+                    <StatusTag value={decision.value} label={decision.label} />
+                  ) : governanceQuery.isError ? (
+                    <Tag color="error">裁决读取失败</Tag>
+                  ) : (
+                    <Tag>等待服务端裁决</Tag>
+                  )}
+                  {governance?.requiresApproval ? <MetadataTag label="需审批" tone="gold" /> : null}
+                  {governance?.requireSignedBundle ? (
+                    <MetadataTag
+                      label={`签名:${governance.signatureStatus || 'unavailable'}`}
+                      tone="blue"
+                    />
                   ) : null}
                 </Space>
               )
@@ -168,12 +316,41 @@ export function ReleaseBundlesPage() {
                     icon: <ArrowRightOutlined />,
                     onClick: () => navigate(`/delivery/release-bundles/${record.id}`),
                   },
+                  canPromote
+                    ? {
+                        key: 'promote',
+                        label: '同清单晋级',
+                        icon: <SendOutlined />,
+                        onClick: () => setPromoting(record),
+                      }
+                    : null,
+                  {
+                    key: 'trace',
+                    label: '反查溯源',
+                    icon: <SearchOutlined />,
+                    disabled: !(record.manifestDigest || record.artifactDigest),
+                    onClick: () =>
+                      setTraceTarget({
+                        sha256: record.manifestDigest || record.artifactDigest || '',
+                        applicationId: record.applicationId,
+                      }),
+                  },
                 ]}
               />
             ),
           },
         ]}
       />
+      {promoting ? (
+        <PromoteBundleModal bundle={promoting} onClose={() => setPromoting(undefined)} />
+      ) : null}
+      {traceTarget ? (
+        <ArtifactTraceDrawer
+          sha256={traceTarget.sha256}
+          applicationId={traceTarget.applicationId}
+          onClose={() => setTraceTarget(undefined)}
+        />
+      ) : null}
     </div>
   )
 }

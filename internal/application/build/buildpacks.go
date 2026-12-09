@@ -179,24 +179,29 @@ func buildpacksEnvironment(defaults, overrides map[string]any) (map[string]strin
 	return out, nil
 }
 
-func (s *Service) buildSecretContext(ctx context.Context, principal domainidentity.Principal, metadata map[string]any) (context.Context, error) {
+func readBuildSecretRefs(metadata map[string]any) (map[string]string, error) {
 	raw := metadata["secretRefs"]
 	if raw == nil {
 		raw = metadataMap(metadata, "buildSourceConfig")["secretRefs"]
 	}
 	if raw == nil {
-		return ctx, nil
+		return nil, nil
 	}
 	encoded, err := json.Marshal(raw)
 	if err != nil {
-		return ctx, err
+		return nil, err
 	}
 	var refs map[string]string
 	if err := json.Unmarshal(encoded, &refs); err != nil {
-		return ctx, fmt.Errorf("%w: invalid build secret references", apperrors.ErrInvalidArgument)
+		return nil, fmt.Errorf("%w: invalid build secret references", apperrors.ErrInvalidArgument)
 	}
-	if len(refs) == 0 {
-		return ctx, nil
+	return refs, nil
+}
+
+func (s *Service) buildSecretContext(ctx context.Context, principal domainidentity.Principal, metadata map[string]any) (context.Context, error) {
+	refs, err := readBuildSecretRefs(metadata)
+	if err != nil || len(refs) == 0 {
+		return ctx, err
 	}
 	if s.secrets == nil {
 		return ctx, fmt.Errorf("%w: build secret resolver is not configured", apperrors.ErrConflict)

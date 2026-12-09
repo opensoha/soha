@@ -22,9 +22,9 @@ func TestIssueUploadTicketLimitsAndPath(t *testing.T) {
 	}{
 		{"test default", "test_plan", "", "claimed", "./out/report.xml", "callback", 0, 4 << 20, nil},
 		{"test limit", "test_plan", "test_report", "dispatching", "out.xml", "callback", 4 << 20, 4 << 20, nil},
-		{"build default", "build", "build_artifact", "running", "bin/app", "callback", 0, 32 << 20, nil},
+		{"build default", "build", "build_artifact", "running", "bin/app", "callback", 0, 2 << 30, nil},
 		{"test too large", "test_plan", "test_report", "running", "out.xml", "callback", 4<<20 + 1, 0, apperrors.ErrInvalidArgument},
-		{"build too large", "build", "build_artifact", "running", "out", "callback", 32<<20 + 1, 0, apperrors.ErrInvalidArgument},
+		{"build too large", "build", "build_artifact", "running", "out", "callback", 2<<30 + 1, 0, apperrors.ErrInvalidArgument},
 		{"test kind mismatch", "test_plan", "build_artifact", "running", "out", "callback", 1, 0, apperrors.ErrInvalidArgument},
 		{"build kind mismatch", "build", "test_report", "running", "out", "callback", 1, 0, apperrors.ErrInvalidArgument},
 		{"unknown task", "release", "build_artifact", "running", "out", "callback", 1, 0, apperrors.ErrInvalidArgument},

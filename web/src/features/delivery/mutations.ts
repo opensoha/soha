@@ -3,6 +3,8 @@ import type { ProgressiveRolloutControlInput } from '@opensoha/contracts/gen/ts/
 import { isApiError } from '@/services/api-error'
 import { deliveryApi } from './api'
 import { deliveryKeys, deliveryMutationKeys } from './keys'
+import { deliveryArtifactKeys, deliveryAuthorityKeys } from './queries'
+import { invalidateDeliveryTesting } from './testing/api'
 import { saveServiceSetup } from './service-setup'
 import { manifestKeys } from './manifests/keys'
 import type {
@@ -28,7 +30,23 @@ import type {
   HelmReleaseImportInput,
   RegistryInput,
   WorkflowDecisionInput,
+  DeliveryReleaseBundlePromoteRequest,
+  DeliveryReleaseBundleSignatureRequest,
+  DeliveryRunnerIdentityInput,
+  DeliverySigningKeyInput,
 } from './types'
+
+const releaseBundleMutationKeys = {
+  promote: [...deliveryMutationKeys.all, 'release-bundles', 'promote'] as const,
+  sign: [...deliveryMutationKeys.all, 'release-bundles', 'signature'] as const,
+}
+
+const authorityMutationKeys = {
+  signingKeyCreate: [...deliveryMutationKeys.all, 'signing-keys', 'create'] as const,
+  signingKeyDelete: [...deliveryMutationKeys.all, 'signing-keys', 'delete'] as const,
+  runnerIdentityUpsert: [...deliveryMutationKeys.all, 'runner-identities', 'upsert'] as const,
+  runnerIdentityDelete: [...deliveryMutationKeys.all, 'runner-identities', 'delete'] as const,
+}
 
 function uniqueKeys(keys: QueryKey[]) {
   const seen = new Set<string>()
@@ -438,6 +456,69 @@ export const deliveryMutations = {
         mutationKey: deliveryMutationKeys.registries('delete'),
         mutationFn: deliveryApi.registries.delete,
         onSuccess: () => queryClient.invalidateQueries({ queryKey: deliveryKeys.registries.all }),
+      }),
+  },
+  releaseBundles: {
+    promote: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: releaseBundleMutationKeys.promote,
+        mutationFn: ({ id, input }: { id: string; input: DeliveryReleaseBundlePromoteRequest }) =>
+          deliveryApi.releaseBundles.promote(id, input),
+        onSuccess: () =>
+          Promise.all([
+            invalidateDeliveryKeys(queryClient, [
+              deliveryKeys.releaseBundles.all,
+              deliveryArtifactKeys.all,
+              deliveryKeys.applications.all,
+              deliveryKeys.environments.all,
+              deliveryKeys.releaseBoard.all,
+            ]),
+            invalidateDeliveryTesting(queryClient),
+          ]),
+      }),
+    attachSignature: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: releaseBundleMutationKeys.sign,
+        mutationFn: ({ id, input }: { id: string; input: DeliveryReleaseBundleSignatureRequest }) =>
+          deliveryApi.releaseBundles.attachSignature(id, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryKeys.releaseBundles.all,
+            deliveryArtifactKeys.all,
+          ]),
+      }),
+  },
+  signingKeys: {
+    create: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: authorityMutationKeys.signingKeyCreate,
+        mutationFn: (input: DeliverySigningKeyInput) => deliveryApi.signingKeys.create(input),
+        onSuccess: () =>
+          queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.signingKeys.all }),
+      }),
+    delete: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: authorityMutationKeys.signingKeyDelete,
+        mutationFn: deliveryApi.signingKeys.delete,
+        onSuccess: () =>
+          queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.signingKeys.all }),
+      }),
+  },
+  runnerIdentities: {
+    upsert: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: authorityMutationKeys.runnerIdentityUpsert,
+        mutationFn: ({ agentId, input }: { agentId: string; input: DeliveryRunnerIdentityInput }) =>
+          deliveryApi.runnerIdentities.upsert(agentId, input),
+        onSuccess: () =>
+          queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.runnerIdentities.all }),
+      }),
+    delete: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: authorityMutationKeys.runnerIdentityDelete,
+        mutationFn: deliveryApi.runnerIdentities.delete,
+        onSuccess: () =>
+          queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.runnerIdentities.all }),
       }),
   },
   executionTasks: {

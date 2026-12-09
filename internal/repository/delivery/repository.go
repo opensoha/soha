@@ -28,9 +28,12 @@ const artifactSelectColumns = `
 	FROM execution_artifacts
 `
 
+const releaseBundleColumns = `id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at,
+	artifact_kind, manifest_digest, package_files, signature_status, signature_key_id, signature_payload`
+
 const uploadTicketColumns = `id, execution_task_id, execution_attempt, release_bundle_id, artifact_kind, relative_path,
 	content_type, max_bytes, token_hash, status, storage_key, sha256, size_bytes, artifact_id,
-	expires_at, completed_at, created_at`
+	expires_at, completed_at, created_at, storage_integration_id, upload_mode, expected_part_count, uploaded_parts, file_metadata`
 
 type Repository struct {
 	db *gorm.DB
@@ -461,11 +464,11 @@ func (r *Repository) ListReleaseBundles(ctx context.Context, filter domaindelive
 	}
 	offset := max(filter.Offset, 0)
 	query := `
-		SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at
+		SELECT ` + releaseBundleColumns + `
 		FROM release_bundles
 	`
 	args := []any{}
-	clauses := make([]string, 0, 3)
+	clauses := make([]string, 0, 5)
 	if value := strings.TrimSpace(filter.ApplicationID); value != "" {
 		clauses = append(clauses, "application_id = ?")
 		args = append(args, value)
@@ -478,26 +481,20 @@ func (r *Repository) ListReleaseBundles(ctx context.Context, filter domaindelive
 		clauses = append(clauses, "status = ?")
 		args = append(args, value)
 	}
+	if value := strings.TrimSpace(filter.ArtifactKind); value != "" {
+		clauses = append(clauses, "artifact_kind = ?")
+		args = append(args, value)
+	}
+	if value := strings.TrimSpace(filter.ManifestDigest); value != "" {
+		clauses = append(clauses, "manifest_digest = ?")
+		args = append(args, value)
+	}
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
 	query += ` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
 	args = append(args, limit, offset)
-	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
-	if err != nil {
-		return nil, fmt.Errorf("query release bundles: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	items := make([]domaindelivery.ReleaseBundle, 0, limit)
-	for rows.Next() {
-		item, scanErr := scanReleaseBundle(rows)
-		if scanErr != nil {
-			return nil, scanErr
-		}
-		items = append(items, item)
-	}
-	return items, rows.Err()
+	return r.queryReleaseBundles(ctx, query, args...)
 }
 
 // ListLatestReleaseBundlesForApplications returns the newest bundle per
@@ -511,9 +508,9 @@ func (r *Repository) ListLatestReleaseBundlesForApplications(ctx context.Context
 		return []domaindelivery.ReleaseBundle{}, nil
 	}
 	rows, err := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at
+		SELECT `+releaseBundleColumns+`
 		FROM (
-			SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at,
+			SELECT `+releaseBundleColumns+`,
 			       ROW_NUMBER() OVER (PARTITION BY application_id, COALESCE(NULLIF(BTRIM(application_environment_id), ''), '__app__') ORDER BY created_at DESC, id DESC) AS rn_binding,
 			       ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC, id DESC) AS rn_app
 			FROM release_bundles
@@ -550,7 +547,7 @@ func (r *Repository) GetReleaseBundleForUpdate(ctx context.Context, id string) (
 
 func (r *Repository) getReleaseBundle(ctx context.Context, id string, lock bool) (domaindelivery.ReleaseBundle, error) {
 	query := `
-		SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at
+		SELECT ` + releaseBundleColumns + `
 		FROM release_bundles
 		WHERE id = ?
 		LIMIT 1
@@ -558,7 +555,7 @@ func (r *Repository) getReleaseBundle(ctx context.Context, id string, lock bool)
 	if lock {
 		query += " FOR UPDATE"
 	}
-	return scanReleaseBundleRow(dbtx.DB(ctx, r.db).Raw(query, strings.TrimSpace(id)).Row())
+	return scanReleaseBundle(dbtx.DB(ctx, r.db).Raw(query, strings.TrimSpace(id)).Row())
 }
 
 func (r *Repository) CreateReleaseBundle(ctx context.Context, item domaindelivery.ReleaseBundle) (domaindelivery.ReleaseBundle, error) {
@@ -569,29 +566,32 @@ func (r *Repository) CreateReleaseBundle(ctx context.Context, item domaindeliver
 }
 
 func (r *Repository) createReleaseBundle(ctx context.Context, item domaindelivery.ReleaseBundle) (domaindelivery.ReleaseBundle, error) {
-	payload, err := json.Marshal(item.Metadata)
+	item, payload, files, err := bundlePersistenceFields(item)
 	if err != nil {
-		return domaindelivery.ReleaseBundle{}, fmt.Errorf("marshal release bundle metadata: %w", err)
+		return domaindelivery.ReleaseBundle{}, err
 	}
 	if err := dbtx.DB(ctx, r.db).Exec(`
-		INSERT INTO release_bundles (id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, item.ID, item.ApplicationID, nullableString(item.ApplicationEnvironmentID), item.Version, item.SourceType, item.Status, nullableString(item.ArtifactRef), nullableString(item.ArtifactDigest), string(payload), item.CreatedAt, item.UpdatedAt).Error; err != nil {
+		INSERT INTO release_bundles (`+releaseBundleColumns+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
+	`, item.ID, item.ApplicationID, nullableString(item.ApplicationEnvironmentID), item.Version, item.SourceType, item.Status, nullableString(item.ArtifactRef), nullableString(item.ArtifactDigest), payload, item.CreatedAt, item.UpdatedAt,
+		item.ArtifactKind, item.ManifestDigest, files, item.SignatureStatus, item.SignatureKeyID, item.SignaturePayload).Error; err != nil {
 		return domaindelivery.ReleaseBundle{}, fmt.Errorf("create release bundle: %w", err)
 	}
 	return item, nil
 }
 
 func (r *Repository) UpdateReleaseBundle(ctx context.Context, item domaindelivery.ReleaseBundle) (domaindelivery.ReleaseBundle, error) {
-	payload, err := json.Marshal(item.Metadata)
+	item, payload, files, err := bundlePersistenceFields(item)
 	if err != nil {
-		return domaindelivery.ReleaseBundle{}, fmt.Errorf("marshal release bundle metadata: %w", err)
+		return domaindelivery.ReleaseBundle{}, err
 	}
 	result := dbtx.DB(ctx, r.db).Exec(`
 		UPDATE release_bundles
-		SET status = ?, artifact_ref = ?, artifact_digest = ?, metadata = ?, updated_at = ?
+		SET status = ?, artifact_ref = ?, artifact_digest = ?, metadata = ?::jsonb, updated_at = ?,
+		    artifact_kind = ?, manifest_digest = ?, package_files = ?::jsonb, signature_status = ?, signature_key_id = ?, signature_payload = ?
 		WHERE id = ?
-	`, item.Status, nullableString(item.ArtifactRef), nullableString(item.ArtifactDigest), string(payload), item.UpdatedAt, item.ID)
+	`, item.Status, nullableString(item.ArtifactRef), nullableString(item.ArtifactDigest), payload, item.UpdatedAt,
+		item.ArtifactKind, item.ManifestDigest, files, item.SignatureStatus, item.SignatureKeyID, item.SignaturePayload, item.ID)
 	if result.Error != nil {
 		return domaindelivery.ReleaseBundle{}, fmt.Errorf("update release bundle: %w", result.Error)
 	}
@@ -758,6 +758,10 @@ func (r *Repository) ClaimExecutionTask(ctx context.Context, providerKinds []str
 }
 
 func (r *Repository) ClaimExecutionTaskWithLabels(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string, runnerLabels map[string]string) (domaindelivery.ExecutionTask, error) {
+	return r.ClaimExecutionTaskWithTrust(ctx, providerKinds, agentID, runtimeEndpoint, runnerLabels, false, nil)
+}
+
+func (r *Repository) ClaimExecutionTaskWithTrust(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string, selfLabels map[string]string, trustedRunner bool, trustedLabels map[string]string) (domaindelivery.ExecutionTask, error) {
 	if len(providerKinds) == 0 {
 		return domaindelivery.ExecutionTask{}, ErrNotFound
 	}
@@ -769,7 +773,11 @@ func (r *Repository) ClaimExecutionTaskWithLabels(ctx context.Context, providerK
 		return domaindelivery.ExecutionTask{}, err
 	}
 
-	_, labels, err := executionRunnerLabelsJSON(runnerLabels)
+	_, labels, err := executionRunnerLabelsJSON(selfLabels)
+	if err != nil {
+		return domaindelivery.ExecutionTask{}, err
+	}
+	_, verifiedLabels, err := executionRunnerLabelsJSON(trustedLabels)
 	if err != nil {
 		return domaindelivery.ExecutionTask{}, err
 	}
@@ -785,7 +793,12 @@ func (r *Repository) ClaimExecutionTaskWithLabels(ctx context.Context, providerK
  AND (provider_kind NOT LIKE 'radius_deployment.%' OR provider_kind = ?)
 			  AND provider_kind NOT LIKE 'external_pipeline.%'
 			  AND (provider_kind NOT LIKE 'vm_ssh.%' OR payload->>'executionAgentId' = ?)
-			  AND (COALESCE(required_runner_labels, '{}'::jsonb) = '{}'::jsonb OR required_runner_labels <@ ?::jsonb)
+			  AND (
+				(COALESCE(payload->>'requireTrustedRunner', 'false') <> 'true'
+				 AND (COALESCE(required_runner_labels, '{}'::jsonb) = '{}'::jsonb OR required_runner_labels <@ ?::jsonb))
+				OR (COALESCE(payload->>'requireTrustedRunner', 'false') = 'true' AND ?::boolean
+				 AND (COALESCE(required_runner_labels, '{}'::jsonb) = '{}'::jsonb OR required_runner_labels <@ ?::jsonb))
+			  )
 			  AND (COALESCE(payload->>'workflowScope', '') <> 'delivery_batch' OR EXISTS (
 				SELECT 1 FROM workflow_runs wr WHERE wr.id = execution_tasks.payload->>'workflowRunId'
 				AND wr.scope = 'delivery_batch' AND wr.stop_reason = ''
@@ -793,7 +806,7 @@ func (r *Repository) ClaimExecutionTaskWithLabels(ctx context.Context, providerK
 			ORDER BY created_at ASC
 			LIMIT 1
 			FOR UPDATE SKIP LOCKED
-		`, providerKinds, "outpost_runtime."+privateExecutor, "proxy_deployment."+proxyExecutor, "radius_deployment."+domaindelivery.RadiusDeploymentClaimExecutor(ctx), strings.TrimSpace(agentID), labels).Row()
+		`, providerKinds, "outpost_runtime."+privateExecutor, "proxy_deployment."+proxyExecutor, "radius_deployment."+domaindelivery.RadiusDeploymentClaimExecutor(ctx), strings.TrimSpace(agentID), labels, trustedRunner, verifiedLabels).Row()
 		item, scanErr := scanExecutionTaskRow(row)
 		if scanErr != nil {
 			return fmt.Errorf("claim execution task query: %w", scanErr)
@@ -1071,12 +1084,20 @@ func (r *Repository) CreateExecutionCallback(ctx context.Context, item domaindel
 }
 
 func (r *Repository) CreateUploadTicket(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket) (domaindelivery.ArtifactUploadTicket, error) {
+	if ticket.UploadMode == "" {
+		ticket.UploadMode = domaindelivery.UploadModeSingle
+	}
+	parts, metadata, err := uploadTicketJSON(ticket)
+	if err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, err
+	}
 	result := dbtx.DB(ctx, r.db).Exec(`
 		INSERT INTO delivery_artifact_upload_tickets (`+uploadTicketColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb)
 	`, ticket.ID, ticket.ExecutionTaskID, ticket.ExecutionAttempt, ticket.ReleaseBundleID, ticket.ArtifactKind,
 		ticket.RelativePath, ticket.ContentType, ticket.MaxBytes, ticket.TokenHash, ticket.Status, ticket.StorageKey,
-		ticket.SHA256, ticket.SizeBytes, ticket.ArtifactID, ticket.ExpiresAt, ticket.CompletedAt, ticket.CreatedAt)
+		ticket.SHA256, ticket.SizeBytes, ticket.ArtifactID, ticket.ExpiresAt, ticket.CompletedAt, ticket.CreatedAt,
+		ticket.StorageIntegrationID, ticket.UploadMode, ticket.ExpectedPartCount, parts, metadata)
 	if result.Error != nil {
 		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("insert artifact upload ticket: %w", result.Error)
 	}
@@ -1084,19 +1105,7 @@ func (r *Repository) CreateUploadTicket(ctx context.Context, ticket domaindelive
 }
 
 func (r *Repository) GetUploadTicket(ctx context.Context, id string) (domaindelivery.ArtifactUploadTicket, error) {
-	row := dbtx.DB(ctx, r.db).Raw(`SELECT `+uploadTicketColumns+` FROM delivery_artifact_upload_tickets WHERE id = ?`, id).Row()
-	var ticket domaindelivery.ArtifactUploadTicket
-	err := row.Scan(&ticket.ID, &ticket.ExecutionTaskID, &ticket.ExecutionAttempt, &ticket.ReleaseBundleID,
-		&ticket.ArtifactKind, &ticket.RelativePath, &ticket.ContentType, &ticket.MaxBytes, &ticket.TokenHash,
-		&ticket.Status, &ticket.StorageKey, &ticket.SHA256, &ticket.SizeBytes, &ticket.ArtifactID,
-		&ticket.ExpiresAt, &ticket.CompletedAt, &ticket.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domaindelivery.ArtifactUploadTicket{}, ErrNotFound
-	}
-	if err != nil {
-		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("scan artifact upload ticket: %w", err)
-	}
-	return ticket, nil
+	return scanUploadTicket(dbtx.DB(ctx, r.db).Raw(uploadTicketSelect+` WHERE id = ?`, id).Row())
 }
 
 func (r *Repository) CompleteUploadTicket(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket) (domaindelivery.ArtifactUploadTicket, error) {
@@ -1104,19 +1113,19 @@ func (r *Repository) CompleteUploadTicket(ctx context.Context, ticket domaindeli
 		now := time.Now().UTC()
 		ticket.CompletedAt = &now
 	}
-	result := dbtx.DB(ctx, r.db).Exec(`
+	row := dbtx.DB(ctx, r.db).Raw(`
 		UPDATE delivery_artifact_upload_tickets SET
 			status = 'completed', storage_key = ?, sha256 = ?, size_bytes = ?, artifact_id = ?, completed_at = ?
 		WHERE id = ? AND status = 'issued'
-	`, ticket.StorageKey, ticket.SHA256, ticket.SizeBytes, ticket.ArtifactID, ticket.CompletedAt, ticket.ID)
-	if result.Error != nil {
-		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("complete artifact upload ticket: %w", result.Error)
-	}
-	if result.RowsAffected != 1 {
+		RETURNING `+uploadTicketColumns, ticket.StorageKey, ticket.SHA256, ticket.SizeBytes, ticket.ArtifactID, ticket.CompletedAt, ticket.ID).Row()
+	completed, err := scanUploadTicket(row)
+	if errors.Is(err, ErrNotFound) {
 		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("%w: artifact upload ticket is no longer issued", apperrors.ErrConflict)
 	}
-	ticket.Status = domaindelivery.UploadTicketStatusCompleted
-	return ticket, nil
+	if err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("complete artifact upload ticket: %w", err)
+	}
+	return completed, nil
 }
 
 func (r *Repository) ListExecutionArtifacts(ctx context.Context, taskID string) ([]domaindelivery.ExecutionArtifact, error) {
@@ -1134,7 +1143,7 @@ func (r *Repository) ListArtifacts(ctx context.Context, filter domaindelivery.Ar
 	}
 	query := artifactSelectColumns
 	args := []any{}
-	clauses := make([]string, 0, 8)
+	clauses := make([]string, 0, 9)
 	if value := strings.TrimSpace(filter.ApplicationID); value != "" {
 		clauses = append(clauses, "application_id = ?")
 		args = append(args, value)
@@ -1165,6 +1174,10 @@ func (r *Repository) ListArtifacts(ctx context.Context, filter domaindelivery.Ar
 	}
 	if value := strings.TrimSpace(filter.Status); value != "" {
 		clauses = append(clauses, "status = ?")
+		args = append(args, value)
+	}
+	if value := strings.TrimSpace(filter.Digest); value != "" {
+		clauses = append(clauses, "digest = ?")
 		args = append(args, value)
 	}
 	if len(clauses) > 0 {
@@ -1539,47 +1552,6 @@ func (r *Repository) saveDeliveryPlan(ctx context.Context, item domaindelivery.D
 		return ErrNotFound
 	}
 	return nil
-}
-
-func scanReleaseBundle(rows *sql.Rows) (domaindelivery.ReleaseBundle, error) {
-	var item domaindelivery.ReleaseBundle
-	var applicationEnvironmentID sql.NullString
-	var artifactRef sql.NullString
-	var artifactDigest sql.NullString
-	var metadata []byte
-	if err := rows.Scan(&item.ID, &item.ApplicationID, &applicationEnvironmentID, &item.Version, &item.SourceType, &item.Status, &artifactRef, &artifactDigest, &metadata, &item.CreatedAt, &item.UpdatedAt); err != nil {
-		return domaindelivery.ReleaseBundle{}, fmt.Errorf("scan release bundle: %w", err)
-	}
-	item.ApplicationEnvironmentID = applicationEnvironmentID.String
-	item.ArtifactRef = artifactRef.String
-	item.ArtifactDigest = artifactDigest.String
-	_ = json.Unmarshal(metadata, &item.Metadata)
-	if item.Metadata == nil {
-		item.Metadata = map[string]any{}
-	}
-	return item, nil
-}
-
-func scanReleaseBundleRow(row *sql.Row) (domaindelivery.ReleaseBundle, error) {
-	var item domaindelivery.ReleaseBundle
-	var applicationEnvironmentID sql.NullString
-	var artifactRef sql.NullString
-	var artifactDigest sql.NullString
-	var metadata []byte
-	if err := row.Scan(&item.ID, &item.ApplicationID, &applicationEnvironmentID, &item.Version, &item.SourceType, &item.Status, &artifactRef, &artifactDigest, &metadata, &item.CreatedAt, &item.UpdatedAt); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return domaindelivery.ReleaseBundle{}, ErrNotFound
-		}
-		return domaindelivery.ReleaseBundle{}, fmt.Errorf("scan release bundle row: %w", err)
-	}
-	item.ApplicationEnvironmentID = applicationEnvironmentID.String
-	item.ArtifactRef = artifactRef.String
-	item.ArtifactDigest = artifactDigest.String
-	_ = json.Unmarshal(metadata, &item.Metadata)
-	if item.Metadata == nil {
-		item.Metadata = map[string]any{}
-	}
-	return item, nil
 }
 
 func scanExecutionTaskRow(row interface{ Scan(...any) error }) (domaindelivery.ExecutionTask, error) {
@@ -2186,6 +2158,9 @@ func mergeMaps(base, overlay map[string]any) map[string]any {
 }
 
 func buildExecutionArtifacts(task domaindelivery.ExecutionTask) []domaindelivery.ExecutionArtifact {
+	if task.TaskKind == "build" && domainapp.IsNonOCIOutputKind(artifactString(task.Payload["outputKind"])) {
+		return nil
+	}
 	items := make([]domaindelivery.ExecutionArtifact, 0)
 
 	appendArtifact := func(item domaindelivery.ExecutionArtifact) {

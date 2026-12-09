@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -36,7 +37,7 @@ func TestClaimExecutionTaskClosesSelectedRowAndUpdatesTask(t *testing.T) {
 
 	mock.ExpectBegin()
 	mock.ExpectQuery(`(?s)SELECT id, release_bundle_id.*FOR UPDATE SKIP LOCKED`).
-		WithArgs("manifest.direct", "outpost_runtime.", "proxy_deployment.", "radius_deployment.", "worker-1", `{}`).
+		WithArgs("manifest.direct", "outpost_runtime.", "proxy_deployment.", "radius_deployment.", "worker-1", `{}`, false, `{}`).
 		WillReturnRows(rows).
 		RowsWillBeClosed()
 	mock.ExpectExec(`(?s)UPDATE execution_tasks.*WHERE id =`).
@@ -89,7 +90,9 @@ func TestListLatestReleaseBundlesForApplicationsUsesOneWindowQuery(t *testing.T)
 	rows := sqlmock.NewRows([]string{
 		"id", "application_id", "application_environment_id", "version", "source_type", "status",
 		"artifact_ref", "artifact_digest", "metadata", "created_at", "updated_at",
-	}).AddRow("bundle-1", "app-1", "binding-1", "v1", "build", "succeeded", nil, nil, []byte(`{}`), now, now)
+		"artifact_kind", "manifest_digest", "package_files", "signature_status", "signature_key_id", "signature_payload",
+	}).AddRow("bundle-1", "app-1", "binding-1", "v1", "build", "succeeded", nil, nil, []byte(`{}`), now, now,
+		"oci_image", "", "[]", "unsigned", "", "")
 	mock.ExpectQuery(`(?s)SELECT id, application_id, application_environment_id.*FROM \(.*ROW_NUMBER\(\) OVER \(PARTITION BY application_id, COALESCE.*application_id IN \(\$1,\$2\).*rn_binding = 1 OR rn_app = 1.*ORDER BY application_id`).
 		WithArgs("app-1", "app-2").
 		WillReturnRows(rows)
@@ -175,7 +178,7 @@ func TestClaimExecutionTaskWithLabelsFiltersInQueue(t *testing.T) {
 			db, mock := newDeliverySQLMock(t)
 			mock.ExpectBegin()
 			mock.ExpectQuery(`(?s)WHERE status = 'queued' AND provider_kind IN .*AND \(COALESCE\(required_runner_labels, '\{\}'::jsonb\) = '\{\}'::jsonb OR required_runner_labels <@ \$6::jsonb\).*FOR UPDATE SKIP LOCKED`).
-				WithArgs("test_runner", "outpost_runtime.", "proxy_deployment.", "radius_deployment.", "runner", tc.json).
+				WithArgs("test_runner", "outpost_runtime.", "proxy_deployment.", "radius_deployment.", "runner", tc.json, false, "{}").
 				WillReturnRows(sqlmock.NewRows([]string{"id"}))
 			mock.ExpectRollback()
 			_, err := New(db).ClaimExecutionTaskWithLabels(t.Context(), []string{"test_runner"}, "runner", "local", tc.labels)
@@ -197,11 +200,12 @@ func TestUploadTicketRoundTripAndConditionalCompletion(t *testing.T) {
 		ID: "ticket", ExecutionTaskID: "task", ExecutionAttempt: 3, ReleaseBundleID: "bundle",
 		ArtifactKind: "test_report", RelativePath: "out.xml", ContentType: "application/xml",
 		MaxBytes: 12, TokenHash: "hash", Status: domaindelivery.UploadTicketStatusIssued,
-		ExpiresAt: now.Add(time.Minute), CreatedAt: now,
+		ExpiresAt: now.Add(time.Minute), CreatedAt: now, UploadMode: domaindelivery.UploadModeSingle,
+		FileMetadata: map[string]string{}, UploadedParts: []domaindelivery.ArtifactUploadPart{},
 	}
 	mock.ExpectExec(`INSERT INTO delivery_artifact_upload_tickets \(id, execution_task_id, execution_attempt, release_bundle_id`).
 		WithArgs("ticket", "task", 3, "bundle", "test_report", "out.xml", "application/xml", int64(12),
-			"hash", "issued", "", "", int64(0), "", ticket.ExpiresAt, nil, now).
+			"hash", "issued", "", "", int64(0), "", ticket.ExpiresAt, nil, now, "", "single", 0, "[]", "{}").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	if _, err := repo.CreateUploadTicket(t.Context(), ticket); err != nil {
 		t.Fatal(err)
@@ -210,17 +214,22 @@ func TestUploadTicketRoundTripAndConditionalCompletion(t *testing.T) {
 		WithArgs(ticket.ID).
 		WillReturnRows(sqlmock.NewRows(strings.Fields(strings.ReplaceAll(uploadTicketColumns, ",", ""))).
 			AddRow("ticket", "task", 3, "bundle", "test_report", "out.xml", "application/xml", 12, "hash", "issued",
-				"", "", 0, "", ticket.ExpiresAt, nil, now))
+				"", "", 0, "", ticket.ExpiresAt, nil, now, "", "single", 0, "[]", "{}"))
 	got, err := repo.GetUploadTicket(t.Context(), ticket.ID)
-	if err != nil || got != ticket {
+	if err != nil || !reflect.DeepEqual(got, ticket) {
 		t.Fatalf("stored = %+v, want %+v, err = %v", got, ticket, err)
 	}
 
 	ticket.StorageKey, ticket.SHA256, ticket.SizeBytes, ticket.ArtifactID, ticket.CompletedAt = "key", "digest", 9, "artifact", &now
 	for _, rows := range []int64{1, 0} {
-		mock.ExpectExec(`UPDATE delivery_artifact_upload_tickets SET .* WHERE id = \$6 AND status = 'issued'`).
+		returned := sqlmock.NewRows(strings.Fields(strings.ReplaceAll(uploadTicketColumns, ",", "")))
+		if rows == 1 {
+			returned.AddRow("ticket", "task", 3, "bundle", "test_report", "out.xml", "application/xml", 12,
+				"hash", "completed", "key", "digest", 9, "artifact", ticket.ExpiresAt, now, now, "", "single", 0, "[]", "{}")
+		}
+		mock.ExpectQuery(`UPDATE delivery_artifact_upload_tickets SET .* WHERE id = \$6 AND status = 'issued' RETURNING`).
 			WithArgs("key", "digest", int64(9), "artifact", now, "ticket").
-			WillReturnResult(sqlmock.NewResult(0, rows))
+			WillReturnRows(returned)
 		got, err = repo.CompleteUploadTicket(t.Context(), ticket)
 		if rows == 1 && (err != nil || got.Status != domaindelivery.UploadTicketStatusCompleted || got.ExecutionAttempt != 3) ||
 			rows == 0 && !errors.Is(err, apperrors.ErrConflict) {

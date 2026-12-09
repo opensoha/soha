@@ -26,6 +26,18 @@ export type DeliveryDocumentApplyInput = SohaAPISchemas['DeliveryDocumentApplyIn
 export type DeliveryDocumentImport = SohaAPISchemas['DeliveryDocumentImport']
 export type DeliveryDocumentExport = SohaAPISchemas['DeliveryDocumentExport']
 export type DeliveryDocumentSourceInfo = SohaAPISchemas['DeliveryDocumentSourceInfo']
+export type ArtifactOutputSpec = SohaAPISchemas['ArtifactOutputSpec']
+export type DeliveryBundlePackageFile = SohaAPISchemas['DeliveryBundlePackageFile']
+export type DeliveryArtifactTraceResponse = SohaAPISchemas['DeliveryArtifactTraceResponse']
+export type DeliveryArtifactTraceMatch = SohaAPISchemas['DeliveryArtifactTraceMatch']
+export type DeliveryReleaseBundlePromoteRequest =
+  SohaAPISchemas['DeliveryReleaseBundlePromoteRequest']
+export type DeliveryReleaseBundleSignatureRequest =
+  SohaAPISchemas['DeliveryReleaseBundleSignatureRequest']
+export type DeliverySigningKey = SohaAPISchemas['DeliverySigningKey']
+export type DeliverySigningKeyInput = SohaAPISchemas['DeliverySigningKeyInput']
+export type DeliveryRunnerIdentity = SohaAPISchemas['DeliveryRunnerIdentity']
+export type DeliveryRunnerIdentityInput = SohaAPISchemas['DeliveryRunnerIdentityInput']
 export type DeliveryTrigger = SohaAPISchemas['DeliveryTrigger']
 export type DeliveryTriggerInput = SohaAPISchemas['DeliveryTriggerInput']
 export type DeliveryTriggerEvent = SohaAPISchemas['DeliveryTriggerEvent']
@@ -209,17 +221,29 @@ export interface BuildRepositoryRefInput {
   refName: string
 }
 
+export interface DeliveryArtifactListParams {
+  applicationId?: string
+  applicationEnvironmentId?: string
+  releaseBundleId?: string
+  kind?: string
+  digest?: string
+  limit?: number
+}
+
 export interface BuildSourceConfig extends Record<string, unknown> {
   repositoryId?: string
   repositoryBindings?: BuildRepositoryBinding[]
   buildpacks?: SohaAPISchemas['BuildpacksConfiguration']
   secretRefs?: SohaAPISchemas['SecretReferenceMap']
+  artifactOutputSpec?: ArtifactOutputSpec
+  buildCommands?: string[]
 }
 
 export interface BuildSource extends ContractBuildSource {
   id: string
   name: string
   type: ContractBuildSource['type']
+  outputKind?: 'oci_image' | 'file_artifact' | 'app_package'
   enabled: boolean
   isDefault: boolean
   buildImage?: string
@@ -539,8 +563,14 @@ export interface ReleaseBundle extends ContractReleaseBundle {
   version: string
   sourceType: string
   status: string
+  artifactKind?: 'oci_image' | 'file_artifact' | 'app_package'
   artifactRef?: string
   artifactDigest?: string
+  manifestDigest?: string
+  packageFiles?: DeliveryBundlePackageFile[]
+  signatureStatus?: 'unsigned' | 'verified' | 'invalid'
+  signatureKeyId?: string
+  signaturePayload?: string
   artifacts?: ExecutionArtifact[]
   metadata?: ContractStructuredJSONMap
   createdAt: string

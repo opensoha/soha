@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -27,7 +28,9 @@ import (
 const (
 	DefaultUploadTicketTTL = 15 * time.Minute
 	maxTestReportBytes     = 4 << 20
-	maxBuildArtifactBytes  = 32 << 20
+	maxBuildArtifactBytes  = 2 << 30
+	maxChunkPartBytes      = 64 << 20
+	maxChunkParts          = 1000
 )
 
 type ArtifactUploadTicketRepository interface {
@@ -48,7 +51,25 @@ func (s *Service) SetUploadTicketStorage(store ArtifactObjectStorage) {
 	s.uploadStore = store
 }
 
+type UploadTicketOptions struct {
+	ArtifactKind         string
+	RelativePath         string
+	ContentType          string
+	StorageIntegrationID string
+	UploadMode           string
+	MaxBytes             int64
+	ExpectedPartCount    int
+	FileMetadata         map[string]string
+}
+
 func (s *Service) IssueUploadTicketForTask(ctx context.Context, taskID, callbackToken, artifactKind, relativePath, contentType string, maxBytes int64) (domaindelivery.ArtifactUploadTicket, error) {
+	return s.IssueUploadTicketWithOptions(ctx, taskID, callbackToken, UploadTicketOptions{
+		ArtifactKind: artifactKind, RelativePath: relativePath, ContentType: contentType, MaxBytes: maxBytes,
+		UploadMode: domaindelivery.UploadModeSingle,
+	})
+}
+
+func (s *Service) IssueUploadTicketWithOptions(ctx context.Context, taskID, callbackToken string, opts UploadTicketOptions) (domaindelivery.ArtifactUploadTicket, error) {
 	if callbackToken == "" {
 		return domaindelivery.ArtifactUploadTicket{}, apperrors.ErrUnauthorized
 	}
@@ -61,7 +82,7 @@ func (s *Service) IssueUploadTicketForTask(ctx context.Context, taskID, callback
 			return apperrors.ErrUnauthorized
 		}
 		var err error
-		ticket, err = s.issueTaskUploadTicket(ctx, task, artifactKind, relativePath, contentType, maxBytes)
+		ticket, err = s.issueTaskUploadTicket(ctx, task, opts)
 		return err
 	})
 	if err != nil {
@@ -70,23 +91,13 @@ func (s *Service) IssueUploadTicketForTask(ctx context.Context, taskID, callback
 	return ticket, nil
 }
 
-func (s *Service) issueTaskUploadTicket(ctx context.Context, task domaindelivery.ExecutionTask, kind, relativePath, contentType string, maxBytes int64) (domaindelivery.ArtifactUploadTicket, error) {
+func (s *Service) issueTaskUploadTicket(ctx context.Context, task domaindelivery.ExecutionTask, opts UploadTicketOptions) (domaindelivery.ArtifactUploadTicket, error) {
 	if !activeUploadTask(task.Status) {
 		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("%w: execution task is not active", apperrors.ErrConflict)
 	}
-	if task.TaskKind == "test_plan" && kind == "" {
-		kind = "test_report"
-	}
-	limit := artifactUploadLimit(task.TaskKind, kind)
-	if limit == 0 || maxBytes < 0 || maxBytes > limit {
-		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("%w: unsupported artifact kind or upload size", apperrors.ErrInvalidArgument)
-	}
-	clean, err := validateUploadRelativePath(relativePath)
+	opts, err := normalizeUploadOptions(task, opts)
 	if err != nil {
 		return domaindelivery.ArtifactUploadTicket{}, err
-	}
-	if maxBytes == 0 {
-		maxBytes = limit
 	}
 	var random [32]byte
 	rand.Read(random[:])
@@ -94,8 +105,10 @@ func (s *Service) issueTaskUploadTicket(ctx context.Context, task domaindelivery
 	now := time.Now().UTC()
 	ticket, err := s.uploadTickets.CreateUploadTicket(ctx, domaindelivery.ArtifactUploadTicket{
 		ID: uuid.NewString(), ExecutionTaskID: task.ID, ExecutionAttempt: maxInt(task.AttemptCount, 1),
-		ReleaseBundleID: task.ReleaseBundleID, ArtifactKind: kind, RelativePath: clean,
-		ContentType: firstNonEmpty(contentType, "application/octet-stream"), MaxBytes: maxBytes,
+		ReleaseBundleID: task.ReleaseBundleID, ArtifactKind: opts.ArtifactKind, RelativePath: opts.RelativePath,
+		ContentType: firstNonEmpty(opts.ContentType, "application/octet-stream"), MaxBytes: opts.MaxBytes,
+		StorageIntegrationID: opts.StorageIntegrationID, UploadMode: opts.UploadMode,
+		ExpectedPartCount: opts.ExpectedPartCount, FileMetadata: opts.FileMetadata,
 		TokenHash: uploadTokenHash(token), Status: domaindelivery.UploadTicketStatusIssued,
 		ExpiresAt: now.Add(DefaultUploadTicketTTL), CreatedAt: now,
 	})
@@ -107,38 +120,133 @@ func (s *Service) issueTaskUploadTicket(ctx context.Context, task domaindelivery
 	return ticket, nil
 }
 
-func (s *Service) CompleteUploadTicket(ctx context.Context, ticketID, uploadToken string, body io.Reader) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
-	if uploadToken == "" {
-		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrUnauthorized
+func normalizeUploadOptions(task domaindelivery.ExecutionTask, opts UploadTicketOptions) (UploadTicketOptions, error) {
+	if task.TaskKind == "test_plan" && opts.ArtifactKind == "" {
+		opts.ArtifactKind = "test_report"
 	}
-	if s.uploadTickets == nil {
-		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrServiceUnavailable
+	limit := artifactUploadLimit(task.TaskKind, opts.ArtifactKind)
+	if limit == 0 || opts.MaxBytes < 0 || opts.MaxBytes > limit {
+		return opts, fmt.Errorf("%w: unsupported artifact kind or upload size", apperrors.ErrInvalidArgument)
 	}
-	tokenHash := uploadTokenHash(uploadToken)
-	issued, err := s.loadIssuedUploadTicket(ctx, strings.TrimSpace(ticketID), tokenHash)
+	clean, err := validateUploadRelativePath(opts.RelativePath)
 	if err != nil {
-		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+		return opts, err
 	}
-	task, err := s.repo.GetExecutionTask(ctx, issued.ExecutionTaskID)
-	if err != nil {
-		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, uploadAuthorizationError(err)
+	opts.RelativePath = clean
+	opts.UploadMode = firstNonEmpty(opts.UploadMode, domaindelivery.UploadModeSingle)
+	opts.StorageIntegrationID = strings.TrimSpace(opts.StorageIntegrationID)
+	switch opts.UploadMode {
+	case domaindelivery.UploadModeSingle:
+		if opts.ExpectedPartCount != 0 {
+			return opts, fmt.Errorf("%w: single uploads do not accept expectedPartCount", apperrors.ErrInvalidArgument)
+		}
+	case domaindelivery.UploadModeChunked:
+		if opts.ArtifactKind == "test_report" || opts.ExpectedPartCount < 0 || opts.ExpectedPartCount > maxChunkParts {
+			return opts, fmt.Errorf("%w: unsupported chunked upload kind or part count", apperrors.ErrInvalidArgument)
+		}
+	default:
+		return opts, fmt.Errorf("%w: unsupported artifact upload mode", apperrors.ErrInvalidArgument)
 	}
-	if err := validateUploadTask(task, issued, uploadToken); err != nil {
-		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+	if err := constrainBuildUploadOptions(task, &opts, &limit); err != nil {
+		return opts, err
 	}
-	data, digest, err := readArtifactUpload(body, issued.MaxBytes)
-	if err != nil {
-		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+	if opts.MaxBytes == 0 {
+		opts.MaxBytes = limit
 	}
-	return s.commitArtifactUpload(ctx, issued, uploadToken, data, digest)
+	return opts, nil
 }
 
-func (s *Service) commitArtifactUpload(ctx context.Context, issued domaindelivery.ArtifactUploadTicket, uploadToken string, data []byte, digest string) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
+func constrainBuildUploadOptions(task domaindelivery.ExecutionTask, opts *UploadTicketOptions, limit *int64) error {
+	outputKind := buildOutputKind(task)
+	if task.TaskKind != "build" || !domainapp.IsNonOCIOutputKind(outputKind) || task.Payload["artifactUploadPlan"] == nil {
+		return nil
+	}
+	spec, err := artifactUploadSpec(task, outputKind)
+	if err != nil {
+		return err
+	}
+	if !matchesArtifactOutputPath(spec.OutputPaths, opts.RelativePath) {
+		return fmt.Errorf("%w: artifact path does not match artifactUploadPlan.outputPaths", apperrors.ErrInvalidArgument)
+	}
+	if spec.StorageIntegrationID != "" && opts.StorageIntegrationID != "" && opts.StorageIntegrationID != spec.StorageIntegrationID {
+		return fmt.Errorf("%w: artifact storage integration does not match the execution plan", apperrors.ErrInvalidArgument)
+	}
+	opts.StorageIntegrationID = firstNonEmpty(spec.StorageIntegrationID, opts.StorageIntegrationID)
+	*limit = min(*limit, spec.MaxTotalBytes)
+	if opts.MaxBytes > *limit {
+		return fmt.Errorf("%w: artifact exceeds the build upload limit", apperrors.ErrInvalidArgument)
+	}
+	return nil
+}
+
+type storedArtifactUpload struct {
+	key, digest  string
+	attemptedKey string
+	size         int64
+	inline       []byte
+}
+
+type artifactObjectDeleter interface {
+	Delete(context.Context, string, string) error
+}
+
+func (s *Service) CompleteUploadTicket(ctx context.Context, ticketID, uploadToken string, body io.Reader) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
+	issued, err := s.authorizeUpload(ctx, ticketID, uploadToken)
+	if err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+	}
+	if issued.UploadMode == domaindelivery.UploadModeChunked || body == nil {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, fmt.Errorf("%w: single upload requires a single ticket and body", apperrors.ErrInvalidArgument)
+	}
+	if issued.ArtifactKind != "test_report" {
+		return s.completeStreamedBuildUpload(ctx, issued, uploadToken, body)
+	}
+	if s.uploadStore == nil {
+		data, digest, err := readArtifactUpload(body, issued.MaxBytes)
+		if err != nil {
+			return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+		}
+		upload := storedArtifactUpload{digest: digest, size: int64(len(data)), inline: data}
+		return s.commitArtifactUpload(ctx, issued, uploadToken, upload, nil)
+	}
+	return s.commitArtifactUpload(ctx, issued, uploadToken, storedArtifactUpload{}, func(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket) (storedArtifactUpload, error) {
+		return s.storeArtifactStream(ctx, ticket, artifactUploadKey(ticket), body, ticket.MaxBytes, true)
+	})
+}
+
+func (s *Service) completeStreamedBuildUpload(ctx context.Context, issued domaindelivery.ArtifactUploadTicket, uploadToken string, body io.Reader) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
 	ctx, cancel := context.WithDeadline(ctx, issued.ExpiresAt)
 	defer cancel()
-	var completed domaindelivery.ArtifactUploadTicket
-	var artifact domaindelivery.ExecutionArtifact
-	var storedKey string
+	// Concurrent requests stream to separate objects so only the winning transaction retains a key.
+	key := fmt.Sprintf("delivery-artifacts/%s/%s/%s/%s", issued.ExecutionTaskID, issued.ID, uuid.NewString(), issued.RelativePath)
+	upload, err := s.storeArtifactStream(ctx, issued, key, body, issued.MaxBytes, false)
+	if err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, errors.Join(err, s.cleanupTaskUpload(ctx, issued, upload.attemptedKey))
+	}
+	return s.commitArtifactUpload(ctx, issued, uploadToken, upload, nil)
+}
+
+func (s *Service) authorizeUpload(ctx context.Context, ticketID, uploadToken string) (domaindelivery.ArtifactUploadTicket, error) {
+	if uploadToken == "" {
+		return domaindelivery.ArtifactUploadTicket{}, apperrors.ErrUnauthorized
+	}
+	if s.uploadTickets == nil {
+		return domaindelivery.ArtifactUploadTicket{}, apperrors.ErrServiceUnavailable
+	}
+	ticket, err := s.loadIssuedUploadTicket(ctx, strings.TrimSpace(ticketID), uploadTokenHash(uploadToken))
+	if err != nil {
+		return ticket, err
+	}
+	task, err := s.repo.GetExecutionTask(ctx, ticket.ExecutionTaskID)
+	if err != nil {
+		return ticket, uploadAuthorizationError(err)
+	}
+	return ticket, validateUploadTask(task, ticket, uploadToken)
+}
+
+func (s *Service) withActiveUpload(ctx context.Context, issued domaindelivery.ArtifactUploadTicket, uploadToken string, apply func(context.Context, domaindelivery.ExecutionTask, domaindelivery.ArtifactUploadTicket) error) error {
+	ctx, cancel := context.WithDeadline(ctx, issued.ExpiresAt)
+	defer cancel()
 	err := s.repo.WithExecutionTaskForUpdate(ctx, issued.ExecutionTaskID, func(ctx context.Context, task domaindelivery.ExecutionTask) error {
 		ticket, err := s.loadIssuedUploadTicket(ctx, issued.ID, uploadTokenHash(uploadToken))
 		if err != nil {
@@ -147,87 +255,140 @@ func (s *Service) commitArtifactUpload(ctx context.Context, issued domaindeliver
 		if err := validateUploadTask(task, ticket, uploadToken); err != nil {
 			return err
 		}
-		artifact, storedKey, err = s.storeTaskUpload(ctx, task, ticket, data, digest)
+		return apply(ctx, task, ticket)
+	})
+	return uploadAuthorizationError(err)
+}
+
+func (s *Service) commitArtifactUpload(ctx context.Context, issued domaindelivery.ArtifactUploadTicket, uploadToken string, upload storedArtifactUpload, store func(context.Context, domaindelivery.ArtifactUploadTicket) (storedArtifactUpload, error)) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
+	var completed domaindelivery.ArtifactUploadTicket
+	var artifact domaindelivery.ExecutionArtifact
+	err := s.withActiveUpload(ctx, issued, uploadToken, func(ctx context.Context, task domaindelivery.ExecutionTask, ticket domaindelivery.ArtifactUploadTicket) error {
+		var err error
+		if store != nil {
+			// The task lock protects the fixed object keys used for reports and chunk assembly.
+			upload, err = store(ctx, ticket)
+			if err != nil {
+				return err
+			}
+		}
+		artifact, err = s.repo.UpsertExecutionArtifact(ctx, uploadedExecutionArtifact(task, ticket, upload))
 		if err != nil {
 			return err
 		}
 		now := time.Now().UTC()
-		ticket.StorageKey, ticket.SizeBytes, ticket.SHA256 = storedKey, artifact.SizeBytes, digest
+		ticket.StorageKey, ticket.SizeBytes, ticket.SHA256 = upload.key, upload.size, upload.digest
 		ticket.CompletedAt, ticket.ArtifactID = &now, artifact.ID
 		completed, err = s.uploadTickets.CompleteUploadTicket(ctx, ticket)
 		return err
 	})
 	if err != nil {
-		err = errors.Join(uploadAuthorizationError(err), s.cleanupTaskUpload(ctx, issued, storedKey))
-		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, errors.Join(err, s.cleanupTaskUpload(ctx, issued, upload.attemptedKey))
+	}
+	if upload.attemptedKey != "" && completed.StorageKey == "" {
+		// The test report was persisted inline after object storage became unavailable.
+		_ = s.cleanupTaskUpload(ctx, issued, upload.attemptedKey)
 	}
 	return completed, artifact, nil
 }
 
-func (s *Service) storeTaskUpload(ctx context.Context, task domaindelivery.ExecutionTask, ticket domaindelivery.ArtifactUploadTicket, data []byte, digest string) (domaindelivery.ExecutionArtifact, string, error) {
-	key := fmt.Sprintf("delivery-artifacts/%s/%s/%s", task.ID, ticket.ID, ticket.RelativePath)
+func artifactUploadKey(ticket domaindelivery.ArtifactUploadTicket) string {
+	return fmt.Sprintf("delivery-artifacts/%s/%s/%s", ticket.ExecutionTaskID, ticket.ID, ticket.RelativePath)
+}
+
+func uploadedExecutionArtifact(task domaindelivery.ExecutionTask, ticket domaindelivery.ArtifactUploadTicket, upload storedArtifactUpload) domaindelivery.ExecutionArtifact {
 	metadata := map[string]any{
-		"sizeBytes": int64(len(data)), "contentType": ticket.ContentType, "uploadTicketId": ticket.ID,
-		"executionAttempt": ticket.ExecutionAttempt, "sha256": digest,
+		"sizeBytes": upload.size, "contentType": ticket.ContentType, "uploadTicketId": ticket.ID,
+		"executionAttempt": ticket.ExecutionAttempt, "sha256": upload.digest, "storageKey": upload.key,
+		"storageIntegrationId": ticket.StorageIntegrationID,
 	}
-	key, err := s.putTaskUpload(ctx, ticket.ArtifactKind, key, data, metadata)
-	if err != nil {
-		return domaindelivery.ExecutionArtifact{}, key, err
+	if upload.key == "" {
+		if utf8.Valid(upload.inline) && !bytes.ContainsRune(upload.inline, 0) {
+			metadata["content"] = string(upload.inline)
+		} else {
+			metadata["content"] = base64.StdEncoding.EncodeToString(upload.inline)
+			metadata["contentEncoding"] = "base64"
+		}
 	}
-	metadata["storageKey"] = key
+	if len(ticket.FileMetadata) > 0 {
+		metadata["fileMetadata"] = ticket.FileMetadata
+	}
 	now := time.Now().UTC()
 	artifact := executionArtifactForTask(task, domaindelivery.ExecutionArtifact{
 		ID: ticket.ID, Kind: ticket.ArtifactKind, Name: ticket.RelativePath, Path: ticket.RelativePath,
-		Digest: "sha256:" + digest, Ref: key, Status: "completed", SizeBytes: int64(len(data)),
+		Digest: "sha256:" + upload.digest, Ref: upload.key, Status: "completed", SizeBytes: upload.size,
 		Metadata: metadata, CreatedAt: now, UpdatedAt: now,
 	})
 	artifact.Status = "completed"
 	artifact.WorkflowRunID = valueAsString(task.Payload["workflowRunId"])
 	artifact.WorkflowNodeID = valueAsString(task.Payload["workflowNodeId"])
-	artifact, err = s.repo.UpsertExecutionArtifact(ctx, artifact)
-	return artifact, key, err
+	return artifact
 }
 
-func (s *Service) putTaskUpload(ctx context.Context, kind, key string, data []byte, metadata map[string]any) (string, error) {
-	if s.uploadStore != nil {
-		reader := bytes.NewReader(data)
-		_, _, err := s.uploadStore.Put(ctx, "", key, reader)
-		if err == nil {
-			if reader.Len() != 0 {
-				return key, fmt.Errorf("store artifact upload: %w", io.ErrShortWrite)
-			}
-			return key, nil
+type uploadByteCount int64
+
+func (count *uploadByteCount) Write(data []byte) (int, error) {
+	*count += uploadByteCount(len(data))
+	return len(data), nil
+}
+
+func (s *Service) storeArtifactStream(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket, key string, body io.Reader, limit int64, inlineFallback bool) (storedArtifactUpload, error) {
+	if s.uploadStore == nil {
+		return storedArtifactUpload{}, fmt.Errorf("%w: artifact object storage is unavailable", apperrors.ErrServiceUnavailable)
+	}
+	hash := sha256.New()
+	var count uploadByteCount
+	var inline bytes.Buffer
+	writer := io.MultiWriter(hash, &count)
+	if inlineFallback {
+		writer = io.MultiWriter(writer, &inline)
+	}
+	stream := io.TeeReader(io.LimitReader(body, limit+1), writer)
+	result := storedArtifactUpload{attemptedKey: key}
+	_, _, err := s.uploadStore.Put(ctx, ticket.StorageIntegrationID, key, stream)
+	if inlineFallback && errors.Is(err, apperrors.ErrServiceUnavailable) {
+		key = ""
+		_, err = io.Copy(io.Discard, stream)
+	}
+	if int64(count) > limit {
+		return result, fmt.Errorf("%w: artifact exceeds ticket maxBytes", apperrors.ErrInvalidArgument)
+	}
+	if err != nil {
+		return result, fmt.Errorf("store artifact upload: %w", err)
+	}
+	if key != "" {
+		if err := verifyStoredUploadStream(stream, int64(count), limit); err != nil {
+			return result, err
 		}
-		if !errors.Is(err, apperrors.ErrServiceUnavailable) {
-			return "", fmt.Errorf("store artifact upload: %w", err)
-		}
 	}
-	if kind != "test_report" {
-		return "", fmt.Errorf("%w: artifact object storage is unavailable", apperrors.ErrServiceUnavailable)
+	result.key, result.digest, result.size = key, hex.EncodeToString(hash.Sum(nil)), int64(count)
+	result.inline = inline.Bytes()
+	return result, nil
+}
+
+func verifyStoredUploadStream(stream io.Reader, stored, limit int64) error {
+	var unread [1]byte
+	n, err := io.ReadFull(stream, unread[:])
+	switch {
+	case stored == 0 || stored+int64(n) > limit:
+		return fmt.Errorf("%w: artifact body must be non-empty and within ticket maxBytes", apperrors.ErrInvalidArgument)
+	case n != 0:
+		return fmt.Errorf("store artifact upload: %w", io.ErrShortWrite)
+	case !errors.Is(err, io.EOF):
+		return fmt.Errorf("read artifact upload: %w", err)
+	default:
+		return nil
 	}
-	if utf8.Valid(data) && !bytes.ContainsRune(data, 0) {
-		metadata["content"] = string(data)
-	} else {
-		metadata["content"] = base64.StdEncoding.EncodeToString(data)
-		metadata["contentEncoding"] = "base64"
-	}
-	return "", nil
 }
 
 func (s *Service) cleanupTaskUpload(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket, key string) error {
-	if key == "" {
-		return nil
-	}
-	store, ok := s.uploadStore.(interface {
-		Delete(context.Context, string, string) error
-	})
-	if !ok {
-		// Put-only storage reuses the same ticket key when the transaction is retried.
+	store, ok := s.uploadStore.(artifactObjectDeleter)
+	if key == "" || !ok {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	// Hold the task lock again so an ambiguous commit or a concurrent retry keeps its object.
+	// Reconcile under the task lock so a committed or retried upload keeps its object.
 	err := s.repo.WithExecutionTaskForUpdate(ctx, ticket.ExecutionTaskID, func(ctx context.Context, _ domaindelivery.ExecutionTask) error {
 		current, err := s.uploadTickets.GetUploadTicket(ctx, ticket.ID)
 		if err != nil && !errors.Is(err, apperrors.ErrNotFound) {
@@ -236,7 +397,12 @@ func (s *Service) cleanupTaskUpload(ctx context.Context, ticket domaindelivery.A
 		if current.Status == domaindelivery.UploadTicketStatusCompleted && current.StorageKey == key {
 			return nil
 		}
-		return store.Delete(ctx, "", key)
+		for _, part := range current.UploadedParts {
+			if part.StorageKey == key {
+				return nil
+			}
+		}
+		return store.Delete(ctx, ticket.StorageIntegrationID, key)
 	})
 	if err != nil {
 		return fmt.Errorf("reconcile failed artifact upload: %w", err)

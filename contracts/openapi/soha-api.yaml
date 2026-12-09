@@ -7958,6 +7958,229 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExecutionArtifactListEnvelope"
+  /delivery/release-bundles/{bundleID}/promote:
+    post:
+      tags: [ Delivery ]
+      operationId: promoteDeliveryReleaseBundle
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - $ref: "#/components/parameters/BundleID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryReleaseBundlePromoteRequest"
+      responses:
+        "201":
+          description: Promoted immutable release bundle preserving manifest digest and build provenance.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseBundleEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/release-bundles/{bundleID}/signature:
+    post:
+      tags: [ Delivery ]
+      operationId: attachReleaseBundleSignature
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.builds.trigger, delivery.application-environments.update ]
+      parameters:
+        - $ref: "#/components/parameters/BundleID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryReleaseBundleSignatureRequest"
+      responses:
+        "200":
+          description: Cryptographically verified release bundle with persisted signature attestation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseBundleEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/artifact-traces:
+    get:
+      tags: [ Delivery ]
+      operationId: traceDeliveryArtifactByDigest
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.release-bundles.view ]
+      parameters:
+        - name: sha256
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Authorized reverse traceability matches from file or manifest sha256 to build, bundle, test runs, and approvals.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactTraceEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+  /delivery/artifacts/{artifactID}/download:
+    get:
+      tags: [ Delivery ]
+      operationId: downloadDeliveryArtifact
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.release-bundles.view ]
+      parameters:
+        - name: artifactID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Authorized binary artifact content streamed from object storage.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/signing-keys:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliverySigningKeys
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.application-environments.view, delivery.registries.view, delivery.release-bundles.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Trusted Ed25519 bundle signature verification public keys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliverySigningKeyListEnvelope"
+    post:
+      tags: [ Delivery ]
+      operationId: createDeliverySigningKey
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.create ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliverySigningKeyInput"
+      responses:
+        "201":
+          description: Registered trusted Ed25519 verification public key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliverySigningKeyEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/signing-keys/{keyID}:
+    delete:
+      tags: [ Delivery ]
+      operationId: deleteDeliverySigningKey
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.delete ]
+      parameters:
+        - name: keyID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "204":
+          description: Deleted trusted signing public key.
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/runner-identities:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryRunnerIdentities
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.application-environments.view, delivery.registries.view ]
+      responses:
+        "200":
+          description: Administrator-registered runner identities with trusted capability labels and SecretLease authorization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryRunnerIdentityListEnvelope"
+  /delivery/runner-identities/{agentID}:
+    put:
+      tags: [ Delivery ]
+      operationId: upsertDeliveryRunnerIdentity
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.update ]
+      parameters:
+        - name: agentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryRunnerIdentityInput"
+      responses:
+        "200":
+          description: Saved trusted runner identity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryRunnerIdentityEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [ Delivery ]
+      operationId: deleteDeliveryRunnerIdentity
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.delete ]
+      parameters:
+        - name: agentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "204":
+          description: Deleted trusted runner identity.
+        "404":
+          $ref: "#/components/responses/Error"
   /delivery/execution-tasks:
     get:
       tags: [ Delivery ]
@@ -8314,6 +8537,58 @@ paths:
       responses:
         "200":
           description: Uploaded artifact verified with authoritative server-side sha256.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+  /delivery/artifact-uploads/{ticketID}/parts/{partNumber}:
+    put:
+      tags: [ Runner ]
+      operationId: uploadExecutionArtifactPart
+      security: []
+      parameters:
+        - name: ticketID
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: partNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Stored one bounded upload part and recorded its server-side sha256.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+  /delivery/artifact-uploads/{ticketID}/complete:
+    post:
+      tags: [ Runner ]
+      operationId: completeChunkedExecutionArtifactUpload
+      security: []
+      parameters:
+        - name: ticketID
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Assembled all uploaded parts in streaming mode, computed authoritative sha256, and committed the execution artifact.
           content:
             application/json:
               schema:
@@ -53813,6 +54088,27 @@ components:
           propertyNames: { pattern: '^[A-Za-z_][A-Za-z0-9_]*$' }
           additionalProperties: { type: string, maxLength: 16384 }
       additionalProperties: false
+    ArtifactOutputSpec:
+      type: object
+      description: Non-OCI build artifact output declaration for file_artifact and app_package build sources.
+      properties:
+        outputPaths:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 256 }
+        storageIntegrationId: { type: string, maxLength: 128 }
+        maxTotalBytes: { type: integer, format: int64, minimum: 1, maximum: 2147483648 }
+        requiredMetadataKeys:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 64 }
+        signingSecretRefs:
+          $ref: "#/components/schemas/SecretReferenceMap"
+        runnerLabels:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, maxLength: 128 }
+      additionalProperties: false
     BuildSourceConfig:
       type: object
       properties:
@@ -53820,8 +54116,18 @@ components:
           $ref: "#/components/schemas/ExternalPipelineConfiguration"
         buildpacks:
           $ref: "#/components/schemas/BuildpacksConfiguration"
+        artifactOutputSpec:
+          $ref: "#/components/schemas/ArtifactOutputSpec"
         secretRefs:
           $ref: "#/components/schemas/SecretReferenceMap"
+        buildCommands:
+          type: array
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 4096 }
+        runnerLabels:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, maxLength: 128 }
         buildTemplateVersion:
           type: integer
           minimum: 1
@@ -57233,6 +57539,23 @@ components:
           type: string
           format: date-time
       additionalProperties: false
+    DeliveryBundlePackageFile:
+      type: object
+      required: [ path, sha256, sizeBytes ]
+      properties:
+        artifactId: { type: string }
+        path: { type: string }
+        platform: { type: string }
+        arch: { type: string }
+        appVersion: { type: string }
+        sha256: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        storageKey: { type: string }
+        contentType: { type: string }
+        metadata:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/StructuredJSONValue" }
+      additionalProperties: false
     ReleaseBundle:
       type: object
       required: [ id, applicationId, version, sourceType, status, createdAt, updatedAt ]
@@ -57249,9 +57572,25 @@ components:
           type: string
         status:
           type: string
+        artifactKind:
+          type: string
+          enum: [ oci_image, file_artifact, app_package ]
         artifactRef:
           type: string
         artifactDigest:
+          type: string
+        manifestDigest:
+          type: string
+        packageFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryBundlePackageFile"
+        signatureStatus:
+          type: string
+          enum: [ unsigned, verified, invalid ]
+        signatureKeyId:
+          type: string
+        signaturePayload:
           type: string
         metadata:
           type: object
@@ -59702,6 +60041,16 @@ components:
           additionalProperties:
             type: string
       additionalProperties: false
+    DeliveryArtifactUploadPart:
+      type: object
+      required: [ partNumber, sizeBytes, sha256 ]
+      properties:
+        partNumber: { type: integer, minimum: 1 }
+        sizeBytes: { type: integer, format: int64, minimum: 0 }
+        sha256: { type: string }
+        storageKey: { type: string }
+        uploadedAt: { type: string, format: date-time }
+      additionalProperties: false
     DeliveryArtifactUploadTicketRequest:
       type: object
       required: [ callbackToken, relativePath ]
@@ -59711,6 +60060,14 @@ components:
         relativePath: { type: string, minLength: 1, maxLength: 256 }
         contentType: { type: string, maxLength: 128 }
         maxBytes: { type: integer, format: int64, minimum: 1, maximum: 2147483648 }
+        storageIntegrationId: { type: string, maxLength: 128 }
+        uploadMode:
+          type: string
+          enum: [ single, chunked ]
+        expectedPartCount: { type: integer, minimum: 0, maximum: 1000 }
+        fileMetadata:
+          type: object
+          additionalProperties: { type: string, maxLength: 256 }
       additionalProperties: false
     DeliveryArtifactUploadTicket:
       type: object
@@ -59724,6 +60081,15 @@ components:
         relativePath: { type: string }
         contentType: { type: string }
         maxBytes: { type: integer, format: int64 }
+        storageIntegrationId: { type: string }
+        uploadMode: { type: string, enum: [ single, chunked ] }
+        expectedPartCount: { type: integer }
+        uploadedParts:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryArtifactUploadPart" }
+        fileMetadata:
+          type: object
+          additionalProperties: { type: string }
         uploadToken: { type: string }
         uploadUrl: { type: string }
         status: { type: string }
@@ -60108,6 +60474,165 @@ components:
         data:
           type: array
           items: { $ref: "#/components/schemas/DeliveryTestGovernanceEntry" }
+      additionalProperties: false
+    DeliveryReleaseBundlePromoteRequest:
+      type: object
+      required: [ targetApplicationEnvironmentId ]
+      properties:
+        targetApplicationEnvironmentId: { type: string, minLength: 1, maxLength: 128 }
+        version: { type: string, maxLength: 128 }
+        reason: { type: string, maxLength: 1000 }
+      additionalProperties: false
+    DeliveryReleaseBundleSignatureRequest:
+      type: object
+      required: [ keyId, signatureBase64 ]
+      properties:
+        keyId: { type: string, minLength: 1, maxLength: 128 }
+        algorithm:
+          type: string
+          enum: [ ed25519 ]
+        signatureBase64: { type: string, minLength: 1, maxLength: 512 }
+      additionalProperties: false
+    DeliveryArtifactTraceBuildSummary:
+      type: object
+      properties:
+        buildId: { type: string }
+        executionTaskId: { type: string }
+        resolvedCommit: { type: string }
+        refName: { type: string }
+        status: { type: string }
+        finishedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryArtifactTraceApprovalSummary:
+      type: object
+      required: [ planId, status ]
+      properties:
+        planId: { type: string }
+        applicationEnvironmentId: { type: string }
+        status: { type: string }
+        approverId: { type: string }
+        approvedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryArtifactTraceMatch:
+      type: object
+      required: [ releaseBundle ]
+      properties:
+        artifact: { $ref: "#/components/schemas/ExecutionArtifact" }
+        packageFile: { $ref: "#/components/schemas/DeliveryBundlePackageFile" }
+        releaseBundle: { $ref: "#/components/schemas/ReleaseBundle" }
+        build: { $ref: "#/components/schemas/DeliveryArtifactTraceBuildSummary" }
+        testRuns:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestRun" }
+        approvals:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryArtifactTraceApprovalSummary" }
+      additionalProperties: false
+    DeliveryArtifactTraceResponse:
+      type: object
+      required: [ sha256, matches ]
+      properties:
+        sha256: { type: string }
+        matches:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryArtifactTraceMatch" }
+      additionalProperties: false
+    DeliveryArtifactTraceEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryArtifactTraceResponse" }
+      additionalProperties: false
+    DeliverySigningKey:
+      type: object
+      required: [ id, keyId, name, algorithm, publicKeyPem, enabled, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        keyId: { type: string }
+        name: { type: string }
+        algorithm: { type: string, enum: [ ed25519 ] }
+        publicKeyPem: { type: string }
+        applicationId: { type: string }
+        enabled: { type: boolean }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliverySigningKeyInput:
+      type: object
+      required: [ keyId, name, publicKeyPem ]
+      properties:
+        keyId: { type: string, minLength: 1, maxLength: 128 }
+        name: { type: string, minLength: 1, maxLength: 128 }
+        algorithm: { type: string, enum: [ ed25519 ] }
+        publicKeyPem: { type: string, minLength: 1, maxLength: 4096 }
+        applicationId: { type: string, maxLength: 128 }
+        enabled: { type: boolean }
+      additionalProperties: false
+    DeliverySigningKeyEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliverySigningKey" }
+      additionalProperties: false
+    DeliverySigningKeyListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliverySigningKey" }
+      additionalProperties: false
+    DeliveryRunnerIdentity:
+      type: object
+      required: [ id, agentId, trustedLabels, allowSecretLease, enabled, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        agentId: { type: string }
+        displayName: { type: string }
+        trustedLabels:
+          type: object
+          additionalProperties: { type: string }
+        allowSecretLease: { type: boolean }
+        allowedSecretPurposes:
+          type: array
+          items: { type: string }
+        enabled: { type: boolean }
+        notes: { type: string }
+        createdBy: { type: string }
+        updatedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryRunnerIdentityInput:
+      type: object
+      properties:
+        displayName: { type: string, maxLength: 128 }
+        trustedLabels:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, maxLength: 128 }
+        allowSecretLease: { type: boolean }
+        allowedSecretPurposes:
+          type: array
+          maxItems: 32
+          items: { type: string, minLength: 1, maxLength: 64 }
+        enabled: { type: boolean }
+        notes: { type: string, maxLength: 1000 }
+      additionalProperties: false
+    DeliveryRunnerIdentityEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryRunnerIdentity" }
+      additionalProperties: false
+    DeliveryRunnerIdentityListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryRunnerIdentity" }
       additionalProperties: false
     ExecutionCallbackRequest:
       type: object

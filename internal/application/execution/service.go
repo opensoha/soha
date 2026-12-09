@@ -57,6 +57,7 @@ type Service struct {
 	runnerToken        string
 	permissions        *appaccess.PermissionResolver
 	secretLeases       SecretLeaseService
+	runnerIdentities   RunnerIdentityReader
 	payloadHydrator    ExecutionTaskHydrator
 	workflowSink       WorkflowExecutionTaskSink
 	resultSinksMu      sync.RWMutex
@@ -222,7 +223,9 @@ type BuildPlan struct {
 	SourceType               string
 	ProviderKind             string
 	TargetKind               string
+	ArtifactKind             string
 	ArtifactRef              string
+	RequiredRunnerLabels     map[string]string
 	Metadata                 map[string]any
 	AssociateProjection      ProjectionAssociation
 }
@@ -252,8 +255,26 @@ func (s *Service) ClaimExecutionTaskWithLabels(ctx context.Context, providerKind
 	if agentID == "" {
 		return domaindelivery.ExecutionTask{}, fmt.Errorf("%w: agentID is required", apperrors.ErrInvalidArgument)
 	}
-	task, err := s.repo.ClaimExecutionTaskWithLabels(ctx, providerKinds, agentID, runtimeEndpoint, runnerLabels)
-	if err == nil && len(task.SecretRefs) > 0 {
+	identity, registered, err := s.readRunnerIdentity(ctx, agentID)
+	if err != nil {
+		return domaindelivery.ExecutionTask{}, err
+	}
+	trusted := registered && identity.Enabled && identity.AllowSecretLease
+	trustedLabels := map[string]string{}
+	if trusted {
+		trustedLabels = identity.TrustedLabels
+	}
+	task, err := s.claimExecutionForRunner(ctx, providerKinds, agentID, runtimeEndpoint, runnerLabels, trusted, trustedLabels)
+	if err != nil {
+		return task, err
+	}
+	if taskRequiresTrustedRunner(task) || (len(task.SecretRefs) > 0 && registered && !trusted) {
+		if !trusted || !domaindelivery.RunnerLabelsMatch(task.RequiredRunnerLabels, trustedLabels) {
+			s.failExecutionClaim(ctx, task, "runner identity is not authorized for this execution task")
+			return domaindelivery.ExecutionTask{}, apperrors.ErrAccessDenied
+		}
+	}
+	if len(task.SecretRefs) > 0 {
 		if s.secretLeases == nil {
 			return domaindelivery.ExecutionTask{}, fmt.Errorf("%w: secret lease service is not configured", apperrors.ErrInvalidArgument)
 		}
@@ -263,19 +284,23 @@ func (s *Service) ClaimExecutionTaskWithLabels(ctx context.Context, providerKind
 		var hydrated domaindelivery.ExecutionTask
 		hydrated, err = s.hydrateExecutionClaim(ctx, task)
 		if err != nil {
-			failure := map[string]any{"error": "execution authorization or frozen preparation is no longer available", "helm": map[string]any{"stopped": true}}
-			if task.TaskKind == "vm_ssh_command" {
-				failure = map[string]any{"sshCommand": map[string]any{"sessionId": task.ID, "agentId": task.ClaimedByAgentID, "commandDigest": task.Payload["commandDigest"], "effect": "not_started", "stopped": true}}
-			}
-			failureCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			_, _ = s.RecordCallback(failureCtx, domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "failed", Payload: failure})
-			cancel()
+			s.failExecutionClaim(ctx, task, "execution authorization or frozen preparation is no longer available")
 			return domaindelivery.ExecutionTask{}, err
 		}
 		task = hydrated
 	}
 	task.OperationState = domaindelivery.BuildOperationState(task, time.Now().UTC())
 	return task, err
+}
+
+func (s *Service) failExecutionClaim(ctx context.Context, task domaindelivery.ExecutionTask, message string) {
+	failure := map[string]any{"error": message, "helm": map[string]any{"stopped": true}}
+	if task.TaskKind == "vm_ssh_command" {
+		failure = map[string]any{"sshCommand": map[string]any{"sessionId": task.ID, "agentId": task.ClaimedByAgentID, "commandDigest": task.Payload["commandDigest"], "effect": "not_started", "stopped": true}}
+	}
+	failureCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	_, _ = s.RecordCallback(failureCtx, domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "failed", Payload: failure})
 }
 
 func (s *Service) ListReleaseBundles(ctx context.Context, principal domainidentity.Principal, filter domaindelivery.ReleaseBundleFilter) ([]domaindelivery.ReleaseBundle, error) {
@@ -560,6 +585,16 @@ func (s *Service) StartBuildExecution(ctx context.Context, plan BuildPlan) (doma
 }
 
 func (s *Service) createBuildExecution(ctx context.Context, plan BuildPlan, token string) (domaindelivery.ReleaseBundle, domaindelivery.ExecutionTask, error) {
+	outputKind := firstNonEmpty(plan.ArtifactKind, valueAsString(plan.Metadata["outputKind"]), domaindelivery.ArtifactKindOCIImage)
+	payload := ensureMap(plan.Metadata)
+	if outputKind != domaindelivery.ArtifactKindOCIImage || valueAsString(payload["outputKind"]) != "" {
+		payload = mergeMaps(payload, map[string]any{"outputKind": outputKind})
+	}
+	labels := plan.RequiredRunnerLabels
+	if len(labels) == 0 {
+		labels = buildRunnerLabels(plan.Metadata["requiredRunnerLabels"])
+	}
+
 	bundle, err := s.repo.CreateReleaseBundle(ctx, domaindelivery.ReleaseBundle{
 		ID:                       "bundle:" + uuid.NewString(),
 		ApplicationID:            strings.TrimSpace(plan.ApplicationID),
@@ -567,6 +602,8 @@ func (s *Service) createBuildExecution(ctx context.Context, plan BuildPlan, toke
 		Version:                  resolveVersion(plan.Version),
 		SourceType:               firstNonEmpty(plan.SourceType, "build"),
 		Status:                   "building",
+		ArtifactKind:             outputKind,
+		SignatureStatus:          domaindelivery.SignatureStatusUnsigned,
 		ArtifactRef:              strings.TrimSpace(plan.ArtifactRef),
 		Metadata:                 ensureMap(plan.Metadata),
 		CreatedAt:                time.Now().UTC(),
@@ -590,7 +627,8 @@ func (s *Service) createBuildExecution(ctx context.Context, plan BuildPlan, toke
 		AttemptCount:             0,
 		TimeoutSeconds:           buildExecutionTimeout(plan),
 		CallbackToken:            token,
-		Payload:                  ensureMap(plan.Metadata),
+		Payload:                  payload,
+		RequiredRunnerLabels:     labels,
 		Result:                   map[string]any{},
 		CreatedAt:                time.Now().UTC(),
 		UpdatedAt:                time.Now().UTC(),
@@ -1723,6 +1761,13 @@ func applyTaskResultToBundle(bundle *domaindelivery.ReleaseBundle, task domainde
 	bundle.Metadata = mergeMaps(bundle.Metadata, task.Result)
 	if task.TaskKind == "build" {
 		bundle.Metadata = mergeMaps(bundle.Metadata, buildResultWithProvenance(task))
+		outputKind := firstNonEmpty(valueAsString(task.Payload["outputKind"]), bundle.EffectiveArtifactKind())
+		switch outputKind {
+		case domaindelivery.ArtifactKindFileArtifact, domaindelivery.ArtifactKindAppPackage:
+			applyPackageBuildResult(bundle, task, outputKind)
+			bundle.UpdatedAt = now
+			return true
+		}
 	}
 	switch strings.TrimSpace(task.TaskKind) {
 	case "build":

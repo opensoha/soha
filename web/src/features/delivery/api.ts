@@ -34,6 +34,8 @@ import type {
   DeliveryDocumentApplyInput,
   DeliveryDocumentImport,
   DeliveryDocumentExport,
+  DeliveryArtifactListParams,
+  DeliveryArtifactTraceResponse,
   DeliveryBatch,
   WorkflowCatalogParams,
   DeliveryExecutionHistoryParams,
@@ -86,6 +88,12 @@ import type {
   DeliveryRecordInput,
   DeliveryRuntimeDetail,
   DeliveryRuntimeKind,
+  DeliveryReleaseBundlePromoteRequest,
+  DeliveryReleaseBundleSignatureRequest,
+  DeliveryRunnerIdentity,
+  DeliveryRunnerIdentityInput,
+  DeliverySigningKey,
+  DeliverySigningKeyInput,
   DeliveryTargetCandidatePage,
   DeliveryTargetCandidateParams,
   DeliveryWorkloadMetricsRef,
@@ -158,6 +166,14 @@ function withQuery(path: string, params: object = {}) {
   })
   const query = search.toString()
   return query ? `${path}?${query}` : path
+}
+
+function deliveryArtifactDownloadApiPath(artifactId: string) {
+  return `/delivery/artifacts/${encodeURIComponent(artifactId)}/download`
+}
+
+function deliveryArtifactDownloadPath(artifactId: string) {
+  return `/api/v1${deliveryArtifactDownloadApiPath(artifactId)}`
 }
 
 export function deliveryRuntimeDetailPath(kind: DeliveryRuntimeKind, id: string) {
@@ -831,6 +847,65 @@ export const deliveryApi = {
           `/delivery/release-bundles/${segment(id)}/artifacts`,
         ),
       ),
+    promote: (id: string, input: DeliveryReleaseBundlePromoteRequest) =>
+      unwrap(
+        api.post<ApiResponse<ReleaseBundle>>(
+          `/delivery/release-bundles/${segment(id)}/promote`,
+          input,
+        ),
+      ),
+    attachSignature: (id: string, input: DeliveryReleaseBundleSignatureRequest) =>
+      unwrap(
+        api.post<ApiResponse<ReleaseBundle>>(
+          `/delivery/release-bundles/${segment(id)}/signature`,
+          input,
+        ),
+      ),
+  },
+  artifacts: {
+    list: (params: DeliveryArtifactListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<ExecutionArtifact[]>>(
+          withQuery('/delivery/artifacts', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
+    trace: (sha256: string, applicationId?: string, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryArtifactTraceResponse>>(
+          withQuery('/delivery/artifact-traces', {
+            sha256: sha256.trim(),
+            applicationId: applicationId?.trim(),
+          }),
+          signal ? { signal } : undefined,
+        ),
+      ),
+    downloadUrl: deliveryArtifactDownloadPath,
+    download: (artifactId: string) => api.getBlob(deliveryArtifactDownloadApiPath(artifactId)),
+  },
+  signingKeys: {
+    list: (applicationId?: string) =>
+      unwrap(
+        api.get<ApiResponse<DeliverySigningKey[]>>(
+          withQuery('/delivery/signing-keys', { applicationId: applicationId?.trim() }),
+        ),
+      ),
+    create: (input: DeliverySigningKeyInput) =>
+      unwrap(api.post<ApiResponse<DeliverySigningKey>>('/delivery/signing-keys', input)),
+    delete: (keyId: string) => discard(api.delete(`/delivery/signing-keys/${segment(keyId)}`)),
+  },
+  runnerIdentities: {
+    list: () =>
+      unwrap(api.get<ApiResponse<DeliveryRunnerIdentity[]>>('/delivery/runner-identities')),
+    upsert: (agentId: string, input: DeliveryRunnerIdentityInput) =>
+      unwrap(
+        api.put<ApiResponse<DeliveryRunnerIdentity>>(
+          `/delivery/runner-identities/${segment(agentId)}`,
+          input,
+        ),
+      ),
+    delete: (agentId: string) =>
+      discard(api.delete(`/delivery/runner-identities/${segment(agentId)}`)),
   },
   executionTasks: {
     rollout: (id: string) =>

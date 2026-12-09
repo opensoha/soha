@@ -34,7 +34,9 @@ export function floorPolicyFromForm(
   values: FloorPolicyFormValues,
 ): DeliveryFloorPolicy | undefined {
   const requiredTestPlanKeys = [
-    ...new Set((values.requiredTestPlanKeys ?? []).map((item) => item.trim().toLowerCase()).filter(Boolean)),
+    ...new Set(
+      (values.requiredTestPlanKeys ?? []).map((item) => item.trim().toLowerCase()).filter(Boolean),
+    ),
   ]
   const requiredTestPlanIds = [
     ...new Set((values.requiredTestPlanIds ?? []).map((item) => item.trim()).filter(Boolean)),
@@ -74,7 +76,9 @@ export function mergeFloorPolicies(
       ...new Set(policies.flatMap((policy) => policy?.requiredTestPlanIds ?? []).filter(Boolean)),
     ],
     allowedTestSourceEnvIds: [
-      ...new Set(policies.flatMap((policy) => policy?.allowedTestSourceEnvIds ?? []).filter(Boolean)),
+      ...new Set(
+        policies.flatMap((policy) => policy?.allowedTestSourceEnvIds ?? []).filter(Boolean),
+      ),
     ],
   }
 }
@@ -138,7 +142,7 @@ export function environmentFloorPayload(
 
 export function FloorPolicyFields({
   scope = 'application_environment',
-  allowDisableExistingSignature = false,
+  allowDisableExistingSignature: _allowDisableExistingSignature = false,
 }: {
   scope?: 'platform_environment' | 'application_environment'
   allowDisableExistingSignature?: boolean
@@ -155,16 +159,20 @@ export function FloorPolicyFields({
         name="requireSignedBundle"
         label="必须校验签名制品"
         valuePropName="checked"
-        extra="密码学签名验签器将在 B3 批次上线；当前禁止新启用，存量已启用配置可关闭。"
+        extra="发布晋级前使用已登记的 Ed25519 可信公钥验证版本包签名；未签名、未知密钥或验签失败都会阻止晋级。"
       >
-        <Switch disabled={!allowDisableExistingSignature} />
+        <Switch />
       </Form.Item>
       <Form.Item
         name="requiredTestPlanKeys"
         label="必过测试计划 Key（跨应用稳定标识）"
         extra="例如 smoke、api-regression；应用环境执行时自动解析并冻结为本应用同名已启用测试计划。"
       >
-        <Select mode="tags" tokenSeparators={[',', '，']} placeholder="输入测试计划 Key，如 smoke" />
+        <Select
+          mode="tags"
+          tokenSeparators={[',', '，']}
+          placeholder="输入测试计划 Key，如 smoke"
+        />
       </Form.Item>
       {scope === 'application_environment' ? (
         <>
@@ -243,7 +251,9 @@ export function EnvironmentFloorPolicyModal({
       >
         <FloorPolicyFields
           scope="application_environment"
-          allowDisableExistingSignature={Boolean(binding.releasePolicy?.floorPolicy?.requireSignedBundle)}
+          allowDisableExistingSignature={Boolean(
+            binding.releasePolicy?.floorPolicy?.requireSignedBundle,
+          )}
         />
       </Form>
     </Modal>

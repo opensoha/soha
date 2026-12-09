@@ -29,8 +29,14 @@ type ReleaseBundle struct {
 	Version                  string              `json:"version"`
 	SourceType               string              `json:"sourceType"`
 	Status                   string              `json:"status"`
+	ArtifactKind             string              `json:"artifactKind,omitempty"`
 	ArtifactRef              string              `json:"artifactRef,omitempty"`
 	ArtifactDigest           string              `json:"artifactDigest,omitempty"`
+	ManifestDigest           string              `json:"manifestDigest,omitempty"`
+	PackageFiles             []BundlePackageFile `json:"packageFiles,omitempty"`
+	SignatureStatus          string              `json:"signatureStatus,omitempty"`
+	SignatureKeyID           string              `json:"signatureKeyId,omitempty"`
+	SignaturePayload         string              `json:"signaturePayload,omitempty"`
 	Metadata                 map[string]any      `json:"metadata,omitempty"`
 	Artifacts                []ExecutionArtifact `json:"artifacts,omitempty"`
 	CreatedAt                time.Time           `json:"createdAt"`
@@ -221,6 +227,8 @@ type ReleaseBundleFilter struct {
 	ApplicationID            string
 	ApplicationEnvironmentID string
 	Status                   string
+	ArtifactKind             string
+	ManifestDigest           string
 	Limit                    int
 	Offset                   int
 }
@@ -314,6 +322,7 @@ type ArtifactFilter struct {
 	ExecutionTaskID          string
 	Kind                     string
 	Status                   string
+	Digest                   string
 	Limit                    int
 }
 

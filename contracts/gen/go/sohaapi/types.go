@@ -3177,6 +3177,42 @@ func (e DeliveryAccessResultReachability) Valid() bool {
 	}
 }
 
+// Defines values for DeliveryArtifactUploadTicketUploadMode.
+const (
+	DeliveryArtifactUploadTicketUploadModeChunked DeliveryArtifactUploadTicketUploadMode = "chunked"
+	DeliveryArtifactUploadTicketUploadModeSingle  DeliveryArtifactUploadTicketUploadMode = "single"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryArtifactUploadTicketUploadMode enum.
+func (e DeliveryArtifactUploadTicketUploadMode) Valid() bool {
+	switch e {
+	case DeliveryArtifactUploadTicketUploadModeChunked:
+		return true
+	case DeliveryArtifactUploadTicketUploadModeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryArtifactUploadTicketRequestUploadMode.
+const (
+	DeliveryArtifactUploadTicketRequestUploadModeChunked DeliveryArtifactUploadTicketRequestUploadMode = "chunked"
+	DeliveryArtifactUploadTicketRequestUploadModeSingle  DeliveryArtifactUploadTicketRequestUploadMode = "single"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryArtifactUploadTicketRequestUploadMode enum.
+func (e DeliveryArtifactUploadTicketRequestUploadMode) Valid() bool {
+	switch e {
+	case DeliveryArtifactUploadTicketRequestUploadModeChunked:
+		return true
+	case DeliveryArtifactUploadTicketRequestUploadModeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryBatchStatus.
 const (
 	DeliveryBatchStatusCanceled           DeliveryBatchStatus = "canceled"
@@ -3996,6 +4032,51 @@ func (e DeliveryPlanInputSource) Valid() bool {
 	case DeliveryPlanInputSourceAI:
 		return true
 	case DeliveryPlanInputSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryReleaseBundleSignatureRequestAlgorithm.
+const (
+	DeliveryReleaseBundleSignatureRequestAlgorithmEd25519 DeliveryReleaseBundleSignatureRequestAlgorithm = "ed25519"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryReleaseBundleSignatureRequestAlgorithm enum.
+func (e DeliveryReleaseBundleSignatureRequestAlgorithm) Valid() bool {
+	switch e {
+	case DeliveryReleaseBundleSignatureRequestAlgorithmEd25519:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliverySigningKeyAlgorithm.
+const (
+	DeliverySigningKeyAlgorithmEd25519 DeliverySigningKeyAlgorithm = "ed25519"
+)
+
+// Valid indicates whether the value is a known member of the DeliverySigningKeyAlgorithm enum.
+func (e DeliverySigningKeyAlgorithm) Valid() bool {
+	switch e {
+	case DeliverySigningKeyAlgorithmEd25519:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliverySigningKeyInputAlgorithm.
+const (
+	DeliverySigningKeyInputAlgorithmEd25519 DeliverySigningKeyInputAlgorithm = "ed25519"
+)
+
+// Valid indicates whether the value is a known member of the DeliverySigningKeyInputAlgorithm enum.
+func (e DeliverySigningKeyInputAlgorithm) Valid() bool {
+	switch e {
+	case DeliverySigningKeyInputAlgorithmEd25519:
 		return true
 	default:
 		return false
@@ -14021,13 +14102,13 @@ func (e PluginPackageDescriptorSignatureAlgorithm) Valid() bool {
 
 // Defines values for PluginProvenanceStatementSignatureAlgorithm.
 const (
-	PluginProvenanceStatementSignatureAlgorithmEd25519 PluginProvenanceStatementSignatureAlgorithm = "ed25519"
+	Ed25519 PluginProvenanceStatementSignatureAlgorithm = "ed25519"
 )
 
 // Valid indicates whether the value is a known member of the PluginProvenanceStatementSignatureAlgorithm enum.
 func (e PluginProvenanceStatementSignatureAlgorithm) Valid() bool {
 	switch e {
-	case PluginProvenanceStatementSignatureAlgorithmEd25519:
+	case Ed25519:
 		return true
 	default:
 		return false
@@ -14469,6 +14550,48 @@ const (
 func (e ReadyzResponseStatus) Valid() bool {
 	switch e {
 	case ReadyzStatusReady:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReleaseBundleArtifactKind.
+const (
+	AppPackage   ReleaseBundleArtifactKind = "app_package"
+	FileArtifact ReleaseBundleArtifactKind = "file_artifact"
+	OciImage     ReleaseBundleArtifactKind = "oci_image"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseBundleArtifactKind enum.
+func (e ReleaseBundleArtifactKind) Valid() bool {
+	switch e {
+	case AppPackage:
+		return true
+	case FileArtifact:
+		return true
+	case OciImage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReleaseBundleSignatureStatus.
+const (
+	ReleaseBundleSignatureStatusInvalid  ReleaseBundleSignatureStatus = "invalid"
+	ReleaseBundleSignatureStatusUnsigned ReleaseBundleSignatureStatus = "unsigned"
+	ReleaseBundleSignatureStatusVerified ReleaseBundleSignatureStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseBundleSignatureStatus enum.
+func (e ReleaseBundleSignatureStatus) Valid() bool {
+	switch e {
+	case ReleaseBundleSignatureStatusInvalid:
+		return true
+	case ReleaseBundleSignatureStatusUnsigned:
+		return true
+	case ReleaseBundleSignatureStatusVerified:
 		return true
 	default:
 		return false
@@ -18779,16 +18902,16 @@ func (e SearchWorkbenchMessagesParamsWorkspace) Valid() bool {
 
 // Defines values for ExportDeliveryDocumentParamsFormat.
 const (
-	JSON ExportDeliveryDocumentParamsFormat = "json"
-	Yaml ExportDeliveryDocumentParamsFormat = "yaml"
+	ExportDeliveryDocumentParamsFormatJSON ExportDeliveryDocumentParamsFormat = "json"
+	ExportDeliveryDocumentParamsFormatYaml ExportDeliveryDocumentParamsFormat = "yaml"
 )
 
 // Valid indicates whether the value is a known member of the ExportDeliveryDocumentParamsFormat enum.
 func (e ExportDeliveryDocumentParamsFormat) Valid() bool {
 	switch e {
-	case JSON:
+	case ExportDeliveryDocumentParamsFormatJSON:
 		return true
-	case Yaml:
+	case ExportDeliveryDocumentParamsFormatYaml:
 		return true
 	default:
 		return false
@@ -21688,6 +21811,16 @@ type ApproveHostedAppVisibilityRequest struct {
 	Comment string `json:"comment,omitempty"`
 }
 
+// ArtifactOutputSpec Non-OCI build artifact output declaration for file_artifact and app_package build sources.
+type ArtifactOutputSpec struct {
+	MaxTotalBytes        int64               `json:"maxTotalBytes,omitempty"`
+	OutputPaths          []string            `json:"outputPaths,omitempty"`
+	RequiredMetadataKeys []string            `json:"requiredMetadataKeys,omitempty"`
+	RunnerLabels         map[string]string   `json:"runnerLabels,omitempty"`
+	SigningSecretRefs    *SecretReferenceMap `json:"signingSecretRefs,omitempty"`
+	StorageIntegrationID string              `json:"storageIntegrationId,omitempty"`
+}
+
 // AssistantMeshActionEnvelope defines model for AssistantMeshActionEnvelope.
 type AssistantMeshActionEnvelope struct {
 	Data AssistantMeshActionResult `json:"data"`
@@ -22572,9 +22705,12 @@ type BuildSourceType string
 
 // BuildSourceConfig defines model for BuildSourceConfig.
 type BuildSourceConfig struct {
-	BuildArgs       map[string]BuildSourceConfig_BuildArgs_AdditionalProperties `json:"buildArgs,omitempty"`
-	BuildImage      string                                                      `json:"buildImage,omitempty"`
-	BuildTemplateID string                                                      `json:"buildTemplateId,omitempty"`
+	// ArtifactOutputSpec Non-OCI build artifact output declaration for file_artifact and app_package build sources.
+	ArtifactOutputSpec *ArtifactOutputSpec                                         `json:"artifactOutputSpec,omitempty"`
+	BuildArgs          map[string]BuildSourceConfig_BuildArgs_AdditionalProperties `json:"buildArgs,omitempty"`
+	BuildCommands      []string                                                    `json:"buildCommands,omitempty"`
+	BuildImage         string                                                      `json:"buildImage,omitempty"`
+	BuildTemplateID    string                                                      `json:"buildTemplateId,omitempty"`
 
 	// BuildTemplateVersion Immutable published build template version, resolved and pinned on save when omitted.
 	BuildTemplateVersion int                          `json:"buildTemplateVersion,omitempty"`
@@ -22590,6 +22726,7 @@ type BuildSourceConfig struct {
 	ProviderKind       string                                                      `json:"providerKind,omitempty"`
 	RepositoryBindings []BuildRepositoryBinding                                    `json:"repositoryBindings,omitempty"`
 	RepositoryID       string                                                      `json:"repositoryId,omitempty"`
+	RunnerLabels       map[string]string                                           `json:"runnerLabels,omitempty"`
 	SecretRefs         *SecretReferenceMap                                         `json:"secretRefs,omitempty"`
 	Variables          map[string]BuildSourceConfig_Variables_AdditionalProperties `json:"variables,omitempty"`
 }
@@ -24292,27 +24429,84 @@ type DeliveryAccessResultProbeLocation string
 // DeliveryAccessResultReachability defines model for DeliveryAccessResult.Reachability.
 type DeliveryAccessResultReachability string
 
+// DeliveryArtifactTraceApprovalSummary defines model for DeliveryArtifactTraceApprovalSummary.
+type DeliveryArtifactTraceApprovalSummary struct {
+	ApplicationEnvironmentID string     `json:"applicationEnvironmentId,omitempty"`
+	ApprovedAt               *time.Time `json:"approvedAt,omitempty"`
+	ApproverID               string     `json:"approverId,omitempty"`
+	PlanID                   string     `json:"planId"`
+	Status                   string     `json:"status"`
+}
+
+// DeliveryArtifactTraceBuildSummary defines model for DeliveryArtifactTraceBuildSummary.
+type DeliveryArtifactTraceBuildSummary struct {
+	BuildID         string     `json:"buildId,omitempty"`
+	ExecutionTaskID string     `json:"executionTaskId,omitempty"`
+	FinishedAt      *time.Time `json:"finishedAt,omitempty"`
+	RefName         string     `json:"refName,omitempty"`
+	ResolvedCommit  string     `json:"resolvedCommit,omitempty"`
+	Status          string     `json:"status,omitempty"`
+}
+
+// DeliveryArtifactTraceEnvelope defines model for DeliveryArtifactTraceEnvelope.
+type DeliveryArtifactTraceEnvelope struct {
+	Data DeliveryArtifactTraceResponse `json:"data"`
+}
+
+// DeliveryArtifactTraceMatch defines model for DeliveryArtifactTraceMatch.
+type DeliveryArtifactTraceMatch struct {
+	Approvals     []DeliveryArtifactTraceApprovalSummary `json:"approvals,omitempty"`
+	Artifact      *ExecutionArtifact                     `json:"artifact,omitempty"`
+	Build         *DeliveryArtifactTraceBuildSummary     `json:"build,omitempty"`
+	PackageFile   *DeliveryBundlePackageFile             `json:"packageFile,omitempty"`
+	ReleaseBundle ReleaseBundle                          `json:"releaseBundle"`
+	TestRuns      []DeliveryTestRun                      `json:"testRuns,omitempty"`
+}
+
+// DeliveryArtifactTraceResponse defines model for DeliveryArtifactTraceResponse.
+type DeliveryArtifactTraceResponse struct {
+	Matches []DeliveryArtifactTraceMatch `json:"matches"`
+	Sha256  string                       `json:"sha256"`
+}
+
+// DeliveryArtifactUploadPart defines model for DeliveryArtifactUploadPart.
+type DeliveryArtifactUploadPart struct {
+	PartNumber int        `json:"partNumber"`
+	Sha256     string     `json:"sha256"`
+	SizeBytes  int64      `json:"sizeBytes"`
+	StorageKey string     `json:"storageKey,omitempty"`
+	UploadedAt *time.Time `json:"uploadedAt,omitempty"`
+}
+
 // DeliveryArtifactUploadTicket defines model for DeliveryArtifactUploadTicket.
 type DeliveryArtifactUploadTicket struct {
-	ArtifactID       string     `json:"artifactId,omitempty"`
-	ArtifactKind     string     `json:"artifactKind"`
-	CompletedAt      *time.Time `json:"completedAt,omitempty"`
-	ContentType      string     `json:"contentType,omitempty"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	ExecutionAttempt int        `json:"executionAttempt,omitempty"`
-	ExecutionTaskID  string     `json:"executionTaskId"`
-	ExpiresAt        time.Time  `json:"expiresAt"`
-	ID               string     `json:"id"`
-	MaxBytes         int64      `json:"maxBytes"`
-	RelativePath     string     `json:"relativePath"`
-	ReleaseBundleID  string     `json:"releaseBundleId,omitempty"`
-	Sha256           string     `json:"sha256,omitempty"`
-	SizeBytes        int64      `json:"sizeBytes,omitempty"`
-	Status           string     `json:"status"`
-	StorageKey       string     `json:"storageKey,omitempty"`
-	UploadToken      string     `json:"uploadToken,omitempty"`
-	UploadURL        string     `json:"uploadUrl,omitempty"`
+	ArtifactID           string                                 `json:"artifactId,omitempty"`
+	ArtifactKind         string                                 `json:"artifactKind"`
+	CompletedAt          *time.Time                             `json:"completedAt,omitempty"`
+	ContentType          string                                 `json:"contentType,omitempty"`
+	CreatedAt            time.Time                              `json:"createdAt"`
+	ExecutionAttempt     int                                    `json:"executionAttempt,omitempty"`
+	ExecutionTaskID      string                                 `json:"executionTaskId"`
+	ExpectedPartCount    int                                    `json:"expectedPartCount,omitempty"`
+	ExpiresAt            time.Time                              `json:"expiresAt"`
+	FileMetadata         map[string]string                      `json:"fileMetadata,omitempty"`
+	ID                   string                                 `json:"id"`
+	MaxBytes             int64                                  `json:"maxBytes"`
+	RelativePath         string                                 `json:"relativePath"`
+	ReleaseBundleID      string                                 `json:"releaseBundleId,omitempty"`
+	Sha256               string                                 `json:"sha256,omitempty"`
+	SizeBytes            int64                                  `json:"sizeBytes,omitempty"`
+	Status               string                                 `json:"status"`
+	StorageIntegrationID string                                 `json:"storageIntegrationId,omitempty"`
+	StorageKey           string                                 `json:"storageKey,omitempty"`
+	UploadMode           DeliveryArtifactUploadTicketUploadMode `json:"uploadMode,omitempty"`
+	UploadToken          string                                 `json:"uploadToken,omitempty"`
+	UploadURL            string                                 `json:"uploadUrl,omitempty"`
+	UploadedParts        []DeliveryArtifactUploadPart           `json:"uploadedParts,omitempty"`
 }
+
+// DeliveryArtifactUploadTicketUploadMode defines model for DeliveryArtifactUploadTicket.UploadMode.
+type DeliveryArtifactUploadTicketUploadMode string
 
 // DeliveryArtifactUploadTicketEnvelope defines model for DeliveryArtifactUploadTicketEnvelope.
 type DeliveryArtifactUploadTicketEnvelope struct {
@@ -24321,12 +24515,19 @@ type DeliveryArtifactUploadTicketEnvelope struct {
 
 // DeliveryArtifactUploadTicketRequest defines model for DeliveryArtifactUploadTicketRequest.
 type DeliveryArtifactUploadTicketRequest struct {
-	ArtifactKind  string `json:"artifactKind,omitempty"`
-	CallbackToken string `json:"callbackToken"`
-	ContentType   string `json:"contentType,omitempty"`
-	MaxBytes      int64  `json:"maxBytes,omitempty"`
-	RelativePath  string `json:"relativePath"`
+	ArtifactKind         string                                        `json:"artifactKind,omitempty"`
+	CallbackToken        string                                        `json:"callbackToken"`
+	ContentType          string                                        `json:"contentType,omitempty"`
+	ExpectedPartCount    int                                           `json:"expectedPartCount,omitempty"`
+	FileMetadata         map[string]string                             `json:"fileMetadata,omitempty"`
+	MaxBytes             int64                                         `json:"maxBytes,omitempty"`
+	RelativePath         string                                        `json:"relativePath"`
+	StorageIntegrationID string                                        `json:"storageIntegrationId,omitempty"`
+	UploadMode           DeliveryArtifactUploadTicketRequestUploadMode `json:"uploadMode,omitempty"`
 }
+
+// DeliveryArtifactUploadTicketRequestUploadMode defines model for DeliveryArtifactUploadTicketRequest.UploadMode.
+type DeliveryArtifactUploadTicketRequestUploadMode string
 
 // DeliveryBatch defines model for DeliveryBatch.
 type DeliveryBatch struct {
@@ -24544,6 +24745,20 @@ type DeliveryBuildVariableSchema_Enum_Item struct {
 
 // DeliveryBuildVariableSchemaType defines model for DeliveryBuildVariableSchema.Type.
 type DeliveryBuildVariableSchemaType string
+
+// DeliveryBundlePackageFile defines model for DeliveryBundlePackageFile.
+type DeliveryBundlePackageFile struct {
+	AppVersion  string                         `json:"appVersion,omitempty"`
+	Arch        string                         `json:"arch,omitempty"`
+	ArtifactID  string                         `json:"artifactId,omitempty"`
+	ContentType string                         `json:"contentType,omitempty"`
+	Metadata    map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Path        string                         `json:"path"`
+	Platform    string                         `json:"platform,omitempty"`
+	Sha256      string                         `json:"sha256"`
+	SizeBytes   int64                          `json:"sizeBytes"`
+	StorageKey  string                         `json:"storageKey,omitempty"`
+}
 
 // DeliveryChecklistItem defines model for DeliveryChecklistItem.
 type DeliveryChecklistItem struct {
@@ -25251,6 +25466,23 @@ type DeliveryPlanServiceReferenceImpact struct {
 	SourceApplicationEnvironmentID string                                `json:"sourceApplicationEnvironmentId"`
 }
 
+// DeliveryReleaseBundlePromoteRequest defines model for DeliveryReleaseBundlePromoteRequest.
+type DeliveryReleaseBundlePromoteRequest struct {
+	Reason                         string `json:"reason,omitempty"`
+	TargetApplicationEnvironmentID string `json:"targetApplicationEnvironmentId"`
+	Version                        string `json:"version,omitempty"`
+}
+
+// DeliveryReleaseBundleSignatureRequest defines model for DeliveryReleaseBundleSignatureRequest.
+type DeliveryReleaseBundleSignatureRequest struct {
+	Algorithm       DeliveryReleaseBundleSignatureRequestAlgorithm `json:"algorithm,omitempty"`
+	KeyID           string                                         `json:"keyId"`
+	SignatureBase64 string                                         `json:"signatureBase64"`
+}
+
+// DeliveryReleaseBundleSignatureRequestAlgorithm defines model for DeliveryReleaseBundleSignatureRequest.Algorithm.
+type DeliveryReleaseBundleSignatureRequestAlgorithm string
+
 // DeliveryResolvedEndpoint defines model for DeliveryResolvedEndpoint.
 type DeliveryResolvedEndpoint struct {
 	FromEnvRef bool   `json:"fromEnvRef,omitempty"`
@@ -25260,6 +25492,82 @@ type DeliveryResolvedEndpoint struct {
 	ServiceKey string `json:"serviceKey,omitempty"`
 	SourceKind string `json:"sourceKind,omitempty"`
 	URL        string `json:"url"`
+}
+
+// DeliveryRunnerIdentity defines model for DeliveryRunnerIdentity.
+type DeliveryRunnerIdentity struct {
+	AgentID               string            `json:"agentId"`
+	AllowSecretLease      bool              `json:"allowSecretLease"`
+	AllowedSecretPurposes []string          `json:"allowedSecretPurposes,omitempty"`
+	CreatedAt             time.Time         `json:"createdAt"`
+	CreatedBy             string            `json:"createdBy,omitempty"`
+	DisplayName           string            `json:"displayName,omitempty"`
+	Enabled               bool              `json:"enabled"`
+	ID                    string            `json:"id"`
+	Notes                 string            `json:"notes,omitempty"`
+	TrustedLabels         map[string]string `json:"trustedLabels"`
+	UpdatedAt             time.Time         `json:"updatedAt"`
+	UpdatedBy             string            `json:"updatedBy,omitempty"`
+}
+
+// DeliveryRunnerIdentityEnvelope defines model for DeliveryRunnerIdentityEnvelope.
+type DeliveryRunnerIdentityEnvelope struct {
+	Data DeliveryRunnerIdentity `json:"data"`
+}
+
+// DeliveryRunnerIdentityInput defines model for DeliveryRunnerIdentityInput.
+type DeliveryRunnerIdentityInput struct {
+	AllowSecretLease      bool              `json:"allowSecretLease,omitempty"`
+	AllowedSecretPurposes []string          `json:"allowedSecretPurposes,omitempty"`
+	DisplayName           string            `json:"displayName,omitempty"`
+	Enabled               bool              `json:"enabled,omitempty"`
+	Notes                 string            `json:"notes,omitempty"`
+	TrustedLabels         map[string]string `json:"trustedLabels,omitempty"`
+}
+
+// DeliveryRunnerIdentityListEnvelope defines model for DeliveryRunnerIdentityListEnvelope.
+type DeliveryRunnerIdentityListEnvelope struct {
+	Data []DeliveryRunnerIdentity `json:"data"`
+}
+
+// DeliverySigningKey defines model for DeliverySigningKey.
+type DeliverySigningKey struct {
+	Algorithm     DeliverySigningKeyAlgorithm `json:"algorithm"`
+	ApplicationID string                      `json:"applicationId,omitempty"`
+	CreatedAt     time.Time                   `json:"createdAt"`
+	CreatedBy     string                      `json:"createdBy,omitempty"`
+	Enabled       bool                        `json:"enabled"`
+	ID            string                      `json:"id"`
+	KeyID         string                      `json:"keyId"`
+	Name          string                      `json:"name"`
+	PublicKeyPem  string                      `json:"publicKeyPem"`
+	UpdatedAt     time.Time                   `json:"updatedAt"`
+}
+
+// DeliverySigningKeyAlgorithm defines model for DeliverySigningKey.Algorithm.
+type DeliverySigningKeyAlgorithm string
+
+// DeliverySigningKeyEnvelope defines model for DeliverySigningKeyEnvelope.
+type DeliverySigningKeyEnvelope struct {
+	Data DeliverySigningKey `json:"data"`
+}
+
+// DeliverySigningKeyInput defines model for DeliverySigningKeyInput.
+type DeliverySigningKeyInput struct {
+	Algorithm     DeliverySigningKeyInputAlgorithm `json:"algorithm,omitempty"`
+	ApplicationID string                           `json:"applicationId,omitempty"`
+	Enabled       bool                             `json:"enabled,omitempty"`
+	KeyID         string                           `json:"keyId"`
+	Name          string                           `json:"name"`
+	PublicKeyPem  string                           `json:"publicKeyPem"`
+}
+
+// DeliverySigningKeyInputAlgorithm defines model for DeliverySigningKeyInput.Algorithm.
+type DeliverySigningKeyInputAlgorithm string
+
+// DeliverySigningKeyListEnvelope defines model for DeliverySigningKeyListEnvelope.
+type DeliverySigningKeyListEnvelope struct {
+	Data []DeliverySigningKey `json:"data"`
 }
 
 // DeliverySourceCommit Replace only explicit matching repository refs in a versioned workflow with a verified event commit. Unmatched repository/ref pairs are rejected; no repository is inferred.
@@ -42384,16 +42692,28 @@ type ReleaseBundle struct {
 	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId,omitempty"`
 	ApplicationID            string                         `json:"applicationId"`
 	ArtifactDigest           string                         `json:"artifactDigest,omitempty"`
+	ArtifactKind             ReleaseBundleArtifactKind      `json:"artifactKind,omitempty"`
 	ArtifactRef              string                         `json:"artifactRef,omitempty"`
 	Artifacts                []ExecutionArtifact            `json:"artifacts,omitempty"`
 	CreatedAt                time.Time                      `json:"createdAt"`
 	ID                       string                         `json:"id"`
+	ManifestDigest           string                         `json:"manifestDigest,omitempty"`
 	Metadata                 map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	PackageFiles             []DeliveryBundlePackageFile    `json:"packageFiles,omitempty"`
+	SignatureKeyID           string                         `json:"signatureKeyId,omitempty"`
+	SignaturePayload         string                         `json:"signaturePayload,omitempty"`
+	SignatureStatus          ReleaseBundleSignatureStatus   `json:"signatureStatus,omitempty"`
 	SourceType               string                         `json:"sourceType"`
 	Status                   string                         `json:"status"`
 	UpdatedAt                time.Time                      `json:"updatedAt"`
 	Version                  string                         `json:"version"`
 }
+
+// ReleaseBundleArtifactKind defines model for ReleaseBundle.ArtifactKind.
+type ReleaseBundleArtifactKind string
+
+// ReleaseBundleSignatureStatus defines model for ReleaseBundle.SignatureStatus.
+type ReleaseBundleSignatureStatus string
 
 // ReleaseBundleEnvelope defines model for ReleaseBundleEnvelope.
 type ReleaseBundleEnvelope struct {
@@ -50058,6 +50378,12 @@ type ListDeliveryBatchesParams struct {
 	WorkflowID string `form:"workflowId,omitempty" json:"workflowId,omitempty"`
 }
 
+// TraceDeliveryArtifactByDigestParams defines parameters for TraceDeliveryArtifactByDigest.
+type TraceDeliveryArtifactByDigestParams struct {
+	Sha256        string `form:"sha256" json:"sha256"`
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+}
+
 // ListDeliveryArtifactsParams defines parameters for ListDeliveryArtifacts.
 type ListDeliveryArtifactsParams struct {
 	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
@@ -50180,6 +50506,11 @@ type ListReleaseBundlesParams struct {
 	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
 	Status                   string `form:"status,omitempty" json:"status,omitempty"`
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListDeliverySigningKeysParams defines parameters for ListDeliverySigningKeys.
+type ListDeliverySigningKeysParams struct {
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
 }
 
 // ListDeliveryTemplateSourcesParams defines parameters for ListDeliveryTemplateSources.
@@ -52142,6 +52473,18 @@ type CreateDeliveryPlanJSONRequestBody = DeliveryPlanInput
 
 // DecideDeliveryPlanApprovalJSONRequestBody defines body for DecideDeliveryPlanApproval for application/json ContentType.
 type DecideDeliveryPlanApprovalJSONRequestBody = DeliveryPlanApprovalInput
+
+// PromoteDeliveryReleaseBundleJSONRequestBody defines body for PromoteDeliveryReleaseBundle for application/json ContentType.
+type PromoteDeliveryReleaseBundleJSONRequestBody = DeliveryReleaseBundlePromoteRequest
+
+// AttachReleaseBundleSignatureJSONRequestBody defines body for AttachReleaseBundleSignature for application/json ContentType.
+type AttachReleaseBundleSignatureJSONRequestBody = DeliveryReleaseBundleSignatureRequest
+
+// UpsertDeliveryRunnerIdentityJSONRequestBody defines body for UpsertDeliveryRunnerIdentity for application/json ContentType.
+type UpsertDeliveryRunnerIdentityJSONRequestBody = DeliveryRunnerIdentityInput
+
+// CreateDeliverySigningKeyJSONRequestBody defines body for CreateDeliverySigningKey for application/json ContentType.
+type CreateDeliverySigningKeyJSONRequestBody = DeliverySigningKeyInput
 
 // CreateDeliveryTemplateSourceJSONRequestBody defines body for CreateDeliveryTemplateSource for application/json ContentType.
 type CreateDeliveryTemplateSourceJSONRequestBody = DeliveryTemplateSourceInput

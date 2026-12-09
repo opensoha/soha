@@ -3,6 +3,7 @@ import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { App } from 'antd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DeliveryRecordsHub } from './delivery-records-hub'
 import { ArtifactCenterHub } from './artifact-center-hub'
@@ -20,10 +21,34 @@ const testState = vi.hoisted(() => ({
     artifactRef?: string
     artifactDigest?: string
   }>,
+  runners: [] as Array<{
+    id: string
+    agentId: string
+    displayName?: string
+    trustedLabels: Record<string, string>
+    allowSecretLease: boolean
+    enabled: boolean
+    createdAt: string
+    updatedAt: string
+  }>,
+  signingKeys: [] as Array<{
+    id: string
+    keyId: string
+    name: string
+    algorithm: 'ed25519'
+    publicKeyPem: string
+    enabled: boolean
+    createdAt: string
+    updatedAt: string
+  }>,
 }))
 
 vi.mock('@/i18n', () => ({
-  useI18n: () => ({ localeCode: 'zh_CN' }),
+  useI18n: () => ({
+    localeCode: 'zh_CN',
+    t: (_key: string, fallback?: string) => fallback ?? _key,
+  }),
+  localeText: (_localeCode: string, chinese: string) => chinese,
 }))
 
 vi.mock('@/features/auth', () => ({
@@ -44,6 +69,18 @@ vi.mock('../queries', () => ({
       list: () => ({
         queryKey: ['delivery', 'release-bundles', 'list'],
         queryFn: async () => testState.bundles,
+      }),
+    },
+    runnerIdentities: {
+      list: () => ({
+        queryKey: ['delivery', 'runner-identities', 'list'],
+        queryFn: async () => testState.runners,
+      }),
+    },
+    signingKeys: {
+      list: () => ({
+        queryKey: ['delivery', 'signing-keys', 'list'],
+        queryFn: async () => testState.signingKeys,
       }),
     },
   },
@@ -84,6 +121,10 @@ const mountedRoots: Array<{ root: ReturnType<typeof createRoot>; container: HTML
 
 async function renderHub(element: ReactNode, initialEntry = '/') {
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
+  const getComputedStyle = window.getComputedStyle.bind(window)
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((target: Element) =>
+    getComputedStyle(target),
+  )
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -111,7 +152,9 @@ async function renderHub(element: ReactNode, initialEntry = '/') {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[initialEntry]}>{element}</MemoryRouter>
+        <App>
+          <MemoryRouter initialEntries={[initialEntry]}>{element}</MemoryRouter>
+        </App>
       </QueryClientProvider>,
     )
   })
@@ -156,6 +199,30 @@ describe('delivery navigation hubs', () => {
       'delivery.registries.view',
     ]
     testState.bundles = []
+    testState.runners = [
+      {
+        id: 'runner-row',
+        agentId: 'runner-macos-01',
+        displayName: 'macOS signing runner',
+        trustedLabels: { os: 'darwin', 'tool.xcode': 'true' },
+        allowSecretLease: true,
+        enabled: true,
+        createdAt: '2026-12-09T00:00:00Z',
+        updatedAt: '2026-12-09T00:00:00Z',
+      },
+    ]
+    testState.signingKeys = [
+      {
+        id: 'key-row',
+        keyId: 'release-key',
+        name: 'Release signing key',
+        algorithm: 'ed25519',
+        publicKeyPem: '-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----',
+        enabled: true,
+        createdAt: '2026-12-09T00:00:00Z',
+        updatedAt: '2026-12-09T00:00:00Z',
+      },
+    ]
   })
 
   afterEach(async () => {
@@ -165,6 +232,7 @@ describe('delivery navigation hubs', () => {
       })
       mounted.container.remove()
     }
+    vi.restoreAllMocks()
   })
 
   it('switches DeliveryRecordsHub tabs without conjunction labels', async () => {
@@ -202,11 +270,33 @@ describe('delivery navigation hubs', () => {
   })
 
   it('renders InfrastructureHub tabs and storage/runner guidance', async () => {
-    const container = await renderHub(<InfrastructureHub />, '/delivery/infrastructure?view=storage')
+    const container = await renderHub(
+      <InfrastructureHub />,
+      '/delivery/infrastructure?view=storage',
+    )
     expect(container.textContent).toContain('当前尚未接入制品对象存储。')
     const tabs = getTabLabels(container)
     expect(tabs).toEqual(['环境目录', '镜像仓库', '制品存储', '运行器池'])
     expect(tabs.every((label) => !label.includes('与'))).toBe(true)
+  })
+
+  it('shows trusted runner identities and Ed25519 keys with admin management controls', async () => {
+    testState.permissions = [
+      'delivery.application-environments.view',
+      'delivery.application-environments.create',
+      'delivery.application-environments.update',
+      'delivery.application-environments.delete',
+    ]
+    const container = await renderHub(
+      <InfrastructureHub />,
+      '/delivery/infrastructure?view=runners',
+    )
+    expect(container.textContent).toContain('可信运行器身份')
+    expect(container.textContent).toContain('runner-macos-01')
+    expect(container.textContent).toContain('Ed25519 验签公钥')
+    expect(container.textContent).toContain('release-key')
+    expect(container.textContent).toContain('登记运行器')
+    expect(container.textContent).toContain('登记验签公钥')
   })
 
   it('lands single-permission users directly on their authorized tab', async () => {

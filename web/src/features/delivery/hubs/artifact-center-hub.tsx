@@ -1,15 +1,15 @@
 import { Suspense, lazy } from 'react'
-import { Button, Empty, List, Space, Spin, Tabs, Typography } from 'antd'
-import { useQuery } from '@tanstack/react-query'
+import { Button, Empty, Space, Spin, Tabs, Typography } from 'antd'
 import { useSearchParams } from 'react-router-dom'
-import { ContextFeedback } from '@/components/context-feedback'
-import { StatusTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
-import { summarizeReleaseBundleArtifact } from '../delivery-status'
-import { deliveryQueries } from '../queries'
 
 const ReleaseBundlesPage = lazy(() =>
   import('../release-bundles/list-page').then((module) => ({ default: module.ReleaseBundlesPage })),
+)
+const ArtifactInventoryView = lazy(() =>
+  import('../release-bundles/artifact-inventory-view').then((module) => ({
+    default: module.ArtifactInventoryView,
+  })),
 )
 
 const { Text } = Typography
@@ -21,69 +21,6 @@ const loadingFallback = (
     <Spin />
   </div>
 )
-
-function ArtifactSummaryView({ english }: { english: boolean }) {
-  const bundlesQuery = useQuery(deliveryQueries.releaseBundles.list())
-  const bundles = bundlesQuery.data ?? []
-
-  if (bundlesQuery.isLoading) {
-    return loadingFallback
-  }
-  if (bundlesQuery.isError) {
-    return (
-      <ContextFeedback
-        showIcon
-        type="error"
-        title={english ? 'Unable to read artifact summaries' : '无法读取制品摘要'}
-        action={
-          <Button size="small" onClick={() => void bundlesQuery.refetch()}>
-            {english ? 'Retry' : '重试'}
-          </Button>
-        }
-      />
-    )
-  }
-
-  return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <ContextFeedback
-        showIcon
-        type="info"
-        title={
-          english
-            ? 'Version bundle artifact summary. Non-image artifact filtering is not available yet.'
-            : '当前展示版本包制品摘要；非镜像制品筛选尚未接入。'
-        }
-      />
-      <List
-        dataSource={bundles}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={english ? 'No version bundles yet' : '暂无可展示的版本包制品'}
-            />
-          ),
-        }}
-        renderItem={(bundle) => (
-          <List.Item key={bundle.id}>
-            <Space orientation="vertical" size={2} style={{ width: '100%' }}>
-              <Space size={8} wrap>
-                <Text strong>{bundle.version}</Text>
-                <StatusTag value={bundle.status} />
-              </Space>
-              <Text type="secondary">
-                {bundle.applicationId}
-                {bundle.applicationEnvironmentId ? ` · ${bundle.applicationEnvironmentId}` : ''}
-              </Text>
-              <Text code>{summarizeReleaseBundleArtifact(bundle)}</Text>
-            </Space>
-          </List.Item>
-        )}
-      />
-    </Space>
-  )
-}
 
 function ChannelDistributionView({
   english,
@@ -97,7 +34,9 @@ function ChannelDistributionView({
       image={Empty.PRESENTED_IMAGE_SIMPLE}
       description={
         <Space orientation="vertical" size={8}>
-          <Text>{english ? 'Channel distribution is not connected yet.' : '渠道分发暂未接入。'}</Text>
+          <Text>
+            {english ? 'Channel distribution is not connected yet.' : '渠道分发暂未接入。'}
+          </Text>
           <Text type="secondary">
             {english
               ? 'Confirm the artifact summary in version bundles before configuring distribution channels.'
@@ -150,13 +89,20 @@ export function ArtifactCenterHub() {
         {
           key: 'artifacts',
           label: english ? 'Artifact List' : '制品清单',
-          children: <ArtifactSummaryView english={english} />,
+          children: (
+            <Suspense fallback={loadingFallback}>
+              <ArtifactInventoryView />
+            </Suspense>
+          ),
         },
         {
           key: 'channels',
           label: english ? 'Channel Distribution' : '渠道分发',
           children: (
-            <ChannelDistributionView english={english} onOpenBundles={() => changeView('bundles')} />
+            <ChannelDistributionView
+              english={english}
+              onOpenBundles={() => changeView('bundles')}
+            />
           ),
         },
       ]}

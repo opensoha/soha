@@ -39,14 +39,14 @@ func TestPlatformFloorPolicyWrites(t *testing.T) {
 	}{
 		{name: "create keys", next: &sohaapi.DeliveryFloorPolicy{RequiredTestPlanKeys: []string{" Smoke ", "smoke", "E2E"}}},
 		{name: "create IDs rejected", next: &sohaapi.DeliveryFloorPolicy{RequiredTestPlanIDs: []string{"legacy"}}, invalid: true},
-		{name: "create signature rejected", next: &sohaapi.DeliveryFloorPolicy{RequireSignedBundle: true}, invalid: true},
+		{name: "create requires signature", next: &sohaapi.DeliveryFloorPolicy{RequireSignedBundle: true}},
 		{name: "update preserves subset of legacy IDs and signature", update: true,
 			current: &sohaapi.DeliveryFloorPolicy{RequiredTestPlanIDs: []string{"legacy", "removed"}, RequireSignedBundle: true},
 			next:    &sohaapi.DeliveryFloorPolicy{RequiredTestPlanIDs: []string{"legacy"}, RequireSignedBundle: true, RequiredTestPlanKeys: []string{"E2E", "smoke", "SMOKE"}}},
 		{name: "update clears legacy IDs and signature", update: true, current: &sohaapi.DeliveryFloorPolicy{RequiredTestPlanIDs: []string{"legacy"}, RequireSignedBundle: true}},
 		{name: "update rejects a new ID", update: true, current: &sohaapi.DeliveryFloorPolicy{RequiredTestPlanIDs: []string{"legacy"}},
 			next: &sohaapi.DeliveryFloorPolicy{RequiredTestPlanIDs: []string{"legacy", "new"}}, invalid: true},
-		{name: "update rejects enabling signature", update: true, next: &sohaapi.DeliveryFloorPolicy{RequireSignedBundle: true}, invalid: true},
+		{name: "update enables signature", update: true, next: &sohaapi.DeliveryFloorPolicy{RequireSignedBundle: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			version := time.Unix(200, 0)
@@ -73,7 +73,10 @@ func TestPlatformFloorPolicyWrites(t *testing.T) {
 			if err != nil || repo.writes != 1 || (tc.update && !repo.expectedVersion.Equal(version)) {
 				t.Fatalf("policy write err = %v, writes = %d, version = %v", err, repo.writes, repo.expectedVersion)
 			}
-			if tc.next != nil && !slices.Equal(got.FloorPolicy.RequiredTestPlanKeys, []string{"e2e", "smoke"}) {
+			if tc.next != nil && got.FloorPolicy.RequireSignedBundle != tc.next.RequireSignedBundle {
+				t.Fatalf("written signature requirement = %v", got.FloorPolicy.RequireSignedBundle)
+			}
+			if tc.next != nil && len(tc.next.RequiredTestPlanKeys) > 0 && !slices.Equal(got.FloorPolicy.RequiredTestPlanKeys, []string{"e2e", "smoke"}) {
 				t.Fatalf("written test keys = %v", got.FloorPolicy.RequiredTestPlanKeys)
 			}
 		})
@@ -91,10 +94,10 @@ func TestApplicationEnvironmentSignedBundleTransitions(t *testing.T) {
 	), nil, nil)
 	floor := &sohaapi.DeliveryFloorPolicy{RequireSignedBundle: true, RequiredTestPlanIDs: []string{"app-plan"}}
 	input := domaincatalog.ApplicationEnvironmentInput{ApplicationID: "app", EnvironmentID: "env", ReleasePolicy: domaincatalog.ReleasePolicy{FloorPolicy: floor}}
-	if _, err := service.CreateApplicationEnvironment(t.Context(), principal, input); !errors.Is(err, apperrors.ErrInvalidArgument) {
+	if _, err := service.CreateApplicationEnvironment(t.Context(), principal, input); err != nil {
 		t.Fatalf("signed create = %v", err)
 	}
-	if _, err := service.UpdateApplicationEnvironment(t.Context(), principal, "binding", input); !errors.Is(err, apperrors.ErrInvalidArgument) {
+	if _, err := service.UpdateApplicationEnvironment(t.Context(), principal, "binding", input); err != nil {
 		t.Fatalf("new signature on update = %v", err)
 	}
 	binding := repo.applicationEnvironments["binding"]

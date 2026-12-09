@@ -22,6 +22,22 @@ func platformTemplateExecutionCommands(source *domainapp.BuildSource, metadata m
 		"IMAGE_REF": imageRef, "CONTEXT_DIR": firstNonEmptyString(configString(source, "contextDir"), "."),
 		"DOCKERFILE_PATH": firstNonEmptyString(configString(source, "dockerfilePath"), "Dockerfile"),
 	})
+	outputKind := domainapp.EffectiveBuildSourceOutputKind(source)
+	nonOCI := domainapp.IsNonOCIOutputKind(outputKind)
+	environment := values
+	if nonOCI {
+		spec, err := domainapp.ArtifactOutputConfiguration(source.Config, outputKind)
+		if err != nil {
+			return nil, err
+		}
+		outputValues := map[string]any{
+			"ARTIFACT_OUTPUT_KIND": outputKind,
+			"ARTIFACT_VERSION":     firstNonEmptyString(metadataString(metadata, "imageTag"), "latest"),
+			"ARTIFACT_PATHS":       strings.Join(spec.OutputPaths, ","),
+		}
+		maps.Copy(literals, outputValues)
+		environment = mergeBuildMetadata(maps.Clone(values), outputValues)
+	}
 	commands := valueStringSlice(metadata["buildTemplateCommands"])
 	if raw, ok := metadata["buildTemplateCommands"].([]any); ok {
 		commands = nonEmptyStrings(raw)
@@ -37,7 +53,7 @@ func platformTemplateExecutionCommands(source *domainapp.BuildSource, metadata m
 		metadata["renderedDockerfile"] = rendered
 		// Refuse an existing file or checkout symlink instead of overwriting it.
 		prepare = append(prepare, "(set -C; printf '%s\\n' "+shellQuote(rendered)+" > "+shellQuote(dockerfile)+")")
-		if len(commands) == 0 {
+		if len(commands) == 0 && !nonOCI {
 			copySource := *source
 			copySource.Config = mergeBuildMetadata(maps.Clone(source.Config), map[string]any{"dockerfilePath": dockerfile})
 			if configString(&copySource, "builderKind") == "" {
@@ -58,7 +74,7 @@ func platformTemplateExecutionCommands(source *domainapp.BuildSource, metadata m
 		if err != nil {
 			return nil, templateInputError()
 		}
-		prepare = append(prepare, buildTemplateEnvironment(values)+rendered)
+		prepare = append(prepare, buildTemplateEnvironment(environment)+rendered)
 	}
 	return prepare, nil
 }

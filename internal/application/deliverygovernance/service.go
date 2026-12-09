@@ -44,15 +44,20 @@ type TestRunEvidenceReader interface {
 	ListTestRuns(context.Context, domaintest.TestRunFilter) ([]domaintest.TestRun, error)
 }
 
+type SigningKeyReader interface {
+	GetSigningKeyByKeyID(context.Context, string) (domaindelivery.SigningKey, error)
+}
+
 type testPlanReader interface {
 	ListTestPlans(context.Context, domaintest.TestPlanFilter) ([]domaintest.TestPlan, error)
 }
 
 type Service struct {
-	evidence  EvidenceReader
-	audit     AuditRecorder
-	testRuns  TestRunEvidenceReader
-	testPlans testPlanReader
+	evidence    EvidenceReader
+	audit       AuditRecorder
+	testRuns    TestRunEvidenceReader
+	testPlans   testPlanReader
+	signingKeys SigningKeyReader
 }
 
 func New(evidence EvidenceReader, audit AuditRecorder) (*Service, error) {
@@ -71,6 +76,13 @@ func (s *Service) SetTestRunReader(reader TestRunEvidenceReader) {
 	}
 	s.testRuns = reader
 	s.testPlans, _ = reader.(testPlanReader)
+}
+
+func (s *Service) SetSigningKeyReader(reader SigningKeyReader) {
+	if isNil(reader) {
+		reader = nil
+	}
+	s.signingKeys = reader
 }
 
 func (s *Service) ResolveTestPlanIDsByKeys(ctx context.Context, appID string, keys []string) ([]string, []string, error) {
@@ -189,10 +201,20 @@ func (s *Service) EvaluateReadOnly(ctx context.Context, req Request) (Decision, 
 	}
 	decision.ReleaseBundleID = strings.TrimSpace(req.ReleaseBundleID)
 	if req.RequireSignedBundle {
-		decision.block(SignatureVerificationUnavailable)
-		return decision, nil
+		if s.signingKeys == nil {
+			decision.block(SignatureVerificationUnavailable)
+			if decision.ReleaseBundleID == "" {
+				decision.requireTestPlans(req.RequiredTestPlanIDs, nil)
+			}
+			return decision, nil
+		}
+		if decision.ReleaseBundleID == "" {
+			decision.block("releaseBundleId is required for a signed release")
+			decision.requireTestPlans(req.RequiredTestPlanIDs, nil)
+			return decision, nil
+		}
 	}
-	if req.RequiresValidation || len(req.RequiredTestPlanIDs) > 0 {
+	if req.RequireSignedBundle || req.RequiresValidation || len(req.RequiredTestPlanIDs) > 0 {
 		if decision.ReleaseBundleID == "" {
 			decision.block("releaseBundleId is required for a governed release")
 			decision.requireTestPlans(req.RequiredTestPlanIDs, nil)
@@ -223,6 +245,15 @@ func (s *Service) evaluateCandidate(ctx context.Context, decision *Decision, req
 		decision.block("candidate artifact digest has changed since the delivery plan was frozen")
 	}
 
+	if req.RequireSignedBundle {
+		reason, err := s.evaluateBundleSignature(ctx, bundle)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			decision.block(reason)
+		}
+	}
 	if err := s.evaluateTestRuns(ctx, decision, req, bundle); err != nil {
 		return err
 	}
@@ -238,6 +269,23 @@ func (s *Service) evaluateCandidate(ctx context.Context, decision *Decision, req
 	}
 	evaluateCandidateArtifacts(decision, req, bundle, artifacts)
 	return nil
+}
+
+func (s *Service) evaluateBundleSignature(ctx context.Context, bundle domaindelivery.ReleaseBundle) (string, error) {
+	if strings.TrimSpace(bundle.SignatureKeyID) == "" || strings.TrimSpace(bundle.SignaturePayload) == "" {
+		return "bundle_signature_missing: release bundle is not cryptographically signed", nil
+	}
+	key, err := s.signingKeys.GetSigningKeyByKeyID(ctx, bundle.SignatureKeyID)
+	if err != nil && !errors.Is(err, apperrors.ErrNotFound) {
+		return "", fmt.Errorf("get bundle signing key: %w", err)
+	}
+	if err != nil || !key.Enabled || (key.ApplicationID != "" && key.ApplicationID != bundle.ApplicationID) {
+		return "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope", nil
+	}
+	if err := domaindelivery.VerifyEd25519BundleSignature(key.PublicKeyPEM, bundle.ApplicationID, bundle.EffectiveManifestDigest(), bundle.SignaturePayload); err != nil {
+		return "bundle_signature_invalid: cryptographic signature verification failed", nil
+	}
+	return "", nil
 }
 
 func (s *Service) sourceBundleID(ctx context.Context, req Request, bundle domaindelivery.ReleaseBundle) (string, error) {

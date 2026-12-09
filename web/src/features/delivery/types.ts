@@ -115,6 +115,9 @@ export interface ReleaseBoardListParams {
 export interface ReleaseBundleListParams {
   applicationId?: string
   applicationEnvironmentId?: string
+  artifactKind?: 'oci_image' | 'file_artifact' | 'app_package'
+  digest?: string
+  search?: string
   offset?: number
   status?: string
   limit?: number

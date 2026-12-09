@@ -122,6 +122,7 @@ func nonPlatformMutationSecuritySurface(method, path string) (nonPlatformMutatio
 
 var nonPlatformMutationSecurityClassifiers = []func(string, string) (nonPlatformMutationSecuritySurfaceEntry, bool){
 	networkSecurityMutationSurface,
+	deliveryArtifactMutationSecuritySurface,
 	deliveryMutationSecuritySurface,
 	monitoringMutationSecuritySurface,
 	runtimeMutationSecuritySurface,
@@ -311,6 +312,30 @@ func companionMutationSecuritySurface(_ string, path string) (nonPlatformMutatio
 		return nonPlatformMutationEntry("CompanionProfile", "reset", appaccess.PermObserveAIChatUse, false), true
 	}
 	return nonPlatformMutationSecuritySurfaceEntry{}, false
+}
+
+func deliveryArtifactMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	action := nonPlatformMutationAction(method, path)
+	switch method + " " + path {
+	case "POST /api/v1/delivery/release-bundles/:bundleID/promote":
+		return nonPlatformMutationEntry("ReleaseBundle", "promote", appaccess.PermDeliveryReleasesTrigger, true), true
+	case "POST /api/v1/delivery/release-bundles/:bundleID/signature":
+		return nonPlatformMutationSecuritySurfaceEntry{
+			ResourceKind: "ReleaseBundle", Action: "attach-signature",
+			PermissionKey:     appaccess.PermDeliveryBuildsTrigger + "|" + appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update"),
+			DynamicPermission: true, ScopeRequired: true,
+		}, true
+	case "POST /api/v1/delivery/signing-keys", "DELETE /api/v1/delivery/signing-keys/:keyID":
+		return nonPlatformMutationSecuritySurfaceEntry{
+			ResourceKind: "DeliverySigningKey", Action: action, PermissionKey: appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, action), ScopeRequired: true,
+		}, true
+	case "PUT /api/v1/delivery/runner-identities/:agentID", "DELETE /api/v1/delivery/runner-identities/:agentID":
+		return nonPlatformMutationSecuritySurfaceEntry{
+			ResourceKind: "DeliveryRunnerIdentity", Action: action, PermissionKey: appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, action),
+		}, true
+	default:
+		return nonPlatformMutationSecuritySurfaceEntry{}, false
+	}
 }
 
 func deliveryMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {

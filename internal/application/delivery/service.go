@@ -169,6 +169,8 @@ type Service struct {
 	operations          OperationRecorder
 	governance          *deliverygovernance.Service
 	testPlanKeys        TestPlanKeyResolver
+	artifactStorage     ArtifactObjectReader
+	testRunTraceReader  TestRunTraceReader
 	logs                LogRuntime
 	logTickets          LogStreamTicketIssuer
 	manifestPackages    ManifestPackageWriter

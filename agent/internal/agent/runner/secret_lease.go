@@ -2,8 +2,11 @@ package runner
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
+	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -60,6 +63,15 @@ func secretEnvironment(ctx context.Context) []string {
 	if len(values) == 0 {
 		return nil
 	}
+	signing, _ := ctx.Value(signingSecretsContextKey{}).(commandSigningSecrets)
+	if len(signing.files) > 0 {
+		values = maps.Clone(values)
+		for alias, path := range signing.files {
+			values[alias+"_FILE"] = path
+			values["SOHA_SIGNING_DIR"] = filepath.Dir(path)
+			delete(values, alias)
+		}
+	}
 	aliases := make([]string, 0, len(values))
 	for alias := range values {
 		aliases = append(aliases, alias)
@@ -67,6 +79,9 @@ func secretEnvironment(ctx context.Context) []string {
 	sort.Strings(aliases)
 	aliasSet := make(map[string]struct{}, len(aliases))
 	for _, alias := range aliases {
+		aliasSet[alias] = struct{}{}
+	}
+	for alias := range signing.files {
 		aliasSet[alias] = struct{}{}
 	}
 	environment := make([]string, 0, len(os.Environ())+len(aliases))
@@ -87,6 +102,7 @@ func redactResolvedSecretValues(ctx context.Context, value any) any {
 	if len(values) == 0 {
 		return value
 	}
+	signing, _ := ctx.Value(signingSecretsContextKey{}).(commandSigningSecrets)
 	switch typed := value.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(typed))
@@ -110,18 +126,19 @@ func redactResolvedSecretValues(ctx context.Context, value any) any {
 	case []string:
 		out := make([]string, 0, len(typed))
 		for _, item := range typed {
-			out = append(out, redactResolvedSecretText(values, item))
+			out = append(out, redactResolvedSecretText(values, item, signing.decoded...))
 		}
 		return out
 	case string:
-		return redactResolvedSecretText(values, typed)
+		return redactResolvedSecretText(values, typed, signing.decoded...)
 	default:
 		return typed
 	}
 }
 
-func redactResolvedSecretText(values map[string]string, text string) string {
-	secrets := make([]string, 0, len(values))
+func redactResolvedSecretText(values map[string]string, text string, decoded ...string) string {
+	secrets := make([]string, 0, len(values)+len(decoded))
+	secrets = append(secrets, decoded...)
 	for _, value := range values {
 		if value != "" {
 			secrets = append(secrets, value)
@@ -138,4 +155,107 @@ func redactResolvedSecretText(values map[string]string, text string) string {
 		text = strings.ReplaceAll(text, secret, "[REDACTED]")
 	}
 	return text
+}
+
+type signingSecretsContextKey struct{}
+
+type commandSigningSecrets struct {
+	files   map[string]string
+	decoded []string
+}
+
+type signingSecretDirectory struct {
+	path    string
+	secrets []*os.File
+}
+
+func prepareSigningSecrets(ctx context.Context, rawAliases any) (context.Context, signingSecretDirectory, error) {
+	aliases := valueAsStringSlice(rawAliases)
+	if len(aliases) == 0 {
+		return ctx, signingSecretDirectory{}, nil
+	}
+	values, _ := ctx.Value(secretValuesContextKey{}).(map[string]string)
+	if _, exists := values["SOHA_SIGNING_DIR"]; exists {
+		return ctx, signingSecretDirectory{}, fmt.Errorf("signing secret alias conflicts with SOHA_SIGNING_DIR")
+	}
+	dir, err := os.MkdirTemp("", "soha-signing-*")
+	if err != nil {
+		return ctx, signingSecretDirectory{}, fmt.Errorf("create signing secret directory: %w", err)
+	}
+	directory := signingSecretDirectory{path: dir}
+	signing := commandSigningSecrets{files: make(map[string]string, len(aliases))}
+	for _, alias := range aliases {
+		if _, exists := signing.files[alias]; exists {
+			continue
+		}
+		decoded, file, err := writeSigningSecretFile(&directory, values, alias)
+		if err != nil {
+			secureWipeDir(directory)
+			return ctx, signingSecretDirectory{}, err
+		}
+		signing.files[alias] = file
+		if decoded != "" {
+			signing.decoded = append(signing.decoded, decoded)
+		}
+	}
+	return context.WithValue(ctx, signingSecretsContextKey{}, signing), directory, nil
+}
+
+func writeSigningSecretFile(directory *signingSecretDirectory, values map[string]string, alias string) (string, string, error) {
+	value, ok := values[alias]
+	if !validSecretEnvironmentAlias(alias) || !ok || value == "" {
+		return "", "", fmt.Errorf("requested signing secret is unavailable")
+	}
+	if _, exists := values[alias+"_FILE"]; exists {
+		return "", "", fmt.Errorf("signing file environment name conflicts with a secret alias")
+	}
+	content := []byte(value)
+	var decoded string
+	if encoded, ok := strings.CutPrefix(value, "base64:"); ok {
+		var err error
+		content, err = base64.StdEncoding.DecodeString(encoded)
+		if err != nil || len(content) == 0 {
+			return "", "", fmt.Errorf("invalid base64 signing secret")
+		}
+		decoded = string(content)
+	}
+	defer clear(content)
+	path := filepath.Join(directory.path, alias+".secret")
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return "", "", fmt.Errorf("create signing secret file: %w", err)
+	}
+	directory.secrets = append(directory.secrets, file)
+	if _, err := file.Write(content); err != nil {
+		return "", "", fmt.Errorf("write signing secret file: %w", err)
+	}
+	return decoded, path, nil
+}
+
+func secureWipeDir(directory signingSecretDirectory) {
+	if directory.path == "" {
+		return
+	}
+	for _, file := range directory.secrets {
+		wipeSigningSecretFile(file)
+	}
+	_ = os.RemoveAll(directory.path)
+}
+
+func wipeSigningSecretFile(file *os.File) {
+	// Retain the original descriptor so a renamed or replaced path cannot redirect the wipe.
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return
+	}
+	var zeros [4096]byte
+	for offset := int64(0); offset < info.Size(); {
+		n, err := file.WriteAt(zeros[:min(int64(len(zeros)), info.Size()-offset)], offset)
+		if err != nil {
+			break
+		}
+		offset += int64(n)
+	}
+	_ = file.Sync()
 }

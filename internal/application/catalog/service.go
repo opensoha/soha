@@ -147,8 +147,8 @@ func (s *Service) UpdateEnvironment(ctx context.Context, principal domainidentit
 }
 
 func validatePlatformFloor(next, current *sohaapi.DeliveryFloorPolicy) (*sohaapi.DeliveryFloorPolicy, error) {
-	if err := validateSignedBundleFloor(next, current); err != nil || next == nil {
-		return next, err
+	if next == nil {
+		return nil, nil
 	}
 	previous := domaincatalog.EffectiveFloorPolicy(domaincatalog.Environment{FloorPolicy: current}, domaincatalog.ApplicationEnvironment{})
 	for _, id := range next.RequiredTestPlanIDs {
@@ -161,18 +161,8 @@ func validatePlatformFloor(next, current *sohaapi.DeliveryFloorPolicy) (*sohaapi
 	return &normalized, nil
 }
 
-func validateSignedBundleFloor(next, current *sohaapi.DeliveryFloorPolicy) error {
-	if next != nil && next.RequireSignedBundle && (current == nil || !current.RequireSignedBundle) {
-		return fmt.Errorf("%w: requireSignedBundle cannot be enabled until cryptographic bundle signature verification is available", apperrors.ErrInvalidArgument)
-	}
-	return nil
-}
-
 func validateBindingFloorUpdate(input *domaincatalog.ApplicationEnvironmentInput, current domaincatalog.ApplicationEnvironment) error {
 	floor := input.ReleasePolicy.FloorPolicy
-	if err := validateSignedBundleFloor(floor, current.ReleasePolicy.FloorPolicy); err != nil {
-		return err
-	}
 	if floor != nil && floor.RequireSignedBundle {
 		if input.ExpectedUpdatedAt != nil && !input.ExpectedUpdatedAt.Equal(current.UpdatedAt) {
 			return fmt.Errorf("%w: application environment changed; reload before saving", apperrors.ErrConflict)
@@ -295,9 +285,6 @@ func (s *Service) CreateApplicationEnvironment(ctx context.Context, principal do
 		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("%w: applicationId and environmentId are required", apperrors.ErrInvalidArgument)
 	}
 	if err := s.authorizeApplicationEnvironmentInput(ctx, principal, domainaccess.ActionCreate, input); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
-	if err := validateSignedBundleFloor(input.ReleasePolicy.FloorPolicy, nil); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
 	prepared, err := s.prepareTargetServiceMappings(ctx, principal, input, domaincatalog.ApplicationEnvironment{})

@@ -1,12 +1,20 @@
 package routes
 
 import (
+	"net/http"
+	"path"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
+)
+
+const (
+	deliveryUploadTicketPath   = "/artifact-uploads/:ticketID"
+	deliveryUploadPartPath     = deliveryUploadTicketPath + "/parts/:partNumber"
+	deliveryUploadCompletePath = deliveryUploadTicketPath + "/complete"
 )
 
 func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependencies) {
@@ -139,5 +147,25 @@ func registerDeliveryUploadRoutes(v1 *gin.RouterGroup, deps Dependencies) {
 	}
 	delivery := v1.Group("/delivery", apiMiddleware.RequireModule(deps.ModuleState, "delivery"))
 	delivery.POST("/execution-tasks/:taskID/artifact-upload-tickets", deps.DeliveryTesting.IssueUploadTicket)
-	delivery.PUT("/artifact-uploads/:ticketID", deps.DeliveryTesting.CompleteUploadTicket)
+	delivery.PUT(deliveryUploadTicketPath, deps.DeliveryTesting.CompleteUploadTicket)
+	delivery.PUT(deliveryUploadPartPath, deps.DeliveryTesting.UploadTicketPart)
+	delivery.POST(deliveryUploadCompletePath, deps.DeliveryTesting.CompleteChunkedUploadTicket)
+}
+
+func deliveryUploadPrincipalMiddleware(basePath string, principal gin.HandlerFunc) gin.HandlerFunc {
+	delivery := path.Join(basePath, "delivery")
+	return func(c *gin.Context) {
+		// Upload handlers authenticate the ticket credential, including its Bearer form.
+		switch c.FullPath() {
+		case delivery + deliveryUploadTicketPath, delivery + deliveryUploadPartPath:
+			if c.Request.Method == http.MethodPut {
+				return
+			}
+		case delivery + deliveryUploadCompletePath:
+			if c.Request.Method == http.MethodPost {
+				return
+			}
+		}
+		principal(c)
+	}
 }

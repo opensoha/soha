@@ -595,12 +595,12 @@ func TestDeliveryTestingRoutesMatchOpenAPI(t *testing.T) {
 	protected, runner := gin.New(), gin.New()
 	registerDeliveryTestingRoutes(protected.Group(base), deps.DeliveryTesting)
 	registerDeliveryUploadRoutes(runner.Group(base), deps)
-	parameters := strings.NewReplacer(":testPlanID", "{testPlanID}", ":testRunID", "{testRunID}", ":taskID", "{taskID}", ":ticketID", "{ticketID}")
+	parameters := strings.NewReplacer(":testPlanID", "{testPlanID}", ":testRunID", "{testRunID}", ":taskID", "{taskID}", ":ticketID", "{ticketID}", ":partNumber", "{partNumber}")
 	for _, surface := range []struct {
 		router *gin.Engine
 		public bool
 		count  int
-	}{{protected, false, 13}, {runner, true, 2}} {
+	}{{protected, false, 13}, {runner, true, 4}} {
 		if routes := surface.router.Routes(); len(routes) != surface.count {
 			t.Fatalf("public=%t: got %d testing routes, want %d", surface.public, len(routes), surface.count)
 		}
@@ -1108,6 +1108,36 @@ func TestRegisterPublicRoutesKeepsConnectorEventSinkWhenAIGatewayDisabled(t *tes
 	t.Fatal("POST /api/v1/connectors/events should remain registered for runtime gating")
 }
 
+func TestDeliveryChunkedUploadBearerReachesTicketHandlers(t *testing.T) {
+	cfg := allRoutesEnabledConfig()
+	cfg.HTTP.BasePath = "/api/v1"
+	deps := routeTestDependencies()
+	deps.Authn = sshAgentUserParser{}
+	router := New(cfg, nil, deps).Handler
+
+	for _, tc := range []struct {
+		name, method, path, token, cacheControl string
+		status                                  int
+	}{
+		{"put part with ticket", http.MethodPut, "/artifact-uploads/ticket-1/parts/1", "upload", "no-store", http.StatusServiceUnavailable},
+		{"complete with ticket", http.MethodPost, "/artifact-uploads/ticket-1/complete", "upload", "no-store", http.StatusServiceUnavailable},
+		{"complete without ticket", http.MethodPost, "/artifact-uploads/ticket-1/complete", "", "no-store", http.StatusUnauthorized},
+		{"protected download with ticket", http.MethodGet, "/artifacts/artifact-1/download", "upload", "", http.StatusUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request := httptest.NewRequest(tc.method, cfg.HTTP.BasePath+"/delivery"+tc.path, nil)
+			if tc.token != "" {
+				request.Header.Set("Authorization", "Bearer "+tc.token)
+			}
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			if response.Code != tc.status || response.Header().Get("Cache-Control") != tc.cacheControl {
+				t.Fatalf("status = %d, Cache-Control = %q, body = %s", response.Code, response.Header().Get("Cache-Control"), response.Body)
+			}
+		})
+	}
+}
+
 func TestDisabledModulesRejectNewRunnerClaimsButKeepCompletionRoutesReachable(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -1133,6 +1163,8 @@ func TestDisabledModulesRejectNewRunnerClaimsButKeepCompletionRoutesReachable(t 
 		{name: "delivery claim", method: http.MethodPost, path: "/api/v1/delivery/execution-tasks/claim", claim: true},
 		{name: "delivery upload ticket", method: http.MethodPost, path: "/api/v1/delivery/execution-tasks/task-1/artifact-upload-tickets", claim: true},
 		{name: "delivery artifact upload", method: http.MethodPut, path: "/api/v1/delivery/artifact-uploads/ticket-1", claim: true},
+		{name: "delivery artifact part upload", method: http.MethodPut, path: "/api/v1/delivery/artifact-uploads/ticket-1/parts/1", claim: true},
+		{name: "delivery chunked upload completion", method: http.MethodPost, path: "/api/v1/delivery/artifact-uploads/ticket-1/complete", claim: true},
 		{name: "docker claim", method: http.MethodPost, path: "/api/v1/docker/operations/claim", claim: true},
 		{name: "agent run claim", method: http.MethodPost, path: "/api/v1/copilot/agent-runs/claim", claim: true},
 		{name: "delivery callback", method: http.MethodPost, path: "/api/v1/delivery/execution-callbacks"},

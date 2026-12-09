@@ -597,6 +597,13 @@ func (r *Runner) execute(ctx context.Context, task ExecutionTask) {
 		r.metrics.markOutcome(metricScopeExecution, "failed")
 		return
 	}
+	secretCtx, signingDir, err := prepareSigningSecrets(secretCtx, task.Payload["signingSecretAliases"])
+	if err != nil {
+		r.finalCallback(ctx, task, "failed", map[string]any{"error": err.Error(), "agentId": agentID})
+		r.metrics.markOutcome(metricScopeExecution, "failed")
+		return
+	}
+	defer secureWipeDir(signingDir)
 	task.SecretLease = nil
 	ctx = secretCtx
 	taskCtx, cancelTask := r.executionTaskContext(ctx, task)
@@ -687,13 +694,41 @@ func (r *Runner) executeWorkspaceCommands(ctx, taskCtx context.Context, task Exe
 			return
 		}
 	}
-	workspaceArtifacts := collectWorkspaceArtifacts(workspacePath, parseWorkspaceSpec(task).ArtifactFiles)
+	r.finishWorkspaceBuild(ctx, taskCtx, task, commands, agentID, workspacePath)
+}
 
+func (r *Runner) finishWorkspaceBuild(ctx, taskCtx context.Context, task ExecutionTask, commands []string, agentID, workspacePath string) {
 	payload := map[string]any{
 		"agentId":       agentID,
 		"completedAt":   time.Now().UTC().Format(time.RFC3339),
 		"workspacePath": workspacePath,
 	}
+	if outputKind := nonOCIBuildOutputKind(task); outputKind != "" {
+		files, err := r.uploadWorkspaceBuildArtifacts(taskCtx, task, workspacePath, outputKind)
+		if err != nil {
+			r.updateActiveTask(task.ID, func(item *ActiveTask) {
+				item.Status = "failed"
+				item.StopReason = err.Error()
+			})
+			r.finalCallback(ctx, task, "failed", extendMap(payload, map[string]any{"error": err.Error(), "failureStage": "artifact_upload"}))
+			r.metrics.markOutcome(metricScopeExecution, "failed")
+			return
+		}
+		payload["outputKind"], payload["packageFiles"], payload["artifacts"] = outputKind, files, files
+	} else {
+		addWorkspaceImageResult(task, commands, workspacePath, payload)
+	}
+	r.updateActiveTask(task.ID, func(item *ActiveTask) {
+		item.Status = "completed"
+		item.CurrentCommand = ""
+		item.StopReason = ""
+	})
+	r.finalCallback(ctx, task, "completed", payload)
+	r.metrics.markOutcome(metricScopeExecution, "completed")
+}
+
+func addWorkspaceImageResult(task ExecutionTask, commands []string, workspacePath string, payload map[string]any) {
+	workspaceArtifacts := collectWorkspaceArtifacts(workspacePath, parseWorkspaceSpec(task).ArtifactFiles)
 	if image := resolveImageFromCommands(task.Payload, commands); image != "" {
 		payload["image"] = image
 		if digest := imageDigestFromWorkspaceArtifacts(workspacePath, workspaceArtifacts); digest != "" {
@@ -705,13 +740,6 @@ func (r *Runner) executeWorkspaceCommands(ctx, taskCtx context.Context, task Exe
 	if len(workspaceArtifacts) > 0 {
 		payload["workspaceArtifacts"] = workspaceArtifacts
 	}
-	r.updateActiveTask(task.ID, func(item *ActiveTask) {
-		item.Status = "completed"
-		item.CurrentCommand = ""
-		item.StopReason = ""
-	})
-	r.finalCallback(ctx, task, "completed", payload)
-	r.metrics.markOutcome(metricScopeExecution, "completed")
 }
 
 func (r *Runner) executeTestPlan(ctx, taskCtx context.Context, task ExecutionTask, commands []string) {
@@ -2019,6 +2047,9 @@ func (r *Runner) prepareWorkspace(ctx context.Context, task ExecutionTask) (stri
 		if !info.IsDir() {
 			return workspacePath, "", nil, logs, fmt.Errorf("commandDir %s is not a directory", commandDir)
 		}
+	}
+	if nonOCIBuildOutputKind(task) != "" {
+		return workspacePath, commandDir, nil, logs, nil
 	}
 	return workspacePath, commandDir, collectWorkspaceArtifacts(workspacePath, spec.ArtifactFiles), logs, nil
 }

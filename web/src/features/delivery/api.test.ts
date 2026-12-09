@@ -4,6 +4,7 @@ import { deliveryApi, deliveryRuntimeDetailPath } from './api'
 const apiMocks = vi.hoisted(() => ({
   delete: vi.fn(),
   get: vi.fn(),
+  getBlob: vi.fn(),
   getEnvelope: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
@@ -13,6 +14,17 @@ vi.mock('@/services/api-client', () => ({ api: apiMocks }))
 
 describe('deliveryApi', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it('downloads artifacts through the authenticated blob client without duplicating the API base', async () => {
+    const blob = new Blob(['artifact'])
+    apiMocks.getBlob.mockResolvedValue(blob)
+
+    expect(deliveryApi.artifacts.downloadUrl('artifact/a')).toBe(
+      '/api/v1/delivery/artifacts/artifact%2Fa/download',
+    )
+    await expect(deliveryApi.artifacts.download('artifact/a')).resolves.toBe(blob)
+    expect(apiMocks.getBlob).toHaveBeenCalledWith('/delivery/artifacts/artifact%2Fa/download')
+  })
 
   it('uses explicit mapping endpoints so older servers cannot silently create services', async () => {
     apiMocks.post.mockResolvedValue({ data: {} })

@@ -1320,10 +1320,14 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 		panic(fmt.Errorf("build delivery governance service: %w", governanceErr))
 	}
 	governanceService.SetTestRunReader(repos.deliveryTestRepository)
+	governanceService.SetSigningKeyReader(repos.deliveryRepository)
 	deliveryService.SetGovernance(governanceService)
 	deliveryService.SetTestPlanKeyResolver(governanceService)
+	deliveryService.SetTestRunTraceReader(repos.deliveryTestRepository)
+	core.executionService.SetRunnerIdentityReader(repos.deliveryRepository)
 	if core.softwareObjectStore != nil {
 		core.executionService.SetUploadTicketStorage(core.softwareObjectStore)
+		deliveryService.SetArtifactObjectStorage(core.softwareObjectStore)
 	}
 	deliveryTestService := newDeliveryTestService(infra, repos, core, deliveryService)
 	deliveryTestService.SetGovernanceEvaluator(governanceService)

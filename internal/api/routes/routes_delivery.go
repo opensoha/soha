@@ -12,10 +12,24 @@ func registerDeliveryRoutes(protected gin.IRoutes, cfg cfgpkg.Config, deps Depen
 	registerDeliveryCatalogRoutes(protected, deps)
 	registerDeliveryApplicationRoutes(protected, deps)
 	registerDeliveryExecutionRoutes(protected, deps)
+	registerDeliveryArtifactRoutes(protected, deps.Delivery)
 	registerDeliveryBatchRoutes(protected, deps)
 	registerDeliveryTestingRoutes(protected, deps.DeliveryTesting)
 	registerDeliveryTriggerRoutes(protected, deps)
 	registerTemplateUpdateRoutes(protected, deps)
+}
+
+func registerDeliveryArtifactRoutes(protected gin.IRoutes, handler *apiHandlers.DeliveryHandler) {
+	protected.POST("/delivery/release-bundles/:bundleID/promote", handler.PromoteReleaseBundle)
+	protected.POST("/delivery/release-bundles/:bundleID/signature", handler.AttachReleaseBundleSignature)
+	protected.GET("/delivery/artifact-traces", handler.TraceArtifactByDigest)
+	protected.GET("/delivery/artifacts/:artifactID/download", handler.DownloadArtifact)
+	protected.GET("/delivery/signing-keys", handler.ListSigningKeys)
+	protected.POST("/delivery/signing-keys", handler.CreateSigningKey)
+	protected.DELETE("/delivery/signing-keys/:keyID", handler.DeleteSigningKey)
+	protected.GET("/delivery/runner-identities", handler.ListRunnerIdentities)
+	protected.PUT("/delivery/runner-identities/:agentID", handler.UpsertRunnerIdentity)
+	protected.DELETE("/delivery/runner-identities/:agentID", handler.DeleteRunnerIdentity)
 }
 
 func registerDeliveryTestingRoutes(protected gin.IRoutes, handler *apiHandlers.DeliveryTestingHandler) {

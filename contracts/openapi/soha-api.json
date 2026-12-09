@@ -9724,6 +9724,52 @@
         },
         "type": "object"
       },
+      "ArtifactOutputSpec": {
+        "additionalProperties": false,
+        "description": "Non-OCI build artifact output declaration for file_artifact and app_package build sources.",
+        "properties": {
+          "maxTotalBytes": {
+            "format": "int64",
+            "maximum": 2147483648,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "outputPaths": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "requiredMetadataKeys": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "runnerLabels": {
+            "additionalProperties": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
+          },
+          "signingSecretRefs": {
+            "$ref": "#/components/schemas/SecretReferenceMap"
+          },
+          "storageIntegrationId": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AssistantMeshActionEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -12620,6 +12666,9 @@
       "BuildSourceConfig": {
         "additionalProperties": false,
         "properties": {
+          "artifactOutputSpec": {
+            "$ref": "#/components/schemas/ArtifactOutputSpec"
+          },
           "buildArgs": {
             "additionalProperties": {
               "oneOf": [
@@ -12635,6 +12684,15 @@
               ]
             },
             "type": "object"
+          },
+          "buildCommands": {
+            "items": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "builderKind": {
             "enum": [
@@ -12684,6 +12742,14 @@
           },
           "repositoryId": {
             "type": "string"
+          },
+          "runnerLabels": {
+            "additionalProperties": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
           },
           "secretRefs": {
             "$ref": "#/components/schemas/SecretReferenceMap"
@@ -17746,6 +17812,151 @@
         ],
         "type": "object"
       },
+      "DeliveryArtifactTraceApprovalSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "approvedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "approverId": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "planId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactTraceBuildSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "buildId": {
+            "type": "string"
+          },
+          "executionTaskId": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "refName": {
+            "type": "string"
+          },
+          "resolvedCommit": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryArtifactTraceEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryArtifactTraceResponse"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactTraceMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryArtifactTraceApprovalSummary"
+            },
+            "type": "array"
+          },
+          "artifact": {
+            "$ref": "#/components/schemas/ExecutionArtifact"
+          },
+          "build": {
+            "$ref": "#/components/schemas/DeliveryArtifactTraceBuildSummary"
+          },
+          "packageFile": {
+            "$ref": "#/components/schemas/DeliveryBundlePackageFile"
+          },
+          "releaseBundle": {
+            "$ref": "#/components/schemas/ReleaseBundle"
+          },
+          "testRuns": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTestRun"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "releaseBundle"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactTraceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryArtifactTraceMatch"
+            },
+            "type": "array"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha256",
+          "matches"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactUploadPart": {
+        "additionalProperties": false,
+        "properties": {
+          "partNumber": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "storageKey": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "partNumber",
+          "sizeBytes",
+          "sha256"
+        ],
+        "type": "object"
+      },
       "DeliveryArtifactUploadTicket": {
         "additionalProperties": false,
         "properties": {
@@ -17772,9 +17983,18 @@
           "executionTaskId": {
             "type": "string"
           },
+          "expectedPartCount": {
+            "type": "integer"
+          },
           "expiresAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "fileMetadata": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
           },
           "id": {
             "type": "string"
@@ -17799,7 +18019,23 @@
           "status": {
             "type": "string"
           },
+          "storageIntegrationId": {
+            "type": "string"
+          },
           "storageKey": {
+            "type": "string"
+          },
+          "uploadedParts": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryArtifactUploadPart"
+            },
+            "type": "array"
+          },
+          "uploadMode": {
+            "enum": [
+              "single",
+              "chunked"
+            ],
             "type": "string"
           },
           "uploadToken": {
@@ -17848,6 +18084,18 @@
             "maxLength": 128,
             "type": "string"
           },
+          "expectedPartCount": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "fileMetadata": {
+            "additionalProperties": {
+              "maxLength": 256,
+              "type": "string"
+            },
+            "type": "object"
+          },
           "maxBytes": {
             "format": "int64",
             "maximum": 2147483648,
@@ -17857,6 +18105,17 @@
           "relativePath": {
             "maxLength": 256,
             "minLength": 1,
+            "type": "string"
+          },
+          "storageIntegrationId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "uploadMode": {
+            "enum": [
+              "single",
+              "chunked"
+            ],
             "type": "string"
           }
         },
@@ -18598,6 +18857,51 @@
         },
         "required": [
           "type"
+        ],
+        "type": "object"
+      },
+      "DeliveryBundlePackageFile": {
+        "additionalProperties": false,
+        "properties": {
+          "appVersion": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "artifactId": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StructuredJSONValue"
+            },
+            "type": "object"
+          },
+          "path": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "storageKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "sizeBytes"
         ],
         "type": "object"
       },
@@ -20708,6 +21012,54 @@
         ],
         "type": "object"
       },
+      "DeliveryReleaseBundlePromoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "targetApplicationEnvironmentId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetApplicationEnvironmentId"
+        ],
+        "type": "object"
+      },
+      "DeliveryReleaseBundleSignatureRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "ed25519"
+            ],
+            "type": "string"
+          },
+          "keyId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "signatureBase64": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyId",
+          "signatureBase64"
+        ],
+        "type": "object"
+      },
       "DeliveryResolvedEndpoint": {
         "additionalProperties": false,
         "properties": {
@@ -20738,6 +21090,246 @@
           "purpose",
           "scope",
           "url"
+        ],
+        "type": "object"
+      },
+      "DeliveryRunnerIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "allowedSecretPurposes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "allowSecretLease": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "trustedLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agentId",
+          "trustedLabels",
+          "allowSecretLease",
+          "enabled",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryRunnerIdentityEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryRunnerIdentity"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryRunnerIdentityInput": {
+        "additionalProperties": false,
+        "properties": {
+          "allowedSecretPurposes": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "allowSecretLease": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "trustedLabels": {
+            "additionalProperties": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryRunnerIdentityListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryRunnerIdentity"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliverySigningKey": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "ed25519"
+            ],
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicKeyPem": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "keyId",
+          "name",
+          "algorithm",
+          "publicKeyPem",
+          "enabled",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliverySigningKeyEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliverySigningKey"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliverySigningKeyInput": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "ed25519"
+            ],
+            "type": "string"
+          },
+          "applicationId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "keyId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "publicKeyPem": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyId",
+          "name",
+          "publicKeyPem"
+        ],
+        "type": "object"
+      },
+      "DeliverySigningKeyListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliverySigningKey"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -81657,6 +82249,14 @@
           "artifactDigest": {
             "type": "string"
           },
+          "artifactKind": {
+            "enum": [
+              "oci_image",
+              "file_artifact",
+              "app_package"
+            ],
+            "type": "string"
+          },
           "artifactRef": {
             "type": "string"
           },
@@ -81673,11 +82273,34 @@
           "id": {
             "type": "string"
           },
+          "manifestDigest": {
+            "type": "string"
+          },
           "metadata": {
             "additionalProperties": {
               "$ref": "#/components/schemas/StructuredJSONValue"
             },
             "type": "object"
+          },
+          "packageFiles": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryBundlePackageFile"
+            },
+            "type": "array"
+          },
+          "signatureKeyId": {
+            "type": "string"
+          },
+          "signaturePayload": {
+            "type": "string"
+          },
+          "signatureStatus": {
+            "enum": [
+              "unsigned",
+              "verified",
+              "invalid"
+            ],
+            "type": "string"
           },
           "sourceType": {
             "type": "string"
@@ -136390,6 +137013,55 @@
         }
       }
     },
+    "/delivery/artifact-traces": {
+      "get": {
+        "operationId": "traceDeliveryArtifactByDigest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryArtifactTraceEnvelope"
+                }
+              }
+            },
+            "description": "Authorized reverse traceability matches from file or manifest sha256 to build, bundle, test runs, and approvals."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/delivery/artifact-uploads/{ticketID}": {
       "put": {
         "operationId": "uploadExecutionArtifactByTicket",
@@ -136425,6 +137097,91 @@
               }
             },
             "description": "Uploaded artifact verified with authoritative server-side sha256."
+          }
+        },
+        "security": [],
+        "tags": [
+          "Runner"
+        ]
+      }
+    },
+    "/delivery/artifact-uploads/{ticketID}/complete": {
+      "post": {
+        "operationId": "completeChunkedExecutionArtifactUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticketID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+                }
+              }
+            },
+            "description": "Assembled all uploaded parts in streaming mode, computed authoritative sha256, and committed the execution artifact."
+          }
+        },
+        "security": [],
+        "tags": [
+          "Runner"
+        ]
+      }
+    },
+    "/delivery/artifact-uploads/{ticketID}/parts/{partNumber}": {
+      "put": {
+        "operationId": "uploadExecutionArtifactPart",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticketID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "partNumber",
+            "required": true,
+            "schema": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+                }
+              }
+            },
+            "description": "Stored one bounded upload part and recorded its server-side sha256."
           }
         },
         "security": [],
@@ -136529,6 +137286,50 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.execution-tasks.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/artifacts/{artifactID}/download": {
+      "get": {
+        "operationId": "downloadDeliveryArtifact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifactID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Authorized binary artifact content streamed from object storage."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
           ],
           "mode": "all"
         }
@@ -139781,6 +140582,220 @@
         }
       }
     },
+    "/delivery/release-bundles/{bundleID}/promote": {
+      "post": {
+        "operationId": "promoteDeliveryReleaseBundle",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BundleID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryReleaseBundlePromoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseBundleEnvelope"
+                }
+              }
+            },
+            "description": "Promoted immutable release bundle preserving manifest digest and build provenance."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/release-bundles/{bundleID}/signature": {
+      "post": {
+        "operationId": "attachReleaseBundleSignature",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BundleID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryReleaseBundleSignatureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseBundleEnvelope"
+                }
+              }
+            },
+            "description": "Cryptographically verified release bundle with persisted signature attestation."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.builds.trigger",
+            "delivery.application-environments.update"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/runner-identities": {
+      "get": {
+        "operationId": "listDeliveryRunnerIdentities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryRunnerIdentityListEnvelope"
+                }
+              }
+            },
+            "description": "Administrator-registered runner identities with trusted capability labels and SecretLease authorization."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.view",
+            "delivery.registries.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/runner-identities/{agentID}": {
+      "delete": {
+        "operationId": "deleteDeliveryRunnerIdentity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted trusted runner identity."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.delete"
+          ],
+          "mode": "all"
+        }
+      },
+      "put": {
+        "operationId": "upsertDeliveryRunnerIdentity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryRunnerIdentityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryRunnerIdentityEnvelope"
+                }
+              }
+            },
+            "description": "Saved trusted runner identity."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/delivery/runtime/builds/{buildID}": {
       "get": {
         "operationId": "getDeliveryRuntimeBuild",
@@ -140030,6 +141045,117 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.workflows.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/signing-keys": {
+      "get": {
+        "operationId": "listDeliverySigningKeys",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySigningKeyListEnvelope"
+                }
+              }
+            },
+            "description": "Trusted Ed25519 bundle signature verification public keys."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.view",
+            "delivery.registries.view",
+            "delivery.release-bundles.view"
+          ],
+          "mode": "any"
+        }
+      },
+      "post": {
+        "operationId": "createDeliverySigningKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliverySigningKeyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySigningKeyEnvelope"
+                }
+              }
+            },
+            "description": "Registered trusted Ed25519 verification public key."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/signing-keys/{keyID}": {
+      "delete": {
+        "operationId": "deleteDeliverySigningKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted trusted signing public key."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.delete"
           ],
           "mode": "all"
         }

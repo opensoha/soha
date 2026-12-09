@@ -3719,6 +3719,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/delivery/release-bundles/{bundleID}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["promoteDeliveryReleaseBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/release-bundles/{bundleID}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attachReleaseBundleSignature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifact-traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["traceDeliveryArtifactByDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifacts/{artifactID}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadDeliveryArtifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/signing-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliverySigningKeys"];
+        put?: never;
+        post: operations["createDeliverySigningKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/signing-keys/{keyID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteDeliverySigningKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/runner-identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryRunnerIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/runner-identities/{agentID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["upsertDeliveryRunnerIdentity"];
+        post?: never;
+        delete: operations["deleteDeliveryRunnerIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/delivery/execution-tasks": {
         parameters: {
             query?: never;
@@ -3909,6 +4037,38 @@ export interface paths {
         get?: never;
         put: operations["uploadExecutionArtifactByTicket"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifact-uploads/{ticketID}/parts/{partNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["uploadExecutionArtifactPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifact-uploads/{ticketID}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completeChunkedExecutionArtifactUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26224,10 +26384,27 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description Non-OCI build artifact output declaration for file_artifact and app_package build sources. */
+        ArtifactOutputSpec: {
+            outputPaths?: string[];
+            storageIntegrationId?: string;
+            /** Format: int64 */
+            maxTotalBytes?: number;
+            requiredMetadataKeys?: string[];
+            signingSecretRefs?: components["schemas"]["SecretReferenceMap"];
+            runnerLabels?: {
+                [key: string]: string;
+            };
+        };
         BuildSourceConfig: {
             externalPipeline?: components["schemas"]["ExternalPipelineConfiguration"];
             buildpacks?: components["schemas"]["BuildpacksConfiguration"];
+            artifactOutputSpec?: components["schemas"]["ArtifactOutputSpec"];
             secretRefs?: components["schemas"]["SecretReferenceMap"];
+            buildCommands?: string[];
+            runnerLabels?: {
+                [key: string]: string;
+            };
             /** @description Immutable published build template version, resolved and pinned on save when omitted. */
             buildTemplateVersion?: number;
             repositoryId?: string;
@@ -28337,6 +28514,21 @@ export interface components {
             /** Format: date-time */
             modifiedAt?: string;
         };
+        DeliveryBundlePackageFile: {
+            artifactId?: string;
+            path: string;
+            platform?: string;
+            arch?: string;
+            appVersion?: string;
+            sha256: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            storageKey?: string;
+            contentType?: string;
+            metadata?: {
+                [key: string]: components["schemas"]["StructuredJSONValue"];
+            };
+        };
         ReleaseBundle: {
             id: string;
             applicationId: string;
@@ -28344,8 +28536,16 @@ export interface components {
             version: string;
             sourceType: string;
             status: string;
+            /** @enum {string} */
+            artifactKind?: "oci_image" | "file_artifact" | "app_package";
             artifactRef?: string;
             artifactDigest?: string;
+            manifestDigest?: string;
+            packageFiles?: components["schemas"]["DeliveryBundlePackageFile"][];
+            /** @enum {string} */
+            signatureStatus?: "unsigned" | "verified" | "invalid";
+            signatureKeyId?: string;
+            signaturePayload?: string;
             metadata?: {
                 [key: string]: components["schemas"]["StructuredJSONValue"];
             };
@@ -29808,6 +30008,15 @@ export interface components {
                 [key: string]: string;
             };
         };
+        DeliveryArtifactUploadPart: {
+            partNumber: number;
+            /** Format: int64 */
+            sizeBytes: number;
+            sha256: string;
+            storageKey?: string;
+            /** Format: date-time */
+            uploadedAt?: string;
+        };
         DeliveryArtifactUploadTicketRequest: {
             callbackToken: string;
             artifactKind?: string;
@@ -29815,6 +30024,13 @@ export interface components {
             contentType?: string;
             /** Format: int64 */
             maxBytes?: number;
+            storageIntegrationId?: string;
+            /** @enum {string} */
+            uploadMode?: "single" | "chunked";
+            expectedPartCount?: number;
+            fileMetadata?: {
+                [key: string]: string;
+            };
         };
         DeliveryArtifactUploadTicket: {
             id: string;
@@ -29826,6 +30042,14 @@ export interface components {
             contentType?: string;
             /** Format: int64 */
             maxBytes: number;
+            storageIntegrationId?: string;
+            /** @enum {string} */
+            uploadMode?: "single" | "chunked";
+            expectedPartCount?: number;
+            uploadedParts?: components["schemas"]["DeliveryArtifactUploadPart"][];
+            fileMetadata?: {
+                [key: string]: string;
+            };
             uploadToken?: string;
             uploadUrl?: string;
             status: string;
@@ -30097,6 +30321,113 @@ export interface components {
         };
         DeliveryTestGovernanceListEnvelope: {
             data: components["schemas"]["DeliveryTestGovernanceEntry"][];
+        };
+        DeliveryReleaseBundlePromoteRequest: {
+            targetApplicationEnvironmentId: string;
+            version?: string;
+            reason?: string;
+        };
+        DeliveryReleaseBundleSignatureRequest: {
+            keyId: string;
+            /** @enum {string} */
+            algorithm?: "ed25519";
+            signatureBase64: string;
+        };
+        DeliveryArtifactTraceBuildSummary: {
+            buildId?: string;
+            executionTaskId?: string;
+            resolvedCommit?: string;
+            refName?: string;
+            status?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        DeliveryArtifactTraceApprovalSummary: {
+            planId: string;
+            applicationEnvironmentId?: string;
+            status: string;
+            approverId?: string;
+            /** Format: date-time */
+            approvedAt?: string;
+        };
+        DeliveryArtifactTraceMatch: {
+            artifact?: components["schemas"]["ExecutionArtifact"];
+            packageFile?: components["schemas"]["DeliveryBundlePackageFile"];
+            releaseBundle: components["schemas"]["ReleaseBundle"];
+            build?: components["schemas"]["DeliveryArtifactTraceBuildSummary"];
+            testRuns?: components["schemas"]["DeliveryTestRun"][];
+            approvals?: components["schemas"]["DeliveryArtifactTraceApprovalSummary"][];
+        };
+        DeliveryArtifactTraceResponse: {
+            sha256: string;
+            matches: components["schemas"]["DeliveryArtifactTraceMatch"][];
+        };
+        DeliveryArtifactTraceEnvelope: {
+            data: components["schemas"]["DeliveryArtifactTraceResponse"];
+        };
+        DeliverySigningKey: {
+            id: string;
+            keyId: string;
+            name: string;
+            /** @enum {string} */
+            algorithm: "ed25519";
+            publicKeyPem: string;
+            applicationId?: string;
+            enabled: boolean;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliverySigningKeyInput: {
+            keyId: string;
+            name: string;
+            /** @enum {string} */
+            algorithm?: "ed25519";
+            publicKeyPem: string;
+            applicationId?: string;
+            enabled?: boolean;
+        };
+        DeliverySigningKeyEnvelope: {
+            data: components["schemas"]["DeliverySigningKey"];
+        };
+        DeliverySigningKeyListEnvelope: {
+            data: components["schemas"]["DeliverySigningKey"][];
+        };
+        DeliveryRunnerIdentity: {
+            id: string;
+            agentId: string;
+            displayName?: string;
+            trustedLabels: {
+                [key: string]: string;
+            };
+            allowSecretLease: boolean;
+            allowedSecretPurposes?: string[];
+            enabled: boolean;
+            notes?: string;
+            createdBy?: string;
+            updatedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryRunnerIdentityInput: {
+            displayName?: string;
+            trustedLabels?: {
+                [key: string]: string;
+            };
+            allowSecretLease?: boolean;
+            allowedSecretPurposes?: string[];
+            enabled?: boolean;
+            notes?: string;
+        };
+        DeliveryRunnerIdentityEnvelope: {
+            data: components["schemas"]["DeliveryRunnerIdentity"];
+        };
+        DeliveryRunnerIdentityListEnvelope: {
+            data: components["schemas"]["DeliveryRunnerIdentity"][];
         };
         ExecutionCallbackRequest: {
             callbackToken: string;
@@ -44592,6 +44923,7 @@ export type BuildpacksConfiguration = components['schemas']['BuildpacksConfigura
 export type BuildpacksCapability = components['schemas']['BuildpacksCapability'];
 export type BuildpacksCapabilityEnvelope = components['schemas']['BuildpacksCapabilityEnvelope'];
 export type BuildpacksExecutionSpec = components['schemas']['BuildpacksExecutionSpec'];
+export type ArtifactOutputSpec = components['schemas']['ArtifactOutputSpec'];
 export type BuildSourceConfig = components['schemas']['BuildSourceConfig'];
 export type ExternalPipelineConfiguration = components['schemas']['ExternalPipelineConfiguration'];
 export type ExternalPipelineExecutionSpec = components['schemas']['ExternalPipelineExecutionSpec'];
@@ -44788,6 +45120,7 @@ export type DeliveryBatchListEnvelope = components['schemas']['DeliveryBatchList
 export type WorkflowNodeRun = components['schemas']['WorkflowNodeRun'];
 export type WorkflowRun = components['schemas']['WorkflowRun'];
 export type ExecutionArtifact = components['schemas']['ExecutionArtifact'];
+export type DeliveryBundlePackageFile = components['schemas']['DeliveryBundlePackageFile'];
 export type ReleaseBundle = components['schemas']['ReleaseBundle'];
 export type OperationState = components['schemas']['OperationState'];
 export type ApplicationBindingSummary = components['schemas']['ApplicationBindingSummary'];
@@ -44944,6 +45277,7 @@ export type ExecutionLog = components['schemas']['ExecutionLog'];
 export type ExecutionLogListEnvelope = components['schemas']['ExecutionLogListEnvelope'];
 export type ExecutionTask = components['schemas']['ExecutionTask'];
 export type ExecutionTaskClaimRequest = components['schemas']['ExecutionTaskClaimRequest'];
+export type DeliveryArtifactUploadPart = components['schemas']['DeliveryArtifactUploadPart'];
 export type DeliveryArtifactUploadTicketRequest = components['schemas']['DeliveryArtifactUploadTicketRequest'];
 export type DeliveryArtifactUploadTicket = components['schemas']['DeliveryArtifactUploadTicket'];
 export type DeliveryArtifactUploadTicketEnvelope = components['schemas']['DeliveryArtifactUploadTicketEnvelope'];
@@ -44970,6 +45304,21 @@ export type DeliveryTestRunListEnvelope = components['schemas']['DeliveryTestRun
 export type DeliveryGovernanceTestPlanStatus = components['schemas']['DeliveryGovernanceTestPlanStatus'];
 export type DeliveryTestGovernanceEntry = components['schemas']['DeliveryTestGovernanceEntry'];
 export type DeliveryTestGovernanceListEnvelope = components['schemas']['DeliveryTestGovernanceListEnvelope'];
+export type DeliveryReleaseBundlePromoteRequest = components['schemas']['DeliveryReleaseBundlePromoteRequest'];
+export type DeliveryReleaseBundleSignatureRequest = components['schemas']['DeliveryReleaseBundleSignatureRequest'];
+export type DeliveryArtifactTraceBuildSummary = components['schemas']['DeliveryArtifactTraceBuildSummary'];
+export type DeliveryArtifactTraceApprovalSummary = components['schemas']['DeliveryArtifactTraceApprovalSummary'];
+export type DeliveryArtifactTraceMatch = components['schemas']['DeliveryArtifactTraceMatch'];
+export type DeliveryArtifactTraceResponse = components['schemas']['DeliveryArtifactTraceResponse'];
+export type DeliveryArtifactTraceEnvelope = components['schemas']['DeliveryArtifactTraceEnvelope'];
+export type DeliverySigningKey = components['schemas']['DeliverySigningKey'];
+export type DeliverySigningKeyInput = components['schemas']['DeliverySigningKeyInput'];
+export type DeliverySigningKeyEnvelope = components['schemas']['DeliverySigningKeyEnvelope'];
+export type DeliverySigningKeyListEnvelope = components['schemas']['DeliverySigningKeyListEnvelope'];
+export type DeliveryRunnerIdentity = components['schemas']['DeliveryRunnerIdentity'];
+export type DeliveryRunnerIdentityInput = components['schemas']['DeliveryRunnerIdentityInput'];
+export type DeliveryRunnerIdentityEnvelope = components['schemas']['DeliveryRunnerIdentityEnvelope'];
+export type DeliveryRunnerIdentityListEnvelope = components['schemas']['DeliveryRunnerIdentityListEnvelope'];
 export type ExecutionCallbackRequest = components['schemas']['ExecutionCallbackRequest'];
 export type OperationalPlanChange = components['schemas']['OperationalPlanChange'];
 export type OperationalPlan = components['schemas']['OperationalPlan'];
@@ -54846,6 +55195,250 @@ export interface operations {
             };
         };
     };
+    promoteDeliveryReleaseBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bundleID: components["parameters"]["BundleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryReleaseBundlePromoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Promoted immutable release bundle preserving manifest digest and build provenance. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseBundleEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    attachReleaseBundleSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bundleID: components["parameters"]["BundleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryReleaseBundleSignatureRequest"];
+            };
+        };
+        responses: {
+            /** @description Cryptographically verified release bundle with persisted signature attestation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseBundleEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    traceDeliveryArtifactByDigest: {
+        parameters: {
+            query: {
+                sha256: string;
+                applicationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized reverse traceability matches from file or manifest sha256 to build, bundle, test runs, and approvals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactTraceEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    downloadDeliveryArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized binary artifact content streamed from object storage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listDeliverySigningKeys: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trusted Ed25519 bundle signature verification public keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySigningKeyListEnvelope"];
+                };
+            };
+        };
+    };
+    createDeliverySigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliverySigningKeyInput"];
+            };
+        };
+        responses: {
+            /** @description Registered trusted Ed25519 verification public key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySigningKeyEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteDeliverySigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted trusted signing public key. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    listDeliveryRunnerIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Administrator-registered runner identities with trusted capability labels and SecretLease authorization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryRunnerIdentityListEnvelope"];
+                };
+            };
+        };
+    };
+    upsertDeliveryRunnerIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryRunnerIdentityInput"];
+            };
+        };
+        responses: {
+            /** @description Saved trusted runner identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryRunnerIdentityEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    deleteDeliveryRunnerIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted trusted runner identity. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
     listDeliveryExecutionTasks: {
         parameters: {
             query?: {
@@ -55193,6 +55786,55 @@ export interface operations {
         };
         responses: {
             /** @description Uploaded artifact verified with authoritative server-side sha256. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
+                };
+            };
+        };
+    };
+    uploadExecutionArtifactPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketID: string;
+                partNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Stored one bounded upload part and recorded its server-side sha256. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
+                };
+            };
+        };
+    };
+    completeChunkedExecutionArtifactUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assembled all uploaded parts in streaming mode, computed authoritative sha256, and committed the execution artifact. */
             200: {
                 headers: {
                     [name: string]: unknown;

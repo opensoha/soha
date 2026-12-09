@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { takeWorkbenchEntryRead } from '@/features/auth'
 import { deliveryApi } from './api'
+import { deliveryTestQueries } from './testing/api'
 import {
   deliveryKeys,
   normalizeBatchListParams,
@@ -19,6 +20,7 @@ import {
   normalizeExecutionTaskListParams,
 } from './keys'
 import type {
+  DeliveryArtifactListParams,
   DeliveryDocumentKind,
   WorkflowCatalogParams,
   DeliveryExecutionHistoryParams,
@@ -37,6 +39,55 @@ import type {
   GitReferenceParams,
   GitCommitParams,
 } from './types'
+
+const DELIVERY_ARTIFACTS = [...deliveryKeys.all, 'artifacts'] as const
+const DELIVERY_SIGNING_KEYS = [...deliveryKeys.all, 'signing-keys'] as const
+const DELIVERY_RUNNER_IDENTITIES = [...deliveryKeys.all, 'runner-identities'] as const
+
+function normalizeArtifactListParams(params: DeliveryArtifactListParams = {}) {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const releaseBundleId = params.releaseBundleId?.trim()
+  const kind = params.kind?.trim()
+  const digest = params.digest?.trim()
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit) && params.limit > 0
+      ? Math.floor(params.limit)
+      : undefined
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(releaseBundleId ? { releaseBundleId } : {}),
+    ...(kind ? { kind } : {}),
+    ...(digest ? { digest } : {}),
+    ...(limit ? { limit } : {}),
+  }
+}
+
+export const deliveryArtifactKeys = {
+  all: DELIVERY_ARTIFACTS,
+  list: (params: DeliveryArtifactListParams = {}) =>
+    [...DELIVERY_ARTIFACTS, 'list', normalizeArtifactListParams(params)] as const,
+  trace: (sha256: string, applicationId?: string) =>
+    [
+      ...DELIVERY_ARTIFACTS,
+      'trace',
+      sha256.trim(),
+      normalizeDeliveryId(applicationId ?? ''),
+    ] as const,
+}
+
+export const deliveryAuthorityKeys = {
+  signingKeys: {
+    all: DELIVERY_SIGNING_KEYS,
+    list: (applicationId?: string) =>
+      [...DELIVERY_SIGNING_KEYS, 'list', normalizeDeliveryId(applicationId ?? '')] as const,
+  },
+  runnerIdentities: {
+    all: DELIVERY_RUNNER_IDENTITIES,
+    list: () => [...DELIVERY_RUNNER_IDENTITIES, 'list'] as const,
+  },
+}
 
 export interface DeliveryQueryOptions {
   enabled?: boolean
@@ -573,6 +624,41 @@ export const deliveryQueries = {
         enabled: enabled && hasValue(bundleId),
       })
     },
+  },
+  artifacts: {
+    list: (params: DeliveryArtifactListParams = {}, enabled = true) => {
+      const normalized = normalizeArtifactListParams(params)
+      return queryOptions({
+        queryKey: deliveryArtifactKeys.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.artifacts.list(normalized, signal),
+        enabled,
+      })
+    },
+    trace: (sha256: string, applicationId?: string, enabled = true) =>
+      queryOptions({
+        queryKey: deliveryArtifactKeys.trace(sha256, applicationId),
+        queryFn: ({ signal }) => deliveryApi.artifacts.trace(sha256, applicationId, signal),
+        enabled: enabled && hasValue(sha256),
+      }),
+  },
+  signingKeys: {
+    list: (applicationId?: string, enabled = true) =>
+      queryOptions({
+        queryKey: deliveryAuthorityKeys.signingKeys.list(applicationId),
+        queryFn: () => deliveryApi.signingKeys.list(applicationId),
+        enabled,
+      }),
+  },
+  runnerIdentities: {
+    list: (enabled = true) =>
+      queryOptions({
+        queryKey: deliveryAuthorityKeys.runnerIdentities.list(),
+        queryFn: deliveryApi.runnerIdentities.list,
+        enabled,
+      }),
+  },
+  testing: {
+    governanceMatrix: deliveryTestQueries.governance,
   },
   executionTasks: {
     rollout: (id: string, enabled: boolean) =>

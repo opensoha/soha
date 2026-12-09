@@ -91,12 +91,17 @@ export function normalizeReleaseBundleListParams(
 ): ReleaseBundleListParams {
   const applicationId = params.applicationId?.trim()
   const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const digest = params.digest?.trim()
+  const search = params.search?.trim()
   const status = params.status?.trim()
   const offset = nonNegativeInteger(params.offset)
   const limit = positiveInteger(params.limit)
   return {
     ...(applicationId ? { applicationId } : {}),
     ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(params.artifactKind ? { artifactKind: params.artifactKind } : {}),
+    ...(digest ? { digest } : {}),
+    ...(search ? { search } : {}),
     ...(offset !== undefined ? { offset } : {}),
     ...(status ? { status } : {}),
     ...(limit !== undefined ? { limit } : {}),

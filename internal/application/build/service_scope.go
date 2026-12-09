@@ -29,6 +29,11 @@ func (s *Service) validateServiceBuild(ctx context.Context, input *domainbuild.T
 		return fmt.Errorf("%w: build source must be bound to the selected service", apperrors.ErrInvalidArgument)
 	}
 	input.BuildSourceID = source.ID
+	outputKind := domainapp.EffectiveBuildSourceOutputKind(source)
+	if domainapp.IsNonOCIOutputKind(outputKind) {
+		_, err := domainapp.ArtifactOutputConfiguration(source.Config, outputKind)
+		return err
+	}
 	selected, err := domaindelivery.ImmutableImageReference(image, "sha256:"+strings.Repeat("0", 64))
 	if err != nil {
 		return fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
