@@ -21,6 +21,7 @@ import (
 	"github.com/opensoha/soha/contracts/helmrelease"
 	contractresource "github.com/opensoha/soha/contracts/resource"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
+	domainrelease "github.com/opensoha/soha/internal/domain/release"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -193,10 +194,11 @@ type restartDaemonSetRequest struct {
 }
 
 type updateDeploymentImageRequest struct {
-	Namespace     string `json:"namespace"`
-	Name          string `json:"name"`
-	ContainerName string `json:"containerName,omitempty"`
-	Image         string `json:"image"`
+	Namespace           string `json:"namespace"`
+	Name                string `json:"name"`
+	ContainerName       string `json:"containerName,omitempty"`
+	Image               string `json:"image"`
+	ExpectedResourceUID string `json:"expectedResourceUid,omitempty"`
 }
 
 type execPodRequest struct {
@@ -2022,10 +2024,11 @@ func (c *Client) UpdateDeploymentImage(ctx context.Context, namespace, name, con
 		} `json:"data"`
 	}
 	err := c.request(ctx, http.MethodPost, "/api/v1/platform/ownership-v2/actions/deployments/image", updateDeploymentImageRequest{
-		Namespace:     namespace,
-		Name:          name,
-		ContainerName: containerName,
-		Image:         image,
+		Namespace:           namespace,
+		Name:                name,
+		ContainerName:       containerName,
+		Image:               image,
+		ExpectedResourceUID: domainrelease.ExpectedResourceUID(ctx),
 	}, &payload)
 	if err != nil {
 		return "", "", err

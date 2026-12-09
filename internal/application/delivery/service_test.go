@@ -825,6 +825,8 @@ func (r *planRepository) CreateDeliveryPlan(_ context.Context, input domaindeliv
 		Action:                   input.Action,
 		TemplateCandidateID:      input.TemplateCandidateID,
 		TargetID:                 input.TargetID,
+		TargetIDs:                input.TargetIDs,
+		ReleaseBundleID:          input.ReleaseBundleID,
 		TargetSummary:            input.TargetSummary,
 		BuildSourceID:            input.BuildSourceID,
 		RefType:                  input.RefType,

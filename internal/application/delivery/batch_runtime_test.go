@@ -473,3 +473,74 @@ func TestDeliveryGovernanceRequestRejectsMissingPreflightForMixedTargets(t *test
 		t.Fatal("expected each snapshot kind to cover its target")
 	}
 }
+
+type batchRunnerLabeledController struct {
+	ExecutionController
+	got map[string]string
+}
+
+func (e *batchRunnerLabeledController) ClaimExecutionTaskWithLabels(_ context.Context, _ []string, _, _ string, labels map[string]string) (domaindelivery.ExecutionTask, error) {
+	e.got = labels
+	return domaindelivery.ExecutionTask{ID: "task-1"}, nil
+}
+
+func TestDeliveryServiceForwardsRunnerLabelsToExecutionController(t *testing.T) {
+	execution := &batchRunnerLabeledController{}
+	service := &Service{execution: execution}
+	service.SetTestStageExecutor(&batchTestStageExecutor{})
+	task, err := service.ClaimExecutionTaskWithLabels(t.Context(), []string{"test_runner"}, "runner", "local", map[string]string{"os": "linux"})
+	if err != nil || task.ID != "task-1" || execution.got["os"] != "linux" {
+		t.Fatalf("task = %q, labels = %v, error = %v", task.ID, execution.got, err)
+	}
+}
+
+type batchTestStageExecutor struct {
+	execute func(context.Context, domainidentity.Principal, domainworkflow.Run, domainworkflow.DeliveryTargetSnapshot, domainworkflow.NodeRun) (domainworkflow.NodeRun, error)
+}
+
+func (e *batchTestStageExecutor) ExecuteBatchTestStage(ctx context.Context, principal domainidentity.Principal, run domainworkflow.Run, snapshot domainworkflow.DeliveryTargetSnapshot, node domainworkflow.NodeRun) (domainworkflow.NodeRun, error) {
+	return e.execute(ctx, principal, run, snapshot, node)
+}
+
+func TestExecuteDeliveryTestPlanStage(t *testing.T) {
+	run := domainworkflow.Run{ID: "run"}
+	node := domainworkflow.NodeRun{NodeID: "target:test_plan", TargetID: "target", Stage: "test_plan", Status: "running"}
+	batch := domainworkflow.DeliveryBatch{Targets: []domainworkflow.DeliveryTargetSnapshot{
+		{Target: domainworkflow.DeliveryTargetInput{ID: "target", ReleaseBundleID: "v2"}},
+	}}
+	principal := deliveryActionPrincipal()
+	for _, tc := range []struct {
+		name, status, summary string
+		configured            bool
+		err                   error
+	}{
+		{"unavailable", "failed", "executor is unavailable", false, nil},
+		{"executes", "waiting_execution", "test run accepted", true, nil},
+		{"rejects invalid test plan", "failed", "invalid argument", true, apperrors.ErrInvalidArgument},
+		{"propagates transient error", "waiting_execution", "test run accepted", true, apperrors.ErrServiceUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &Service{execution: &batchRunnerLabeledController{}}
+			calls := 0
+			if tc.configured {
+				service.SetTestStageExecutor(&batchTestStageExecutor{execute: func(ctx context.Context, actor domainidentity.Principal, workflowRun domainworkflow.Run, target domainworkflow.DeliveryTargetSnapshot, entry domainworkflow.NodeRun) (domainworkflow.NodeRun, error) {
+					calls++
+					if ctx != t.Context() || actor.UserID != principal.UserID || workflowRun.ID != run.ID ||
+						target.Target.ReleaseBundleID != "v2" || entry.NodeID != node.NodeID {
+						t.Fatalf("wrong stage inputs: %+v %+v %+v", workflowRun, target, entry)
+					}
+					entry.Status, entry.Summary = "waiting_execution", "test run accepted"
+					return entry, tc.err
+				}})
+			}
+			got, err := service.ExecuteDeliveryStage(t.Context(), principal, run, batch, node)
+			wantErr := tc.err
+			if errors.Is(wantErr, apperrors.ErrInvalidArgument) {
+				wantErr = nil
+			}
+			if !errors.Is(err, wantErr) || got.Status != tc.status || !strings.Contains(got.Summary, tc.summary) || (calls == 1) != tc.configured {
+				t.Fatalf("stage status = %q, summary = %q, calls = %d, error = %v", got.Status, got.Summary, calls, err)
+			}
+		})
+	}
+}

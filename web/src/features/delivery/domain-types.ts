@@ -767,6 +767,9 @@ export interface ApplicationRuntimeWorkload {
   latestBuild?: BuildRecord
   latestWorkflow?: WorkflowRun
   latestRelease?: ReleaseRecord
+  observedDigest?: string
+  observedVersionStatus?: 'verified' | 'mixed' | 'unavailable'
+  observedAt?: string
 }
 
 export interface ApplicationRuntimeEnvironment {

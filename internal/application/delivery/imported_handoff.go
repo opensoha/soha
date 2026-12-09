@@ -10,6 +10,7 @@ import (
 
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	domainrelease "github.com/opensoha/soha/internal/domain/release"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -17,8 +18,7 @@ import (
 type expectedResourceUIDKey struct{}
 
 func ExpectedReleaseResourceUID(ctx context.Context) string {
-	uid, _ := ctx.Value(expectedResourceUIDKey{}).(string)
-	return uid
+	return domainrelease.ExpectedResourceUID(ctx)
 }
 
 func isManagedKubernetesImport(target domaincatalog.ReleaseTarget) bool {
@@ -74,7 +74,7 @@ func (s *Service) ValidateManagedImportHandoff(ctx context.Context, principal do
 	if err := validateManagedImportPreview(current, expectedUID, expectedSpecDigest); err != nil {
 		return err
 	}
-	return s.targets.(KubernetesImportSourceReader).AuthorizeImportManagement(ctx, principal, target.ClusterID, target.Namespace, target.WorkloadKind, target.WorkloadName)
+	return s.authorizeNativeImportManagement(ctx, principal, target)
 }
 
 func (s *Service) readManagedImportSource(ctx context.Context, principal domainidentity.Principal, target domaincatalog.ReleaseTarget) (domainresource.ResourceSourceSnapshot, error) {
@@ -82,13 +82,33 @@ func (s *Service) readManagedImportSource(ctx context.Context, principal domaini
 	if err != nil {
 		return source, err
 	}
+	return s.readLinkedImportSource(ctx, principal, target, source)
+}
+
+func (s *Service) importSourceReader() (KubernetesImportSourceReader, error) {
 	reader, ok := s.targets.(KubernetesImportSourceReader)
 	if !ok || reflect.ValueOf(reader).Kind() == reflect.Pointer && reflect.ValueOf(reader).IsNil() {
-		return source, fmt.Errorf("%w: stable source reads are unavailable", apperrors.ErrUnsupportedOperation)
+		return nil, fmt.Errorf("%w: stable source reads are unavailable", apperrors.ErrUnsupportedOperation)
+	}
+	return reader, nil
+}
+
+func (s *Service) authorizeNativeImportManagement(ctx context.Context, principal domainidentity.Principal, target domaincatalog.ReleaseTarget) error {
+	reader, err := s.importSourceReader()
+	if err != nil {
+		return err
+	}
+	return reader.AuthorizeImportManagement(ctx, principal, target.ClusterID, target.Namespace, target.WorkloadKind, target.WorkloadName)
+}
+
+func (s *Service) readLinkedImportSource(ctx context.Context, principal domainidentity.Principal, target domaincatalog.ReleaseTarget, source domainresource.ResourceSourceSnapshot) (domainresource.ResourceSourceSnapshot, error) {
+	reader, err := s.importSourceReader()
+	if err != nil {
+		return source, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	current, err := reader.GetImportSource(ctx, principal, target.ClusterID, target.Namespace, target.WorkloadKind, target.WorkloadName, "")
+	current, err := reader.GetImportSource(ctx, principal, target.ClusterID, target.Namespace, target.WorkloadKind, target.WorkloadName, source.CRDName)
 	if errors.Is(err, apperrors.ErrNotFound) {
 		return current, fmt.Errorf("%w: linked workload no longer exists", apperrors.ErrConflict)
 	}

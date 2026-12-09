@@ -842,7 +842,7 @@ func (r *executionRepoFake) WithExecutionCallback(ctx context.Context, token str
 	return apply(ctx, task)
 }
 
-func (r *executionRepoFake) ClaimExecutionTask(context.Context, []string, string, string) (domaindelivery.ExecutionTask, error) {
+func (r *executionRepoFake) ClaimExecutionTaskWithLabels(context.Context, []string, string, string, map[string]string) (domaindelivery.ExecutionTask, error) {
 	return domaindelivery.ExecutionTask{}, fmt.Errorf("not implemented")
 }
 
@@ -1039,5 +1039,76 @@ func TestInitializationRetryCannotReplayUnknownCreation(t *testing.T) {
 	}
 	if state := domaindelivery.BuildOperationState(task, time.Now()); state.Retryable || state.RecommendedNextAction != "inspect_status" {
 		t.Fatalf("unsafe retry offered: %+v", state)
+	}
+}
+
+type labeledExecutionClaimRepo struct {
+	Repository
+	agentID, endpoint string
+	labels            map[string]string
+}
+
+func (r *labeledExecutionClaimRepo) ClaimExecutionTaskWithLabels(_ context.Context, _ []string, agentID, endpoint string, labels map[string]string) (domaindelivery.ExecutionTask, error) {
+	r.agentID, r.endpoint, r.labels = agentID, endpoint, labels
+	return domaindelivery.ExecutionTask{ID: "test-task", Status: "dispatching"}, nil
+}
+
+func TestClaimExecutionTaskWithLabelsPropagatesRunnerCapabilities(t *testing.T) {
+	repo := &labeledExecutionClaimRepo{}
+	service := &Service{repo: repo}
+	task, err := service.ClaimExecutionTaskWithLabels(t.Context(), []string{"test_runner"}, " runner ", " local ", map[string]string{"browser": "chromium"})
+	if err != nil || task.ID != "test-task" || task.OperationState == nil ||
+		repo.agentID != "runner" || repo.endpoint != "local" || repo.labels["browser"] != "chromium" {
+		t.Fatalf("task = %+v, claim = %+v, error = %v", task, repo, err)
+	}
+	if _, err := service.ClaimExecutionTask(t.Context(), []string{"test_runner"}, "runner", "local"); err != nil || len(repo.labels) != 0 {
+		t.Fatalf("legacy claim labels = %v, error = %v", repo.labels, err)
+	}
+}
+
+func TestTestPlanCallbackSettlesRunWithoutChangingBundle(t *testing.T) {
+	for _, status := range []string{"completed", "failed"} {
+		t.Run(status, func(t *testing.T) {
+			repo := newExecutionRepoFake()
+			repo.bundles["bundle"] = domaindelivery.ReleaseBundle{
+				ID: "bundle", Status: "ready", Metadata: map[string]any{"build": "original"},
+			}
+			repo.tasks["test"] = domaindelivery.ExecutionTask{
+				ID: "test", TaskKind: "test_plan", ReleaseBundleID: "bundle", Status: "dispatching",
+				CallbackToken: "test-token", ProviderKind: "ci_agent_runner",
+				Artifacts: []domaindelivery.ExecutionArtifact{{ID: "unverified", Kind: "test_report"}},
+			}
+			service := &Service{repo: repo}
+			var settled []domaindelivery.ExecutionTask
+			service.SetTestRunCallbackHandler(func(_ context.Context, task domaindelivery.ExecutionTask) error {
+				settled = append(settled, task)
+				return nil
+			})
+			input := domaindelivery.ExecutionCallbackInput{CallbackToken: "test-token", Status: "running"}
+			if _, err := service.RecordCallback(t.Context(), input); err != nil || len(settled) != 0 {
+				t.Fatalf("running callback settled a run: %v, %v", settled, err)
+			}
+			input.Status = status
+			input.Payload = map[string]any{"reportUploadTicketId": "ticket", "reportArtifactId": "report"}
+			if _, err := service.RecordCallback(t.Context(), input); err != nil {
+				t.Fatal(err)
+			}
+			input.Status, input.Payload = "completed", map[string]any{"reportArtifactId": "late"}
+			if _, err := service.RecordCallback(t.Context(), input); err != nil {
+				t.Fatal(err)
+			}
+			if len(settled) != 2 {
+				t.Fatalf("terminal callback and replay settled %d times", len(settled))
+			}
+			for _, task := range settled {
+				if task.Status != status || task.Result["reportArtifactId"] != "report" || task.Result["reportUploadTicketId"] != "ticket" {
+					t.Fatalf("settled unexpected result: %+v", task)
+				}
+			}
+			bundle := repo.bundles["bundle"]
+			if bundle.Status != "ready" || len(bundle.Metadata) != 1 || bundle.Metadata["build"] != "original" || len(repo.artifacts) != 0 {
+				t.Fatalf("test callback modified bundle or published an unverified artifact: %+v, %+v", bundle, repo.artifacts)
+			}
+		})
 	}
 }

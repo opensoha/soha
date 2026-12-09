@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -84,8 +85,14 @@ type checkoutSpec struct {
 	DefaultBranch  string
 }
 
+type Config struct {
+	cfgpkg.ControlPlaneConfig
+	RunnerLabels map[string]string
+}
+
 type Runner struct {
 	cfg                 cfgpkg.ControlPlaneConfig
+	runnerLabels        map[string]string
 	httpClient          *http.Client
 	logger              *zap.Logger
 	executionSlots      chan struct{}
@@ -182,6 +189,11 @@ type runnerMetricSet struct {
 }
 
 func New(cfg cfgpkg.ControlPlaneConfig, logger *zap.Logger) *Runner {
+	return NewWithConfig(Config{ControlPlaneConfig: cfg, RunnerLabels: cfg.AgentRuntime.Labels}, logger)
+}
+
+func NewWithConfig(config Config, logger *zap.Logger) *Runner {
+	cfg := config.ControlPlaneConfig
 	if cfg.PollInterval <= 0 {
 		cfg.PollInterval = 5 * time.Second
 	}
@@ -206,7 +218,8 @@ func New(cfg cfgpkg.ControlPlaneConfig, logger *zap.Logger) *Runner {
 		panic(fmt.Sprintf("invalid built-in agent provider registry: %v", err))
 	}
 	runner := &Runner{
-		cfg: cfg,
+		cfg:          cfg,
+		runnerLabels: maps.Clone(config.RunnerLabels),
 		httpClient: &http.Client{
 			Timeout: 15 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -602,13 +615,27 @@ func (r *Runner) execute(ctx context.Context, task ExecutionTask) {
 		return
 	}
 
-	commandCount := len(commands)
 	r.registerActiveTask(task, cancelTask)
 	defer r.unregisterActiveTask(task.ID)
 	r.updateActiveTask(task.ID, func(item *ActiveTask) {
 		item.Status = "preparing"
 	})
 
+	if task.TaskKind == "test_plan" {
+		r.executeTestPlan(ctx, taskCtx, task, commands)
+		return
+	}
+	r.executeWorkspaceCommands(ctx, taskCtx, task, commands, agentID)
+}
+
+type taskCommandWorkspace struct {
+	path, dir   string
+	env         []string
+	reportRoot  *os.Root
+	reportPaths []string
+}
+
+func (r *Runner) executeWorkspaceCommands(ctx, taskCtx context.Context, task ExecutionTask, commands []string, agentID string) {
 	workspacePath, commandDir, _, workspaceLogs, workspaceErr := r.prepareWorkspace(taskCtx, task)
 	if len(workspaceLogs) > 0 {
 		r.updateActiveTask(task.ID, func(item *ActiveTask) {
@@ -654,8 +681,9 @@ func (r *Runner) execute(ctx context.Context, task ExecutionTask) {
 		return
 	}
 
+	workspace := taskCommandWorkspace{path: workspacePath, dir: commandDir}
 	for index, command := range commands {
-		if !r.executeTaskCommand(ctx, taskCtx, task, command, commandDir, workspacePath, index, commandCount) {
+		if !r.executeTaskCommand(ctx, taskCtx, task, command, workspace, index, len(commands)) {
 			return
 		}
 	}
@@ -686,7 +714,166 @@ func (r *Runner) execute(ctx context.Context, task ExecutionTask) {
 	r.metrics.markOutcome(metricScopeExecution, "completed")
 }
 
-func (r *Runner) executeTaskCommand(ctx, taskCtx context.Context, task ExecutionTask, command, commandDir, workspacePath string, index, commandCount int) bool {
+func (r *Runner) executeTestPlan(ctx, taskCtx context.Context, task ExecutionTask, commands []string) {
+	workspace, err := r.prepareTestPlanWorkspace(taskCtx, task.Payload)
+	if err != nil {
+		r.finishTestPlan(ctx, taskCtx, task, workspace, err)
+		return
+	}
+	defer func() { _ = os.RemoveAll(workspace.path) }()
+	defer func() { _ = workspace.reportRoot.Close() }()
+
+	for index, command := range commands {
+		if !r.executeTaskCommand(ctx, taskCtx, task, command, workspace, index, len(commands)) {
+			return
+		}
+	}
+	r.finishTestPlan(ctx, taskCtx, task, workspace, nil)
+}
+
+func (r *Runner) prepareTestPlanWorkspace(ctx context.Context, payload map[string]any) (taskCommandWorkspace, error) {
+	var workspace taskCommandWorkspace
+	workingDir, err := testPlanWorkingDir(payload["workingDir"])
+	if err != nil {
+		return workspace, err
+	}
+	workspace.reportPaths, err = testPlanReportPaths(payload["reportPaths"])
+	if err != nil {
+		return workspace, err
+	}
+	workspace.env, err = testPlanEnvironment(ctx, payload)
+	if err != nil {
+		return workspace, err
+	}
+
+	base, err := filepath.Abs(firstNonEmpty(strings.TrimSpace(r.cfg.WorkspaceRoot), "."))
+	if err != nil {
+		return workspace, err
+	}
+	if err := preparePrivateDir(base, base, false); err != nil {
+		return workspace, err
+	}
+	workspace.path, err = os.MkdirTemp(base, "test-plan-")
+	if err != nil {
+		return workspace, err
+	}
+	workspace.dir = filepath.Join(workspace.path, filepath.FromSlash(workingDir))
+	if err := os.MkdirAll(workspace.dir, 0o700); err != nil {
+		_ = os.RemoveAll(workspace.path)
+		return workspace, err
+	}
+	workspace.reportRoot, err = os.OpenRoot(workspace.path)
+	if err != nil {
+		_ = os.RemoveAll(workspace.path)
+	}
+	return workspace, err
+}
+
+func testPlanWorkingDir(raw any) (string, error) {
+	if raw == nil || raw == "" || raw == "." {
+		return ".", nil
+	}
+	dir, ok := raw.(string)
+	if !ok {
+		return "", errors.New("invalid test plan workingDir")
+	}
+	return cleanUploadPath(dir)
+}
+
+func testPlanEnvironment(ctx context.Context, payload map[string]any) ([]string, error) {
+	environment := secretEnvironment(ctx)
+	if environment == nil {
+		environment = os.Environ()
+	}
+	leased, _ := ctx.Value(secretValuesContextKey{}).(map[string]string)
+	for _, key := range []string{"envVars", "injectedEndpoints"} {
+		vars, err := testPlanEnvMap(payload[key])
+		if err != nil {
+			return nil, err
+		}
+		for name, value := range vars {
+			if _, protected := leased[name]; protected || !testPlanEnvNameAllowed(name) {
+				continue
+			}
+			if strings.ContainsRune(value, 0) {
+				return nil, errors.New("test plan environment value contains NUL")
+			}
+			environment = append(environment, name+"="+value)
+		}
+	}
+	return environment, nil
+}
+
+func testPlanEnvMap(raw any) (map[string]string, error) {
+	switch value := raw.(type) {
+	case nil:
+		return nil, nil
+	case map[string]string:
+		return value, nil
+	case map[string]any:
+		vars := make(map[string]string, len(value))
+		for name, item := range value {
+			text, ok := item.(string)
+			if !ok {
+				return nil, errors.New("test plan environment values must be strings")
+			}
+			vars[name] = text
+		}
+		return vars, nil
+	default:
+		return nil, errors.New("test plan environment must be an object")
+	}
+}
+
+var testPlanEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+func testPlanEnvNameAllowed(name string) bool {
+	if !testPlanEnvName.MatchString(name) {
+		return false
+	}
+	upper := strings.ToUpper(name)
+	switch upper {
+	case "PATH", "HOME", "PWD", "OLDPWD", "SHELL", "TMPDIR", "TMP", "TEMP", "IFS", "ENV", "BASH_ENV",
+		"SHELLOPTS", "BASHOPTS", "CDPATH", "PS4", "PROMPT_COMMAND", "GCONV_PATH", "NODE_OPTIONS", "PYTHONPATH", "PYTHONHOME", "PERL5OPT", "RUBYOPT", "KUBECONFIG":
+		return false
+	}
+	for _, prefix := range []string{"LD_", "DYLD_", "BASH_FUNC_", "SOHA_AGENT_"} {
+		if strings.HasPrefix(upper, prefix) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Runner) finishTestPlan(ctx, taskCtx context.Context, task ExecutionTask, workspace taskCommandWorkspace, runErr error) {
+	agentID := firstNonEmpty(strings.TrimSpace(r.cfg.AgentID), "local-agent")
+	payload := map[string]any{"agentId": agentID}
+	if workspace.reportRoot != nil && taskCtx.Err() == nil {
+		uploadErr := r.uploadTestPlanReports(taskCtx, task, workspace, payload)
+		runErr = errors.Join(runErr, uploadErr)
+	}
+	status := "completed"
+	switch {
+	case errors.Is(taskCtx.Err(), context.Canceled):
+		r.acknowledgeTaskCommandCancellation(ctx, task, agentID, workspace.path)
+		return
+	case errors.Is(taskCtx.Err(), context.DeadlineExceeded):
+		status = "callback_timeout"
+		payload["error"] = fmt.Sprintf("execution task timed out after %s", r.executionTaskTimeout(task))
+	case runErr != nil:
+		status = "failed"
+		payload["error"] = runErr.Error()
+	}
+	r.updateActiveTask(task.ID, func(item *ActiveTask) {
+		item.Status = status
+		item.CurrentCommand = ""
+	})
+	r.finalCallback(ctx, task, status, payload)
+	r.metrics.markOutcome(metricScopeExecution, status)
+}
+
+func (r *Runner) executeTaskCommand(ctx, taskCtx context.Context, task ExecutionTask, command string, workspace taskCommandWorkspace, index, commandCount int) bool {
+	workspacePath := workspace.path
 	agentID := firstNonEmpty(strings.TrimSpace(r.cfg.AgentID), "local-agent")
 	pipelineStage := commandPipelineStage(command)
 	r.updateActiveTask(task.ID, func(item *ActiveTask) {
@@ -703,52 +890,7 @@ func (r *Runner) executeTaskCommand(ctx, taskCtx context.Context, task Execution
 	if ok && shouldStopLocalExecution(remoteTask.Status) {
 		return false
 	}
-	commandLogs := []string{"$ " + command}
-
-	commandCtx, cancelCommand := context.WithCancel(taskCtx)
-	// Execution tasks are claimed from the authenticated control plane. Do not
-	// feed user-provided fragments into this shell command path without first
-	// converting them to argv-style commands or a strict template allowlist.
-	r.logger.Info("execution task command started",
-		zap.String("task_id", task.ID),
-		zap.String("task_kind", task.TaskKind),
-		zap.String("provider_kind", task.ProviderKind),
-		zap.String("agent_id", agentID),
-		zap.String("command_source", "control_plane_claim"),
-		zap.String("command_fingerprint", commandFingerprint(command)),
-		zap.Int("command_index", index+1),
-		zap.Int("command_count", commandCount),
-		zap.String("workspace_path", workspacePath),
-	)
-	// #nosec G204 -- Executing the authenticated, claimed control-plane task command is this runner's explicit responsibility.
-	cmd := exec.CommandContext(commandCtx, "/bin/sh", "-lc", command)
-	configureCommandCancellation(cmd)
-	if environment := secretEnvironment(commandCtx); environment != nil {
-		cmd.Env = environment
-	}
-	if commandDir != "" {
-		cmd.Dir = commandDir
-	}
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	done := make(chan struct{})
-	stopReason := make(chan string, 1)
-	go r.streamHeartbeats(commandCtx, cancelCommand, done, stopReason, task, agentID, command, index+1, commandCount, workspacePath)
-	go r.watchRunnerStatus(commandCtx, cancelCommand, done, stopReason, task)
-	err := cmd.Run()
-	close(done)
-	cancelCommand()
-	remoteStatus := drainStopReason(stopReason)
-
-	if value := strings.TrimSpace(stdout.String()); value != "" {
-		commandLogs = append(commandLogs, value)
-	}
-	if value := strings.TrimSpace(stderr.String()); value != "" {
-		commandLogs = append(commandLogs, value)
-	}
+	commandLogs, runErr, remoteStatus := r.runTaskCommand(taskCtx, task, command, workspace, agentID, index, commandCount)
 	remoteTask, ok = r.callback(taskCtx, task, "running", extendMap(
 		buildHeartbeatPayload(agentID, command, index+1, commandCount),
 		map[string]any{
@@ -760,39 +902,8 @@ func (r *Runner) executeTaskCommand(ctx, taskCtx context.Context, task Execution
 	if ok && shouldStopLocalExecution(remoteTask.Status) {
 		return false
 	}
-	if remoteStatus != "" {
-		stopSource, stopReason := r.stopInfo(task.ID)
-		if stopSource == "local_api" {
-			r.updateActiveTask(task.ID, func(item *ActiveTask) {
-				item.Status = "canceled"
-				item.StopSource = stopSource
-				item.StopReason = stopReason
-			})
-			r.finalCallback(ctx, task, "canceled", map[string]any{
-				"agentId":       agentID,
-				"workspacePath": workspacePath,
-				"canceledAt":    time.Now().UTC().Format(time.RFC3339),
-				"cancelReason":  stopReason,
-			})
-			r.metrics.markOutcome(metricScopeExecution, "canceled")
-		}
-		return false
-	}
-	if errors.Is(taskCtx.Err(), context.Canceled) {
-		stopSource, stopReason := r.stopInfo(task.ID)
-		if stopSource == "local_api" {
-			r.updateActiveTask(task.ID, func(item *ActiveTask) {
-				item.Status = "canceled"
-				item.StopSource = stopSource
-				item.StopReason = stopReason
-			})
-			r.finalCallback(ctx, task, "canceled", map[string]any{
-				"agentId":       agentID,
-				"workspacePath": workspacePath,
-				"canceledAt":    time.Now().UTC().Format(time.RFC3339),
-				"cancelReason":  stopReason,
-			})
-			r.metrics.markOutcome(metricScopeExecution, "canceled")
+	if remoteStatus != "" || errors.Is(taskCtx.Err(), context.Canceled) {
+		if r.acknowledgeTaskCommandCancellation(ctx, task, agentID, workspacePath) || remoteStatus != "" || task.TaskKind == "test_plan" {
 			return false
 		}
 	}
@@ -816,17 +927,18 @@ func (r *Runner) executeTaskCommand(ctx, taskCtx context.Context, task Execution
 		r.metrics.markOutcome(metricScopeExecution, "callback_timeout")
 		return false
 	}
-	if err != nil {
-		if errors.Is(err, context.Canceled) && remoteStatus != "" {
+	if runErr != nil {
+		if task.TaskKind == "test_plan" {
+			r.finishTestPlan(ctx, taskCtx, task, workspace, runErr)
 			return false
 		}
 		r.updateActiveTask(task.ID, func(item *ActiveTask) {
 			item.Status = "failed"
-			item.StopReason = err.Error()
+			item.StopReason = runErr.Error()
 		})
 		r.finalCallback(ctx, task, "failed", map[string]any{
-			"logs":           []string{fmt.Sprintf("command failed: %v", err)},
-			"error":          err.Error(),
+			"logs":           []string{fmt.Sprintf("command failed: %v", runErr)},
+			"error":          runErr.Error(),
 			"agentId":        agentID,
 			"currentCommand": command,
 			"failureStage":   pipelineStage,
@@ -836,6 +948,76 @@ func (r *Runner) executeTaskCommand(ctx, taskCtx context.Context, task Execution
 		return false
 	}
 
+	return true
+}
+
+func (r *Runner) runTaskCommand(taskCtx context.Context, task ExecutionTask, command string, workspace taskCommandWorkspace, agentID string, index, commandCount int) ([]string, error, string) {
+	commandLogs := []string{"$ " + command}
+
+	commandCtx, cancelCommand := context.WithCancel(taskCtx)
+	defer cancelCommand()
+	r.logger.Info("execution task command started",
+		zap.String("task_id", task.ID),
+		zap.String("task_kind", task.TaskKind),
+		zap.String("provider_kind", task.ProviderKind),
+		zap.String("agent_id", agentID),
+		zap.String("command_source", "control_plane_claim"),
+		zap.String("command_fingerprint", commandFingerprint(command)),
+		zap.Int("command_index", index+1),
+		zap.Int("command_count", commandCount),
+		zap.String("workspace_path", workspace.path),
+	)
+	args := "-lc"
+	if task.TaskKind == "test_plan" {
+		args = "-c"
+	}
+	// #nosec G204 -- The authenticated control plane supplies the complete command.
+	cmd := exec.CommandContext(commandCtx, "/bin/sh", args, command)
+	configureCommandCancellation(cmd)
+	cmd.Dir, cmd.Env = workspace.dir, workspace.env
+	if cmd.Env == nil {
+		cmd.Env = secretEnvironment(commandCtx)
+	}
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	done := make(chan struct{})
+	stopReason := make(chan string, 1)
+	go r.streamHeartbeats(commandCtx, cancelCommand, done, stopReason, task, agentID, command, index+1, commandCount, workspace.path)
+	go r.watchRunnerStatus(commandCtx, cancelCommand, done, stopReason, task)
+	err := cmd.Run()
+	close(done)
+	cancelCommand()
+	remoteStatus := drainStopReason(stopReason)
+
+	if value := strings.TrimSpace(stdout.String()); value != "" {
+		commandLogs = append(commandLogs, value)
+	}
+	if value := strings.TrimSpace(stderr.String()); value != "" {
+		commandLogs = append(commandLogs, value)
+	}
+	return commandLogs, err, remoteStatus
+}
+
+func (r *Runner) acknowledgeTaskCommandCancellation(ctx context.Context, task ExecutionTask, agentID, workspacePath string) bool {
+	stopSource, stopReason := r.stopInfo(task.ID)
+	if stopSource != "local_api" {
+		return false
+	}
+	r.updateActiveTask(task.ID, func(item *ActiveTask) {
+		item.Status = "canceled"
+		item.StopSource = stopSource
+		item.StopReason = stopReason
+	})
+	r.finalCallback(ctx, task, "canceled", map[string]any{
+		"agentId":       agentID,
+		"workspacePath": workspacePath,
+		"canceledAt":    time.Now().UTC().Format(time.RFC3339),
+		"cancelReason":  stopReason,
+	})
+	r.metrics.markOutcome(metricScopeExecution, "canceled")
 	return true
 }
 
@@ -923,6 +1105,12 @@ func (r *Runner) executeDockerOperation(ctx context.Context, operation DockerOpe
 		return
 	}
 
+	payload := r.dockerOperationCompletionPayload(ctx, operation)
+	r.dockerCallback(ctx, operation, "completed", payload, logs)
+	r.metrics.markOutcome(metricScopeDocker, "completed")
+}
+
+func (r *Runner) dockerOperationCompletionPayload(ctx context.Context, operation DockerOperation) map[string]any {
 	payload := dockerRuntimePayload(ctx, r.cfg, map[string]any{
 		"completedAt": time.Now().UTC().Format(time.RFC3339),
 	})
@@ -947,8 +1135,7 @@ func (r *Runner) executeDockerOperation(ctx context.Context, operation DockerOpe
 			}
 		}
 	}
-	r.dockerCallback(ctx, operation, "completed", payload, logs)
-	r.metrics.markOutcome(metricScopeDocker, "completed")
+	return payload
 }
 
 func (r *Runner) validateDockerHostProvision(ctx context.Context) ([]string, error) {

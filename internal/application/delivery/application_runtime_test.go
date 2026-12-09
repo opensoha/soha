@@ -1,10 +1,13 @@
 package delivery
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
+	domainresource "github.com/opensoha/soha/internal/domain/resource"
 )
 
 func TestApplicationRuntimeSummaryForAggregatesHealthAndServiceContext(t *testing.T) {
@@ -35,5 +38,21 @@ func TestRuntimeWorkloadHealthTreatsPartialRolloutAsProgressing(t *testing.T) {
 	})
 	if got != runtimeHealthProgressing {
 		t.Fatalf("runtimeWorkloadHealth = %q, want %q", got, runtimeHealthProgressing)
+	}
+}
+
+func TestObserveReadyPodImageDigestsUsesRuntimeImageIDs(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("a", 64)
+	pods := []domainresource.PodView{
+		{Phase: "Pending", ContainerStatuses: []domainresource.PodContainerStatusView{{Name: "app", Ready: true, ImageID: "registry/app@" + digest}}},
+		{Phase: "Running", ContainerStatuses: []domainresource.PodContainerStatusView{
+			{Name: "app", Ready: true, State: "running", Image: "registry/app:latest", ImageID: "docker-pullable://registry/app@" + digest},
+			{Name: "init", Kind: "init", Ready: true, ImageID: digest},
+			{Name: "proxy", Ready: false, ImageID: digest},
+		}},
+	}
+	got, count := ObserveReadyPodImageDigests(pods)
+	if count != 1 || len(got) != 1 || !slices.Equal(got["app"], []string{digest}) {
+		t.Fatalf("observed %d pods with digests %v", count, got)
 	}
 }

@@ -14,7 +14,9 @@ export type FloorPolicyFormValues = {
   requirePreflight?: boolean
   requireApproval?: boolean
   requireSignedBundle?: boolean
+  requiredTestPlanKeys?: string[]
   requiredTestPlanIds?: string[]
+  allowedTestSourceEnvIds?: string[]
 }
 
 export function floorPolicyFormValues(policy?: DeliveryFloorPolicy): FloorPolicyFormValues {
@@ -22,26 +24,38 @@ export function floorPolicyFormValues(policy?: DeliveryFloorPolicy): FloorPolicy
     requirePreflight: Boolean(policy?.requirePreflight),
     requireApproval: Boolean(policy?.requireApproval),
     requireSignedBundle: Boolean(policy?.requireSignedBundle),
+    requiredTestPlanKeys: policy?.requiredTestPlanKeys ?? [],
     requiredTestPlanIds: policy?.requiredTestPlanIds ?? [],
+    allowedTestSourceEnvIds: policy?.allowedTestSourceEnvIds ?? [],
   }
 }
 
 export function floorPolicyFromForm(
   values: FloorPolicyFormValues,
 ): DeliveryFloorPolicy | undefined {
+  const requiredTestPlanKeys = [
+    ...new Set((values.requiredTestPlanKeys ?? []).map((item) => item.trim().toLowerCase()).filter(Boolean)),
+  ]
   const requiredTestPlanIds = [
     ...new Set((values.requiredTestPlanIds ?? []).map((item) => item.trim()).filter(Boolean)),
+  ]
+  const allowedTestSourceEnvIds = [
+    ...new Set((values.allowedTestSourceEnvIds ?? []).map((item) => item.trim()).filter(Boolean)),
   ]
   const policy: DeliveryFloorPolicy = {
     requirePreflight: Boolean(values.requirePreflight),
     requireApproval: Boolean(values.requireApproval),
     requireSignedBundle: Boolean(values.requireSignedBundle),
+    requiredTestPlanKeys,
     requiredTestPlanIds,
+    allowedTestSourceEnvIds,
   }
   return policy.requirePreflight ||
     policy.requireApproval ||
     policy.requireSignedBundle ||
-    requiredTestPlanIds.length
+    requiredTestPlanKeys.length ||
+    requiredTestPlanIds.length ||
+    allowedTestSourceEnvIds.length
     ? policy
     : undefined
 }
@@ -53,8 +67,14 @@ export function mergeFloorPolicies(
     requirePreflight: policies.some((policy) => policy?.requirePreflight),
     requireApproval: policies.some((policy) => policy?.requireApproval),
     requireSignedBundle: policies.some((policy) => policy?.requireSignedBundle),
+    requiredTestPlanKeys: [
+      ...new Set(policies.flatMap((policy) => policy?.requiredTestPlanKeys ?? []).filter(Boolean)),
+    ],
     requiredTestPlanIds: [
       ...new Set(policies.flatMap((policy) => policy?.requiredTestPlanIds ?? []).filter(Boolean)),
+    ],
+    allowedTestSourceEnvIds: [
+      ...new Set(policies.flatMap((policy) => policy?.allowedTestSourceEnvIds ?? []).filter(Boolean)),
     ],
   }
 }
@@ -78,6 +98,7 @@ export function effectiveEnvironmentFloor({
     ...(approvalRequired ? ['人工审批'] : []),
     ...(policy.requirePreflight ? ['预检'] : []),
     ...(policy.requireSignedBundle ? ['签名制品'] : []),
+    ...(policy.requiredTestPlanKeys ?? []).map((key) => `测试计划 Key ${key}`),
     ...(policy.requiredTestPlanIds ?? []).map((id) => `测试计划 ${id}`),
   ]
   return {
@@ -115,7 +136,13 @@ export function environmentFloorPayload(
   }
 }
 
-export function FloorPolicyFields() {
+export function FloorPolicyFields({
+  scope = 'application_environment',
+  allowDisableExistingSignature = false,
+}: {
+  scope?: 'platform_environment' | 'application_environment'
+  allowDisableExistingSignature?: boolean
+} = {}) {
   return (
     <>
       <Form.Item name="requirePreflight" label="必须配置预检" valuePropName="checked">
@@ -124,16 +151,39 @@ export function FloorPolicyFields() {
       <Form.Item name="requireApproval" label="必须人工审批" valuePropName="checked">
         <Switch />
       </Form.Item>
-      <Form.Item name="requireSignedBundle" label="必须校验签名制品" valuePropName="checked">
-        <Switch />
+      <Form.Item
+        name="requireSignedBundle"
+        label="必须校验签名制品"
+        valuePropName="checked"
+        extra="密码学签名验签器将在 B3 批次上线；当前禁止新启用，存量已启用配置可关闭。"
+      >
+        <Switch disabled={!allowDisableExistingSignature} />
       </Form.Item>
       <Form.Item
-        name="requiredTestPlanIds"
-        label="必过测试计划 ID"
-        extra="输入测试计划 ID 后回车，可配置多个。"
+        name="requiredTestPlanKeys"
+        label="必过测试计划 Key（跨应用稳定标识）"
+        extra="例如 smoke、api-regression；应用环境执行时自动解析并冻结为本应用同名已启用测试计划。"
       >
-        <Select mode="tags" tokenSeparators={[',', '，']} placeholder="输入测试计划 ID" />
+        <Select mode="tags" tokenSeparators={[',', '，']} placeholder="输入测试计划 Key，如 smoke" />
       </Form.Item>
+      {scope === 'application_environment' ? (
+        <>
+          <Form.Item
+            name="requiredTestPlanIds"
+            label="本应用必过测试计划 ID"
+            extra="仅应用环境可绑定具体测试计划 ID，输入后回车可配置多个。"
+          >
+            <Select mode="tags" tokenSeparators={[',', '，']} placeholder="输入测试计划 ID" />
+          </Form.Item>
+          <Form.Item
+            name="allowedTestSourceEnvIds"
+            label="允许的晋级测试来源环境 ID"
+            extra="可选：显式允许上游测试环境（如 TestA 绑定 ID）的可晋级记录放行本环境同摘要晋级。"
+          >
+            <Select mode="tags" tokenSeparators={[',', '，']} placeholder="输入上游应用环境 ID" />
+          </Form.Item>
+        </>
+      ) : null}
     </>
   )
 }
@@ -191,7 +241,10 @@ export function EnvironmentFloorPolicyModal({
         layout="vertical"
         initialValues={floorPolicyFormValues(binding.releasePolicy?.floorPolicy)}
       >
-        <FloorPolicyFields />
+        <FloorPolicyFields
+          scope="application_environment"
+          allowDisableExistingSignature={Boolean(binding.releasePolicy?.floorPolicy?.requireSignedBundle)}
+        />
       </Form>
     </Modal>
   )

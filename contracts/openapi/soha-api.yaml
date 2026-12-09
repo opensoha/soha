@@ -4507,6 +4507,44 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /application-environments/{applicationEnvironmentID}/targets/{targetID}/ownership:
+    put:
+      tags: [ Delivery ]
+      operationId: updateApplicationEnvironmentTargetOwnership
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.update ]
+      description: Explicitly transition an imported release target between observe_only and managed ownership with live UID, spec digest, external controller, and workload-kind authorization checks.
+      parameters:
+        - name: applicationEnvironmentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: targetID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationEnvironmentTargetOwnershipRequest"
+      responses:
+        "200":
+          description: Target ownership updated with optimistic concurrency check.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationEnvironmentEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /application-environments/target-candidates:
     get:
       tags: [ Delivery ]
@@ -8234,6 +8272,390 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExecutionTaskEnvelope"
+  /delivery/execution-tasks/{taskID}/artifact-upload-tickets:
+    post:
+      tags: [ Runner ]
+      operationId: createExecutionArtifactUploadTicket
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/TaskID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryArtifactUploadTicketRequest"
+      responses:
+        "201":
+          description: Issued short-lived artifact upload ticket shared by test reports and build artifacts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+  /delivery/artifact-uploads/{ticketID}:
+    put:
+      tags: [ Runner ]
+      operationId: uploadExecutionArtifactByTicket
+      security: []
+      parameters:
+        - name: ticketID
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Uploaded artifact verified with authoritative server-side sha256.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+  /delivery/test-plans:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryTestPlans
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: serviceId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: testKind
+          in: query
+          required: false
+          schema: { type: string }
+        - name: enabled
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Delivery test plans list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestPlanListEnvelope"
+    post:
+      tags: [ Delivery ]
+      operationId: createDeliveryTestPlan
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestPlanInput"
+      responses:
+        "201":
+          description: Created delivery test plan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestPlanEnvelope"
+  /delivery/test-plans/{testPlanID}:
+    get:
+      tags: [ Delivery ]
+      operationId: getDeliveryTestPlan
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Delivery test plan detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestPlanEnvelope"
+    put:
+      tags: [ Delivery ]
+      operationId: updateDeliveryTestPlan
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestPlanInput"
+      responses:
+        "200":
+          description: Updated delivery test plan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestPlanEnvelope"
+    delete:
+      tags: [ Delivery ]
+      operationId: deleteDeliveryTestPlan
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "204":
+          description: Deleted delivery test plan.
+  /delivery/test-plans/{testPlanID}/endpoint-preview:
+    post:
+      tags: [ Delivery ]
+      operationId: previewDeliveryTestPlanEndpoints
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestEndpointPreviewRequest"
+      responses:
+        "200":
+          description: Deterministic resolved endpoints that will be injected into the test run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestEndpointPreviewEnvelope"
+  /delivery/test-plans/{testPlanID}/runs:
+    post:
+      tags: [ Delivery ]
+      operationId: triggerDeliveryTestRun
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestRunTriggerInput"
+      responses:
+        "201":
+          description: Queued or started delivery test run with pre-run target proof snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunEnvelope"
+  /delivery/test-runs:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryTestRuns
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: serviceId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: testPlanId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: releaseBundleId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: verdictScope
+          in: query
+          required: false
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Delivery test runs list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunListEnvelope"
+  /delivery/test-runs/{testRunID}:
+    get:
+      tags: [ Delivery ]
+      operationId: getDeliveryTestRun
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: testRunID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Delivery test run detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunEnvelope"
+  /delivery/test-runs/{testRunID}/manual-result:
+    post:
+      tags: [ Delivery ]
+      operationId: submitDeliveryManualTestResult
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testRunID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryManualChecklistSubmission"
+      responses:
+        "200":
+          description: Finalized manual checklist test run with observed target proof evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunEnvelope"
+  /delivery/test-runs/{testRunID}/report:
+    post:
+      tags: [ Delivery ]
+      operationId: ingestDeliveryTestReport
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testRunID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestReportIngestionInput"
+      responses:
+        "200":
+          description: Parsed test report and evaluated promotion eligibility.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunEnvelope"
+  /delivery/test-runs/{testRunID}/report/preview:
+    get:
+      tags: [ Delivery ]
+      operationId: previewDeliveryTestReport
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: testRunID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Sandboxed HTML or JSON report preview served with strict CSP isolation headers.
+          content:
+            text/html:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: string
+  /delivery/test-governance:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryTestGovernance
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: releaseBundleId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Server-evaluated candidate bundle x environment promotion gate matrix.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestGovernanceListEnvelope"
   /virtualization/clusters/{connectionID}/capacity-policy:
     get:
       tags: [ Virtualization ]
@@ -53856,6 +54278,13 @@ components:
           type: boolean
         requireApproval:
           type: boolean
+        requiredTestPlanKeys:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
         requiredTestPlanIds:
           type: array
           maxItems: 32
@@ -53863,8 +54292,42 @@ components:
             type: string
             minLength: 1
             maxLength: 128
+        allowedTestSourceEnvIds:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
         requireSignedBundle:
           type: boolean
+      additionalProperties: false
+    ApplicationEnvironmentTargetOwnershipRequest:
+      type: object
+      required: [ ownershipMode ]
+      properties:
+        ownershipMode:
+          type: string
+          enum: [ observe_only, managed ]
+        executorKind:
+          type: string
+          maxLength: 64
+        configRef:
+          type: string
+          maxLength: 128
+        rootCRGeneration:
+          type: integer
+          format: int64
+          minimum: 1
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+        expectedUid:
+          type: string
+          maxLength: 128
+        expectedSpecDigest:
+          type: string
+          maxLength: 128
       additionalProperties: false
     ReleasePolicy:
       type: object
@@ -57012,6 +57475,14 @@ components:
           $ref: "#/components/schemas/WorkflowRun"
         latestRelease:
           $ref: "#/components/schemas/ReleaseRecord"
+        observedDigest:
+          type: string
+        observedVersionStatus:
+          type: string
+          enum: [ verified, mixed, unavailable ]
+        observedAt:
+          type: string
+          format: date-time
       additionalProperties: false
     ApplicationEnvironmentNavigation:
       type: object
@@ -59225,6 +59696,418 @@ components:
             type: string
         runtimeEndpoint:
           type: string
+        runnerLabels:
+          type: object
+          description: Optional capability labels reported by the runner for subset matching against task requiredRunnerLabels.
+          additionalProperties:
+            type: string
+      additionalProperties: false
+    DeliveryArtifactUploadTicketRequest:
+      type: object
+      required: [ callbackToken, relativePath ]
+      properties:
+        callbackToken: { type: string, minLength: 1 }
+        artifactKind: { type: string, maxLength: 64 }
+        relativePath: { type: string, minLength: 1, maxLength: 256 }
+        contentType: { type: string, maxLength: 128 }
+        maxBytes: { type: integer, format: int64, minimum: 1, maximum: 2147483648 }
+      additionalProperties: false
+    DeliveryArtifactUploadTicket:
+      type: object
+      required: [ id, executionTaskId, artifactKind, relativePath, status, maxBytes, expiresAt, createdAt ]
+      properties:
+        id: { type: string }
+        executionTaskId: { type: string }
+        executionAttempt: { type: integer }
+        releaseBundleId: { type: string }
+        artifactKind: { type: string }
+        relativePath: { type: string }
+        contentType: { type: string }
+        maxBytes: { type: integer, format: int64 }
+        uploadToken: { type: string }
+        uploadUrl: { type: string }
+        status: { type: string }
+        storageKey: { type: string }
+        sha256: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        artifactId: { type: string }
+        expiresAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryArtifactUploadTicketEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryArtifactUploadTicket" }
+      additionalProperties: false
+    DeliveryTestPassThreshold:
+      type: object
+      properties:
+        minPassRate: { type: number, minimum: 0, maximum: 100 }
+        maxFailedCases: { type: integer, minimum: 0 }
+      additionalProperties: false
+    DeliveryChecklistItem:
+      type: object
+      required: [ key, title ]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 64 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 1000 }
+        required: { type: boolean }
+      additionalProperties: false
+    DeliveryChecklistResult:
+      type: object
+      required: [ key, passed ]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 64 }
+        passed: { type: boolean }
+        note: { type: string, maxLength: 2000 }
+        attachments:
+          type: array
+          maxItems: 20
+          items: { type: string }
+      additionalProperties: false
+    DeliveryTestFailureSample:
+      type: object
+      required: [ name ]
+      properties:
+        suite: { type: string }
+        name: { type: string }
+        message: { type: string }
+        stackTrace: { type: string }
+        durationMs: { type: integer, format: int64 }
+      additionalProperties: false
+    DeliveryTargetProofSnapshot:
+      type: object
+      properties:
+        targetId: { type: string }
+        serviceId: { type: string }
+        targetKind: { type: string }
+        workloadKind: { type: string }
+        workloadName: { type: string }
+        resourceUid: { type: string }
+        generation: { type: integer, format: int64 }
+        observedGeneration: { type: integer, format: int64 }
+        slotBindingMode: { type: string }
+        sourceEnvironmentId: { type: string }
+        referenceId: { type: string }
+        referenceRevision: { type: integer }
+        observedDigests:
+          type: array
+          items: { type: string }
+        containerDigests:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+        readyPodCount: { type: integer }
+        helmRevision: { type: integer }
+        observedAt: { type: string }
+      additionalProperties: false
+    DeliveryObservedTargetProof:
+      type: object
+      properties:
+        selectedBundleDigest: { type: string }
+        observedDigest: { type: string }
+        preRun:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTargetProofSnapshot" }
+        postRun:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTargetProofSnapshot" }
+        redeployDetected: { type: boolean }
+        referenceSwitched: { type: boolean }
+        canaryMixedTraffic: { type: boolean }
+        proofComplete: { type: boolean }
+        summary: { type: string }
+      additionalProperties: false
+    DeliveryTestPlan:
+      type: object
+      required: [ id, applicationId, key, name, testKind, executionMode, reportFormat, timeoutSeconds, enabled, version, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        applicationId: { type: string }
+        serviceId: { type: string }
+        key: { type: string }
+        name: { type: string }
+        description: { type: string }
+        testKind: { type: string }
+        executionMode: { type: string }
+        runnerLabels:
+          type: object
+          additionalProperties: { type: string }
+        repositoryId: { type: string }
+        defaultRefType: { type: string }
+        defaultRefValue: { type: string }
+        workingDir: { type: string }
+        commands:
+          type: array
+          items: { type: string }
+        timeoutSeconds: { type: integer }
+        envVars:
+          type: object
+          additionalProperties: { type: string }
+        secretRefs:
+          type: array
+          items: { type: string }
+        endpointSelector: { type: string }
+        reportFormat: { type: string }
+        reportPaths:
+          type: array
+          items: { type: string }
+        passThreshold: { $ref: "#/components/schemas/DeliveryTestPassThreshold" }
+        checklistSchema:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChecklistItem" }
+        enabled: { type: boolean }
+        version: { type: integer }
+        createdBy: { type: string }
+        updatedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryTestPlanInput:
+      type: object
+      required: [ applicationId, key, name, testKind ]
+      properties:
+        applicationId: { type: string, minLength: 1 }
+        serviceId: { type: string }
+        key: { type: string, minLength: 1, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 2000 }
+        testKind: { type: string, minLength: 1 }
+        executionMode: { type: string }
+        runnerLabels:
+          type: object
+          additionalProperties: { type: string }
+        repositoryId: { type: string }
+        defaultRefType: { type: string }
+        defaultRefValue: { type: string }
+        workingDir: { type: string }
+        commands:
+          type: array
+          maxItems: 50
+          items: { type: string }
+        timeoutSeconds: { type: integer, minimum: 1, maximum: 7200 }
+        envVars:
+          type: object
+          additionalProperties: { type: string }
+        secretRefs:
+          type: array
+          maxItems: 32
+          items: { type: string }
+        endpointSelector: { type: string, maxLength: 128 }
+        reportFormat: { type: string }
+        reportPaths:
+          type: array
+          maxItems: 20
+          items: { type: string }
+        passThreshold: { $ref: "#/components/schemas/DeliveryTestPassThreshold" }
+        checklistSchema:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/DeliveryChecklistItem" }
+        enabled: { type: boolean }
+        expectedVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    DeliveryTestPlanEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryTestPlan" }
+      additionalProperties: false
+    DeliveryTestPlanListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestPlan" }
+      additionalProperties: false
+    DeliveryTestEndpointPreviewRequest:
+      type: object
+      required: [ applicationEnvironmentId ]
+      properties:
+        applicationEnvironmentId: { type: string, minLength: 1 }
+        endpointSelector: { type: string, maxLength: 128 }
+      additionalProperties: false
+    DeliveryResolvedEndpoint:
+      type: object
+      required: [ name, purpose, scope, url ]
+      properties:
+        name: { type: string }
+        purpose: { type: string }
+        scope: { type: string }
+        url: { type: string }
+        serviceKey: { type: string }
+        sourceKind: { type: string }
+        fromEnvRef: { type: boolean }
+      additionalProperties: false
+    DeliveryTestEndpointPreview:
+      type: object
+      required: [ applicationEnvironmentId, hasExposedEndpoints, requiresSelection, endpoints, injectedEnv ]
+      properties:
+        applicationEnvironmentId: { type: string }
+        environmentKey: { type: string }
+        serviceId: { type: string }
+        serviceKey: { type: string }
+        hasExposedEndpoints: { type: boolean }
+        requiresSelection: { type: boolean }
+        selectedEndpoint: { type: string }
+        endpoints:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryResolvedEndpoint" }
+        injectedEnv:
+          type: object
+          additionalProperties: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+      additionalProperties: false
+    DeliveryTestEndpointPreviewEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryTestEndpointPreview" }
+      additionalProperties: false
+    DeliveryTestRunTriggerInput:
+      type: object
+      required: [ applicationEnvironmentId ]
+      properties:
+        applicationEnvironmentId: { type: string, minLength: 1 }
+        releaseBundleId: { type: string }
+        endpointSelector: { type: string, maxLength: 128 }
+        triggerSource: { type: string }
+      additionalProperties: false
+    DeliveryManualChecklistSubmission:
+      type: object
+      required: [ passed, checklistResults ]
+      properties:
+        passed: { type: boolean }
+        summary: { type: string, maxLength: 2000 }
+        checklistResults:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/DeliveryChecklistResult" }
+      additionalProperties: false
+    DeliveryTestReportIngestionInput:
+      type: object
+      required: [ format ]
+      properties:
+        format: { type: string, minLength: 1 }
+        content: { type: string }
+        artifactId: { type: string }
+        uploadTicketId: { type: string }
+        observedDigests:
+          type: array
+          items: { type: string }
+      additionalProperties: false
+    DeliveryTestRun:
+      type: object
+      required: [ id, testPlanId, testPlanVersion, applicationId, applicationEnvironmentId, triggerSource, status, verdictScope, totalCases, passedCases, failedCases, skippedCases, durationMs, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        testPlanId: { type: string }
+        testPlanVersion: { type: integer }
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        releaseBundleId: { type: string }
+        bundleArtifactDigest: { type: string }
+        workflowRunId: { type: string }
+        workflowNodeId: { type: string }
+        executionTaskId: { type: string }
+        executionAttempt: { type: integer }
+        triggerSource: { type: string }
+        status: { type: string }
+        verdictScope: { type: string }
+        observedTargetProof: { $ref: "#/components/schemas/DeliveryObservedTargetProof" }
+        invalidationReason: { type: string }
+        totalCases: { type: integer }
+        passedCases: { type: integer }
+        failedCases: { type: integer }
+        skippedCases: { type: integer }
+        durationMs: { type: integer, format: int64 }
+        failureSamples:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestFailureSample" }
+        checklistResults:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChecklistResult" }
+        reportArtifactId: { type: string }
+        reportFormat: { type: string }
+        injectedEndpointsSummary:
+          type: object
+          additionalProperties: { type: string }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        submittedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryTestRunEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryTestRun" }
+      additionalProperties: false
+    DeliveryTestRunListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestRun" }
+      additionalProperties: false
+    DeliveryGovernanceTestPlanStatus:
+      type: object
+      required: [ testPlanId, status ]
+      properties:
+        testPlanId: { type: string }
+        testPlanName: { type: string }
+        status: { type: string }
+        verdictScope: { type: string }
+        latestRunId: { type: string }
+        invalidationReason: { type: string }
+        observedDigest: { type: string }
+      additionalProperties: false
+    DeliveryTestGovernanceEntry:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, releaseBundleId, decision, requiredPlans ]
+      properties:
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        environmentKey: { type: string }
+        releaseBundleId: { type: string }
+        bundleVersion: { type: string }
+        artifactDigest: { type: string }
+        decision: { type: string }
+        requiresApproval: { type: boolean }
+        requirePreflight: { type: boolean }
+        requireSignedBundle: { type: boolean }
+        signatureStatus: { type: string }
+        sourceEnvironmentIds:
+          type: array
+          items: { type: string }
+        reasons:
+          type: array
+          items: { type: string }
+        requiredPlans:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryGovernanceTestPlanStatus" }
+        recentRuns:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestRun" }
+      additionalProperties: false
+    DeliveryTestGovernanceListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestGovernanceEntry" }
       additionalProperties: false
     ExecutionCallbackRequest:
       type: object
@@ -80812,6 +81695,12 @@ components:
           format: int32
           x-go-type-skip-optional-pointer: false
           description: Exit code of the previous terminated container instance, including zero.
+        image:
+          type: string
+          description: Container image reported in kubelet ContainerStatus.
+        imageId:
+          type: string
+          description: Runtime imageID (including resolved sha256 digest when available) reported in kubelet ContainerStatus.
       additionalProperties: false
     KubernetesObservedResourceYamlInput:
       type: object

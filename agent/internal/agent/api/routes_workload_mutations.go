@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -36,10 +37,11 @@ type restartDaemonSetRequest struct {
 }
 
 type updateDeploymentImageRequest struct {
-	Namespace     string `json:"namespace"`
-	Name          string `json:"name"`
-	ContainerName string `json:"containerName,omitempty"`
-	Image         string `json:"image"`
+	Namespace           string `json:"namespace"`
+	Name                string `json:"name"`
+	ContainerName       string `json:"containerName,omitempty"`
+	Image               string `json:"image"`
+	ExpectedResourceUID string `json:"expectedResourceUid,omitempty"`
 }
 
 type rollbackDeploymentRequest struct {
@@ -49,6 +51,12 @@ type rollbackDeploymentRequest struct {
 }
 
 func registerPlatformWorkloadMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
+	registerDeploymentMutationRoutes(platform, client, actions)
+	registerSetMutationRoutes(platform, client, actions)
+	registerDeploymentImageRoute(platform, client, actions)
+}
+
+func registerDeploymentMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
 	platform.POST("/actions/deployments/restart", actions.Require(actionPlatformDeploymentRestart), func(c *gin.Context) {
 		var req restartDeploymentRequest
 		if err := c.ShouldBindJSON(&req); err != nil || req.Namespace == "" || req.Name == "" {
@@ -77,6 +85,25 @@ func registerPlatformWorkloadMutationRoutes(platform *gin.RouterGroup, client *k
 		}
 		apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
 	})
+	platform.POST(
+		"/actions/deployments/rollback",
+		actions.Require(actionPlatformDeploymentRollback),
+		func(c *gin.Context) {
+			var req rollbackDeploymentRequest
+			if err := c.ShouldBindJSON(&req); err != nil || req.Namespace == "" || req.Name == "" || req.Revision == "" {
+				apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "namespace, name, and revision are required")
+				return
+			}
+			if err := client.RollbackDeployment(c.Request.Context(), req.Namespace, req.Name, req.Revision); err != nil {
+				writeError(c, err)
+				return
+			}
+			apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
+		},
+	)
+}
+
+func registerSetMutationRoutes(platform *gin.RouterGroup, client *k8sagent.Client, actions actionPolicy) {
 	platform.POST(
 		"/actions/statefulsets/restart",
 		actions.Require(actionPlatformStatefulSetRestart),
@@ -121,18 +148,26 @@ func registerPlatformWorkloadMutationRoutes(platform *gin.RouterGroup, client *k
 		}
 		apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
 	})
+}
+
+type deploymentImageUpdater interface {
+	UpdateDeploymentImageWithExpectedUID(ctx context.Context, namespace, name, containerName, image, expectedUID string) (string, string, error)
+}
+
+func registerDeploymentImageRoute(platform *gin.RouterGroup, client deploymentImageUpdater, actions actionPolicy) {
 	platform.POST("/actions/deployments/image", actions.Require(actionPlatformDeploymentImage), func(c *gin.Context) {
 		var req updateDeploymentImageRequest
 		if err := c.ShouldBindJSON(&req); err != nil || req.Namespace == "" || req.Name == "" || req.Image == "" {
 			apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "namespace, name, and image are required")
 			return
 		}
-		containerName, previousImage, err := client.UpdateDeploymentImage(
+		containerName, previousImage, err := client.UpdateDeploymentImageWithExpectedUID(
 			c.Request.Context(),
 			req.Namespace,
 			req.Name,
 			req.ContainerName,
 			req.Image,
+			req.ExpectedResourceUID,
 		)
 		if err != nil {
 			writeError(c, err)
@@ -143,20 +178,4 @@ func registerPlatformWorkloadMutationRoutes(platform *gin.RouterGroup, client *k
 			"previousImage": previousImage,
 		})
 	})
-	platform.POST(
-		"/actions/deployments/rollback",
-		actions.Require(actionPlatformDeploymentRollback),
-		func(c *gin.Context) {
-			var req rollbackDeploymentRequest
-			if err := c.ShouldBindJSON(&req); err != nil || req.Namespace == "" || req.Name == "" || req.Revision == "" {
-				apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "namespace, name, and revision are required")
-				return
-			}
-			if err := client.RollbackDeployment(c.Request.Context(), req.Namespace, req.Name, req.Revision); err != nil {
-				writeError(c, err)
-				return
-			}
-			apiresponse.JSON(c, http.StatusOK, gin.H{"status": "ok"})
-		},
-	)
 }

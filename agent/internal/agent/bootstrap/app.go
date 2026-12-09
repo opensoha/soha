@@ -61,7 +61,10 @@ func New(ctx context.Context) (*App, error) {
 			controlPlane.AgentRuntime.Labels[key] = value
 		}
 	}
-	runner := runnerpkg.New(controlPlane, logger)
+	runner := runnerpkg.NewWithConfig(runnerpkg.Config{
+		ControlPlaneConfig: controlPlane,
+		RunnerLabels:       controlPlane.AgentRuntime.Labels,
+	}, logger)
 	runner.SetSSHExecutor(cfg.Kubernetes.ID, slices.Contains(cfg.Security.AllowedActions, "runtime.vm_ssh.connect") && slices.Contains(cfg.Security.AllowedActions, "runtime.vm_ssh.execute"))
 	if client != nil {
 		runner.SetManifestExecutor(client, cfg.Kubernetes.ID, cfg.Auth.BearerToken)

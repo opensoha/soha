@@ -64,6 +64,7 @@ type Dependencies struct {
 	DeliveryTriggers           *apiHandlers.DeliveryTriggerHandler
 	TemplateVersions           *apiHandlers.TemplateVersionHandler
 	Delivery                   *apiHandlers.DeliveryHandler
+	DeliveryTesting            *apiHandlers.DeliveryTestingHandler
 	Manifests                  *apiHandlers.ManifestHandler
 	ManifestSources            *apiHandlers.ManifestSourceHandler
 	ManifestBindings           *apiHandlers.ManifestBindingHandler

@@ -38,23 +38,35 @@ function observationErrorStatus(error: Error | null) {
   return 'unavailable'
 }
 
+export const ALLOWED_SERVICE_TABS = [
+  'runtime',
+  'pods',
+  'metrics',
+  'related-resources',
+  'build',
+  'resources',
+  'configuration',
+  'tests',
+  'records',
+  'events',
+] as const
+
+export function normalizeServiceTabParam(raw?: string | null, fallback = 'pods'): string {
+  const value = (raw ?? '').trim()
+  if (!value) return fallback
+  if (value === 'basic') return 'configuration'
+  if (value === 'releases' || value === 'status') return 'records'
+  if ((ALLOWED_SERVICE_TABS as readonly string[]).includes(value)) {
+    return value
+  }
+  return fallback
+}
+
 export function useApplicationEntryData(applicationId: string, searchParams: URLSearchParams) {
   const requestedEnvironmentId = searchParams.get('applicationEnvironmentId')?.trim() ?? ''
   const focusedServiceId = searchParams.get('serviceId')?.trim() ?? ''
   const defaultServiceTab = 'pods'
-  const requestedServiceTab = searchParams.get('serviceTab') || defaultServiceTab
-  const serviceTab = [
-    'runtime',
-    'pods',
-    'metrics',
-    'related-resources',
-    'build',
-    'resources',
-    'configuration',
-    'events',
-  ].includes(requestedServiceTab)
-    ? requestedServiceTab
-    : defaultServiceTab
+  const serviceTab = normalizeServiceTabParam(searchParams.get('serviceTab'), defaultServiceTab)
   const permissionSnapshotQuery = usePermissionSnapshot()
   const permissionSnapshot = readableQueryData(permissionSnapshotQuery)?.data
   const canReadApplication = hasPermission(permissionSnapshot, 'delivery.applications.view')

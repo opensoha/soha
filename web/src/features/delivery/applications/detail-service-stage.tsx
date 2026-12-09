@@ -34,6 +34,7 @@ import { serviceKindLabel } from './service-workspace-model'
 import { ServiceDirectoryFeedback } from './service-overview-panel'
 import { ServiceSlotBadge, type ApplicationWorkspaceDetailProps } from './workspace-shell'
 import type { ManifestLaunch } from './detail-delivery-stage'
+import { ServiceReadinessBar, ServiceTestsPanel } from './service-readiness-bar'
 
 const ImportedSourceBrowser = lazy(async () => {
   const module = await import('./imported-source-browser')
@@ -313,6 +314,9 @@ export function ApplicationServiceStage({
         ? selectedWorkloads[0]
         : undefined
   const runtimeTab = ['runtime', 'resources', 'related-resources'].includes(serviceTab)
+  const recordsTab = ['records', 'events', 'releases', 'status'].includes(serviceTab)
+  const testsTab = serviceTab === 'tests'
+  const normalizedServiceTab = runtimeTab ? 'runtime' : recordsTab ? 'records' : serviceTab
   const podView = runtimeTab
     ? 'runtime'
     : serviceTab === 'pods' || serviceTab === 'metrics'
@@ -580,7 +584,7 @@ export function ApplicationServiceStage({
             </div>
             <Tabs
               className="soha-resource-tabs is-header-only"
-              activeKey={runtimeTab ? 'runtime' : serviceTab}
+              activeKey={normalizedServiceTab}
               onChange={openServiceTab}
               items={[
                 {
@@ -598,13 +602,51 @@ export function ApplicationServiceStage({
                   ),
                 },
                 { key: 'metrics', label: '指标' },
-                { key: 'build', label: '发布与工作流' },
-                { key: 'configuration', label: '配置与模板' },
-                { key: 'events', label: '状态' },
                 { key: 'runtime', label: '资源关系' },
+                { key: 'configuration', label: '配置' },
+                { key: 'build', label: '构建' },
+                { key: 'tests', label: '测试' },
+                { key: 'records', label: '记录' },
               ]}
             />
           </header>
+          {focusedService ? (
+            <ServiceReadinessBar
+              applicationId={application.id}
+              applicationEnvironmentId={activeEnvironmentId}
+              environmentName={activeNavigation?.environmentName || activeNavigation?.environmentKey}
+              environmentCatalog={
+                activeNavigation
+                  ? {
+                      isProduction: activeNavigation.isProduction,
+                      requiresApproval: activeNavigation.requiresApproval,
+                    }
+                  : undefined
+              }
+              binding={activeRuntimeBinding}
+              serviceId={focusedService.id}
+              serviceName={serviceName}
+              serviceTab={normalizedServiceTab}
+              slotLabel={
+                focusedReference
+                  ? `跨环境引用`
+                  : selectedWorkloads.length > 0
+                    ? '本地部署'
+                    : '未配置'
+              }
+              workloads={selectedWorkloads}
+              canViewTesting={
+                canViewWorkflows ||
+                hasPermission(permissionSnapshot, 'delivery.release-bundles.view') ||
+                hasPermission(permissionSnapshot, 'delivery.execution-tasks.view')
+              }
+              canRelease={!runtimeForbidden && (canTriggerRelease || canOpenManifestRelease)}
+              onTriggerRelease={
+                canOpenManifestRelease ? () => handleOpenManifestRelease() : handleOpenWorkflowRelease
+              }
+              onOpenTestsTab={() => openServiceTab('tests')}
+            />
+          ) : null}
           {!verifiedService &&
           !selectedNativeImports &&
           selectedWorkloads.some((workload) =>
@@ -783,8 +825,16 @@ export function ApplicationServiceStage({
                 进入发布与工作流
               </Button>
             </section>
-          ) : serviceTab === 'events' ? (
-            <section className="soha-service-state" aria-label="状态">
+          ) : testsTab ? (
+            <section className="soha-service-workflow" aria-label="服务测试">
+              <ServiceTestsPanel
+                applicationId={application.id}
+                applicationEnvironmentId={activeEnvironmentId}
+                serviceId={focusedService?.id}
+              />
+            </section>
+          ) : recordsTab ? (
+            <section className="soha-service-state" aria-label="交付记录与运行状态">
               {runtimeReadable
                 ? selectedManifestDeployments.map((deployment) => (
                     <ManifestDeploymentState key={deployment.id} deployment={deployment} />

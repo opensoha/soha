@@ -238,6 +238,20 @@ export const deliveryMutations = {
           deliveryApi.environments.update(id, payload),
         onSuccess: () => invalidateEnvironmentQueries(queryClient),
       }),
+    updateTargetOwnership: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: deliveryMutationKeys.environments('update-target-ownership'),
+        mutationFn: ({
+          bindingId,
+          targetId,
+          payload,
+        }: {
+          bindingId: string
+          targetId: string
+          payload: Parameters<typeof deliveryApi.environments.updateTargetOwnership>[2]
+        }) => deliveryApi.environments.updateTargetOwnership(bindingId, targetId, payload),
+        onSuccess: () => invalidateEnvironmentQueries(queryClient),
+      }),
     saveWorkflow: (queryClient: QueryClient) =>
       mutationOptions({
         mutationKey: deliveryMutationKeys.environments('save-workflow'),

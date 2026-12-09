@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -16,6 +17,48 @@ import (
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
+
+type DeliveryTestStageExecutor interface {
+	ExecuteBatchTestStage(context.Context, domainidentity.Principal, domainworkflow.Run, domainworkflow.DeliveryTargetSnapshot, domainworkflow.NodeRun) (domainworkflow.NodeRun, error)
+}
+
+type testStageExecutionController struct {
+	ExecutionController
+	testStage DeliveryTestStageExecutor
+}
+
+func (s *Service) SetTestStageExecutor(executor DeliveryTestStageExecutor) {
+	if current, ok := s.execution.(*testStageExecutionController); ok {
+		s.execution = current.ExecutionController
+	}
+	if hasBatchExecutionPort(s.execution) && hasBatchExecutionPort(executor) {
+		s.execution = &testStageExecutionController{ExecutionController: s.execution, testStage: executor}
+	}
+}
+
+func hasBatchExecutionPort(port any) bool {
+	value := reflect.ValueOf(port)
+	return value.IsValid() && (value.Kind() != reflect.Pointer || !value.IsNil())
+}
+
+func (s *Service) ClaimExecutionTaskWithLabels(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string, runnerLabels map[string]string) (domaindelivery.ExecutionTask, error) {
+	type labeledClaimer interface {
+		ClaimExecutionTaskWithLabels(context.Context, []string, string, string, map[string]string) (domaindelivery.ExecutionTask, error)
+	}
+	execution := s.execution
+	if current, ok := execution.(*testStageExecutionController); ok {
+		execution = current.ExecutionController
+	}
+	if execution != nil {
+		if claimer, ok := execution.(labeledClaimer); ok {
+			return claimer.ClaimExecutionTaskWithLabels(ctx, providerKinds, agentID, runtimeEndpoint, runnerLabels)
+		}
+	} else if claimer, ok := s.repository.(labeledClaimer); ok {
+		task, err := claimer.ClaimExecutionTaskWithLabels(ctx, providerKinds, strings.TrimSpace(agentID), strings.TrimSpace(runtimeEndpoint), runnerLabels)
+		return domaindelivery.WithOperationState(task, time.Now().UTC()), err
+	}
+	return s.ClaimExecutionTask(ctx, providerKinds, agentID, runtimeEndpoint)
+}
 
 func (s *Service) ExecuteDeliveryStage(ctx context.Context, principal domainidentity.Principal, run domainworkflow.Run, batch domainworkflow.DeliveryBatch, node domainworkflow.NodeRun) (domainworkflow.NodeRun, error) {
 	var snapshot *domainworkflow.DeliveryTargetSnapshot
@@ -34,6 +77,13 @@ func (s *Service) ExecuteDeliveryStage(ctx context.Context, principal domainiden
 		node, err = s.executeBatchBuild(ctx, principal, *snapshot, node)
 	case "plan":
 		node, err = s.executeBatchPlan(ctx, principal, run, *snapshot, node)
+	case "test_plan":
+		execution, ok := s.execution.(*testStageExecutionController)
+		if !ok {
+			node.Status, node.Summary = "failed", "delivery test plan stage executor is unavailable"
+			return node, nil
+		}
+		node, err = execution.testStage.ExecuteBatchTestStage(ctx, principal, run, *snapshot, node)
 	case "deploy":
 		node, err = s.executeBatchDeploy(ctx, principal, run, *snapshot, node)
 	case "health":
@@ -243,7 +293,7 @@ func (s *Service) observeBatchHealth(ctx context.Context, principal domainidenti
 
 func (s *Service) CancelDeliveryStage(ctx context.Context, run domainworkflow.Run, batch domainworkflow.DeliveryBatch, node domainworkflow.NodeRun) (domainworkflow.NodeRun, error) {
 	for _, snapshot := range batch.Targets {
-		if snapshot.Target.ID == node.TargetID && snapshot.FrozenDocker != nil && node.Stage != "build" {
+		if snapshot.Target.ID == node.TargetID && snapshot.FrozenDocker != nil && node.Stage != "build" && node.Stage != "test_plan" {
 			return s.cancelBatchDockerStage(ctx, run, node)
 		}
 	}

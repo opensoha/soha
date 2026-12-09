@@ -2,16 +2,101 @@ package catalog
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"reflect"
 	"strings"
+	"time"
 
 	cr "github.com/opensoha/soha/contracts/resource"
+	appaccess "github.com/opensoha/soha/internal/application/access"
+	da "github.com/opensoha/soha/internal/domain/access"
 	dc "github.com/opensoha/soha/internal/domain/catalog"
+	di "github.com/opensoha/soha/internal/domain/identity"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
+
+type targetOwnershipTransitionKey struct{}
+
+func WithAuthorizedTargetOwnershipTransition(ctx context.Context, targetID string) context.Context {
+	return context.WithValue(ctx, targetOwnershipTransitionKey{}, targetID)
+}
+
+func (s *Service) UpdateAuthorizedTargetOwnership(ctx context.Context, principal di.Principal, bindingID string, expectedUpdatedAt time.Time, next dc.ReleaseTargetInput) (dc.ApplicationEnvironment, error) {
+	if targetID, ok := ctx.Value(targetOwnershipTransitionKey{}).(string); !ok || targetID == "" || targetID != next.ID {
+		return dc.ApplicationEnvironment{}, apperrors.ErrAccessDenied
+	}
+	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update")); err != nil {
+		return dc.ApplicationEnvironment{}, err
+	}
+	current, err := s.repo.GetApplicationEnvironment(ctx, bindingID)
+	if err != nil {
+		return dc.ApplicationEnvironment{}, normalizeRepoError(err)
+	}
+	if err := s.authorizeApplicationEnvironment(ctx, principal, da.ActionUpdate, current); err != nil {
+		return dc.ApplicationEnvironment{}, err
+	}
+	if !expectedUpdatedAt.Equal(current.UpdatedAt) {
+		return dc.ApplicationEnvironment{}, fmt.Errorf("%w: application environment changed; reload before saving", apperrors.ErrConflict)
+	}
+	input, err := targetOwnershipUpdateInput(current, next)
+	if err != nil {
+		return dc.ApplicationEnvironment{}, err
+	}
+	item, err := s.repo.UpdateApplicationEnvironment(ctx, bindingID, input)
+	return item, normalizeRepoError(err)
+}
+
+func targetOwnershipUpdateInput(current dc.ApplicationEnvironment, next dc.ReleaseTargetInput) (dc.ApplicationEnvironmentInput, error) {
+	input := dc.ApplicationEnvironmentInput{
+		ID: current.ID, ApplicationID: current.ApplicationID, EnvironmentID: current.EnvironmentID,
+		Alias: current.Alias, ClusterID: current.ClusterID, Namespace: current.Namespace, RegistryID: current.RegistryID,
+		StrategyProfileID: current.StrategyProfileID, PromotionPolicyID: current.PromotionPolicyID, ArtifactPolicyID: current.ArtifactPolicyID,
+		WorkflowTemplateID: current.WorkflowTemplateID, WorkflowTemplateVersion: current.WorkflowTemplateVersion,
+		BuildPolicy: current.BuildPolicy, ReleasePolicy: current.ReleasePolicy, ResourceSelector: current.ResourceSelector,
+		ExpectedUpdatedAt: &current.UpdatedAt, Targets: make([]dc.ReleaseTargetInput, 0, len(current.Targets)),
+	}
+	found := false
+	for _, previous := range current.Targets {
+		target := previous.Input()
+		if target.ID == next.ID {
+			if err := validateTargetOwnershipTransition(target, next); err != nil {
+				return dc.ApplicationEnvironmentInput{}, err
+			}
+			target = next
+			found = true
+		}
+		input.Targets = append(input.Targets, target)
+	}
+	if !found {
+		return dc.ApplicationEnvironmentInput{}, apperrors.ErrNotFound
+	}
+	return input, validateRelationTargets(input.Targets)
+}
+
+func validateTargetOwnershipTransition(previous, next dc.ReleaseTargetInput) error {
+	if previous.Metadata["importSource"] != "kubernetes" {
+		return fmt.Errorf("%w: ownership transitions require a Kubernetes import", apperrors.ErrConflict)
+	}
+	mode := metadataString(next.Metadata, "ownershipMode")
+	if next.Enabled != (mode == "managed") || mode != "managed" && mode != "observe_only" {
+		return fmt.Errorf("%w: target activation must match ownership mode", apperrors.ErrInvalidArgument)
+	}
+	previous.Enabled, previous.ExecutorKind, previous.ConfigRef = next.Enabled, next.ExecutorKind, next.ConfigRef
+	for _, key := range []string{"ownershipMode", "rootCRGeneration"} {
+		if value, ok := next.Metadata[key]; ok {
+			previous.Metadata[key] = value
+		} else {
+			delete(previous.Metadata, key)
+		}
+	}
+	if !reflect.DeepEqual(previous, next) {
+		return fmt.Errorf("%w: ownership transition cannot modify target identity or unrelated configuration", apperrors.ErrConflict)
+	}
+	return nil
+}
 
 func validateRelationTargets(targets []dc.ReleaseTargetInput) error {
 	for _, target := range targets {
@@ -97,5 +182,11 @@ func changesImportedTarget(old dc.ReleaseTarget, next dc.ReleaseTargetInput) boo
 		next.Metadata["importSource"] != "kubernetes" ||
 		!reflect.DeepEqual(next.Metadata["resourceSource"], old.Metadata["resourceSource"]) ||
 		!reflect.DeepEqual(next.Metadata["ownershipMode"], old.Metadata["ownershipMode"]) ||
-		old.ExecutorKind == "observe_only" && strings.TrimSpace(next.ExecutorKind) != "observe_only"
+		strings.TrimSpace(next.ExecutorKind) != old.ExecutorKind ||
+		old.Metadata["ownershipMode"] == "observe_only" && next.Enabled && !old.Enabled ||
+		old.WorkloadKind == "CustomResource" && changesImportedRootConfiguration(old, next)
+}
+
+func changesImportedRootConfiguration(old dc.ReleaseTarget, next dc.ReleaseTargetInput) bool {
+	return next.ConfigRef != old.ConfigRef || !reflect.DeepEqual(next.Metadata["rootCRGeneration"], old.Metadata["rootCRGeneration"])
 }

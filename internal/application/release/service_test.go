@@ -9,10 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
+	"github.com/opensoha/soha/internal/application/execution"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
+	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainrelease "github.com/opensoha/soha/internal/domain/release"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
@@ -253,7 +256,7 @@ func TestTriggerManagedHelmReleaseUpdatesValuesWithoutPersistingContent(t *testi
 	service := &Service{
 		repo: repo,
 		apps: &stubReleaseApps{},
-		bindings: stubReleaseBindings{binding: domaincatalog.ApplicationEnvironment{Targets: []domaincatalog.ReleaseTarget{{
+		bindings: stubReleaseBindings{binding: domaincatalog.ApplicationEnvironment{ApplicationID: "app-ok", Targets: []domaincatalog.ReleaseTarget{{
 			ID: "target-helm", ClusterID: "cluster-ok", Namespace: "payments", TargetKind: "helm_release", ExecutorKind: "helm_sdk",
 			WorkloadKind: "HelmRelease", WorkloadName: "payments", Enabled: true,
 		}}}},
@@ -283,13 +286,13 @@ func TestTriggerManagedHelmReleaseUpdatesValuesWithoutPersistingContent(t *testi
 
 func TestResolveTargetRejectsObserveOnlyTarget(t *testing.T) {
 	t.Parallel()
-	service := &Service{bindings: stubReleaseBindings{binding: domaincatalog.ApplicationEnvironment{Targets: []domaincatalog.ReleaseTarget{{
+	service := &Service{bindings: stubReleaseBindings{binding: domaincatalog.ApplicationEnvironment{ApplicationID: "app-ok", Targets: []domaincatalog.ReleaseTarget{{
 		ID: "target-observe", ClusterID: "cluster-ok", Namespace: "payments", TargetKind: "helm_release", ExecutorKind: "observe_only",
 		WorkloadKind: "HelmRelease", WorkloadName: "payments", Enabled: false,
 	}}}}}
-	_, err := service.resolveTarget(context.Background(), domainrelease.TriggerInput{
+	_, _, err := service.resolveTarget(context.Background(), domainrelease.TriggerInput{
 		ApplicationEnvironmentID: "binding-1", ClusterID: "cluster-ok", Namespace: "payments", DeploymentName: "payments",
-	})
+	}, "app-ok")
 	if !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("resolveTarget() error = %v, want ErrInvalidArgument", err)
 	}
@@ -302,7 +305,7 @@ func TestTriggerKustomizeRequiresManifestDeliveryPlan(t *testing.T) {
 			service := &Service{
 				repo: repo, apps: &stubReleaseApps{}, resolver: &stubReleaseResolver{},
 				permissions: releasePermissions("developer", appaccess.PermDeliveryReleasesTrigger),
-				bindings: stubReleaseBindings{binding: domaincatalog.ApplicationEnvironment{Targets: []domaincatalog.ReleaseTarget{{
+				bindings: stubReleaseBindings{binding: domaincatalog.ApplicationEnvironment{ApplicationID: "app-ok", Targets: []domaincatalog.ReleaseTarget{{
 					ID: "target", ClusterID: "cluster-ok", Namespace: "payments", TargetKind: "kustomize_overlay", ExecutorKind: executor,
 					WorkloadKind: "Deployment", WorkloadName: "payments", Enabled: true,
 					Metadata: map[string]any{"commands": []any{"kubectl apply -k ."}},
@@ -314,6 +317,172 @@ func TestTriggerKustomizeRequiresManifestDeliveryPlan(t *testing.T) {
 			})
 			if !errors.Is(err, apperrors.ErrInvalidArgument) || !strings.Contains(err.Error(), "交付计划") || repo.createCalls != 0 {
 				t.Fatalf("legacy trigger must reject before execution/persistence: error=%v writes=%d", err, repo.createCalls)
+			}
+		})
+	}
+}
+
+type releaseFloorCatalog struct {
+	stubReleaseBindings
+	env             domaincatalog.Environment
+	listErr, envErr error
+	otherBindings   []domaincatalog.ApplicationEnvironment
+}
+
+func (s releaseFloorCatalog) GetEnvironment(context.Context, string) (domaincatalog.Environment, error) {
+	return s.env, s.envErr
+}
+
+func (s releaseFloorCatalog) ListApplicationEnvironments(context.Context) ([]domaincatalog.ApplicationEnvironment, error) {
+	return append([]domaincatalog.ApplicationEnvironment{s.binding}, s.otherBindings...), s.listErr
+}
+
+func (s releaseFloorCatalog) ListApplicationEnvironmentsByApplication(ctx context.Context, appID string) ([]domaincatalog.ApplicationEnvironment, error) {
+	all, err := s.ListApplicationEnvironments(ctx)
+	matched := all[:0]
+	for _, binding := range all {
+		if binding.ApplicationID == appID {
+			matched = append(matched, binding)
+		}
+	}
+	return matched, err
+}
+
+type frozenReleaseRuntime struct {
+	image, uid string
+	calls      int
+}
+
+func (r *frozenReleaseRuntime) Metadata(string) (domaincluster.Summary, error) {
+	return domaincluster.Summary{}, nil
+}
+
+func (r *frozenReleaseRuntime) UpdateDeploymentImage(ctx context.Context, _, _, _, _, image string) (string, string, error) {
+	r.calls++
+	r.image, r.uid = image, domainrelease.ExpectedResourceUID(ctx)
+	return "api", "registry.example/api:v1", nil
+}
+
+type floorReleaseExecution struct {
+	writes int
+}
+
+func (s *floorReleaseExecution) StartReleaseExecution(_ context.Context, plan execution.ReleasePlan) (domaindelivery.ReleaseBundle, domaindelivery.ExecutionTask, error) {
+	s.writes++
+	return domaindelivery.ReleaseBundle{ID: plan.ReleaseBundleID}, domaindelivery.ExecutionTask{ID: "task"}, nil
+}
+
+func (*floorReleaseExecution) CompleteReleaseExecution(context.Context, string, string, string, map[string]any) error {
+	return nil
+}
+
+func TestReleaseTriggerFloorAndFrozenImage(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		configure func(*releaseFloorCatalog, *domainrelease.TriggerInput, *domainrelease.InternalReleaseAuthorization)
+		withAuth  bool
+		want      error
+	}{
+		{name: "explicit production binding denied", want: apperrors.ErrAccessDenied},
+		{name: "omitted binding cannot bypass policy", want: apperrors.ErrAccessDenied, configure: func(_ *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			in.ApplicationEnvironmentID = ""
+		}},
+		{name: "binding belongs to another app", want: apperrors.ErrInvalidArgument, configure: func(c *releaseFloorCatalog, _ *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			c.binding.ApplicationID = "other"
+		}},
+		{name: "another application ID cannot bypass a Deployment floor", want: apperrors.ErrAccessDenied, configure: func(_ *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			in.ApplicationID, in.ApplicationEnvironmentID = "other", ""
+		}},
+		{name: "wrong coordinates have no fallback", want: apperrors.ErrInvalidArgument, configure: func(_ *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			in.DeploymentName = "another"
+		}},
+		{name: "ambiguous implied binding", want: apperrors.ErrAccessDenied, configure: func(c *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			in.ApplicationEnvironmentID = ""
+			other := c.binding
+			other.ID = "other"
+			c.otherBindings = []domaincatalog.ApplicationEnvironment{other}
+		}},
+		{name: "catalog list unavailable", want: apperrors.ErrServiceUnavailable, configure: func(c *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			in.ApplicationEnvironmentID = ""
+			c.listErr = apperrors.ErrServiceUnavailable
+		}},
+		{name: "environment read unavailable", want: apperrors.ErrServiceUnavailable, configure: func(c *releaseFloorCatalog, _ *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			c.envErr = apperrors.ErrServiceUnavailable
+		}},
+		{name: "keys alone activate floor", want: apperrors.ErrAccessDenied, configure: func(c *releaseFloorCatalog, _ *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			c.env.IsProduction = false
+			c.env.FloorPolicy = &sohaapi.DeliveryFloorPolicy{RequiredTestPlanKeys: []string{"smoke"}}
+		}},
+		{name: "approval from binding activates floor", want: apperrors.ErrAccessDenied, configure: func(c *releaseFloorCatalog, _ *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			c.env.IsProduction = false
+			c.binding.ReleasePolicy.RequiresApproval = true
+		}},
+		{name: "Helm guarded before write", want: apperrors.ErrAccessDenied, configure: func(c *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			target := &c.binding.Targets[0]
+			target.TargetKind, target.ExecutorKind, target.WorkloadKind = "helm_release", "helm_sdk", "HelmRelease"
+			in.ValuesContent = "replicaCount: 2"
+		}},
+		{name: "empty floor preserves direct release", configure: func(c *releaseFloorCatalog, _ *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			c.env.IsProduction = false
+		}},
+		{name: "unbound Deployment preserves release", configure: func(c *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			c.binding.Targets = nil
+			in.ApplicationEnvironmentID = ""
+		}},
+		{name: "confirmed plan applies frozen image", withAuth: true},
+		{name: "authorization for different app", withAuth: true, want: apperrors.ErrAccessDenied, configure: func(_ *releaseFloorCatalog, _ *domainrelease.TriggerInput, auth *domainrelease.InternalReleaseAuthorization) {
+			auth.ApplicationID = "other"
+		}},
+		{name: "authorization for different environment", withAuth: true, want: apperrors.ErrAccessDenied, configure: func(_ *releaseFloorCatalog, _ *domainrelease.TriggerInput, auth *domainrelease.InternalReleaseAuthorization) {
+			auth.ApplicationEnvironmentID = "other"
+		}},
+		{name: "authorization for different target", withAuth: true, want: apperrors.ErrAccessDenied, configure: func(_ *releaseFloorCatalog, _ *domainrelease.TriggerInput, auth *domainrelease.InternalReleaseAuthorization) {
+			auth.TargetID = "other"
+		}},
+		{name: "mutable image conflicts", withAuth: true, want: apperrors.ErrConflict, configure: func(_ *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			in.Image = "registry.example/api:v2"
+		}},
+		{name: "empty resolved image conflicts", withAuth: true, want: apperrors.ErrConflict, configure: func(_ *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			in.Image = ""
+		}},
+		{name: "bundle substitution conflicts", withAuth: true, want: apperrors.ErrConflict, configure: func(_ *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
+			in.ReleaseBundleID = "other"
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			digest := "sha256:" + strings.Repeat("a", 64)
+			image := "registry.example/api@" + digest
+			catalog := &releaseFloorCatalog{
+				stubReleaseBindings: stubReleaseBindings{binding: domaincatalog.ApplicationEnvironment{
+					ID: "binding", ApplicationID: "app", EnvironmentID: "prod", Targets: []domaincatalog.ReleaseTarget{
+						{ID: "target", ClusterID: "cluster", Namespace: "apps", WorkloadKind: "Deployment", WorkloadName: "api", Enabled: true},
+					},
+				}},
+				env: domaincatalog.Environment{ID: "prod", IsProduction: true},
+			}
+			input := domainrelease.TriggerInput{
+				ApplicationID: "app", ApplicationEnvironmentID: "binding", ReleaseBundleID: "bundle",
+				ClusterID: "cluster", Namespace: "apps", DeploymentName: "api", Image: image,
+			}
+			auth := domainrelease.InternalReleaseAuthorization{PlanID: "plan", ApplicationID: "app", ApplicationEnvironmentID: "binding",
+				TargetID: "target", ReleaseBundleID: "bundle", ImmutableImage: image, ArtifactDigest: digest}
+			if tc.configure != nil {
+				tc.configure(catalog, &input, &auth)
+			}
+			ctx := t.Context()
+			if tc.withAuth {
+				ctx = domainrelease.WithInternalAuthorization(domainrelease.WithExpectedResourceUID(ctx, "live-uid"), auth)
+			}
+			repo, direct, exec, helm := &stubReleaseRepository{}, &frozenReleaseRuntime{}, &floorReleaseExecution{}, &stubHelmReleaseRuntime{}
+			service := New(repo, &stubReleaseApps{}, catalog, &stubReleaseResolver{}, exec, nil,
+				releasePermissions("developer", appaccess.PermDeliveryReleasesTrigger), nil, nil, nil, direct, nil, helm)
+			_, err := service.Trigger(ctx, domainidentity.Principal{Roles: []string{"developer"}}, input)
+			if tc.want != nil {
+				if !errors.Is(err, tc.want) || repo.createCalls+direct.calls+exec.writes+helm.calls != 0 {
+					t.Fatalf("trigger error = %v, want %v, writes = release %d runtime %d task %d helm %d", err, tc.want, repo.createCalls, direct.calls, exec.writes, helm.calls)
+				}
+			} else if err != nil || direct.calls != 1 || direct.image != image || (tc.withAuth && direct.uid != "live-uid") {
+				t.Fatalf("trigger error = %v, runtime calls = %d, image = %q, uid = %q", err, direct.calls, direct.image, direct.uid)
 			}
 		})
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strings"
 	"time"
 
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
@@ -41,7 +42,13 @@ func (r *Repository) createDeliveryBundle(ctx context.Context, item domaindelive
 
 func (r *Repository) createDeliveryTask(ctx context.Context, item domaindelivery.ExecutionTask) (domaindelivery.ExecutionTask, error) {
 	node, _ := domainworkflow.NodeExecutionFrom(ctx)
-	item.ID, item.Payload, item.MaxRetries = node.ResourceID("task"), node.Metadata(item.Payload), 0
+	resourceKind := "task"
+	if item.TaskKind == "test_plan" {
+		if planID, _ := item.Payload["testPlanId"].(string); strings.TrimSpace(planID) != "" {
+			resourceKind = "task/" + strings.TrimSpace(planID)
+		}
+	}
+	item.ID, item.Payload, item.MaxRetries = node.ResourceID(resourceKind), node.Metadata(item.Payload), 0
 	var stored domaindelivery.ExecutionTask
 	err := dbtx.DB(ctx, r.db).Transaction(func(tx *gorm.DB) error {
 		if err := repoworkflow.LockDeliveryNode(ctx, tx, item.ApplicationID, item.ApplicationEnvironmentID); err != nil {

@@ -606,6 +606,25 @@ export const deliveryApi = {
           payload,
         ),
       ),
+    updateTargetOwnership: (
+      bindingId: string,
+      targetId: string,
+      payload: {
+        ownershipMode: 'observe_only' | 'managed'
+        executorKind?: string
+        configRef?: string
+        rootCRGeneration?: number
+        expectedUpdatedAt?: string
+        expectedUid?: string
+        expectedSpecDigest?: string
+      },
+    ) =>
+      unwrap(
+        api.put<ApiResponse<ApplicationEnvironment>>(
+          `/application-environments/${segment(bindingId)}/targets/${segment(targetId)}/ownership`,
+          payload,
+        ),
+      ),
     saveWorkflow: (applicationId: string, id: string, payload: ApplicationWorkflowInput) =>
       unwrap(
         api.put<ApiResponse<ApplicationEnvironment>>(

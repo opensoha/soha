@@ -141,6 +141,8 @@ type PodContainerStatusView struct {
 	ExitCode                *int32 `json:"exitCode,omitempty"`
 	LastTerminationReason   string `json:"lastTerminationReason,omitempty"`
 	LastTerminationExitCode *int32 `json:"lastTerminationExitCode,omitempty"`
+	Image                   string `json:"image,omitempty"`
+	ImageID                 string `json:"imageId,omitempty"`
 }
 
 type WorkloadOverviewNamespaceView struct {

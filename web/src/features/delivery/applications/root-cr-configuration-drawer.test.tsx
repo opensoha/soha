@@ -156,12 +156,17 @@ it('saves only configuration then explicitly records a version and publication c
     { expectedUpdatedAt: '2026-10-22T02:00:00Z' },
   ])
   await click('允许Soha发布根配置')
+  expect(state.put.mock.calls[0][0]).toBe(
+    `/application-environments/${rootEnvironment.id}/targets/target/ownership`,
+  )
   const input = state.put.mock.calls[0][1]
-  expect(input.expectedUpdatedAt).toBe(rootEnvironment.updatedAt)
-  expect(input.targets[0]).toMatchObject({
+  expect(input).toMatchObject({
+    ownershipMode: 'managed',
     executorKind: 'manifest_ssa',
     configRef: 'manifest-binding',
-    metadata: { ownershipMode: 'managed', rootCRGeneration: 2 },
+    rootCRGeneration: 2,
+    expectedUpdatedAt: rootEnvironment.updatedAt,
+    expectedUid: rootWorkload.source!.resource.uid,
   })
   expect(
     state.post.mock.calls.some(

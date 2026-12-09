@@ -3,15 +3,18 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
-	contractresource "github.com/opensoha/soha/contracts/resource"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	contractresource "github.com/opensoha/soha/contracts/resource"
 	"github.com/opensoha/soha/internal/api/dto"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
@@ -51,6 +54,7 @@ type DeliveryTargetRelationsService interface {
 
 type DeliveryKubernetesImportService interface {
 	GetImportedTargetSource(context.Context, domainidentity.Principal, string, string) (domainresource.ResourceYAMLView, error)
+	UpdateApplicationEnvironmentTargetOwnership(context.Context, domainidentity.Principal, string, string, sohaapi.ApplicationEnvironmentTargetOwnershipRequest) (domaincatalog.ApplicationEnvironment, error)
 	ListKubernetesImportCandidates(context.Context, domainidentity.Principal, domaindelivery.KubernetesImportCandidateFilter) (domaindelivery.KubernetesImportCandidatePage, error)
 	ImportKubernetesServices(context.Context, domainidentity.Principal, domaindelivery.KubernetesServiceImportInput) (domaindelivery.KubernetesServiceImportResult, error)
 	ImportHelmReleases(context.Context, domainidentity.Principal, domaindelivery.HelmReleaseImportInput) (domaindelivery.HelmReleaseImportResult, error)
@@ -255,6 +259,34 @@ func (h *DeliveryHandler) GetApplicationWorkloadRuntimeDetail(c *gin.Context) {
 func (h *DeliveryHandler) GetApplicationEnvironmentDetail(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
 	item, err := h.applications.GetApplicationEnvironmentDetail(c.Request.Context(), principal, c.Param("applicationEnvironmentID"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, item)
+}
+
+func (h *DeliveryHandler) UpdateApplicationEnvironmentTargetOwnership(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var payload struct {
+		sohaapi.ApplicationEnvironmentTargetOwnershipRequest
+		Generation *int64 `json:"rootCRGeneration"`
+	}
+	body := http.MaxBytesReader(c.Writer, c.Request.Body, 8*1024)
+	if err := jsonv2.UnmarshalRead(body, &payload, jsonv2.RejectUnknownMembers(true)); err != nil {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid target ownership payload")
+		return
+	}
+	req := payload.ApplicationEnvironmentTargetOwnershipRequest
+	if !req.OwnershipMode.Valid() || payload.Generation != nil && *payload.Generation < 1 || utf8.RuneCountInString(req.ExecutorKind) > 64 ||
+		utf8.RuneCountInString(req.ConfigRef) > 128 || utf8.RuneCountInString(req.ExpectedUID) > 128 || utf8.RuneCountInString(req.ExpectedSpecDigest) > 128 {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid target ownership fields")
+		return
+	}
+	if payload.Generation != nil {
+		req.RootCRGeneration = *payload.Generation
+	}
+	item, err := h.imports.UpdateApplicationEnvironmentTargetOwnership(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("applicationEnvironmentID"), c.Param("targetID"), req)
 	if err != nil {
 		writeError(c, err)
 		return
@@ -788,7 +820,15 @@ func (h *DeliveryHandler) ClaimExecutionTask(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "no-store")
-	item, err := h.runner.ClaimExecutionTask(c.Request.Context(), providers, req.AgentID, req.RuntimeEndpoint)
+	var item domaindelivery.ExecutionTask
+	var err error
+	if runner, ok := h.runner.(interface {
+		ClaimExecutionTaskWithLabels(context.Context, []string, string, string, map[string]string) (domaindelivery.ExecutionTask, error)
+	}); ok {
+		item, err = runner.ClaimExecutionTaskWithLabels(c.Request.Context(), providers, req.AgentID, req.RuntimeEndpoint, req.RunnerLabels)
+	} else {
+		item, err = h.runner.ClaimExecutionTask(c.Request.Context(), providers, req.AgentID, req.RuntimeEndpoint)
+	}
 	if err != nil {
 		if errors.Is(err, apperrors.ErrNotFound) {
 			c.Status(http.StatusNoContent)

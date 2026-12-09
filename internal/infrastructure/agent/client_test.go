@@ -18,9 +18,60 @@ import (
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"github.com/opensoha/soha/contracts/helmrelease"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
+	domainrelease "github.com/opensoha/soha/internal/domain/release"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
+
+type deploymentImageTransport func(*http.Request) (*http.Response, error)
+
+func (f deploymentImageTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+func TestUpdateDeploymentImageSendsExpectedResourceUID(t *testing.T) {
+	for _, tc := range []struct {
+		name, uid string
+		wantErr   error
+	}{
+		{name: "matching UID", uid: "live-uid"},
+		{name: "replaced deployment", uid: "old-uid", wantErr: apperrors.ErrConflict},
+		{name: "legacy request without UID"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := deploymentImageTransport(func(r *http.Request) (*http.Response, error) {
+				defer func() { _ = r.Body.Close() }()
+				if r.Method != http.MethodPost || r.URL.Path != "/api/v1/platform/ownership-v2/actions/deployments/image" {
+					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+				}
+				var body map[string]string
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Errorf("decode request: %v", err)
+				}
+				uid, present := body["expectedResourceUid"]
+				if uid != tc.uid || present != (tc.uid != "") {
+					t.Errorf("expectedResourceUid = %q, present = %t; want %q", uid, present, tc.uid)
+				}
+				if uid == "old-uid" {
+					return &http.Response{StatusCode: http.StatusConflict, Body: http.NoBody}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(`{"data":{"containerName":"web","previousImage":"app:v1"}}`)),
+				}, nil
+			})
+			client := &Client{baseURL: "http://agent.test", httpClient: &http.Client{Transport: transport}}
+			ctx := domainrelease.WithExpectedResourceUID(t.Context(), tc.uid)
+			name, previous, err := client.UpdateDeploymentImage(ctx, "test", "app", "web", "app:v2")
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantErr == nil && (name != "web" || previous != "app:v1") {
+				t.Fatalf("update result = %q/%q", name, previous)
+			}
+		})
+	}
+}
 
 func TestHelmMutationPreservesAgentConflict(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

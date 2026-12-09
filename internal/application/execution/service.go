@@ -34,7 +34,7 @@ type Repository interface {
 	WithExecutionCreation(context.Context, func(context.Context) error) error
 	WithExecutionTaskForUpdate(context.Context, string, func(context.Context, domaindelivery.ExecutionTask) error) error
 	WithExecutionCallback(context.Context, string, func(context.Context, domaindelivery.ExecutionTask) error) error
-	ClaimExecutionTask(context.Context, []string, string, string) (domaindelivery.ExecutionTask, error)
+	ClaimExecutionTaskWithLabels(context.Context, []string, string, string, map[string]string) (domaindelivery.ExecutionTask, error)
 	CreateExecutionTask(context.Context, domaindelivery.ExecutionTask) (domaindelivery.ExecutionTask, error)
 	UpdateExecutionTask(context.Context, domaindelivery.ExecutionTask) (domaindelivery.ExecutionTask, error)
 	ListExecutionLogs(context.Context, string, int) ([]domaindelivery.ExecutionLog, error)
@@ -66,6 +66,9 @@ type Service struct {
 	radiusMonitorOnce  sync.Once
 	pipelines          ExternalPipelineResolver
 	pipelineImages     BuildImageVerifier
+	uploadTickets      ArtifactUploadTicketRepository
+	uploadStore        ArtifactObjectStorage
+	testRunCallback    func(context.Context, domaindelivery.ExecutionTask) error
 }
 
 type ExecutionTaskRetryValidator interface {
@@ -135,6 +138,7 @@ func New(repo Repository, builds BuildRecordRepository, releases ReleaseRecordRe
 		runnerToken: strings.TrimSpace(runnerToken),
 		permissions: permissions,
 	}
+	service.uploadTickets, _ = repo.(ArtifactUploadTicketRepository)
 	service.SetJobRuntimeOptions(JobRuntimeOptions{ClusterID: jobClusterID, Namespace: jobNamespace, Image: jobImage, GitImage: jobGitImage, TTLSeconds: jobTTLSeconds})
 	return service
 }
@@ -170,6 +174,10 @@ func (s *Service) SetJobRuntimeOptions(options JobRuntimeOptions) {
 
 func (s *Service) SetSecretLeaseService(service SecretLeaseService) {
 	s.secretLeases = service
+}
+
+func (s *Service) SetTestRunCallbackHandler(handler func(context.Context, domaindelivery.ExecutionTask) error) {
+	s.testRunCallback = handler
 }
 
 func (s *Service) jobRuntimeOptions() JobRuntimeOptions {
@@ -236,15 +244,20 @@ type ReleasePlan struct {
 type ProjectionAssociation func(context.Context, domaindelivery.ReleaseBundle, domaindelivery.ExecutionTask) error
 
 func (s *Service) ClaimExecutionTask(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string) (domaindelivery.ExecutionTask, error) {
-	if strings.TrimSpace(agentID) == "" {
+	return s.ClaimExecutionTaskWithLabels(ctx, providerKinds, agentID, runtimeEndpoint, nil)
+}
+
+func (s *Service) ClaimExecutionTaskWithLabels(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string, runnerLabels map[string]string) (domaindelivery.ExecutionTask, error) {
+	agentID, runtimeEndpoint = strings.TrimSpace(agentID), strings.TrimSpace(runtimeEndpoint)
+	if agentID == "" {
 		return domaindelivery.ExecutionTask{}, fmt.Errorf("%w: agentID is required", apperrors.ErrInvalidArgument)
 	}
-	task, err := s.repo.ClaimExecutionTask(ctx, providerKinds, strings.TrimSpace(agentID), strings.TrimSpace(runtimeEndpoint))
+	task, err := s.repo.ClaimExecutionTaskWithLabels(ctx, providerKinds, agentID, runtimeEndpoint, runnerLabels)
 	if err == nil && len(task.SecretRefs) > 0 {
 		if s.secretLeases == nil {
 			return domaindelivery.ExecutionTask{}, fmt.Errorf("%w: secret lease service is not configured", apperrors.ErrInvalidArgument)
 		}
-		task.SecretLease, err = s.secretLeases.IssueLease(ctx, task.SecretPrincipal, task.SecretRefs, task.SecretTarget, "execution_task", task.ID, strings.TrimSpace(agentID))
+		task.SecretLease, err = s.secretLeases.IssueLease(ctx, task.SecretPrincipal, task.SecretRefs, task.SecretTarget, "execution_task", task.ID, agentID)
 	}
 	if err == nil {
 		var hydrated domaindelivery.ExecutionTask
@@ -518,7 +531,7 @@ func (s *Service) requeueExecutionTask(ctx context.Context, task domaindelivery.
 }
 
 func (s *Service) resetRetryBundle(ctx context.Context, task domaindelivery.ExecutionTask, reason string, now time.Time) error {
-	if strings.TrimSpace(task.ReleaseBundleID) == "" {
+	if task.TaskKind == "test_plan" || strings.TrimSpace(task.ReleaseBundleID) == "" {
 		return nil
 	}
 	bundle, err := s.repo.GetReleaseBundleForUpdate(ctx, task.ReleaseBundleID)
@@ -837,13 +850,15 @@ func (s *Service) applyExecutionCallback(ctx context.Context, task domaindeliver
 }
 
 func (s *Service) persistCallbackResult(ctx context.Context, task domaindelivery.ExecutionTask, replay bool) error {
-	if isStrictTerminalTaskStatus(task.Status) && task.ReleaseBundleID != "" && !strings.HasPrefix(task.TaskKind, "helm_") {
+	if isStrictTerminalTaskStatus(task.Status) && task.ReleaseBundleID != "" && task.TaskKind != "test_plan" && !strings.HasPrefix(task.TaskKind, "helm_") {
 		if err := s.syncCallbackBundle(ctx, task, replay); err != nil {
 			return fmt.Errorf("backfill callback release bundle: %w", err)
 		}
 	}
-	if err := s.persistCallbackArtifacts(ctx, task, replay); err != nil {
-		return fmt.Errorf("backfill callback artifacts: %w", err)
+	if task.TaskKind != "test_plan" {
+		if err := s.persistCallbackArtifacts(ctx, task, replay); err != nil {
+			return fmt.Errorf("backfill callback artifacts: %w", err)
+		}
 	}
 	switch task.TaskKind {
 	case "build":
@@ -853,6 +868,10 @@ func (s *Service) persistCallbackResult(ctx context.Context, task domaindelivery
 	case "release":
 		if err := s.syncReleaseRecordResult(ctx, task, replay); err != nil {
 			return fmt.Errorf("backfill callback release record: %w", err)
+		}
+	case "test_plan":
+		if s.testRunCallback != nil && isStrictTerminalTaskStatus(task.Status) {
+			return s.testRunCallback(ctx, task)
 		}
 	}
 	return nil
@@ -1143,7 +1162,7 @@ func (s *Service) stopRemoteRuntimeTask(ctx context.Context, taskID string, resu
 }
 
 func (s *Service) persistArtifacts(ctx context.Context, task domaindelivery.ExecutionTask) error {
-	if len(task.Artifacts) == 0 {
+	if task.TaskKind == "test_plan" || len(task.Artifacts) == 0 {
 		return nil
 	}
 	for _, item := range task.Artifacts {
@@ -1682,6 +1701,9 @@ func mapTaskStatusToReleaseStatus(status string) string {
 }
 
 func (s *Service) updateTaskReleaseBundle(ctx context.Context, task domaindelivery.ExecutionTask, now time.Time) error {
+	if task.TaskKind == "test_plan" {
+		return nil
+	}
 	bundle, err := s.repo.GetReleaseBundle(ctx, task.ReleaseBundleID)
 	if err != nil {
 		return err
@@ -1695,7 +1717,7 @@ func (s *Service) updateTaskReleaseBundle(ctx context.Context, task domaindelive
 
 func applyTaskResultToBundle(bundle *domaindelivery.ReleaseBundle, task domaindelivery.ExecutionTask, now time.Time) bool {
 	// Helm consumes an immutable build bundle; operation outcomes belong to its task.
-	if bundle == nil || strings.HasPrefix(task.TaskKind, "helm_") {
+	if bundle == nil || task.TaskKind == "test_plan" || strings.HasPrefix(task.TaskKind, "helm_") {
 		return false
 	}
 	bundle.Metadata = mergeMaps(bundle.Metadata, task.Result)

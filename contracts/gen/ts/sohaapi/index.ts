@@ -1976,6 +1976,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/application-environments/{applicationEnvironmentID}/targets/{targetID}/ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Explicitly transition an imported release target between observe_only and managed ownership with live UID, spec digest, external controller, and workload-kind authorization checks. */
+        put: operations["updateApplicationEnvironmentTargetOwnership"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/application-environments/target-candidates": {
         parameters: {
             query?: never;
@@ -3860,6 +3877,198 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["recordExecutionCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/execution-tasks/{taskID}/artifact-upload-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createExecutionArtifactUploadTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifact-uploads/{ticketID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["uploadExecutionArtifactByTicket"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryTestPlans"];
+        put?: never;
+        post: operations["createDeliveryTestPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-plans/{testPlanID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryTestPlan"];
+        put: operations["updateDeliveryTestPlan"];
+        post?: never;
+        delete: operations["deleteDeliveryTestPlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-plans/{testPlanID}/endpoint-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewDeliveryTestPlanEndpoints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-plans/{testPlanID}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["triggerDeliveryTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryTestRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs/{testRunID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryTestRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs/{testRunID}/manual-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitDeliveryManualTestResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs/{testRunID}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ingestDeliveryTestReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs/{testRunID}/report/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewDeliveryTestReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-governance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryTestGovernance"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -26289,8 +26498,22 @@ export interface components {
         DeliveryFloorPolicy: {
             requirePreflight?: boolean;
             requireApproval?: boolean;
+            requiredTestPlanKeys?: string[];
             requiredTestPlanIds?: string[];
+            allowedTestSourceEnvIds?: string[];
             requireSignedBundle?: boolean;
+        };
+        ApplicationEnvironmentTargetOwnershipRequest: {
+            /** @enum {string} */
+            ownershipMode: "observe_only" | "managed";
+            executorKind?: string;
+            configRef?: string;
+            /** Format: int64 */
+            rootCRGeneration?: number;
+            /** Format: date-time */
+            expectedUpdatedAt?: string;
+            expectedUid?: string;
+            expectedSpecDigest?: string;
         };
         ReleasePolicy: {
             actionKind?: string;
@@ -28236,6 +28459,11 @@ export interface components {
             latestBuild?: components["schemas"]["BuildRecord"];
             latestWorkflow?: components["schemas"]["WorkflowRun"];
             latestRelease?: components["schemas"]["ReleaseRecord"];
+            observedDigest?: string;
+            /** @enum {string} */
+            observedVersionStatus?: "verified" | "mixed" | "unavailable";
+            /** Format: date-time */
+            observedAt?: string;
         };
         ApplicationEnvironmentNavigation: {
             applicationEnvironmentId: string;
@@ -29575,6 +29803,300 @@ export interface components {
             agentId: string;
             providerKinds?: string[];
             runtimeEndpoint?: string;
+            /** @description Optional capability labels reported by the runner for subset matching against task requiredRunnerLabels. */
+            runnerLabels?: {
+                [key: string]: string;
+            };
+        };
+        DeliveryArtifactUploadTicketRequest: {
+            callbackToken: string;
+            artifactKind?: string;
+            relativePath: string;
+            contentType?: string;
+            /** Format: int64 */
+            maxBytes?: number;
+        };
+        DeliveryArtifactUploadTicket: {
+            id: string;
+            executionTaskId: string;
+            executionAttempt?: number;
+            releaseBundleId?: string;
+            artifactKind: string;
+            relativePath: string;
+            contentType?: string;
+            /** Format: int64 */
+            maxBytes: number;
+            uploadToken?: string;
+            uploadUrl?: string;
+            status: string;
+            storageKey?: string;
+            sha256?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            artifactId?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DeliveryArtifactUploadTicketEnvelope: {
+            data: components["schemas"]["DeliveryArtifactUploadTicket"];
+        };
+        DeliveryTestPassThreshold: {
+            minPassRate?: number;
+            maxFailedCases?: number;
+        };
+        DeliveryChecklistItem: {
+            key: string;
+            title: string;
+            description?: string;
+            required?: boolean;
+        };
+        DeliveryChecklistResult: {
+            key: string;
+            passed: boolean;
+            note?: string;
+            attachments?: string[];
+        };
+        DeliveryTestFailureSample: {
+            suite?: string;
+            name: string;
+            message?: string;
+            stackTrace?: string;
+            /** Format: int64 */
+            durationMs?: number;
+        };
+        DeliveryTargetProofSnapshot: {
+            targetId?: string;
+            serviceId?: string;
+            targetKind?: string;
+            workloadKind?: string;
+            workloadName?: string;
+            resourceUid?: string;
+            /** Format: int64 */
+            generation?: number;
+            /** Format: int64 */
+            observedGeneration?: number;
+            slotBindingMode?: string;
+            sourceEnvironmentId?: string;
+            referenceId?: string;
+            referenceRevision?: number;
+            observedDigests?: string[];
+            containerDigests?: {
+                [key: string]: string[];
+            };
+            readyPodCount?: number;
+            helmRevision?: number;
+            observedAt?: string;
+        };
+        DeliveryObservedTargetProof: {
+            selectedBundleDigest?: string;
+            observedDigest?: string;
+            preRun?: components["schemas"]["DeliveryTargetProofSnapshot"][];
+            postRun?: components["schemas"]["DeliveryTargetProofSnapshot"][];
+            redeployDetected?: boolean;
+            referenceSwitched?: boolean;
+            canaryMixedTraffic?: boolean;
+            proofComplete?: boolean;
+            summary?: string;
+        };
+        DeliveryTestPlan: {
+            id: string;
+            applicationId: string;
+            serviceId?: string;
+            key: string;
+            name: string;
+            description?: string;
+            testKind: string;
+            executionMode: string;
+            runnerLabels?: {
+                [key: string]: string;
+            };
+            repositoryId?: string;
+            defaultRefType?: string;
+            defaultRefValue?: string;
+            workingDir?: string;
+            commands?: string[];
+            timeoutSeconds: number;
+            envVars?: {
+                [key: string]: string;
+            };
+            secretRefs?: string[];
+            endpointSelector?: string;
+            reportFormat: string;
+            reportPaths?: string[];
+            passThreshold?: components["schemas"]["DeliveryTestPassThreshold"];
+            checklistSchema?: components["schemas"]["DeliveryChecklistItem"][];
+            enabled: boolean;
+            version: number;
+            createdBy?: string;
+            updatedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryTestPlanInput: {
+            applicationId: string;
+            serviceId?: string;
+            key: string;
+            name: string;
+            description?: string;
+            testKind: string;
+            executionMode?: string;
+            runnerLabels?: {
+                [key: string]: string;
+            };
+            repositoryId?: string;
+            defaultRefType?: string;
+            defaultRefValue?: string;
+            workingDir?: string;
+            commands?: string[];
+            timeoutSeconds?: number;
+            envVars?: {
+                [key: string]: string;
+            };
+            secretRefs?: string[];
+            endpointSelector?: string;
+            reportFormat?: string;
+            reportPaths?: string[];
+            passThreshold?: components["schemas"]["DeliveryTestPassThreshold"];
+            checklistSchema?: components["schemas"]["DeliveryChecklistItem"][];
+            enabled?: boolean;
+            expectedVersion?: number;
+        };
+        DeliveryTestPlanEnvelope: {
+            data: components["schemas"]["DeliveryTestPlan"];
+        };
+        DeliveryTestPlanListEnvelope: {
+            data: components["schemas"]["DeliveryTestPlan"][];
+        };
+        DeliveryTestEndpointPreviewRequest: {
+            applicationEnvironmentId: string;
+            endpointSelector?: string;
+        };
+        DeliveryResolvedEndpoint: {
+            name: string;
+            purpose: string;
+            scope: string;
+            url: string;
+            serviceKey?: string;
+            sourceKind?: string;
+            fromEnvRef?: boolean;
+        };
+        DeliveryTestEndpointPreview: {
+            applicationEnvironmentId: string;
+            environmentKey?: string;
+            serviceId?: string;
+            serviceKey?: string;
+            hasExposedEndpoints: boolean;
+            requiresSelection: boolean;
+            selectedEndpoint?: string;
+            endpoints: components["schemas"]["DeliveryResolvedEndpoint"][];
+            injectedEnv: {
+                [key: string]: string;
+            };
+            warnings?: string[];
+        };
+        DeliveryTestEndpointPreviewEnvelope: {
+            data: components["schemas"]["DeliveryTestEndpointPreview"];
+        };
+        DeliveryTestRunTriggerInput: {
+            applicationEnvironmentId: string;
+            releaseBundleId?: string;
+            endpointSelector?: string;
+            triggerSource?: string;
+        };
+        DeliveryManualChecklistSubmission: {
+            passed: boolean;
+            summary?: string;
+            checklistResults: components["schemas"]["DeliveryChecklistResult"][];
+        };
+        DeliveryTestReportIngestionInput: {
+            format: string;
+            content?: string;
+            artifactId?: string;
+            uploadTicketId?: string;
+            observedDigests?: string[];
+        };
+        DeliveryTestRun: {
+            id: string;
+            testPlanId: string;
+            testPlanVersion: number;
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            releaseBundleId?: string;
+            bundleArtifactDigest?: string;
+            workflowRunId?: string;
+            workflowNodeId?: string;
+            executionTaskId?: string;
+            executionAttempt?: number;
+            triggerSource: string;
+            status: string;
+            verdictScope: string;
+            observedTargetProof?: components["schemas"]["DeliveryObservedTargetProof"];
+            invalidationReason?: string;
+            totalCases: number;
+            passedCases: number;
+            failedCases: number;
+            skippedCases: number;
+            /** Format: int64 */
+            durationMs: number;
+            failureSamples?: components["schemas"]["DeliveryTestFailureSample"][];
+            checklistResults?: components["schemas"]["DeliveryChecklistResult"][];
+            reportArtifactId?: string;
+            reportFormat?: string;
+            injectedEndpointsSummary?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            createdBy?: string;
+            submittedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryTestRunEnvelope: {
+            data: components["schemas"]["DeliveryTestRun"];
+        };
+        DeliveryTestRunListEnvelope: {
+            data: components["schemas"]["DeliveryTestRun"][];
+        };
+        DeliveryGovernanceTestPlanStatus: {
+            testPlanId: string;
+            testPlanName?: string;
+            status: string;
+            verdictScope?: string;
+            latestRunId?: string;
+            invalidationReason?: string;
+            observedDigest?: string;
+        };
+        DeliveryTestGovernanceEntry: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            environmentKey?: string;
+            releaseBundleId: string;
+            bundleVersion?: string;
+            artifactDigest?: string;
+            decision: string;
+            requiresApproval?: boolean;
+            requirePreflight?: boolean;
+            requireSignedBundle?: boolean;
+            signatureStatus?: string;
+            sourceEnvironmentIds?: string[];
+            reasons?: string[];
+            requiredPlans: components["schemas"]["DeliveryGovernanceTestPlanStatus"][];
+            recentRuns?: components["schemas"]["DeliveryTestRun"][];
+        };
+        DeliveryTestGovernanceListEnvelope: {
+            data: components["schemas"]["DeliveryTestGovernanceEntry"][];
         };
         ExecutionCallbackRequest: {
             callbackToken: string;
@@ -40317,6 +40839,10 @@ export interface components {
              * @description Exit code of the previous terminated container instance, including zero.
              */
             lastTerminationExitCode?: number;
+            /** @description Container image reported in kubelet ContainerStatus. */
+            image?: string;
+            /** @description Runtime imageID (including resolved sha256 digest when available) reported in kubelet ContainerStatus. */
+            imageId?: string;
         };
         KubernetesObservedResourceYamlInput: {
             content: string;
@@ -44082,6 +44608,7 @@ export type ApplicationServiceInput = components['schemas']['ApplicationServiceI
 export type BuildPolicy = components['schemas']['BuildPolicy'];
 export type ResourceSelector = components['schemas']['ResourceSelector'];
 export type DeliveryFloorPolicy = components['schemas']['DeliveryFloorPolicy'];
+export type ApplicationEnvironmentTargetOwnershipRequest = components['schemas']['ApplicationEnvironmentTargetOwnershipRequest'];
 export type ReleasePolicy = components['schemas']['ReleasePolicy'];
 export type DeliveryEnvironment = components['schemas']['DeliveryEnvironment'];
 export type ResourceRelationSource = components['schemas']['ResourceRelationSource'];
@@ -44417,6 +44944,32 @@ export type ExecutionLog = components['schemas']['ExecutionLog'];
 export type ExecutionLogListEnvelope = components['schemas']['ExecutionLogListEnvelope'];
 export type ExecutionTask = components['schemas']['ExecutionTask'];
 export type ExecutionTaskClaimRequest = components['schemas']['ExecutionTaskClaimRequest'];
+export type DeliveryArtifactUploadTicketRequest = components['schemas']['DeliveryArtifactUploadTicketRequest'];
+export type DeliveryArtifactUploadTicket = components['schemas']['DeliveryArtifactUploadTicket'];
+export type DeliveryArtifactUploadTicketEnvelope = components['schemas']['DeliveryArtifactUploadTicketEnvelope'];
+export type DeliveryTestPassThreshold = components['schemas']['DeliveryTestPassThreshold'];
+export type DeliveryChecklistItem = components['schemas']['DeliveryChecklistItem'];
+export type DeliveryChecklistResult = components['schemas']['DeliveryChecklistResult'];
+export type DeliveryTestFailureSample = components['schemas']['DeliveryTestFailureSample'];
+export type DeliveryTargetProofSnapshot = components['schemas']['DeliveryTargetProofSnapshot'];
+export type DeliveryObservedTargetProof = components['schemas']['DeliveryObservedTargetProof'];
+export type DeliveryTestPlan = components['schemas']['DeliveryTestPlan'];
+export type DeliveryTestPlanInput = components['schemas']['DeliveryTestPlanInput'];
+export type DeliveryTestPlanEnvelope = components['schemas']['DeliveryTestPlanEnvelope'];
+export type DeliveryTestPlanListEnvelope = components['schemas']['DeliveryTestPlanListEnvelope'];
+export type DeliveryTestEndpointPreviewRequest = components['schemas']['DeliveryTestEndpointPreviewRequest'];
+export type DeliveryResolvedEndpoint = components['schemas']['DeliveryResolvedEndpoint'];
+export type DeliveryTestEndpointPreview = components['schemas']['DeliveryTestEndpointPreview'];
+export type DeliveryTestEndpointPreviewEnvelope = components['schemas']['DeliveryTestEndpointPreviewEnvelope'];
+export type DeliveryTestRunTriggerInput = components['schemas']['DeliveryTestRunTriggerInput'];
+export type DeliveryManualChecklistSubmission = components['schemas']['DeliveryManualChecklistSubmission'];
+export type DeliveryTestReportIngestionInput = components['schemas']['DeliveryTestReportIngestionInput'];
+export type DeliveryTestRun = components['schemas']['DeliveryTestRun'];
+export type DeliveryTestRunEnvelope = components['schemas']['DeliveryTestRunEnvelope'];
+export type DeliveryTestRunListEnvelope = components['schemas']['DeliveryTestRunListEnvelope'];
+export type DeliveryGovernanceTestPlanStatus = components['schemas']['DeliveryGovernanceTestPlanStatus'];
+export type DeliveryTestGovernanceEntry = components['schemas']['DeliveryTestGovernanceEntry'];
+export type DeliveryTestGovernanceListEnvelope = components['schemas']['DeliveryTestGovernanceListEnvelope'];
 export type ExecutionCallbackRequest = components['schemas']['ExecutionCallbackRequest'];
 export type OperationalPlanChange = components['schemas']['OperationalPlanChange'];
 export type OperationalPlan = components['schemas']['OperationalPlan'];
@@ -50448,6 +51001,38 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    updateApplicationEnvironmentTargetOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationEnvironmentID: string;
+                targetID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationEnvironmentTargetOwnershipRequest"];
+            };
+        };
+        responses: {
+            /** @description Target ownership updated with optimistic concurrency check. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationEnvironmentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     listApplicationEnvironmentTargetCandidates: {
         parameters: {
             query: {
@@ -54562,6 +55147,381 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExecutionTaskEnvelope"];
+                };
+            };
+        };
+    };
+    createExecutionArtifactUploadTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskID: components["parameters"]["TaskID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryArtifactUploadTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Issued short-lived artifact upload ticket shared by test reports and build artifacts. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
+                };
+            };
+        };
+    };
+    uploadExecutionArtifactByTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Uploaded artifact verified with authoritative server-side sha256. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
+                };
+            };
+        };
+    };
+    listDeliveryTestPlans: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                serviceId?: string;
+                testKind?: string;
+                enabled?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery test plans list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestPlanListEnvelope"];
+                };
+            };
+        };
+    };
+    createDeliveryTestPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Created delivery test plan. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestPlanEnvelope"];
+                };
+            };
+        };
+    };
+    getDeliveryTestPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery test plan detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestPlanEnvelope"];
+                };
+            };
+        };
+    };
+    updateDeliveryTestPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Updated delivery test plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestPlanEnvelope"];
+                };
+            };
+        };
+    };
+    deleteDeliveryTestPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted delivery test plan. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewDeliveryTestPlanEndpoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestEndpointPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Deterministic resolved endpoints that will be injected into the test run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestEndpointPreviewEnvelope"];
+                };
+            };
+        };
+    };
+    triggerDeliveryTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestRunTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description Queued or started delivery test run with pre-run target proof snapshot. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunEnvelope"];
+                };
+            };
+        };
+    };
+    listDeliveryTestRuns: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                applicationEnvironmentId?: string;
+                serviceId?: string;
+                testPlanId?: string;
+                releaseBundleId?: string;
+                verdictScope?: string;
+                status?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery test runs list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunListEnvelope"];
+                };
+            };
+        };
+    };
+    getDeliveryTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery test run detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunEnvelope"];
+                };
+            };
+        };
+    };
+    submitDeliveryManualTestResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryManualChecklistSubmission"];
+            };
+        };
+        responses: {
+            /** @description Finalized manual checklist test run with observed target proof evaluation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunEnvelope"];
+                };
+            };
+        };
+    };
+    ingestDeliveryTestReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestReportIngestionInput"];
+            };
+        };
+        responses: {
+            /** @description Parsed test report and evaluated promotion eligibility. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunEnvelope"];
+                };
+            };
+        };
+    };
+    previewDeliveryTestReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sandboxed HTML or JSON report preview served with strict CSP isolation headers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    listDeliveryTestGovernance: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                applicationEnvironmentId?: string;
+                releaseBundleId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-evaluated candidate bundle x environment promotion gate matrix. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestGovernanceListEnvelope"];
                 };
             };
         };

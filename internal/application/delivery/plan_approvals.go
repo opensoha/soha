@@ -14,6 +14,31 @@ type PendingPlanApprovalReader interface {
 	ListPendingApprovalPlans(context.Context, int) ([]domain.DeliveryPlan, error)
 }
 
+func latestDeliveryPlanApproval(plan domain.DeliveryPlan) map[string]any {
+	history, _ := plan.Impact["approval"].([]any)
+	if len(history) == 0 {
+		return nil
+	}
+	decision, _ := history[len(history)-1].(map[string]any)
+	return decision
+}
+
+func approvalStatus(plan domain.DeliveryPlan) string {
+	status := metadataString(latestDeliveryPlanApproval(plan), "status")
+	if status == "approved" || status == "rejected" {
+		return status
+	}
+	return "pending"
+}
+
+func deliveryPlanApproverID(plan domain.DeliveryPlan) string {
+	if approvalStatus(plan) != "approved" {
+		return ""
+	}
+	approval := latestDeliveryPlanApproval(plan)
+	return firstNonEmpty(metadataString(approval, "approvedBy"), metadataString(approval, "actorId"))
+}
+
 func (s *Service) ListPendingPlanApprovals(ctx context.Context, principal identity.Principal, reader PendingPlanApprovalReader, limit int) ([]domain.DeliveryPlan, error) {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermDeliveryApplicationEnvApprove); err != nil {
 		return nil, err

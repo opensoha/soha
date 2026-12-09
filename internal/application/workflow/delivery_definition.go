@@ -129,6 +129,7 @@ func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, ta
 	first, last := map[string]string{}, map[string]string{}
 	builds := map[string]bool{}
 	includeHealth := len(definition.Stages) == 0 || slices.Contains(definition.Stages, "health")
+	includeTestPlan := slices.Contains(definition.Stages, "test_plan")
 	policy := "continue"
 	if definition.StopsOnFailure() {
 		policy = "stop"
@@ -153,7 +154,7 @@ func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, ta
 			last[target.ID] = id
 		}
 		if target.Action != "build" {
-			first[target.ID], last[target.ID] = appendDeliveryDeployment(&dag, target, first[target.ID], last[target.ID], policy, includeHealth)
+			first[target.ID], last[target.ID] = appendDeliveryDeployment(&dag, target, first[target.ID], last[target.ID], policy, includeHealth, includeTestPlan)
 		}
 	}
 	if definition.Mode == domainworkflow.DeliveryModeBuildAll {
@@ -180,8 +181,12 @@ func compileDeliveryDAG(definition domainworkflow.DeliveryWorkflowDefinition, ta
 	return dag, validateDeliveryDAG(dag)
 }
 
-func appendDeliveryDeployment(dag *dagWorkflowDefinition, target domainworkflow.DeliveryTargetInput, first, last, policy string, includeHealth bool) (string, string) {
-	stages := []string{"plan", "deploy"}
+func appendDeliveryDeployment(dag *dagWorkflowDefinition, target domainworkflow.DeliveryTargetInput, first, last, policy string, includeHealth, includeTestPlan bool) (string, string) {
+	stages := []string{"plan"}
+	if target.TemplateCandidateID == "" && includeTestPlan {
+		stages = append(stages, "test_plan")
+	}
+	stages = append(stages, "deploy")
 	if target.TemplateCandidateID == "" && includeHealth {
 		stages = append(stages, "health")
 	}

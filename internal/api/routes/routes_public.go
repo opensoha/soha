@@ -104,6 +104,7 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 		v1.POST("/delivery/execution-callbacks", deps.Delivery.RecordExecutionCallback)
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "delivery")).POST("/delivery/execution-tasks/claim", deps.Delivery.ClaimExecutionTask)
 	}
+	registerDeliveryUploadRoutes(v1, deps)
 	if deps.Docker != nil {
 		v1.GET("/docker/agent-installations/:installTicket/install.sh", deps.Docker.DownloadHostAgentInstaller)
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "docker")).POST("/docker/agent-installations/:operationID/enroll", deps.Docker.ExchangeHostAgentEnrollment)
@@ -130,4 +131,13 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 	if deps.Platform != nil {
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "aiGateway")).POST("/connectors/events", deps.Platform.IngestConnectorEvents)
 	}
+}
+
+func registerDeliveryUploadRoutes(v1 *gin.RouterGroup, deps Dependencies) {
+	if deps.DeliveryTesting == nil {
+		return
+	}
+	delivery := v1.Group("/delivery", apiMiddleware.RequireModule(deps.ModuleState, "delivery"))
+	delivery.POST("/execution-tasks/:taskID/artifact-upload-tickets", deps.DeliveryTesting.IssueUploadTicket)
+	delivery.PUT("/artifact-uploads/:ticketID", deps.DeliveryTesting.CompleteUploadTicket)
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"github.com/opensoha/soha/internal/application/deliverygovernance"
@@ -189,6 +190,10 @@ func (s *Service) deliveryGovernanceRequest(ctx context.Context, principal domai
 	if err != nil {
 		return deliverygovernance.Request{}, err
 	}
+	return s.deliveryGovernanceRequestForFloor(ctx, principal, plan, floor)
+}
+
+func (s *Service) deliveryGovernanceRequestForFloor(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan, floor sohaapi.DeliveryFloorPolicy) (deliverygovernance.Request, error) {
 	hasSnapshots := len(plan.ManifestSnapshots)+len(plan.HelmSnapshots)+len(plan.DockerSnapshots) > 0
 	request := deliverygovernance.Request{
 		PlanID: plan.ID, ApplicationID: plan.ApplicationID, ApplicationEnvironmentID: plan.ApplicationEnvironmentID,
@@ -196,6 +201,8 @@ func (s *Service) deliveryGovernanceRequest(ctx context.Context, principal domai
 		RequiresValidation: floor.RequirePreflight || len(floor.RequiredTestPlanIDs) > 0 || floor.RequireApproval || hasSnapshots,
 		RequiresApproval:   floor.RequireApproval, ApprovalStatus: approvalStatus(plan), AIStatus: "available",
 		RequiredTestPlanIDs: floor.RequiredTestPlanIDs, RequireSignedBundle: floor.RequireSignedBundle,
+		AllowedTestSourceEnvIDs: floor.AllowedTestSourceEnvIDs, ApproverID: deliveryPlanApproverID(plan),
+		ExpectedArtifactDigest: metadataString(plan.Impact, "frozenDeploymentDigest"),
 	}
 	if floor.RequirePreflight && !preflightCoversPlanTargets(plan) {
 		return request, apperrors.NewBusiness(apperrors.ErrInvalidArgument, "floor_policy_violation", "Every delivery target requires a final preflight result.", "每个交付目标都要求最终预检结果。")
@@ -206,6 +213,7 @@ func (s *Service) deliveryGovernanceRequest(ctx context.Context, principal domai
 	if err := requireBatchPlanWorker(ctx, plan); err != nil {
 		return request, err
 	}
+	var err error
 	request.ValidatedPreflightTaskIDs, err = s.deliveryPreflightEvidence(ctx, principal, plan)
 	return request, err
 }
@@ -234,6 +242,21 @@ func preflightCoversPlanTargets(plan domaindelivery.DeliveryPlan) bool {
 }
 
 func (s *Service) deliveryPlanFloor(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) (sohaapi.DeliveryFloorPolicy, error) {
+	current, err := s.currentDeliveryPlanFloor(ctx, principal, plan)
+	if err != nil {
+		return sohaapi.DeliveryFloorPolicy{}, err
+	}
+	frozen, err := recordedDeliveryPlanFloor(plan)
+	if err != nil {
+		return current, err
+	}
+	floor := domaincatalog.EffectiveFloorPolicy(domaincatalog.Environment{FloorPolicy: &current}, domaincatalog.ApplicationEnvironment{
+		ReleasePolicy: domaincatalog.ReleasePolicy{RequiresApproval: plan.RequiresApproval, FloorPolicy: &frozen},
+	})
+	return s.resolveFloorTestPlans(ctx, plan.ApplicationID, floor)
+}
+
+func (s *Service) currentDeliveryPlanFloor(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) (sohaapi.DeliveryFloorPolicy, error) {
 	binding, err := s.catalog.GetApplicationEnvironment(ctx, principal, plan.ApplicationEnvironmentID)
 	if err != nil {
 		return sohaapi.DeliveryFloorPolicy{}, err
@@ -245,14 +268,129 @@ func (s *Service) deliveryPlanFloor(ctx context.Context, principal domainidentit
 	if err != nil {
 		return sohaapi.DeliveryFloorPolicy{}, err
 	}
-	current := domaincatalog.EffectiveFloorPolicy(environment, binding)
+	return domaincatalog.EffectiveFloorPolicy(environment, binding), nil
+}
+
+func (s *Service) confirmationFloor(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) (sohaapi.DeliveryFloorPolicy, error) {
+	current, err := s.currentDeliveryPlanFloor(ctx, principal, plan)
+	if err != nil {
+		return current, err
+	}
 	frozen, err := recordedDeliveryPlanFloor(plan)
 	if err != nil {
 		return current, err
 	}
-	return domaincatalog.EffectiveFloorPolicy(domaincatalog.Environment{FloorPolicy: &current}, domaincatalog.ApplicationEnvironment{
-		ReleasePolicy: domaincatalog.ReleasePolicy{RequiresApproval: plan.RequiresApproval, FloorPolicy: &frozen},
-	}), nil
+	frozen.RequireApproval = frozen.RequireApproval || plan.RequiresApproval
+	if err := tightenedFloorError(current, frozen); err != nil {
+		return frozen, err
+	}
+	// Resolve both current and frozen keys so re-created plans cannot replace a frozen ID silently.
+	resolved, err := s.resolveFloorTestPlans(ctx, plan.ApplicationID, domaincatalog.EffectiveFloorPolicy(
+		domaincatalog.Environment{FloorPolicy: &current},
+		domaincatalog.ApplicationEnvironment{ReleasePolicy: domaincatalog.ReleasePolicy{FloorPolicy: &frozen}},
+	))
+	if err != nil {
+		return frozen, err
+	}
+	resolved.AllowedTestSourceEnvIDs = current.AllowedTestSourceEnvIDs
+	return resolved, tightenedFloorError(resolved, frozen)
+}
+
+func nativeDeploymentTarget(target domaincatalog.ReleaseTarget) bool {
+	return target.Helm == nil && target.Docker == nil && target.ExecutorKind != "manifest_ssa" &&
+		target.TargetKind != "helm_release" && (target.WorkloadKind == "" || target.WorkloadKind == "Deployment")
+}
+
+func (s *Service) freezeDeploymentBundle(ctx context.Context, plan *domaindelivery.DeliveryPlanInput, targets []domaincatalog.ReleaseTarget) error {
+	plan.ReleaseBundleID = strings.TrimSpace(plan.ReleaseBundleID)
+	if plan.Action != domaindelivery.ApplicationDeliveryActionDeploy || plan.ReleaseBundleID == "" || !slices.ContainsFunc(targets, nativeDeploymentTarget) {
+		return nil
+	}
+	image, digest, err := s.deploymentBundleImage(ctx, plan.ReleaseBundleID, plan.ApplicationID, plan.ApplicationEnvironmentID)
+	if err != nil {
+		return err
+	}
+	plan.Impact["frozenDeploymentImage"], plan.Impact["frozenDeploymentDigest"] = image, digest
+	return nil
+}
+
+func (s *Service) deploymentBundleImage(ctx context.Context, bundleID, appID, bindingID string) (string, string, error) {
+	bundle, err := s.repository.GetReleaseBundle(ctx, bundleID)
+	if err != nil {
+		return "", "", err
+	}
+	if bundle.ID != bundleID || bundle.ApplicationID != appID || (bundle.ApplicationEnvironmentID != "" && bundle.ApplicationEnvironmentID != bindingID) {
+		return "", "", fmt.Errorf("%w: release bundle scope does not match the delivery plan", apperrors.ErrInvalidArgument)
+	}
+	if bundle.Status != "ready" {
+		return "", "", fmt.Errorf("%w: the selected release bundle must be ready", apperrors.ErrInvalidArgument)
+	}
+	image, err := domaindelivery.ImmutableImageReference(bundle.ArtifactRef, bundle.ArtifactDigest)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: the release bundle cannot pin the Deployment image: %v", apperrors.ErrInvalidArgument, err)
+	}
+	return image, bundle.ArtifactDigest, nil
+}
+
+func executingDeploymentPlan(ctx context.Context, appID, bindingID string) (domaindelivery.DeliveryPlan, bool) {
+	plan, ok := ctx.Value(referenceExecutionPlanKey{}).(domaindelivery.DeliveryPlan)
+	return plan, ok && plan.ID != "" && plan.ApplicationID == appID && plan.ApplicationEnvironmentID == bindingID &&
+		plan.Action == domaindelivery.ApplicationDeliveryActionDeploy && plan.Status == domaindelivery.DeliveryPlanStatusConfirming
+}
+
+func (s *Service) validateExecutionDeploymentBundle(ctx context.Context, binding domaincatalog.ApplicationEnvironment, environment domaincatalog.Environment, targets []domaincatalog.ReleaseTarget, action domaindelivery.ApplicationDeliveryActionKind) error {
+	if action != domaindelivery.ApplicationDeliveryActionDeploy || !slices.ContainsFunc(targets, nativeDeploymentTarget) {
+		return nil
+	}
+	plan, ok := executingDeploymentPlan(ctx, binding.ApplicationID, binding.ID)
+	if !ok {
+		return nil
+	}
+	if plan.ReleaseBundleID == "" {
+		frozen, err := recordedDeliveryPlanFloor(plan)
+		if err != nil {
+			return err
+		}
+		if plan.RequiresApproval || hasDeliveryFloor(frozen) || hasDeliveryFloor(domaincatalog.EffectiveFloorPolicy(environment, binding)) {
+			return floorEvidenceMissing("A governed Deployment requires a frozen immutable release bundle.")
+		}
+		return nil
+	}
+	image, digest, err := s.deploymentBundleImage(ctx, plan.ReleaseBundleID, plan.ApplicationID, plan.ApplicationEnvironmentID)
+	if err != nil {
+		return err
+	}
+	if image != metadataString(plan.Impact, "frozenDeploymentImage") || digest != metadataString(plan.Impact, "frozenDeploymentDigest") {
+		return fmt.Errorf("%w: candidate image disagrees with the frozen Deployment image; create a new delivery plan", apperrors.ErrConflict)
+	}
+	return nil
+}
+
+func (s *Service) resolveFloorTestPlans(ctx context.Context, appID string, floor sohaapi.DeliveryFloorPolicy) (sohaapi.DeliveryFloorPolicy, error) {
+	if len(floor.RequiredTestPlanKeys) == 0 {
+		return floor, nil
+	}
+	resolver := s.testPlanKeys
+	if resolver == nil && s.governance != nil {
+		resolver = s.governance
+	}
+	if resolver == nil {
+		return floor, unresolvedTestPlanKeys(floor.RequiredTestPlanKeys)
+	}
+	ids, missing, err := resolver.ResolveTestPlanIDsByKeys(ctx, appID, floor.RequiredTestPlanKeys)
+	if err != nil {
+		return floor, err
+	}
+	if len(missing) != 0 {
+		return floor, unresolvedTestPlanKeys(missing)
+	}
+	floor.RequiredTestPlanIDs = uniqueStrings(append(slices.Clone(floor.RequiredTestPlanIDs), ids...))
+	slices.Sort(floor.RequiredTestPlanIDs)
+	return floor, nil
+}
+
+func unresolvedTestPlanKeys(keys []string) error {
+	return floorEvidenceMissing(fmt.Sprintf("No enabled application test plan matches plan_key %s.", strings.Join(keys, ", ")))
 }
 
 func recordedDeliveryPlanFloor(plan domaindelivery.DeliveryPlan) (sohaapi.DeliveryFloorPolicy, error) {

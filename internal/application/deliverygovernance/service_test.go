@@ -5,21 +5,31 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
+	domaintest "github.com/opensoha/soha/internal/domain/deliverytest"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 type evidenceFake struct {
 	bundle    domaindelivery.ReleaseBundle
+	sources   map[string]domaindelivery.ReleaseBundle
 	tasks     []domaindelivery.ExecutionTask
 	artifacts []domaindelivery.ExecutionArtifact
 	err       error
 }
 
-func (f *evidenceFake) GetReleaseBundle(context.Context, string) (domaindelivery.ReleaseBundle, error) {
-	return f.bundle, f.err
+func (f *evidenceFake) GetReleaseBundle(_ context.Context, id string) (domaindelivery.ReleaseBundle, error) {
+	if f.err != nil || id == f.bundle.ID {
+		return f.bundle, f.err
+	}
+	if source, ok := f.sources[id]; ok {
+		return source, nil
+	}
+	return domaindelivery.ReleaseBundle{}, apperrors.ErrNotFound
 }
 func (f *evidenceFake) ListExecutionTasks(context.Context, domaindelivery.ExecutionTaskFilter) ([]domaindelivery.ExecutionTask, error) {
 	return f.tasks, f.err
@@ -61,44 +71,64 @@ func governanceEvidence() *evidenceFake {
 			Status:                   "completed",
 			ArtifactDigest:           "sha256:abc",
 		},
-		tasks:     []domaindelivery.ExecutionTask{{ID: "task-verify", TaskKind: "verify", Status: "completed"}},
-		artifacts: []domaindelivery.ExecutionArtifact{{ID: "report-1", Kind: "test_report", Status: "passed"}},
+		tasks:     []domaindelivery.ExecutionTask{{ID: "task-verify", TaskKind: "verify", Status: "completed", ApplicationEnvironmentID: "binding-1"}},
+		artifacts: []domaindelivery.ExecutionArtifact{{ID: "report-1", Kind: "test_report", Status: "passed", ApplicationEnvironmentID: "binding-1"}},
 	}
 }
 
-func TestEvaluateRequiresTestPlanEvidenceAndSignature(t *testing.T) {
+func TestEvaluateRejectsLegacyNamedTestEvidence(t *testing.T) {
+	req := governanceRequest()
+	req.RequiredTestPlanIDs = []string{"integration", "smoke"}
+	evidence := governanceEvidence()
+	evidence.artifacts[0].Metadata = map[string]any{"testPlanId": "integration", "promotionEligible": true, "observedArtifactDigest": evidence.bundle.ArtifactDigest}
+	evidence.tasks[0].Payload = map[string]any{"testPlanId": "smoke"}
+	evidence.tasks[0].Result = map[string]any{"verdictScope": "promotion_eligible", "observedArtifactDigest": evidence.bundle.ArtifactDigest}
+	service, _ := New(evidence, &auditFake{})
+	decision, err := service.EvaluateReadOnly(t.Context(), req)
+	reasons := strings.Join(decision.Reasons, " ")
+	if err != nil || decision.Allowed || !strings.Contains(reasons, `testPlanId "smoke"`) || !strings.Contains(reasons, `testPlanId "integration"`) {
+		t.Fatalf("legacy evidence decision = %+v, error = %v", decision, err)
+	}
+}
+
+func TestEvaluateBlocksUnverifiableSignature(t *testing.T) {
 	request := governanceRequest()
-	request.RequiredTestPlanIDs = []string{"integration", "smoke"}
 	request.RequireSignedBundle = true
 	evidence := governanceEvidence()
-	evidence.artifacts[0].Metadata = map[string]any{"testPlanId": "integration"}
-	evidence.tasks[0].Payload = map[string]any{"testPlanId": "smoke"}
-	evidence.tasks[0].ApplicationEnvironmentID = "other-environment"
-	service, err := New(evidence, &auditFake{})
-	if err != nil {
-		t.Fatal(err)
+	evidence.bundle.Metadata = map[string]any{"signatureRef": "claimed-signature"}
+	evidence.artifacts = append(evidence.artifacts, domaindelivery.ExecutionArtifact{
+		ID: "sig", Kind: "bundle_signature", Status: "ready", Ref: "signature-ref", ApplicationEnvironmentID: request.ApplicationEnvironmentID,
+	})
+	service, _ := New(evidence, &auditFake{})
+	decision, err := service.EvaluateReadOnly(t.Context(), request)
+	if err != nil || decision.Allowed || len(decision.Reasons) != 1 || decision.Reasons[0] != SignatureVerificationUnavailable {
+		t.Fatalf("signature decision = %+v, error = %v", decision, err)
 	}
-	decision, err := service.Evaluate(t.Context(), domainidentity.Principal{}, request)
-	reasons := strings.Join(decision.Reasons, " ")
-	if err != nil || decision.Allowed || !strings.Contains(reasons, `testPlanId "smoke"`) || strings.Contains(reasons, `testPlanId "integration"`) || !strings.Contains(reasons, "signature") {
-		t.Fatalf("missing evidence decision = %+v, error = %v", decision, err)
+}
+
+func TestEvaluateReadOnlyUsesSameDecisionWithoutAudit(t *testing.T) {
+	evidence := governanceEvidence()
+	audit := &auditFake{}
+	service, _ := New(evidence, audit)
+	req := governanceRequest()
+	read, err := service.EvaluateReadOnly(t.Context(), req)
+	if err != nil || !read.Allowed || len(audit.entries) != 0 {
+		t.Fatalf("read-only decision = %+v, audit = %v, err = %v", read, audit.entries, err)
 	}
-	evidence.tasks[0].ApplicationEnvironmentID = "binding-1"
-	evidence.artifacts = append(evidence.artifacts, domaindelivery.ExecutionArtifact{ID: "sig", Kind: "bundle_signature", Status: "ready", Ref: "signature-ref"})
-	decision, err = service.Evaluate(t.Context(), domainidentity.Principal{}, request)
-	if err != nil || !decision.Allowed {
-		t.Fatalf("complete evidence decision = %+v, error = %v", decision, err)
+	execution, err := service.Evaluate(t.Context(), domainidentity.Principal{}, req)
+	if err != nil || execution.Allowed != read.Allowed || execution.Status != read.Status || len(audit.entries) != 1 {
+		t.Fatalf("execution decision = %+v, audit = %v, err = %v", execution, audit.entries, err)
 	}
-	evidence.artifacts[1].Metadata = map[string]any{"bundleArtifactDigest": "sha256:other"}
-	decision, err = service.Evaluate(t.Context(), domainidentity.Principal{}, request)
-	if err != nil || decision.Allowed || !strings.Contains(strings.Join(decision.Reasons, " "), "signature") {
-		t.Fatalf("mismatched signature decision = %+v, error = %v", decision, err)
-	}
-	evidence.bundle.Metadata = map[string]any{"signatureRef": "verified-signature-ref"}
-	evidence.artifacts[0].Metadata["result"] = "failed"
-	decision, err = service.Evaluate(t.Context(), domainidentity.Principal{}, request)
-	if err != nil || decision.Allowed || !strings.Contains(strings.Join(decision.Reasons, " "), `testPlanId "integration"`) {
-		t.Fatalf("failed test plan decision = %+v, error = %v", decision, err)
+}
+
+func TestEvaluateRejectsUnscopedValidation(t *testing.T) {
+	evidence := governanceEvidence()
+	evidence.tasks[0].ApplicationEnvironmentID = ""
+	evidence.artifacts[0].ApplicationEnvironmentID = ""
+	service, _ := New(evidence, &auditFake{})
+	decision, err := service.EvaluateReadOnly(t.Context(), governanceRequest())
+	if err != nil || decision.Allowed || len(decision.Evidence.ValidationTaskIDs)+len(decision.Evidence.ArtifactIDs) != 0 {
+		t.Fatalf("unscoped evidence decision = %+v, error = %v", decision, err)
 	}
 }
 
@@ -170,12 +200,12 @@ func TestEvaluateReadySharedCandidateRequiresValidatedEvidence(t *testing.T) {
 			case "other-application":
 				evidence.bundle.ApplicationID = "other"
 			case "failed-test":
-				evidence.tasks = []domaindelivery.ExecutionTask{{ID: "test", TaskKind: "test", Status: "failed"}}
+				evidence.tasks = []domaindelivery.ExecutionTask{{ID: "test", TaskKind: "test", Status: "failed", ApplicationEnvironmentID: request.ApplicationEnvironmentID}}
 			case "failed-report":
-				evidence.artifacts = []domaindelivery.ExecutionArtifact{{ID: "report", Kind: "test_report", Status: "failed"}}
+				evidence.artifacts = []domaindelivery.ExecutionArtifact{{ID: "report", Kind: "test_report", Status: "failed", ApplicationEnvironmentID: request.ApplicationEnvironmentID}}
 			case "ready-test":
 				request.ValidatedPreflightTaskIDs = nil
-				evidence.tasks = []domaindelivery.ExecutionTask{{ID: "test", TaskKind: "test", Status: "ready"}}
+				evidence.tasks = []domaindelivery.ExecutionTask{{ID: "test", TaskKind: "test", Status: "ready", ApplicationEnvironmentID: request.ApplicationEnvironmentID}}
 			}
 			audit := &auditFake{}
 			service, _ := New(evidence, audit)
@@ -207,75 +237,6 @@ func TestNewRejectsMissingDependencies(t *testing.T) {
 	}
 }
 
-func TestEvaluateRejectsDiagnosticOrMismatchedObservedDigestTestPlanEvidence(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		resultMeta  map[string]any
-		wantAllowed bool
-	}{
-		{
-			name:        "diagnostic_only test run cannot promote",
-			resultMeta:  map[string]any{"verdictScope": "diagnostic_only", "observedArtifactDigest": "sha256:v2"},
-			wantAllowed: false,
-		},
-		{
-			name:        "promotionEligible false cannot promote",
-			resultMeta:  map[string]any{"promotionEligible": false, "observedArtifactDigest": "sha256:v2"},
-			wantAllowed: false,
-		},
-		{
-			name:       "explicit empty observed digest cannot promote",
-			resultMeta: map[string]any{"observedArtifactDigest": ""},
-		},
-		{
-			name:       "string promotion eligibility cannot promote",
-			resultMeta: map[string]any{"promotionEligible": "true"},
-		},
-		{
-			name:        "selected v2 but live target observed v1 cannot promote",
-			resultMeta:  map[string]any{"verdictScope": "promotion_eligible", "observedArtifactDigest": "sha256:v1"},
-			wantAllowed: false,
-		},
-		{
-			name:        "matching observed digest and promotion eligible allows promotion",
-			resultMeta:  map[string]any{"verdictScope": "promotion_eligible", "observedArtifactDigest": "sha256:v2"},
-			wantAllowed: true,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			evidence := governanceEvidence()
-			evidence.bundle.ArtifactDigest = "sha256:v2"
-			evidence.tasks = []domaindelivery.ExecutionTask{{
-				ID:                       "test-run-1",
-				TaskKind:                 "test_plan",
-				Status:                   "completed",
-				ReleaseBundleID:          evidence.bundle.ID,
-				ApplicationID:            evidence.bundle.ApplicationID,
-				ApplicationEnvironmentID: evidence.bundle.ApplicationEnvironmentID,
-				Payload:                  map[string]any{"testPlanId": "smoke-v2"},
-				Result:                   tc.resultMeta,
-			}}
-			evidence.artifacts = nil
-			req := governanceRequest()
-			req.RequiredTestPlanIDs = []string{"smoke-v2"}
-			service, err := New(evidence, &auditFake{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			decision, err := service.Evaluate(t.Context(), domainidentity.Principal{}, req)
-			if err != nil {
-				t.Fatalf("Evaluate error: %v", err)
-			}
-			if decision.Allowed != tc.wantAllowed {
-				t.Fatalf("Allowed = %v, want %v (reasons=%v)", decision.Allowed, tc.wantAllowed, decision.Reasons)
-			}
-			if counted := len(decision.Evidence.ValidationTaskIDs) > 0; counted != tc.wantAllowed {
-				t.Fatalf("validation task IDs = %v (allowed=%v)", decision.Evidence.ValidationTaskIDs, tc.wantAllowed)
-			}
-		})
-	}
-}
-
 func TestEvaluateRejectsIneligibleCompletedValidationWithoutTestPlan(t *testing.T) {
 	for _, tc := range []struct {
 		name, reason    string
@@ -292,7 +253,8 @@ func TestEvaluateRejectsIneligibleCompletedValidationWithoutTestPlan(t *testing.
 			evidence := governanceEvidence()
 			evidence.tasks = []domaindelivery.ExecutionTask{{
 				ID: "check", TaskKind: "verify", Status: "completed", ReleaseBundleID: evidence.bundle.ID,
-				Payload: tc.payload, Result: tc.result,
+				ApplicationEnvironmentID: evidence.bundle.ApplicationEnvironmentID,
+				Payload:                  tc.payload, Result: tc.result,
 			}}
 			service, err := New(evidence, &auditFake{})
 			if err != nil {
@@ -304,6 +266,147 @@ func TestEvaluateRejectsIneligibleCompletedValidationWithoutTestPlan(t *testing.
 			}
 			if tc.reason != "" && !strings.Contains(strings.Join(decision.Reasons, " "), tc.reason) {
 				t.Fatalf("expected failure reason, got %v", decision.Reasons)
+			}
+		})
+	}
+}
+
+type testRunEvidenceFake struct {
+	filter domaintest.TestRunFilter
+	runs   []domaintest.TestRun
+}
+
+func (f *testRunEvidenceFake) ListTestRuns(_ context.Context, filter domaintest.TestRunFilter) ([]domaintest.TestRun, error) {
+	f.filter = filter
+	return f.runs, nil
+}
+
+func TestEvaluateRequiresPromotionEligibleTestAProof(t *testing.T) {
+	for _, tc := range []struct {
+		name, scope, reason, observed, candidate string
+		complete, allowed                        bool
+	}{
+		{"selected v2 tested v1 all green", "diagnostic_only", "observed_version_mismatch", "v1", "v2", false, false},
+		{"observed v2 proof complete", "promotion_eligible", "", "v2", "v2", true, true},
+		{"proof incomplete", "promotion_eligible", "", "v2", "v2", false, false},
+		{"observed digest differs", "promotion_eligible", "", "v1", "v2", true, false},
+		{"candidate digest differs", "promotion_eligible", "", "v2", "v1", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := governanceRequest()
+			req.RequiredTestPlanIDs = []string{"integration"}
+			evidence := governanceEvidence()
+			evidence.bundle.ArtifactDigest = "v2"
+			// A completed task and its uploaded report share the same proof as their test run.
+			evidence.tasks[0].Payload = map[string]any{"testPlanId": "integration"}
+			evidence.artifacts[0].Metadata = map[string]any{"testPlanId": "integration"}
+			reader := &testRunEvidenceFake{runs: []domaintest.TestRun{{
+				ID: "run-test-a", TestPlanID: "integration", ApplicationID: req.ApplicationID,
+				ApplicationEnvironmentID: req.ApplicationEnvironmentID, ReleaseBundleID: req.ReleaseBundleID, ExecutionTaskID: evidence.tasks[0].ID,
+				ReportArtifactID: evidence.artifacts[0].ID, BundleArtifactDigest: tc.candidate, Status: "passed",
+				VerdictScope: tc.scope, InvalidationReason: tc.reason, TotalCases: 10, PassedCases: 10,
+				ObservedTargetProof: domaintest.ObservedTargetProof{SelectedBundleDigest: tc.candidate, ObservedDigest: tc.observed, ProofComplete: tc.complete},
+			}}}
+			service, err := New(evidence, &auditFake{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			service.SetTestRunReader(reader)
+			got, err := service.Evaluate(t.Context(), domainidentity.Principal{}, req)
+			expected := DecisionBlocked
+			if tc.allowed {
+				expected = DecisionAllowed
+			}
+			if err != nil || got.Allowed != tc.allowed || got.Status != expected {
+				t.Fatalf("decision = %+v, error = %v", got, err)
+			}
+			if tc.reason != "" && !strings.Contains(strings.Join(got.Reasons, " "), `testPlanId "integration" has diagnostic_only run run-test-a (observed_version_mismatch)`) {
+				t.Fatalf("missing explanation: %v", got.Reasons)
+			}
+			if reader.filter.ApplicationID != req.ApplicationID || reader.filter.ReleaseBundleID != req.ReleaseBundleID {
+				t.Fatalf("wrong evidence scope: %+v", reader.filter)
+			}
+		})
+	}
+}
+
+func TestEvaluateCountsPassingTestRunWithoutLegacyTasks(t *testing.T) {
+	evidence := governanceEvidence()
+	evidence.tasks, evidence.artifacts = nil, nil
+	digest := evidence.bundle.ArtifactDigest
+	service, err := New(evidence, &auditFake{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.SetTestRunReader(&testRunEvidenceFake{runs: []domaintest.TestRun{{
+		ID: "run-with-proof", TestPlanID: "integration", Status: "passed", VerdictScope: "promotion_eligible", BundleArtifactDigest: digest,
+		ApplicationID: evidence.bundle.ApplicationID, ApplicationEnvironmentID: evidence.bundle.ApplicationEnvironmentID,
+		ReleaseBundleID: evidence.bundle.ID, TotalCases: 1, PassedCases: 1,
+		ObservedTargetProof: domaintest.ObservedTargetProof{ObservedDigest: digest, ProofComplete: true},
+	}}})
+	got, err := service.Evaluate(t.Context(), domainidentity.Principal{}, governanceRequest())
+	if err != nil || !got.Allowed || len(got.Evidence.ValidationRunIDs) != 1 || got.Evidence.ValidationRunIDs[0] != "run-with-proof" {
+		t.Fatalf("decision = %+v, error = %v", got, err)
+	}
+}
+
+func TestEvaluateTestRunScopeAndLatestPromotionProof(t *testing.T) {
+	for _, tc := range []struct {
+		name, env, sourceApp, sourceDigest, latestStatus, latestScope, submitter, reason string
+		allowedEnvs                                                                      []string
+		useSource, allowed, zeroCases                                                    bool
+	}{
+		{name: "same candidate and environment", env: "binding-1", allowed: true},
+		{name: "empty environment", reason: "missing passing evidence"},
+		{name: "dev not allowed in production", env: "dev", reason: "missing passing evidence"},
+		{name: "explicit source environment on candidate", env: "TestA", allowedEnvs: []string{"TestA"}, allowed: true},
+		{name: "S3 verified source bundle", env: "TestA", allowedEnvs: []string{"TestA"}, useSource: true, allowed: true},
+		{name: "wrong application lineage", env: "TestA", allowedEnvs: []string{"TestA"}, useSource: true, sourceApp: "app-2", reason: "missing passing evidence"},
+		{name: "different source digest", env: "TestA", allowedEnvs: []string{"TestA"}, useSource: true, sourceDigest: "v1", reason: "missing passing evidence"},
+		{name: "source bundle is insufficient without environment allowance", env: "dev", useSource: true, reason: "missing passing evidence"},
+		{name: "source bundle cannot satisfy the destination environment", env: "binding-1", useSource: true, allowedEnvs: []string{"TestA"}, reason: "missing passing evidence"},
+		{name: "latest failed supersedes older pass", env: "binding-1", latestStatus: "failed", reason: "with status failed"},
+		{name: "latest diagnostic on candidate supersedes pass on source", env: "TestA", allowedEnvs: []string{"TestA"}, useSource: true, latestStatus: "passed", latestScope: "diagnostic_only", reason: "has diagnostic_only run"},
+		{name: "manual submitter approved the delivery", env: "binding-1", submitter: "APPROVER", reason: "submitted by the delivery approver"},
+		{name: "manual submitter distinct from approver", env: "binding-1", submitter: "tester", allowed: true},
+		{name: "zero passing cases", env: "binding-1", zeroCases: true, reason: "without passing test cases"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := governanceRequest()
+			req.RequiredTestPlanIDs, req.AllowedTestSourceEnvIDs, req.ApproverID = []string{"integration"}, tc.allowedEnvs, "approver"
+			evidence := governanceEvidence()
+			evidence.tasks, evidence.artifacts = nil, nil
+			run := domaintest.TestRun{
+				ID: "earlier", TestPlanID: "integration", ApplicationID: req.ApplicationID, ApplicationEnvironmentID: tc.env,
+				ReleaseBundleID: req.ReleaseBundleID, Status: domaintest.RunStatusPassed, VerdictScope: domaintest.VerdictScopePromotionEligible,
+				BundleArtifactDigest: evidence.bundle.ArtifactDigest, TotalCases: 1, PassedCases: 1, SubmittedBy: tc.submitter,
+				ObservedTargetProof: domaintest.ObservedTargetProof{ObservedDigest: evidence.bundle.ArtifactDigest, ProofComplete: true},
+				CreatedAt:           time.Unix(100, 0),
+			}
+			if tc.useSource {
+				run.ReleaseBundleID = "source"
+				evidence.bundle.Metadata = map[string]any{"sourceReleaseBundleId": "source"}
+				evidence.sources = map[string]domaindelivery.ReleaseBundle{"source": {
+					ID: "source", ApplicationID: firstNonEmpty(tc.sourceApp, req.ApplicationID),
+					ArtifactDigest: firstNonEmpty(tc.sourceDigest, evidence.bundle.ArtifactDigest),
+				}}
+			}
+			if tc.zeroCases {
+				run.PassedCases = 0
+			}
+			reader := &testRunEvidenceFake{runs: []domaintest.TestRun{run}}
+			if tc.latestStatus != "" {
+				run.ID, run.Status = "latest", tc.latestStatus
+				run.CreatedAt = run.CreatedAt.Add(time.Minute)
+				run.ReleaseBundleID = req.ReleaseBundleID
+				run.VerdictScope = firstNonEmpty(tc.latestScope, run.VerdictScope)
+				reader.runs = append(reader.runs, run)
+			}
+			service, _ := New(evidence, &auditFake{})
+			service.SetTestRunReader(reader)
+			decision, err := service.EvaluateReadOnly(t.Context(), req)
+			if err != nil || decision.Allowed != tc.allowed || !strings.Contains(strings.Join(decision.Reasons, " "), tc.reason) {
+				t.Fatalf("decision = %+v, error = %v", decision, err)
 			}
 		})
 	}

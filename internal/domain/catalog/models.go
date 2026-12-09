@@ -59,14 +59,28 @@ func EffectiveFloorPolicy(env Environment, binding ApplicationEnvironment) sohaa
 		policy.RequireApproval = policy.RequireApproval || floor.RequireApproval
 		policy.RequirePreflight = policy.RequirePreflight || floor.RequirePreflight
 		policy.RequireSignedBundle = policy.RequireSignedBundle || floor.RequireSignedBundle
+		for _, key := range floor.RequiredTestPlanKeys {
+			if key = strings.ToLower(strings.TrimSpace(key)); key != "" {
+				policy.RequiredTestPlanKeys = append(policy.RequiredTestPlanKeys, key)
+			}
+		}
 		for _, id := range floor.RequiredTestPlanIDs {
 			if id = strings.TrimSpace(id); id != "" {
 				policy.RequiredTestPlanIDs = append(policy.RequiredTestPlanIDs, id)
 			}
 		}
+		for _, envID := range floor.AllowedTestSourceEnvIDs {
+			if envID = strings.TrimSpace(envID); envID != "" {
+				policy.AllowedTestSourceEnvIDs = append(policy.AllowedTestSourceEnvIDs, envID)
+			}
+		}
 	}
+	slices.Sort(policy.RequiredTestPlanKeys)
+	policy.RequiredTestPlanKeys = slices.Compact(policy.RequiredTestPlanKeys)
 	slices.Sort(policy.RequiredTestPlanIDs)
 	policy.RequiredTestPlanIDs = slices.Compact(policy.RequiredTestPlanIDs)
+	slices.Sort(policy.AllowedTestSourceEnvIDs)
+	policy.AllowedTestSourceEnvIDs = slices.Compact(policy.AllowedTestSourceEnvIDs)
 	return policy
 }
 

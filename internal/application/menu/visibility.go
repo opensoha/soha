@@ -93,7 +93,7 @@ var coreDeliveryMenuRules = map[string]visibilityRule{
 	"delivery-manifest-library":      {permissions: []string{appaccess.PermDeliveryApplicationsView}},
 	"platform-manifests":             {permissions: []string{appaccess.PermDeliveryApplicationsView}},
 	"delivery-overview":              {permissions: []string{appaccess.PermDeliveryApplicationsView, appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryReleaseBoardView, appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView}},
-	"delivery-testing":               {permissions: []string{appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryReleaseBoardView}},
+	"delivery-testing":               {permissions: []string{appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryWorkflowsView, appaccess.PermDeliveryApplicationsView}},
 	"delivery-analysis":              {permissions: []string{appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryReleaseBoardView, appaccess.PermDeliveryReleaseBundlesView}},
 	"deployment-templates":           {permissions: []string{appaccess.PermDeliveryDeploymentTemplatesView}},
 	"build-templates":                {permissions: []string{appaccess.PermDeliveryBuildTemplatesView}},

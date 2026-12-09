@@ -939,6 +939,24 @@ func (e ApplicationEnvironmentRuntimeSummaryObservationStatus) Valid() bool {
 	}
 }
 
+// Defines values for ApplicationEnvironmentTargetOwnershipRequestOwnershipMode.
+const (
+	ApplicationEnvironmentTargetOwnershipRequestOwnershipModeManaged     ApplicationEnvironmentTargetOwnershipRequestOwnershipMode = "managed"
+	ApplicationEnvironmentTargetOwnershipRequestOwnershipModeObserveOnly ApplicationEnvironmentTargetOwnershipRequestOwnershipMode = "observe_only"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationEnvironmentTargetOwnershipRequestOwnershipMode enum.
+func (e ApplicationEnvironmentTargetOwnershipRequestOwnershipMode) Valid() bool {
+	switch e {
+	case ApplicationEnvironmentTargetOwnershipRequestOwnershipModeManaged:
+		return true
+	case ApplicationEnvironmentTargetOwnershipRequestOwnershipModeObserveOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationRuntimeEnvironmentStatus.
 const (
 	ApplicationRuntimeEnvironmentStatusAvailable   ApplicationRuntimeEnvironmentStatus = "available"
@@ -951,6 +969,27 @@ func (e ApplicationRuntimeEnvironmentStatus) Valid() bool {
 	case ApplicationRuntimeEnvironmentStatusAvailable:
 		return true
 	case ApplicationRuntimeEnvironmentStatusUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApplicationRuntimeWorkloadObservedVersionStatus.
+const (
+	ApplicationRuntimeWorkloadObservedVersionStatusMixed       ApplicationRuntimeWorkloadObservedVersionStatus = "mixed"
+	ApplicationRuntimeWorkloadObservedVersionStatusUnavailable ApplicationRuntimeWorkloadObservedVersionStatus = "unavailable"
+	ApplicationRuntimeWorkloadObservedVersionStatusVerified    ApplicationRuntimeWorkloadObservedVersionStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationRuntimeWorkloadObservedVersionStatus enum.
+func (e ApplicationRuntimeWorkloadObservedVersionStatus) Valid() bool {
+	switch e {
+	case ApplicationRuntimeWorkloadObservedVersionStatusMixed:
+		return true
+	case ApplicationRuntimeWorkloadObservedVersionStatusUnavailable:
+		return true
+	case ApplicationRuntimeWorkloadObservedVersionStatusVerified:
 		return true
 	default:
 		return false
@@ -16355,25 +16394,25 @@ func (e WorkbenchAgentStatusEventProviderKind) Valid() bool {
 
 // Defines values for WorkbenchAgentStatusEventStatus.
 const (
-	Cancelled WorkbenchAgentStatusEventStatus = "cancelled"
-	Failed    WorkbenchAgentStatusEventStatus = "failed"
-	Queued    WorkbenchAgentStatusEventStatus = "queued"
-	Running   WorkbenchAgentStatusEventStatus = "running"
-	Succeeded WorkbenchAgentStatusEventStatus = "succeeded"
+	WorkbenchAgentStatusEventStatusCancelled WorkbenchAgentStatusEventStatus = "cancelled"
+	WorkbenchAgentStatusEventStatusFailed    WorkbenchAgentStatusEventStatus = "failed"
+	WorkbenchAgentStatusEventStatusQueued    WorkbenchAgentStatusEventStatus = "queued"
+	WorkbenchAgentStatusEventStatusRunning   WorkbenchAgentStatusEventStatus = "running"
+	WorkbenchAgentStatusEventStatusSucceeded WorkbenchAgentStatusEventStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentStatusEventStatus enum.
 func (e WorkbenchAgentStatusEventStatus) Valid() bool {
 	switch e {
-	case Cancelled:
+	case WorkbenchAgentStatusEventStatusCancelled:
 		return true
-	case Failed:
+	case WorkbenchAgentStatusEventStatusFailed:
 		return true
-	case Queued:
+	case WorkbenchAgentStatusEventStatusQueued:
 		return true
-	case Running:
+	case WorkbenchAgentStatusEventStatusRunning:
 		return true
-	case Succeeded:
+	case WorkbenchAgentStatusEventStatusSucceeded:
 		return true
 	default:
 		return false
@@ -16844,16 +16883,16 @@ func (e WorkbenchRuntimeAssetStatusKind) Valid() bool {
 
 // Defines values for WorkbenchRuntimeAssetStatusStatus.
 const (
-	Loaded      WorkbenchRuntimeAssetStatusStatus = "loaded"
-	Unavailable WorkbenchRuntimeAssetStatusStatus = "unavailable"
+	WorkbenchRuntimeAssetStatusStatusLoaded      WorkbenchRuntimeAssetStatusStatus = "loaded"
+	WorkbenchRuntimeAssetStatusStatusUnavailable WorkbenchRuntimeAssetStatusStatus = "unavailable"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchRuntimeAssetStatusStatus enum.
 func (e WorkbenchRuntimeAssetStatusStatus) Valid() bool {
 	switch e {
-	case Loaded:
+	case WorkbenchRuntimeAssetStatusStatusLoaded:
 		return true
-	case Unavailable:
+	case WorkbenchRuntimeAssetStatusStatusUnavailable:
 		return true
 	default:
 		return false
@@ -21189,6 +21228,20 @@ type ApplicationEnvironmentRuntimeSummaryEnvelope struct {
 	Data ApplicationEnvironmentRuntimeSummary `json:"data"`
 }
 
+// ApplicationEnvironmentTargetOwnershipRequest defines model for ApplicationEnvironmentTargetOwnershipRequest.
+type ApplicationEnvironmentTargetOwnershipRequest struct {
+	ConfigRef          string                                                    `json:"configRef,omitempty"`
+	ExecutorKind       string                                                    `json:"executorKind,omitempty"`
+	ExpectedSpecDigest string                                                    `json:"expectedSpecDigest,omitempty"`
+	ExpectedUID        string                                                    `json:"expectedUid,omitempty"`
+	ExpectedUpdatedAt  *time.Time                                                `json:"expectedUpdatedAt,omitempty"`
+	OwnershipMode      ApplicationEnvironmentTargetOwnershipRequestOwnershipMode `json:"ownershipMode"`
+	RootCRGeneration   int64                                                     `json:"rootCRGeneration,omitempty"`
+}
+
+// ApplicationEnvironmentTargetOwnershipRequestOwnershipMode defines model for ApplicationEnvironmentTargetOwnershipRequest.OwnershipMode.
+type ApplicationEnvironmentTargetOwnershipRequestOwnershipMode string
+
 // ApplicationInput defines model for ApplicationInput.
 type ApplicationInput struct {
 	BuildContextDir string             `json:"buildContextDir,omitempty"`
@@ -21252,23 +21305,26 @@ type ApplicationRuntimeEnvironmentStatus string
 
 // ApplicationRuntimeWorkload defines model for ApplicationRuntimeWorkload.
 type ApplicationRuntimeWorkload struct {
-	ApplicationEnvironmentID string            `json:"applicationEnvironmentId"`
-	AvailableReplicas        int               `json:"availableReplicas"`
-	BuildSource              *BuildSource      `json:"buildSource,omitempty"`
-	ClusterID                string            `json:"clusterId"`
-	DesiredReplicas          int               `json:"desiredReplicas"`
-	HealthStatus             string            `json:"healthStatus,omitempty"`
-	Labels                   map[string]string `json:"labels,omitempty"`
-	LatestBuild              *BuildRecord      `json:"latestBuild,omitempty"`
-	LatestBundle             *ReleaseBundle    `json:"latestBundle,omitempty"`
-	LatestExecutionTask      *ExecutionTask    `json:"latestExecutionTask,omitempty"`
-	LatestRelease            *ReleaseRecord    `json:"latestRelease,omitempty"`
-	LatestWorkflow           *WorkflowRun      `json:"latestWorkflow,omitempty"`
-	Namespace                string            `json:"namespace"`
-	ReadyReplicas            int               `json:"readyReplicas"`
-	Selector                 map[string]string `json:"selector,omitempty"`
-	ServiceID                string            `json:"serviceId,omitempty"`
-	ServiceKey               string            `json:"serviceKey,omitempty"`
+	ApplicationEnvironmentID string                                          `json:"applicationEnvironmentId"`
+	AvailableReplicas        int                                             `json:"availableReplicas"`
+	BuildSource              *BuildSource                                    `json:"buildSource,omitempty"`
+	ClusterID                string                                          `json:"clusterId"`
+	DesiredReplicas          int                                             `json:"desiredReplicas"`
+	HealthStatus             string                                          `json:"healthStatus,omitempty"`
+	Labels                   map[string]string                               `json:"labels,omitempty"`
+	LatestBuild              *BuildRecord                                    `json:"latestBuild,omitempty"`
+	LatestBundle             *ReleaseBundle                                  `json:"latestBundle,omitempty"`
+	LatestExecutionTask      *ExecutionTask                                  `json:"latestExecutionTask,omitempty"`
+	LatestRelease            *ReleaseRecord                                  `json:"latestRelease,omitempty"`
+	LatestWorkflow           *WorkflowRun                                    `json:"latestWorkflow,omitempty"`
+	Namespace                string                                          `json:"namespace"`
+	ObservedAt               *time.Time                                      `json:"observedAt,omitempty"`
+	ObservedDigest           string                                          `json:"observedDigest,omitempty"`
+	ObservedVersionStatus    ApplicationRuntimeWorkloadObservedVersionStatus `json:"observedVersionStatus,omitempty"`
+	ReadyReplicas            int                                             `json:"readyReplicas"`
+	Selector                 map[string]string                               `json:"selector,omitempty"`
+	ServiceID                string                                          `json:"serviceId,omitempty"`
+	ServiceKey               string                                          `json:"serviceKey,omitempty"`
 
 	// Source Safe source identity captured from an authorized live read. No YAML, spec values, annotations or status are persisted here. For native workloads specDigest covers configuration and ownership metadata excluding status/resourceVersion. For CRs it fences the public UID, generation and owner references without hashing secret content; metadata-only edits are outside that fence. CRs without a positive generation are rejected. UID identifies recreation.
 	Source          *KubernetesImportSource                `json:"source,omitempty"`
@@ -21278,6 +21334,9 @@ type ApplicationRuntimeWorkload struct {
 	WorkloadKind    string                                 `json:"workloadKind"`
 	WorkloadName    string                                 `json:"workloadName"`
 }
+
+// ApplicationRuntimeWorkloadObservedVersionStatus defines model for ApplicationRuntimeWorkload.ObservedVersionStatus.
+type ApplicationRuntimeWorkloadObservedVersionStatus string
 
 // ApplicationRuntimeWorkloadSourceStatus defines model for ApplicationRuntimeWorkload.SourceStatus.
 type ApplicationRuntimeWorkloadSourceStatus string
@@ -24233,6 +24292,42 @@ type DeliveryAccessResultProbeLocation string
 // DeliveryAccessResultReachability defines model for DeliveryAccessResult.Reachability.
 type DeliveryAccessResultReachability string
 
+// DeliveryArtifactUploadTicket defines model for DeliveryArtifactUploadTicket.
+type DeliveryArtifactUploadTicket struct {
+	ArtifactID       string     `json:"artifactId,omitempty"`
+	ArtifactKind     string     `json:"artifactKind"`
+	CompletedAt      *time.Time `json:"completedAt,omitempty"`
+	ContentType      string     `json:"contentType,omitempty"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	ExecutionAttempt int        `json:"executionAttempt,omitempty"`
+	ExecutionTaskID  string     `json:"executionTaskId"`
+	ExpiresAt        time.Time  `json:"expiresAt"`
+	ID               string     `json:"id"`
+	MaxBytes         int64      `json:"maxBytes"`
+	RelativePath     string     `json:"relativePath"`
+	ReleaseBundleID  string     `json:"releaseBundleId,omitempty"`
+	Sha256           string     `json:"sha256,omitempty"`
+	SizeBytes        int64      `json:"sizeBytes,omitempty"`
+	Status           string     `json:"status"`
+	StorageKey       string     `json:"storageKey,omitempty"`
+	UploadToken      string     `json:"uploadToken,omitempty"`
+	UploadURL        string     `json:"uploadUrl,omitempty"`
+}
+
+// DeliveryArtifactUploadTicketEnvelope defines model for DeliveryArtifactUploadTicketEnvelope.
+type DeliveryArtifactUploadTicketEnvelope struct {
+	Data DeliveryArtifactUploadTicket `json:"data"`
+}
+
+// DeliveryArtifactUploadTicketRequest defines model for DeliveryArtifactUploadTicketRequest.
+type DeliveryArtifactUploadTicketRequest struct {
+	ArtifactKind  string `json:"artifactKind,omitempty"`
+	CallbackToken string `json:"callbackToken"`
+	ContentType   string `json:"contentType,omitempty"`
+	MaxBytes      int64  `json:"maxBytes,omitempty"`
+	RelativePath  string `json:"relativePath"`
+}
+
 // DeliveryBatch defines model for DeliveryBatch.
 type DeliveryBatch struct {
 	BuildCount int                        `json:"buildCount"`
@@ -24449,6 +24544,22 @@ type DeliveryBuildVariableSchema_Enum_Item struct {
 
 // DeliveryBuildVariableSchemaType defines model for DeliveryBuildVariableSchema.Type.
 type DeliveryBuildVariableSchemaType string
+
+// DeliveryChecklistItem defines model for DeliveryChecklistItem.
+type DeliveryChecklistItem struct {
+	Description string `json:"description,omitempty"`
+	Key         string `json:"key"`
+	Required    bool   `json:"required,omitempty"`
+	Title       string `json:"title"`
+}
+
+// DeliveryChecklistResult defines model for DeliveryChecklistResult.
+type DeliveryChecklistResult struct {
+	Attachments []string `json:"attachments,omitempty"`
+	Key         string   `json:"key"`
+	Note        string   `json:"note,omitempty"`
+	Passed      bool     `json:"passed"`
+}
 
 // DeliveryDeploymentTemplateDocument defines model for DeliveryDeploymentTemplateDocument.
 type DeliveryDeploymentTemplateDocument struct {
@@ -24966,10 +25077,12 @@ type DeliveryExecutionHistoryPage struct {
 
 // DeliveryFloorPolicy Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
 type DeliveryFloorPolicy struct {
-	RequireApproval     bool     `json:"requireApproval,omitempty"`
-	RequirePreflight    bool     `json:"requirePreflight,omitempty"`
-	RequireSignedBundle bool     `json:"requireSignedBundle,omitempty"`
-	RequiredTestPlanIDs []string `json:"requiredTestPlanIds,omitempty"`
+	AllowedTestSourceEnvIDs []string `json:"allowedTestSourceEnvIds,omitempty"`
+	RequireApproval         bool     `json:"requireApproval,omitempty"`
+	RequirePreflight        bool     `json:"requirePreflight,omitempty"`
+	RequireSignedBundle     bool     `json:"requireSignedBundle,omitempty"`
+	RequiredTestPlanIDs     []string `json:"requiredTestPlanIds,omitempty"`
+	RequiredTestPlanKeys    []string `json:"requiredTestPlanKeys,omitempty"`
 }
 
 // DeliveryGitLabPushEvent External GitLab push/tag push webhook payload. Provider extension fields are retained only for signature verification and are never persisted or interpreted as trigger configuration.
@@ -24988,6 +25101,37 @@ type DeliveryGitLabPushEventObjectKind string
 type DeliveryGitLabPushEvent_Project struct {
 	ID                   int            `json:"id"`
 	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DeliveryGovernanceTestPlanStatus defines model for DeliveryGovernanceTestPlanStatus.
+type DeliveryGovernanceTestPlanStatus struct {
+	InvalidationReason string `json:"invalidationReason,omitempty"`
+	LatestRunID        string `json:"latestRunId,omitempty"`
+	ObservedDigest     string `json:"observedDigest,omitempty"`
+	Status             string `json:"status"`
+	TestPlanID         string `json:"testPlanId"`
+	TestPlanName       string `json:"testPlanName,omitempty"`
+	VerdictScope       string `json:"verdictScope,omitempty"`
+}
+
+// DeliveryManualChecklistSubmission defines model for DeliveryManualChecklistSubmission.
+type DeliveryManualChecklistSubmission struct {
+	ChecklistResults []DeliveryChecklistResult `json:"checklistResults"`
+	Passed           bool                      `json:"passed"`
+	Summary          string                    `json:"summary,omitempty"`
+}
+
+// DeliveryObservedTargetProof defines model for DeliveryObservedTargetProof.
+type DeliveryObservedTargetProof struct {
+	CanaryMixedTraffic   bool                          `json:"canaryMixedTraffic,omitempty"`
+	ObservedDigest       string                        `json:"observedDigest,omitempty"`
+	PostRun              []DeliveryTargetProofSnapshot `json:"postRun,omitempty"`
+	PreRun               []DeliveryTargetProofSnapshot `json:"preRun,omitempty"`
+	ProofComplete        bool                          `json:"proofComplete,omitempty"`
+	RedeployDetected     bool                          `json:"redeployDetected,omitempty"`
+	ReferenceSwitched    bool                          `json:"referenceSwitched,omitempty"`
+	SelectedBundleDigest string                        `json:"selectedBundleDigest,omitempty"`
+	Summary              string                        `json:"summary,omitempty"`
 }
 
 // DeliveryPlan defines model for DeliveryPlan.
@@ -25107,6 +25251,17 @@ type DeliveryPlanServiceReferenceImpact struct {
 	SourceApplicationEnvironmentID string                                `json:"sourceApplicationEnvironmentId"`
 }
 
+// DeliveryResolvedEndpoint defines model for DeliveryResolvedEndpoint.
+type DeliveryResolvedEndpoint struct {
+	FromEnvRef bool   `json:"fromEnvRef,omitempty"`
+	Name       string `json:"name"`
+	Purpose    string `json:"purpose"`
+	Scope      string `json:"scope"`
+	ServiceKey string `json:"serviceKey,omitempty"`
+	SourceKind string `json:"sourceKind,omitempty"`
+	URL        string `json:"url"`
+}
+
 // DeliverySourceCommit Replace only explicit matching repository refs in a versioned workflow with a verified event commit. Unmatched repository/ref pairs are rejected; no repository is inferred.
 type DeliverySourceCommit struct {
 	Commit       string                      `json:"commit"`
@@ -25120,6 +25275,27 @@ type DeliverySourceCommitRefType string
 
 // DeliveryTargetInput defines model for DeliveryTargetInput.
 type DeliveryTargetInput = interface{}
+
+// DeliveryTargetProofSnapshot defines model for DeliveryTargetProofSnapshot.
+type DeliveryTargetProofSnapshot struct {
+	ContainerDigests    map[string][]string `json:"containerDigests,omitempty"`
+	Generation          int64               `json:"generation,omitempty"`
+	HelmRevision        int                 `json:"helmRevision,omitempty"`
+	ObservedAt          string              `json:"observedAt,omitempty"`
+	ObservedDigests     []string            `json:"observedDigests,omitempty"`
+	ObservedGeneration  int64               `json:"observedGeneration,omitempty"`
+	ReadyPodCount       int                 `json:"readyPodCount,omitempty"`
+	ReferenceID         string              `json:"referenceId,omitempty"`
+	ReferenceRevision   int                 `json:"referenceRevision,omitempty"`
+	ResourceUID         string              `json:"resourceUid,omitempty"`
+	ServiceID           string              `json:"serviceId,omitempty"`
+	SlotBindingMode     string              `json:"slotBindingMode,omitempty"`
+	SourceEnvironmentID string              `json:"sourceEnvironmentId,omitempty"`
+	TargetID            string              `json:"targetId,omitempty"`
+	TargetKind          string              `json:"targetKind,omitempty"`
+	WorkloadKind        string              `json:"workloadKind,omitempty"`
+	WorkloadName        string              `json:"workloadName,omitempty"`
+}
 
 // DeliveryTargetSnapshot defines model for DeliveryTargetSnapshot.
 type DeliveryTargetSnapshot struct {
@@ -25403,6 +25579,203 @@ type DeliveryTemplateUsageSummaryTemplateKind string
 // DeliveryTemplateUsageSummaryEnvelope defines model for DeliveryTemplateUsageSummaryEnvelope.
 type DeliveryTemplateUsageSummaryEnvelope struct {
 	Data DeliveryTemplateUsageSummary `json:"data"`
+}
+
+// DeliveryTestEndpointPreview defines model for DeliveryTestEndpointPreview.
+type DeliveryTestEndpointPreview struct {
+	ApplicationEnvironmentID string                     `json:"applicationEnvironmentId"`
+	Endpoints                []DeliveryResolvedEndpoint `json:"endpoints"`
+	EnvironmentKey           string                     `json:"environmentKey,omitempty"`
+	HasExposedEndpoints      bool                       `json:"hasExposedEndpoints"`
+	InjectedEnv              map[string]string          `json:"injectedEnv"`
+	RequiresSelection        bool                       `json:"requiresSelection"`
+	SelectedEndpoint         string                     `json:"selectedEndpoint,omitempty"`
+	ServiceID                string                     `json:"serviceId,omitempty"`
+	ServiceKey               string                     `json:"serviceKey,omitempty"`
+	Warnings                 []string                   `json:"warnings,omitempty"`
+}
+
+// DeliveryTestEndpointPreviewEnvelope defines model for DeliveryTestEndpointPreviewEnvelope.
+type DeliveryTestEndpointPreviewEnvelope struct {
+	Data DeliveryTestEndpointPreview `json:"data"`
+}
+
+// DeliveryTestEndpointPreviewRequest defines model for DeliveryTestEndpointPreviewRequest.
+type DeliveryTestEndpointPreviewRequest struct {
+	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
+	EndpointSelector         string `json:"endpointSelector,omitempty"`
+}
+
+// DeliveryTestFailureSample defines model for DeliveryTestFailureSample.
+type DeliveryTestFailureSample struct {
+	DurationMs int64  `json:"durationMs,omitempty"`
+	Message    string `json:"message,omitempty"`
+	Name       string `json:"name"`
+	StackTrace string `json:"stackTrace,omitempty"`
+	Suite      string `json:"suite,omitempty"`
+}
+
+// DeliveryTestGovernanceEntry defines model for DeliveryTestGovernanceEntry.
+type DeliveryTestGovernanceEntry struct {
+	ApplicationEnvironmentID string                             `json:"applicationEnvironmentId"`
+	ApplicationID            string                             `json:"applicationId"`
+	ArtifactDigest           string                             `json:"artifactDigest,omitempty"`
+	BundleVersion            string                             `json:"bundleVersion,omitempty"`
+	Decision                 string                             `json:"decision"`
+	EnvironmentKey           string                             `json:"environmentKey,omitempty"`
+	Reasons                  []string                           `json:"reasons,omitempty"`
+	RecentRuns               []DeliveryTestRun                  `json:"recentRuns,omitempty"`
+	ReleaseBundleID          string                             `json:"releaseBundleId"`
+	RequirePreflight         bool                               `json:"requirePreflight,omitempty"`
+	RequireSignedBundle      bool                               `json:"requireSignedBundle,omitempty"`
+	RequiredPlans            []DeliveryGovernanceTestPlanStatus `json:"requiredPlans"`
+	RequiresApproval         bool                               `json:"requiresApproval,omitempty"`
+	SignatureStatus          string                             `json:"signatureStatus,omitempty"`
+	SourceEnvironmentIDs     []string                           `json:"sourceEnvironmentIds,omitempty"`
+}
+
+// DeliveryTestGovernanceListEnvelope defines model for DeliveryTestGovernanceListEnvelope.
+type DeliveryTestGovernanceListEnvelope struct {
+	Data []DeliveryTestGovernanceEntry `json:"data"`
+}
+
+// DeliveryTestPassThreshold defines model for DeliveryTestPassThreshold.
+type DeliveryTestPassThreshold struct {
+	MaxFailedCases int     `json:"maxFailedCases,omitempty"`
+	MinPassRate    float32 `json:"minPassRate,omitempty"`
+}
+
+// DeliveryTestPlan defines model for DeliveryTestPlan.
+type DeliveryTestPlan struct {
+	ApplicationID    string                     `json:"applicationId"`
+	ChecklistSchema  []DeliveryChecklistItem    `json:"checklistSchema,omitempty"`
+	Commands         []string                   `json:"commands,omitempty"`
+	CreatedAt        time.Time                  `json:"createdAt"`
+	CreatedBy        string                     `json:"createdBy,omitempty"`
+	DefaultRefType   string                     `json:"defaultRefType,omitempty"`
+	DefaultRefValue  string                     `json:"defaultRefValue,omitempty"`
+	Description      string                     `json:"description,omitempty"`
+	Enabled          bool                       `json:"enabled"`
+	EndpointSelector string                     `json:"endpointSelector,omitempty"`
+	EnvVars          map[string]string          `json:"envVars,omitempty"`
+	ExecutionMode    string                     `json:"executionMode"`
+	ID               string                     `json:"id"`
+	Key              string                     `json:"key"`
+	Name             string                     `json:"name"`
+	PassThreshold    *DeliveryTestPassThreshold `json:"passThreshold,omitempty"`
+	ReportFormat     string                     `json:"reportFormat"`
+	ReportPaths      []string                   `json:"reportPaths,omitempty"`
+	RepositoryID     string                     `json:"repositoryId,omitempty"`
+	RunnerLabels     map[string]string          `json:"runnerLabels,omitempty"`
+	SecretRefs       []string                   `json:"secretRefs,omitempty"`
+	ServiceID        string                     `json:"serviceId,omitempty"`
+	TestKind         string                     `json:"testKind"`
+	TimeoutSeconds   int                        `json:"timeoutSeconds"`
+	UpdatedAt        time.Time                  `json:"updatedAt"`
+	UpdatedBy        string                     `json:"updatedBy,omitempty"`
+	Version          int                        `json:"version"`
+	WorkingDir       string                     `json:"workingDir,omitempty"`
+}
+
+// DeliveryTestPlanEnvelope defines model for DeliveryTestPlanEnvelope.
+type DeliveryTestPlanEnvelope struct {
+	Data DeliveryTestPlan `json:"data"`
+}
+
+// DeliveryTestPlanInput defines model for DeliveryTestPlanInput.
+type DeliveryTestPlanInput struct {
+	ApplicationID    string                     `json:"applicationId"`
+	ChecklistSchema  []DeliveryChecklistItem    `json:"checklistSchema,omitempty"`
+	Commands         []string                   `json:"commands,omitempty"`
+	DefaultRefType   string                     `json:"defaultRefType,omitempty"`
+	DefaultRefValue  string                     `json:"defaultRefValue,omitempty"`
+	Description      string                     `json:"description,omitempty"`
+	Enabled          bool                       `json:"enabled,omitempty"`
+	EndpointSelector string                     `json:"endpointSelector,omitempty"`
+	EnvVars          map[string]string          `json:"envVars,omitempty"`
+	ExecutionMode    string                     `json:"executionMode,omitempty"`
+	ExpectedVersion  int                        `json:"expectedVersion,omitempty"`
+	Key              string                     `json:"key"`
+	Name             string                     `json:"name"`
+	PassThreshold    *DeliveryTestPassThreshold `json:"passThreshold,omitempty"`
+	ReportFormat     string                     `json:"reportFormat,omitempty"`
+	ReportPaths      []string                   `json:"reportPaths,omitempty"`
+	RepositoryID     string                     `json:"repositoryId,omitempty"`
+	RunnerLabels     map[string]string          `json:"runnerLabels,omitempty"`
+	SecretRefs       []string                   `json:"secretRefs,omitempty"`
+	ServiceID        string                     `json:"serviceId,omitempty"`
+	TestKind         string                     `json:"testKind"`
+	TimeoutSeconds   int                        `json:"timeoutSeconds,omitempty"`
+	WorkingDir       string                     `json:"workingDir,omitempty"`
+}
+
+// DeliveryTestPlanListEnvelope defines model for DeliveryTestPlanListEnvelope.
+type DeliveryTestPlanListEnvelope struct {
+	Data []DeliveryTestPlan `json:"data"`
+}
+
+// DeliveryTestReportIngestionInput defines model for DeliveryTestReportIngestionInput.
+type DeliveryTestReportIngestionInput struct {
+	ArtifactID      string   `json:"artifactId,omitempty"`
+	Content         string   `json:"content,omitempty"`
+	Format          string   `json:"format"`
+	ObservedDigests []string `json:"observedDigests,omitempty"`
+	UploadTicketID  string   `json:"uploadTicketId,omitempty"`
+}
+
+// DeliveryTestRun defines model for DeliveryTestRun.
+type DeliveryTestRun struct {
+	ApplicationEnvironmentID string                       `json:"applicationEnvironmentId"`
+	ApplicationID            string                       `json:"applicationId"`
+	BundleArtifactDigest     string                       `json:"bundleArtifactDigest,omitempty"`
+	ChecklistResults         []DeliveryChecklistResult    `json:"checklistResults,omitempty"`
+	CreatedAt                time.Time                    `json:"createdAt"`
+	CreatedBy                string                       `json:"createdBy,omitempty"`
+	DurationMs               int64                        `json:"durationMs"`
+	ExecutionAttempt         int                          `json:"executionAttempt,omitempty"`
+	ExecutionTaskID          string                       `json:"executionTaskId,omitempty"`
+	FailedCases              int                          `json:"failedCases"`
+	FailureSamples           []DeliveryTestFailureSample  `json:"failureSamples,omitempty"`
+	FinishedAt               *time.Time                   `json:"finishedAt,omitempty"`
+	ID                       string                       `json:"id"`
+	InjectedEndpointsSummary map[string]string            `json:"injectedEndpointsSummary,omitempty"`
+	InvalidationReason       string                       `json:"invalidationReason,omitempty"`
+	ObservedTargetProof      *DeliveryObservedTargetProof `json:"observedTargetProof,omitempty"`
+	PassedCases              int                          `json:"passedCases"`
+	ReleaseBundleID          string                       `json:"releaseBundleId,omitempty"`
+	ReportArtifactID         string                       `json:"reportArtifactId,omitempty"`
+	ReportFormat             string                       `json:"reportFormat,omitempty"`
+	ServiceID                string                       `json:"serviceId,omitempty"`
+	SkippedCases             int                          `json:"skippedCases"`
+	StartedAt                *time.Time                   `json:"startedAt,omitempty"`
+	Status                   string                       `json:"status"`
+	SubmittedBy              string                       `json:"submittedBy,omitempty"`
+	TestPlanID               string                       `json:"testPlanId"`
+	TestPlanVersion          int                          `json:"testPlanVersion"`
+	TotalCases               int                          `json:"totalCases"`
+	TriggerSource            string                       `json:"triggerSource"`
+	UpdatedAt                time.Time                    `json:"updatedAt"`
+	VerdictScope             string                       `json:"verdictScope"`
+	WorkflowNodeID           string                       `json:"workflowNodeId,omitempty"`
+	WorkflowRunID            string                       `json:"workflowRunId,omitempty"`
+}
+
+// DeliveryTestRunEnvelope defines model for DeliveryTestRunEnvelope.
+type DeliveryTestRunEnvelope struct {
+	Data DeliveryTestRun `json:"data"`
+}
+
+// DeliveryTestRunListEnvelope defines model for DeliveryTestRunListEnvelope.
+type DeliveryTestRunListEnvelope struct {
+	Data []DeliveryTestRun `json:"data"`
+}
+
+// DeliveryTestRunTriggerInput defines model for DeliveryTestRunTriggerInput.
+type DeliveryTestRunTriggerInput struct {
+	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
+	EndpointSelector         string `json:"endpointSelector,omitempty"`
+	ReleaseBundleID          string `json:"releaseBundleId,omitempty"`
+	TriggerSource            string `json:"triggerSource,omitempty"`
 }
 
 // DeliveryTrigger defines model for DeliveryTrigger.
@@ -28121,9 +28494,12 @@ type ExecutionTask struct {
 
 // ExecutionTaskClaimRequest defines model for ExecutionTaskClaimRequest.
 type ExecutionTaskClaimRequest struct {
-	AgentID         string   `json:"agentId"`
-	ProviderKinds   []string `json:"providerKinds,omitempty"`
-	RuntimeEndpoint string   `json:"runtimeEndpoint,omitempty"`
+	AgentID       string   `json:"agentId"`
+	ProviderKinds []string `json:"providerKinds,omitempty"`
+
+	// RunnerLabels Optional capability labels reported by the runner for subset matching against task requiredRunnerLabels.
+	RunnerLabels    map[string]string `json:"runnerLabels,omitempty"`
+	RuntimeEndpoint string            `json:"runtimeEndpoint,omitempty"`
 }
 
 // ExecutionTaskControlInput defines model for ExecutionTaskControlInput.
@@ -32430,8 +32806,14 @@ type KubernetesPodArgvInput struct {
 // KubernetesPodContainerStatus defines model for KubernetesPodContainerStatus.
 type KubernetesPodContainerStatus struct {
 	// ExitCode Present only when the current container state is terminated, including a successful zero exit code.
-	ExitCode *int32                           `json:"exitCode,omitempty"`
-	Kind     KubernetesPodContainerStatusKind `json:"kind"`
+	ExitCode *int32 `json:"exitCode,omitempty"`
+
+	// Image Container image reported in kubelet ContainerStatus.
+	Image string `json:"image,omitempty"`
+
+	// ImageID Runtime imageID (including resolved sha256 digest when available) reported in kubelet ContainerStatus.
+	ImageID string                           `json:"imageId,omitempty"`
+	Kind    KubernetesPodContainerStatusKind `json:"kind"`
 
 	// LastTerminationExitCode Exit code of the previous terminated container instance, including zero.
 	LastTerminationExitCode *int32 `json:"lastTerminationExitCode,omitempty"`
@@ -49836,6 +50218,37 @@ type ListTemplateUpdateTargetsParams struct {
 	ApplicationEnvironmentID string             `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
 }
 
+// ListDeliveryTestGovernanceParams defines parameters for ListDeliveryTestGovernance.
+type ListDeliveryTestGovernanceParams struct {
+	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ApplicationEnvironmentID string `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	ReleaseBundleID          string `form:"releaseBundleId,omitempty" json:"releaseBundleId,omitempty"`
+	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListDeliveryTestPlansParams defines parameters for ListDeliveryTestPlans.
+type ListDeliveryTestPlansParams struct {
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ServiceID     string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	TestKind      string `form:"testKind,omitempty" json:"testKind,omitempty"`
+	Enabled       bool   `form:"enabled,omitempty" json:"enabled,omitempty"`
+	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset        int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListDeliveryTestRunsParams defines parameters for ListDeliveryTestRuns.
+type ListDeliveryTestRunsParams struct {
+	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ApplicationEnvironmentID string `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	ServiceID                string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	TestPlanID               string `form:"testPlanId,omitempty" json:"testPlanId,omitempty"`
+	ReleaseBundleID          string `form:"releaseBundleId,omitempty" json:"releaseBundleId,omitempty"`
+	VerdictScope             string `form:"verdictScope,omitempty" json:"verdictScope,omitempty"`
+	Status                   string `form:"status,omitempty" json:"status,omitempty"`
+	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListDeliveryTriggersParams defines parameters for ListDeliveryTriggers.
 type ListDeliveryTriggersParams struct {
 	TargetKind ListDeliveryTriggersParamsTargetKind `form:"targetKind,omitempty" json:"targetKind,omitempty"`
@@ -51199,6 +51612,9 @@ type DeleteEnvironmentServiceReferenceJSONRequestBody = EnvironmentServiceRefere
 // PutEnvironmentServiceReferenceJSONRequestBody defines body for PutEnvironmentServiceReference for application/json ContentType.
 type PutEnvironmentServiceReferenceJSONRequestBody = EnvironmentServiceReferenceInput
 
+// UpdateApplicationEnvironmentTargetOwnershipJSONRequestBody defines body for UpdateApplicationEnvironmentTargetOwnership for application/json ContentType.
+type UpdateApplicationEnvironmentTargetOwnershipJSONRequestBody = ApplicationEnvironmentTargetOwnershipRequest
+
 // CreateApplicationJSONRequestBody defines body for CreateApplication for application/json ContentType.
 type CreateApplicationJSONRequestBody = ApplicationInput
 
@@ -51658,6 +52074,9 @@ type RecordExecutionCallbackJSONRequestBody = ExecutionCallbackRequest
 // ClaimExecutionTaskJSONRequestBody defines body for ClaimExecutionTask for application/json ContentType.
 type ClaimExecutionTaskJSONRequestBody = ExecutionTaskClaimRequest
 
+// CreateExecutionArtifactUploadTicketJSONRequestBody defines body for CreateExecutionArtifactUploadTicket for application/json ContentType.
+type CreateExecutionArtifactUploadTicketJSONRequestBody = DeliveryArtifactUploadTicketRequest
+
 // ControlExecutionTaskJSONRequestBody defines body for ControlExecutionTask for application/json ContentType.
 type ControlExecutionTaskJSONRequestBody = ExecutionTaskControlInput
 
@@ -51750,6 +52169,24 @@ type CreateTemplateUpdatePreviewJSONRequestBody = TemplateUpdatePreviewInput
 
 // CreateTemplateUpdateBatchJSONRequestBody defines body for CreateTemplateUpdateBatch for application/json ContentType.
 type CreateTemplateUpdateBatchJSONRequestBody = TemplateUpdateBatchInput
+
+// CreateDeliveryTestPlanJSONRequestBody defines body for CreateDeliveryTestPlan for application/json ContentType.
+type CreateDeliveryTestPlanJSONRequestBody = DeliveryTestPlanInput
+
+// UpdateDeliveryTestPlanJSONRequestBody defines body for UpdateDeliveryTestPlan for application/json ContentType.
+type UpdateDeliveryTestPlanJSONRequestBody = DeliveryTestPlanInput
+
+// PreviewDeliveryTestPlanEndpointsJSONRequestBody defines body for PreviewDeliveryTestPlanEndpoints for application/json ContentType.
+type PreviewDeliveryTestPlanEndpointsJSONRequestBody = DeliveryTestEndpointPreviewRequest
+
+// TriggerDeliveryTestRunJSONRequestBody defines body for TriggerDeliveryTestRun for application/json ContentType.
+type TriggerDeliveryTestRunJSONRequestBody = DeliveryTestRunTriggerInput
+
+// SubmitDeliveryManualTestResultJSONRequestBody defines body for SubmitDeliveryManualTestResult for application/json ContentType.
+type SubmitDeliveryManualTestResultJSONRequestBody = DeliveryManualChecklistSubmission
+
+// IngestDeliveryTestReportJSONRequestBody defines body for IngestDeliveryTestReport for application/json ContentType.
+type IngestDeliveryTestReportJSONRequestBody = DeliveryTestReportIngestionInput
 
 // CreateDeliveryTriggerJSONRequestBody defines body for CreateDeliveryTrigger for application/json ContentType.
 type CreateDeliveryTriggerJSONRequestBody = DeliveryTriggerInput

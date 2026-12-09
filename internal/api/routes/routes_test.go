@@ -541,11 +541,17 @@ func TestNonPlatformMutatingRoutesHaveSecuritySurface(t *testing.T) {
 
 	checked := 0
 	for _, route := range router.Routes() {
+		if route.Method == http.MethodPost && route.Path == "/api/v1/delivery/test-plans/:testPlanID/endpoint-preview" {
+			continue
+		}
 		if !isMutationMethod(route.Method) || isReadOnlyPOST(route.Method, route.Path) || hasPlatformClusterPrefix(route.Path) || hasProtectedAuthPrefix(route.Path) {
 			continue
 		}
 		checked++
 		entry, ok := nonPlatformMutationSecuritySurface(route.Method, route.Path)
+		if !ok {
+			entry, ok = deliveryTestingMutationSecuritySurface(route.Method, route.Path)
+		}
 		if !ok {
 			t.Fatalf("missing non-platform mutation security surface for %s %s", route.Method, route.Path)
 		}
@@ -561,6 +567,56 @@ func TestNonPlatformMutatingRoutesHaveSecuritySurface(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Fatal("expected at least one mutating non-platform route")
+	}
+}
+
+func deliveryTestingMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	switch method + " " + path {
+	case "POST /api/v1/delivery/test-plans", "PUT /api/v1/delivery/test-plans/:testPlanID", "DELETE /api/v1/delivery/test-plans/:testPlanID":
+		return nonPlatformMutationSecuritySurfaceEntry{
+			ResourceKind: "DeliveryTestPlan", Action: nonPlatformMutationAction(method, path), PermissionKey: appaccess.PermDeliveryWorkflowsTrigger,
+			AuditRequired: true, OperationRequired: true,
+		}, true
+	case "POST /api/v1/delivery/test-plans/:testPlanID/runs", "POST /api/v1/delivery/test-runs/:testRunID/manual-result", "POST /api/v1/delivery/test-runs/:testRunID/report":
+		return nonPlatformMutationSecuritySurfaceEntry{
+			ResourceKind: "DeliveryTestRun", Action: "trigger", PermissionKey: appaccess.PermDeliveryWorkflowsTrigger,
+			ScopeRequired: true, AuditRequired: true, OperationRequired: true,
+		}, true
+	default:
+		return nonPlatformMutationSecuritySurfaceEntry{}, false
+	}
+}
+
+func TestDeliveryTestingRoutesMatchOpenAPI(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	document := decodeOpenAPIDocument(t)
+	base := strings.TrimSuffix(document.Servers[0].URL, "/")
+	deps := routeTestDependencies()
+	protected, runner := gin.New(), gin.New()
+	registerDeliveryTestingRoutes(protected.Group(base), deps.DeliveryTesting)
+	registerDeliveryUploadRoutes(runner.Group(base), deps)
+	parameters := strings.NewReplacer(":testPlanID", "{testPlanID}", ":testRunID", "{testRunID}", ":taskID", "{taskID}", ":ticketID", "{ticketID}")
+	for _, surface := range []struct {
+		router *gin.Engine
+		public bool
+		count  int
+	}{{protected, false, 13}, {runner, true, 2}} {
+		if routes := surface.router.Routes(); len(routes) != surface.count {
+			t.Fatalf("public=%t: got %d testing routes, want %d", surface.public, len(routes), surface.count)
+		}
+		for _, route := range surface.router.Routes() {
+			path := parameters.Replace(strings.TrimPrefix(route.Path, base))
+			operation := pathItemOperations(document.Paths[path])[route.Method]
+			if operation == nil || (strings.TrimSpace(string(operation.Security)) == "[]") != surface.public {
+				t.Errorf("%s %s has incorrect OpenAPI security for public=%t", route.Method, path, surface.public)
+			}
+			if route.Method == http.MethodPost && strings.HasSuffix(path, "/endpoint-preview") {
+				want := []string{appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView, appaccess.PermDeliveryWorkflowsView, appaccess.PermDeliveryApplicationsView}
+				if operation == nil || operation.Permissions == nil || operation.Permissions.Mode != "any" || !slices.Equal(operation.Permissions.Keys, want) {
+					t.Errorf("endpoint preview must use the testing read permissions")
+				}
+			}
+		}
 	}
 }
 
@@ -1060,6 +1116,7 @@ func TestDisabledModulesRejectNewRunnerClaimsButKeepCompletionRoutesReachable(t 
 		System:                   &apiHandlers.SystemHandler{},
 		Auth:                     &apiHandlers.AuthHandler{},
 		Delivery:                 &apiHandlers.DeliveryHandler{},
+		DeliveryTesting:          &apiHandlers.DeliveryTestingHandler{},
 		Docker:                   &apiHandlers.DockerHandler{},
 		Copilot:                  &apiHandlers.CopilotHandler{},
 		PersonalGuestPreparation: apiHandlers.NewPersonalGuestPreparationHandler(nil),
@@ -1074,6 +1131,8 @@ func TestDisabledModulesRejectNewRunnerClaimsButKeepCompletionRoutesReachable(t 
 		claim  bool
 	}{
 		{name: "delivery claim", method: http.MethodPost, path: "/api/v1/delivery/execution-tasks/claim", claim: true},
+		{name: "delivery upload ticket", method: http.MethodPost, path: "/api/v1/delivery/execution-tasks/task-1/artifact-upload-tickets", claim: true},
+		{name: "delivery artifact upload", method: http.MethodPut, path: "/api/v1/delivery/artifact-uploads/ticket-1", claim: true},
 		{name: "docker claim", method: http.MethodPost, path: "/api/v1/docker/operations/claim", claim: true},
 		{name: "agent run claim", method: http.MethodPost, path: "/api/v1/copilot/agent-runs/claim", claim: true},
 		{name: "delivery callback", method: http.MethodPost, path: "/api/v1/delivery/execution-callbacks"},
@@ -1146,6 +1205,7 @@ func routeTestDependencies() Dependencies {
 		Monitoring:                 &apiHandlers.MonitoringHandler{},
 		Catalog:                    &apiHandlers.CatalogHandler{},
 		Delivery:                   &apiHandlers.DeliveryHandler{},
+		DeliveryTesting:            &apiHandlers.DeliveryTestingHandler{},
 		Applications:               &apiHandlers.ApplicationHandler{},
 		Builds:                     &apiHandlers.BuildHandler{},
 		Workflows:                  &apiHandlers.WorkflowHandler{},

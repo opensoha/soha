@@ -245,6 +245,7 @@ type ExecutionTask struct {
 	SecretPrincipal            domainidentity.Principal `json:"-" gorm:"-"`
 	ManifestAdmissionValidated bool                     `json:"-" gorm:"-"`
 	SecretTarget               domainsecret.Target      `json:"-" gorm:"-"`
+	RequiredRunnerLabels       map[string]string        `json:"requiredRunnerLabels,omitempty"`
 	ClaimedByAgentID           string                   `json:"claimedByAgentId,omitempty"`
 	RuntimeEndpoint            string                   `json:"runtimeEndpoint,omitempty"`
 	RuntimeClusterID           string                   `json:"runtimeClusterId,omitempty"`
@@ -716,6 +717,9 @@ type ApplicationRuntimeWorkload struct {
 	LatestBuild                *domainbuild.Record                    `json:"latestBuild,omitempty"`
 	LatestWorkflow             *domainworkflow.Run                    `json:"latestWorkflow,omitempty"`
 	LatestRelease              *domainrelease.Record                  `json:"latestRelease,omitempty"`
+	ObservedDigest             string                                 `json:"observedDigest,omitempty"`
+	ObservedVersionStatus      string                                 `json:"observedVersionStatus,omitempty"`
+	ObservedAt                 *time.Time                             `json:"observedAt,omitempty"`
 }
 
 type ApplicationRuntimeSummary struct {
