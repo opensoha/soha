@@ -76,11 +76,11 @@ func TestRunnerStartWipesStaleSigningDirectoriesAndKeepsLiveOnes(t *testing.T) {
 	if err := os.WriteFile(staleFile, []byte("stale"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	held, err := os.Open(staleFile)
+	held, err := os.Open(staleFile) // #nosec G304 -- synthetic stale secret fixture in t.TempDir.
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer held.Close()
+	defer func() { _ = held.Close() }()
 	ctx := context.WithValue(t.Context(), secretValuesContextKey{}, map[string]string{"SIGNING_KEY": "live"})
 	_, live, err := prepareSigningSecrets(ctx, []string{"SIGNING_KEY"})
 	if err != nil {

@@ -270,7 +270,7 @@ func (r *Runner) runVMPackage(ctx context.Context, kind string, payload vmPackag
 	if err != nil {
 		return result
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	previousDir, digest := vmCurrentRelease(root)
 	if !deploy {
 		if digest == "" {
@@ -321,7 +321,7 @@ func vmReadReleaseDigest(root *os.Root, release string) string {
 	if err != nil {
 		return ""
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, 128))
 	if err != nil {
 		return ""
@@ -344,7 +344,7 @@ func (r *Runner) deployVMPackage(ctx context.Context, root *os.Root, payload vmP
 		result.Message = "could not create VM package staging directory"
 		return result
 	}
-	defer root.RemoveAll(stage)
+	defer func() { _ = root.RemoveAll(stage) }()
 	artifact := filepath.Join(stage, "artifact")
 	release := filepath.Join("releases", payload.ReleaseDirName)
 	if err := r.prepareVMRelease(ctx, root, payload, stage, artifact, release); err != nil {
@@ -367,7 +367,7 @@ func switchVMRelease(ctx context.Context, root *os.Root, release string) error {
 	if err := root.Symlink(release, tempLink); err != nil {
 		return errors.New("could not stage VM current symlink")
 	}
-	defer root.Remove(tempLink)
+	defer func() { _ = root.Remove(tempLink) }()
 	if ctx.Err() != nil {
 		return errors.New("VM deployment interrupted before switching")
 	}
@@ -468,7 +468,7 @@ func (r *Runner) downloadVMPackage(ctx context.Context, root *os.Root, payload v
 	if err != nil {
 		return errors.New("VM package download failed")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("VM package download returned HTTP %d", resp.StatusCode)
 	}
@@ -503,12 +503,12 @@ func unpackVMPackage(ctx context.Context, root *os.Root, payload vmPackagePayloa
 	if err != nil {
 		return errors.New("could not open VM package extraction directory")
 	}
-	defer target.Close()
+	defer func() { _ = target.Close() }()
 	file, err := root.Open(artifact)
 	if err != nil {
 		return errors.New("could not open verified VM package")
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	name := strings.ToLower(payload.ArtifactPath)
 	switch {
 	case strings.HasSuffix(name, ".tar.gz"), strings.HasSuffix(name, ".tgz"):
@@ -525,7 +525,7 @@ func extractVMTar(ctx context.Context, target *os.Root, source io.Reader) error 
 	if err != nil {
 		return errors.New("invalid VM gzip archive")
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 	archive := tar.NewReader(gz)
 	var expanded int64
 	for count := 0; ; count++ {
@@ -540,7 +540,8 @@ func extractVMTar(ctx context.Context, target *os.Root, source io.Reader) error 
 		if header.Typeflag != tar.TypeReg && header.Typeflag != tar.TypeDir {
 			return errors.New("VM tar archive contains an unsupported entry type")
 		}
-		mode := os.FileMode(header.Mode).Perm()
+		// #nosec G115 -- permission bits masked to 0o7777 before os.FileMode conversion.
+		mode := os.FileMode(header.Mode & 0o7777).Perm()
 		if header.Typeflag == tar.TypeDir {
 			mode |= os.ModeDir
 		}
@@ -615,9 +616,10 @@ func validVMZip64DirectoryCount(source io.ReaderAt, footerOffset int64) bool {
 	le := binary.LittleEndian
 	offset := le.Uint64(locator[8:])
 	var footer [56]byte
-	if offset > uint64(footerOffset) {
+	if footerOffset < 0 || offset > uint64(footerOffset) {
 		return false
 	}
+	// #nosec G115 -- offset is bounded by non-negative int64 footerOffset above.
 	if _, err := source.ReadAt(footer[:], int64(offset)); err != nil || string(footer[:4]) != "PK\x06\x06" {
 		return false
 	}
@@ -642,11 +644,15 @@ func (r *vmZipMetadataReader) ReadAt(p []byte, offset int64) (int, error) {
 }
 
 func extractVMZipEntry(ctx context.Context, target *os.Root, entry *zip.File) error {
+	if entry.UncompressedSize64 > uint64(vmPackageMaxBytes) {
+		return errors.New("oversized VM zip entry")
+	}
 	source, err := entry.Open()
 	if err != nil {
 		return errors.New("could not open VM zip entry")
 	}
-	defer source.Close()
+	defer func() { _ = source.Close() }()
+	// #nosec G115 -- entry.UncompressedSize64 is bounded by vmPackageMaxBytes above.
 	return writeVMArchiveEntry(ctx, target, entry.Name, entry.Mode(), source, int64(entry.UncompressedSize64))
 }
 
@@ -810,7 +816,7 @@ func probeVMHealthHTTP(ctx context.Context, check *sohaapi.VMHealthCheckSpec, tr
 	if err != nil {
 		return false
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	expected := check.ExpectedStatus
 	if expected == 0 {
 		expected = http.StatusOK
@@ -844,7 +850,7 @@ func pruneVMReleases(root *os.Root, previous, current string, keep int) {
 	if err != nil {
 		return
 	}
-	defer dir.Close()
+	defer func() { _ = dir.Close() }()
 	entries, err := dir.ReadDir(-1)
 	if err != nil {
 		return

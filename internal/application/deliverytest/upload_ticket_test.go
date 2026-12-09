@@ -100,12 +100,7 @@ func TestArtifactUploadTicketFlow(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo, exec, ticket, now := issueTestUploadTicket(t, 1024)
-			hash := sha256.Sum256([]byte(ticket.UploadToken))
-			token, err := hex.DecodeString(ticket.UploadToken)
-			if err != nil || len(token) != 32 || repo.ticket.UploadToken != "" || repo.ticket.TokenHash != hex.EncodeToString(hash[:]) ||
-				ticket.UploadURL != "/api/v1/delivery/artifact-uploads/"+ticket.ID || !ticket.ExpiresAt.Equal(now.Add(DefaultUploadTicketTTL)) {
-				t.Fatal("issued ticket did not store a hash and return a one-time token and URL")
-			}
+			assertIssuedTestUploadTicket(t, repo, ticket, now)
 			const data = "<testsuite/>"
 			var store ObjectStorage
 			if tc.store != nil {
@@ -115,25 +110,43 @@ func TestArtifactUploadTicketFlow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantKey := "delivery-artifacts/task/" + ticket.ID + "/reports/run.xml"
-			sum := sha256.Sum256([]byte(data))
-			wantDigest := hex.EncodeToString(sum[:])
-			if completed.Status != domaintest.UploadTicketStatusCompleted || completed.UploadToken != "" ||
-				completed.SHA256 != wantDigest || artifact.Digest != "sha256:"+wantDigest || artifact.Ref != wantKey ||
-				artifact.SizeBytes != int64(len(data)) || artifact.ReleaseBundleID != "bundle" ||
-				completed.ArtifactID != artifact.ID || artifact.Metadata["uploadTicketId"] != ticket.ID {
-				t.Fatalf("completed status, digest, ref and size = %q, %q, %q, %d", completed.Status, artifact.Digest, artifact.Ref, artifact.SizeBytes)
-			}
-			if tc.inline && artifact.Metadata["content"] != data {
-				t.Fatal("inline report data missing")
-			}
-			if !tc.inline && (tc.store.key != wantKey || tc.store.data != data || artifact.Metadata["content"] != nil) {
-				t.Fatal("object bytes, storage key, or artifact metadata did not match")
-			}
+			assertCompletedTestUploadTicket(t, ticket, completed, artifact, tc.store, tc.inline, data)
 			if _, _, err := CompleteUploadByTicket(t.Context(), repo, exec, store, ticket.ID, ticket.UploadToken, strings.NewReader(data), now); !errors.Is(err, apperrors.ErrConflict) || exec.writes != 1 {
 				t.Fatalf("replay writes = %d, error = %v", exec.writes, err)
 			}
 		})
+	}
+}
+
+func assertIssuedTestUploadTicket(t *testing.T, repo *uploadTicketRepository, ticket domaintest.ArtifactUploadTicket, now time.Time) {
+	t.Helper()
+	hash := sha256.Sum256([]byte(ticket.UploadToken))
+	token, err := hex.DecodeString(ticket.UploadToken)
+	if err != nil || len(token) != 32 || repo.ticket.UploadToken != "" || repo.ticket.TokenHash != hex.EncodeToString(hash[:]) ||
+		ticket.UploadURL != "/api/v1/delivery/artifact-uploads/"+ticket.ID || !ticket.ExpiresAt.Equal(now.Add(DefaultUploadTicketTTL)) {
+		t.Fatal("issued ticket did not store a hash and return a one-time token and URL")
+	}
+}
+
+func assertCompletedTestUploadTicket(t *testing.T, ticket, completed domaintest.ArtifactUploadTicket, artifact domaindelivery.ExecutionArtifact, store *uploadStore, inline bool, data string) {
+	t.Helper()
+	wantKey := "delivery-artifacts/task/" + ticket.ID + "/reports/run.xml"
+	sum := sha256.Sum256([]byte(data))
+	wantDigest := hex.EncodeToString(sum[:])
+	if completed.Status != domaintest.UploadTicketStatusCompleted || completed.UploadToken != "" ||
+		completed.SHA256 != wantDigest || artifact.Digest != "sha256:"+wantDigest || artifact.Ref != wantKey ||
+		artifact.SizeBytes != int64(len(data)) || artifact.ReleaseBundleID != "bundle" ||
+		completed.ArtifactID != artifact.ID || artifact.Metadata["uploadTicketId"] != ticket.ID {
+		t.Fatalf("completed status, digest, ref and size = %q, %q, %q, %d", completed.Status, artifact.Digest, artifact.Ref, artifact.SizeBytes)
+	}
+	if inline {
+		if artifact.Metadata["content"] != data {
+			t.Fatal("inline report data missing")
+		}
+		return
+	}
+	if store.key != wantKey || store.data != data || artifact.Metadata["content"] != nil {
+		t.Fatal("object bytes, storage key, or artifact metadata did not match")
 	}
 }
 
@@ -167,7 +180,8 @@ func TestConcurrentArtifactUploadCompletesOnce(t *testing.T) {
 		}()
 	}
 	a, b := <-results, <-results
-	if exec.writes != 1 || !(a == nil && errors.Is(b, apperrors.ErrConflict) || b == nil && errors.Is(a, apperrors.ErrConflict)) {
+	oneSucceededOneConflicted := (a == nil && errors.Is(b, apperrors.ErrConflict)) || (b == nil && errors.Is(a, apperrors.ErrConflict))
+	if exec.writes != 1 || !oneSucceededOneConflicted {
 		t.Fatalf("concurrent completion wrote %d artifacts, errors = %v and %v", exec.writes, a, b)
 	}
 }

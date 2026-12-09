@@ -259,7 +259,9 @@ func TestTraceArtifactFiltersScopeAndEnrichesEachBundle(t *testing.T) {
 	}
 	match := response.Matches[1]
 	require.Len(t, match.TestRuns, 1)
-	require.Equal(t, "passed", match.TestRuns[0].(domaintest.TestRun).ID)
+	testRun, ok := match.TestRuns[0].(domaintest.TestRun)
+	require.True(t, ok)
+	require.Equal(t, "passed", testRun.ID)
 	require.Len(t, match.Approvals, 1)
 	require.Equal(t, "reviewer", match.Approvals[0].ApproverID)
 	require.NotNil(t, match.Approvals[0].ApprovedAt)

@@ -116,6 +116,7 @@ func TestVMPackageDeployFormatsAndProbe(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// #nosec G703 -- test asserts staged artifact path recorded by local runner no longer exists.
 			if _, err := os.Stat(string(artifact)); !os.IsNotExist(err) {
 				t.Fatalf("staged artifact still exists after verification: %v", err)
 			}
@@ -242,11 +243,11 @@ func TestVMPackagePathsAndProbeUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	if root, err := openVMPackageRoot(dir, true); err == nil {
-		root.Close()
+		_ = root.Close()
 		t.Fatal("symlink escaped the allowlisted deploy directory")
 	}
 	if root, err := openVMPackageRoot(filepath.Join(dir, "child"), true); err == nil {
-		root.Close()
+		_ = root.Close()
 		t.Fatal("symlink in a parent escaped the allowlisted deploy directory")
 	}
 	r := vmPackageTestRunner(nil)
@@ -272,7 +273,7 @@ func TestVMPackageZIPLimits(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer source.Close()
+			defer func() { _ = source.Close() }()
 			writer := zip.NewWriter(source)
 			for i := range tc.entries {
 				header := &zip.FileHeader{Name: fmt.Sprintf("file-%d", i), UncompressedSize64: tc.entryBytes}
@@ -287,7 +288,7 @@ func TestVMPackageZIPLimits(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer target.Close()
+			defer func() { _ = target.Close() }()
 			if err := extractVMZip(t.Context(), target, source); err == nil || !strings.Contains(err.Error(), tc.message) {
 				t.Fatalf("extractVMZip = %v, want %s", err, tc.message)
 			}

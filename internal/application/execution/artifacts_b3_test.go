@@ -165,7 +165,11 @@ func TestBuildUploadPlanPinsPathsStorageAndSize(t *testing.T) {
 func TestBuildUploadFreezesDefaultStorageAndEnforcesAttemptBudget(t *testing.T) {
 	s, repo := newB3ArtifactService()
 	task := repo.tasks["task"]
-	delete(task.Payload["artifactUploadPlan"].(map[string]any), "storageIntegrationId")
+	uploadPlan, ok := task.Payload["artifactUploadPlan"].(map[string]any)
+	if !ok {
+		t.Fatalf("unexpected artifactUploadPlan type %T", task.Payload["artifactUploadPlan"])
+	}
+	delete(uploadPlan, "storageIntegrationId")
 	defaultID := "first-store"
 	s.SetDefaultArtifactStorageResolver(func(context.Context) (string, error) { return defaultID, nil })
 	store := &b3MemoryStore{objects: map[string]string{}}
@@ -279,6 +283,18 @@ func TestChunkedUploadAssemblesVerifiedPartsAndRemovesStaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	exerciseChunkedUploadPartValidation(t, s, store, ticket)
+	gate, deleted := make(chan struct{}), make(chan struct{}, 2)
+	store.deleteGate, store.deleted = gate, deleted
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	completed, artifact, err := s.CompleteChunkedUploadTicket(ctx, ticket.ID, ticket.UploadToken)
+	cancel()
+	close(gate)
+	assertChunkedUploadFinalized(t, s, repo, store, ticket, completed, artifact, deleted, err)
+}
+
+func exerciseChunkedUploadPartValidation(t *testing.T, s *Service, store *b3MemoryStore, ticket domaindelivery.ArtifactUploadTicket) {
+	t.Helper()
 	if _, _, err := s.CompleteUploadTicket(t.Context(), ticket.ID, ticket.UploadToken, strings.NewReader("ignored")); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("chunked ticket completed via single PUT: %v", err)
 	}
@@ -301,12 +317,10 @@ func TestChunkedUploadAssemblesVerifiedPartsAndRemovesStaging(t *testing.T) {
 	if err := upload(1, "abc"); err != nil {
 		t.Fatal(err)
 	}
-	gate, deleted := make(chan struct{}), make(chan struct{}, 2)
-	store.deleteGate, store.deleted = gate, deleted
-	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-	completed, artifact, err := s.CompleteChunkedUploadTicket(ctx, ticket.ID, ticket.UploadToken)
-	cancel()
-	close(gate)
+}
+
+func assertChunkedUploadFinalized(t *testing.T, s *Service, repo *b3UploadRepo, store *b3MemoryStore, ticket, completed domaindelivery.ArtifactUploadTicket, artifact domaindelivery.ExecutionArtifact, deleted <-chan struct{}, err error) {
+	t.Helper()
 	if err != nil || completed.SHA256 != uploadTokenHash("abcdef") || completed.SizeBytes != 6 || artifact.ID != completed.ArtifactID ||
 		artifact.Metadata["storageIntegrationId"] != "store" || len(repo.artifacts) != 1 {
 		t.Fatalf("completed = %+v, artifact = %+v, err = %v", completed, artifact, err)

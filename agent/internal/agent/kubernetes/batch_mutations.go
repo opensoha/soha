@@ -72,7 +72,7 @@ func (c *Client) RerunJob(ctx context.Context, namespace, name, expectedUID, new
 		return domainresource.JobDetailView{}, err
 	}
 	if expectedUID != "" && string(source.UID) != expectedUID {
-		return domainresource.JobDetailView{}, apierrors.NewConflict(schema.GroupResource{Group: "batch", Resource: "jobs"}, name, fmt.Errorf("Job UID changed since preview"))
+		return domainresource.JobDetailView{}, apierrors.NewConflict(schema.GroupResource{Group: "batch", Resource: "jobs"}, name, fmt.Errorf("job UID changed since preview"))
 	}
 	targetName, err := resolveAgentBatchJobName(source.Name, "rerun", newJobName, time.Now().UnixNano())
 	if err != nil {

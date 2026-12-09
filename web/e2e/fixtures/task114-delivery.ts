@@ -161,6 +161,13 @@ export function task114Response(
     return { body: { items: [] } }
   }
   if (path === '/delivery/environments') return data(catalog)
+  if (
+    path === '/delivery/test-governance' ||
+    path === '/delivery/test-plans' ||
+    path === '/delivery/test-runs' ||
+    path === '/delivery/release-bundles'
+  )
+    return data([])
   if (path === '/clusters')
     return data([
       {

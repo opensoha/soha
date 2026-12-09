@@ -124,7 +124,7 @@ func (r *Repository) queryChannelPublications(ctx context.Context, query string,
 	if err != nil {
 		return nil, fmt.Errorf("query channel publications: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []domaindelivery.ChannelPublication{}
 	for rows.Next() {
 		item, err := scanChannelPublication(rows)

@@ -169,15 +169,20 @@ func TestCompleteUploadTicketCleansRollbackAndPreservesCommittedObject(t *testin
 				}
 				return
 			}
-			if err != nil || completed.Status != domaindelivery.UploadTicketStatusCompleted || completed.ArtifactID != artifact.ID ||
-				completed.ExecutionAttempt != 1 || completed.SHA256 != uploadTokenHash("data") || completed.UploadToken != "" ||
-				artifact.ReleaseBundleID != "bundle" || artifact.ExecutionTaskID != "task" ||
-				artifact.Metadata["uploadTicketId"] != ticket.ID || artifact.Metadata["executionAttempt"] != 1 ||
-				artifact.Metadata["sha256"] != completed.SHA256 || artifact.Metadata["storageKey"] != store.key ||
-				store.deletes != 1 || store.puts != 2 || len(repo.artifacts) != 1 {
-				t.Fatalf("retry: completed = %+v, artifact = %+v, store = %+v, err = %v", completed, artifact, store, err)
-			}
+			assertRetriedUploadTicketCommitted(t, ticket.ID, completed, artifact, store, repo, err)
 		})
+	}
+}
+
+func assertRetriedUploadTicketCommitted(t *testing.T, ticketID string, completed domaindelivery.ArtifactUploadTicket, artifact domaindelivery.ExecutionArtifact, store *uploadStorageFake, repo *uploadTicketRepoFake, err error) {
+	t.Helper()
+	if err != nil || completed.Status != domaindelivery.UploadTicketStatusCompleted || completed.ArtifactID != artifact.ID ||
+		completed.ExecutionAttempt != 1 || completed.SHA256 != uploadTokenHash("data") || completed.UploadToken != "" ||
+		artifact.ReleaseBundleID != "bundle" || artifact.ExecutionTaskID != "task" ||
+		artifact.Metadata["uploadTicketId"] != ticketID || artifact.Metadata["executionAttempt"] != 1 ||
+		artifact.Metadata["sha256"] != completed.SHA256 || artifact.Metadata["storageKey"] != store.key ||
+		store.deletes != 1 || store.puts != 2 || len(repo.artifacts) != 1 {
+		t.Fatalf("retry: completed = %+v, artifact = %+v, store = %+v, err = %v", completed, artifact, store, err)
 	}
 }
 

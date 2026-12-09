@@ -91,22 +91,22 @@ type ReleaseTarget struct {
 	ArtifactPublish          *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
 	VM                       *sohaapi.VMDeliveryConfiguration      `json:"vm,omitempty"`
 	ID                       string                                `json:"id"`
-	ApplicationEnvironmentID string                               `json:"applicationEnvironmentId"`
-	ClusterID                string                               `json:"clusterId"`
-	Namespace                string                               `json:"namespace"`
-	TargetKind               string                               `json:"targetKind,omitempty"`
-	ExecutorKind             string                               `json:"executorKind,omitempty"`
-	GroupKey                 string                               `json:"groupKey,omitempty"`
-	WaveKey                  string                               `json:"waveKey,omitempty"`
-	RegionKey                string                               `json:"regionKey,omitempty"`
-	ConfigRef                string                               `json:"configRef,omitempty"`
-	WorkloadKind             string                               `json:"workloadKind"`
-	WorkloadName             string                               `json:"workloadName"`
-	ContainerName            string                               `json:"containerName,omitempty"`
-	Metadata                 map[string]any                       `json:"metadata,omitempty"`
-	Enabled                  bool                                 `json:"enabled"`
-	CreatedAt                time.Time                            `json:"createdAt"`
-	UpdatedAt                time.Time                            `json:"updatedAt"`
+	ApplicationEnvironmentID string                                `json:"applicationEnvironmentId"`
+	ClusterID                string                                `json:"clusterId"`
+	Namespace                string                                `json:"namespace"`
+	TargetKind               string                                `json:"targetKind,omitempty"`
+	ExecutorKind             string                                `json:"executorKind,omitempty"`
+	GroupKey                 string                                `json:"groupKey,omitempty"`
+	WaveKey                  string                                `json:"waveKey,omitempty"`
+	RegionKey                string                                `json:"regionKey,omitempty"`
+	ConfigRef                string                                `json:"configRef,omitempty"`
+	WorkloadKind             string                                `json:"workloadKind"`
+	WorkloadName             string                                `json:"workloadName"`
+	ContainerName            string                                `json:"containerName,omitempty"`
+	Metadata                 map[string]any                        `json:"metadata,omitempty"`
+	Enabled                  bool                                  `json:"enabled"`
+	CreatedAt                time.Time                             `json:"createdAt"`
+	UpdatedAt                time.Time                             `json:"updatedAt"`
 }
 
 type ReleaseTargetInput struct {
@@ -116,19 +116,19 @@ type ReleaseTargetInput struct {
 	ArtifactPublish *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
 	VM              *sohaapi.VMDeliveryConfiguration      `json:"vm,omitempty"`
 	ID              string                                `json:"id"`
-	ClusterID     string                               `json:"clusterId"`
-	Namespace     string                               `json:"namespace"`
-	TargetKind    string                               `json:"targetKind,omitempty"`
-	ExecutorKind  string                               `json:"executorKind,omitempty"`
-	GroupKey      string                               `json:"groupKey,omitempty"`
-	WaveKey       string                               `json:"waveKey,omitempty"`
-	RegionKey     string                               `json:"regionKey,omitempty"`
-	ConfigRef     string                               `json:"configRef,omitempty"`
-	WorkloadKind  string                               `json:"workloadKind"`
-	WorkloadName  string                               `json:"workloadName"`
-	ContainerName string                               `json:"containerName,omitempty"`
-	Metadata      map[string]any                       `json:"metadata,omitempty"`
-	Enabled       bool                                 `json:"enabled"`
+	ClusterID       string                                `json:"clusterId"`
+	Namespace       string                                `json:"namespace"`
+	TargetKind      string                                `json:"targetKind,omitempty"`
+	ExecutorKind    string                                `json:"executorKind,omitempty"`
+	GroupKey        string                                `json:"groupKey,omitempty"`
+	WaveKey         string                                `json:"waveKey,omitempty"`
+	RegionKey       string                                `json:"regionKey,omitempty"`
+	ConfigRef       string                                `json:"configRef,omitempty"`
+	WorkloadKind    string                                `json:"workloadKind"`
+	WorkloadName    string                                `json:"workloadName"`
+	ContainerName   string                                `json:"containerName,omitempty"`
+	Metadata        map[string]any                        `json:"metadata,omitempty"`
+	Enabled         bool                                  `json:"enabled"`
 }
 
 type ApplicationEnvironment struct {

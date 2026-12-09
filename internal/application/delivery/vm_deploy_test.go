@@ -298,6 +298,19 @@ func TestVMDeploymentMixedWavesAndRecovery(t *testing.T) {
 	}, nil)
 	vmSeedPrevious(repo, input, "vm1", "vm2", "vm3", "vm4", "vm5", "vm6")
 	s.SetVMRunnerIdentityReader(vmRunnerList{{AgentID: "worker2", Enabled: true, AllowSecretLease: true, TrustedLabels: map[string]string{"vm_id": "vm2", "transport": "vm_agent"}}})
+	gateway := newVMMixedWavesGateway(t)
+	s.SetVMHostExecutionGateway(gateway)
+	created, err := s.CreateVMDeployment(ctx, principal, input)
+	require.NoError(t, err)
+	require.Equal(t, []string{"vm1"}, gateway.calls)
+	require.Len(t, repo.order, 1)
+	agent := repo.tasks[repo.order[0]]
+	assertVMMixedWaveInitialDispatch(t, s, ctx, principal, created, agent)
+	assertVMMixedWavePartialSuccessAndRecovery(t, s, ctx, principal, gateway, created, agent)
+}
+
+func newVMMixedWavesGateway(t *testing.T) *vmGatewayFake {
+	t.Helper()
 	gateway := &vmGatewayFake{}
 	gateway.run = func(id string, command sohaapi.VirtualMachineSSHCommandInput) (sohaapi.VirtualMachineSSHCommand, error) {
 		require.Equal(t, 7, command.BindingRevision)
@@ -319,12 +332,11 @@ func TestVMDeploymentMixedWavesAndRecovery(t *testing.T) {
 		}
 		return vmTerminalSSH("succeeded", "SOHA_VM_SWITCHED="+digest+"\nSOHA_VM_VERIFIED=passed"), nil
 	}
-	s.SetVMHostExecutionGateway(gateway)
-	created, err := s.CreateVMDeployment(ctx, principal, input)
-	require.NoError(t, err)
-	require.Equal(t, []string{"vm1"}, gateway.calls)
-	require.Len(t, repo.order, 1)
-	agent := repo.tasks[repo.order[0]]
+	return gateway
+}
+
+func assertVMMixedWaveInitialDispatch(t *testing.T, s *Service, ctx context.Context, principal di.Principal, created dd.VMDeployment, agent dd.ExecutionTask) {
+	t.Helper()
 	require.Equal(t, dd.VMTaskKindDeploy, agent.TaskKind)
 	require.Equal(t, map[string]string{"vm_id": "vm2", "transport": "vm_agent"}, agent.RequiredRunnerLabels)
 	require.Equal(t, "worker2", agent.Payload["agentId"])
@@ -343,7 +355,10 @@ func TestVMDeploymentMixedWavesAndRecovery(t *testing.T) {
 	require.False(t, runtime.CanEditCommands)
 	require.Equal(t, dd.VMTransportAgent, runtime.Hosts[1].ResolvedTransportMode)
 	require.Equal(t, agent.LockKey, runtime.Hosts[1].ActiveLockKey)
+}
 
+func assertVMMixedWavePartialSuccessAndRecovery(t *testing.T, s *Service, ctx context.Context, principal di.Principal, gateway *vmGatewayFake, created dd.VMDeployment, agent dd.ExecutionTask) {
+	t.Helper()
 	agent.Status, agent.Result = "completed", map[string]any{
 		"targetEffectiveStatus": "switched", "verificationStatus": "passed", "observedReleaseDigest": vmFixtureDigest,
 	}
@@ -755,7 +770,9 @@ func TestVMApprovalRequiresFrozenTargetDirectoryCommandsAndHosts(t *testing.T) {
 			s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{
 				VMIDs: []string{"vm1"}, TransportMode: "vm_agent", ReloadCommand: "true",
 			}, &sohaapi.DeliveryFloorPolicy{RequireApproval: true})
-			target := s.catalog.(stubCatalogReader).bindings[0].Targets[0]
+			catalogReader, ok := s.catalog.(stubCatalogReader)
+			require.True(t, ok)
+			target := catalogReader.bindings[0].Targets[0]
 			plan := dd.DeliveryPlan{ID: "plan", ApplicationID: "app", ApplicationEnvironmentID: "binding", TargetID: target.ID,
 				ReleaseBundleID: "bundle", Action: dd.ApplicationDeliveryActionDeploy, RequiresApproval: true,
 				Impact: map[string]any{"approval": []any{map[string]any{"status": "approved", "actorId": "reviewer"}}},
@@ -809,7 +826,9 @@ func TestVMRecoveryRejectsDirectoryCommandAndObservedReleaseDrift(t *testing.T) 
 					}
 				}
 				require.NoError(t, s.RecordExecutionTaskResult(ctx, task))
-				cfg := s.catalog.(stubCatalogReader).bindings[0].Targets[0].VM
+				catalogReader, ok := s.catalog.(stubCatalogReader)
+				require.True(t, ok)
+				cfg := catalogReader.bindings[0].Targets[0].VM
 				switch drift {
 				case "directory":
 					cfg.DeployDir = "/opt/soha/changed"

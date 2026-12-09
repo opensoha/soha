@@ -19,56 +19,56 @@ import (
 
 var rfc1123LabelPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 
-func (d *Direct) TriggerCronJob(ctx context.Context, clusterID, namespace, name, expectedUID, jobName string) (domainresource.JobDetailView, error) {
+func (d *Direct) createDerivedBatchJob(ctx context.Context, clusterID, namespace, name, expectedUID, requestedJobName string, fromCronJob bool) (domainresource.JobDetailView, error) {
 	bundle, err := d.directClients(ctx, clusterID)
 	if err != nil {
 		return domainresource.JobDetailView{}, err
 	}
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cronJob, err := bundle.Typed.BatchV1().CronJobs(namespace).Get(queryCtx, name, metav1.GetOptions{})
-	if err != nil {
-		return domainresource.JobDetailView{}, batchJobAPIError(err)
+	var (
+		baseName string
+		suffix   string
+		makeJob  func(string) *batchv1.Job
+	)
+	if fromCronJob {
+		cronJob, err := bundle.Typed.BatchV1().CronJobs(namespace).Get(queryCtx, name, metav1.GetOptions{})
+		if err != nil {
+			return domainresource.JobDetailView{}, batchJobAPIError(err)
+		}
+		if expectedUID != "" && string(cronJob.UID) != expectedUID {
+			return domainresource.JobDetailView{}, fmt.Errorf("%w: CronJob UID changed since preview", apperrors.ErrConflict)
+		}
+		baseName, suffix = cronJob.Name, "manual"
+		makeJob = func(targetName string) *batchv1.Job { return buildCronJobManualJob(*cronJob, targetName) }
+	} else {
+		sourceJob, err := bundle.Typed.BatchV1().Jobs(namespace).Get(queryCtx, name, metav1.GetOptions{})
+		if err != nil {
+			return domainresource.JobDetailView{}, batchJobAPIError(err)
+		}
+		if expectedUID != "" && string(sourceJob.UID) != expectedUID {
+			return domainresource.JobDetailView{}, fmt.Errorf("%w: Job UID changed since preview", apperrors.ErrConflict)
+		}
+		baseName, suffix = sourceJob.Name, "rerun"
+		makeJob = func(targetName string) *batchv1.Job { return buildRerunJob(*sourceJob, targetName) }
 	}
-	if expectedUID != "" && string(cronJob.UID) != expectedUID {
-		return domainresource.JobDetailView{}, fmt.Errorf("%w: CronJob UID changed since preview", apperrors.ErrConflict)
-	}
-	targetName, err := resolveBatchJobName(cronJob.Name, "manual", jobName, time.Now().UnixNano())
+	targetName, err := resolveBatchJobName(baseName, suffix, requestedJobName, time.Now().UnixNano())
 	if err != nil {
 		return domainresource.JobDetailView{}, err
 	}
-	job := buildCronJobManualJob(*cronJob, targetName)
-	created, err := bundle.Typed.BatchV1().Jobs(namespace).Create(queryCtx, job, metav1.CreateOptions{})
+	created, err := bundle.Typed.BatchV1().Jobs(namespace).Create(queryCtx, makeJob(targetName), metav1.CreateOptions{})
 	if err != nil {
 		return domainresource.JobDetailView{}, batchJobAPIError(err)
 	}
 	return mapJobDetail(*created), nil
 }
 
+func (d *Direct) TriggerCronJob(ctx context.Context, clusterID, namespace, name, expectedUID, jobName string) (domainresource.JobDetailView, error) {
+	return d.createDerivedBatchJob(ctx, clusterID, namespace, name, expectedUID, jobName, true)
+}
+
 func (d *Direct) RerunJob(ctx context.Context, clusterID, namespace, name, expectedUID, newJobName string) (domainresource.JobDetailView, error) {
-	bundle, err := d.directClients(ctx, clusterID)
-	if err != nil {
-		return domainresource.JobDetailView{}, err
-	}
-	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	sourceJob, err := bundle.Typed.BatchV1().Jobs(namespace).Get(queryCtx, name, metav1.GetOptions{})
-	if err != nil {
-		return domainresource.JobDetailView{}, batchJobAPIError(err)
-	}
-	if expectedUID != "" && string(sourceJob.UID) != expectedUID {
-		return domainresource.JobDetailView{}, fmt.Errorf("%w: Job UID changed since preview", apperrors.ErrConflict)
-	}
-	targetName, err := resolveBatchJobName(sourceJob.Name, "rerun", newJobName, time.Now().UnixNano())
-	if err != nil {
-		return domainresource.JobDetailView{}, err
-	}
-	job := buildRerunJob(*sourceJob, targetName)
-	created, err := bundle.Typed.BatchV1().Jobs(namespace).Create(queryCtx, job, metav1.CreateOptions{})
-	if err != nil {
-		return domainresource.JobDetailView{}, batchJobAPIError(err)
-	}
-	return mapJobDetail(*created), nil
+	return d.createDerivedBatchJob(ctx, clusterID, namespace, name, expectedUID, newJobName, false)
 }
 
 func batchJobAPIError(err error) error {

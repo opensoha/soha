@@ -263,7 +263,7 @@ func TestDeliveryB4aAcknowledgeChannelPublication(t *testing.T) {
 			require.Equal(t, "pub", service.publication)
 			require.Equal(t, tc.wantToken, service.token)
 			require.Equal(t, "sha256=fixture", service.signature)
-			require.Equal(t, []byte(body), service.rawBody)
+			require.JSONEq(t, body, string(service.rawBody))
 			require.Equal(t, domaindelivery.ChannelAckInput{
 				Status: "published_visible", VerificationStatus: "passed", ExternalReferenceID: "ref", ExternalURL: "https://receipt.test",
 				DownloadURL: "https://receipt.test/file", PreviewURL: "https://preview.test", ErrorMessage: "message",

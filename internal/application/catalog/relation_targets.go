@@ -182,9 +182,17 @@ func changesImportedTarget(old dc.ReleaseTarget, next dc.ReleaseTargetInput) boo
 		next.Metadata["importSource"] != "kubernetes" ||
 		!reflect.DeepEqual(next.Metadata["resourceSource"], old.Metadata["resourceSource"]) ||
 		!reflect.DeepEqual(next.Metadata["ownershipMode"], old.Metadata["ownershipMode"]) ||
-		strings.TrimSpace(next.ExecutorKind) != old.ExecutorKind ||
+		normalizedImportedExecutorKind(next.ExecutorKind) != normalizedImportedExecutorKind(old.ExecutorKind) ||
 		old.Metadata["ownershipMode"] == "observe_only" && next.Enabled && !old.Enabled ||
 		old.WorkloadKind == "CustomResource" && changesImportedRootConfiguration(old, next)
+}
+
+func normalizedImportedExecutorKind(kind string) string {
+	trimmed := strings.TrimSpace(kind)
+	if trimmed == "" {
+		return "k8s_job_runner"
+	}
+	return trimmed
 }
 
 func changesImportedRootConfiguration(old dc.ReleaseTarget, next dc.ReleaseTargetInput) bool {

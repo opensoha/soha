@@ -541,7 +541,7 @@ func (s *Service) publishChannelAppHosting(ctx context.Context, principal domain
 	if err != nil {
 		return err
 	}
-	defer stream.Close()
+	defer func() { _ = stream.Close() }()
 	receipt, err := s.channelAppHosting.PublishStaticBundle(ctx, principal, strings.TrimSpace(cfg.AppHostingAppID), path.Base(file.Path), pub.Version, releaseNotes, stream)
 	if err != nil {
 		return fmt.Errorf("%w: app hosting publication failed", apperrors.ErrServiceUnavailable)
@@ -626,7 +626,7 @@ func channelManifestMissing(err error) bool {
 }
 
 func readExistingChannelManifest(stream io.ReadCloser, digest string) ([]byte, error) {
-	defer stream.Close()
+	defer func() { _ = stream.Close() }()
 	body, err := io.ReadAll(io.LimitReader(stream, maxChannelManifestBytes+1))
 	if err != nil || len(body) > maxChannelManifestBytes {
 		return nil, fmt.Errorf("%w: existing channel version manifest could not be read", apperrors.ErrServiceUnavailable)

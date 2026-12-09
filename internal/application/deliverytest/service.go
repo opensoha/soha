@@ -1574,8 +1574,7 @@ func batchTestBundle(run domainworkflow.Run, snapshot domainworkflow.DeliveryTar
 }
 
 func (s *Service) projectBatchTestRun(ctx context.Context, node domainworkflow.NodeRun, testRun domaintest.TestRun, run domainworkflow.Run, binding domaincatalog.ApplicationEnvironment) (domainworkflow.NodeRun, error) {
-	if testRun.ApplicationID != binding.ApplicationID || testRun.ApplicationEnvironmentID != binding.ID ||
-		testRun.WorkflowRunID != run.ID || testRun.WorkflowNodeID != node.NodeID {
+	if !matchesBatchTestRunScope(node, testRun, run, binding) {
 		return node, apperrors.ErrAccessDenied
 	}
 	node.ExecutionTaskID = testRun.ExecutionTaskID
@@ -1583,41 +1582,63 @@ func (s *Service) projectBatchTestRun(ctx context.Context, node domainworkflow.N
 		node.ExecutionTaskID = testRun.ID
 	}
 	node.ReleaseBundleID = testRun.ReleaseBundleID
-	switch testRun.Status {
-	case domaintest.RunStatusPassed:
-		if testRun.VerdictScope == domaintest.VerdictScopePromotionEligible {
-			node.Status, node.Summary = "completed", "test passed with promotion-eligible target proof"
-		} else {
-			node.Status, node.Summary = "failed", "test passed with diagnostic-only evidence"
-			if testRun.InvalidationReason != "" {
-				node.Summary += " (" + testRun.InvalidationReason + ")"
-			}
+	if testRun.Status == domaintest.RunStatusQueued || testRun.Status == domaintest.RunStatusRunning {
+		settled, changed, err := s.trySettleQueuedBatchTestRun(ctx, testRun)
+		if err != nil {
+			return node, err
 		}
-	case domaintest.RunStatusQueued, domaintest.RunStatusRunning:
+		if changed {
+			return s.projectBatchTestRun(ctx, node, settled, run, binding)
+		}
 		node.Status, node.Summary = "waiting_execution", "waiting for test result"
-		if testRun.ExecutionTaskID != "" && s.execution != nil {
-			task, err := s.execution.GetExecutionTask(ctx, testRun.ExecutionTaskID)
-			if err != nil {
-				return node, err
-			}
-			if terminalTestTaskStatus(task.Status) != "" {
-				if err := s.SettleExecutionTaskCallback(ctx, task); err != nil {
-					return node, err
-				}
-				settled, err := s.repo.GetTestRun(ctx, testRun.ID)
-				if err != nil {
-					return node, err
-				}
-				if settled.Status != testRun.Status && settled.Status != domaintest.RunStatusQueued && settled.Status != domaintest.RunStatusRunning {
-					return s.projectBatchTestRun(ctx, node, settled, run, binding)
-				}
-			}
-		}
-	default:
-		node.Status, node.Summary = "failed", "test run "+testRun.Status
-		if testRun.InvalidationReason != "" {
-			node.Summary += " (" + testRun.InvalidationReason + ")"
-		}
+		return node, nil
 	}
+	node.Status, node.Summary = batchTestRunTerminalOutcome(testRun)
 	return node, nil
+}
+
+func matchesBatchTestRunScope(node domainworkflow.NodeRun, testRun domaintest.TestRun, run domainworkflow.Run, binding domaincatalog.ApplicationEnvironment) bool {
+	return testRun.ApplicationID == binding.ApplicationID &&
+		testRun.ApplicationEnvironmentID == binding.ID &&
+		testRun.WorkflowRunID == run.ID &&
+		testRun.WorkflowNodeID == node.NodeID
+}
+
+func (s *Service) trySettleQueuedBatchTestRun(ctx context.Context, testRun domaintest.TestRun) (domaintest.TestRun, bool, error) {
+	if testRun.ExecutionTaskID == "" || s.execution == nil {
+		return testRun, false, nil
+	}
+	task, err := s.execution.GetExecutionTask(ctx, testRun.ExecutionTaskID)
+	if err != nil {
+		return testRun, false, err
+	}
+	if terminalTestTaskStatus(task.Status) == "" {
+		return testRun, false, nil
+	}
+	if err := s.SettleExecutionTaskCallback(ctx, task); err != nil {
+		return testRun, false, err
+	}
+	settled, err := s.repo.GetTestRun(ctx, testRun.ID)
+	if err != nil {
+		return testRun, false, err
+	}
+	changed := settled.Status != testRun.Status && settled.Status != domaintest.RunStatusQueued && settled.Status != domaintest.RunStatusRunning
+	return settled, changed, nil
+}
+
+func batchTestRunTerminalOutcome(testRun domaintest.TestRun) (string, string) {
+	if testRun.Status == domaintest.RunStatusPassed {
+		if testRun.VerdictScope == domaintest.VerdictScopePromotionEligible {
+			return "completed", "test passed with promotion-eligible target proof"
+		}
+		return "failed", appendInvalidationReason("test passed with diagnostic-only evidence", testRun.InvalidationReason)
+	}
+	return "failed", appendInvalidationReason("test run "+testRun.Status, testRun.InvalidationReason)
+}
+
+func appendInvalidationReason(summary, reason string) string {
+	if reason == "" {
+		return summary
+	}
+	return summary + " (" + reason + ")"
 }

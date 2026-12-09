@@ -364,9 +364,7 @@ func (s *Service) projectExtendedRuntime(binding domaincatalog.ApplicationEnviro
 	for _, ingress := range read.ingresses {
 		related = append(related, domainresource.WorkloadRelationView{Kind: "Ingress", Name: ingress.Name, Namespace: ingress.Namespace, Relation: "routes-service"})
 	}
-	for _, route := range graphRoutes {
-		related = append(related, route)
-	}
+	related = append(related, graphRoutes...)
 	read.deployment.RelatedResources = dedupeWorkloadRelations(related)
 	var allowed []string
 	for _, action := range runtimeAllowedActions(binding, selected) {

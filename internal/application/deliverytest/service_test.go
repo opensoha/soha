@@ -455,7 +455,9 @@ func TestDeliveryTestingTargetProofAndGovernance(t *testing.T) {
 			require.Equal(t, plan.Commands, task.Payload["commands"])
 			require.Equal(t, "TestA", run.InjectedEndpointsSummary["SOHA_ENV_KEY"])
 
-			require.Equal(t, plan.ReportPaths, task.Payload["workspace"].(map[string]any)["artifactPaths"])
+			workspacePayload, ok := task.Payload["workspace"].(map[string]any)
+			require.True(t, ok)
+			require.Equal(t, plan.ReportPaths, workspacePayload["artifactPaths"])
 			task = completeTestingTask(t, service, execution, run, greenJUnit)
 			require.NoError(t, service.SettleExecutionTaskCallback(t.Context(), task))
 			completed, err := repo.GetTestRun(t.Context(), run.ID)
@@ -834,7 +836,9 @@ func TestDeliveryTestingMatrixShowsCryptographicSignatureStatus(t *testing.T) {
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	require.NoError(t, err)
 	key := domaindelivery.SigningKey{Enabled: true, PublicKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))}
-	s.governance.(*deliverygovernance.Service).SetSigningKeyReader(testingMatrixSigningKey{key})
+	govService, ok := s.governance.(*deliverygovernance.Service)
+	require.True(t, ok)
+	govService.SetSigningKeyReader(testingMatrixSigningKey{key})
 	assertStatus := func(status, decision string) {
 		t.Helper()
 		entries, err := s.ListGovernanceMatrix(t.Context(), testingCenterActor, "app", "test-a", bundle.ID, 1)

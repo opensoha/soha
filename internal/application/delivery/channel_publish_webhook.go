@@ -201,7 +201,7 @@ func channelHTTPStatus(client *http.Client, request *http.Request) (int, error) 
 	if err != nil {
 		return 0, fmt.Errorf("%w: channel HTTP request failed", apperrors.ErrServiceUnavailable)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	return response.StatusCode, nil
 }
 
@@ -383,7 +383,7 @@ func (s *Service) probeChannelEndpoint(ctx context.Context, pub domaindelivery.C
 	if err != nil {
 		return 0, false, fmt.Errorf("%w: channel HTTP request failed", apperrors.ErrServiceUnavailable)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	status := response.StatusCode
 	if status != expected || status < 200 || status > 299 {
 		return status, false, nil

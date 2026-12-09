@@ -347,7 +347,9 @@ test('Namespace read and write errors preserve metadata, drafts and destructive 
   await save.click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(updates()).toHaveLength(2)
-  const updateReceipt = page.locator('.soha-operation-feedback').filter({ hasText: '更新命名空间' })
+  const updateReceipt = page
+    .locator('.soha-operation-feedback[role="status"]')
+    .filter({ hasText: '更新命名空间' })
   await expect(updateReceipt).toContainText('请求已返回')
   await updateReceipt.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(updateReceipt).toHaveCount(0)

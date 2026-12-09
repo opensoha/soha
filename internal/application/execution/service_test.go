@@ -1107,49 +1107,59 @@ func TestCancelVMPackageTaskRetainsClaimState(t *testing.T) {
 	for _, kind := range []string{domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe} {
 		for _, state := range []string{"queued", "dispatching", "running"} {
 			t.Run(kind+"/"+state, func(t *testing.T) {
-				repo := newExecutionRepoFake()
-				service := &Service{repo: repo}
-				sink := &executionTaskSinkSpy{}
-				service.AddExecutionTaskSink(sink)
-				now := time.Now().UTC()
-				task := domaindelivery.ExecutionTask{ID: "vm", TaskKind: kind, Status: state, CallbackToken: "token", TimeoutSeconds: 30, CreatedAt: now}
-				if state != "queued" {
-					task.AttemptCount = 1
-					task.LastHeartbeatAt = &now
-				}
-				repo.tasks[task.ID] = task
-				got, err := service.CancelExecutionTask(t.Context(), task.ID, domaindelivery.ExecutionTaskActionInput{})
-				if err != nil || got.AttemptCount != task.AttemptCount {
-					t.Fatalf("cancel = %+v, error = %v", got, err)
-				}
-				if state == "queued" {
-					if got.Status != "canceled" || got.FinishedAt == nil || len(sink.tasks) != 1 {
-						t.Fatalf("queued cancel = %+v, terminal notifications = %d", got, len(sink.tasks))
-					}
-					return
-				}
-				if got.Status != domaindelivery.VMExecCancelRequested || got.FinishedAt != nil || len(sink.tasks) != 0 {
-					t.Fatalf("claimed cancel = %+v, terminal notifications = %d", got, len(sink.tasks))
-				}
-				heartbeat, err := service.RecordCallback(t.Context(), domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "running"})
-				if err != nil || heartbeat.Status != domaindelivery.VMExecCancelRequested {
-					t.Fatalf("heartbeat = %+v, error = %v", heartbeat, err)
-				}
-				if state == "dispatching" {
-					if err := service.recoverStaleTasks(t.Context(), now.Add(time.Minute)); err != nil {
-						t.Fatal(err)
-					}
-					if stored := repo.tasks[task.ID]; stored.Status != "callback_timeout" || stored.AttemptCount != 1 {
-						t.Fatalf("unacknowledged cancellation = %+v", stored)
-					}
-				} else {
-					ack, err := service.RecordCallback(t.Context(), domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "canceled"})
-					if err != nil || ack.Status != "canceled" || ack.FinishedAt == nil {
-						t.Fatalf("acknowledgment = %+v, error = %v", ack, err)
-					}
-				}
+				runCancelVMPackageTaskCase(t, kind, state)
 			})
 		}
+	}
+}
+
+func runCancelVMPackageTaskCase(t *testing.T, kind, state string) {
+	t.Helper()
+	repo := newExecutionRepoFake()
+	service := &Service{repo: repo}
+	sink := &executionTaskSinkSpy{}
+	service.AddExecutionTaskSink(sink)
+	now := time.Now().UTC()
+	task := domaindelivery.ExecutionTask{ID: "vm", TaskKind: kind, Status: state, CallbackToken: "token", TimeoutSeconds: 30, CreatedAt: now}
+	if state != "queued" {
+		task.AttemptCount = 1
+		task.LastHeartbeatAt = &now
+	}
+	repo.tasks[task.ID] = task
+	got, err := service.CancelExecutionTask(t.Context(), task.ID, domaindelivery.ExecutionTaskActionInput{})
+	if err != nil || got.AttemptCount != task.AttemptCount {
+		t.Fatalf("cancel = %+v, error = %v", got, err)
+	}
+	if state == "queued" {
+		if got.Status != "canceled" || got.FinishedAt == nil || len(sink.tasks) != 1 {
+			t.Fatalf("queued cancel = %+v, terminal notifications = %d", got, len(sink.tasks))
+		}
+		return
+	}
+	assertClaimedVMPackageCancelSettlement(t, service, repo, sink, task, got, state, now)
+}
+
+func assertClaimedVMPackageCancelSettlement(t *testing.T, service *Service, repo *executionRepoFake, sink *executionTaskSinkSpy, task, got domaindelivery.ExecutionTask, state string, now time.Time) {
+	t.Helper()
+	if got.Status != domaindelivery.VMExecCancelRequested || got.FinishedAt != nil || len(sink.tasks) != 0 {
+		t.Fatalf("claimed cancel = %+v, terminal notifications = %d", got, len(sink.tasks))
+	}
+	heartbeat, err := service.RecordCallback(t.Context(), domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "running"})
+	if err != nil || heartbeat.Status != domaindelivery.VMExecCancelRequested {
+		t.Fatalf("heartbeat = %+v, error = %v", heartbeat, err)
+	}
+	if state == "dispatching" {
+		if err := service.recoverStaleTasks(t.Context(), now.Add(time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if stored := repo.tasks[task.ID]; stored.Status != "callback_timeout" || stored.AttemptCount != 1 {
+			t.Fatalf("unacknowledged cancellation = %+v", stored)
+		}
+		return
+	}
+	ack, err := service.RecordCallback(t.Context(), domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "canceled"})
+	if err != nil || ack.Status != "canceled" || ack.FinishedAt == nil {
+		t.Fatalf("acknowledgment = %+v, error = %v", ack, err)
 	}
 }
 

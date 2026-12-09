@@ -569,7 +569,9 @@ func TestChannelWebhookSignedDispatchAndAcknowledgement(t *testing.T) {
 	require.Len(t, decoded, 32)
 	require.Equal(t, channelTokenHash(sent.AckToken), repo.rows[pub.ID].AckTokenHash)
 	require.NotEqual(t, sent.AckToken, repo.rows[pub.ID].AckTokenHash)
-	expires, err := time.Parse(time.RFC3339Nano, repo.rows[pub.ID].Metadata["ackExpiresAt"].(string))
+	ackExpiresAt, ok := repo.rows[pub.ID].Metadata["ackExpiresAt"].(string)
+	require.True(t, ok)
+	expires, err := time.Parse(time.RFC3339Nano, ackExpiresAt)
 	require.NoError(t, err)
 	require.WithinDuration(t, time.Now().Add(7*24*time.Hour), expires, 5*time.Second)
 

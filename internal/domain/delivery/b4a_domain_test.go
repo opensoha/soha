@@ -61,7 +61,7 @@ func TestValidateArtifactPublishConfiguration(t *testing.T) {
 			ChannelKind:         ChannelKindControlledWebhook,
 			ChannelKey:          "app-store",
 			WebhookURL:          "https://hooks.example.com/publish",
-			WebhookSecretRef:    "secret-ref-channel-webhook",
+			WebhookSecretRef:    "secret-ref-channel-webhook", // #nosec G101 -- Synthetic test secret reference name, not a credential.
 			ProbeURL:            "https://downloads.example.com/latest.json",
 			ProbeExpectedStatus: 200,
 			AllowedWebhookHosts: []string{"hooks.example.com"},
@@ -80,6 +80,7 @@ func TestValidateArtifactPublishConfiguration(t *testing.T) {
 		{ChannelKind: ChannelKindObjectStorageOrAppHosting, StoragePrefix: "../escape"},
 		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://hooks.example.com/hook"},
 		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "http://insecure.example.com/hook", WebhookSecretRef: "sec"},
+		// #nosec G101 -- Synthetic URL with embedded credentials verifying rejection.
 		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://user:pass@hooks.example.com/hook", WebhookSecretRef: "sec"},
 		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://hooks.example.com/hook", WebhookSecretRef: "sec", ProbeExpectedStatus: 302},
 		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://hooks.example.com/hook", WebhookSecretRef: "sec", ProbeExpectedStatus: 500},

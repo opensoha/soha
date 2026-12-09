@@ -113,22 +113,35 @@ for (const width of [1440, 390]) {
       if (path === '/application-environments' && method === 'GET') return data([binding])
       if (path === '/application-environments/retail-test/detail' && method === 'GET')
         return data({ binding })
-      if (path === '/application-environments/retail-test' && method === 'PUT') {
+      if (
+        path === '/application-environments/retail-test/targets/root-test/ownership' &&
+        method === 'PUT'
+      ) {
         writes.push(path)
         const body = request.postDataJSON()
-        expect(body.expectedUpdatedAt).toBe(now)
-        expect(body.targets[0]).toMatchObject({
-          id: 'root-test',
+        expect(body).toMatchObject({
+          ownershipMode: 'managed',
           executorKind: 'manifest_ssa',
           configRef: 'manifest-root',
-          metadata: {
-            ownershipMode: 'managed',
-            rootCRGeneration: 2,
-            unrelated: 'keep',
-            resourceSource: JSON.stringify(source),
-          },
+          rootCRGeneration: 2,
+          expectedUpdatedAt: now,
+          expectedUid: source.resource.uid,
         })
-        binding = { ...binding, ...body, updatedAt: '2026-10-22T00:03:00Z' }
+        binding = {
+          ...binding,
+          updatedAt: '2026-10-22T00:03:00Z',
+          targets: (binding.targets as Array<Record<string, unknown>>).map((item) => ({
+            ...item,
+            enabled: true,
+            executorKind: body.executorKind,
+            configRef: body.configRef,
+            metadata: {
+              ...((item.metadata as Record<string, unknown> | undefined) ?? {}),
+              ownershipMode: body.ownershipMode,
+              rootCRGeneration: body.rootCRGeneration,
+            },
+          })),
+        }
         return data(binding)
       }
       if (path === '/application-environments/retail-test/targets/root-test/source') {
@@ -231,7 +244,7 @@ for (const width of [1440, 390]) {
     await page.goto(
       '/applications/retail?tab=services&applicationEnvironmentId=retail-test&serviceId=search',
     )
-    await page.getByRole('tab', { name: '配置与模板', exact: true }).click()
+    await page.getByRole('tab', { name: '配置', exact: true }).click()
     await page.getByRole('button', { name: '配置与发布控制', exact: true }).click()
     const drawer = page.getByRole('dialog', { name: '根 CR 配置与发布控制' })
     await expect(drawer).toContainText('当前仅观察')

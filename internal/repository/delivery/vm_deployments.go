@@ -118,7 +118,7 @@ func (r *Repository) queryVMDeployments(ctx context.Context, query string, args 
 	if err != nil {
 		return nil, fmt.Errorf("query VM deployments: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []domaindelivery.VMDeployment{}
 	for rows.Next() {
 		item, err := scanVMDeployment(rows)
@@ -225,7 +225,7 @@ func (r *Repository) queryVMHostExecutions(ctx context.Context, query string, ar
 	if err != nil {
 		return nil, fmt.Errorf("query VM host executions: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []domaindelivery.VMHostExecution{}
 	for rows.Next() {
 		item, err := scanVMHostExecution(rows)

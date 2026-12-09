@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TableColumnsType } from 'antd'
 import {
   App,
   Button,
@@ -11,7 +12,6 @@ import {
   Select,
   Space,
   Switch,
-  Table,
   Tag,
   Typography,
 } from 'antd'
@@ -23,6 +23,7 @@ import {
   StopOutlined,
   SyncOutlined,
 } from '@ant-design/icons'
+import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -538,142 +539,144 @@ export function VMServicePanel({
             </Card>
           ) : null}
 
-          <Table<HostRowItem>
+          <AdminTable
             rowKey="vmId"
-            size="middle"
+            tableSize="middle"
             dataSource={hostRows}
             pagination={{ pageSize: 20, hideOnSinglePage: true }}
-            columns={[
-              {
-                title: '虚拟机主机',
-                key: 'host',
-                render: (_, record) => (
-                  <Space orientation="vertical" size={2}>
-                    <Text strong ellipsis={{ tooltip: true }}>
-                      {record.vmName}
-                    </Text>
-                    <Text type="secondary" ellipsis={{ tooltip: true }}>
-                      {record.hostAddress || record.vmId}
-                    </Text>
-                  </Space>
-                ),
-              },
-              {
-                title: '波次',
-                key: 'wave',
-                render: (_, record) => (
-                  <Space size={4} wrap>
-                    <Tag>Wave {record.waveIndex + 1}</Tag>
-                    {record.groupKey ? <Tag>{record.groupKey}</Tag> : null}
-                  </Space>
-                ),
-              },
-              {
-                title: '冻结传输通道',
-                key: 'transport',
-                render: (_, record) => {
-                  const meta = vmTransportMeta(record.transportMode)
-                  return (
+            columns={
+              [
+                {
+                  title: '虚拟机主机',
+                  key: 'host',
+                  render: (_, record) => (
                     <Space orientation="vertical" size={2}>
-                      <Tag color={meta.color}>{meta.label}</Tag>
-                      {record.agentId ? (
-                        <Text type="secondary" ellipsis={{ tooltip: true }}>
-                          Agent: {record.agentId}
-                        </Text>
-                      ) : null}
+                      <Text strong ellipsis={{ tooltip: true }}>
+                        {record.vmName}
+                      </Text>
+                      <Text type="secondary" ellipsis={{ tooltip: true }}>
+                        {record.hostAddress || record.vmId}
+                      </Text>
                     </Space>
-                  )
-                },
-              },
-              {
-                title: '三态状态',
-                key: 'statuses',
-                render: (_, record) => {
-                  const eff = vmEffectiveStatusMeta(record.targetEffectiveStatus)
-                  const ver = vmVerificationStatusMeta(record.verificationStatus)
-                  return (
-                    <Space size={4} wrap>
-                      <Tag color={eff.color}>{eff.label}</Tag>
-                      <Tag color={ver.color}>{ver.label}</Tag>
-                      {record.activeLockKey ? <Tag color="processing">部署锁持有</Tag> : null}
-                    </Space>
-                  )
-                },
-              },
-              {
-                title: '观测版本摘要',
-                key: 'digest',
-                render: (_, record) =>
-                  record.observedReleaseDigest ? (
-                    <Text
-                      code
-                      copyable={{ text: record.observedReleaseDigest }}
-                      ellipsis={{ tooltip: true }}
-                    >
-                      {record.observedReleaseDigest.slice(0, 22)}...
-                    </Text>
-                  ) : (
-                    <Text type="secondary">-</Text>
                   ),
-              },
-              {
-                title: '操作',
-                key: 'actions',
-                render: (_, record) => (
-                  <TableRowActionMenu
-                    targetLabel={record.vmName}
-                    items={[
-                      runtime.canDeploy &&
-                      latestDeployment &&
-                      record.allowedActions.includes('reprobe')
-                        ? {
-                            key: 'reprobe',
-                            label: '补查该主机',
-                            icon: <SyncOutlined />,
-                            onClick: () =>
-                              reprobeMutation.mutate({
-                                deploymentId: latestDeployment.id,
-                                input: { vmIds: [record.vmId] },
-                              }),
-                          }
-                        : null,
-                      runtime.canDeploy &&
-                      latestDeployment &&
-                      record.allowedActions.includes('retry')
-                        ? {
-                            key: 'retry',
-                            label: '重试该主机',
-                            icon: <RedoOutlined />,
-                            onClick: () =>
-                              retryFailedMutation.mutate({
-                                deploymentId: latestDeployment.id,
-                                input: {
-                                  vmIds: [record.vmId],
-                                  expectedCommandRevision: runtime.commandRevision,
-                                },
-                              }),
-                          }
-                        : null,
-                      runtime.canDeploy &&
-                      latestDeployment &&
-                      record.allowedActions.includes('rollback')
-                        ? {
-                            key: 'rollback',
-                            label: '回滚该主机',
-                            icon: <RollbackOutlined />,
-                            danger: true,
-                            onClick: () =>
-                              rollbackMutation.mutate({
-                                deploymentId: latestDeployment.id,
-                                input: { vmIds: [record.vmId], reason: '单主机定向回滚' },
-                              }),
-                          }
-                        : null,
-                    ]}
-                  />
-                ),
-              },
-            ]}
+                },
+                {
+                  title: '波次',
+                  key: 'wave',
+                  render: (_, record) => (
+                    <Space size={4} wrap>
+                      <Tag>Wave {record.waveIndex + 1}</Tag>
+                      {record.groupKey ? <Tag>{record.groupKey}</Tag> : null}
+                    </Space>
+                  ),
+                },
+                {
+                  title: '冻结传输通道',
+                  key: 'transport',
+                  render: (_, record) => {
+                    const meta = vmTransportMeta(record.transportMode)
+                    return (
+                      <Space orientation="vertical" size={2}>
+                        <Tag color={meta.color}>{meta.label}</Tag>
+                        {record.agentId ? (
+                          <Text type="secondary" ellipsis={{ tooltip: true }}>
+                            Agent: {record.agentId}
+                          </Text>
+                        ) : null}
+                      </Space>
+                    )
+                  },
+                },
+                {
+                  title: '三态状态',
+                  key: 'statuses',
+                  render: (_, record) => {
+                    const eff = vmEffectiveStatusMeta(record.targetEffectiveStatus)
+                    const ver = vmVerificationStatusMeta(record.verificationStatus)
+                    return (
+                      <Space size={4} wrap>
+                        <Tag color={eff.color}>{eff.label}</Tag>
+                        <Tag color={ver.color}>{ver.label}</Tag>
+                        {record.activeLockKey ? <Tag color="processing">部署锁持有</Tag> : null}
+                      </Space>
+                    )
+                  },
+                },
+                {
+                  title: '观测版本摘要',
+                  key: 'digest',
+                  render: (_, record) =>
+                    record.observedReleaseDigest ? (
+                      <Text
+                        code
+                        copyable={{ text: record.observedReleaseDigest }}
+                        ellipsis={{ tooltip: true }}
+                      >
+                        {record.observedReleaseDigest.slice(0, 22)}...
+                      </Text>
+                    ) : (
+                      <Text type="secondary">-</Text>
+                    ),
+                },
+                {
+                  title: '操作',
+                  key: 'actions',
+                  render: (_, record) => (
+                    <TableRowActionMenu
+                      targetLabel={record.vmName}
+                      items={[
+                        runtime.canDeploy &&
+                        latestDeployment &&
+                        record.allowedActions.includes('reprobe')
+                          ? {
+                              key: 'reprobe',
+                              label: '补查该主机',
+                              icon: <SyncOutlined />,
+                              onClick: () =>
+                                reprobeMutation.mutate({
+                                  deploymentId: latestDeployment.id,
+                                  input: { vmIds: [record.vmId] },
+                                }),
+                            }
+                          : null,
+                        runtime.canDeploy &&
+                        latestDeployment &&
+                        record.allowedActions.includes('retry')
+                          ? {
+                              key: 'retry',
+                              label: '重试该主机',
+                              icon: <RedoOutlined />,
+                              onClick: () =>
+                                retryFailedMutation.mutate({
+                                  deploymentId: latestDeployment.id,
+                                  input: {
+                                    vmIds: [record.vmId],
+                                    expectedCommandRevision: runtime.commandRevision,
+                                  },
+                                }),
+                            }
+                          : null,
+                        runtime.canDeploy &&
+                        latestDeployment &&
+                        record.allowedActions.includes('rollback')
+                          ? {
+                              key: 'rollback',
+                              label: '回滚该主机',
+                              icon: <RollbackOutlined />,
+                              danger: true,
+                              onClick: () =>
+                                rollbackMutation.mutate({
+                                  deploymentId: latestDeployment.id,
+                                  input: { vmIds: [record.vmId], reason: '单主机定向回滚' },
+                                }),
+                            }
+                          : null,
+                      ]}
+                    />
+                  ),
+                },
+              ] satisfies TableColumnsType<HostRowItem>
+            }
           />
         </>
       ) : null}

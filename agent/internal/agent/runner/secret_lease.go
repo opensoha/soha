@@ -231,6 +231,7 @@ func writeSigningSecretFile(directory *signingSecretDirectory, values map[string
 	}
 	defer clear(content)
 	path := filepath.Join(directory.path, alias+".secret")
+	// #nosec G304 -- directory.path is a private temp directory and alias is validated against validSecretEnvironmentAlias.
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return "", "", fmt.Errorf("create signing secret file: %w", err)
@@ -260,8 +261,9 @@ func lockSigningDirectory(path string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
+	uid, ok := currentProcessUID()
 	var info unix.Stat_t
-	if err := unix.Fstat(fd, &info); err != nil || info.Uid != uint32(os.Getuid()) || info.Mode&0777 != 0700 {
+	if err := unix.Fstat(fd, &info); err != nil || !ok || info.Uid != uid || info.Mode&0777 != 0700 {
 		_ = unix.Close(fd)
 		return nil, fmt.Errorf("signing secret directory is not private")
 	}
@@ -310,17 +312,26 @@ func openStaleSigningFile(dir *os.File, name string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
+	uid, ok := currentProcessUID()
 	var info unix.Stat_t
-	if err := unix.Fstat(fd, &info); err != nil || info.Mode&unix.S_IFMT != unix.S_IFREG || info.Nlink != 1 || info.Uid != uint32(os.Getuid()) {
+	if err := unix.Fstat(fd, &info); err != nil || !ok || info.Mode&unix.S_IFMT != unix.S_IFREG || info.Nlink != 1 || info.Uid != uid {
 		_ = unix.Close(fd)
 		return nil, fmt.Errorf("stale signing secret file is not private")
 	}
 	return os.NewFile(uintptr(fd), name), nil
 }
 
+func currentProcessUID() (uint32, bool) {
+	uid := os.Getuid()
+	if uid < 0 || int64(uid) > int64(^uint32(0)) {
+		return 0, false
+	}
+	return uint32(uid), true // #nosec G115 -- bounded non-negative UID verified above.
+}
+
 func wipeSigningSecretFile(file *os.File) {
 	// Retain the original descriptor so a renamed or replaced path cannot redirect the wipe.
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil {
 		return

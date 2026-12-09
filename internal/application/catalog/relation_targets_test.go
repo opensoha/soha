@@ -103,6 +103,18 @@ func TestUpdateApplicationEnvironmentProtectsImportedTargets(t *testing.T) {
 			}
 		})
 	}
+	t.Run("default write executor accepts omitted executorKind on unchanged imported target", func(t *testing.T) {
+		old := dc.ReleaseTarget{
+			ID: "root", ClusterID: "cluster", Namespace: "team", WorkloadKind: "CustomResource", WorkloadName: "widget",
+			ExecutorKind: "k8s_job_runner", Enabled: true,
+			Metadata: map[string]any{"importSource": "kubernetes", "resourceSource": `{"resource":{"uid":"root"}}`},
+		}
+		next := old.Input()
+		next.ExecutorKind = ""
+		if changesImportedTarget(old, next) {
+			t.Fatal("omitted executorKind should match normalized k8s_job_runner default")
+		}
+	})
 }
 
 func TestAuthorizedTargetOwnershipTransitionFencesIdentityAndRevision(t *testing.T) {

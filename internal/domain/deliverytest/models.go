@@ -246,10 +246,10 @@ type ManualChecklistSubmission struct {
 }
 
 type ReportIngestionInput struct {
-	Format          string `json:"format"`
-	Content         string `json:"content"`
-	ArtifactID      string `json:"artifactId,omitempty"`
-	UploadTicketID  string `json:"uploadTicketId,omitempty"`
+	Format          string   `json:"format"`
+	Content         string   `json:"content"`
+	ArtifactID      string   `json:"artifactId,omitempty"`
+	UploadTicketID  string   `json:"uploadTicketId,omitempty"`
 	ObservedDigests []string `json:"observedDigests,omitempty"`
 }
 
@@ -266,13 +266,13 @@ type TestRunFilter struct {
 }
 
 type ResolvedEndpoint struct {
-	Name        string `json:"name"`
-	Purpose     string `json:"purpose"`
-	Scope       string `json:"scope"`
-	URL         string `json:"url"`
-	ServiceKey  string `json:"serviceKey,omitempty"`
-	SourceKind  string `json:"sourceKind,omitempty"`
-	FromEnvRef  bool   `json:"fromEnvRef,omitempty"`
+	Name       string `json:"name"`
+	Purpose    string `json:"purpose"`
+	Scope      string `json:"scope"`
+	URL        string `json:"url"`
+	ServiceKey string `json:"serviceKey,omitempty"`
+	SourceKind string `json:"sourceKind,omitempty"`
+	FromEnvRef bool   `json:"fromEnvRef,omitempty"`
 }
 
 type EndpointPreview struct {

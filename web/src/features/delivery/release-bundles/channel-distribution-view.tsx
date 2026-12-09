@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TableColumnsType } from 'antd'
 import {
   App,
   Button,
@@ -10,7 +11,6 @@ import {
   QRCode,
   Select,
   Space,
-  Table,
   Tag,
   Typography,
 } from 'antd'
@@ -21,6 +21,7 @@ import {
   RollbackOutlined,
   SyncOutlined,
 } from '@ant-design/icons'
+import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -239,176 +240,183 @@ export function ChannelDistributionView() {
 
       <ReadFeedback query={publicationsQuery} label="渠道分发记录" />
 
-      <Table<DeliveryChannelPublication>
+      <AdminTable
         rowKey="id"
-        size="middle"
+        tableSize="middle"
         loading={publicationsQuery.isPending}
         dataSource={publications}
         pagination={{ pageSize: 15, hideOnSinglePage: true }}
-        columns={[
-          {
-            title: '分发渠道',
-            key: 'channel',
-            render: (_, record) => (
-              <Space orientation="vertical" size={2}>
-                <Text strong ellipsis={{ tooltip: true }}>
-                  {record.channelName || record.channelKey || record.channelKind}
-                </Text>
-                <Tag>{channelKindLabel(record.channelKind)}</Tag>
-              </Space>
-            ),
-          },
-          {
-            title: '版本与清单摘要',
-            key: 'version',
-            render: (_, record) => (
-              <Space orientation="vertical" size={2}>
-                <Text strong ellipsis={{ tooltip: true }}>
-                  {record.version || '-'}
-                </Text>
-                {record.manifestDigest ? (
-                  <Text code copyable={{ text: record.manifestDigest }} ellipsis={{ tooltip: true }}>
-                    {record.manifestDigest.slice(0, 22)}...
+        columns={
+          [
+            {
+              title: '分发渠道',
+              key: 'channel',
+              render: (_, record) => (
+                <Space orientation="vertical" size={2}>
+                  <Text strong ellipsis={{ tooltip: true }}>
+                    {record.channelName || record.channelKey || record.channelKind}
                   </Text>
-                ) : (
-                  <Text type="secondary">-</Text>
-                )}
-              </Space>
-            ),
-          },
-          {
-            title: '分发文件',
-            key: 'files',
-            render: (_, record) => {
-              const files = record.selectedFileDigests ?? []
-              if (!files.length) return <Text type="secondary">0 个文件</Text>
-              return (
-                <Popover
-                  title="已冻结分发文件清单"
-                  content={
-                    <Space orientation="vertical" size={4}>
-                      {files.map((file) => (
-                        <Space key={`${file.path}:${file.sha256}`} size={6}>
-                          <Text>{file.path}</Text>
-                          <Text code copyable={{ text: file.sha256 }}>
-                            {file.sha256.slice(0, 18)}...
-                          </Text>
-                        </Space>
-                      ))}
-                    </Space>
-                  }
-                >
-                  <Button type="link" size="small">
-                    {files.length} 个文件
-                  </Button>
-                </Popover>
-              )
-            },
-          },
-          {
-            title: '三态状态',
-            key: 'statuses',
-            render: (_, record) => {
-              const execution = channelExecutionStatusMeta(record.executionStatus)
-              const effective = channelEffectiveStatusMeta(record.targetEffectiveStatus)
-              const verification = channelVerificationStatusMeta(record.verificationStatus)
-              return (
-                <Space size={4} wrap>
-                  <Tag color={execution.color}>{execution.label}</Tag>
-                  <Tag color={effective.color}>{effective.label}</Tag>
-                  <Tag color={verification.color}>{verification.label}</Tag>
+                  <Tag>{channelKindLabel(record.channelKind)}</Tag>
                 </Space>
-              )
+              ),
             },
-          },
-          {
-            title: '分发链接',
-            key: 'links',
-            render: (_, record) => {
-              const shareUrl = record.downloadUrl || record.previewUrl || record.externalUrl
-              if (!shareUrl) return <Text type="secondary">-</Text>
-              return (
-                <Space size={6}>
-                  <a href={shareUrl} target="_blank" rel="noreferrer">
-                    打开链接
-                  </a>
+            {
+              title: '版本与清单摘要',
+              key: 'version',
+              render: (_, record) => (
+                <Space orientation="vertical" size={2}>
+                  <Text strong ellipsis={{ tooltip: true }}>
+                    {record.version || '-'}
+                  </Text>
+                  {record.manifestDigest ? (
+                    <Text
+                      code
+                      copyable={{ text: record.manifestDigest }}
+                      ellipsis={{ tooltip: true }}
+                    >
+                      {record.manifestDigest.slice(0, 22)}...
+                    </Text>
+                  ) : (
+                    <Text type="secondary">-</Text>
+                  )}
+                </Space>
+              ),
+            },
+            {
+              title: '分发文件',
+              key: 'files',
+              render: (_, record) => {
+                const files = record.selectedFileDigests ?? []
+                if (!files.length) return <Text type="secondary">0 个文件</Text>
+                return (
                   <Popover
-                    title="扫码访问"
+                    title="已冻结分发文件清单"
                     content={
-                      <Space orientation="vertical" size={6} align="center">
-                        <QRCode value={shareUrl} size={132} />
-                        <Text copyable={{ text: shareUrl }}>{shareUrl}</Text>
+                      <Space orientation="vertical" size={4}>
+                        {files.map((file) => (
+                          <Space key={`${file.path}:${file.sha256}`} size={6}>
+                            <Text>{file.path}</Text>
+                            <Text code copyable={{ text: file.sha256 }}>
+                              {file.sha256.slice(0, 18)}...
+                            </Text>
+                          </Space>
+                        ))}
                       </Space>
                     }
                   >
-                    <Button size="small" icon={<QrcodeOutlined />} aria-label="查看分发二维码" />
+                    <Button type="link" size="small">
+                      {files.length} 个文件
+                    </Button>
                   </Popover>
-                </Space>
-              )
+                )
+              },
             },
-          },
-          {
-            title: '更新时间',
-            dataIndex: 'updatedAt',
-            key: 'updatedAt',
-            render: (value: string) => (value ? formatDateTime(value) : '-'),
-          },
-          {
-            title: '操作',
-            key: 'actions',
-            render: (_, record) => {
-              const canReprobe =
-                canPublish &&
-                Boolean(record.probeUrl) &&
-                (record.targetEffectiveStatus === 'pending_channel_ack' ||
-                  record.targetEffectiveStatus === 'pending')
-              const canWithdraw = canPublish && record.targetEffectiveStatus !== 'withdrawn'
-              const label = record.channelName || record.channelKey || record.version || record.id
-              return (
-                <TableRowActionMenu
-                  targetLabel={label}
-                  items={[
-                    canReprobe
-                      ? {
-                          key: 'reprobe',
-                          label: '补查渠道状态',
-                          icon: <SyncOutlined />,
-                          disabled:
-                            reprobeMutation.isPending && reprobeMutation.variables === record.id,
-                          onClick: () => reprobeMutation.mutate(record.id),
-                        }
-                      : null,
-                    canWithdraw
-                      ? {
-                          key: 'withdraw',
-                          label: '撤回展示',
-                          icon: <RollbackOutlined />,
-                          danger: true,
-                          disabled:
-                            withdrawMutation.isPending &&
-                            withdrawMutation.variables?.publicationId === record.id,
-                          onClick: () => {
-                            modal.confirm({
-                              title: '确认撤回该渠道版本的展示？',
-                              content: `${label} · ${record.version || ''}`,
-                              okText: '确认撤回',
-                              okButtonProps: { danger: true },
-                              onOk: async () => {
-                                await withdrawMutation.mutateAsync({
-                                  publicationId: record.id,
-                                  input: { reason: '制品中心撤回展示' },
-                                })
-                              },
-                            })
-                          },
-                        }
-                      : null,
-                  ]}
-                />
-              )
+            {
+              title: '三态状态',
+              key: 'statuses',
+              render: (_, record) => {
+                const execution = channelExecutionStatusMeta(record.executionStatus)
+                const effective = channelEffectiveStatusMeta(record.targetEffectiveStatus)
+                const verification = channelVerificationStatusMeta(record.verificationStatus)
+                return (
+                  <Space size={4} wrap>
+                    <Tag color={execution.color}>{execution.label}</Tag>
+                    <Tag color={effective.color}>{effective.label}</Tag>
+                    <Tag color={verification.color}>{verification.label}</Tag>
+                  </Space>
+                )
+              },
             },
-          },
-        ]}
+            {
+              title: '分发链接',
+              key: 'links',
+              render: (_, record) => {
+                const shareUrl = record.downloadUrl || record.previewUrl || record.externalUrl
+                if (!shareUrl) return <Text type="secondary">-</Text>
+                return (
+                  <Space size={6}>
+                    <a href={shareUrl} target="_blank" rel="noreferrer">
+                      打开链接
+                    </a>
+                    <Popover
+                      title="扫码访问"
+                      content={
+                        <Space orientation="vertical" size={6} align="center">
+                          <QRCode value={shareUrl} size={132} />
+                          <Text copyable={{ text: shareUrl }}>{shareUrl}</Text>
+                        </Space>
+                      }
+                    >
+                      <Button size="small" icon={<QrcodeOutlined />} aria-label="查看分发二维码" />
+                    </Popover>
+                  </Space>
+                )
+              },
+            },
+            {
+              title: '更新时间',
+              dataIndex: 'updatedAt',
+              key: 'updatedAt',
+              render: (value: string) => (value ? formatDateTime(value) : '-'),
+            },
+            {
+              title: '操作',
+              key: 'actions',
+              render: (_, record) => {
+                const canReprobe =
+                  canPublish &&
+                  Boolean(record.probeUrl) &&
+                  (record.targetEffectiveStatus === 'pending_channel_ack' ||
+                    record.targetEffectiveStatus === 'pending')
+                const canWithdraw = canPublish && record.targetEffectiveStatus !== 'withdrawn'
+                const label =
+                  record.channelName || record.channelKey || record.version || record.id
+                return (
+                  <TableRowActionMenu
+                    targetLabel={label}
+                    items={[
+                      canReprobe
+                        ? {
+                            key: 'reprobe',
+                            label: '补查渠道状态',
+                            icon: <SyncOutlined />,
+                            disabled:
+                              reprobeMutation.isPending && reprobeMutation.variables === record.id,
+                            onClick: () => reprobeMutation.mutate(record.id),
+                          }
+                        : null,
+                      canWithdraw
+                        ? {
+                            key: 'withdraw',
+                            label: '撤回展示',
+                            icon: <RollbackOutlined />,
+                            danger: true,
+                            disabled:
+                              withdrawMutation.isPending &&
+                              withdrawMutation.variables?.publicationId === record.id,
+                            onClick: () => {
+                              modal.confirm({
+                                title: '确认撤回该渠道版本的展示？',
+                                content: `${label} · ${record.version || ''}`,
+                                okText: '确认撤回',
+                                okButtonProps: { danger: true },
+                                onOk: async () => {
+                                  await withdrawMutation.mutateAsync({
+                                    publicationId: record.id,
+                                    input: { reason: '制品中心撤回展示' },
+                                  })
+                                },
+                              })
+                            },
+                          }
+                        : null,
+                    ]}
+                  />
+                )
+              },
+            },
+          ] satisfies TableColumnsType<DeliveryChannelPublication>
+        }
       />
 
       <Modal

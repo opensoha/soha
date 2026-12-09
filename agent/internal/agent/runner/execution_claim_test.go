@@ -467,7 +467,7 @@ func newTestPlanHTTPServer(t *testing.T, handler http.Handler) (*httptest.Server
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	listener := &testPlanHTTPListener{ctx: ctx, cancel: cancel, connections: make(chan net.Conn)}
-	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: handler}}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}}
 	server.Start()
 	t.Cleanup(server.Close)
 	transport := &http.Transport{DialContext: listener.dialContext}

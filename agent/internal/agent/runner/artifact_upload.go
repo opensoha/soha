@@ -69,7 +69,7 @@ func uploadFileWithTicket(ctx context.Context, client *sohaapi.Client, taskID, f
 	if err != nil {
 		return empty, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	input.RelativePath, input.MaxBytes = clean, max(1, size)
 	partSize := chunkUploadPartSize
@@ -288,7 +288,7 @@ func sendArtifactUploadRequestWithLimit(client *http.Client, req *http.Request, 
 	if err != nil {
 		return result.Data, fmt.Errorf("send artifact upload request: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		return result.Data, fmt.Errorf("artifact upload request returned HTTP %d", response.StatusCode)
 	}

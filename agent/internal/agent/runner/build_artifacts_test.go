@@ -35,7 +35,7 @@ func TestBuildArtifactStreamsChunkedUploadAndValidatesServerDigest(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer root.Close()
+			defer func() { _ = root.Close() }()
 			digest := fmt.Sprintf("%x", sha256.Sum256([]byte(data)))
 			if corrupt {
 				digest = strings.Repeat("0", 64)
@@ -123,7 +123,7 @@ func TestBuildArtifactWorkspaceRejectsUnsafeOutputPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	for _, path := range []string{"../dist/app.dmg", "/dist/app.dmg", "dist", "dist/link.zip", "linked/*.dmg", "*/*.dmg", "dist/[", "dist/\r*", "missing.*"} {
 		if _, err := resolveBuildArtifactPaths(root, []string{path}); err == nil {
 			t.Errorf("accepted unsafe or empty pattern %q", path)
@@ -224,7 +224,8 @@ func TestSigningSecretFilesArePrivateRedactedAndWipedOnCancellation(t *testing.T
 		slices.Contains(env, "SIGNING_PASSWORD="+raw) {
 		t.Fatal("unexpected signing environment")
 	}
-	if got := redactResolvedSecretValues(signed, []string{decoded, raw}); !slices.Equal(got.([]string), []string{"[REDACTED]", "[REDACTED]"}) {
+	redacted, ok := redactResolvedSecretValues(signed, []string{decoded, raw}).([]string)
+	if !ok || !slices.Equal(redacted, []string{"[REDACTED]", "[REDACTED]"}) {
 		t.Fatal("signing material appeared in redacted logs")
 	}
 	moved := filepath.Join(t.TempDir(), "moved")
@@ -233,7 +234,7 @@ func TestSigningSecretFilesArePrivateRedactedAndWipedOnCancellation(t *testing.T
 	}
 	cancel()
 	secureWipeDir(dir)
-	remaining, err := os.ReadFile(moved)
+	remaining, err := os.ReadFile(moved) // #nosec G304 -- temp test file created via t.TempDir.
 	if err != nil || string(remaining) != strings.Repeat("\x00", len(decoded)) {
 		t.Fatal("renamed signing secret content was not wiped")
 	}
@@ -253,7 +254,7 @@ func checkSigningFile(t *testing.T, dir, alias, expected string) {
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatalf("invalid signing file permissions: %v", err)
 	}
-	got, err := os.ReadFile(file)
+	got, err := os.ReadFile(file) // #nosec G304 -- test signing file path inside temp directory.
 	if err != nil || string(got) != expected {
 		t.Fatalf("signing secret was not written as expected: %v", err)
 	}

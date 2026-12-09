@@ -74,7 +74,7 @@ func (r *Repository) queryReleaseBundles(ctx context.Context, query string, args
 	if err != nil {
 		return nil, fmt.Errorf("query release bundles: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []domaindelivery.ReleaseBundle{}
 	for rows.Next() {
 		item, err := scanReleaseBundle(rows)
@@ -114,7 +114,7 @@ func (r *Repository) ListDeliveryPlansByBundle(ctx context.Context, bundleID str
 	if err != nil {
 		return nil, fmt.Errorf("query delivery plans by bundle: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []domaindelivery.DeliveryPlan{}
 	for rows.Next() {
 		item, err := scanDeliveryPlanRow(rows)
@@ -174,7 +174,7 @@ func (r *Repository) ListUploadTicketsByTask(ctx context.Context, taskID string,
 	if err != nil {
 		return nil, fmt.Errorf("list artifact upload tickets: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []domaindelivery.ArtifactUploadTicket{}
 	for rows.Next() {
 		item, err := scanUploadTicket(rows)
@@ -260,7 +260,7 @@ func (r *Repository) ListSigningKeys(ctx context.Context, applicationID string) 
 	if err != nil {
 		return nil, fmt.Errorf("list delivery signing keys: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []domaindelivery.SigningKey{}
 	for rows.Next() {
 		item, err := scanSigningKey(rows)
@@ -323,7 +323,7 @@ func (r *Repository) ListRunnerIdentities(ctx context.Context) ([]domaindelivery
 	if err != nil {
 		return nil, fmt.Errorf("list delivery runner identities: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []domaindelivery.RunnerIdentity{}
 	for rows.Next() {
 		item, err := scanRunnerIdentity(rows)

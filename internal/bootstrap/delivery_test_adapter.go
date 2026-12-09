@@ -513,7 +513,7 @@ func serviceEndpointPorts(svc domainresource.ServiceView) []domainresource.Servi
 	for _, raw := range svc.Ports {
 		portPart, _, _ := strings.Cut(strings.TrimSpace(raw), "/")
 		portPart, _, _ = strings.Cut(portPart, ":")
-		if num, err := strconv.Atoi(portPart); err == nil && num > 0 {
+		if num, err := strconv.ParseInt(portPart, 10, 32); err == nil && num > 0 && num <= 65535 {
 			parsed = append(parsed, domainresource.ServicePortView{Port: int32(num)})
 		}
 	}

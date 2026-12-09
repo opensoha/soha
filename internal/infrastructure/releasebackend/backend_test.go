@@ -88,7 +88,14 @@ func TestDirectRuntimeUpdateDeploymentImageFencesIdentityAndVersion(t *testing.T
 			writes := 0
 			client.PrependReactor("update", "deployments", func(action k8stesting.Action) (bool, runtime.Object, error) {
 				writes++
-				object := action.(k8stesting.UpdateAction).GetObject().(*appsv1.Deployment)
+				updateAction, ok := action.(k8stesting.UpdateAction)
+				if !ok {
+					t.Fatalf("unexpected action type: %T", action)
+				}
+				object, ok := updateAction.GetObject().(*appsv1.Deployment)
+				if !ok {
+					t.Fatalf("unexpected deployment object type: %T", updateAction.GetObject())
+				}
 				if object.ResourceVersion != deployment.ResourceVersion || object.UID != deployment.UID || object.Spec.Template.Spec.Containers[0].Image != "release:v2" {
 					t.Fatalf("unexpected deployment update: %v", object)
 				}

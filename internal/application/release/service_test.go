@@ -376,13 +376,15 @@ func (*floorReleaseExecution) CompleteReleaseExecution(context.Context, string, 
 	return nil
 }
 
-func TestReleaseTriggerFloorAndFrozenImage(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		configure func(*releaseFloorCatalog, *domainrelease.TriggerInput, *domainrelease.InternalReleaseAuthorization)
-		withAuth  bool
-		want      error
-	}{
+type releaseTriggerFloorCase struct {
+	name      string
+	configure func(*releaseFloorCatalog, *domainrelease.TriggerInput, *domainrelease.InternalReleaseAuthorization)
+	withAuth  bool
+	want      error
+}
+
+func releaseTriggerFloorCases() []releaseTriggerFloorCase {
+	return []releaseTriggerFloorCase{
 		{name: "explicit production binding denied", want: apperrors.ErrAccessDenied},
 		{name: "omitted binding cannot bypass policy", want: apperrors.ErrAccessDenied, configure: func(_ *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
 			in.ApplicationEnvironmentID = ""
@@ -448,7 +450,11 @@ func TestReleaseTriggerFloorAndFrozenImage(t *testing.T) {
 		{name: "bundle substitution conflicts", withAuth: true, want: apperrors.ErrConflict, configure: func(_ *releaseFloorCatalog, in *domainrelease.TriggerInput, _ *domainrelease.InternalReleaseAuthorization) {
 			in.ReleaseBundleID = "other"
 		}},
-	} {
+	}
+}
+
+func TestReleaseTriggerFloorAndFrozenImage(t *testing.T) {
+	for _, tc := range releaseTriggerFloorCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			digest := "sha256:" + strings.Repeat("a", 64)
 			image := "registry.example/api@" + digest

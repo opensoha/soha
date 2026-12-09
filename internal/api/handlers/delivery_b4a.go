@@ -200,15 +200,15 @@ func readChannelPublicationJSON[T any](c *gin.Context, input *T, allowEmpty bool
 }
 
 func channelAckCredentials(request *http.Request) (string, string, error) {
-	const tokenHeader = "X-Soha-Channel-Ack-Token"
+	const ackHeaderName = "X-Soha-Channel-Ack-Token" // #nosec G101 -- HTTP header name, not a credential.
 	const signatureHeader = "X-Soha-Signature-256"
 	const timestampHeader = "X-Soha-Timestamp"
 	authorization, singleAuthorization := apiMiddleware.SingleAuthorizationHeader(request)
-	if !singleAuthorization || len(request.Header.Values(tokenHeader)) > 1 ||
+	if !singleAuthorization || len(request.Header.Values(ackHeaderName)) > 1 ||
 		len(request.Header.Values(signatureHeader)) > 1 || len(request.Header.Values(timestampHeader)) > 1 {
 		return "", "", apperrors.ErrUnauthorized
 	}
-	token := strings.TrimSpace(request.Header.Get(tokenHeader))
+	token := strings.TrimSpace(request.Header.Get(ackHeaderName))
 	if token == "" {
 		if fields := strings.Fields(authorization); len(fields) == 2 && strings.EqualFold(fields[0], "Bearer") {
 			token = fields[1]

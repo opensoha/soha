@@ -204,7 +204,7 @@ func (s *Service) assembleUploadParts(ctx context.Context, store chunkedArtifact
 		return storedArtifactUpload{}, err
 	}
 	reader := &uploadPartsReader{ctx: ctx, storage: store, integrationID: ticket.StorageIntegrationID, remaining: parts}
-	defer reader.closePart()
+	defer func() { _ = reader.closePart() }()
 	upload, err := s.storeArtifactStream(ctx, ticket, artifactUploadKey(ticket), reader, size, false)
 	if err == nil && upload.size != size {
 		err = fmt.Errorf("assembled artifact size does not match uploaded parts")

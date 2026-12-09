@@ -224,7 +224,7 @@ for (const width of [1440, 390]) {
     await sourceYaml.getByRole('button', { name: '关闭', exact: true }).click()
     await relations.getByText('资源列表', { exact: true }).click()
     await expect(relations.getByRole('columnheader', { name: '关联依据' })).toBeVisible()
-    for (const label of ['配置与模板', '状态', '发布与工作流', '资源关系']) {
+    for (const label of ['配置', '记录', '构建', '资源关系']) {
       await page.getByRole('tab', { name: label, exact: true }).click()
       await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
     }

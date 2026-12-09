@@ -988,7 +988,7 @@ func (r *Runner) executeTaskCommand(ctx, taskCtx context.Context, task Execution
 	if ok && shouldStopLocalExecution(remoteTask.Status) {
 		return false
 	}
-	commandLogs, runErr, remoteStatus := r.runTaskCommand(taskCtx, task, command, workspace, agentID, index, commandCount)
+	commandLogs, remoteStatus, runErr := r.runTaskCommand(taskCtx, task, command, workspace, agentID, index, commandCount)
 	remoteTask, ok = r.callback(taskCtx, task, "running", extendMap(
 		buildHeartbeatPayload(agentID, command, index+1, commandCount),
 		map[string]any{
@@ -1049,7 +1049,7 @@ func (r *Runner) executeTaskCommand(ctx, taskCtx context.Context, task Execution
 	return true
 }
 
-func (r *Runner) runTaskCommand(taskCtx context.Context, task ExecutionTask, command string, workspace taskCommandWorkspace, agentID string, index, commandCount int) ([]string, error, string) {
+func (r *Runner) runTaskCommand(taskCtx context.Context, task ExecutionTask, command string, workspace taskCommandWorkspace, agentID string, index, commandCount int) ([]string, string, error) {
 	commandLogs := []string{"$ " + command}
 
 	commandCtx, cancelCommand := context.WithCancel(taskCtx)
@@ -1096,7 +1096,7 @@ func (r *Runner) runTaskCommand(taskCtx context.Context, task ExecutionTask, com
 	if value := strings.TrimSpace(stderr.String()); value != "" {
 		commandLogs = append(commandLogs, value)
 	}
-	return commandLogs, err, remoteStatus
+	return commandLogs, remoteStatus, err
 }
 
 func (r *Runner) acknowledgeTaskCommandCancellation(ctx context.Context, task ExecutionTask, agentID, workspacePath string) bool {

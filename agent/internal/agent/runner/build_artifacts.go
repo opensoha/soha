@@ -65,7 +65,7 @@ func (r *Runner) uploadWorkspaceBuildArtifacts(ctx context.Context, task Executi
 	if err != nil {
 		return nil, fmt.Errorf("open artifact workspace: %w", err)
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 
 	paths, err := resolveBuildArtifactPaths(root, plan.OutputPaths)
 	if err != nil {
@@ -210,7 +210,7 @@ func readBuildArtifactMetadata(root *os.Root) (buildArtifactMetadata, error) {
 	if err != nil {
 		return result, fmt.Errorf("open build artifact metadata: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, maxMetadataBytes+1))
 	if err != nil || len(data) > maxMetadataBytes {
 		return result, errors.New("could not read build artifact metadata within its size limit")

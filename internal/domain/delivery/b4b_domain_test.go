@@ -49,6 +49,7 @@ func TestVMCommandDiffAndSanitization(t *testing.T) {
 		DeployDir:     "/opt/soha/demo",
 		ReloadCommand: "systemctl reload demo",
 	}
+	// #nosec G101 -- Synthetic command fixture verifying credential redaction in command diffs.
 	next := &sohaapi.VMDeliveryConfiguration{
 		VMIDs:         []string{"vm-1"},
 		TransportMode: VMTransportAuto,
